@@ -793,6 +793,31 @@ PG18-mechanics scratch spike dispatched separately):**
   physics) exercise exactly these** — plus the retry recipe: start Docker
   Desktop via GUI and let it settle (or pre-pull `pgvector/pgvector:pg18`)
   before any re-run.
+- ***PG18 mechanics spike RETRY: ALL SIX TESTS RUN AND PASSED — 2026-07-18,
+  same day (supersedes the NOT-RUN state; the abort record above stands as
+  history).*** On `PostgreSQL 18.4 (Debian, aarch64)` via
+  `pgvector/pgvector:pg18`:
+  **T2** temporal PK `WITHOUT OVERLAPS` (btree_gist) accepts adjacent windows,
+  rejects overlap — **violations surface as exclusion-constraint errors,
+  SQLSTATE 23P01, not 23505**; `PERIOD` FK enforces containment (23503).
+  *Untested edge, honestly flagged:* a child range spanning two adjacent
+  parent windows was NOT RUN — a Phase-1 schema-test case. **T3** hash-chain
+  append-only verified: revoked role blocked by GRANTs; **superuser UPDATE
+  blocked by the BEFORE trigger** (the load-bearing layer — though a superuser
+  can DISABLE TRIGGER: the in-DB guard raises tamper cost; the external
+  anchors carry the guarantee, exactly D-014's layering); chain recomputation
+  green ×3; *nuance:* `payload::text` is Postgres-canonicalized jsonb — client
+  verifiers must reproduce that canonical form exactly or verify server-side.
+  **T4** recursive-CTE traversal correct (escalation chain + subtree; 0.042ms
+  toy-scale). **T5** pgvector **0.8.5** on PG18, HNSW cosine ordering correct.
+  **T6** RLS: FORCE isolates both directions; **the pitfall reproduced live —
+  ENABLE without FORCE silently exempts the table owner** (owner saw all rows
+  through the policy), confirming §7.2's guardrail as mandatory. Docker root
+  cause found: both failures were a **stale Docker Desktop instance**
+  (`osascript quit` leaves the Electron UI alive); a genuinely fresh launch
+  had working egress in seconds — protocol: `pgrep -x "Docker Desktop"` empty
+  before relaunch. Full cleanup confirmed; no repo touched. [high — captured
+  live output]
 
 ---
 

@@ -543,6 +543,10 @@ where applicable) and *what did the system know at T* (system time: append-only
 rows, `recorded_at` / `superseded_by`; supersession, never destruction).
 Reference design for the four-timestamp shape: Graphiti's edge model (RESEARCH
 §S3). "What did the system know at 2:14 AM?" is always answerable, mechanically.
+*Verified live on PG 18.4 (RESEARCH §S11 spike): temporal-constraint
+violations surface as **exclusion-constraint errors (SQLSTATE 23P01)**, not
+classic key violations — error handling and retry logic target that class;
+the adjacent-parent-windows FK edge is a named Phase-1 schema-test case.*
 
 **6.7 Isolation and clocks.** Per-institution isolation is §7.2's pooled-RLS
 regime; every memory store above inherits it. **Retention classes, seeded**
