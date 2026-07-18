@@ -86,12 +86,12 @@ Question decompositions live in RESEARCH.md; landings in DECISIONS.md / FORKS.md
 
 | # | Stream | State | Landed |
 |---|---|---|---|
-| S1 | The spine language | OPEN — research dispatched | — |
-| S2 | The AI runtime (models, framework, orchestration, eval harness, cost) | OPEN — research dispatched | — |
-| S3 | Memory — definition first, then buy/build/hybrid | OPEN — definition drafting + survey dispatched | — |
-| S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | OPEN — research dispatched | — |
-| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | OPEN — research dispatched | — |
-| S6 | The trust fabric (approval invariants, sealed proof log, RBAC/tenancy, deployment posture, FERPA/Clery, procurement assurance, cliff/tier map) | OPEN — research dispatched | — |
+| S1 | The spine language | **LANDED** — Python spine + TypeScript surfaces; schema seam single-sourced | D-003 |
+| S2 | The AI runtime (models, framework, orchestration, eval harness, cost) | **LANDED** — SDK-thin, card state machine in Postgres is the orchestrator; evals = replay-from-proof-log via Inspect in CI | D-004, D-005 |
+| S3 | Memory — definition first, then buy/build/hybrid | **LANDED** — built on Postgres, no memory product in the spine; definition + mechanics in ARCHITECTURE §6 | D-002 |
+| S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | EVIDENCE LANDED — push-to-create/poll-to-track truth, SSO/SIS reality mapped; integration doctrine lands with ARCHITECTURE §9 | RESEARCH §S4 |
+| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | EVIDENCE LANDED — per-channel honesty law seated in ARCHITECTURE §5.6a; criteria-engine spec + reach record pending | RESEARCH §S5 |
+| S6 | The trust fabric (approval invariants, sealed proof log, RBAC/tenancy, deployment posture, FERPA/Clery, procurement assurance, cliff/tier map) | EVIDENCE LANDED + sealed store **DECIDED**; tenancy/approval/compliance verdicts land with ARCHITECTURE §7; counsel list drafted | D-006, RESEARCH §S6 |
 | S7 | 2:14 AM reliability (SLOs, degradation ladder, model-down behavior, observability, on-call) | OPEN | — |
 | S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | OPEN | — |
 | S9 | Streams the founder didn't name | DISCHARGED → S10–S13 (D-001) | D-001 |
@@ -133,7 +133,15 @@ is named in the build path so it cannot be missed.
 
 ## 4 · Committed stack — *(converges as streams land)*
 
-*Pending: populated from DECISIONS.md as S1–S6, S10–S13 close.*
+| Layer | Commitment | Record |
+|---|---|---|
+| Spine language | **Python** (pydantic v2 everywhere, pyright/mypy in the oracle); **TypeScript** surfaces; schemas single-sourced from Pydantic → generated TS types | D-003 |
+| Memory / graph / episodic store | Postgres: typed release-versioned relational graph · append-only system-time + PG18 valid-time constraints · pgvector recall · no memory product in the spine | D-002 |
+| AI runtime | Plain `anthropic` SDK, grammar-constrained structured outputs, abstention-in-schema; **card state machine in Postgres is the orchestrator** + boring Postgres queue; per-stage pinned models (Haiku 4.5 / Sonnet 5 workhorse, Opus-class escalation); ≈$0.01–0.25/report | D-004 |
+| Eval harness | Cases in own Postgres, seeded from proof-log replays; **Inspect** runs them as CI oracle gates from the first model call; every miss → permanent case | D-005 |
+| Proof-log sealing | Hash-chained append-only Postgres + two external anchor legs (RFC 3161 TSA + WORM object storage) + shipped open verifier; upgrade path: witnessed transparency log / confidential ledger | D-006 |
+
+*Remaining rows populate as S4–S6 doctrine, S7, S10–S13 close.*
 
 ## 5 · The mechanics spec
 

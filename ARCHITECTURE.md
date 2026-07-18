@@ -95,9 +95,41 @@ states; stale escalation)*
 (deterministic, criteria engine); declared dependencies; doubt → include)*
 
 ### 5.6 Notify
-*(pending — approval invariant mechanics; composition redaction list (E6.4);
-owner/approval/expiry triad; per-channel delivery projections; caps + kill
-switch; stale sweep)*
+
+*(approval-invariant mechanics, composition redaction, caps/kill-switch, stale
+sweep: pending with S6 trust-fabric verdicts. The delivery-honesty core is
+settled below — evidence RESEARCH §S5, landed 2026-07-18.)*
+
+**5.6a The delivery-honesty law, per channel.** Every notice fans out into
+per-recipient-per-channel **delivery projections** (typed sub-objects of the
+card). Each projection advances through the three honest states only on the
+evidence that channel can actually give; states never coerce upward, and no
+aggregate counts a lower state as a higher one. What each state may be grounded
+in — the machine's evidence table:
+
+| Channel | dispatched | gateway-accepted | confirmed-read | Honesty ceiling notes |
+|---|---|---|---|---|
+| In-app inbox | server write | client sync ACK | **first-party read event** | the only channel where confirmed-read is fully measurable; "opened detail" is the read bar, not "rendered in list" |
+| SMS | provider API accept | carrier DLR `delivered` (carrier-asserted; handset-level only where available) | **never** — link-tap proxy only, bot-filtered, branded short domain | read does not exist on SMS; DLR fidelity varies by carrier — measured empirically at pilot |
+| Push (APNs/FCM) | API submit | service accept (APNs 200 = Apple's server only) | app-side receipt via our NSE/SDK instrumentation + open event | no per-device receipt exists without our own instrumentation |
+| Email | ESP accept | recipient MX SMTP 250 (bounces demote) | **never claimed** — opens are structurally corrupted (MPP ≈49% of opens); link-click = engagement floor, bot-filtered | the honest ceiling is "accepted by their mail server" |
+| Voice | call initiated | answered (AMD-qualified) | **DTMF acknowledgment** — the strongest affirmative confirm of any broadcast channel | reserved for high-need escalation |
+| Web outage page / signage (CAP) | published | — | — | broadcast surfaces: no per-person state exists, and none is ever invented |
+
+**Consequences wired into the machine:** a recipient with no projection at
+gateway-accepted-or-better within the channel-timeout is **unreached** — a
+failure to drive, logged as such; an unreached **high-need** recipient opens an
+escalation task routed to a named human who works the last inch (Goal §4.7).
+The per-channel evidence grounding for every state transition is recorded in
+the proof log with the raw callback/receipt reference — "sent" can never
+quietly mean "reached."
+
+**Compliance posture carried by this stage** (evidence S5): 10DLC under the
+standard Higher-Education/Account-Notifications use classes, institution-blessed
+sending identity, branded short domain; enrollment-time informational consent
+(never the emergency exception — routine notices are expressly not emergencies
+per the FCC's school ruling); opt-out honored ≤10 business days by automation;
+campus-subdomain email sending under the 2024+ bulk-sender rules.
 
 ### 5.7 Prove
 *(pending — event taxonomy; sealing mechanics from S6; correction events;
@@ -107,8 +139,53 @@ member's own-record access; proof report generation)*
 *(pending — S6/S7)*
 
 ## 6 · Memory — what Libration remembers and how
-*(pending — S3 definition + verdict; bitemporal law: "what did the system know at
-2:14?" is always answerable; every recalled fact attributable in reasoned records)*
+
+*Verdict: built on Postgres as typed, versioned, bitemporal relational schema —
+no memory product in the spine (D-002; evidence RESEARCH §S3). Five stores, one
+database, one law of attribution.*
+
+**6.1 The Decision Graph — compiled, ratified, versioned.** Typed entity and edge
+tables (buildings, spaces, assets, routes, roles, owners, escalation rules,
+recipient groups, dependency edges) with real referential integrity (FKs, CHECKs);
+campus-scale traversals are bounded-depth recursive CTEs. The graph changes only
+through **releases**: S12's compilation pipeline produces a draft; humans ratify;
+the release is an immutable version with per-node/edge provenance (source
+document, page, ingestion run). Nothing in the graph is accreted from
+conversation — it is configuration with a history, like infrastructure state, not
+chat memory. A drifted graph is a detectable event, never a silent one (Goal §7).
+
+**6.2 The institutional world-model.** The same graph's entity layer: people
+(minimized per §10 — role, affiliation, reach handles, declared dependencies;
+never dossiers), organizational structure, systems of record and their adapters.
+
+**6.3 Episodic incident memory.** The cards and the proof log ARE the episodic
+store: append-only typed events, replayable by construction — each closed case is
+eval-harness input (S2), each miss a permanent regression case (E7.2). No second
+"memory product" copy of reality exists (E5.6: one source of truth).
+
+**6.4 Learned normals.** Typed, versioned baseline tables from pilot #1's first
+week: (space × condition-class × time-window) → distribution parameters, each
+row carrying its computation provenance and version. Baselines never silently
+self-update — a shift is a recorded release, queryable and reversible. Perception
+later *reads* these; nothing here waits for Perception to exist.
+
+**6.5 Semantic recall.** pgvector embeddings over episodic memory (and guidance
+templates) for similar-incident retrieval at understand-time. **Explainable
+recall law:** any recalled fact that enters an AI stage's reasoning is cited in
+the reasoned record by id + version + timestamp — influence we cannot show is
+influence we do not use.
+
+**6.6 The bitemporal law.** Proof-bearing and graph tables answer both questions
+— *what was true at T* (valid time: PG18 `WITHOUT OVERLAPS` keys / `PERIOD` FKs
+where applicable) and *what did the system know at T* (system time: append-only
+rows, `recorded_at` / `superseded_by`; supersession, never destruction).
+Reference design for the four-timestamp shape: Graphiti's edge model (RESEARCH
+§S3). "What did the system know at 2:14 AM?" is always answerable, mechanically.
+
+**6.7 Isolation and clocks.** Per-institution isolation and per-data-class
+retention clocks are trust-fabric mechanics (§7, S6 verdict pending); every
+memory store above inherits them. Retention deletes content and keeps proof
+(hash-preserving crypto-shredding, E10.3).
 
 ## 7 · The trust fabric
 *(pending — S6: approval/authz, tenancy, sealed proof store, secrets, threat-model

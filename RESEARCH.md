@@ -32,7 +32,34 @@ ecosystem fact below must be verified against 2025–2026 primary sources, not m
 8. The honest hybrid shapes: (a) one language everywhere; (b) Python spine + TS
    surfaces; (c) TS everywhere + Python for evals/ML edges; costs of each seam.
 
-**Findings:** *(pending — agent E dispatched 2026-07-18)*
+**Findings (landed 2026-07-18; delegated deep researcher, condensed; verdict → D-003):**
+
+- *Anthropic SDK parity is a wash:* Python `anthropic` 0.117.0 (2026-07-16) and
+  TS `@anthropic-ai/sdk` 0.112.3 (2026-07-17) are Stainless-generated from one
+  spec, tracking within days; both carry Tool Runner, `messages.parse()`
+  (Pydantic / zodOutputFormat), batch, caching, token counting [high]. Python
+  extra: MCP conversion helpers. Official SDKs: Py/TS/Java/Go/Ruby/C#/PHP —
+  **no official Rust SDK**; community Rust Claude clients are stale (2024-era)
+  or tiny; Rust's real 2026 role is the infra layer under Python/TS apps
+  (pydantic-core, uv/ruff, tokenizers, Qdrant/Lance) [high/med].
+- *Typing/validation:* Python 3.14.x stable (free-threaded build supported but
+  optional, PEP 779 accepted 2025-06-16); pydantic 2.13.4 (Rust core), mypy 2.3,
+  pyright 1.1.411. **TypeScript 7.0 (Go-native compiler) went GA 2026-07-08**
+  (8–12× build speed), TS 6.0 the last JS-based line; zod 4.4.3 [high].
+- *Node:* 24 Active LTS (EOL 2028-04), 26 Current → LTS Oct 2026, one-major/year
+  from 27 [high].
+- *Agent-written-code reliability:* SWE-bench Multilingual — Claude 3.7 +
+  SWE-agent resolves 43% across 9 languages vs 63% Python-only under the same
+  harness (~20-pt Python advantage); Multi-SWE-bench and SWE-PolyBench agree
+  directionally; confound: Python-tuned harnesses; **no current-generation
+  (2026-model) Python-vs-TS production-code study exists** [high for the gap
+  itself]. Directional Python lean, weak signal.
+- *Libration-internal coherence facts:* the constitution's §22 oracle machinery
+  is Python; the surface layer (console/member app, Libration Design System, the
+  demo) is TypeScript/React regardless — so "one language" is only reachable as
+  TS-only, never Python-only; the real choice is TS-only vs Python-spine +
+  TS-surfaces, with the seam manageable by schema-first contracts (JSON Schema
+  from Pydantic → generated TS types).
 
 ---
 
@@ -63,7 +90,70 @@ ecosystem fact below must be verified against 2025–2026 primary sources, not m
    three-plane firewall is settled; what runtime enforcement exists in 2026
    frameworks — verify claims, not marketing).
 
-**Findings:** *(pending — agent E dispatched 2026-07-18)*
+**Findings (landed 2026-07-18; delegated deep researcher, condensed; verdicts →
+D-004, D-005):**
+
+*Models & pricing (platform.claude.com, accessed 2026-07-18) [high]:* Fable 5
+$10/$50 per MTok (GA 2026-06-09; thinking always-on; **requires 30-day data
+retention — no ZDR**) · Opus 4.8 $5/$25 (Anthropic's recommended default for
+complex agentic work) · Sonnet 5 $3/$15 (intro $2/$10 through 2026-08-31) ·
+Haiku 4.5 $1/$5 · 1M context at standard rates on current tiers · **newest
+tokenizer counts ~30% more tokens** for identical text vs Sonnet-4.6-era —
+re-baseline with count_tokens, never multipliers · prompt caching: writes
+1.25×/2×, **reads 0.1×** · **Batch API −50% input AND output** · knowledge
+cutoffs Jan 2026.
+
+*Structured outputs are SOLVED at the API layer [high]:* GA on all current
+models — `output_config.format` JSON-schema mode and `strict: true` tool use
+are **grammar-constrained at decode time** ("schema violations are impossible
+by design"); SDK `messages.parse()` with Pydantic/zod; residual failure surface
+= `stop_reason: refusal` (structured `stop_details` on Opus 4.7+/Fable 5) and
+`max_tokens` truncation; schema limits (no recursion, no min/max, enums of
+primitives, ≤20 strict tools); grammar compile cached 24h. **Abstention must be
+made representable in the schema** (unknown/cannot_determine members + confidence
+fields) or constrained decoding will force a schema-valid guess — this is the
+E7.4 "I don't know is honored" mechanism, concretely.
+
+*Agent frameworks vs our shape [high facts, labeled assessment]:* for AI stages
+inside an auditable DB-backed policy state machine, **every full framework
+introduces a second source of truth** (LangGraph checkpoints, Mastra workflow
+storage, AI SDK 7 WorkflowAgent store, OpenAI Agents sessions — each persists
+framework-shaped state parallel to the policy DB). Non-imposing options: plain
+Anthropic SDK orchestrated by our own machine; Pydantic-AI (typed call layer
+delegating durability to Temporal/DBOS/Prefect/Restate — co-maintained
+integrations); DBOS (durable state = rows in OUR Postgres). **Claude Agent SDK
+= the Claude Code harness as a library** (near-daily 0.x releases, commercial
+ToS, no stability commitment found) — right for the dev factory, wrong
+imposition for fixed product stages.
+
+*Durable execution [high]:* Temporal — deepest replay, heaviest self-host,
+Cloud history retention ≤90 days (audit horizon = your own export; $100+/mo);
+Restate BSL 1.1; Inngest SSPL→Apache-future; **DBOS (MIT, library-only,
+Py 2.27.0/TS 4.22): workflow state as rows in your own Postgres — structurally
+closest to "orchestration truth in the audit DB", but 2023-era track record**.
+Boring tier all actively maintained mid-2026: Python **procrastinate 3.9.0** /
+**pgqueuer 1.2.0**; Node pg-boss/graphile-worker; Go river — queues/retries/
+scheduling atop Postgres, state-machine semantics left to your schema (which is
+where an audit-first design wants them).
+
+*Eval harnesses [high]:* **Inspect (UK AISI, MIT, inspect-ai 0.3.248)** —
+datasets/solvers/scorers, sandboxing, CI-native, institutional provenance ·
+promptfoo (MIT, CI config-file runner) · Langfuse (MIT core self-host, v3.221)
+· Braintrust ($0/$249+, hybrid at enterprise; trace→eval-case productized) ·
+LangSmith (usage-priced). Replay-production-cases-as-regression is productized
+but independent case studies are thin — vendor-authored literature dominates
+[med]. Build-thin (cases in own Postgres + CI runner) has thin published prior
+art but small marginal cost **given our episodic store IS a replayable log**
+[med].
+
+*Cost-per-report inputs [high]:* Anthropic's own anchor: ~3,700 tokens per
+support-ticket conversation ≈ **$37 per 10,000 tickets on Haiku 4.5**;
+tool-use system overhead 290–804 tok; 10kB page ≈ 2,500 tok. (Cost model
+computed in D-004 from these inputs.)
+
+*Open gaps carried:* no current-generation language-reliability benchmark; no
+independent token-histogram studies; DBOS decade-scale evidence absent;
+Anthropic 0.x Agent-SDK stability posture unpublished.
 
 ---
 
@@ -92,7 +182,78 @@ retention clocks per class.
 5. Buy/build/hybrid framings with reversal costs: what would we regret, when, and
    what would migration cost at 1/10/100 institutions.
 
-**Findings:** *(pending — agent A dispatched 2026-07-18)*
+**Findings (landed 2026-07-18; gathered by delegated deep researcher, condensed by
+the accountable mind — load-bearing claims retained with sources; verdict → D-002):**
+
+*Survey verdict: the six products cluster into three shapes, none of which is our
+shape.* Chat-recall engines (Mem0, Supermemory, LangMem) structurally lack a typed
+ratified config graph, bitemporality, and audit-grade per-fact attribution. Agent
+runtimes (Letta) answer context management, not institutional knowledge. Graph-memory
+engines (Zep/Graphiti, Cognee) are nearest — but their graphs are **LLM-extracted
+and accreted from text**, the inverse of our "compiled from campus documents,
+human-ratified, versioned as configuration" requirement. No surveyed product has a
+ratification workflow, typed versioned baselines, per-data-class retention clocks,
+or sub-application tenant isolation (uniformly `group_id`/tag namespacing). FERPA
+appears in **none** of the six products' public compliance surfaces (HIPAA is that
+market's frame). No verified deployment as an institutional audit-obligated system
+of record was found anywhere in the set.
+
+- **Mem0** — v3 OSS (Apache-2.0, 61.1k★) *removed graph-store support entirely*
+  (migration doc: docs.mem0.ai/migration/oss-v2-to-v3, accessed 2026-07-18);
+  hosted graph is untyped co-occurrence; "temporal reasoning" is retrieval-time
+  marketing, no valid-vs-system time (absence finding, med). SOC 2 Type 1. Born
+  chatbot-shaped; moving *away* from graphs. [high]
+- **Zep/Graphiti** — the one **genuine bitemporal** implementation found: four
+  timestamps per edge (`valid_at`/`invalid_at` + `created_at`/`expired_at`),
+  invalidation-not-deletion, point-in-time queries (arxiv.org/html/2501.13956v1;
+  help.getzep.com/facts, accessed 2026-07-18) [high]. Typed Pydantic
+  entity/edge ontologies with edge-type maps [high]. Episode-level provenance
+  [high]. BUT: extracted-not-ratified graph; namespacing is app-level; **Zep
+  Community Edition is dead** (self-host = Graphiti library + Neo4j 5.26/FalkorDB
+  ops, or enterprise BYOC) [high]. → **Reference design, not a dependency.**
+- **Letta** (MemGPT lineage, Apache-2.0, 23.9k★, Postgres/pgvector-backed
+  self-host) — agent-runtime shape; no typed graph, no bitemporal, no fact
+  provenance. Largest structural distance of the six. [high]
+- **LangMem** (MIT, 1.6k★, pre-1.0, PyPI 0.0.30 of 2025-10-27) — a toolkit of
+  extraction primitives over LangGraph stores; everything we need would still be
+  built by us. [high]
+- **Cognee** (Apache-2.0, 28.2k★, v1.4.0 2026-07-17, **all-Postgres default**
+  incl. pgvector; $7.5M seed 2026-02) — closest posture to institutional infra;
+  typed nodes/edges + ontologies; but single-timeline temporal **by its own docs**
+  (docs.cognee.ai/guides/time-awareness), no ratification workflow, app-level
+  tenancy, no SOC 2; vendor-claimed Bayer + University of Wyoming, unverified
+  independently. [high facts / med maturity]
+- **Supermemory** ($3M pre-seed scale, OSS server v0.0.5 of 2026-07-10) —
+  dev-tool recall shape; fails the institutional requirements structurally;
+  smallest-vendor risk of the set. [high]
+
+*Substrate findings:*
+- **Postgres 18** (released 2025-09-25) carries **native SQL:2011 valid-time
+  integrity**: `PRIMARY KEY/UNIQUE … WITHOUT OVERLAPS`, `FOREIGN KEY … PERIOD`
+  (postgresql.org/about/news/postgresql-18-released-3142, accessed 2026-07-18)
+  [high]. **No system-versioned tables in core** — system-time is our own
+  append-only layer; reference mechanism: pg_bitemporal's two-range +
+  gist-exclusion pattern (63★, thin docs — pattern source, not a dependency)
+  [high facts / med production-readiness]. No independent large-production
+  bitemporal-on-Postgres case study surfaced [low as production evidence].
+- **XTDB v2** (MPL-2.0, stable 2025-06-12) — bitemporal-by-default SQL engine;
+  the "buy the bitemporal engine" alternative; costs: a second young engine,
+  partial PG wire compat, whole-DB bitemporality where we need it per-table. [high]
+- **Neo4j** — GPLv3 CE with enterprise-gated features; AuraDB $65/GB/mo pro tier;
+  a second stateful JVM system three orders of magnitude above our node count
+  [high pricing / med CE-limits — flagged for re-verification if ever relied on].
+  **Apache AGE** healthy (v1.7.0 for PG18, 2026-01-21) — available later on the
+  same Postgres if traversal complexity ever demands openCypher [high].
+- **pgvector 0.8.5** (22.2k★): HNSW + IVFFlat, iterative index scans, halfvec;
+  uncontested at tens-of-thousands of embeddings per tenant — every documented
+  limitation activates orders of magnitude above our scale; the memory vendors
+  themselves default to it (Letta, Cognee, Supermemory) [high]. Dedicated stores
+  hold a p99 edge only at millions+ vectors / high QPS — not our requirement [med].
+
+*Unknowns carried:* Neo4j CE current feature limits unverified live; Zep Cloud
+physical tenancy undocumented; Cognee edu deployments vendor-narrated; Mem0
+platform internals closed; SEO pollution heavy in this market (low-grade sources
+excluded or corroborated).
 
 ---
 
@@ -127,7 +288,86 @@ researches *integration mechanics*, not competitive posture.
    openness (APIs?) for the §11 handoff *if* a pilot demands digital handoff;
    otherwise the direct-channel handoff design (posture locked, mechanics here).
 
-**Findings:** *(pending — agent B dispatched 2026-07-18)*
+**Findings (landed 2026-07-18; delegated deep researcher, condensed; verdicts →
+integration doctrine with ARCHITECTURE §9):**
+
+*CMMS — API-writable, event-deaf (the load-bearing pattern):* all four targets
+expose REST work-order create/read/update; **none offers public outbound
+webhooks** — sync model is **push-to-create, poll-to-track** [high].
+- **AssetWorks AiM**: REST/JSON API suite (work orders, assets, service
+  requests; 160+ asset fields); bearer token from named-user auth (no OAuth2);
+  rate limits instance-configurable; deep docs behind AssetWorks Community
+  login; campus docs (UConn) behind SSO; read path branded AiM IQ REST; current
+  line v12.x; big public-university footprint (SUNY, UW-Madison, Texas State…)
+  [high, with EAM-vs-AiM API-suite identity flagged med].
+- **Brightly Asset Essentials**: public REST docs (v1/v2 `/workorders`,
+  `/searches`, paginated), **API-user username/password → token** auth; "currently
+  no rate limits"; help domain now redirects to Siemens
+  (help.assetmanagement.siemens.com); legacy dudesolutions.com base URL; prod
+  third-party connectors exist (CivicPlus SeeClickFix creates WOs) [high].
+  SchoolDude/MaintenanceDirect legacy line: still operational, **no public API**
+  [high].
+- **TMA WebTMA 7**: "Platform API" (REST, Swagger) — **licensed Integration
+  Suite feature**; named-user "Platform API role" bearer auth; KB 403s to
+  non-customers (docs access itself is the moat); ships StarRez + Workday +
+  Esri connectors (StarRez = housing signal) [med-high].
+- **ServiceNow (Zurich line)**: Table API + OAuth2 (the only real OAuth2 in the
+  set); rate limits in-instance configurable; **no native external webhooks** —
+  outbound = campus-built Business Rules + RESTMessageV2; facilities lives in
+  Workplace Service Delivery (`sn_wsd_core`, WSD API; FSM `wm_order` when
+  installed); free PDIs; Store listing = $5k/yr partner program [high].
+
+*Higher-ed SSO 2026:* InCommon 1,000+ orgs / 6,300+ SPs; **legacy metadata
+aggregate retired 2025-01-20 — MDQ per-entity resolution now mandatory**;
+vendor path = Sponsored Partner ($700 + $2,500/yr <$10M revenue tier; sponsor
+letter from a member campus) [high]. **SAML2 is the federation substrate; OIDC
+via OpenID Federation 1.0 is pilot-stage** (spec final vote Feb 2026; eduGAIN
+12-mo pilot since 2025-07) — production OIDC is bilateral (Entra/Okta) [high].
+Entra drift is real: Microsoft publishes a dedicated multilateral-federation
+architecture series because **Entra cannot natively join InCommon** (preferred
+fix: Cirrus Bridge); NC State moves Shibboleth→Entra summer–fall 2026 [high].
+SCIM is NOT a higher-ed norm — R&E provisioning runs midPoint/Grouper/COmanage
++ SIS batch feeds [med]. Vendor floor: SAML2 SP with MDQ + InCommon membership
++ REFEDS attribute categories + bilateral Entra/Okta SAML/OIDC [assessment].
+
+*"Who is affected" sources:* **Ellucian Ethos** is the keyed front door — EEDM
+resources cover exactly our need (`persons`, `sections`, `section-registrations`,
+`instructional-events` w/ room+building, `housing-assignments` v16, `buildings`,
+`rooms`); auth = per-app API key → 5-min JWT; **pub/sub change-notifications
+consumed by polling** (≤1,000 msgs/call) = near-real-time without webhooks;
+requires the campus to own Ethos + issue a key [high]. **PeopleSoft CS** = no
+vendor-hosted REST; per-campus Integration Broker services (real-time once
+built; Coursedog pattern documented) [high]. **Workday Student**: ~85 live /
+200+ signed institutions (2025-10 PR); docs behind Community login [high].
+**Canvas** = the one open door: public Enrollments/Sections/Courses APIs,
+institution-issued OAuth2 developer keys, FERPA-gated by the campus; roster
+freshness = whatever the SIS feed gives it [high]. Real-time vs nightly-SFTP
+split: pattern menu documented, **distribution unpublished** — plan for both
+[high/low].
+
+*Inbound email intake (commodity):* Postmark (Pro $16.50/mo tier includes
+inbound, parsed-JSON webhook) · SendGrid Inbound Parse (MX → multipart webhook,
+30MB cap) · AWS SES receipt rules (S3/SNS/Lambda, ~$0.09/1k chunks) · Cloudflare
+Email Workers (25MiB, DMARC-gated replies) [high]. Outlook enforcement live
+since 2025-05-05 (SPF+DKIM+DMARC or SMTP 550 5.7.15) [high].
+
+*Mass-notification handoff openness spectrum:* **Everbridge** most open (public
+OAuth2 REST, documented throttling, self-serve credentials) > **Omnilert**
+(public API v2, x-api-key scenario triggers, 1 rps) > **Alertus** (real
+SOAP/REST + inbound CAP 1.1/1.2, docs customer-gated) > **Rave** (no public
+API; Motorola partner program only — NDA territory; the higher-ed leader)
+[high]. CAP is the alerting lingua franca (also signage, §S5).
+
+*BMS note (gated later rung):* all three majors now sell **software-only read
+paths** — Niagara Data Service / marketplace REST modules, Metasys REST API
+(ADS/ADX + license), Siemens Building X APIs (data sheet 2026-03-25); BACnet/SC
+real but early (cert onboarding = field's #1 pain). No new hardware confirmed
+as a licensing problem, not a hardware problem [high/med].
+
+*Open items:* AiM exact WO schema + API licensing (partner access needed);
+TMA Platform API depth (customer credentials); Brightly full Swagger (>10MB,
+parse with tooling at build); Ethos partner-program terms; brand-of-record
+(→S5); Rave partner terms.
 
 ---
 
@@ -161,7 +401,81 @@ researches *integration mechanics*, not competitive posture.
    Research questions: typical SIS data freshness (registration churn), residence
    data accuracy, and how existing campus alerting targets (their failure modes).
 
-**Findings:** *(pending — agent C dispatched 2026-07-18)*
+**Findings (landed 2026-07-18; delegated deep researcher, condensed by the
+accountable mind; per-channel truth table graduated into ARCHITECTURE §5.6):**
+
+*SMS path reality (all fees TCR/carrier pass-throughs, accessed 2026-07-18):*
+10DLC — brand $4.50 one-time, campaign $1.50–$10/mo standard tiers, DCA review
+3–7 business days (plan 3–4 weeks), throughput by Trust Score (~25–225 MPS
+mid-tier), carrier surcharges ~$0.0035–0.0045/msg (Bandwidth/Aerialink/Twilio
+docs) [high]. **"Higher Education" is a STANDARD auto-approved 10DLC use case**
+(Bandwidth use-case list) — our lane; "Emergency services" is a specialty class
+that is explicitly not our lane [high]. Toll-free verified: ~20 MPS, EIN required
+for new verifications from 2026-01-01 [high]. Short codes: $500–1,000/mo lease,
+8–16 weeks provisioning — the incumbents' choice (Rave ships on shared codes
+67283/226787) [high]. Unregistered US long-code traffic is now hard-blocked;
+CTIA Oct-2025 rules restrict shared link-shorteners (branded short domain
+expected) [high].
+
+*Consent posture (facts; counsel flags carried to S6):* FCC Blackboard/Edison
+ruling (2016-08-04, fcc.gov primary): number-given-to-school = deemed consent
+for messages "closely related to the educational mission"; true
+health/safety situations ride the emergency exception; **routine notices are
+expressly NOT emergencies** [high]. FCC 2025 revocation regime (eff.
+2025-04-11): opt-out by any reasonable means, honored ≤10 business days;
+"revoke-all" sub-rule waived to 2027-01-31 with repeal proposed [high].
+One-to-one consent rule vacated (11th Cir. 2025-01-24) and repealed [high].
+⚠ NEEDS COUNSEL: third-party-vendor standing under the school ruling; state
+mini-TCPAs; quiet hours. Enrollment/orientation opt-in is the dominant campus
+mechanism (Campus Safety 2023/24 surveys) [med-high].
+
+*Per-channel honest-state ceilings (the load-bearing table → ARCHITECTURE §5.6):*
+SMS "delivered" = carrier-asserted DLR, handset-level only "where available"
+(Twilio Message resource, verbatim); **read never exists on SMS** — link-tap is
+the only proxy and is polluted by prefetch/scanner ghost clicks (bot filtering +
+branded domain required) [high]. APNs 200 = accepted by Apple's server ONLY
+(Apple: no error "will tell you about the ultimate delivery"); device-confirmed
+receipt requires our own Notification Service Extension instrumentation
+(vendor-observed ~80% iOS confirm rates, OneSignal, vendor-reported) [high/med].
+FCM: real-time delivery receipts gone; batch BigQuery delivery data, 48h lag
+[high]. Web push (PWA): push-service accepted is the ceiling; iOS requires
+home-screen install; RFC 8030 receipts unimplemented by mainstream services
+[med-high]. Email: honest ceiling = "accepted by recipient's mail server" (SMTP
+250 + bounce classes); opens structurally corrupted (Apple MPP ≈49% of opens,
+Jan 2025 panel) [high/med]. Voice: answered + AMD (~94% vendor-claimed) + **DTMF
+ack = the strongest affirmative confirmation any broadcast channel offers**
+[med-high]. In-app inbox: **the only channel where confirmed-read is first-party
+measurable end-to-end** [assessment, sound]. Providers: Twilio $0.0083/seg,
+Telnyx $0.004/part, Bandwidth quote-based — DLR semantics differ (Bandwidth
+documents device-level receipts on toll-free "ok") [high].
+
+*Email sending 2026:* Google/Yahoo bulk rules (support.google.com/a/answer/81126):
+SPF+DKIM+DMARC aligned, one-click unsubscribe, spam rate <0.10% target / 0.30%
+hard ceiling [high]. Campus-blessed subdomain (NS or CNAME delegation) inherits
+.edu trust and DMARC alignment — the documented on-behalf-of pattern (dmarcian)
+[high].
+
+*Signage:* CAP-over-HTTP is the de-facto trigger lingua franca (Carousel native
+CAP; Rise Vision CAP from Singlewire/Alertus/Rave et al.) [high]. Broadcast
+surface — no per-viewer state exists; "content displayed" is the ceiling.
+
+*Campus-alerting failure evidence (grounds the differentiation):* Virginia Tech
+2007 — ~2h to first vague email, max Clery fine, produced the 2008
+emergency-notification duty [high]. MSU 2023 — 12–13 min alert delay because
+**no one remained at the console** (every officer responded physically) — the
+2:14 AM staffing truth in one incident [high]. MSU 2024 — erroneous
+active-violence alert retracted [med-high]. Campus Safety 2024 survey: email
+used for non-emergencies by 91%, practitioner-stated fatigue risk, only 7% run
+a single system, 19% test annually-or-never [med-high]. **No incumbent publishes
+measured per-channel reach; no peer-reviewed campus-alert delivery study found —
+measured three-state honesty is unoccupied ground on the public record** [high
+as absence finding].
+
+*Open items:* per-carrier DLR fidelity needs empirical measurement at pilot;
+brand-of-record question (vendor vs institution brand for 10DLC) needs CSP
+confirmation; **RCS A2P (the one carrier channel with real read receipts)
+deliberately deferred — dedicated evidence pass when reach layer is built**;
+state mini-TCPAs → counsel list.
 
 ---
 
@@ -202,7 +516,112 @@ researches *integration mechanics*, not competitive posture.
    first real institutional config → first real person-data → first real campus
    (shadow) → first real send → Perception build) and the gate each demands.
 
-**Findings:** *(pending — agent D dispatched 2026-07-18)*
+**Findings (landed 2026-07-18; delegated deep researcher, condensed; sealed-store
+verdict → D-006; remaining verdicts with ARCHITECTURE §7):**
+
+*FERPA (CFR text verified via Cornell LII mirror + govinfo):* school-official
+exception = **34 CFR 99.31(a)(1)(i)(B)**: institutional function + **direct
+control** + 99.33(a) redisclosure limits; institution must scope access to
+legitimate educational interest (99.31(a)(1)(ii)) and name the criteria in its
+annual notification (99.7) [high]. Written agreement not strictly required but
+ED-recommended — the DPA is how "direct control" is evidenced [high].
+Recordation (99.32) is the institution's duty and school-official disclosures
+are **exempt** — our disclosure log is value-add above the floor [high].
+**99.33(e) five-year debarment** for improper redisclosure = the existential
+vendor risk; engineer redisclosure discipline (incl. what exported audit
+summaries reveal) [high]. FERPA has **no breach-notification duty** — state
+statutes (all 50 + DC + territories) and contracts fill it [high]. Watch item:
+**FERPA NPRM targeted Jan 2026** (RIN 1875-AA15 — "education record" definition
+may move) [med-high].
+
+*Clery (34 CFR 668.46, current guidance = the 13-page Clery Appendix, 2016
+Handbook rescinded 2020):* emergency notification = 668.46(g): confirmed
+significant emergency, **immediate threat, on campus**, institution initiates
+"without delay"; timely warning = (e), Clery crimes, Clery geography; EN issued
+→ TW not required for same circumstances; **annual documented test** (g)(6)
+(description, date, time, announced?) [high]. **Nothing in regulation or
+guidance addresses third-party systems — every duty sits with the institution**
+[med, absence]. Liberty $14M (2024-03-05): failures-to-notify + documentation
+gaps are what program reviews punish [high]. Clean-lane doctrine → ARCHITECTURE
+§7: never resemble the EN/TW channel; hard-route emergency-like out and record
+the redirect; emit records mapping to auditor vocabulary (who confirmed, who
+decided, when initiated, what content); never produce artifacts mistakable for
+the institution's official EN/TW record [assessment, sound].
+
+*Procurement stack:* **HECVAT 4** (reported 2025-02-10; v4.1.5; 321 questions;
+AI/ML domain 32 q; accessibility section aligned WCAG 2.1 AA); **Community
+Broker Index retired 2025-07-31** — direct vendor↔institution exchange now;
+HECVAT expected **regardless of SOC 2**; reviews often expire after 12 months
+[med-high]. SOC 2 Type II: $25–80k all-in at our size, kickoff→report ≈6–9
+months; pre-SOC2 acceptance = HECVAT + pen test + roadmap/bridge instruments
+[med]. **VPAT 2.5Rev (Apr 2025)**, four editions; ACR against **WCAG 2.1 AA**
+is the procurement floor (2.2 = differentiation) [high]. **DOJ Title II
+deadlines EXTENDED by IFR 2026-04-20: ≥50k population → 2027-04-26; <50k →
+2028-04-26** (state universities generally ride the state's population → earlier
+date); parallel HHS 504 extension to 2027/2028 [high]. Universities are buying
+WCAG 2.1 AA conformance NOW because procurement controls already changed
+[med-high].
+
+*State layer:* SOPIPA + copycats are K-12-only — don't over-comply [high].
+Comprehensive state privacy laws: most exempt higher-ed/nonprofits BUT
+**NJ lacks a FERPA data carve-out; DE/MN cover nonprofits; CA/OR/DE/MD include
+higher-ed** — we can be a covered processor where the customer is exempt
+[med-high]. **Colorado AI Act: delayed to 2027-01-01 AND substantially narrowed
+(SB 26-189, signed 2026-05-14)**; **Texas TRAIGA effective 2026-01-01** —
+government-entity AI-interaction disclosure duty may reach public universities
+deploying us (flow-down question) [high]. Recording consent: ~11 all-party
+states + edge cases (CT/MI/OR/VT); standard product pattern = disclosure at
+intake + strictest-standard default + **log the disclosure event as metadata**
+[med — counsel matrix from statutes before audio launches].
+
+*Sealed-store technology (the "verify without trusting us" survey):*
+- **AWS QLDB is dead** (end of support 2025-07-31; AWS migration path = Aurora
+  + pgAudit and **cryptographic verifiability is lost** — rebuild at app layer)
+  — the cautionary fact about single-vendor managed ledgers [high].
+- **Layered pattern with real prior art:** hash-chained append-only Postgres
+  (trigger-guarded, REVOKE UPDATE/DELETE, canonical serialization; PostgreSQL
+  wiki + production write-ups) + **external anchoring**: RFC 3161 TSA
+  (FreeTSA/DigiCert/Sectigo free servers; Sigstore runs an OSS TSA;
+  operationally a cron POST) and/or **WORM object storage** (S3 Object Lock
+  compliance mode: "can't be overwritten or deleted by any user, including the
+  root user", Cohasset-assessed; GCS Bucket Lock irreversible retention)
+  [high].
+- **Stronger-independence path when institutions demand it:**
+  transparency-log Merkle patterns are now general-purpose
+  (**Trillian-Tessera GA**; Rekor v2 GA 2025 on Tessera; witness networks
+  co-sign checkpoints against split-view) and **Azure Confidential Ledger**
+  (CCF enclaves, per-transaction Merkle receipts third parties can verify)
+  [high]. immudb: alive (v1.11.1, 2026-06-26) but **BUSL 1.1** — legal review
+  before any use [high].
+
+*Tenant isolation:* pooled Postgres + **RLS with the documented guardrails**
+(FORCE ROW LEVEL SECURITY — owner bypass is the classic silent failure;
+BYPASSRLS roles; SECURITY DEFINER functions evaluate owner policies — the
+common cross-tenant leak; non-owner app role; pooling GUC discipline) is the
+AWS-reference-architecture default; ~1–5% overhead practitioner-reported
+[med-high]. Schema-per-tenant: catalog bloat + N-way migrations, ceiling ~low
+hundreds of tenants; DB-per-tenant = strongest boundary, fleet-ops cost;
+**mature shape = pooled default + dedicated-DB tier for regulated/flagship
+tenants** — which is also exactly the HECVAT question shape ("do you offer
+dedicated single-tenant?") [med-high]. On-prem: trend evidence says cloud is
+acceptable (Gartner 75% cloud-managed by 2028; HECVAT folded its on-prem
+workbook), but "single-tenant-cloud is usually enough" is UNEVIDENCED as a
+survey fact — treat per-RFP [med/low].
+
+*NEEDS COUNSEL (aggregated, pre-pilot workstream):* (1) school-official DPA
+language (direct control, permitted uses, redisclosure, audit-export
+recordation); (2) whether the proof log itself is an education record + §99.10
+access mechanics through a vendor; (3) Clery-adjacency copy/UI review + state
+campus-alert statutes; (4) emergency-redirect liability/duty-of-care; (5) DOJ
+Title II / HHS 504 deadline classification per customer + accessibility
+warranties; (6) recording-consent matrix from statutes + BIPA-adjacency;
+(7) state comprehensive-privacy applicability as processor (NJ/DE/MN/CA/OR/MD);
+(8) CO AI Act (2027) + TX TRAIGA (2026) coverage of routing/guidance decisions
++ disclosure flow-down; (9) breach-notification matrix + GLBA Safeguards
+flow-down (Title IV); (10) immudb BUSL if ever considered + public-records
+retention flow-downs; (11) **append-only-binds-the-customer clause
+enforceability + lawful-order pathway design** (a sealed store still needs a
+court-order door that never becomes a customer door).
 
 ---
 
