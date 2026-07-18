@@ -1,8 +1,9 @@
 # ARCHITECTURE — the system design and the mechanics spec
 
-*Status: FULL DRAFT (2026-07-18) — all eight stages, the trust fabric, the
-reliability posture, and the topology are specified; pending the adversarial
-sweep and the founder's lock. Reading rule: choices are argued in DECISIONS.md /
+*Status: SWEEP-CURED (2026-07-18) — all stages, the trust fabric, the
+reliability posture, and the topology specified; four fresh-eyes verification
+rounds applied (findings ledger: GROUNDWORK §8); pending only the founder's
+lock. Reading rule: choices are argued in DECISIONS.md /
 FORKS.md; this file states the design and traces it. The bar (the pass charter's mechanics
 clause, GROUNDWORK §0): a reader can trace one report from arrival to sealed
 proof with nothing waved away.*
@@ -45,6 +46,16 @@ table names the enforcement point; the stage specs (§5) carry the mechanics.
 | **Proof that earns trust** | Every stage emits proof-log events on an append-only, hash-chained store; corrections are first-class events referencing what they correct; outage windows self-record; the log binds against everyone including the customer (Data-Gov §1) |
 | **Care for the real person** | Doubt resolves toward the plausibly exposed (criteria engine); unreached high-need recipients escalate to a named human who works the last inch; guidance composed for a dying phone, one bar, screen reader on (E15.3); the affected person can see their own record (E10.6) |
 | **The machine binds its own power** | The four floors compiled into the engine, fail-closed (E5.3); three-plane firewall — models that read hostile content cannot reach the action plane except through typed, validated, policy-checked boundaries (E5.2); blast-radius caps + kill switches on the notify channel (E9.2); Perception pointed at people is a missing capability, not a setting |
+
+**The demo as behavioral spec — the graduation map (discharging D-008's
+promise):**
+
+| Demo surface (behavioral spec) | Real-system mechanism |
+|---|---|
+| The approval ceremony (named human, recorded reason, evidence shown) | The three-lock approval invariant with canonical rendering-artifact evidence (§5.6) |
+| The three-state delivery display (dispatched / gateway-accepted / confirmed-read, never conflated) | Per-recipient delivery projections rendered from machine states, per-channel honest ceilings (§5.6a) |
+| Correction banners (corrections never silently rewrite) | `correction.*` events referencing what they correct; surfaces render corrected state with visible history; re-notify machinery (§5.7) |
+| The refusal wall / perceive-binding ("refuses to watch people — enforced in code") | Conditions-never-people as missing capability: no person-location surface (§5.5/§6.2), Perception gated (§4), occupancy-revealing telemetry minimized at collection (Goal §4.0), the floors compiled (§5.6) |
 
 ## 3 · Spine and non-spine (E20.6, classified at birth)
 
@@ -139,10 +150,11 @@ the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
 Model mix (D-004): Haiku 4.5 for U1/U5/U6, Sonnet 5 for U2/U3/U4/U7/U8,
 Opus-class escalation (claude-opus-4-8, pinned — D-015) on operator-flagged
 hard cases; campus-context prefix prompt-cached. Every threshold is a Registry
-value proposed at eval-set birth. **Proof events emitted (the `understand.*`
-family, completing the per-stage template):**
+value proposed at eval-set birth. **Proof events emitted by this stage:**
 `understand.step_completed{step, ai_run_id}` · `understand.abstained{step}` ·
-`understand.pipeline_completed` · `understand.pipeline_degraded{cause}`.
+`understand.pipeline_completed` · `understand.pipeline_degraded{cause}` ·
+`report.dispositioned{ratified_by}` (U1's ratified verdict) ·
+`notice.clarify_sent` (U6's locked send class).
 
 ### 5.2 Route — ownership resolved from the graph, explainably
 
@@ -195,9 +207,12 @@ where it lives with us: dispatcher assigns in v1 (recommendation engine is a
 later rung — recorded, not built); assignee acknowledgment starts the work
 clock; **stale machinery is constitutional**: `assigned` without ack past
 deadline → visible escalation to backup owner + manager (`assign.stale_escalated`)
-— the repair-side analog of floor 4: delay never becomes a quiet veto. States:
-`unassigned → assigned → acknowledged → in_progress → work_done →
-verified_resolved`, each with clocks and sealed transitions.
+— the repair-side analog of floor 4: delay never becomes a quiet veto.
+**States (per §5.9's canonical machine):** this stage runs the **assignment
+sub-machine** (`unassigned → assigned → assignee-acknowledged`) inside the
+resolve track's `acknowledged → in_progress` segment; the track itself moves
+`owner_assigned → acknowledged → in_progress → work_done →
+verified_resolved | closed_unverified`, each transition clocked and sealed.
 
 **Verification — "handled is measured on the person served" (cures S3-6):**
 `work_done → verified_resolved` requires a **verification class** per issue
@@ -306,13 +321,15 @@ unbounded verdict; **an approval sitting past the campus SLA forces a visible,
 logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
 
 **Dispatch & lifecycle.** Approved notice fans out to per-recipient-per-channel
-delivery projections (§5.6a table below governs their states); notice states:
-`draft → pending_approval → approved → dispatching → notice_active(expiry
-clock) → update_due → updated/corrected/expired → notice_resolved`. The stale
+delivery projections (§5.6a table below governs their states); **the notice is
+a card sub-object with its own lifecycle** (mirrored by the protect track's
+`guiding` state, §5.9): `draft → pending_approval → approved → dispatching →
+notice_active(expiry clock) → update_due → updated/corrected/expired →
+notice_resolved`. The stale
 sweep is a standing job: `update_due` breached → operator task + escalation,
 sealed. Events: `notice.drafted/approved/dispatched/updated/corrected/expired/
-resolved`, `delivery.state_changed` per projection with the raw receipt
-reference.
+resolved/clarify_sent`, `delivery.state_changed` per projection with the raw
+receipt reference.
 
 **Provider-boundary honesty (cures S3-9):** the provider hop is at-least-once
 — no major messaging API accepts idempotency keys. The law: **duplicates over
@@ -377,7 +394,8 @@ campus-subdomain email sending under the 2024+ bulk-sender rules.
 
 **Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
 · route.* · workorder.* · assign.* · impact.* · notice.* · delivery.* ·
-redirect.* · correction.* · degrade.* · access.*`. Every event:
+redirect.* · correction.* · appeal.* · degrade.* · restore.* · anchor.* ·
+access.*`. Every event:
 `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
 row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
 trigger guard; **per-tenant hash chains with a per-card Merkle index,
@@ -458,7 +476,7 @@ humans take the loop, transitions logged) are drilled before first live send.
 
 ### 5.9 The card state machine, assembled — the orchestrator's single truth
 
-*(Cures sweep S1-P1-3: D-004 crowns this machine as the orchestrator; here it
+*(Cures sweep S1-3: D-004 crowns this machine as the orchestrator; here it
 is enumerated once, canonically. Projections — CMMS §5.3, delivery §5.6a,
 handoff §5.8 — carry their own enumerated sub-machines and never drive card
 state except through the named transitions below.)*
@@ -481,15 +499,29 @@ state except through the named transitions below.)*
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
 | `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved` |
 
-**Resolve track:** `routing → owner_assigned → acknowledged → in_progress →
-work_done → verified_resolved` (+ `stale_escalated` self-loop at any waiting
-state; §5.4's verification classes gate the last transition). **Protect
-track:** `impact_assessing → impact_estimated → guidance_drafting →
-pending_approval → approved → dispatching → notice_active → notice_resolved`
-(+ `update_due`/`stale_escalated` loops; + the explicit
-`no_impact_beyond_repair` terminal, recorded as a determination). The notice
-event set includes `notice.resolved` (closing the §5.6 lifecycle in the
-taxonomy).
+**Resolve track (canonical):** `owner_assigned → acknowledged → in_progress →
+work_done → verified_resolved | closed_unverified` (+ `stale_escalated`
+self-loop at any waiting state). The track opens at `owner_assigned` — routing
+is complete when the track begins (§5.2 resolves the accountable *owner*).
+**Assignment is a sub-machine, not track states:** §5.4's dispatcher-level
+coordination (`unassigned → assigned → assignee-acknowledged`) runs *inside*
+`acknowledged → in_progress` where assignment lives with us, and is mirrored
+from the CMMS projection where it lives there. §5.4's verification classes
+gate `work_done → verified_resolved`; an unobtainable verification exits
+`closed_unverified`.
+
+**Protect track (canonical):** `impact_assessing → impact_estimated →
+guiding → protect_complete`, with the explicit `no_impact_beyond_repair`
+terminal recorded as a determination. **The notice is a sub-object with its
+own full lifecycle** (§5.6: `draft → pending_approval → approved →
+dispatching → notice_active ⟲ update_due/updated/corrected → expired/
+notice_resolved`) — exactly like the CMMS, delivery, and handoff projections
+this section exempts; `guiding` holds while any notice is live and
+`protect_complete` requires every notice terminal (`notice_resolved` or
+`expired`). Card `resolved_pending_proof` requires BOTH tracks terminal —
+which also means an in-flight notice blocks `closed_unverified`: the card may
+close unverified on the repair while still owing its people the notice
+lifecycle's honest end.
 
 **System-scoped events:** `degrade.*`, `restore.*`, and anchor/checkpoint
 events carry `card_id = NULL` with a **required `scope`** field — the §5.7
@@ -604,6 +636,7 @@ control now and its test/drill at build):
 | Founder-account compromise (solo phase) | Hardware-key MFA everywhere; break-glass logged with 48h review (E12.4); witness trail | Credential-rotation drill |
 | **Authorized campus insider misusing lawful access** (a dean fishing the disability roster; a supervisor enumerating declared dependencies) | Purpose-bound audience views: aggregates + k-thresholded samples outside live approvals; no recipient-list export; dependency flags role-scoped by the graph release; §5.5 anti-locating guard | Preview-volume anomaly alerting; access-log review cadence |
 | **Employer-as-surveillance-actor** (the paying institution mining worker timing) | §5.4's structural restraint: aggregate-only performance surfaces; cross-card worker roll-ups are a missing capability; individual records only via ratified policy flags | Export-content audit in the oracle (no worker roll-ups representable) |
+| **Malicious media uploads** (malware, embedded GPS, disturbing or unlawful content, incl. from `unverified`-tier reporters) | §5.0's media law: scan-on-ingest quarantine, type/size allowlists, EXIF strip-and-sequester, typed-vision-input-only model rule; counsel item 12 (CSAM duties) | AV corpus test at build; operator-exposure protocol in the pilot runbook |
 
 **7.5 The cliff/tier crossings — named, with their gates.**
 
@@ -612,7 +645,7 @@ control now and its test/drill at build):
 | Now → all work on synthetic campus | T0/T1 | Oracle green; fictional-data lint law |
 | First real institutional config (a real campus's graph) | T2 | The graph is a vulnerability map: encryption, access controls, confidentiality terms live first; graph release ceremony on |
 | First real person-data (rosters/memberships) | T2→T3 | §10 machinery ON before ingest: retention clocks, access logging, PII-in-prompt lint, DPA signed; counsel items 1–2 and 7 closed |
-| First real campus, shadow (E12.2) | T3 ceremony | Shadow mode: real reports read-only beside the campus's process, zero sends; HECVAT + VPAT delivered; handoff channel configured (activation constraint); counsel items 3–5 closed; **E16.7 external-witness seat vested if F-003 rules shadow = first production deployment** |
+| First real campus, shadow (E12.2) | T3 ceremony | Shadow mode: real reports read-only beside the campus's process, zero sends; HECVAT + VPAT delivered; handoff channel configured (activation constraint); counsel items 3–5 **and 12 (real user media first arrives here)** closed; **E16.7 external-witness seat vested if F-003 rules shadow = first production deployment** |
 | First paying institution (likely pilot signature) | E16.7 tripwire | **Executor for `1_Truth/` named** (will or letter of instruction) — a trigger passed unvested is a witness P0 |
 | First real send | T3 (cliff 1) | Per-case named-human approval (by design at R0); caps armed + kill switch drilled; Clery-distinctness review done; delivery-state measurement live; **E16.7 external-witness seat vested no later than here, whichever way F-003 rules** |
 | Perception build | Founder gate | Wedge-proof judged by the founder (Goal §9); conditions-only telemetry law; Judge-Agent charter written before any person-judging feature (§18) |
@@ -633,8 +666,11 @@ unacknowledged critical card, channel-failure cluster, kill-switch state,
 anchor-job failure.
 
 **8.2 Failure design.** The §5.8 degradation table is the canonical ladder;
-every recovery replays queued work idempotently (E5.4: duplicate send is a
-harm — idempotency keys on every people-touching operation). Backup/restore:
+every recovery replays queued work idempotently **up to the provider hop** —
+idempotency keys govern everything inside our boundary, and the provider
+boundary itself (at-least-once, no idempotency tokens) is governed by §5.6's
+duplicates-over-drops law with `outcome_ambiguous` reconciliation (E5.4's
+duplicate-send harm mitigated at the outbox, honestly bounded at the wire). Backup/restore:
 RDS PITR + cross-region copies; restore drill on the §18 cadence (an untested
 backup is not a backup, E11.2). Worst-night drills: surge (synthetic-campus
 load), model-down, channel-down, serious-event transition.

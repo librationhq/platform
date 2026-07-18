@@ -6,7 +6,9 @@ per the pass charter with **Evidence** (→ RESEARCH refs), **Confidence**, and
 **Cost of reversal**. Records are append-only and dated; a reversed decision gets
 a new record pointing back, never an edit. Committed here ≠ beyond the founder:
 everything locks with him at pass end; genuine coin-flips and taste go to FORKS.md
-instead.*
+instead. Thin pointer-records are permitted where a stream's substance lives
+in GROUNDWORK/ARCHITECTURE — named as such in the record (D-016, D-017,
+D-019, D-020).*
 
 ---
 
@@ -711,3 +713,34 @@ confidence-calibration eval is a named suite member from day one.**
 - **Plan-pattern library (§18 stub):** first patterns ratify during Build
   Phase 1 in this repo, per E8.3 — noted so the stub-sweep claim is complete.
 **Confidence.** High; all low-stakes, all now recorded.
+
+---
+
+## D-020 · Cure round 2 — the post-fix verification's findings, executed — 2026-07-18
+
+Thin record (named as such). A fourth fresh-eyes verifier audited the fix pass
+itself (all 58 sweep dispositions checked against the text; the de32681 diff
+reviewed line-by-line) and returned 1 P1 + 7 P2 + 5 P3; its CLEAN list
+confirmed the cures real, append-only discipline intact, and no soul
+weakening. **Decision — all findings executed same-day:** (1) the card state
+machine reconciled to one canonical truth — resolve track opens at
+`owner_assigned`, §5.4's dispatcher states are the assignment sub-machine, the
+notice is a sub-object whose lifecycle the protect track's `guiding` state
+mirrors, `protect_complete` requires every notice terminal, and an in-flight
+notice blocks `closed_unverified`; AC-1 restated in canonical names. (2) §4's
+stale cost row re-pointed at D-015's corrected line. (3) The headline count
+corrected: **58 numbered findings, 57 unique** (S2-6 = S3-4); commit messages
+citing 44 stand as immutable history — the files are the record. (4) §8.2's
+blanket idempotency sentence bounded honestly at the provider hop. (5) The
+event taxonomy re-closed (`appeal.* · restore.* · anchor.*` added;
+`notice.clarify_sent` + `report.dispositioned` listed at their stages).
+(6) ARCHITECTURE's header no longer denies the sweep happened. (7) D-008's
+demo-graduation promise discharged with a four-row map (ARCHITECTURE §2).
+(8) Counsel item 12 gated at the shadow crossing (real user media arrives
+there — extends D-012's gate list); the D-015 redaction-fidelity eval threaded
+into Phase 2's scope; an 11th threat row (malicious media) added. (9) The §8
+ledger made self-verifying: pointer corrections, FIX→FIXED voice unified, the
+S1 batch rows itemized to S1-5..24. (10) F-003's fabricated self-quote
+replaced with §7.5's real words; citation styles normalized; this file's
+header now names its thin-record convention. **Gate check.** Gate 5 —
+the record now survives its own recount. **Confidence.** High.
