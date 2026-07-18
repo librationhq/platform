@@ -324,3 +324,138 @@ carried into the no-break-glass list at build.
 if no one — including us — can make afterward say otherwise.
 
 **Confidence.** High.
+
+---
+
+## D-007 · S11: the floor is AWS — RDS PostgreSQL 18 multi-AZ, OpenTofu, one US region + DR — 2026-07-18
+
+**Context.** D-002/D-006 need managed PG18 with pgvector, WORM object storage,
+and an education-records paperwork path a design-partner's counsel can accept
+quickly. Evidence: RESEARCH §S11 (2026-07-18).
+
+**Options honestly weighed.** *GCP Cloud SQL:* PG18 default, fine technically;
+FERPA page is Workspace-centric; managed pooling gated behind Enterprise Plus
+(+50%). *Azure:* strong FERPA DPA commitment; PG18 GA; viable second. *Indie
+(Neon/Crunchy/Tiger):* attractive economics; no FERPA artifacts — paperwork
+cost lands on us at every procurement; Supabase excluded outright (no PG18).
+*AWS (chosen):* RDS PG18 GA since 2025-11-14 with pgvector 0.8.2; **dedicated
+AWS FERPA whitepaper**; S3 Object Lock is already D-006's WORM anchor leg;
+RDS Proxy for pooling; the broadest campus-IT familiarity in HECVAT reviews.
+
+**Decision.** AWS, one US region (us-east-2 or us-east-1 finalized at build)
+with cross-region backup copies as the DR posture proportionate to pilot; **RDS
+for PostgreSQL 18** (not Aurora — Aurora's PG-compatible engine would need its
+own temporal-constraint verification and adds cost with no pilot-scale need;
+recorded as a scale-era revisit), db.t4g.medium Multi-AZ class at pilot
+(~$95/mo + storage + proxy); S3 (Object Lock compliance mode for D-006 exports);
+KMS + Secrets Manager (E9.4); **IaC = OpenTofu** (MPL-2.0, CNCF, same provider
+ecosystem — the governance-safe decade bet); environments: dev → synthetic →
+staging → prod with **fictional data only below prod** (demo PII-lint doctrine
+inherited as law).
+
+**Consequences & cost of reversal.** Single-provider concentration accepted at
+pilot scale (Gate 4 counterweight: plain PG + OpenTofu + open schemas keep the
+exit real — a migration is pg_dump + tofu apply elsewhere; documented in the
+exit drill E5.8). Aurora/AlloyDB doors stay open. Reversal cost: low-moderate,
+by design.
+
+**Gate check.** Gate 4 — exit drill will exercise full export + rebuild;
+Gate 2 — no new power. E9.4 foundations named concretely.
+
+**Prime Directive trace.** The floor is chosen for the person at 2:14 AM: boring,
+multi-AZ, restorable, and provable to the institution that answers for them.
+
+**Confidence.** High on AWS+RDS+OpenTofu; moderate on instance-class sizing
+(re-sized from real load at shadow pilot, cheap to change).
+
+---
+
+## D-008 · S10: surfaces — Vite SPA console on the Design System; Capacitor member app when push-reach is built; WCAG 2.1 AA as build law — 2026-07-18
+
+**Context.** Operator console (queue, evidence-bearing approvals, corrections,
+proof reports), member surface (report-in-30s, guidance receipt with real
+read-receipts, declared dependencies, own-record access), coordinator/outage
+surfaces. The spine is Python (D-003); the accessibility bar is identity
+(E15.3) *and* procurement (VPAT against WCAG 2.1 AA). Evidence: RESEARCH §S10.
+
+**Options honestly weighed.** *Next.js 16 console:* the stable SSR major, but
+SSR buys nothing for an authenticated console and adds a second server runtime
+beside the Python spine (two prod runtimes to page at 2:14 AM). *TanStack
+Start:* still RC — not a spine bet. *Chosen:* **Vite 8 SPA (React 19 + TanStack
+Router 1.x) served as static assets by the platform**, all data through the
+typed API (single production runtime; generated TS types from Pydantic schemas
+per D-003). Member reach: *pure PWA* rejected as the must-reach path (iOS push
+still gated on manual A2HS — the asymmetry persists in Apple's own model);
+*Expo* viable; **Capacitor 8 chosen** — wraps the same React codebase, official
+native APNs/FCM plugin, no second UI paradigm.
+
+**Decision.** Operator console + member web = Vite 8 + React 19 + TanStack
+Router on the **Libration Design System** (faithful reuse; demo lineage).
+Member app = Capacitor 8 wrapper of the member web surface, built in the phase
+that builds push reach (in-app inbox = the confirmed-read anchor, §5.6a). The
+walking skeleton's member surface is web + email only — no app before reach.
+**Accessibility law:** WCAG 2.1 AA from the first component; axe-core
+4.12/@axe-core/playwright in the oracle as the regression floor; scheduled
+manual AT passes (the ~30%-automatable ceiling is recorded — CI alone never
+substantiates the claim); VPAT 2.5Rev ACR produced before first procurement.
+Demo surfaces graduate as behavioral spec: the approval ceremony, three-state
+delivery display, correction banners, refusal wall — mapped in ARCHITECTURE.
+
+**Consequences & cost of reversal.** SSR can be added later behind the same API
+if a public marketing/status surface needs it (cheap, additive). Capacitor swap
+to Expo: moderate, localized. Console framework reversal pre-pilot: low.
+
+**Gate check.** E15.3 (worst-night design: dying phone, one bar, screen reader)
+becomes testable budgets in the oracle; Gate 6 — the member surface carries
+targeted help only.
+
+**Prime Directive trace.** The surfaces are where the frightened person meets
+the machine; they are built accessible-first because our first users are people
+the built world failed.
+
+**Confidence.** High (console), moderate-high (Capacitor timing — decided at
+reach phase, recorded now).
+
+---
+
+## D-009 · S13: this repository becomes the platform monorepo; the oracle materializes at Build Phase 1 — 2026-07-18
+
+**Context.** The build phase needs a home, an oracle (E3.2), CI, the synthetic
+campus, and agent-workforce mechanics (§19-ready). The six-file law governs the
+groundwork pass's documents; the build phase adds code by nature. Evidence:
+RESEARCH §S11 (monorepo), §S13 questions; constitution §22.
+
+**Options honestly weighed.** *Sibling code repo:* separates the founding record
+from the code it founded — two places for one truth (E5.6 smell), two
+constitution copies to keep current. *This repo grows into the monorepo
+(chosen):* the six files remain the canonical doc set at root; code lands in
+workspaces; history stays one story from groundwork to product.
+
+**Decision.** At Build Phase 1 kickoff, in order: (1) materialize §22
+(loop.sh / evals/run_evals.py / CI workflow) and wire GATES as the first
+commit — the oracle exists before the first feature (E3.3: an unwired oracle
+fails red, so wiring accompanies the first testable unit); (2) **uv workspace**
+(spine: `packages/spine`, `packages/criteria`, `packages/evals`…) + **pnpm 11
+workspace** (surfaces: `apps/console`, `apps/member`) + plain scripts
+(Turborepo only if task-graph pain appears); (3) the **synthetic campus**
+package graduates the demo's fictional institution into the permanent fixture
+world + incident-scenario generators feeding the eval harness (D-005) — with
+the demo's PII-lint registers (fictional `@example.edu` / `555-01xx`) carried
+over as oracle law; (4) GATE_CHECKS staged in as their surfaces appear (notice
+invariants, judgment invariants, action-plane typing, floors, PII lint, exit
+drill); (5) the dependency register (E5.7/§18) opens with the stack of
+D-002..D-008 as its first entries; (6) agent-workforce mechanics per the
+constitution (worktrees, maker≠checker verifiers, eval-gated merges) — the
+campaign cage (§19) becomes available the day the oracle is green.
+
+**Consequences & cost of reversal.** Monorepo split later (if ever needed) is a
+mechanical extraction; the reverse merge would be history surgery — the chosen
+order is the cheap-to-reverse one.
+
+**Gate check.** E3.2/E3.3 (one oracle, unwired-fails-red honored by timing);
+E19.7 (anchors unwritable once campaigns run).
+
+**Prime Directive trace.** The factory is designed before the first brick so
+that no brick is ever laid unverified.
+
+**Confidence.** High.

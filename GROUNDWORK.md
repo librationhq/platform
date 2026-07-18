@@ -95,10 +95,10 @@ Question decompositions live in RESEARCH.md; landings in DECISIONS.md / FORKS.md
 | S7 | 2:14 AM reliability (SLOs, degradation ladder, model-down behavior, observability, on-call) | OPEN | — |
 | S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | OPEN | — |
 | S9 | Streams the founder didn't name | DISCHARGED → S10–S13 (D-001) | D-001 |
-| S10 | Product surfaces & experience (operator console, member app, design-system reuse, WCAG-AA-as-law) | OPEN | — |
-| S11 | Data platform & infrastructure baseline (stores, queues/workflow substrate, hosting, IaC, environments) | OPEN | — |
-| S12 | Decision-graph compilation (campus docs → typed graph → ratification → versioned release; weeks not semesters) | OPEN | — |
-| S13 | The development factory (repo shape, the oracle, CI, synthetic campus, agent workforce mechanics, eval-in-CI) | OPEN | — |
+| S10 | Product surfaces & experience (operator console, member app, design-system reuse, WCAG-AA-as-law) | **LANDED** — Vite SPA console on the Design System; Capacitor member app at reach phase; WCAG 2.1 AA as build law with its honest automation ceiling | D-008 |
+| S11 | Data platform & infrastructure baseline (stores, queues/workflow substrate, hosting, IaC, environments) | **LANDED** — AWS + RDS PG18 multi-AZ + OpenTofu; fictional-data-only below prod | D-007 |
+| S12 | Decision-graph compilation (campus docs → typed graph → ratification → versioned release; weeks not semesters) | OPEN — pipeline spec lands with ARCHITECTURE | — |
+| S13 | The development factory (repo shape, the oracle, CI, synthetic campus, agent workforce mechanics, eval-in-CI) | **LANDED** — this repo becomes the monorepo; oracle materializes first at Build Phase 1; synthetic campus graduates the demo's fiction | D-009 |
 
 **§18 stubs this pass must seed** (the Registry says "at the first product repo" —
 this is that repo): the threat model (S6) · proposed SLO values (S7) · the golden-set
@@ -140,8 +140,11 @@ is named in the build path so it cannot be missed.
 | AI runtime | Plain `anthropic` SDK, grammar-constrained structured outputs, abstention-in-schema; **card state machine in Postgres is the orchestrator** + boring Postgres queue; per-stage pinned models (Haiku 4.5 / Sonnet 5 workhorse, Opus-class escalation); ≈$0.01–0.25/report | D-004 |
 | Eval harness | Cases in own Postgres, seeded from proof-log replays; **Inspect** runs them as CI oracle gates from the first model call; every miss → permanent case | D-005 |
 | Proof-log sealing | Hash-chained append-only Postgres + two external anchor legs (RFC 3161 TSA + WORM object storage) + shipped open verifier; upgrade path: witnessed transparency log / confidential ledger | D-006 |
+| Infrastructure floor | **AWS**: RDS PostgreSQL 18 multi-AZ (+Proxy) · S3 w/ Object Lock · KMS/Secrets Manager · **OpenTofu** IaC · dev→synthetic→staging→prod, fictional data only below prod (~$100–150/mo pilot floor) | D-007 |
+| Surfaces | Vite 8 + React 19 + TanStack Router SPA console on the **Libration Design System**, served by the spine; **Capacitor 8** member app at reach phase (in-app inbox = confirmed-read anchor); WCAG 2.1 AA law + axe-in-oracle floor + manual AT passes | D-008 |
+| Repo & factory | This repo = the platform monorepo; §22 oracle materialized as Build Phase 1's first commit; uv + pnpm workspaces; synthetic campus from the demo's fiction; GATE_CHECKS staged in; dependency register opens with this stack | D-009 |
 
-*Remaining rows populate as S4–S6 doctrine, S7, S10–S13 close.*
+*Remaining rows populate as S4–S6 doctrine, S7, S12 close.*
 
 ## 5 · The mechanics spec
 

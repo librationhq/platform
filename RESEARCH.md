@@ -688,7 +688,24 @@ court-order door that never becomes a customer door).
    three-state delivery display, correction banners, refusal wall) — mapped to
    real-system equivalents in ARCHITECTURE.
 
-**Findings:** *(pending)*
+**Findings (landed 2026-07-18; delegated researcher, condensed; verdict → D-008):**
+- *Surface stack facts:* React 19 (19.2.7, 2026-06-01) stable floor; Next.js 16
+  (Turbopack default) = the only stable-major first-party SSR option; **Vite 8
+  (Rolldown bundler, GA 2026-03-12)** stable-major; TanStack Start still RC;
+  Node 24 Active LTS (EOL 2028-04) [high].
+- *A11y-in-CI:* axe-core 4.12.1 + @axe-core/playwright 4.12.1 (Deque,
+  actively maintained; first-party Playwright docs) = the 2026 default stack;
+  **honest ceiling: ~57% of issues by volume / ~30% of WCAG AA criteria are
+  automatable** (Deque coverage report; GDS audit ~40%) — CI is a regression
+  floor, never a conformance claim; manual/AT passes remain mandatory [high/med].
+- *Member-app reach:* Capacitor 8 (2025-12-08; native APNs/FCM via official
+  plugin) and Expo SDK 56 (EAS $0–19/mo at pilot MAU) both viable native-push
+  wrappers; **iOS 26 made every A2HS site a web app and Declarative Web Push
+  shipped (Safari 18.4)** — but iOS web push still requires manual
+  Add-to-Home-Screen: the native-vs-PWA push reliability asymmetry persists in
+  Apple's own model [high].
+
+*(S11 findings live in their own section below.)*
 
 ---
 
@@ -709,7 +726,32 @@ court-order door that never becomes a customer door).
    (dev/synthetic/staging/prod) and their data rules (synthetic-only below prod).
 5. Cost baseline: monthly infra at pilot scale — order of magnitude.
 
-**Findings:** *(pending)*
+**Findings (landed 2026-07-18; delegated researcher, condensed; verdict → D-007;
+PG18-mechanics scratch spike dispatched separately):**
+- **PG18 on managed (the load-bearing answer): 8 of 9 providers GA.** RDS GA
+  2025-11-14 (18.4 current; **pgvector 0.8.2**; pgaudit/pg_cron; 100+ curated
+  extensions); Aurora GA 2026-06-11; Cloud SQL GA 2025-11-20 (**PG18 default**;
+  pgvector 0.8.1); AlloyDB GA 2026-05-11; Azure Flexible GA ~2025-12-02 (80+
+  extensions); Neon GA 2026-05-01 (default since 06-05); Crunchy 2025-11-07;
+  Tiger Cloud default. **Supabase: NO — platform on PG17, "eventually in 2026"**
+  [high]. Caveat carried: Aurora/AlloyDB are PG-*compatible* engines — one-time
+  behavioral verification of WITHOUT OVERLAPS/PERIOD FKs required before
+  treating as vanilla (→ spike covers vanilla PG18; engine test at build if
+  Aurora ever chosen) [high].
+- *Pilot-scale HA cost band:* ~$70–150/mo list (RDS db.t4g.medium Multi-AZ
+  ≈$95 + storage; RDS Proxy ≈$22; Crunchy Standard-4+HA ≈$140; Neon ≈$77
+  compute-hours model) [med-high].
+- *Compliance asymmetry:* hyperscalers publish explicit FERPA artifacts —
+  **AWS has a dedicated FERPA whitepaper; Microsoft commits to school-official
+  designation in its DPA**; indie providers (Neon/Supabase/Crunchy/Tiger)
+  document SOC 2/HIPAA but no FERPA pages [high/med].
+- *IaC:* Terraform 1.15.7 BUSL-1.1 under IBM vs **OpenTofu 1.12.4 MPL-2.0,
+  CNCF Sandbox 2025-04-23**, mutually feature-converging, **same provider
+  ecosystem either way** (providers were never BUSL) [high].
+- *Monorepo:* **uv workspaces (0.11.x; Cargo-style single lockfile) + pnpm 11
+  workspaces** is the documented low-machinery Python+TS pattern; Turborepo
+  optional; Nx/Bazel warranted only at ~20+ packages or unified cross-language
+  graphs [high/med].
 
 ---
 
@@ -752,4 +794,8 @@ court-order door that never becomes a customer door).
 5. Dependency register (E5.7/§18): first entries begin with the stack verdicts —
    the register's home and format in the platform repo.
 
-**Findings:** *(pending)*
+**Findings:** discharged into **D-009** (2026-07-18) — this repo becomes the
+platform monorepo; §22 oracle materializes as Build Phase 1's first commit; uv +
+pnpm workspaces; the synthetic campus graduates the demo's fictional institution
+with its PII-lint registers; GATE_CHECKS staged as surfaces appear; dependency
+register opens with D-002..D-008's stack; agent-workforce mechanics per §19.
