@@ -778,6 +778,21 @@ PG18-mechanics scratch spike dispatched separately):**
   workspaces** is the documented low-machinery Python+TS pattern; Turborepo
   optional; Nx/Bazel warranted only at ~20+ packages or unified cross-language
   graphs [high/med].
+- ***PG18 mechanics scratch spike: NOT RUN — honestly aborted 2026-07-18.***
+  A live verification of the D-002/D-014 mechanics (WITHOUT OVERLAPS /
+  PERIOD FKs, hash-chain append-only + owner-tamper detection, recursive-CTE
+  traversal, pgvector HNSW, RLS FORCE pitfall) was staged as six SQL files but
+  **zero SQL executed**: Docker Desktop's engine API reported healthy while
+  its VM egress path was dead (no pull moved a byte in ~12 min, incl. a 3.5MB
+  probe; host→registry itself resolved in 0.24s — the known headless
+  cold-start vpnkit failure), and no local PostgreSQL of any version existed
+  as fallback. Full cleanup confirmed (no container/images/scratch left;
+  Docker quit). *Standing:* the mechanics rest on documented PG18 core
+  features [high, dated sources above]; the binding verification is Build
+  Phase 1's oracle — **AC-9 (bitemporal query) and AC-12 (sealed-store
+  physics) exercise exactly these** — plus the retry recipe: start Docker
+  Desktop via GUI and let it settle (or pre-pull `pgvector/pgvector:pg18`)
+  before any re-run.
 
 ---
 
