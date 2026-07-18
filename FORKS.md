@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 1 · Ruled: 0**
+**Open forks: 3 · Ruled: 0**
 
 ---
 
@@ -40,5 +40,68 @@ the covenant posture where the company itself is the brand of restraint. Second:
 **(c)** if the sales motion proves it needs a SKU-shaped name — decide no later
 than first-pilot signature so nothing ships renamed. Confidence: low-moderate —
 this is taste, and the taste is yours.
+
+**Ruling.** *(pending)*
+
+---
+
+## F-002 · Recipient language access — OPEN — 2026-07-18
+
+**The fork.** The sweep found the one silence the vision cannot afford: is
+guidance English-only? US campuses carry large limited-English-proficiency
+populations — including the facilities trades this product arrives
+bargaining-ready for — and Title VI meaningful-access obligations bind every
+federally-funded customer (added to the counsel list regardless of ruling).
+This is product scope and priority: the founder's call.
+
+**Options.**
+- **(a) Commit the mechanism now; translations by pilot.** Member-profile
+  language attribute in the schema from the first migration; human-reviewed
+  template translations for the pilot campus's top languages by Phase 2;
+  guidance composes in the recipient's language where a reviewed template
+  exists, English otherwise — honestly marked. Buys: care for the real person
+  made real; procurement-proof; cheap because guidance is template-based.
+  Costs: translation review workflow + a few weeks of Phase-2 scope.
+- **(b) English-only through pilot, revisit at expand.** Buys: smallest scope.
+  Costs: the named risk — an accessibility-identity product that cannot tell a
+  Spanish-speaking custodian the ramp is closed; Title VI exposure lands at
+  procurement anyway.
+- **(c) Full multilingual program now.** Over-scope before a single campus.
+
+**Recommendation.** First: **(a)** — the schema attribute costs nothing now and
+the template path is the cheapest honest mechanism; the soul and the law point
+the same way. Second: **(b)** only if pilot scope demands it, with the gap
+recorded as an accepted risk in DECISIONS, never silent. Confidence:
+moderate-high.
+
+**Ruling.** *(pending)*
+
+---
+
+## F-003 · When does E16.7's "first production deployment" fire? — OPEN — 2026-07-18
+
+**The fork.** The constitution vests an **external human witness** (not the
+founder, not under company keys) at "first production deployment," and the
+covenant audit found the build path never names the trigger. The genuine
+ambiguity: Phase 3 (shadow — real reports, real person-data under our keys,
+zero sends) or Phase 4 (first live sends)? This is an interpretation of the
+founder's own constitution — his alone. (The executor seat fires at "first
+paying institution" — likely pilot signature; now named in the crossings table
+regardless of this ruling.)
+
+**Options.**
+- **(a) Shadow is the trigger.** The stakes have appeared the moment real
+  person-data flows under our keys; the outside hand exists before the machine
+  ever touches real people. Buys: the vow kept early, cleanly. Costs: finding
+  and seating an external witness one phase sooner.
+- **(b) First live send is the trigger.** Shadow is read-only observation;
+  "production deployment" means standing between a person and harm, which
+  begins at sends. Buys: one less pre-pilot dependency. Costs: a phase where
+  real data is held with only solo-phase stand-ins watching.
+
+**Recommendation.** First: **(a)** — E16.7's own logic is "the seats fill when
+the stakes appear," and real person-data is the stakes. Second: **(b)** with
+the witness search *started* at Phase 2 so the seat is warm either way.
+Confidence: moderate — this is your constitution's word to interpret.
 
 **Ruling.** *(pending)*

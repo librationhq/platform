@@ -282,7 +282,57 @@ installer (E4.1) so traveling digests carry the status; (4) note: the draft
 says "founder-locked" — seat it only *after* locking this groundwork, so the
 sentence is true at birth.
 
-## 8 · The done bar
+## 8 · The adversarial sweep — findings ledger
+
+*Three fresh-eyes verifiers (consistency · covenant · missing-hard-problems)
+read the six files with hostile intent, 2026-07-18. Every finding is dispositioned
+here: FIX (applied in the fix pass, pointer recorded) · FORK (founder decides) ·
+DECLINED (with reason). The fix pass runs as one sweep after all three report.*
+
+**Sweep 3 — missing hard problems (landed; disposition column updates at fix):**
+
+| # | Sev | Finding (condensed) | Disposition |
+|---|---|---|---|
+| S3-1 | P0 | Proof-chain physical topology unspecified: chain granularity vs fan-out write serialization vs per-card third-party verification are incompatible as written | FIX — per-tenant chain + per-card Merkle index, sequencer/batching design, checkpoints enumerate card heads (→ D-014) |
+| S3-2 | P1 | Restore of the sealed store undesigned — PITR amputates events the world already saw; anchors at ≤24h leave an unprovable window | FIX — anchor cadence bound to RPO, restore ceremony + declared-gap record, provider-log reconciliation (→ D-014) |
+| S3-3 | P1 | Per-person crypto-shredding vs multi-person hash-chained payloads collide; schema-day-one decision | FIX — payload envelope law: person-data only as refs into a shreddable person-keyed store (→ D-014) |
+| S3-4 | P1 | Eval doctrine contradicts data law: real-miss permanent cases vs fictional-only-below-prod vs retention clocks | FIX — miss-capture as de-identify-with-fidelity-review; eval cases a named data class (→ D-005 amendment) |
+| S3-5 | P1 | Notice audience computed once; multi-week incidents never reach mid-incident arrivals — a floor-1 violation the floors can't see | FIX — standing audience recomputation on membership delta/cadence, sealed deltas (→ §5.5/§5.6) |
+| S3-6 | P1 | `verified_resolved` has no verifier, evidence, or mechanics — closes on paperwork | FIX — verification classes per issue type + honest `closed_unverified` state (→ §5.4) |
+| S3-7 | P1 | Recipient language access absent; Title VI missing from counsel list | **FORK → F-002** (founder decision) + Title VI to counsel list regardless |
+| S3-8 | P2 | After-hours approval gap: escalation into an empty room; constitution's pre-approved-template rung never carried into architecture | FIX — after-hours coverage as tenant-activation constraint; `notice-within-policy` rung named as later ladder rung (→ §7.5/§8) |
+| S3-9 | P2 | Provider hop is at-least-once; "idempotency keys everywhere" is an illusion at that boundary; no poison-message design | FIX — duplicates-over-drops declared, ambiguous-outcome projection state, reconciliation, poison quarantine (→ §5.6/§8.2) |
+| S3-10 | P2 | Approval evidence hash covers canonical data, not the rendered view; no bitemporal or replay AC | FIX — rendering-artifact hash + AC-9 (bitemporal query) + AC-10 (mid-fan-out crash replay) |
+| S3-11 | P2 | Campus-insider threat missing: the criteria engine builds a queryable disability roster exposed to lawful-access misuse | FIX — purpose-bound audience views, k-thresholded previews, no export, anomaly alerts, threat row (→ §5.6/§7.4) |
+| S3-12 | P2 | CMMS two-sided edits: close/cancel/reassign conflicts and campus-native duplicate WOs unhandled | FIX — conflict matrix; their record wins WO fields, card owns impact/notify/verify; unlinked-WO dedup poll (→ §5.3) |
+| S3-13 | P2 | Media pipeline: no AV scan, EXIF-GPS rides into views/models, CSAM duties absent | FIX — scan-quarantine, EXIF strip-and-sequester, model-call media rule (→ §5.0/§7.4) + counsel item 12 |
+| S3-14 | P2 | Legal hold missing — retention automation + litigation = spoliation machine | FIX — hold flag pausing shred clocks, two-person power, drilled (→ §6.7) + counsel item |
+| S3-15 | P3 | RESEARCH §S7/§S8/§S12 read "(pending)" while ledger says LANDED | FIX — dated discharge notes |
+
+**Sweep 2 — soul & covenant (landed; verdict: keeps the covenant, must not be
+locked until the six P1s are cured; nothing requires unwinding a committed
+decision):**
+
+| # | Sev | Finding (condensed) | Disposition |
+|---|---|---|---|
+| S2-1 | P1 | Reporter shield (floor 2) unengineered at the CMMS boundary — the work-order packet pushed into the campus's own system has no structural redaction; proof exports likewise | FIX — `RedactedPacketView` type law for every foreign projection + floor test in GATE_CHECKS + export redaction rule (→ §5.3/§5.7) |
+| S2-2 | P1 | Appeal/contest machinery is a table cell, not mechanics — no `appeal.*` events, no route for "was I covered, and why not?" | FIX — `appeal.*` event family + appeal route spec anchored in the named-humans registry + direct-honor posture (→ §5.7/§7.1) |
+| S2-3 | P1 | Report content (with incidental person-data) flows to the model provider while D-004 claims "E7.5 already bars person-data from prompts" — a false sentence in a founding record | FIX — honest flow decision recorded (purpose-bound content→provider flow, DPA/retention terms, E10.4 extended to provider-held copies; structured person-data stays barred; pre-model redaction evaluated at Phase 2, not assumed) + D-004 corrected by new record (→ D-015) |
+| S2-4 | P1 | Worker restraint asserted, not engineered — per-worker timing state with no purpose-binding, no aggregate-only structure, no export stance | FIX — purpose-bound worker data; aggregate-only performance surfaces by structure; individual records gated by institution policy flags in the graph release; employer-as-surveillance-actor threat row; Goal §11's exact wording traced (→ §5.4/§6.2/§7.4) |
+| S2-5 | P1 | E16.7 vesting tripwires missing from the build path — external-witness and executor seats absent from the crossings | FIX — two crossings rows added; trigger-interpretation question → **F-003** (founder ruling) |
+| S2-6 | P1 | Eval-data collision (= S3-4, independently found by both sweeps) | FIX — one cure (→ D-005 amendment) |
+| S2-7 | P2 | U1 auto-disposition is an AI verdict surface with no named gate | FIX — v1: operator ratifies `not_campus` dispositions; automation rides the ladder (→ §5.1) |
+| S2-8 | P2 | Floors checked at send time, never at config-compile time | FIX — floor validation as a release-blocking pipeline stage (→ §9.3) |
+| S2-9 | P2 | §6.7 stale "(S6 verdict pending)" vs LANDED ledger; retention classes named, not designed | FIX — stale line cured; retention-class table seeded from Data-Gov §3 (→ §6.7) |
+| S2-10 | P2 | Presence-capable schedule data enters with no engineered anti-locating guard | FIX — schedules added to minimization law; criteria-engine-only query shape; no person-location surface exists, structurally (→ §6.2/§5.5) |
+| S2-11 | P2 | Successor draft claims a planned artifact in present tense | FIX — "is designed in from the first migration" (→ §7) |
+| S2-12 | P2 | E11.3 property tests missing from Phase-1 ACs for the people-computing machinery | FIX — AC-11 property suites (→ §6) |
+| S2-13 | P2 | Clarify sends ride outside the approval machinery | FIX — clarify send class with its own lock; v1 operator-approved (→ §5.1/§5.6) |
+| S2-14..20 | P3 | understand.* events list · push read = receipt+open conjunction · stale §2 note · §5.0 sequestration wording · readability/calibration ACs · D-008 2.2-vs-2.1 sentence · plan-pattern-library note | FIX — all, in the same pass |
+
+**Sweep 1 (consistency/implementability):** *pending*
+
+## 8b · The done bar
 
 - [ ] GROUNDWORK.md readable in one sitting, implementable as-is
 - [ ] ARCHITECTURE.md traceable end to end (one report, arrival → sealed proof)
