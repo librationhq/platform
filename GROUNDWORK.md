@@ -1,9 +1,11 @@
 # THE GROUNDWORK — the founding pass of the Libration AI Platform
 
-**Status: IN FLIGHT** · opened 2026-07-18 · this header section tracks the live pass
-and converges to the final record when the founder locks it. The finished document
-reads in one sitting and is implementable as-is; every section ends in a committed
-decision (→ DECISIONS.md) or a named fork (→ FORKS.md).
+**Status: LOCK-READY** · opened and completed 2026-07-18 · six fresh-eyes
+verification rounds green; the terminal verdict was **zero non-founder
+findings**. This document reads in one sitting and is implementable as-is;
+every section ends in a committed decision (→ DECISIONS.md) or a named fork
+(→ FORKS.md). It converges to the final record at the founder's lock — the
+one act, with the three fork rulings and the SLO ratification, that remains.
 
 ## 0 · Charter and declaration
 
