@@ -744,3 +744,34 @@ S1 batch rows itemized to S1-5..24. (10) F-003's fabricated self-quote
 replaced with §7.5's real words; citation styles normalized; this file's
 header now names its thin-record convention. **Gate check.** Gate 5 —
 the record now survives its own recount. **Confidence.** High.
+
+---
+
+## D-021 · Cure round 3 — the terminal verifier's four residuals, executed — 2026-07-18
+
+Thin record (named as such). The fifth fresh-eyes round (round 3) verified
+cure round 2 cure-by-cure, refused a premature ZERO, and returned four
+mechanical residuals + three nits — all executed same-day:
+(1) **The count, with its honest history:** the §8 tables enumerate **59
+numbered / 58 unique** findings. D-020's "58/57" was true at its writing —
+the count grew by one when that same round itemized the S1 batch rows, giving
+a previously ID-less finding its own row. The done bar now carries 59/58 with
+the growth explained; D-020's sentence stands as append-only history,
+corrected here by pointing back (the D-015 convention).
+(2) §5.9's `active → resolved_pending_proof` guard tightened to "resolve
+track at `verified_resolved`" — `closed_unverified` can never formally
+satisfy the resolved path; §5.6's notice-chain arrows regrouped to §5.9's
+canonical shape (update loop cycles within `notice_active`; `expired` and
+`notice_resolved` are alternative terminals).
+(3) GROUNDWORK §4's trust-fabric cell: 10 → 11 threat rows (the cell round 2
+missed while adding the 11th row — a CLASS-EDIT miss, now swept).
+(4) **D-013's blanket sentence bounded by pointing back:** its "idempotency
+keys on every people-touching operation" is honest only inside our boundary —
+the provider hop is at-least-once and is governed by §5.6's
+duplicates-over-drops law with `outcome_ambiguous` reconciliation (§8.2).
+D-013 stands unedited; this record is its correction.
+Nits also closed: the export event named (`access.export_generated`, §5.7);
+F-003's deixis resolution bracketed; D-019 hereby carries the "thin record"
+label the header promises (it is one).
+**Gate check.** Gate 5 — the recount now reproduces the headline, and the
+history of the count is itself recorded. **Confidence.** High.

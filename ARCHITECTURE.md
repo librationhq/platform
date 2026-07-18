@@ -324,8 +324,10 @@ logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
 delivery projections (§5.6a table below governs their states); **the notice is
 a card sub-object with its own lifecycle** (mirrored by the protect track's
 `guiding` state, §5.9): `draft → pending_approval → approved → dispatching →
-notice_active(expiry clock) → update_due → updated/corrected/expired →
-notice_resolved`. The stale
+notice_active(expiry clock) ⟲ update_due/updated/corrected → expired |
+notice_resolved` (matching §5.9's canonical grouping: the update loop cycles
+within `notice_active`; `expired` and `notice_resolved` are alternative
+terminals). The stale
 sweep is a standing job: `update_due` breached → operator task + escalation,
 sealed. Events: `notice.drafted/approved/dispatched/updated/corrected/expired/
 resolved/clarify_sent`, `delivery.state_changed` per projection with the raw
@@ -439,7 +441,8 @@ institution will not.
 **Proof reports.** Per-card sealed export (human PDF + machine JSON): the event
 chain, approvals with evidence hashes, delivery outcomes including `unreached`,
 corrections — with the chain-checkpoint reference so the **shipped open
-verifier** (D-006) can validate it without us. An export is itself an event.
+verifier** (D-006) can validate it without us. An export is itself an event
+(`access.export_generated`).
 
 ### 5.8 Cross-cutting: the emergency-like path · degraded mode
 
@@ -495,7 +498,7 @@ state except through the named transitions below.)*
 | `triaged` | `active` | routing succeeds → resolve + protect tracks open |
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
 | any | `redirected_emergency` *(overlay)* | U1 emergency-like fires — overlays the current state; tracks continue; card cannot reach `resolved` until `redirect.handoff_confirmed` |
-| `active` | `resolved_pending_proof` | resolve track terminal AND protect track terminal |
+| `active` | `resolved_pending_proof` | resolve track at `verified_resolved` AND protect track terminal (`closed_unverified` never satisfies the resolved path) |
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
 | `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved` |
 

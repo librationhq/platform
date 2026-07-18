@@ -158,7 +158,7 @@ is named in the build path so it cannot be missed.
 | Repo & factory | This repo = the platform monorepo; §22 oracle materialized as Build Phase 1's first commit; uv + pnpm workspaces; synthetic campus from the demo's fiction; GATE_CHECKS staged in; dependency register opens with this stack | D-009 |
 | Integration doctrine | Typed projections of the card; push-to-create / poll-to-track; `RedactedPacketView` at every foreign boundary; per-campus credential custody; SAML2+MDQ+InCommon+REFEDS identity floor | D-010 |
 | Reach doctrine | In-app inbox anchor · per-channel honest ceilings · voice+DTMF high-need ack · deterministic criteria with inclusion traces · 10DLC Higher-Ed posture · CSP selected at Phase-2 start against recorded criteria; Phase-1 email = SES | D-011, D-019 |
-| Trust fabric | Three-lock approval invariant w/ rendering-artifact evidence · pooled RLS + guardrails + dedicated-DB reserve tier · named-humans registry · threat model seeded (10 rows) · crossings named incl. E16.7 seats · `appeal.*` machinery | D-012, D-014, D-015 |
+| Trust fabric | Three-lock approval invariant w/ rendering-artifact evidence · pooled RLS + guardrails + dedicated-DB reserve tier · named-humans registry · threat model seeded (11 rows) · crossings named incl. E16.7 seats · `appeal.*` machinery | D-012, D-014, D-015 |
 | Reliability | SLO values proposed for §18 ratification (anchor freshness ≤5 min per D-014) · degradation ladder engineered · duplicates-over-drops at the provider hop · restore ceremony · on-call honesty | D-013, D-014 |
 | Graph pipeline | ingest → draft → ratify (+ release-blocking floor validation) → immutable release → drift watch; onboarding-cost metric | D-017 |
 
@@ -418,11 +418,13 @@ with the named fixes, no committed decision unwinds):**
       FORKS.md (F-001..F-003) — nothing ambiguous
 - [x] §18 stubs seeded: threat model (11 rows, §7.4) · SLO proposals (§8.1) ·
       golden-set plan (D-018)
-- [x] Adversarial sweep run and survived — three fresh-eyes verifiers, **58
-      numbered findings (57 unique — S2-6 duplicates S3-4)**, every FIX
-      disposition executed same-day and then re-verified by a fourth
-      fresh-eyes round whose own findings were cured in round 2 (§8);
-      combined verdict: covenant kept, no committed decision unwound
+- [x] Adversarial sweep run and survived — three fresh-eyes verifiers, **59
+      numbered findings (58 unique — S2-6 duplicates S3-4; the count grew by
+      one when cure round 2 gave every batch finding its own row)**, every
+      FIX disposition executed same-day, then re-verified by a fourth
+      fresh-eyes round (its 13 findings cured in round 2) and a fifth
+      terminal round (its 4 residuals cured in round 3) — see §8; combined
+      verdict: covenant kept, no committed decision unwound
 - [x] Closing report in work-manifest discipline, ending with the fork ledger
 - [ ] **Founder lock — then the groundwork stands** *(the one box only the
       founder can tick; F-001/F-002/F-003 rulings + SLO ratification ride it)*

@@ -90,7 +90,8 @@ paying institution" — likely pilot signature; the fix pass has named it in the
 crossings table, ARCHITECTURE §7.5, regardless of this ruling — and the
 external-witness seat appears there conditioned on this ruling, in §7.5's own
 words: *vested if F-003 rules shadow = first production deployment* / *vested
-no later than first real send, whichever way F-003 rules*.)
+no later than [first real send], whichever way F-003 rules* — bracketed term
+resolves the table row's "here".)
 
 **Options.**
 - **(a) Shadow is the trigger.** The stakes have appeared the moment real
