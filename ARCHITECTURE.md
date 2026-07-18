@@ -1,10 +1,11 @@
 # ARCHITECTURE — the system design and the mechanics spec
 
-*Status: SKELETON (2026-07-18) — structure and settled constraints seated; stage
-specs descend to engineering truth as streams land. Reading rule: choices are
-argued in DECISIONS.md / FORKS.md; this file states the design and traces it.
-The bar (founder's §V): a reader can trace one report from arrival to sealed
-proof with nothing waved away.*
+*Status: FULL DRAFT (2026-07-18) — all eight stages, the trust fabric, the
+reliability posture, and the topology are specified; pending the adversarial
+sweep and the founder's lock. Reading rule: choices are argued in DECISIONS.md /
+FORKS.md; this file states the design and traces it. The bar (founder's §V): a
+reader can trace one report from arrival to sealed proof with nothing waved
+away.*
 
 ---
 
@@ -68,37 +69,165 @@ AI steps: what enters, which model call, what leaves, the confidence gate, the
 "I don't know" route) · **State transitions** (card + projections) · **Timeouts** ·
 **Human gates** · **Failure & degradation** · **Proof events emitted**.*
 
-### 5.0 Intake — report arrives / space reports (Perceive: headroom)
-*(pending — S4 normalization schema; every intake path lands in one typed report
-schema with provenance + verification tier)*
+### 5.0 Intake — every path lands in one typed Report
 
-### 5.1 Understand
-*(pending — S2; enumerated AI steps: relevance/disposition → classification →
-asset/location resolution → urgency → duplicate candidates → missing-info →
-confidence; emergency-like classifier fails toward 911 per Goal §11; below
-threshold routes to operator raw — "I don't know" is honored)*
+**Inputs → one schema.** All intake paths — member surface, operator console,
+coordinator relay, campus email, outage-page prompt (and, later, Perception's
+self-reports, reserved in the enum now) — normalize into a single `Report`:
+`{source_channel, reporter_ref, verification_tier, content{text, media_refs[]},
+location_hints[], occurred_at?, received_at, provenance{source, chain, time}}`.
+Verification tiers are explicit: `authenticated_member · operator · coordinator_relay
+· email_domain_verified · unverified` — a tier is provenance, never a verdict
+(Goal §4.1: unverified reports still enter, as low-reliability signals).
 
-### 5.2 Route
-*(pending — decision-graph resolution; ownership as a typed, accountable
-assignment with acknowledgment clocks)*
+**Steps.** (1) Channel adapter parses (email path: DMARC-checked; failing DMARC
+→ `unverified` tier, never dropped); (2) media lands in the content store
+(crypto-shreddable, E10.3), only hashes enter the proof log; (3) intake
+metadata (device location, IP) is **sequestered** into a separate short-clock
+store — used for verification and de-dup only, never joined to impact-owner
+views (Data-Gov §3, structural not procedural); (4) content-keyed throttles
+apply (burst of near-duplicates → collapsed; per-§18's examples table this is
+discernment — **no person-attached limit exists in v1 by structure**, because
+any such limit is a judgment and its machinery is not yet built); (5) card
+opened, state `received`.
 
-### 5.3 Work order
-*(pending — packet draft; CMMS projection lifecycle: draft → pushed → linked →
-status-synced; integrate-first mechanics from S4)*
+**Proof events.** `report.received` (provenance, tier, content hashes) ·
+`report.media_stored`. **Failure/degradation:** an intake adapter down = its
+provider queues (SES stores mail; the web surface queues client-side with
+visible "queued" state); no report is ever silently lost — a dropped intake is
+a P1 incident by definition. **Timeouts:** none — intake never waits on AI.
 
-### 5.4 Assign / coordinate
-*(pending — recommendation vs auto-assign under campus policy; acknowledgment
-states; stale escalation)*
+### 5.1 Understand — the enumerated AI pipeline
 
-### 5.5 Assess impact
-*(pending — radius estimation (AI-assisted) vs recipient resolution
-(deterministic, criteria engine); declared dependencies; doubt → include)*
+Eight named steps, U1–U8. Every step is one pinned-model structured-output call
+(D-004): schema with abstention members, `ai_runs` row (model id+version,
+prompt hash, input refs, output, confidence, tokens, latency), claims-not-facts
+output (E6.1: everything here is a **claim** until corroborated or ratified).
+No U-step has tools; no U-step output reaches the action plane except through
+the typed decision layer (E5.2 — this is the injection firewall, by
+architecture). Per-step timeout budget: 10s p95 / 30s hard; timeout or
+`stop_reason: refusal` → the step yields `abstained` and the card routes to
+**`triage_review`** with everything gathered so far shown to the operator *as
+claims* — the system degrades to a good inbox, never to silence.
 
-### 5.6 Notify
+| Step | What enters | Model work (structured output) | Gate & routes |
+|---|---|---|---|
+| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, rationale, confidence}` | **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow: reporter told where it went or why not + `report.dispositioned` sealed — rejection is a verdict too (Goal §4.2) |
+| **U2 classification** | U1-passed report | Issue type from the fixed taxonomy + `unknown` member | `unknown` or low confidence → triage_review |
+| **U3 asset/location resolution** | Report + graph release slice | Deterministic matcher first (IDs, exact names); model assists fuzzy text → ranked candidate graph entities + `no_match` | Ambiguity above threshold → operator disambiguation task; **never a guessed entity**. Resolution records the graph version used |
+| **U4 urgency & sensitivity** | Classified report | Bounded urgency enum + safety-adjacent flag + rationale | Safety-adjacent flag raises approval scrutiny downstream; never auto-acts |
+| **U5 duplicate candidates** | Card + pgvector recall over episodic store + rule keys (asset+type+window) | Ranked duplicate candidates with per-candidate evidence | Merge is **operator-ratified** in v1; auto-merge is a trust-ladder question for later, not a default |
+| **U6 missing info** | Card so far | What's missing + a drafted clarify question | Clarify sends ride the reporter's channel per policy; drafted ≠ sent |
+| **U7 packet draft** | Card + graph slice | The Work-Order Packet fields (Goal §4.4) | Draft only; operator may edit (edits recorded) |
+| **U8 impact hypothesis** | Card + dependency edges | Radius *hypothesis*: affected entities + suggested recipient groups + reasoning | **A claim for §5.5's deterministic engine — never a recipient list.** |
 
-*(approval-invariant mechanics, composition redaction, caps/kill-switch, stale
-sweep: pending with S6 trust-fabric verdicts. The delivery-honesty core is
-settled below — evidence RESEARCH §S5, landed 2026-07-18.)*
+Model mix (D-004): Haiku 4.5 for U1/U5/U6, Sonnet 5 for U2/U3/U4/U7/U8,
+Opus-class escalation on operator-flagged hard cases; campus-context prefix
+prompt-cached. Every threshold is a Registry value proposed at eval-set birth.
+
+### 5.2 Route — ownership resolved from the graph, explainably
+
+**Deterministic.** `(issue_class, entities, urgency, calendar)` → the graph
+release in force resolves owner, backups, and SLA clocks; the **rule path is
+recorded** (which edges, which release) so every routing is explainable and
+replayable. No owner resolvable → `routing_exception` → operator with the
+partial path shown. **Ownership is a typed assignment**: `{owner_ref,
+accepted_sla, ack_deadline}`; acknowledgment clocks start at assignment;
+`route.resolved` / `route.exception` sealed. AI never routes — it classified;
+the graph routes; a human can always override (override recorded with reason).
+
+### 5.3 Work order — integrate-first as a typed projection
+
+The packet becomes a **CMMS projection** (card sub-object, own lifecycle):
+`draft → pushed → linked → status_synced(...) → closed`, or `push_failed` /
+`sync_degraded` — visible states, never silent. Adapter law (evidence S4: the
+field is API-writable but event-deaf): **push-to-create with idempotency keys;
+poll-to-track** on per-campus cadence; their work-order ID is the record of
+record, ours the join object; retries with backoff; a poll gap past threshold
+= `sync_degraded` shown to operators and sealed (`workorder.sync_degraded`).
+Adapter credentials are per-campus custody (named API users are the field's
+reality — vaulted, rotated on the campus's policy, access-logged). Campuses
+with no CMMS use our own work-order store — same projection interface, so proof
+never forks. Events: `workorder.drafted/pushed/linked/status_changed/closed`.
+
+### 5.4 Assign / coordinate — clocks that cannot rot silently
+
+Where assignment lives in the campus CMMS, we mirror it (projection states);
+where it lives with us: dispatcher assigns in v1 (recommendation engine is a
+later rung — recorded, not built); assignee acknowledgment starts the work
+clock; **stale machinery is constitutional**: `assigned` without ack past
+deadline → visible escalation to backup owner + manager (`assign.stale_escalated`)
+— the repair-side analog of floor 4: delay never becomes a quiet veto. States:
+`unassigned → assigned → acknowledged → in_progress → work_done →
+verified_resolved`, each with clocks and sealed transitions.
+
+### 5.5 Assess impact — the criteria engine, deterministic to the person
+
+**The law of this stage: AI may hypothesize the radius; only the graph computes
+the people; doubt resolves toward the plausibly exposed.**
+
+**Inputs.** Ratified affected entities (U3 + operator), the impact window,
+the graph release (spaces, typed dependency edges, recipient groups), declared
+dependencies (Goal §4.6 — the flag, never the diagnosis), membership relations
+from SIS adapters (residence, registration + meeting times/locations, roles),
+each membership row carrying **source + as-of freshness** (bitemporal: resolved
+as-valid-in-the-impact-window).
+
+**Steps.** (1) Expand affected entities across typed dependency edges with
+per-edge-type rules (elevator → its routes → route-dependent members; utility →
+served spaces), bounded depth, all rule versions recorded. (2) Apply
+**doubt-expansions** — versioned rules like "water intrusion: include floor
+below," "route closure: include whole accessible route" — inclusion is the
+default at the margin. (3) Resolve entities → people through memberships valid
+in the window. (4) Union declared dependencies (their holders are flagged
+`high_need` where the declaration says the failure blocks them). (5) Dedupe →
+the recipient set, **each recipient carrying an inclusion-reason trace**
+(edge path + membership source + rule versions). (6) Snapshot everything —
+criteria version, graph release, memberships-as-of — into
+`impact.assessed`. An AI-proposed expansion beyond the rules is a claim the
+operator ratifies (`impact.expanded{by, reason}`); a *narrowing* below the
+computed set is an operator act with recorded reason and floor-1 scrutiny —
+deciding who is *not* affected is a verdict too (Vision §V). `no_impact_beyond_repair`
+is an explicit, recorded determination, never a default.
+
+### 5.6 Notify — the approval invariant, then honest delivery
+
+**Composition.** The guidance composer consumes a **RedactedCardView** — a type
+that structurally lacks reporter identity, raw report content, internal
+reasoning, and accusation-bearing fields (E6.4 made unrepresentable, not
+filtered). Templates answer the Goal §4.7 questions; plain-language and
+readability budgets are oracle-checked (E15.3: short sentences, no jargon,
+screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
+**owner · approval · expiry/next-update** (E5.1).
+
+**The named-human approval invariant — three locks, one truth.**
+1. *Type lock:* `dispatch()` accepts only an `ApprovalToken` constructible
+   solely from a persisted approval row — unreachable states over discipline.
+2. *Schema lock:* `notices.approval_id NOT NULL REFERENCES approvals(id)`;
+   the approval row carries the approver's identity ref (a named human in the
+   tenant registry), the recorded reason, the timestamp, and the **hash of the
+   evidence view as approved** — content hash + audience snapshot + criteria
+   trace — E7.7's evidence-bearing approval, sealed. Any change to content or
+   audience after approval **invalidates it** (hash mismatch → back to
+   `pending_approval`).
+3. *Action-plane lock:* the send worker independently re-verifies approval,
+   policy floors, **blast-radius caps** (recipient count vs cap → over-cap
+   requires distinct re-approval, E9.2), and the **kill switch** (tenant +
+   global send-freeze flags, drilled) before any provider call.
+
+Approval budgets and sampling (E7.7, §18 values) apply from v1. The four E5.3
+floors are compiled here: guidance cannot be disabled while proof collection
+runs; reporter identity can never reach recipients; no config reaches an
+unbounded verdict; **an approval sitting past the campus SLA forces a visible,
+logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
+
+**Dispatch & lifecycle.** Approved notice fans out to per-recipient-per-channel
+delivery projections (§5.6a table below governs their states); notice states:
+`draft → pending_approval → approved → dispatching → active(expiry clock) →
+update_due → updated/corrected/expired → resolved`. The stale sweep is a
+standing job: `update_due` breached → operator task + escalation, sealed.
+Events: `notice.drafted/approved/dispatched/updated/corrected/expired`,
+`delivery.state_changed` per projection with the raw receipt reference.
 
 **5.6a The delivery-honesty law, per channel.** Every notice fans out into
 per-recipient-per-channel **delivery projections** (typed sub-objects of the
@@ -131,12 +260,65 @@ sending identity, branded short domain; enrollment-time informational consent
 per the FCC's school ruling); opt-out honored ≤10 business days by automation;
 campus-subdomain email sending under the 2024+ bulk-sender rules.
 
-### 5.7 Prove
-*(pending — event taxonomy; sealing mechanics from S6; correction events;
-member's own-record access; proof report generation)*
+### 5.7 Prove — the sealed spine
 
-### 5.8 Cross-cutting: the emergency-like path, degraded mode, corrections
-*(pending — S6/S7)*
+**Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
+· route.* · workorder.* · assign.* · impact.* · notice.* · delivery.* ·
+redirect.* · correction.* · degrade.* · access.*`. Every event:
+`{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
+row_hash, recorded_at}` on the D-006 store: INSERT-only by privilege + trigger
+guard, hash-chained, chain heads anchored on schedule (RFC 3161 TSA + WORM
+checkpoint exports). **Actor is never nullable** — every event answers "who."
+
+**Corrections are events, never edits.** `correction.issued{corrects_event_id,
+reason, actor}`; surfaces render the corrected state with the history visible
+(the demo's correction doctrine, graduated). Retractions are corrections with
+reach: a corrected active notice re-notifies its recipients through the same
+delivery machinery.
+
+**The member's own record (E10.6).** Any member may view their record: notices
+addressed to them, delivery states, their reports' dispositions — redacted of
+others' person-data; **the access itself is logged** (`access.member_view`,
+E10.2: who looked, at what, when). Honored by Libration directly if the
+institution will not.
+
+**Proof reports.** Per-card sealed export (human PDF + machine JSON): the event
+chain, approvals with evidence hashes, delivery outcomes including `unreached`,
+corrections — with the chain-checkpoint reference so the **shipped open
+verifier** (D-006) can validate it without us. An export is itself an event.
+
+### 5.8 Cross-cutting: the emergency-like path · degraded mode
+
+**Emergency-like (Goal §11, verbatim as machinery).** U1 fires recall-biased →
+(1) the reporter sees the 911/campus-safety redirect **immediately and
+unmistakably**, before any other response; (2) the card enters
+`redirected_emergency` — **a state, never a disposal** — and the deflection is
+sealed: timestamp, classification, *exactly what the reporter was told*
+(`redirect.deflection_sealed`); (3) a typed **handoff projection** engages the
+pre-configured campus-safety channel (direct channel first per the locked
+posture — phone/SMS to the safety desk with acknowledgment; vendor-API leg only
+if a pilot demands digital handoff) and the card **holds open until a named
+human confirms the handoff landed** (`redirect.handoff_confirmed{by}`);
+(4) tenant validation law: **no configured handoff channel ⇒ the tenant cannot
+be activated** — the go-live blocker is a schema constraint, not a checklist
+item. A declared dependency that turns a routine failure into personal danger
+(Goal §4.6) escalates through this same path. The false-deflection is the
+accepted error; the missed emergency is not.
+
+**Degraded mode is a designed state** (engineered per dependency; every entry
+and exit self-records as `degrade.entered/exited{scope, window}` — an
+interruption is never an unexplained gap):
+
+| Dependency down | Behavior | Operator/member truth |
+|---|---|---|
+| Model API slow/down | U-steps time out → cards to `triage_review` raw within seconds; intake unaffected; SLA clocks keep running; recovered backlog replays | Console banner "AI assist degraded — raw triage"; nothing waits silently |
+| A reach channel down | Per-recipient failover to next channel in plan; high-need without any live channel → human task | Delivery projections show channel failure honestly |
+| CMMS adapter failing | `sync_degraded` on affected projections; queued pushes retry | Visible per-card; never fake "pushed" |
+| SIS feed stale | Criteria engine stamps membership freshness; past threshold → operator warning on audience quality | Approval evidence view shows data-as-of |
+| Database degraded | Static status page; email intake queues provider-side; **the campus manual path (phone tree, coordinator round) is never decommissioned** — it is named in the tenant runbook from day one | Members see plain degradation, not silence |
+
+The kill switch (§5.6) and serious-event mode (E9.2 — automation suspended,
+humans take the loop, transitions logged) are drilled before first live send.
 
 ## 6 · Memory — what Libration remembers and how
 
@@ -188,13 +370,116 @@ memory store above inherits them. Retention deletes content and keeps proof
 (hash-preserving crypto-shredding, E10.3).
 
 ## 7 · The trust fabric
-*(pending — S6: approval/authz, tenancy, sealed proof store, secrets, threat-model
-seed mapped to controls, cliff/tier crossings)*
+
+**7.1 Identity & roles.** SSO: SAML2 SP with MDQ + InCommon Sponsored-Partner
+membership (sponsor letter at first pilot; ~$3,200 first year) + bilateral
+Entra/Okta SAML/OIDC (evidence S4). Every acting human maps to a **tenant
+named-humans registry** entry (the per-campus analog of E16.1): approver,
+safety contact, escalation owners — approvals and appeals resolve to these, by
+construction. Roles: `member · reporter · coordinator · operator · approver ·
+impact_owner · manager · campus_admin · libration_admin`, scoped by
+zone/building where the graph says so. Nobody approves their own gated work.
+
+**7.2 Tenancy.** Pooled Postgres with **RLS under the documented guardrails**
+(evidence S6): `FORCE ROW LEVEL SECURITY` on every tenant table; app connects
+as a non-owner role; tenant GUC set per-connection with pooling discipline; no
+`SECURITY DEFINER` without an audit entry; **policy tests in the oracle**
+(cross-tenant probes that must fail). A **dedicated-DB tier** is held in
+reserve as the HECVAT "single-tenant?" answer for regulated/flagship buyers.
+On-prem is not offered (trend evidence + tiny team); revisit only on a real
+RFP's hard requirement — that arrival is a fork, not a drift.
+
+**7.3 Secrets & supply chain (E9.4 concrete).** KMS + Secrets Manager;
+short-lived credentials; zero standing prod access (JIT elevation, logged,
+expiring); per-campus CMMS credentials vaulted and access-logged; dependencies
+pinned + hashed (uv/pnpm lockfiles), secret-scan and dependency audit in the
+oracle; builds signed at the CI boundary.
+
+**7.4 The threat model — §18's stub, seeded** (each entry lands with its
+control now and its test/drill at build):
+
+| Threat | Structural control | Test/drill |
+|---|---|---|
+| Hostile reporter (fabricated/poisoned reports) | Epistemic types — reports are signals; corroboration before reach (E6.2); recall-biased 911 screen tolerates false deflection; content-keyed throttles | Adversarial report suite in evals (E9.1: abuse cases are test cases) |
+| Prompt injection via report content | U-steps are tool-less, typed-output, decision-plane-gated (E5.2); injected instructions can only ever become *claims* | Injection corpus in the eval suite; red-team cadence |
+| Notification-channel hijack | Approval invariant's three locks; caps; kill switch; sender-identity custody (10DLC brand, DKIM keys) in vault | Kill-switch + cap drills; sender-auth audit |
+| Compromised insider | Least privilege; person-data access logged (E10.2); approvals attributable; proof log binds against us too | Access-log review cadence; anomaly alerts |
+| State-level coordinated deception | Corroboration policy across independent signals; discernment before action; serious-event mode hands the loop to humans | Tabletop drill with synthetic campaign |
+| Model supply chain | Pinned model versions (E7.3); eval gate + shadow on upgrades; no silent vendor-default drift | Eval regression on every model change |
+| Data exfiltration | Minimization (we hold little); RLS; egress controls; content crypto-shredding | Exit/deletion drill (E5.8/E10.3) |
+| Founder-account compromise (solo phase) | Hardware-key MFA everywhere; break-glass logged with 48h review (E12.4); witness trail | Credential-rotation drill |
+
+**7.5 The cliff/tier crossings — named, with their gates.**
+
+| Crossing | Tier | The gate it demands |
+|---|---|---|
+| Now → all work on synthetic campus | T0/T1 | Oracle green; fictional-data lint law |
+| First real institutional config (a real campus's graph) | T2 | The graph is a vulnerability map: encryption, access controls, confidentiality terms live first; graph release ceremony on |
+| First real person-data (rosters/memberships) | T2→T3 | §10 machinery ON before ingest: retention clocks, access logging, PII-in-prompt lint, DPA signed; counsel items 1–2, 7 closed |
+| First real campus, shadow (E12.2) | T3 ceremony | Shadow mode: real reports read-only beside the campus's process, zero sends; HECVAT + VPAT delivered; handoff channel configured (activation constraint); counsel items 3–5 closed |
+| First real send | T3 (cliff 1) | Per-case named-human approval (by design at R0); caps armed + kill switch drilled; Clery-distinctness review done; delivery-state measurement live |
+| Perception build | Founder gate | Wedge-proof judged by the founder (Goal §9); conditions-only telemetry law; Judge-Agent charter written before any person-judging feature (§18) |
 
 ## 8 · Reliability — 2:14 AM behavior
-*(pending — S7: SLO proposals, the degradation ladder per dependency, model-down
-mechanics, observability, on-call honesty)*
 
-## 9 · Deployment & integration topology
-*(pending — S4/S6/S11: tenancy posture, hosting, integration adapters, environment
-ladder with synthetic-only-below-prod data rule)*
+**8.1 SLO proposals** (derived from the promises, E13.1 — **proposed values for
+the founder to ratify into §18**, measured from day one, tuned on evidence):
+time-to-understand (report → structured card or raw-triage handoff) p95 ≤ 60s,
+degraded path ≤ 5s to raw · time-to-owner (card → acknowledged owner) p95 ≤ 15
+min in business hours, after-hours per campus policy · time-to-guidance:
+campus-SLA-clocked with the floor — approval past SLA escalates visibly, always
+· stale-notice rate target 0 with page on breach · unreached-high-need
+escalation ≤ 10 min from final channel failure · proof-log anchor freshness ≤
+24h. **Page on harm-risk, never on CPU** (E13.2): active stale guidance,
+unacknowledged critical card, channel-failure cluster, kill-switch state,
+anchor-job failure.
+
+**8.2 Failure design.** The §5.8 degradation table is the canonical ladder;
+every recovery replays queued work idempotently (E5.4: duplicate send is a
+harm — idempotency keys on every people-touching operation). Backup/restore:
+RDS PITR + cross-region copies; restore drill on the §18 cadence (an untested
+backup is not a backup, E11.2). Worst-night drills: surge (synthetic-campus
+load), model-down, channel-down, serious-event transition.
+
+**8.3 Observability.** OTel end-to-end with `card_id`/`ai_run_id` correlation;
+the AI dashboard reads `ai_runs` (confidence trends, abstention rates, eval
+drift vs baseline — E7.6); Langfuse self-host optional as the trace viewer.
+Dashboards speak the covenant's numbers (§8.1), not vanity metrics.
+
+**8.4 On-call honesty.** Pilot phase: business-hours human response, automated
+degradation + status page always, and the campus's own manual path named in
+the runbook — **the 2:14 AM promise is safe degradation and honest visibility,
+never a pretended NOC.** The support commitment in the pilot MSA says exactly
+this (E13.5's truth-first, applied to ourselves).
+
+## 9 · Deployment, integration topology, and the graph pipeline
+
+**9.1 Topology.** One AWS region (D-007), multi-AZ; spine API + workers
+(Python) as containerized services; console/member surfaces as static assets
+behind the API; RDS PG18 multi-AZ + RDS Proxy; S3 (content store ·
+Object-Lock checkpoint bucket); OpenTofu for everything. Environments: dev →
+synthetic (the permanent fixture campus) → staging → prod; **fictional data
+only below prod** (oracle-enforced lint, demo law graduated).
+
+**9.2 Adapters.** Every foreign system is a typed projection owner:
+CMMS adapters (AiM · Asset Essentials · WebTMA · ServiceNow — reference pair
+first per the locked strategy posture, built in pilot-#1's order), SIS/identity
+adapters (Ethos pub/sub-polling · Canvas · batch SFTP normalizer), reach
+providers (SMS/email/push/voice), the safety-handoff channel. Adapters are
+non-spine (E20.6: regenerable), their *contracts* are spine. Each adapter
+declares: auth custody, sync mode (push/poll + cadence), field map, failure
+states — all per-campus configuration in the graph release.
+
+**9.3 The decision-graph compilation pipeline (S12).** `ingest → draft →
+ratify → release → watch`: (1) **Ingest** campus documents (org charts, SLAs,
+space/asset inventories, shop assignments, ADA transition plans) through
+extraction runs — every extracted node/edge carries provenance (document, page,
+run id); (2) **Draft** graph assembled against the reference campus ontology
+(graduated from the demo's fixture shapes); (3) **Ratify**: campus + Libration
+humans review and sign per section — every accepted element records its
+ratifier; unratified extraction never routes anything; (4) **Release**:
+immutable version; cards record the release they used; (5) **Watch**: source-
+document drift → diff proposal → re-ratify. **Onboarding cost is a first-class
+metric from pilot #1** (hours-per-campus, trending down — Business §6's
+stop-rule made measurable). Baselines (learned normals) ride the same
+release/versioning machinery from week one (Goal-aligned; D-002 schema).

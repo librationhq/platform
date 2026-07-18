@@ -459,3 +459,88 @@ E19.7 (anchors unwritable once campaigns run).
 that no brick is ever laid unverified.
 
 **Confidence.** High.
+
+---
+
+## D-010 · S4: integration doctrine — typed projections, push-to-create / poll-to-track — 2026-07-18
+
+**Context/Evidence.** RESEARCH §S4: the CMMS field is API-writable but
+event-deaf; SSO reality is SAML2+MDQ+InCommon plus bilateral Entra/Okta; SIS
+data arrives keyed (Ethos), open (Canvas), or batch. **Options.** Webhook-first
+designs (rejected — the field doesn't offer them); per-vendor bespoke glue
+(rejected — unauditable sprawl). **Decision.** Every foreign interaction is a
+typed, stateful projection of the card (ARCHITECTURE §5.3, §9.2): idempotent
+push-to-create, poll-to-track with visible `sync_degraded`, per-campus
+credential custody, adapter contracts as spine / implementations regenerable
+(E20.6); identity floor = SAML2 SP + MDQ + InCommon sponsorship + bilateral
+Entra/Okta; membership adapters stamp source + freshness for the criteria
+engine. Reference CMMS pair per the locked strategy posture, built in
+pilot-#1's order. **Reversal cost.** Low — adapters are non-spine by
+classification. **Gate check.** Gate 4 (their system stays the record of
+record); Gate 2. **Prime Directive trace.** Integration honesty is what keeps
+proof pointing at the truth. **Confidence.** High.
+
+---
+
+## D-011 · S5: the reach doctrine — in-app anchor, honest ceilings, deterministic criteria — 2026-07-18
+
+**Context/Evidence.** RESEARCH §S5; ARCHITECTURE §5.5/§5.6/§5.6a. **Decision.**
+Channel model: in-app inbox is the confirmed-read anchor; SMS/email/push are
+reach layers bound to their honest evidence ceilings; voice+DTMF is the
+high-need affirmative-ack escalation; signage/outage page are stateless
+broadcast. Compliance posture: 10DLC Higher-Education/Account-Notifications
+standard classes, institution-blessed sending identity (campus subdomain,
+branded short domain), enrollment-time informational consent — never the
+emergency exception; opt-outs automated ≤10 business days. The criteria engine
+is deterministic from the graph (AI proposes radius claims only), every
+recipient carries an inclusion-reason trace, doubt resolves toward inclusion,
+narrowing is a recorded operator act under floor-1 scrutiny. Provider selection
+(Twilio/Telnyx/Bandwidth) deferred to a build-phase bake-off against the DLR-
+fidelity measurement plan — criteria recorded, choice cheap to make then.
+RCS (real read receipts) is a named future evidence pass. **Reversal cost.**
+Low (providers), moderate (channel model — but it IS the soul made mechanical).
+**Gate check.** Gates 5/6; floors 1 & 4 wired in §5.6. **Prime Directive
+trace.** Delivery honesty is the difference between "we told people" and
+people being told. **Confidence.** High.
+
+---
+
+## D-012 · S6: trust-fabric doctrine — pooled RLS with guardrails, named-human registry, crossings named — 2026-07-18
+
+**Context/Evidence.** RESEARCH §S6; ARCHITECTURE §7. **Decision.** Tenancy:
+pooled Postgres + RLS under the documented guardrails (FORCE RLS, non-owner
+role, GUC discipline, oracle policy-probes) + dedicated-DB tier in reserve as
+the HECVAT answer; no on-prem offering (a hard RFP requirement arriving = a
+fork, not a drift). Authorization: tenant named-humans registry anchors every
+approval and appeal; role set per §7.1; nobody approves their own gated work.
+The threat model is seeded (8 entries → controls now, tests/drills at build)
+discharging §18's stub. The cliff/tier crossings are named with their gates
+(§7.5) — shadow-first is canon at first real campus; per-case human approval
+at first send; Perception stays founder-gated. Procurement artifact set:
+HECVAT 4 + VPAT 2.5Rev ACR + SOC 2 roadmap w/ bridge evidence. The 11-item
+counsel list (RESEARCH §S6) is a **pre-pilot workstream with a named owner
+(founder + counsel)** — pilot activation is blocked on items 1–5. **Reversal
+cost.** Tenancy posture: moderate (tier addition is additive). **Gate check.**
+Gates 1/2/3 machinery homes named; E9.3 two-person powers listed for tooling
+enforcement at build. **Prime Directive trace.** The fabric exists so that
+power over people's safety information is never wielded unwitnessed.
+**Confidence.** High (structure); counsel items are honestly open.
+
+---
+
+## D-013 · S7: reliability doctrine — SLOs proposed, degradation engineered, on-call honest — 2026-07-18
+
+**Context/Evidence.** ARCHITECTURE §5.8 (ladder) + §8; the MSU console-gap
+incident (S5 evidence) as the design-grounding failure mode. **Decision.** The
+§8.1 SLO values are **proposed to the founder** for §18 ratification (the
+Registry stub owner is the founder); the degradation ladder is the §5.8 table —
+degrade toward the operator inbox and the campus manual path, never toward
+silence; every degradation window self-records; idempotency keys on every
+people-touching operation; restore + worst-night drills on Registry cadence;
+observability speaks the covenant's numbers; pilot on-call = business-hours
+human + always-on automated degradation + status page, stated plainly in the
+MSA. **Reversal cost.** Values tune freely (they are Registry seeds); the
+ladder's shape is doctrine. **Gate check.** E13 whole; Gate 6. **Prime
+Directive trace.** The worst hour is the design target, honestly — not a
+promise of omnipresence but a guarantee against silent failure.
+**Confidence.** High on shape; values deliberately founder-ratified.

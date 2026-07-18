@@ -89,15 +89,15 @@ Question decompositions live in RESEARCH.md; landings in DECISIONS.md / FORKS.md
 | S1 | The spine language | **LANDED** — Python spine + TypeScript surfaces; schema seam single-sourced | D-003 |
 | S2 | The AI runtime (models, framework, orchestration, eval harness, cost) | **LANDED** — SDK-thin, card state machine in Postgres is the orchestrator; evals = replay-from-proof-log via Inspect in CI | D-004, D-005 |
 | S3 | Memory — definition first, then buy/build/hybrid | **LANDED** — built on Postgres, no memory product in the spine; definition + mechanics in ARCHITECTURE §6 | D-002 |
-| S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | EVIDENCE LANDED — push-to-create/poll-to-track truth, SSO/SIS reality mapped; integration doctrine lands with ARCHITECTURE §9 | RESEARCH §S4 |
-| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | EVIDENCE LANDED — per-channel honesty law seated in ARCHITECTURE §5.6a; criteria-engine spec + reach record pending | RESEARCH §S5 |
-| S6 | The trust fabric (approval invariants, sealed proof log, RBAC/tenancy, deployment posture, FERPA/Clery, procurement assurance, cliff/tier map) | EVIDENCE LANDED + sealed store **DECIDED**; tenancy/approval/compliance verdicts land with ARCHITECTURE §7; counsel list drafted | D-006, RESEARCH §S6 |
-| S7 | 2:14 AM reliability (SLOs, degradation ladder, model-down behavior, observability, on-call) | OPEN | — |
-| S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | OPEN | — |
+| S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | **LANDED** — typed projections; push-to-create/poll-to-track; SAML2+MDQ floor; ARCHITECTURE §5.3/§9.2 | D-010 |
+| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | **LANDED** — per-channel honesty law (§5.6a) + deterministic criteria engine (§5.5) + compliance posture; provider bake-off criteria recorded for build | D-011 |
+| S6 | The trust fabric (approval invariants, sealed proof log, RBAC/tenancy, deployment posture, FERPA/Clery, procurement assurance, cliff/tier map) | **LANDED** — three-lock approval invariant (§5.6), pooled-RLS tenancy + reserve tier, threat model seeded, crossings named (§7); counsel workstream open by design | D-006, D-012 |
+| S7 | 2:14 AM reliability (SLOs, degradation ladder, model-down behavior, observability, on-call) | **LANDED** — SLO values proposed for founder ratification; degradation ladder engineered (§5.8/§8) | D-013 |
+| S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | **LANDED** — five phases with acceptance criteria and crossing gates (§6 below) | §6 |
 | S9 | Streams the founder didn't name | DISCHARGED → S10–S13 (D-001) | D-001 |
 | S10 | Product surfaces & experience (operator console, member app, design-system reuse, WCAG-AA-as-law) | **LANDED** — Vite SPA console on the Design System; Capacitor member app at reach phase; WCAG 2.1 AA as build law with its honest automation ceiling | D-008 |
 | S11 | Data platform & infrastructure baseline (stores, queues/workflow substrate, hosting, IaC, environments) | **LANDED** — AWS + RDS PG18 multi-AZ + OpenTofu; fictional-data-only below prod | D-007 |
-| S12 | Decision-graph compilation (campus docs → typed graph → ratification → versioned release; weeks not semesters) | OPEN — pipeline spec lands with ARCHITECTURE | — |
+| S12 | Decision-graph compilation (campus docs → typed graph → ratification → versioned release; weeks not semesters) | **LANDED** — ingest→draft→ratify→release→watch pipeline with per-element provenance + ratifiers; onboarding-cost as first-class metric (ARCHITECTURE §9.3) | §9.3 |
 | S13 | The development factory (repo shape, the oracle, CI, synthetic campus, agent workforce mechanics, eval-in-CI) | **LANDED** — this repo becomes the monorepo; oracle materializes first at Build Phase 1; synthetic campus graduates the demo's fiction | D-009 |
 
 **§18 stubs this pass must seed** (the Registry says "at the first product repo" —
@@ -155,17 +155,132 @@ sealed proof with nothing waved away. The five sacred principles receive named
 **runtime** enforcement points there (in the demo they were CI guards; in the real
 system they are properties of the machine).
 
-## 6 · The build path — *(S8; converges)*
+## 6 · The build path (S8)
 
-*Pending: walking skeleton (one ADA/access-outage report through all eight steps,
-honestly) → pilot-able → shadow pilot → limited live → expand; acceptance criteria
-per phase; Perception sequenced behind the proven loop; cliff/tier crossings named
-(first real data · first real campus · first real send) with the gate each demands.*
+No calendar dates — phases exit on their acceptance criteria and the founder's
+judgment, per house style. Cliff/tier crossing gates are ARCHITECTURE §7.5;
+they bind every phase transition below.
 
-## 7 · Successor Current Goal — DRAFT for founder sign-off — *(pending)*
+**Phase 1 · THE WALKING SKELETON** — one ADA/access-outage report through all
+eight steps, honestly, on the synthetic campus (T0/T1 throughout).
+*First commit:* §22 materialization + oracle wiring (D-009). *Scope:* member
+web report → typed intake → U1–U8 on pinned models → evidence-bearing operator
+console → routing from a ratified synthetic graph release → work order in our
+own store (CMMS adapter built to the contract, stubbed at the wire) → manual
+assignment + ack/stale clocks → criteria engine v1 (deterministic, synthetic
+memberships incl. declared dependencies) → composition + the three-lock
+approval invariant → delivery on in-app inbox + real email with per-channel
+honest states → hash-chained proof log + TSA anchoring + verifier v0 → sealed
+proof-report export. *Explicit non-goals:* no real campus data, no SMS/push,
+no live CMMS, no SSO (local auth), no Perception.
+*Acceptance criteria (each an oracle check):*
+- AC-1 a synthetic report reaches `verified_resolved` with a sealed export
+  whose chain the verifier validates end-to-end;
+- AC-2 dispatch without approval is impossible at all three locks (negative
+  tests at type, schema, and worker layers);
+- AC-3 delivery states never coerce upward (bite tests per channel);
+- AC-4 the emergency-like path redirects, seals the deflection, and holds the
+  card open until confirmed handoff (synthetic);
+- AC-5 model-down degradation lands raw reports with the operator ≤ 5s;
+- AC-6 the eval harness runs a first golden set in CI (D-005);
+- AC-7 axe-floor green on both surfaces (D-008);
+- AC-8 full oracle green including floors and PII-lint (fictional-only).
 
-*Drafted here at synthesis; the founder seats it in canon himself. The vault is
-never written from this pass.*
+**Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
+adapter live against a vendor sandbox (pilot-#1's system first, per the locked
+reference-pair posture), SIS membership adapters (batch normalizer first;
+Ethos where the campus owns it), SMS + push reach (10DLC registration started
+early — weeks of lead time; Capacitor member app), criteria engine v2
+(freshness stamps, ratified doubt-expansion rules), graph-compilation pipeline
+v1 run on the pilot's real documents (T2 crossing gates apply), HECVAT 4 +
+VPAT ACR produced, threat-model tests/drills wired, SOC 2 roadmap opened,
+**counsel items 1–5 closed**. *Exit:* the §7.5 "first real campus, shadow"
+gate is fully satisfiable.
+
+**Phase 3 · SHADOW PILOT** (E12.2 — canon). Real reports read-only beside the
+campus's existing process; **zero sends**; understanding/routing quality
+measured against operator ground truth (the Watch's verifiable-finding
+classes); every miss becomes a permanent eval case; onboarding cost recorded
+(Business §6's stop-rule instrumented). *Exit:* founder + campus review of
+shadow findings; send-readiness = §7.5 "first real send" gate.
+
+**Phase 4 · LIMITED LIVE** — first real sends on the ADA/access wedge:
+bounded audiences, per-case named-human approval (R0 by design), caps armed,
+kill switch + serious-event transition drilled, delivery-state measurement
+live (the provider DLR-fidelity bake-off happens here, D-011). Expansion
+within the campus strictly by evidence (the E12.5 ladder starts accumulating
+real rungs).
+
+**Phase 5 · EXPAND** — second campus (onboarding cost must trend down or
+Business §6's stop-rule fires); adjacent wedges (research utilities, residence
+life) reusing the same four objects; **Perception's build begins only on the
+founder's wedge-proof judgment** (Goal §9), inheriting the baselines that have
+been accumulating since pilot week one.
+
+*Cross-phase standing items:* dependency register live from Phase 1 (E5.7);
+interim logs per §18 until the product proof log exists, then migrate and
+seal; **Judge-Agent charter written before any feature that judges a person —
+no such feature exists in Phases 1–4 by design** (reliability scores,
+submission limits, and kin are deliberately absent); design-partner
+requirements checklist = DPA (school-official) + HECVAT + VPAT + named-humans
+registry + handoff channel config + exit-path documentation (Gate 4).
+
+## 6b · What the design-partner campus gets from us (the honest pitch surface)
+
+A named founding co-development program (per the locked trust motion), the
+proof log that binds against us too, the exit that is tested (E5.8), business-
+hours human support stated plainly + always-on safe degradation (§8.4), and a
+system that arrives bargaining-ready for the trades (Goal §11: worker records
+drive continuity, never discipline by default).
+
+## 7 · Successor Current Goal — DRAFT for founder sign-off
+
+*The vault is never written from this pass; the founder seats this himself.
+Finding first: **the founding research collided with canon nowhere** — every
+settled decision of the Current Goal (integrate-first, three delivery states,
+emergency-like handoff, degraded mode, Perception's gate, the floors) survived
+contact with the evidence unchanged. The successor is therefore **additive**: a
+short status section, not a revision. Nothing is softened; nothing needed
+sharpening beyond what 2026-07-08 already carried.*
+
+**Proposed placement:** a new final section of
+`~/Work/Libration Docs/2_Strategy/1_Current_Goal.md`, after §12 — the least
+disturbance to the settled flow. **Draft text, verbatim:**
+
+> ## 13. Where this stands
+>
+> *Written 2026-07-18, at the close of the platform groundwork; updated at each
+> phase exit.*
+>
+> The promise exists in clickable form. The demo at demo.libration.ai renders
+> the whole loop honestly — named-human approvals, delivery told in its three
+> states, corrections that never silently rewrite — and stands as the
+> behavioral reference for the real build.
+>
+> The real platform's engineering groundwork is laid and founder-locked. The
+> repository `Libration AI Platform` carries the founding decisions (the spine
+> and its stack), the architecture (every stage of the loop specified down to
+> its proof-log events), and the build path: walking skeleton → pilot-able →
+> shadow pilot → limited live → expand, each transition gated by the
+> constitution's cliff crossings. This document's settled decisions held
+> unchanged through that research; where engineering needed more precision
+> than this document carries, the platform repository is the home of record —
+> this document remains the product truth it descends from.
+>
+> The first build target is the walking skeleton: one ADA/access-outage
+> report through all eight steps, honestly, end to end, on a fictional campus.
+> Perception's build remains gated on the founder's wedge-proof judgment
+> (§4.0, §9) — while its schema headroom, the typed and versioned baselines,
+> exists from the first migration, so the day it is earned it inherits history
+> rather than starting cold.
+
+**Seating instructions (founder acts; one T3-adjacent vault edit):** (1) paste
+§13 into the vault master after §12; (2) the header's provenance line gains
+"; §13 status added YYYY-MM-DD at the platform groundwork lock"; (3) regenerate
+`2_Strategy/1_Current_Goal.digest.md` and re-stamp repo copies via the
+installer (E4.1) so traveling digests carry the status; (4) note: the draft
+says "founder-locked" — seat it only *after* locking this groundwork, so the
+sentence is true at birth.
 
 ## 8 · The done bar
 
