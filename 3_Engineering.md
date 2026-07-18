@@ -801,6 +801,8 @@ Run this check at session close, once deliverables pass and I've accepted the re
 #### Live rules (repo copies only — dated, agent-appended; durable lessons, never law)
 In each repo's copy of this document, agents may append terse dated rules here (practice layer; proposals under the oracle and review, E1.4). The vault master's section stays empty — vault-side lessons ride the corrections distillation (E1.3) into my ratification queue.
 <!-- e.g., "2026-06-09: <gotcha>." Rules, not logs. -->
+- 2026-07-18: Docker Desktop launched headless can report a healthy engine API while its VM egress is dead (pulls move zero bytes; vpnkit proxy down). A socket readiness check is not an egress check — probe with a tiny pull first; start via GUI and let it settle, or pre-pull images, before container-dependent work.
+- 2026-07-18: an adversarial sweep verifies the draft it read; a large fix pass applied afterward is itself unverified work — run a fresh-eyes verification round on the cures before calling the done bar green (maker ≠ checker applies to fixes too).
 
 ---
 
