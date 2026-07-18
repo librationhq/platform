@@ -544,3 +544,170 @@ ladder's shape is doctrine. **Gate check.** E13 whole; Gate 6. **Prime
 Directive trace.** The worst hour is the design target, honestly — not a
 promise of omnipresence but a guarantee against silent failure.
 **Confidence.** High on shape; values deliberately founder-ratified.
+
+---
+
+*Records D-014 onward arise from the adversarial sweep (GROUNDWORK §8) — the
+fix pass of 2026-07-18. None unwinds a committed decision; each cures a named
+finding.*
+
+## D-014 · The sealed store's physics — chain topology, restore, envelope law, legal hold — 2026-07-18
+
+**Context.** Sweep findings S3-1/2/3/14: the proof log was specified as a data
+structure, not an operational system. One design session, four cures — all
+schema-day-one.
+
+**Decision.**
+1. **Chain topology:** one hash chain **per tenant** (write locality; a tenant's
+   chain is its institution's complete record) with a **per-card Merkle index**:
+   each event's hash also feeds its card's Merkle tree; per-card exports carry
+   the card's leaves + inclusion proofs against anchored tenant checkpoints —
+   third-party per-card verification without shipping the whole log. Anchor
+   **checkpoints enumerate card-tree heads**, so omission of an entire card is
+   detectable. D-006's "chain head" language is superseded by this record.
+2. **Write path:** a single per-tenant sequencer worker batches event inserts
+   (advisory-lock guarded), decoupling proof-append latency from delivery
+   fan-out; budget: ≥1k events/sec/tenant sustained (validated in Phase 1 by an
+   oracle perf check). Delivery callbacks write to a staging table; the
+   sequencer folds them into the chain in order.
+3. **Anchor cadence = RPO:** checkpoints anchor on chain-head advance with a
+   ceiling of minutes (Registry value, seed: ≤5 min), not 24h; the WORM
+   checkpoint bucket is cross-region. §8.1's anchor-freshness SLO tightens to
+   match.
+4. **Restore ceremony:** a PITR restore is itself an evented act —
+   `restore.performed{window, declared_gap}` + a declared-gap record for the
+   unprovable interval; post-restore reconciliation replays provider logs
+   (message lists, DLRs) and WORM checkpoints back into the record as
+   late-recorded events (system-time honest: recorded_at ≠ occurred_at).
+   The restore drill (E11.2) exercises exactly this, chain-verification
+   included.
+5. **Payload envelope law:** person-data never appears inline in proof
+   payloads — events carry **refs into a shreddable person-keyed store**;
+   `row_hash` covers the refs; retention/deletion shreds the referenced
+   content, the chain stays intact and verifiable; the verifier spec states
+   what remains provable post-shred (that the event occurred, its actor, its
+   shape — not the shredded content).
+6. **Legal hold:** per-card/per-tenant hold flags pause shred clocks; placing
+   and lifting holds is a two-person power (E9.3 class — holds are
+   surveillance-shaped), evented, and exercised in the deletion drill.
+   Counsel item 11 extends to hold/preservation interplay.
+
+**Evidence/Consequences/Reversal.** RESEARCH §S6 sealed-store survey; Merkle
+mechanics are the Tessera/Rekor pattern applied per-card. Cost: sequencer +
+index complexity accepted — it IS the product. Reversal: topology is
+schema-day-one by design; that is why it is decided now. **Gate check.**
+Gates 4/5 strengthened; E10.3 made mechanically true. **Prime Directive
+trace.** The record survives the disaster, the deletion clock, and the
+courtroom — or it was never proof. **Confidence.** High.
+
+## D-015 · The honest person-data flow — and the correction of D-004's false sentence — 2026-07-18
+
+**Context.** Sweep S2-3: D-004 claimed "E7.5 already bars person-data from
+prompts." **That sentence was false as written** — report content is
+reporter-authored free text that routinely contains incidental person-data,
+and it flows to the model provider. This record corrects D-004 (append-only:
+the correction points back; nothing is rewritten) and names the flow honestly.
+
+**Decision.** (1) **The flow, purpose-bound (§14-grade):** raw report content
+(text; media only per the §5.0 media rule) is sent to Anthropic for the
+U-pipeline, purpose-bound to understanding the report, under DPA terms that
+carry no-training and the provider retention window; E10.4's
+compelled-disclosure posture now explicitly includes provider-held copies
+(minimized by what we send: report text, never rosters or memberships).
+(2) **What stays barred, structurally:** structured person-data — rosters,
+memberships, schedules, declared dependencies — never enters any prompt; the
+criteria engine computes people deterministically outside models (unchanged,
+and now the true sentence). (3) **Pre-model redaction is evaluated, not
+assumed:** a Phase-2 eval measures redaction's cost to understanding fidelity;
+adopt if the fidelity loss is acceptable — recorded either way. (4) **Model
+tiers named:** workhorse Haiku 4.5 / Sonnet 5; **escalation tier =
+claude-opus-4-8, pinned** (standard retention; Fable-class models with the
+30-day retention floor are NOT in the product runtime — the D-004 note becomes
+a DPA footnote, not a live constraint). (5) Cost arithmetic corrected: the
+pipeline is 8 U-calls + the composer (a model call, now stated): 9 calls ×
+2–6k tokens ≈ 18–54k tokens/report → **≈ $0.02–0.09 Haiku-heavy, ≈ $0.15–0.45
+Sonnet-heavy, ceiling ≈ $0.50 with Opus escalation** — before caching/batch;
+conclusion unchanged (immaterial at campus scale), arithmetic now honest.
+
+**Gate check.** Gate 2 (the flow is named and bounded); Gate 5 (a false
+founding sentence is the kind of decay this pass exists to prevent — cured in
+the open). **Prime Directive trace.** Truth inward first. **Confidence.** High.
+
+## D-016 · S8 landed as a record: the build path — 2026-07-18
+
+Thin record per the pass's own law (every stream ends in DECISIONS or FORKS).
+**Decision:** the five-phase build path of GROUNDWORK §6 — walking skeleton
+(ACs 1–12) → pilot-able → shadow → limited live → expand, with §7.5's crossing
+gates binding each transition — is committed as the build plan of record.
+**Evidence:** synthesis of D-002..D-015 + canon (E12.2 shadow-first; Goal §9
+wedge-proof gate). **Reversal:** phases re-scope freely at founder word;
+crossing gates do not. **Confidence.** High.
+
+## D-017 · S12 landed as a record: the graph-compilation pipeline — 2026-07-18
+
+Thin record per the same law. **Decision:** ingest → draft → ratify → release →
+watch (ARCHITECTURE §9.3), with per-element provenance, human ratifiers,
+immutable releases, **floor validation as a release-blocking stage** (sweep
+S2-8), and onboarding-cost as a first-class metric. **Evidence:** Goal §7
+("compiled, not consulted into being"); Business §6 stop-rule (vault, by
+path). **Reversal:** pipeline mechanics free; the ratify-before-route law is
+not. **Confidence.** High.
+
+## D-018 · The eval-data cure and the golden-set plan — 2026-07-18
+
+**Context.** Sweeps S3-4 and S2-6 (found independently by both): D-005's
+every-miss-permanent collided with fictional-only-below-prod and retention
+clocks — a silent collision through a frictionless capture path.
+
+**Decision.** (1) **Two eval tiers:** CI (below prod) runs **synthetic +
+fictionalized cases only**; real-data replay runs only in a **prod-adjacent
+eval enclave** inside the tenancy/retention regime. (2) **The one-command
+capture pipeline gains a mandatory de-identify-with-fidelity-review stage**:
+the capturing operator confirms the fictionalized case still reproduces the
+miss before it enters CI; the raw case stays in the enclave under its clocks.
+(3) **Eval cases are a named data class** with retention/hold rules and
+tenant-exit handling (exported or shredded with the tenant; the fictionalized
+derivative persists — E7.2's ratchet survives exit honestly). (4) An oracle
+check lints the CI case store for real-data leakage. (5) **Golden-set plan**
+(discharging the §18 stub concretely): per-stage case classes — U1
+emergency-screen corpus (incl. adversarial/injection cases, seeded from the
+threat model), U2 taxonomy coverage, U3 resolution against the synthetic
+graph, U5 duplicate pairs, U8 radius hypotheses, composer
+readability/redaction, criteria-engine property cases (E11.3) — sourced from
+the synthetic campus's scenario generators + demo-fixture lineage; seed
+target ≈ 30–50 cases/stage at Phase 1, growing only harder (E7.2); **E6.3's
+confidence-calibration eval is a named suite member from day one.**
+**Gate check.** Gate 5; §10 purpose-binding recorded. **Confidence.** High.
+
+## D-019 · Sweep corrections — small cures recorded once — 2026-07-18
+
+- **pgvector version:** the floor's shipped version governs (RDS PG18 currently
+  0.8.2); D-002's "0.8.5" read as "current upstream at research time."
+- **Phase-1 email provider: AWS SES** (native under D-007; inbound + outbound;
+  lowest-integration choice) — recorded rather than leaked-by-example; the
+  walking skeleton uses a **designated real test-mail domain we own** with
+  sandboxed mailboxes (fictional *persons* remain fictional; `example.edu`
+  stays in fixtures only, since IANA-reserved domains accept no mail).
+- **SMS CSP timing reconciled:** provider selected at **Phase-2 start** (10DLC
+  registration binds to the CSP; re-registering re-pays weeks); selection runs
+  against the recorded criteria: (1) DLR semantics honesty (handset-level
+  evidence availability), (2) status-callback latency/reliability, (3) 10DLC
+  registration tooling maturity, (4) per-message + surcharge economics,
+  (5) toll-free/short-code path availability. Phase 4 *measures live* DLR
+  fidelity per carrier; it does not re-open the provider.
+- **Member inbox in Phase 1 = the member web surface's inbox** (same typed
+  channel; web read events carry confirmed-read with `web_session` evidence
+  noted); the Capacitor app inherits the same inbox at reach phase.
+- **Walking-skeleton tenancy:** tenant-scoped schema + FORCE RLS from the
+  first migration; a single synthetic tenant seeded — RLS is never a retrofit.
+- **Spine classification completed:** the criteria engine and the delivery/
+  dispatch machinery are **spine** (ARCHITECTURE §3 updated).
+- **WCAG floor sentence (per E14.2):** 2.1 AA is the committed procurement
+  floor because it is the DOJ rule's standard and the current buying bar;
+  2.2 AA is tracked as differentiation once the floor is green — a deliberate
+  floor-first sequencing, not ignorance of 2.2.
+- **Channel-timeout ownership:** the per-channel unreached timeout is a §18
+  Registry value, founder-ratified with the SLOs (D-013).
+- **Plan-pattern library (§18 stub):** first patterns ratify during Build
+  Phase 1 in this repo, per E8.3 — noted so the stub-sweep claim is complete.
+**Confidence.** High; all low-stakes, all now recorded.

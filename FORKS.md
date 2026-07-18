@@ -86,8 +86,10 @@ covenant audit found the build path never names the trigger. The genuine
 ambiguity: Phase 3 (shadow — real reports, real person-data under our keys,
 zero sends) or Phase 4 (first live sends)? This is an interpretation of the
 founder's own constitution — his alone. (The executor seat fires at "first
-paying institution" — likely pilot signature; now named in the crossings table
-regardless of this ruling.)
+paying institution" — likely pilot signature; the fix pass has named it in the
+crossings table, ARCHITECTURE §7.5, regardless of this ruling — and the
+external-witness seat appears there with its trigger marked "per F-003
+ruling.")
 
 **Options.**
 - **(a) Shadow is the trigger.** The stakes have appeared the moment real

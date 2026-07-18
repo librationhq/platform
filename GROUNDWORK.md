@@ -13,7 +13,12 @@ touched — closing nine-plus research streams into committed decisions or named
 forks; descend the Current Goal's product truth into engineering truth
 (ARCHITECTURE.md); draft the successor Current Goal for founder sign-off; survive
 an adversarial sweep; end with the fork ledger laid before the founder. The vault
-is read, never written. Standing law of the pass: **LAW 0 — reason to the limit
+is read, never written. The charter's mechanics clause (its §V) sets
+ARCHITECTURE's bar, recorded here so the citation resolves: *for every stage —
+inputs, state transitions, timeouts, human gates, failure and degradation
+behavior, and the proof-log events emitted — until a reader can trace one
+report from arrival to sealed proof with nothing waved away.* Standing law of
+the pass: **LAW 0 — reason to the limit
 before every answer; never hand over an unearned conclusion.**
 
 **Declaration (E2.1/E8.1):** documents + one new repository → none of the eight
@@ -89,15 +94,15 @@ Question decompositions live in RESEARCH.md; landings in DECISIONS.md / FORKS.md
 | S1 | The spine language | **LANDED** — Python spine + TypeScript surfaces; schema seam single-sourced | D-003 |
 | S2 | The AI runtime (models, framework, orchestration, eval harness, cost) | **LANDED** — SDK-thin, card state machine in Postgres is the orchestrator; evals = replay-from-proof-log via Inspect in CI | D-004, D-005 |
 | S3 | Memory — definition first, then buy/build/hybrid | **LANDED** — built on Postgres, no memory product in the spine; definition + mechanics in ARCHITECTURE §6 | D-002 |
-| S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | **LANDED** — typed projections; push-to-create/poll-to-track; SAML2+MDQ floor; ARCHITECTURE §5.3/§9.2 | D-010 |
-| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | **LANDED** — per-channel honesty law (§5.6a) + deterministic criteria engine (§5.5) + compliance posture; provider bake-off criteria recorded for build | D-011 |
+| S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | **LANDED** — typed projections; push-to-create/poll-to-track; SAML2+MDQ identity floor; ARCHITECTURE §5.3/§7.1/§9.2 | D-010 |
+| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | **LANDED** — per-channel honesty law (§5.6a) + deterministic criteria engine (§5.5) + compliance posture; provider bake-off criteria recorded (D-019), selection at Phase-2 start | D-011, D-019 |
 | S6 | The trust fabric (approval invariants, sealed proof log, RBAC/tenancy, deployment posture, FERPA/Clery, procurement assurance, cliff/tier map) | **LANDED** — three-lock approval invariant (§5.6), pooled-RLS tenancy + reserve tier, threat model seeded, crossings named (§7); counsel workstream open by design | D-006, D-012 |
 | S7 | 2:14 AM reliability (SLOs, degradation ladder, model-down behavior, observability, on-call) | **LANDED** — SLO values proposed for founder ratification; degradation ladder engineered (§5.8/§8) | D-013 |
-| S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | **LANDED** — five phases with acceptance criteria and crossing gates (§6 below) | §6 |
+| S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | **LANDED** — five phases with acceptance criteria and crossing gates (§6 below) | D-016 |
 | S9 | Streams the founder didn't name | DISCHARGED → S10–S13 (D-001) | D-001 |
 | S10 | Product surfaces & experience (operator console, member app, design-system reuse, WCAG-AA-as-law) | **LANDED** — Vite SPA console on the Design System; Capacitor member app at reach phase; WCAG 2.1 AA as build law with its honest automation ceiling | D-008 |
 | S11 | Data platform & infrastructure baseline (stores, queues/workflow substrate, hosting, IaC, environments) | **LANDED** — AWS + RDS PG18 multi-AZ + OpenTofu; fictional-data-only below prod | D-007 |
-| S12 | Decision-graph compilation (campus docs → typed graph → ratification → versioned release; weeks not semesters) | **LANDED** — ingest→draft→ratify→release→watch pipeline with per-element provenance + ratifiers; onboarding-cost as first-class metric (ARCHITECTURE §9.3) | §9.3 |
+| S12 | Decision-graph compilation (campus docs → typed graph → ratification → versioned release; weeks not semesters) | **LANDED** — ingest→draft→ratify (+ release-blocking floor validation)→release→watch, per-element provenance + ratifiers; onboarding-cost first-class (ARCHITECTURE §9.3) | D-017 |
 | S13 | The development factory (repo shape, the oracle, CI, synthetic campus, agent workforce mechanics, eval-in-CI) | **LANDED** — this repo becomes the monorepo; oracle materializes first at Build Phase 1; synthetic campus graduates the demo's fiction | D-009 |
 
 **§18 stubs this pass must seed** (the Registry says "at the first product repo" —
@@ -123,9 +128,17 @@ is named in the build path so it cannot be missed.
   a fork. The founder decides all; this pass decides none.
 - **No product code.** A decision hinging on a runnable fact gets a scratch spike;
   only the numbers come back (→ DECISIONS.md evidence).
-- **Hold-close discipline:** vault-internal documents (`2_Internal.md`,
-  `5_Axis.md`, Business/Data-Governance) inform judgment and are cited by path
-  only; their contents are never quoted or paraphrased into this repo.
+- **Hold-close discipline (amended by the fix pass, 2026-07-18 — sweep
+  S1-P2):** `2_Internal.md` and `5_Axis.md` are absolute — cited by path only,
+  contents never reproduced. For `2_Business.md` / `3_Data_Governance.md`,
+  **decision-level paraphrase of locked rulings is permitted where engineering
+  requires the constraint itself** (the adapter pair, the stop-rule, the
+  proof-log clause, retention rows), always with the vault path cited;
+  argumentation, evidence, and anything endgame-flavored never travels. The
+  founder may tighten this at lock.
+  (Path correction, same sweep: the buyer profile lives at
+  `~/Work/Libration Docs/gtm/R1-buyer-profile.md` — vault root, not
+  `2_Strategy/`.)
 - **Oracle deferral (recorded):** §22 materialization (loop.sh / run_evals.py /
   CI) is Build Phase 1's first act — a docs-only pass has no gates to wire, and an
   unwired oracle is red by design (E3.3). This pass's oracle is the adversarial
@@ -143,8 +156,15 @@ is named in the build path so it cannot be missed.
 | Infrastructure floor | **AWS**: RDS PostgreSQL 18 multi-AZ (+Proxy) · S3 w/ Object Lock · KMS/Secrets Manager · **OpenTofu** IaC · dev→synthetic→staging→prod, fictional data only below prod (~$100–150/mo pilot floor) | D-007 |
 | Surfaces | Vite 8 + React 19 + TanStack Router SPA console on the **Libration Design System**, served by the spine; **Capacitor 8** member app at reach phase (in-app inbox = confirmed-read anchor); WCAG 2.1 AA law + axe-in-oracle floor + manual AT passes | D-008 |
 | Repo & factory | This repo = the platform monorepo; §22 oracle materialized as Build Phase 1's first commit; uv + pnpm workspaces; synthetic campus from the demo's fiction; GATE_CHECKS staged in; dependency register opens with this stack | D-009 |
+| Integration doctrine | Typed projections of the card; push-to-create / poll-to-track; `RedactedPacketView` at every foreign boundary; per-campus credential custody; SAML2+MDQ+InCommon+REFEDS identity floor | D-010 |
+| Reach doctrine | In-app inbox anchor · per-channel honest ceilings · voice+DTMF high-need ack · deterministic criteria with inclusion traces · 10DLC Higher-Ed posture · CSP selected at Phase-2 start against recorded criteria; Phase-1 email = SES | D-011, D-019 |
+| Trust fabric | Three-lock approval invariant w/ rendering-artifact evidence · pooled RLS + guardrails + dedicated-DB reserve tier · named-humans registry · threat model seeded (10 rows) · crossings named incl. E16.7 seats · `appeal.*` machinery | D-012, D-014, D-015 |
+| Reliability | SLO values proposed for §18 ratification (anchor freshness ≤5 min per D-014) · degradation ladder engineered · duplicates-over-drops at the provider hop · restore ceremony · on-call honesty | D-013, D-014 |
+| Graph pipeline | ingest → draft → ratify (+ release-blocking floor validation) → immutable release → drift watch; onboarding-cost metric | D-017 |
 
-*Remaining rows populate as S4–S6 doctrine, S7, S12 close.*
+**Cost per report (corrected, D-015):** ≈ $0.02–0.09 Haiku-heavy · ≈
+$0.15–0.45 Sonnet-heavy · ceiling ≈ $0.50 with Opus-4.8 escalation — before
+caching/batch discounts; immaterial at campus scale.
 
 ## 5 · The mechanics spec
 
@@ -169,10 +189,15 @@ console → routing from a ratified synthetic graph release → work order in ou
 own store (CMMS adapter built to the contract, stubbed at the wire) → manual
 assignment + ack/stale clocks → criteria engine v1 (deterministic, synthetic
 memberships incl. declared dependencies) → composition + the three-lock
-approval invariant → delivery on in-app inbox + real email with per-channel
-honest states → hash-chained proof log + TSA anchoring + verifier v0 → sealed
-proof-report export. *Explicit non-goals:* no real campus data, no SMS/push,
-no live CMMS, no SSO (local auth), no Perception.
+approval invariant → delivery on the **member web surface's inbox** (the
+in-app channel, web read semantics — D-019) + real email via **SES to a
+designated test-mail domain we own** (sandboxed mailboxes; fictional persons
+stay fictional; `example.edu` remains fixtures-only) with per-channel honest
+states → per-tenant hash chain + per-card Merkle index + TSA anchoring +
+verifier v0 (D-014) → sealed proof-report export. **Tenant-scoped schema +
+FORCE RLS from the first migration, one synthetic tenant seeded — RLS is
+never a retrofit** (D-019). *Explicit non-goals:* no real campus data, no
+SMS/push, no live CMMS, no SSO (local auth), no Perception.
 *Acceptance criteria (each an oracle check):*
 - AC-1 a synthetic report reaches `verified_resolved` with a sealed export
   whose chain the verifier validates end-to-end;
@@ -183,19 +208,33 @@ no live CMMS, no SSO (local auth), no Perception.
   card open until confirmed handoff (synthetic);
 - AC-5 model-down degradation lands raw reports with the operator ≤ 5s;
 - AC-6 the eval harness runs a first golden set in CI (D-005);
-- AC-7 axe-floor green on both surfaces (D-008);
-- AC-8 full oracle green including floors and PII-lint (fictional-only).
+- AC-7 accessibility floor green on both surfaces: axe suite + the E15.3
+  budgets (readability of outbound templates; degraded-profile render checks)
+  (D-008);
+- AC-8 full oracle green including floors and PII-lint (fictional-only);
+- AC-9 the bitemporal question answered mechanically: an oracle case asks
+  "what did the system know about card X at time T?" and gets the
+  as-recorded truth (D-002/§6.6);
+- AC-10 mid-fan-out crash replay: workers killed during dispatch recover with
+  no drops and duplicates-over-drops semantics; `outcome_ambiguous`
+  projections reconcile (D-014/§5.6);
+- AC-11 property-based suites over routing and recipient resolution (E11.3) —
+  the wrong-recipient harm class is not left to example tests;
+- AC-12 sealed-store physics: the sequencer sustains the D-014 events/sec
+  budget and the verifier detects a withheld card in a tampered export.
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
 reference-pair posture), SIS membership adapters (batch normalizer first;
-Ethos where the campus owns it), SMS + push reach (10DLC registration started
-early — weeks of lead time; Capacitor member app), criteria engine v2
+Ethos where the campus owns it), SMS + push reach (**CSP selected at Phase-2
+start against D-019's recorded criteria, then** 10DLC registration started
+immediately — weeks of lead time; Capacitor member app), criteria engine v2
 (freshness stamps, ratified doubt-expansion rules), graph-compilation pipeline
 v1 run on the pilot's real documents (T2 crossing gates apply), HECVAT 4 +
 VPAT ACR produced, threat-model tests/drills wired, SOC 2 roadmap opened,
-**counsel items 1–5 closed**. *Exit:* the §7.5 "first real campus, shadow"
-gate is fully satisfiable.
+**counsel items 1–5 and 7 closed** (item 7 is the T2→T3 person-data gate's
+own requirement, §7.5). *Exit:* the §7.5 "first real campus, shadow" gate is
+fully satisfiable.
 
 **Phase 3 · SHADOW PILOT** (E12.2 — canon). Real reports read-only beside the
 campus's existing process; **zero sends**; understanding/routing quality
@@ -207,7 +246,8 @@ shadow findings; send-readiness = §7.5 "first real send" gate.
 **Phase 4 · LIMITED LIVE** — first real sends on the ADA/access wedge:
 bounded audiences, per-case named-human approval (R0 by design), caps armed,
 kill switch + serious-event transition drilled, delivery-state measurement
-live (the provider DLR-fidelity bake-off happens here, D-011). Expansion
+live (the **live per-carrier DLR-fidelity measurement** happens here — the
+provider was selected at Phase 2 and is not re-opened, D-019). Expansion
 within the campus strictly by evidence (the E12.5 ladder starts accumulating
 real rungs).
 
@@ -271,8 +311,8 @@ disturbance to the settled flow. **Draft text, verbatim:**
 > report through all eight steps, honestly, end to end, on a fictional campus.
 > Perception's build remains gated on the founder's wedge-proof judgment
 > (§4.0, §9) — while its schema headroom, the typed and versioned baselines,
-> exists from the first migration, so the day it is earned it inherits history
-> rather than starting cold.
+> is designed in from the first migration, so the day it is earned it inherits
+> history rather than starting cold.
 
 **Seating instructions (founder acts; one T3-adjacent vault edit):** (1) paste
 §13 into the vault master after §12; (2) the header's provenance line gains
@@ -285,9 +325,13 @@ sentence is true at birth.
 ## 8 · The adversarial sweep — findings ledger
 
 *Three fresh-eyes verifiers (consistency · covenant · missing-hard-problems)
-read the six files with hostile intent, 2026-07-18. Every finding is dispositioned
-here: FIX (applied in the fix pass, pointer recorded) · FORK (founder decides) ·
-DECLINED (with reason). The fix pass runs as one sweep after all three report.*
+read the six files with hostile intent, 2026-07-18. Every finding is
+dispositioned here: FIX · FORK (founder decides) · DECLINED (with reason).
+**The fix pass ran the same day as one sweep: every FIX disposition below is
+EXECUTED** (cures live in D-014–D-019 and the cited sections; the two FORKs —
+F-002, F-003 — remain open for ruling). Combined verdict of the three sweeps:
+the covenant is kept in the design, no committed decision required unwinding,
+and the groundwork was not lockable until these cures — which are now in.*
 
 **Sweep 3 — missing hard problems (landed; disposition column updates at fix):**
 
@@ -330,15 +374,32 @@ decision):**
 | S2-13 | P2 | Clarify sends ride outside the approval machinery | FIX — clarify send class with its own lock; v1 operator-approved (→ §5.1/§5.6) |
 | S2-14..20 | P3 | understand.* events list · push read = receipt+open conjunction · stale §2 note · §5.0 sequestration wording · readability/calibration ACs · D-008 2.2-vs-2.1 sentence · plan-pattern-library note | FIX — all, in the same pass |
 
-**Sweep 1 (consistency/implementability):** *pending*
+**Sweep 1 — consistency & implementability (landed; verified the reference
+lattice — every constitutional/Goal/Vision/vault pointer chased resolves,
+quoted canon verbatim-faithful; verdict: not lockable as it stood, survivable
+with the named fixes, no committed decision unwinds):**
+
+| # | Sev | Finding (condensed) | Disposition |
+|---|---|---|---|
+| S1-1 | P1 | ≤5s degradation promise numerically impossible under a 30s hard timeout as sole mechanism; U1–U8 dependency shape unstated | **FIXED** — fast-fail breaker ahead of timeouts + the U-DAG (three parallel rounds) (§5.1) |
+| S1-2 | P1 | Counsel item 7 demanded by the §7.5 person-data gate but scheduled by no phase | **FIXED** — Phase 2 exit now closes items 1–5 and 7 |
+| S1-3 | P1 | The card state machine — the declared orchestrator — assembled nowhere; system events vs `card_id` contradiction; `notice.resolved` missing | **FIXED** — §5.9 canonical state/transition tables; nullable-`card_id` rule; taxonomy completed |
+| S1-4 | P1 | Ledger said LANDED over pending RESEARCH sections; S8/S12 landed outside DECISIONS/FORKS against the pass's own law | **FIXED** — discharge notes in RESEARCH; thin records D-016/D-017 |
+| S1-5..13 | P2 | Stack table unpopulated + SES leak · cost arithmetic halved · fictional-email impossibility · CSP timing contradiction + missing criteria · Phase-1 inbox channel undefined · two unsourced GCP claims · hold-close law breached by its own files · criteria engine unclassed · golden-set plan absent · skeleton tenancy unstated | **FIXED** — stack rows + D-019 (SES, CSP criteria/timing, inbox, tenancy, spine classing) · D-015 (arithmetic) · D-018 (golden-set plan) · §3 amendment (hold-close) · RESEARCH §S11 additions |
+| S1-14..23 | P3 | pgvector version conflict · Account-Notifications unevidenced · TanStack Router unresearched · REFEDS dropped · "founder's §V" citation unmoored · gtm path · S4 ledger pointer · channel-timeout owner · Fable-retention unmoored · F-003 tense | **FIXED** — D-019 + §7.1 + §0 bar text + §3 path + ledger row + §5.6a/§8.1 Registry note + D-015 (escalation = Opus 4.8) + F-003 wording; RESEARCH gains the two evidence lines |
 
 ## 8b · The done bar
 
-- [ ] GROUNDWORK.md readable in one sitting, implementable as-is
-- [ ] ARCHITECTURE.md traceable end to end (one report, arrival → sealed proof)
-- [ ] Every stream committed in DECISIONS.md or queued in FORKS.md — nothing ambiguous
-- [ ] §18 stubs seeded: threat model · SLO proposals · golden-set plan
-- [ ] Adversarial sweep run and survived (contradictions, unproven claims, soul
-      violations, missing hard problems) — fresh eyes, never the writing hand
-- [ ] Closing report in work-manifest discipline, ending with the fork ledger
-- [ ] Founder lock — then the groundwork stands
+- [x] GROUNDWORK.md readable in one sitting, implementable as-is (post-fix-pass)
+- [x] ARCHITECTURE.md traceable end to end — §5.0→§5.9, one report, arrival →
+      sealed proof, with the state machine assembled in §5.9
+- [x] Every stream committed in DECISIONS.md (D-001..D-019) or queued in
+      FORKS.md (F-001..F-003) — nothing ambiguous
+- [x] §18 stubs seeded: threat model (10 rows, §7.4) · SLO proposals (§8.1) ·
+      golden-set plan (D-018)
+- [x] Adversarial sweep run and survived — three fresh-eyes verifiers, 44
+      findings, every FIX disposition executed the same day (§8); combined
+      verdict: covenant kept, no committed decision unwound
+- [x] Closing report in work-manifest discipline, ending with the fork ledger
+- [ ] **Founder lock — then the groundwork stands** *(the one box only the
+      founder can tick; F-001/F-002/F-003 rulings + SLO ratification ride it)*

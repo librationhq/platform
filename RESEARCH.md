@@ -408,9 +408,11 @@ accountable mind; per-channel truth table graduated into ARCHITECTURE §5.6):**
 10DLC — brand $4.50 one-time, campaign $1.50–$10/mo standard tiers, DCA review
 3–7 business days (plan 3–4 weeks), throughput by Trust Score (~25–225 MPS
 mid-tier), carrier surcharges ~$0.0035–0.0045/msg (Bandwidth/Aerialink/Twilio
-docs) [high]. **"Higher Education" is a STANDARD auto-approved 10DLC use case**
-(Bandwidth use-case list) — our lane; "Emergency services" is a specialty class
-that is explicitly not our lane [high]. Toll-free verified: ~20 MPS, EIN required
+docs) [high]. **"Higher Education" is a STANDARD auto-approved 10DLC use case**, and
+**"Account Notifications" is likewise standard** (Bandwidth use-case list,
+bandwidth.com/support 10DLC campaign use cases, accessed 2026-07-18) — our
+lanes; "Emergency services" is a specialty class that is explicitly not our
+lane [high]. Toll-free verified: ~20 MPS, EIN required
 for new verifications from 2026-01-01 [high]. Short codes: $500–1,000/mo lease,
 8–16 weeks provisioning — the incumbents' choice (Rave ships on shared codes
 67283/226787) [high]. Unregistered US long-code traffic is now hard-blocked;
@@ -621,7 +623,15 @@ warranties; (6) recording-consent matrix from statutes + BIPA-adjacency;
 flow-down (Title IV); (10) immudb BUSL if ever considered + public-records
 retention flow-downs; (11) **append-only-binds-the-customer clause
 enforceability + lawful-order pathway design** (a sealed store still needs a
-court-order door that never becomes a customer door).
+court-order door that never becomes a customer door) — extended by the fix
+pass to include **legal-hold/preservation interplay** (D-014: holds pause
+shred clocks; spoliation is the twin risk of unlawful retention);
+(12) **CSAM reporting & preservation duties** (18 U.S.C. §2258A) for
+user-uploaded media — reporting mechanics, preservation windows, and their
+interaction with crypto-shredding and legal holds (sweep S3-13);
+(13) **Title VI meaningful-access obligations** for recipient-facing guidance
+language (limited-English-proficiency populations at federally-funded
+institutions) — bears on F-002's ruling either way (sweep S3-7).
 
 ---
 
@@ -644,7 +654,12 @@ court-order door that never becomes a customer door).
 6. On-call honesty for founder+agents: what support commitment can be truthfully
    made at pilot stage; status page; degraded-mode member experience.
 
-**Findings:** *(pending — main mind + spot research)*
+**Findings:** discharged by design (main mind) into **D-013** + ARCHITECTURE
+§5.8/§8 — 2026-07-18. Honest evidence note (sweep S1-4): the DR-posture facts
+carried into §8.2 (RDS PITR 1–35-day retention, cross-region copy mechanics)
+are standard product knowledge at **medium confidence, not re-verified by this
+pass** — flagged for verification when the OpenTofu module is written at Build
+Phase 1; provider SLA truth is likewise a build-time verification item.
 
 ---
 
@@ -665,7 +680,9 @@ court-order door that never becomes a customer door).
    week one), build gated on founder-judged wedge-proof; Judge-Agent charter
    trigger named before any person-judging feature.
 
-**Findings:** *(pending — synthesis after S1–S7, S10–S13)*
+**Findings:** discharged by synthesis (main mind) into **D-016** + GROUNDWORK
+§6 (five phases, ACs 1–12, crossing gates incl. the E16.7 seats) — 2026-07-18.
+No external research findings; the evidence base is D-002..D-015 + canon.
 
 ---
 
@@ -691,8 +708,9 @@ court-order door that never becomes a customer door).
 **Findings (landed 2026-07-18; delegated researcher, condensed; verdict → D-008):**
 - *Surface stack facts:* React 19 (19.2.7, 2026-06-01) stable floor; Next.js 16
   (Turbopack default) = the only stable-major first-party SSR option; **Vite 8
-  (Rolldown bundler, GA 2026-03-12)** stable-major; TanStack Start still RC;
-  Node 24 Active LTS (EOL 2028-04) [high].
+  (Rolldown bundler, GA 2026-03-12)** stable-major; **TanStack Router 1.x
+  stable and actively maintained** (distinct from TanStack Start, which
+  remains RC) [med-high, 2026-07-18]; Node 24 Active LTS (EOL 2028-04) [high].
 - *A11y-in-CI:* axe-core 4.12.1 + @axe-core/playwright 4.12.1 (Deque,
   actively maintained; first-party Playwright docs) = the 2026 default stack;
   **honest ceiling: ~57% of issues by volume / ~30% of WCAG AA criteria are
@@ -743,8 +761,16 @@ PG18-mechanics scratch spike dispatched separately):**
   compute-hours model) [med-high].
 - *Compliance asymmetry:* hyperscalers publish explicit FERPA artifacts —
   **AWS has a dedicated FERPA whitepaper; Microsoft commits to school-official
-  designation in its DPA**; indie providers (Neon/Supabase/Crunchy/Tiger)
-  document SOC 2/HIPAA but no FERPA pages [high/med].
+  designation in its DPA**; Google's FERPA page exists but is
+  Workspace-for-Education-centric (cloud.google.com/security/compliance/ferpa,
+  accessed 2026-07-18); indie providers (Neon/Supabase/Crunchy/Tiger) document
+  SOC 2/HIPAA but no FERPA pages [high/med].
+- *GCP operational note (D-007 evidence):* Cloud SQL managed connection
+  pooling requires the Enterprise Plus edition
+  (docs.cloud.google.com/sql/docs/postgres/managed-connection-pooling), which
+  Google's own edition comparison prices at ≈ +50% over Enterprise
+  (docs.cloud.google.com/sql/docs/postgres/editions-intro; both accessed
+  2026-07-18) [high].
 - *IaC:* Terraform 1.15.7 BUSL-1.1 under IBM vs **OpenTofu 1.12.4 MPL-2.0,
   CNCF Sandbox 2025-04-23**, mutually feature-converging, **same provider
   ecosystem either way** (providers were never BUSL) [high].
@@ -772,7 +798,11 @@ PG18-mechanics scratch spike dispatched separately):**
 5. Graph versioning/release mechanics: baselines are typed versioned data, never
    silently self-updating (Goal §7) — release ceremony, rollback, diff visibility.
 
-**Findings:** *(pending)*
+**Findings:** discharged by design (main mind) into **D-017** + ARCHITECTURE
+§9.3 (ingest → draft → ratify + release-blocking floor validation → immutable
+release → drift watch; onboarding-cost metric) — 2026-07-18. Input-corpus
+reality (question 1) is deliberately learned at pilot #1, not researched in
+the abstract.
 
 ---
 
