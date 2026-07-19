@@ -610,7 +610,7 @@ contradiction holds the send and raises an operator reconciliation task — two
 honest, separately-approved notices must never hand one person contradictory
 safety guidance. The check is a deterministic pass over the recipient's live
 notice set keyed on the graph's route/asset identifiers. **The hold is
-clocked, ordered, and paged (cures W14-1 — the W13-1 floor x B-17, never
+clocked, ordered, and paged (cures W14-1 — the W13-1 floor × B-17, never
 run as a pair, and the general interval behind it): the entire
 `approved → dispatching` waiting interval is a named member of the W3-2
 floor-4 waiting-task clock class** (a crashed dispatch worker

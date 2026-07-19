@@ -1572,3 +1572,27 @@ sentence — W14A-1, §5.6 still saying "B-18's two" → RECONCILED; W14A-2/3
 all cured same-turn in D-042 with pasted verification. P0-free: 6-14,
 nine · verdicts-unwound: 0/14 · core-untouched: 3-14, twelve. **Wave 15
 is the convergence wave.***
+
+#### Wave 15 — CONVERGENCE (2026-07-19)
+
+**W15-A · Records lane: CERTIFIED, second consecutive** — zero P0/P1/P2;
+every D-042 cure at site; append-only still exactly two confessed
+deletions; forks 6/0 with F-006's clause a question, not an answer; three
+never-sampled probes (AC-16 birth · D-023 registration · D-014
+anchor-cadence-is-RPO) ALL PASS; two P3 polish items (dispositioned,
+D-043).
+
+**W15-V · Verdict lane: "ZERO material non-founder defects remain — yes,
+and I stake my name on it as the parent of the child asleep in that
+dorm."** D-042 falsified at every site by the examiner's own hand — HELD
+(including the F-003 appositive re-checked byte-for-byte and the D-041
+anchors re-run). All four wave-14 compositions HOLD. The fresh sweep
+found nothing material. Docket final both directions, a fifteenth time.
+Four P3 hygiene notes, all dispositioned (D-043). Updated metrics:
+P0-free 6-15 (ten) · verdicts-unwound 0/15 · core-untouched 3-15
+(thirteen).
+
+***CONVERGENCE: the law's first arm is satisfied — a full fresh wave with
+zero material (P0/P1) non-founder challenges, every P2/P3 dispositioned
+in the ledger. The terminal integrated cold read runs next; then the
+closing report and the fork ledger, laid before the founder.***

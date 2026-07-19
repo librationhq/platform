@@ -2008,3 +2008,52 @@ comfort window AND the console, every waiting interval from the intake
 queue to the dispatch call is clocked, and the vow survives shadow.
 **Gate check.** Prime Directive + Gate 5. **Confidence.** The
 verification counts above are pasted from the run; re-run them.
+
+---
+
+## D-043 · CONVERGENCE — the first arm of the law is satisfied — 2026-07-19 (crucible wave 15; the P3 dispositions)
+
+**Context.** Wave 15, the convergence wave. The records lane: **second
+consecutive full certification** — zero P0/P1/P2, every D-042 cure
+verified at site, the stale fragment's sole survivor lawfully inside the
+finding that names it, three never-sampled probes true. The verdict lane:
+**"Zero material non-founder defects remain — yes, and I stake my name on
+it as the parent of the child asleep in that dorm"** — D-042 falsified at
+every site and held; all four wave-14 cure-compositions HOLD (the named
+human at 02:14 exists by activation constraint; the queue cannot starve
+silently in either ordering; an inherited age escalates honestly; the vow
+survives shadow with a sealed human relay); the fresh sweep (the
+self-correcting-notice case, the fan-out gap, queue durability, taxonomy,
+the tally, the soul test) found nothing; the docket final in both
+directions, a fifteenth time.
+
+**Decision — the convergence law's first arm is SATISFIED:** a full fresh
+wave returned zero material (P0/P1) non-founder challenges. Per the
+charter, the terminal integrated cold read now runs, then the closing
+report and the fork ledger.
+
+**The wave's P2/P3 dispositions (every one in the ledger, per the law):**
+- **W15-P3a (labels on D-042's pasted counts):** the four counts, labeled
+  here by the run that produced them (in order): "cannot wait for a
+  console either"=1 · "Registry-seeded queue-age"=1 · "never the vow"=1 ·
+  "earliest of B-18's three clocked"=1. Item 15(d)'s wording gains the
+  labeling clause at ratification (founder's slate, already listed).
+- **W15-P3b (merge-inherited breach × cluster cohort):** owned by §8c
+  item 7 (the guard-notes extraction).
+- **W15-P3c (item 8's seed enumeration):** absorbed by item 8's class
+  reading; the queue-age seed and the W14-1 timer ride §18's class and
+  F-006 face 1 respectively.
+- **W15-P3d (the S3-8 sentence read alone):** foreclosed two paragraphs
+  later by W3-1/W4A-1's universal constraint; §8c item 4's sub-heading
+  pass owns the wording.
+- **W15A-1 (× vs x):** cured in this commit (one character, asserted).
+- **W15A-2 (the paste artifact):** kept as-is — it is evidence the counts
+  were pasted, not composed.
+
+**Metrics at convergence (named per item 15(d)):** P0-free waves 6-15,
+ten · verdicts-unwound 0/15 · core-untouched (post-wave-2 base) waves
+3-15, thirteen · the machine's last material finding: wave 14; the
+record's: wave 13. **Gate check.** All five gates — this record declares
+the machine scrutiny-proven under the charter's own law; the founder's
+box stays open until his hand. **Confidence.** Two independent lanes
+staked it; the terminal cold read owns the last word before the report.
