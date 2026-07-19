@@ -160,7 +160,7 @@ is named in the build path so it cannot be missed.
 | Spine language | **Python** (pydantic v2 everywhere, pyright/mypy in the oracle); **TypeScript** surfaces; schemas single-sourced from Pydantic → generated TS types | D-003 |
 | Memory / graph / episodic store | Postgres: typed release-versioned relational graph · append-only system-time + PG18 valid-time constraints · pgvector recall · no memory product in the spine | D-002 |
 | AI runtime | Plain `anthropic` SDK, grammar-constrained structured outputs, abstention-in-schema; **card state machine in Postgres is the orchestrator** + boring Postgres queue; per-stage pinned models (Haiku 4.5 / Sonnet 5 workhorse, Opus 4.8 escalation); cost per the corrected line below | D-004, D-015 |
-| Eval harness | Cases in own Postgres, seeded from proof-log replays; **Inspect** runs them as CI oracle gates from the first model call; every miss → permanent case | D-005 |
+| Eval harness | Two-tier per D-018/D-024.1: CI regression cases as git fixtures (versioned with the code); the full replay corpus in Postgres; **Inspect** runs the CI tier as oracle gates from the first model call; every miss → permanent case | D-005/D-018 |
 | Proof-log sealing | Hash-chained append-only Postgres + two external anchor legs (RFC 3161 TSA + WORM object storage) + shipped open verifier; per-tenant chains + per-card Merkle proofs, restore ceremony, envelope law, legal holds | D-006, D-014 |
 | Infrastructure floor | **AWS**: RDS PostgreSQL 18 multi-AZ (+Proxy) · S3 w/ Object Lock · KMS/Secrets Manager · **OpenTofu** IaC · dev→synthetic→staging→prod, fictional data only below prod (~$100–150/mo pilot floor) | D-007 |
 | Surfaces | Vite 8 + React 19 + TanStack Router SPA console on the **Libration Design System**, served by the spine; **Capacitor 8** member app at reach phase (in-app inbox = confirmed-read anchor); WCAG 2.1 AA law + axe-in-oracle floor + manual AT passes | D-008 |
@@ -227,7 +227,13 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 - AC-7 accessibility floor green on both surfaces: axe suite + the E15.3
   budgets (readability of outbound templates; degraded-profile render checks)
   (D-008);
-- AC-8 full oracle green including floors and PII-lint (fictional-only);
+- AC-8 full oracle green including floors and PII-lint (fictional-only) —
+  **and the oracle must assert that all six GATE_CHECKS (`notice-invariants` ·
+  `policy-floors` · `pii-lint` · `action-plane-typed` · `judgment-invariants` ·
+  `exit-drill`) actually EXECUTED** (a not-found command is a FAILURE at this
+  gate, never a warning) or carry a founder-dated waiver per unwired check —
+  the §22 aggregate's not-found-passes hole (BP-2) cannot make this AC green
+  with the covenant checks unwired;
 - AC-9 the bitemporal question answered mechanically: an oracle case asks
   "what did the system know about card X at time T?" and gets the
   as-recorded truth (D-002/§6.6);
@@ -257,6 +263,13 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   merge, no notice deadlock, no false-green verifier after restore, no send
   beyond the approved envelope, and the confession ordering neither theater
   nor deadlock — to the same "nothing waved away" bar as the happy path.
+- AC-16 **the reporter shield holds end to end** (CF-4's promised AC, written
+  at last per the W3 audit): an elevated synthetic report is invisible to
+  implicated-chain operators at every surface (queue, card, CMMS packet,
+  delivery projections, exports); retro-elevation fires when routing resolves
+  an own-chain owner; the shield officer's named backup can resolve it; and a
+  negative test asserts no reporter-identifying field is reachable from any
+  foreign projection type.
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
@@ -937,3 +950,50 @@ than converging — fresh lenses hit fresh surfaces the six prior rounds never
 charged. The pass is NOT converged; a wave-3 against the wave-2-cured text is
 required by the convergence law, and the human/operational/governance workstream
 (D-030) is now a first-class part of "done."*
+
+#### Wave 3 — the composition test and the propagation reckoning (2026-07-18)
+
+**W3-R · Integrated red-team (the AC-15 worst-night trace, run against the
+cured text).** Verdict: *"substantially holds and mostly composes… not yet
+lock-ready on the composition test — but close, and honestly close."*
+WITHSTOOD under integrated attack: the three-lock core + SEC-3 snapshot
+binding ("cryptographically sound"); B-2 × poisoned-SIS **fails safe by
+composition** (freeze-removals + inclusion-bias = corruption can only
+over-include); B-3 × B-5 (no obligation disposal, no unblessed audience
+growth); the B-1 emergency floor (evading one arm doesn't defeat the floor);
+B-9's honest-restore disposition; B-7's deadlock escape; SEC-1's pooler
+discipline. FAILED: **W3-1 (P0)** — B-12's two-person-under-freeze × S3-8's
+one-deep after-hours pool deadlocked the 02:14 life-safety correction (both
+horns fail a person: deadlock, or an ungoverned phone call) → CURED §5.6
+(≥2 after-hours approvers or witness-fallback, sized into activation).
+**W3-2 (P1)** — the ONE surviving silent failure: coverage additions aged
+unwarned, no clock → CURED §5.5 (clocks on waiting tasks). W3-3 (P1)
+restore-laundering + internal-transition regression → CURED §5.7 (SEC-8 in
+spec; `post_gap_attested`; re-perform safety confirmations). W3-4..W3-8
+(P2/P3) all cured in spec. Residual-silent-failure verdict after cures:
+**zero known**.
+
+**W3-A · Cure-propagation + canon audit (~45 claims checked against text).**
+Verdict: ~38 verbatim-faithful; append-only intact (the D-026 repair removed
+exactly the 29 debris lines, nothing else); fork count true; canon KEPT
+(every wave-2 cure sharpens; contested questions routed, not decided). But
+the recorded-but-not-in-text failure mode **recurred 5×** at the predicted
+surfaces (AC list, §7.4 table): BP-2's AC-8 guard absent · B-20's threat row
+asserted-not-present · D-022.6 recovery machinery undescended · CF-4's AC
+never written · D-022.5's key custody absent — ALL REPAIRED (D-031), plus
+two cure-vs-cure contradictions (retention.* outside the closed taxonomy;
+§5.6/§5.9 notice-lifecycle disagreement) and one over-claim ("P3s all
+cured" was wrong by one). FOUNDER-ROUTED: the B-7 third bound (timer can
+release our outward explanation before the harmed person is reached —
+contested reading of the Vision's absolute ordering) now flagged in §5.7 and
+on the lock agenda. One-sitting re-judgment: the [~] marks confirmed
+independently; §5.6 (~160 lines, nine interleaved cure paragraphs) and the
+U1 table cell need a structural reader's-cut before Build Phase 1 — queued
+as a build-start task, not a crucible cure (no unrelated rewrites ride the
+crucible).
+
+*Convergence read: NOT converged (wave 3: 1 P0, ~8 P1) — but the trend
+inverted: wave 2 found missing dimensions; wave 3 found cures one seam short
+("they complete cures… neither unwinds a committed verdict"). Wave 4 — a
+fresh full wave against this cured text — is the convergence law's next
+required step.*

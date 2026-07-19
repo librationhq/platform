@@ -1214,3 +1214,80 @@ liability it creates, and the record it lives in are unmodeled. **Confidence.**
 High that these belong in "done"; the founder rules which he takes now vs at
 pilot. **This record is why the pass is not converged: "done" grew a
 dimension the first six rounds never measured.**
+
+---
+
+## D-031 · The wave-3 cure round — the composition test and the propagation reckoning — 2026-07-18 (crucible W3-1..W3-8 + the propagation audit)
+
+**Context.** Wave 3 ran the two hardest tests yet: an integrated red-team
+executing the AC-15 worst-night composition trace against the fully-cured
+text, and a propagation auditor verifying — cure by cure, ~45 claims — that
+every recorded cure is actually IN the spec text it points at. The red-team's
+verdict: *"the cured design substantially holds and mostly composes… not yet
+lock-ready on the composition test — but close, and honestly close"* — the
+cryptography, three-lock core, emergency floor, asymmetric-autonomy narrower,
+and merge/envelope guards all SURVIVED their strongest integrated re-attack
+(several compose *better* than their parts: freeze-removals × poisoned-feed
+fails safe). The auditor's verdict: ~38 of ~45 cure claims verbatim-faithful,
+append-only intact, canon kept — but the recorded-but-not-in-text failure
+mode RECURRED five times, concentrated exactly where the BP-5 lesson
+predicted (the AC list and the §7.4 table).
+
+**Decision — the cures, all in spec text this round, verified by grep before
+this record was written:**
+1. **W3-1 (P0, the wave's gravest):** B-12's two-person-under-freeze × S3-8's
+   one-deep after-hours path composed into a deadlock on exactly the send the
+   covenant most protects (the 02:14 life-safety correction, wheelchair users
+   on an unsafe ramp). Cured in §5.6: send-freeze-capable tenants must name
+   ≥2 independent after-hours approvers OR a ratified fallback (one approver
+   + sealed out-of-band second witness + mandatory retro review) — floor 1
+   stays open without re-opening the compromised-key hole.
+2. **W3-2 (P1, the one surviving silent failure):** B-6's proposed-addition
+   task and `coverage_gap` warnings carried no floor-4 clock — a class
+   endangered mid-incident could age unwarned behind a swamped operator.
+   Cured in §5.5: B-18's principle generalized from waiting states to waiting
+   tasks; "never a silent miss" is now a clock, not a console entry.
+3. **W3-3 (P1):** SEC-8 landed in §5.7 spec (no longer deferred):
+   reconciliation re-adds only pre-anchored commitments; in-gap adversarial
+   sends surface as `post_gap_attested`, never woven into the gap; internal
+   transitions reconcile by rule (safety confirmations re-performed, never
+   assumed).
+4. **W3-4..W3-8 (P2/P3):** clustering damper generalized to pre-track storms
+   (§5.6a); SEC-3's digest now encloses the Registry-threshold version set
+   (§5.6); degraded-mode LEP triage floor (§5.1 U1); last-inch acceptance
+   inherits a stale clock (§5.7); harm-correction reopens supersede
+   already-distributed exports with re-issue (§5.7); pooler probe covers the
+   autocommit path (§7.2); `resolved_pending_proof` reachable by
+   `reopened_for_correction` (§5.9); shadow flag renamed `shadow_hold` (§5.8).
+5. **The five recurred propagation failures, all repaired:** AC-8 now requires
+   all six GATE_CHECKS assert-as-executed (BP-2's interim guard, in the AC at
+   last); the appeal-abuse threat row EXISTS in §7.4 (it was asserted, not
+   present); D-022.6/RD4-2's per-tenant logical recovery + dedicated-tier
+   promotion triggers descended into §7.2; D-022.5's signing-key custody named
+   in §7.3; CF-4's promised shield AC written as **AC-16**. Plus the two
+   cure-vs-cure contradictions: `retention.*` admitted to the closed taxonomy;
+   §5.6's notice lifecycle + event list now carry `withdrawn`/`rejected`
+   (§5.9 and §5.6 no longer disagree). Plus the missed P3 (client-side queue
+   mortality banner, §5.0) and the stale GROUNDWORK §4 eval row.
+6. **Corrections of record:** D-029 recorded SEC-7's cure at "§5.5" — the text
+   lives in §5.6 (pointer corrected here, record unedited per append-only).
+   D-027's header "B-3..B-20 + P3s all cured" was wrong by one (client-side
+   queue loss uncured until now) — the over-claim is owned here.
+
+**Founder-flagged (rides the lock agenda, D-030's list):** the **B-7 third
+bound** — the bounded timer that can release Libration's outward explanation
+before the harmed person is reached is a contested application of the
+Vision's absolute ordering ("we tell that person first"), decided inside a
+thin record; it is now flagged in §5.7's own text and belongs beside
+F-004/F-005 at the lock, not silently passed.
+
+**Convergence read.** Wave 3 found 1 P0 + ~8 P1 — NOT converged. But the
+trend inverted: wave 2 found new *dimensions*; wave 3's findings are
+*completions of cures one seam short* ("they complete cures, not unwind
+verdicts" — the red-team's own words), and the residual-silent-failure count
+went from unknown → exactly one → zero (W3-2 cured). The convergence law
+requires a fresh wave against THIS text with zero material non-founder
+findings; wave 4 is that wave. **Gate check.** Prime Directive + Gate 5 (the
+composition trace is where the covenant lives or dies at 02:14; the
+propagation audit is why the record can be trusted at all). **Confidence.**
+High on the cures; the verdict on convergence belongs to wave 4, not to me.
