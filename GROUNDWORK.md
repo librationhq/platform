@@ -1540,3 +1540,35 @@ appositive verbatim — the fork argues both options at full strength).
 cured same-turn in D-041 with generated verification. P0-free: waves
 6-13, eight · verdicts unwound: 0 in 13 waves. **Wave 14 is the
 convergence wave.***
+
+#### Wave 14 — the convergence wave of the clocked console (2026-07-19)
+
+**W14-V · Verdict lane.** D-041 FALSIFIED AND SURVIVED on all counts
+(both floor sites; the three-states row; all four based metrics
+re-derived by the examiner's own hand; F-003's appositive checked
+byte-for-byte). ONE material finding — the predicted class at its
+sharpest: **W14-1 (P1)** — B-17's coherence hold × the W13-1 floor,
+never run as a pair: an approved `harm_correction` could park behind an
+unclocked, unpaged reconciliation task ("the confession that cannot wait
+for the comfort window waits instead for a console") → CURED §5.6/§8.1
+(the whole `approved→dispatching` interval joins the floor-4 clock
+class; harm-correction contradictions escalate immediately to a named
+human on a bounded timer riding F-006 face 1; held harm-corrections
+page). W14-2/3/4 (P2/P2/P3: unclocked intake queue → age alarm; shadow
+confession → human relay; merge → inherited age) → CURED. Composition
+pass: floor×freeze HOLDS, floor×shadow HOLDS (residue cured), envelope
+leg HOLDS, received×merge/rate-limit HOLD — coherence leg BROKE and is
+cured. Docket finality: founder-pure both directions, a fourteenth time.
+
+**W14-A · Records lane.** All D-041 cures re-verified from scratch; all
+three generated greps re-run true; append-only still exactly two
+deletions; based metrics all re-derive; F-003 confirmed enrichment-not-
+ruling; three never-sampled probes (W8-1 exit carve-out; elevated-packet
+decorrelation; W3-1 freeze-fallback) ALL PASS. Withheld on ONE stale
+sentence — W14A-1, §5.6 still saying "B-18's two" → RECONCILED; W14A-2/3
+(P3) → cured/stated (D-042).
+
+*Convergence read (metrics named): wave 14 = 1 spec P1 + 3 P2 + 3 P3,
+all cured same-turn in D-042 with pasted verification. P0-free: 6-14,
+nine · verdicts-unwound: 0/14 · core-untouched: 3-14, twelve. **Wave 15
+is the convergence wave.***

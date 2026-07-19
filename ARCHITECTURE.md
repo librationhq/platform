@@ -186,7 +186,10 @@ any such limit is a judgment and its machinery is not yet built) — but a
 handoff issuance** damps the flood (cures SEC-5: unbounded unverified intake ×
 per-tripwire handoff-with-human-confirmation is a DoS on the campus safety
 desk, and varied-content reports evade the content-keyed throttle), overflow
-visibly queued and never dropped — **and the overflow queue orders
+visibly queued and never dropped — **with a Registry-seeded queue-age
+alarm (cures W14-2: the quiet-veto clock regime starts at card birth, so
+the pre-card queue needs its own age floor; sustained age past the seed
+is a paged incident, per B-18's own rationale) — and the overflow queue orders
 tripwire-lexicon and LEP/low-confidence-language candidates first (cures W5's
 P2: the §5.1 LEP triage floor is post-intake; without this, an unverified LEP
 report could starve at the intake layer beneath the floor built for it)**; (5) card opened, state `received`.
@@ -558,9 +561,9 @@ notice_resolved` — **`withdrawn`** (drafter abandons pre-approval) and
 exactly as §5.9 states them (B-4; the W3 audit caught this lifecycle line and
 §5.9 disagreeing). The stale
 sweep is a standing job: `update_due` breached → operator task + escalation,
-sealed — and it also ages `received` (a card waiting pre-understanding,
-the one waiting state older than B-18's two; W12's build note, cured as
-one sentence rather than carried). Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
+sealed — and it also ages `received` (a card waiting pre-understanding —
+the earliest of B-18's three clocked waiting states, per W13-2; count
+reconciled per W14A-1). Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
 updated/corrected/expired/
 resolved/clarify_sent` (an abandoned draft and a declined approval are sealed
 transitions, not vanishing rows), `delivery.state_changed` per projection with
@@ -606,7 +609,18 @@ contradiction** (card 1 says "use Ramp X"; card 2 closed Ramp X): a detected
 contradiction holds the send and raises an operator reconciliation task — two
 honest, separately-approved notices must never hand one person contradictory
 safety guidance. The check is a deterministic pass over the recipient's live
-notice set keyed on the graph's route/asset identifiers.
+notice set keyed on the graph's route/asset identifiers. **The hold is
+clocked, ordered, and paged (cures W14-1 — the W13-1 floor x B-17, never
+run as a pair, and the general interval behind it): the entire
+`approved → dispatching` waiting interval is a named member of the W3-2
+floor-4 waiting-task clock class** (a crashed dispatch worker
+pre-provider-call is the same unclocked wait — one clock cures the
+interval, not the instance); a coherence contradiction involving a
+`harm_correction` does not sit in a queue — it **escalates immediately to
+a named human on a bounded timer** (mirroring B-7's third-bound structure;
+the timer's release question rides the same founder lane, F-006 face 1) —
+and a held harm-correction is on the §8.1 page list. The confession that
+cannot wait for the comfort window cannot wait for a console either.
 
 **Corrections under send-freeze (cures B-12):** the kill switch blocks new
 campaigns; a **correction of an active notice's content stays available** (floor
@@ -702,7 +716,8 @@ cannot bury the lone business-hours human under 400 tasks; genuine
 per-recipient last-inch work spawns as the cohort is worked down. **The
 damper is general, not channel-scoped (cures W3-4):** the same
 cluster-detector logic covers **pre-track stale-escalation storms** — a model
-brownout or queue-wedge that floods `received` or `triage_review` (W13-2) and later breaches those cards' B-18
+brownout or queue-wedge that floods `received`, `routing_exception`, or
+`triage_review` (W13-2; example list completed per W14A-3) and later breaches those cards' B-18
 clocks *together* collapses to one incident with the cohort attached (per-card
 timers held while the shared cause is live), on the same principle: when the
 failure is the dependency, the escalation names the dependency once, not the
@@ -1059,7 +1074,11 @@ it raises an immediate, unmissable operator alert with the 911/safety-desk
 script and holds the card open until a human confirms they relayed it, sealed
 exactly as a live handoff would be. The one send class that must survive
 zero-send is the life-safety handoff, carried by a human in shadow rather than
-the machine — never dropped, never automated. A shadow tenant that lacks the
+the machine — never dropped, never automated. **The same human-relay
+principle covers a shadow-discovered harm (cures W14-3): a correction owed
+during shadow raises the unmissable operator alert and is relayed by a
+human, sealed like the emergency relay — `shadow_hold` suppresses machine
+sends, never the vow.** A shadow tenant that lacks the
 human-relay protocol configured **cannot enter shadow** (activation constraint,
 like the handoff channel itself).
 
@@ -1081,7 +1100,7 @@ state except through the named transitions below.)*
 | `triage_review` | `triaged` | operator completes/ratifies the claims |
 | `received`/`understanding`/`triage_review` | `closed_not_campus` | operator-ratified disposition (§5.1 U1; reporter told; sealed) — reachable from triage too (cures B-10) |
 | `active` | `closed_not_campus` | **late not-campus discovery (cures W4-P2b — the machine had no honest exit for a routed card that turns out to be the city's):** operator-ratified late disposition, allowed only with obligations discharged — the CMMS projection canceled/closed at the vendor, any notice lifecycle honestly terminated (`withdrawn`, or a `corrected` final update telling recipients where the matter went), **any open unreached-high-need escalation or accepted last-inch task resolved or explicitly transferred (cures W5A-2 — the same obligation class the `merged` guard names)**, the reporter told; sealed like every disposition. Never a quiet abandonment; never `closed_unverified` (which would falsely imply work occurred) |
-| any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor). **Guard (cures B-3):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves. Merge never disposes of a person-facing obligation |
+| any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor). **Guard (cures B-3):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves; **the survivor's waiting-state clocks inherit the oldest predecessor age (W14-4: a sealed merge trail is honest, but a serial merge must not re-zero the quiet-veto clocks)**. Merge never disposes of a person-facing obligation |
 | `triaged` | `active` | routing succeeds → resolve + protect tracks open |
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
 | `received`/`routing_exception`/`triage_review` | `stale_escalated` *(self-loop)* | **pre-track clocks (cures B-18; extended by W13-2 — §5.6's sweep sentence and this table now agree):** a card waiting on a human OR on a wedged pipeline before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the three states where a card waits earliest (`received` is the earliest of all: a queue-wedge with the breaker closed must age visibly, not sit dark) |
@@ -1329,7 +1348,8 @@ values, ratified with these; during a provider-level failure cluster the
 cluster resolution, so damper and SLO never contradict, cures W4A-4) · proof-log anchor freshness **≤ 5 min** (D-014:
 anchor cadence is the RPO). **Page on harm-risk, never on CPU** (E13.2): active stale guidance,
 unacknowledged critical card, channel-failure cluster, kill-switch state,
-anchor-job failure.
+anchor-job failure, **a held `harm_correction` (W14-1), intake queue-age
+past seed (W14-2)**.
 
 **8.2 Failure design.** The §5.8 degradation table is the canonical ladder;
 every recovery replays queued work idempotently **up to the provider hop** —

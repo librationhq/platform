@@ -1951,3 +1951,60 @@ Neither convergence arm satisfied (material count 3, not 0). **Wave 14
 is the convergence wave.** **Gate check.** Prime Directive — W13-1 was
 the vow waiting on a comfort feature; it cannot, now, ever. **Confidence.**
 The verification numbers above are pasted from the run.
+
+---
+
+## D-042 · The wave-14 cure round — the confession cannot wait for a console — 2026-07-19 (crucible W14-1..4, W14A-1..3)
+
+**Context.** Wave 14: D-041 survived its falsification on every count
+(both floor sites, the three-states row, all four based metrics
+re-derived, the E16.7 appositive checked byte-for-byte against the
+constitution). The verdict lane then found exactly one material defect —
+the trial's predicted class at its sharpest: **W14-1 (P1)** — the B-17
+coherence hold could park an approved `harm_correction` behind an
+operator task with no floor-4 clock, no running unreached timers, and no
+page; the confession barred from waiting on the comfort window could
+still wait on a console. The records lane re-certified everything
+structural and withheld on one stale sentence (W14A-1).
+
+**Decision — cures landed, verification generated (all counts = 1,
+pasted from the run: [1
+1
+1
+1,]):**
+1. **W14-1 (P1):** the ENTIRE `approved → dispatching` waiting interval
+   is now a named member of the W3-2 floor-4 clock class (the general
+   cure — a crashed dispatch worker is the same unclocked wait); a
+   coherence contradiction on a `harm_correction` escalates immediately
+   to a named human on a bounded timer (B-7 third-bound mirror; the
+   timer's release question rides F-006 face 1, where the same values
+   question already sits founder-flagged); a held harm-correction is on
+   the §8.1 page list (§5.6 + §8.1 + FORKS F-006).
+2. **W14-2 (P2):** the SEC-5 intake overflow queue carries a
+   Registry-seeded age alarm — the pre-card queue was the one wait
+   upstream of every clock (§5.0).
+3. **W14-3 (P2):** shadow-discovered harm rides the human-relay
+   principle — `shadow_hold` suppresses machine sends, never the vow
+   (§5.8).
+4. **W14-4 (P3):** a merge's survivor inherits the oldest predecessor
+   waiting age — serial merges cannot re-zero the quiet-veto clocks
+   (§5.9 merge guard).
+5. **W14A-1 (P2):** §5.6's sweep sentence reconciled ("the earliest of
+   B-18's three clocked waiting states" — the stale "older than B-18's
+   two" retired). **W14A-3 (P3):** the damper's example list completes
+   the B-18 triple. **W14A-2 (P3), class supersession stated here:**
+   every pre-D-041 unbased streak echo in §9's wave narratives (the
+   "NINTH/tenth/eleventh time" counters) stands superseded by D-041's
+   based metrics — §9 history unedited per the pointing convention; this
+   sentence is the class-level pointer a cold reader meets first.
+
+**Convergence read (metrics named per item 15(d)).** Wave 14: 1 spec P1
++ 2 P2 + 1 P3 (verdict) + 1 P2 + 2 P3 (records) — all cured above.
+P0-free: waves 6-14, nine · verdicts-unwound: 0 in 14 waves ·
+core-untouched (post-wave-2 base): waves 3-14, twelve. Neither
+convergence arm satisfied (material count 1, not 0). **Wave 15 is the
+convergence wave** — against text where the confession outranks both the
+comfort window AND the console, every waiting interval from the intake
+queue to the dispatch call is clocked, and the vow survives shadow.
+**Gate check.** Prime Directive + Gate 5. **Confidence.** The
+verification counts above are pasted from the run; re-run them.

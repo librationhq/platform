@@ -219,7 +219,10 @@ same question") are absolute on their face — but four pieces of machinery
 give the vow's *reach* an ending, and each ending is a values trade on
 contested canon, which this pass's own law sends HERE, not to a spec flag:
 (1) the **B-7 third bound** — a bounded timer that can release Libration's
-outward explanation before the harmed person is reached; (2) the **W6-1
+outward explanation before the harmed person is reached (the same
+timer-question governs a coherence-held `harm_correction` — W14-1's
+sliver: may the confession be held at all, and for how long, before a
+named human must rule); (2) the **W6-1
 reach-ref clock** — the retention clock on audience-of-record reach handles,
 after which a harmed person cannot be enumerated (`correction.reach_expired`
 seals the accounting); (3) the **W7-4 tenant-exit trigger** — whole-KEK
