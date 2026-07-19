@@ -677,3 +677,26 @@ reading · one-master-per-field vs the conflict matrix · integration state as a
 fourth honest state-set · wedge-needs-zero-SIS at first rung · revocation-rule
 date nuances (to reconcile with E2's regulatory findings) · 10DLC
 brand-of-record lean (per-campus campaigns under our ISV brand).
+
+**W1-R4 STAGE 2 RETURNED — sign-off: D-010/D-011/D-012/D-013 all sound,
+amendments not reversals; D-013 "converged to near-identical language — the
+strongest corroboration this review produced."** THE BIG ONE resolved: the
+package's freshness-stamped membership architecture WINS (notify-path
+availability when the campus SIS is the incident; batch reality; delta-driven
+living audience) — "my doctrine survives only as the scope/retention graft."
+Canvas challenge WITHDRAWN in the package's favor (institution-issued scoped
+developer keys are the supported vendor path; NRPS is the wrong shape).
+Revocation dates verified FOR the package against FCC primary sources (the
+examiner's own stage-1 corrected twice). Challenges (all CONCEDED):
+| ID | Sev | Challenge | Cure |
+|---|---|---|---|
+| RD4-1 | **P1** | The membership mirror is an UNREGISTERED data class with unbounded collection scope — no clock row, no compelled-disclosure analysis, no law that adapters ingest only what the ratified graph references (E10.2 INVARIANT: "no data class without a clock") | **D-023**: class registered in the platform's own retention table now + proposed Data-Gov row for founder seating; collection graph-scoped by law; `impact.*` snapshots the only durable record, mirror rows age on their clock |
+| RD4-2 | P2 | Tenant-scoped restore impossible under pooled PITR — per-tenant chains verify but do not recover; first single-tenant corruption forces fleet rollback or unrehearsed surgery | Per-tenant logical recovery added to the restore drill + "contractual tenant RPO/RTO" added to dedicated-tier triggers |
+| RD4-3 | P2 | SIS adapters scheduled, not demand-pulled — heaviest custody surface acquired before any send consumes it | Build path re-worded: SIS adapters build when pilot #1's ratified graph names a group no campus-maintained list resolves |
+| RD4-4..9 | P3 | push_failed lacks the manual-entry packet · staleness not wired into doubt-expansion (stale data silently narrows) · minimal attribute bundle unnamed · brand-of-record lean unappended · webhook steelman thin · Canvas keys unscoped | All cured in the wave sweep (§5.3, §5.5, §7.1, §9.2, D-010 record notes) |
+WITHSTOOD: the membership architecture · the conflict matrix + verification
+firewall + reverse unlinked-WO scan ("three elaborations stronger") ·
+`sync_degraded` ("closes a gap my own design left open") · the revocation
+record · the emergency-exception steelman ("full strength, stronger than
+mine") · the 10DLC use-class finding · the federation landscape · the
+delivery-honesty sharpenings.
