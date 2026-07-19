@@ -226,7 +226,12 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 - AC-11 property-based suites over routing and recipient resolution (E11.3) —
   the wrong-recipient harm class is not left to example tests;
 - AC-12 sealed-store physics: the sequencer sustains the D-014 events/sec
-  budget and the verifier detects a withheld card in a tampered export.
+  budget and the verifier detects a withheld card in a tampered export —
+  **and** (per D-022) detects a substituted content blob behind an intact
+  chain (the salted-commitment check);
+- AC-13 the unwarned person's standing: a synthetic member outside every
+  audience opens an un-anchored appeal ("I should have been covered"), it
+  routes to the named human, and the sealed answer closes the loop (CF-1).
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
@@ -283,10 +288,14 @@ drive continuity, never discipline by default).
 ## 7 · Successor Current Goal — DRAFT for founder sign-off
 
 *The vault is never written from this pass; the founder seats this himself.
-Finding first: **the founding research collided with canon nowhere** — every
-settled decision of the Current Goal (integrate-first, three delivery states,
-emergency-like handoff, degraded mode, Perception's gate, the floors) survived
-contact with the evidence unchanged. The successor is therefore **additive**: a
+Finding first (corrected by the crucible, CF-2): **the founding research
+collided with the Current Goal nowhere** — every settled product decision
+(integrate-first, three delivery states, emergency-like handoff, degraded
+mode, Perception's gate, the floors) survived contact with the evidence
+unchanged. One collision with the CONSTITUTION's text does exist and is
+routed, not decided: E7.5's "no unminimized person-data in prompts" versus
+the reality that report free-text flows to the model — the founder rules it
+as **F-004**. The successor is therefore **additive**: a
 short status section, not a revision. Nothing is softened; nothing needed
 sharpening beyond what 2026-07-08 already carried.*
 

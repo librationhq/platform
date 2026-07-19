@@ -775,3 +775,100 @@ F-003's deixis resolution bracketed; D-019 hereby carries the "thin record"
 label the header promises (it is one).
 **Gate check.** Gate 5 — the recount now reproduces the headline, and the
 history of the count is itself recorded. **Confidence.** High.
+
+---
+
+*Records D-022 onward arise from THE CRUCIBLE (GROUNDWORK §9) — cures tracing
+to conceded challenges from uncontaminated examiners. None unwinds a committed
+verdict; each hardens one.*
+
+## D-022 · Sealed-store hardening — the content-binding cure and its companions — 2026-07-18 (crucible RD1-1/2/3/4/6/7/9, RD4-2)
+
+**Context.** The blind data-spine examiner, whose derivation independently
+reproduced D-002/D-006/D-014's skeleton, found the one place the design's own
+promise outran its mechanism — and would sign D-014 only after its cure.
+
+**Decision (successor to D-014; supersedes its §5 where they differ):**
+1. **Salted content commitments (cures RD1-1, P1):** event payloads carry
+   `ref + H(salt ‖ content)` for every referenced content object; the salt
+   lives WITH the content and is shredded with it. Pre-shred, the chain binds
+   the content bytes — a substituted blob is detectable by the open verifier;
+   post-shred, the commitment reveals nothing (no dictionary attack on
+   low-entropy fields). AC-12 gains the substituted-blob detection test.
+2. **Canonicalization (RD1-2):** row hashes are computed over an
+   application-layer canonical byte string (RFC 8785 JCS), which is itself
+   stored as the record of what was hashed; `payload::text` is never hashed —
+   the verifier carries zero Postgres dependency.
+3. **Key granularity (RD1-3):** content-store DEKs at (person × data-class ×
+   card) granularity, wrapped by a **per-institution KEK** — per-class clocks
+   and per-card holds shred independently; tenant exit = whole-KEK
+   destruction; pooled tenancy's boundary is hardened by the key layer.
+4. **Deletion is evented (RD1-4):** `retention.shredded{ref, data_class,
+   clock, policy, actor}` seals every destruction; the verifier spec
+   distinguishes lawful-shred (commitment + shred event) from loss/tampering
+   (dangling ref, no event) — no unexplained gaps.
+5. **Anchoring (RD1-6/7/9):** checkpoints PUSH to institution-held storage at
+   issuance by default (Registry seed; the poor-man's witness against
+   split-view until a witnessed log lands); TWO independent TSAs + an LTV
+   re-timestamping policy row; the checkpoint-signing key is named an
+   E9.3-class two-person credential with a rotation ceremony, no break-glass.
+6. **Tenant-scoped recovery (RD4-2):** the restore drill gains a per-tenant
+   logical recovery path (per-tenant export replayed and chain-verified);
+   "contractual tenant RPO/RTO" joins the dedicated-tier promotion triggers —
+   which now are: buyer demand · any compelled-order/hold event touching a
+   tenant · contractual RPO/RTO · N-tenant operational revisit (also
+   answering RD1-5's E10.4 question: a pooled-tenant subpoena's blast radius
+   is bounded by RLS + per-institution KEKs, and any compelled order touching
+   a tenant is itself a promotion trigger).
+Record-quality companions: the XTDB steelman completed (it would cure D-002's
+own confessed DIY-system-time residual — and still loses on engine youth,
+JVM ops, whole-DB immutability vs per-table need, decade risk); Azure SQL
+ledger added to the survey (engine-locked verification — same class as the
+QLDB precedent).
+**Gate check.** Gates 4/5 hardened; E10.3 now mechanically two-sided.
+**Prime Directive trace.** Proof that cannot bind its own evidence was never
+proof; now it binds — and still forgets what the law says it must.
+**Confidence.** High.
+
+## D-023 · The membership data class — registered, graph-scoped, snapshot-durable — 2026-07-18 (crucible RD4-1, RD4-3)
+
+**Context.** The blind doctrine examiner conceded the membership-mirror
+architecture (it beats query-at-need when the campus SIS is the incident) but
+proved its governance unfinished: an unregistered data class with unbounded
+collection scope, against E10.2's INVARIANT.
+
+**Decision (amends D-010's adapter doctrine; the architecture stands):**
+1. **Registered class:** "SIS-derived memberships (residence · registration ·
+   schedule · roles)" enters the platform retention table (ARCHITECTURE §6.7)
+   NOW: refreshed per adapter cadence; superseded rows age out on a short
+   clock (Registry seed: ≤30 days past supersession, counsel-tunable);
+   compelled-disclosure posture stated (a subpoena reaches current mirror
+   rows and sealed snapshots — nothing longer); litigation holds pause the
+   clock per D-014.6. A matching row is PROPOSED for the vault's
+   Data-Governance §3 table at founder seating (the vault is never written
+   from this pass).
+2. **Graph-scoped collection, as law:** an adapter may ingest ONLY the
+   membership classes the campus's ratified graph release actually references
+   — no schedule ingestion where no classroom track exists; no residence
+   ingestion where recipient groups are campus-maintained lists. E10.1 as
+   architecture.
+3. **Snapshots are the only durable record:** `impact.assessed/reassessed`
+   seal the audience-as-it-lived; mirror rows are working data on a clock,
+   never archive.
+4. **SIS adapters are demand-pulled (RD4-3):** built when pilot #1's ratified
+   graph names a recipient group no campus-maintained list can resolve — the
+   wedge's first rung needs zero SIS (declared dependencies + role groups +
+   building lists); the §7.5 crossing gates bind whenever ingestion begins.
+5. Companions (P3 cures recorded here): membership staleness past threshold
+   is a **doubt-expansion trigger** (stale data biases toward inclusion,
+   never silent narrowing — §5.5); §7.1 names the minimal attribute bundle
+   (eduPersonPrincipalName · eduPersonScopedAffiliation · mail · displayName);
+   Canvas developer keys are SCOPED to minimal read scopes with NRPS as the
+   named fallback; `push_failed` surfaces the manual-entry packet (§5.3);
+   the 10DLC brand-of-record open item gains the examiner's lean (ISV brand +
+   per-campus campaigns: DLR custody, blast isolation, clean offboarding).
+**Gate check.** E10.1/E10.2 satisfied by structure; Gate 6 unharmed (the
+criteria engine keeps its deterministic floor).
+**Prime Directive trace.** We hold exactly what helping requires, for exactly
+as long as helping requires — and can prove both.
+**Confidence.** High.

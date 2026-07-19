@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 3 · Ruled: 0**
+**Open forks: 4 · Ruled: 0**
 
 ---
 
@@ -107,5 +107,48 @@ resolves the table row's "here".)
 the stakes appear," and real person-data is the stakes. Second: **(b)** with
 the witness search *started* at Phase 2 so the seat is warm either way.
 Confidence: moderate — this is your constitution's word to interpret.
+
+**Ruling.** *(pending)*
+
+---
+
+## F-004 · What does E7.5's "no unminimized person-data in prompts" permit? — OPEN — 2026-07-18 (crucible CF-2)
+
+**The fork.** The canon-fidelity examiner found the pass self-adjudicating a
+constitutional INVARIANT's reading: D-015 committed that raw report free-text
+— which routinely contains incidental person-data ("the elevator has trapped
+Maria on 3") — flows to the model provider purpose-bound, while structured
+person-data (rosters, memberships, schedules) stays out of prompts. That is a
+defensible reading of E7.5, but it is a CONTESTED reading of invariant text
+with real person-data consequences — and the pass's own law says contested
+canon readings are yours, not ours. The engineering stands unchanged under
+whichever reading you ratify; the §22 pii-lint gate gets wired to your ruling.
+
+**Options.**
+- **(a) Ratify D-015's reading:** "unminimized" bars structured/bulk
+  person-data and gratuitous inclusion; the report's own free text is the
+  irreducible minimum the mission needs the model to read, governed by the
+  §14 flow record + provider DPA (no-training, retention) + E10.4 extended to
+  provider-held copies. Buys: the U-pipeline works on the true report; honest
+  and already recorded. Costs: incidental names/details of real people transit
+  the provider under its retention window.
+- **(b) Mandatory pre-model redaction:** a deterministic scrubber masks
+  person-identifiers before any model call; the Phase-2 fidelity eval (already
+  committed) decides nothing — redaction is law regardless of its cost to
+  understanding quality. Buys: the strictest reading; least provider-held
+  person-data. Costs: measurable understanding-fidelity loss on exactly the
+  reports where names carry safety signal; a false-mask can strip the fact
+  that matters ("Maria is TRAPPED").
+- **(c) Strict reading, redesigned pipeline:** no raw text to any external
+  model — self-hosted/edge models for extraction, external models only for
+  de-identified downstream stages. Buys: maximal posture. Costs: a different
+  platform than the one decided; quality, cost, and timeline all reopen.
+
+**Recommendation.** First: **(a)** — with the Phase-2 redaction eval kept as
+an evidence gate that can still move us to (b) if fidelity loss proves small;
+the mission's own floor ("understand the report") argues the report itself is
+the minimum. Second: **(b)** if your reading of "unminimized" is stricter than
+the mission-minimum construction. Confidence: moderate — the engineering
+analysis is firm; the reading of your constitution's word is yours.
 
 **Ruling.** *(pending)*

@@ -413,8 +413,16 @@ a disposition, a narrowing, an unreached delivery, a verdict-shaped
 determination}` · `appeal.routed{to}` — always to a named human in the tenant
 registry · `appeal.answered{by, outcome, reason}` — the answer is itself
 sealed. The member surface carries the standing question the covenant grants
-— *"was I covered, and why not?"* — as a first-class action on any notice,
-disposition, or card a member can see of their own; unanswered appeals age
+— *"was I covered, and why not?"* — two ways: as a first-class action on any
+notice, disposition, or card a member can see of their own, **and as an
+UN-ANCHORED standing action** ("I believe I should have been covered for X")
+requiring no object at all — because the covenant grants the question to the
+person who received *nothing*, and the never-targeted member has, by
+construction, no notice to open it on (cures CF-1). An un-anchored appeal
+opens as `appeal.opened{by, concerns: uncovered_claim{description, where,
+when}}`, routes to the named human like every other, and its sealed answer —
+covered / should-have-been (a correction follows) / correctly-not-covered
+(with the reason) — closes it; unanswered appeals age
 into the same visible-escalation machinery as stale notices; and per E10.6's
 posture, an appeal the institution stonewalls is honorable by Libration
 directly. No verdict in this system — including `not_campus`, a narrowing,
