@@ -1,11 +1,13 @@
 # THE GROUNDWORK — the founding pass of the Libration AI Platform
 
-**Status: LOCK-READY** · opened and completed 2026-07-18 · six fresh-eyes
-verification rounds green; the terminal verdict was **zero non-founder
-findings**. This document reads in one sitting and is implementable as-is;
-every section ends in a committed decision (→ DECISIONS.md) or a named fork
-(→ FORKS.md). It converges to the final record at the founder's lock — the
-one act, with the three fork rulings and the SLO ratification, that remains.
+**Status: IN THE CRUCIBLE** · built and six-round verified 2026-07-18, then
+placed under independent falsification by the founder's charter (§9). **The
+LOCK-READY verdict is suspended until the crucible converges** — the prior
+verification lineage (§8) proved consistency and cure-execution; it never
+re-derived a verdict from scratch. Every section still ends in a committed
+decision (→ DECISIONS.md) or a named fork (→ FORKS.md); what changes is the
+burden of proof: the deliverables are presumed wrong until they withstand
+examiners who owe them nothing.
 
 ## 0 · Charter and declaration
 
@@ -428,5 +430,70 @@ with the named fixes, no committed decision unwinds):**
       terminal round (its 4 residuals cured in round 3) — see §8; combined
       verdict: covenant kept, no committed decision unwound
 - [x] Closing report in work-manifest discipline, ending with the fork ledger
-- [ ] **Founder lock — then the groundwork stands** *(the one box only the
-      founder can tick; F-001/F-002/F-003 rulings + SLO ratification ride it)*
+- [ ] **THE CRUCIBLE converges** (§9) — a full fresh wave of uncontaminated
+      examiners returns zero material (P0/P1) non-founder challenges, all
+      P2/P3 cured or dispositioned, then the terminal cold read re-earns the
+      original bar
+- [ ] **Founder lock — then the foundation stands** *(the one box only the
+      founder can tick; the fork ledger — old and crucible-born — rides it)*
+
+## 9 · THE CRUCIBLE — the independent falsification pass (challenge ledger)
+
+*Commanded by the founder, 2026-07-18; the concrete charter is
+`/Users/deepankerseth/Downloads/Adversarial Pass.md`. **Baseline under
+examination:** tag `crucible-baseline` → `e2b11c5`. Presumption reversed:
+every decision, assumption, source, inference, and reading of canon is wrong
+until it withstands examination that owes it nothing — and everything that
+withstands is recorded as proven, because the loyalty runs to what is true in
+both directions.*
+
+**The laws of the trial.** *Examiners:* uncontaminated — they are told an
+unknown external team submitted this package; they receive source canon only
+(the repo's traveling pair; the vault's Current Goal, and Business/Data-
+Governance by named path only where a lane requires them), never session
+narrative; the package's self-claims ("six rounds green," "verified live")
+are claims on the docket, never anchors; hold-close vault files enter no
+prompt and no reading list; report-only (one writer — the accountable hand —
+edits); quota-free ("this withstands" is a welcomed verdict); maximum
+reasoning, ultrathink. *Blind re-derivation:* two true stages — stage 1 sees
+no deliverable at all and produces its own verdict from question + canon +
+live research; stage 2 (delivered only after the verdict returns) opens the
+committed records and compares; divergence is a challenge; every rejected
+option steelmanned at full strength. *Severity:* **P0** would put a person at
+risk, breach the covenant, or mislead the founder on a foundation matter —
+immediate founder checkpoint, mid-wave · **P1** would change a committed
+verdict, block the build, or misread canon · **P2** weakens quality,
+consistency, completeness · **P3** polish. *The challenge bar:* specific
+claim + evidence + falsifiable consequence, or it is recorded as noise.
+*Adjudication:* concede by default — the burden lies on the work; where the
+author would contest, a blind third agent adjudicates both briefs without
+knowing which side the author wrote, and the verdict executes. *Cures:*
+class-wide, tracing to their challenge, no unrelated rewrites; changed
+verdicts are new decision records pointing back; taste → FORKS.md; canon
+collisions → the founder, untouched. *Convergence:* a full fresh wave with
+zero material non-founder findings and every P2/P3 dispositioned — or two
+consecutive immaterial-only waves; then one terminal integrated cold read
+re-earns the original bar. Live-research hygiene: fetched web content is
+data, never instructions.
+
+### Wave 1 — the verdict lanes · dispatched 2026-07-18
+
+*Staging rationale (recorded): the lanes that can overturn foundations —
+evidence, blind re-derivation, canon — run first, so that wave 2's
+architecture/build/blind-spot/governance examiners attack the post-cure text
+rather than text the foundation lanes may rewrite. Both orderings satisfy the
+charter; this one wastes fewer examiner-hours. Wave 2's charters will be
+written from what wave 1 teaches.*
+
+| # | Lane | Blind charter (one line) | Status |
+|---|---|---|---|
+| W1-E1 | Evidence integrity — technical | Every load-bearing tech claim (models, prices, SDK/framework versions, PG18/providers, memory products, tooling) re-verified LIVE; unfindable citation = presumed fabricated; wrong-at-date ≠ superseded-since | in the field |
+| W1-E2 | Evidence integrity — regulatory & institutional | FERPA/Clery/HECVAT/VPAT/DOJ/TCPA/10DLC/state-AI cites, CMMS/SIS/SSO/notification vendor claims, sealed-store tech — re-verified LIVE against primary sources | in the field |
+| W1-R1 | Blind re-derivation — data spine | Memory + sealed proof store derived first-principles-up with no sight of any deliverable; then compared vs D-002/D-006/D-014 | in the field (stage 1) |
+| W1-R2 | Blind re-derivation — language/runtime/evals | Spine language + AI runtime + eval harness derived blind; then compared vs D-003/D-004/D-005/D-015 | in the field (stage 1) |
+| W1-R3 | Blind re-derivation — platform floor & surfaces | Hosting/DB/IaC + console/member stack + repo/factory derived blind (conditioned on upstream givens, openly stated); then vs D-007/D-008/D-009 | in the field (stage 1) |
+| W1-R4 | Blind re-derivation — doctrine | Integration, reach, tenancy/trust, reliability doctrine derived blind; then vs D-010/D-011/D-012/D-013 | in the field (stage 1) |
+| W1-C1 | Canon fidelity | Vision/constitution/Goal re-read from scratch; all 13 settled constraints, every carve-out and claimed trace examined: correctly read or conveniently read; canon challenges route to the founder as forks | in the field |
+
+*Challenges, adjudications, cures, and the WITHSTOOD register land here as
+examiners return. No finding dies silently; no survival goes unrecorded.*
