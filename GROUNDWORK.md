@@ -513,6 +513,25 @@ penalty) vs single-primary; DBOS-now (~70%, for durable timers + exactly-once)
 vs boring-queue-first; Langfuse self-hosted at day one; **Inspect rejected**
 ("model benchmarking, not a product regression suite") vs D-005's commitment.
 
+**W1-R2 STAGE 2 RETURNED — SIGN-OFF on D-003/D-004/D-005/D-015 as committed.**
+All five blind divergences CONCEDED to the package on the merits — the examiner
+records that the package's research twice corrected factual over-claims in its
+own blind reasoning (grammar-constrained decoding removed the validation-retry
+payoff it valued in Pydantic-AI; provider-hop non-idempotency dissolved its
+"exactly-once" case for DBOS-now; deadline-columns-plus-sweeps judged MORE
+auditable than durable sleeps; a warm second provider = a second discerning
+mind that never passed the golden set, barred by E7.1's own logic; Langfuse
+day-one = same architecture, one more running service). Challenges raised:
+| ID | Sev | Challenge | Disposition |
+|---|---|---|---|
+| RD2-1 | P2 | CI eval-case store immutability ASSERTED not mechanized (D-005 "E3.5 applies" — no gate; a DB-writing agent could delete a failing case, oracle stays green, E7.2's ratchet silently false) | **CONCEDED** — cure at wave end: CI-tier cases exported to git as fixture files under §22's file-pin machinery + INSERT-only privilege + case-set hash verified by the oracle; enclave tier stays in Postgres under its clocks (→ new record pointing back to D-005/D-018) |
+| RD2-2 | P3 | Provider *loss* (deprecation/rupture) unrecorded; only outage designed | **CONCEDED** — cure: cold portability drill on Registry cadence, or recorded risk acceptance (founder-visible either way) |
+| RD2-3/4/5 | P3 | Three steelmen below full strength (LangGraph's HITL/checkpointing/enterprise case; Temporal's approval-wait fit; Braintrust's statistical CI merge-gating) — verdicts unchanged, records would not survive re-litigation as written | **CONCEDED** — cure: steelmen completed in the records |
+WITHSTOOD (independently corroborated, now proven under blind re-derivation):
+D-003 whole · D-004 §1–3 whole · D-005 structure · D-015's correction
+discipline itself · PG18-for-temporal-constraints · abstention-in-schema ·
+fictional-below-prod eval regime.
+
 **W1-R1 (data spine) — verdict returned; stage 2 in flight.**
 Blind verdict ≈ the committed core, independently: Postgres spine ·
 event-sourced append-only proof log · hash chain + signed Merkle checkpoints +
