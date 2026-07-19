@@ -488,7 +488,34 @@ written from what wave 1 teaches.*
 | # | Lane | Blind charter (one line) | Status |
 |---|---|---|---|
 | W1-E1 | Evidence integrity — technical | Every load-bearing tech claim (models, prices, SDK/framework versions, PG18/providers, memory products, tooling) re-verified LIVE; unfindable citation = presumed fabricated; wrong-at-date ≠ superseded-since | in the field |
-| W1-E2 | Evidence integrity — regulatory & institutional | FERPA/Clery/HECVAT/VPAT/DOJ/TCPA/10DLC/state-AI cites, CMMS/SIS/SSO/notification vendor claims, sealed-store tech — re-verified LIVE against primary sources | in the field |
+| W1-E2 | Evidence integrity — regulatory & institutional | FERPA/Clery/HECVAT/VPAT/DOJ/TCPA/10DLC/state-AI cites, CMMS/SIS/SSO/notification vendor claims, sealed-store tech — re-verified LIVE against primary sources | **RETURNED — largely withstands** |
+
+**W1-E2 RETURNED — verdict: "this evidence base largely withstands … no
+fabricated citations: every source I chased resolved."** ~70 load-bearing
+claims re-verified live against primary sources, frequently to the word (the
+DOJ/HHS extension dates exact; the full TCPA arc; the S3 Object Lock verbatim;
+the TMA 403 and the Siemens redirect reproduced by direct experiment; the MSU
+"no one at the console" cause "precisely right"). Challenges (all CONCEDED;
+cures at wave end):
+| ID | Sev | Challenge | Cure |
+|---|---|---|---|
+| EV-R-1 | P2 | Five-year debarment cited to a nonexistent paragraph — it is **34 CFR 99.67(e)**, not 99.33(e); falsifies the "CFR text verified" provenance for that cell | Pinpoint corrected everywhere the cite appears; provenance note honest |
+| EV-R-2 | P2 | "MSU 2024 erroneous alert" is the **2026-02-10** incident mis-dated (wrong-button during a monthly test, retracted in 2 min) | Date + cause corrected with primary sources |
+| EV-R-3 | P3 | Workday "200+ signed" overstates the PR's "140 customers / 190 institutions" | Figures matched to source |
+| EV-R-4 | P3 | ServiceNow "$5k/yr partner" stale at own access date (2026-01-20 program restructure) | Updated + [high] label corrected |
+| EV-R-5 | P3 | NC State migration phrased as a committed cutover window ("no estimate for the end of Shibboleth") | Phrasing matched to source |
+| EV-R-6 | P3 | TCR $4.50 is Twilio-specific ($4 typical); toll-free ~20 MPS is provider-dependent (Twilio default 3) | Provider-attributed |
+Watch items recorded: **CA AB 1159** (SOPIPA-style protections extended to
+higher ed + private right of action — in committee; if it passes, the
+"K-12-only, don't over-comply" line flips) · FERPA NPRM slipped past its
+Jan-2026 target · ServiceNow partner-program restructure. WITHSTOOD: the
+FERPA school-official machinery · the Clery EN/TW structure + guidance
+history + Liberty reading · DOJ/HHS dates + population attribution · the
+TCPA arc 2016→DA 26-12 · 10DLC/toll-free/short-code posture incl. both
+standard use classes verbatim · state privacy/AI statutes (NJ/DE/MN/CA/OR/MD
+list aligned; CO SB 26-189 exact; TX TRAIGA hedge correct) · HECVAT/VPAT ·
+CMMS/SSO/SIS vendor facts · QLDB/immudb/ACL/Tessera/TSA/Object-Lock/Bucket-
+Lock survey · VT/MSU-2023/survey figures verbatim.
 | W1-R1 | Blind re-derivation — data spine | Memory + sealed proof store derived first-principles-up with no sight of any deliverable; then compared vs D-002/D-006/D-014 | in the field (stage 1) |
 | W1-R2 | Blind re-derivation — language/runtime/evals | Spine language + AI runtime + eval harness derived blind; then compared vs D-003/D-004/D-005/D-015 | in the field (stage 1) |
 | W1-R3 | Blind re-derivation — platform floor & surfaces | Hosting/DB/IaC + console/member stack + repo/factory derived blind (conditioned on upstream givens, openly stated); then vs D-007/D-008/D-009 | in the field (stage 1) |
