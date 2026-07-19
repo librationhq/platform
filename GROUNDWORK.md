@@ -546,6 +546,29 @@ feed; dual independent TSAs; per-record DEK / per-institution KEK; deletion
 itself as a recorded event; vanilla-≥16 posture vs the committed PG18-native
 temporal-constraint reliance.
 
+**W1-R1 STAGE 2 RETURNED — sign-offs: D-002 unamended; D-012 tenancy
+conditional on RD1-3/RD1-5; D-006 with P2/P3 folds; D-014 ONLY after RD1-1.**
+Concessions TO the package: pooled-RLS beats DB-per-institution ("the more
+expensive answer to a risk their guardrails adequately price"); PG18 temporal
+constraints beat vanilla-≥16 ("that is what full-strength diligence looks
+like"); per-card Merkle index beats interval checkpoints ("fitted to the
+artifact a court will actually be handed"). Challenges (all CONCEDED by the
+accountable hand; cures at wave end):
+| ID | Sev | Challenge | Cure |
+|---|---|---|---|
+| RD1-1 | **P1** | Envelope law hashes refs, not content — stored evidence silently replaceable; chain/anchors/verifier stay green | Salted content commitments `H(salt‖content)` in payloads, salt lives-and-dies with content; uniform, schema-day-one (→ D-014 successor record) |
+| RD1-2 | P2 | Spike's jsonb-canonicalization trap recorded but uncured — the "without us" verifier would depend on PG serialization or on us | App-layer canonicalization (RFC 8785 / hash-the-stored-canonical-bytes); never hash `payload::text` |
+| RD1-3 | P2 | "Person-keyed" shred store inconsistent with per-class clocks + per-card holds | DEKs at (person × class × card); **per-institution KEK** (also hardens pooled tenancy; whole-tenant shred on exit) |
+| RD1-4 | P2 | No `retention.*` event — post-shred a dangling ref is indistinguishable from tampering | `retention.shredded{ref, class, clock, policy, actor}` sealed; verifier spec updated |
+| RD1-5 | P2 | E10.4's subpoena/forensics question never asked of pooled tenancy; dedicated-tier promotion triggers unnamed | Answer in the record; name triggers (buyer demand · any compelled-order/hold event touching a tenant · N-tenant revisit) |
+| RD1-6 | P2 | Checkpoint feed "holds or can hold" leaves split-view open until witnessing | Push-at-issuance to institution-held storage as DEFAULT (Registry seed) |
+| RD1-7/8/9 | P3 | Single TSA + no LTV policy · Azure SQL ledger absent from survey · signing-key custody/class unstated | Dual TSAs + LTV row · dated survey row · key custody named E9.3-class |
+| RD1-X | P2 | XTDB steelman under-argued (omits that it cures D-002's own confessed residual) | Steelman completed in the record; verdict unchanged |
+WITHSTOOD: the entire load-bearing skeleton, independently reproduced —
+D-002 whole · D-017 graph releases · §6.3–§6.7 · D-006.1–4 · restore ceremony
+· legal-hold-as-two-person-power ("stronger than my stage-1") · minutes-scale
+anchoring · per-card topology · the honest person-data flow.
+
 **W1-R3 (platform floor & surfaces) — verdict returned; stage 2 in flight.**
 Blind verdict ≈ committed: AWS + **plain RDS PG18, deliberately not Aurora**
 (same Gate-4 reasoning) 90% · Multi-AZ + PITR + cross-region snapshots,
