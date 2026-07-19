@@ -260,7 +260,7 @@ field is API-writable but event-deaf): **push-to-create with idempotency keys;
 poll-to-track** on per-campus cadence; a `push_failed` past its retry budget
 surfaces a **formatted manual-entry packet** for the operator to key into the
 CMMS by hand — **on an elevated card the manual packet inherits the §5.0(iii)
-timing rule too (W8's P3): it surfaces to the keying operator on the same
+timing rule too (W8-P3b): it surfaces to the keying operator on the same
 decorrelated cadence, or the timestamp join re-enters through human hands** — the never-decommissioned manual path applies to our own
 integrations too, and the outage window seals as its own event (cures RD4-4); their work-order ID is the record of
 record, ours the join object; retries with backoff; a poll gap past threshold
@@ -789,7 +789,7 @@ covered / should-have-been (a correction follows) / correctly-not-covered
 "whether you were covered is no longer derivable — the record lawfully
 expired at [the uniform policy clock — cited by POLICY, never by this
 record's own dates, so the answer's shape cannot distinguish had-a-record
-from never-had-one (W8's P3)]; here is what the named human can still tell
+from never-had-one (W8-P3c)]; here is what the named human can still tell
 you" — never a fabricated yes or no over a shredded record)** — closes it; unanswered
 appeals age into the same visible-escalation machinery as stale notices; and
 per E10.6's posture, an appeal the institution stonewalls is honorable by
@@ -806,7 +806,10 @@ retain outcome + throttle key on a short seed clock, cures W9-1),
 **proofing failures return a uniform shape** (the flow must not become a
 was-this-handle-ever-in-an-audience oracle) **and failed attempts throttle
 on their own named key — handle + source — since they never acquire a
-proofed identity (cures W9-7)**, and the proofing/answering
+proofed identity (cures W9-7)**, every door answer seals
+**`access.door_answered{proofed_ref, answer_class}`** (the named literal in
+the `access.*` family — cures W10-5, on the registration law's own
+discipline), and the proofing/answering
 function is named human work in the D-030 capacity model — shield-and-
 privacy rules unchanged — the Vision grants the question to "anyone our systems leave
 unwarned," and graduation must not close the only door; the door's own
@@ -864,7 +867,7 @@ clocks on that card's referenced person-content immediately and
 automatically**, pending two-person legal-hold review — the same
 pause-then-reconcile primitive as W4-2's restore-side pause, with the same
 bounded, paged escalation, **and the pause releases when the review
-declines the hold** (W8's P3: declined = clocks resume from where they
+declines the hold** (W8-P3a: declined = clocks resume from where they
 paused, sealed) — because a discovered guidance-harm is the
 textbook "reasonable anticipation of litigation," and our own retention
 automation must never destroy a harmed person's reach handle *after the
@@ -1008,7 +1011,7 @@ elevated-to-be report's content reaches the safety desk pre-shield — that
 precedence is deliberate and sealed (a life-safety handoff outranks the
 shield in the one place they can collide — even in the rare case where the
 implicated party staffs the desk, the ruling is life first, recorded as a
-ruling rather than a claim the collision cannot occur; W8's P3 retired the
+ruling rather than a claim the collision cannot occur; W8-P3d retired the
 "not the accused party" overclaim); the shield re-asserts over every
 subsequent surface. A declared dependency that turns a routine failure into personal danger
 (Goal §4.6) escalates through this same path. The false-deflection is the

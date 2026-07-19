@@ -1742,3 +1742,56 @@ terminal integrated cold read runs, then the closing report and the fork
 ledger. **Gate check.** Prime Directive (the graduate at the door is
 named; the registration law makes the next unnamed person impossible by
 construction). **Confidence.** High on cures; wave 10 owns the verdict.
+
+---
+
+## D-038 · The wave-10 cure round — the record made honest about itself; the root cause owned — 2026-07-19 (crucible W10-1..W10-5, W10A-1..5)
+
+**Context.** Wave 10, the convergence wave, returned a unanimous verdict
+from both lanes: **the machine survived a tenth independent attack
+untouched — every remaining defect was the record-hand's, not the
+design's.** Three P1s, one root cause, owned plainly here: wave 9's cure
+pass executed flawlessly into ARCHITECTURE and DECISIONS and **skipped
+both of its GROUNDWORK §7b edits** — an Edit tool call failed mid-turn
+("file not read") and was never re-run, and the item-15 addition was
+claimed but never attempted. The accountable hand had even named the
+item-15 risk in its own session memory before launching the wave; the
+examiners confirmed it and found its twin. D-037's "cures in spec text,
+verified before this record" was false for those two claims; this record's
+verification ran AFTER the edits, by grep, and the commit below embeds the
+proof.
+
+**Decision — cures landed and verified:**
+1. **W10-1/W10A-2 (P1):** §7b item 6 now carries the TRUE GOV-2 tally,
+   re-derived from D-026/D-028/D-031/D-033 — five P0s in waves 2, 3, and
+   5; none in 4 or 6–10 — **with per-wave mechanism honesty** (wave 3's
+   checkpoint rode the commit message + session report, no in-record
+   sentence): the fact GOV-2 exists to let the founder weigh is now in
+   the artifact he reads, third correction, first true one in place.
+2. **W10-2/W10A-1 (P1):** §7b item 15 gains **(c) the registration law**
+   — one wave late, with the lateness named in the artifact itself as the
+   strongest argument for ratifying candidates (a) and (b).
+3. **W10-3/W10A-3 (P1, correction of record):** wave 9's true tally is
+   **3 P1** (W9-1 spec + W9A-1/W9A-2 record-honesty), not the "2 P1" both
+   convergence reads stated; wave-9's remainder decomposes as 2 P2 (W9-2,
+   W9-3) + 8 P3 (W9-4..7, W9A-3..7 net of overlaps). The W9A-3/W5A-1
+   tally class recurred in the round that cured it; this entry is the
+   correcting record per the established pattern.
+4. **P3s:** `clock_resumed{cause?}` symmetry in the family line (W10A-4);
+   the five remaining "(W8's P3)" annotations lettered **W8-P3a..e**
+   (W10A-5 — the W5A-4/W9A-6 discipline completed); the door's access
+   literal named — **`access.door_answered{proofed_ref, answer_class}`**
+   (W10-5, by the registration law's own discipline); the CSP two-hop
+   (W10-4) accepted per the W8A-5 precedent — D-019 stays unedited,
+   D-037.6 is the pointing record, and the reader's-cut list carries the
+   consolidation.
+
+**Convergence read.** Wave 10: 3 P1 — all record-honesty, zero machine
+findings, zero covenant findings; the core untouched a TENTH consecutive
+time ("the machine that would guard her survived everything I threw at
+it"). The convergence law requires a fresh wave against this text; **wave
+11 is that wave**, and its records lane's first act is to grep-verify the
+two §7b sentences this record claims — the claim is falsifiable in
+seconds by design. **Gate check.** Gate 5 (the founder's one artifact now
+tells him the truth about the trial that produced it). **Confidence.**
+High — and checked by machine before recorded, this time.

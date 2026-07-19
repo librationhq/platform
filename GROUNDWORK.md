@@ -426,9 +426,17 @@ member door's record slice — one values question, four faces).
 5. **GOV-1 — the Anthropic-affinity disclosure** (the accountable hand AND
    the examiner fleet are Anthropic models; ratify knowingly).
 6. **GOV-2 — the P0-checkpoint mechanism** (a sealed ledger row + the
-   visible session report; P0s were checkpointed this way in waves 2, 5,
-   and 6, and every wave-landing has used the same mechanism since, while
-   awaiting this confirmation — tally corrected per W8A-7).
+   visible session report). **The true tally, re-derived from the primary
+   records (D-026 · D-028 · D-031 · D-033) — the two prior corrections
+   were both false, and this sentence is the cure W10-1/W10A-2 forced into
+   the artifact itself:** five P0s, all cured same-turn — waves 2 (B-1/B-2
+   → D-026; BP-1 → D-028), 3 (W3-1 → D-031), and 5 (W5-2 → D-033); waves
+   4 and 6–10, none. Per-wave honesty: waves 2 and 5 were checkpointed by
+   sealed ledger row + session report; **wave 3's checkpoint rode the
+   commit message + session report with no in-record sentence** — a
+   mechanism variance this item exists to let you weigh. Every
+   wave-landing has used the ledger-row + report mechanism while awaiting
+   this confirmation.
 7. **The unruled-forks-at-lock rule** (decide-by events + on-silence
    behavior for every open fork).
 8. **SLO/Registry values ratification** (§8.1 proposals; §18 seeds:
@@ -463,7 +471,12 @@ member door's record slice — one values question, four faces).
     (D-035.7: a list the founder/counsel must read exists as ONE artifact,
     or no record may claim additions to it); **(b)** the BP-5 cure-descent
     rule (D-028: a cure is not cured until the mechanics spec carries it,
-    not just the decision record).
+    not just the decision record); **(c)** the registration law (D-037:
+    every new person-data intake surface registers its data class — store,
+    clock, minimization rule — in the SAME change that creates it; added
+    here per W10-2/W10A-1, one wave late — the wave that routed it skipped
+    this edit, which is itself the strongest argument for ratifying (a)
+    and (b)).
 
 ## 8 · The adversarial sweep — findings ledger
 
@@ -1350,3 +1363,34 @@ margin is now sentences, not seams: §7b completeness passed, the
 pre-terminal sweep is clean, the core is untouched nine waves running, and
 both lanes independently name the next step. **Wave 10 is the convergence
 wave.***
+
+#### Wave 10 — the convergence wave that caught the record's hand (2026-07-19)
+
+**W10-V · Verdict lane.** "**The machine itself did not break anywhere I
+could reach**" — tenth consecutive core-untouched wave; every wave-9 spec
+cure verified in load-bearing words; all composition pairs HOLD
+(verify-and-discard × proofing-appeal closed by the registration law wave
+9 itself created; residual segment × GOV-A no true interaction; pause
+literals × BS-5 version law covered). FAILED: **W10-1/W10-2 (P1)** — both
+of wave 9's §7b edits were recorded-but-absent (the GOV-2 tally still
+false in the founder's artifact; the registration law missing from item
+15). Root cause: one failed Edit never re-run + one claimed edit never
+attempted — the record-hand's failure, owned in D-038 with the session
+memory's own pre-launch risk note cited. W10-3..5 (P3) → cured.
+
+**W10-A · Records lane (terminal-readiness certification).** 10/12 D-037
+cures PRESENT; append-only proven a fourth time (two historical deletions,
+matched to the line; the disclosed amend corroborated — its diff is solely
+the §7b item-10 pointer); D-001..D-037 singular; forks 6/0; the four new
+pause/hold literals all inside the closed family; three adversarial
+§9-claim samples all PASS (the forensics claim, F-006's structure, the
+BS-1..31 map). **Certification: NOT READY** — blocked on exactly the two
+recorded-but-absent §7b sentences + the wave-9 tally (W10A-1..3, = the
+verdict lane's findings). "Cure W10A-1..3, then the terminal cold read has
+an honest record to walk into."
+
+*Convergence read: NOT converged (3 P1, all record-honesty, all cured
+same-turn in D-038 with grep-proof embedded in the commit). Zero machine
+or covenant findings for the first time in the trial. **Wave 11 is the
+convergence wave**; its records lane's first act is falsifying D-038's own
+§7b claims.*

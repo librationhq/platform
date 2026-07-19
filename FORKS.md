@@ -248,7 +248,7 @@ them.
   unharmed majority. Costs: two retention regimes to explain to counsel and
   buyers — **and a larger E10.4 subpoena surface (reach handles held at
   card-lifetime for every guidance-bearing card are compellable for that
-  long; W8's P3 named this cost to your face rather than leaving it
+  long; W8-P3e named this cost to your face rather than leaving it
   implicit).**
 - **Recommendation.** First: **(c)** — the covenant's own asymmetry (the
   harmed person outranks tidiness) argues reach-refs for *guidance-bearing*
