@@ -932,3 +932,35 @@ unrelated rewrites.
    + FERPA-NPRM watch items, the indie-acquisition sweep, the brand-of-record
    lean (RD4-7).
 **Confidence.** High; every cure additive.
+
+---
+
+## D-025 · E1 evidence cures — the corrected numbers and the retracted quote — 2026-07-18 (crucible EV-T-1..6)
+
+Thin record (named as such). The technical evidence examiner re-verified ~90
+load-bearing claims live (zero P0/P1; the PG18 spike reproduced end-to-end in
+a fresh container, resolving the flagged adjacent-parent-windows edge:
+ACCEPTED). Cures executed in RESEARCH in place, recorded here so the
+append-only decision lineage points true:
+1. **D-007's evidence line is corrected by pointing (EV-T-1):** the Cloud SQL
+   Enterprise Plus premium is ~30% (pricing-page arithmetic), not "≈ +50%",
+   and the editions-intro page carries no such figure. The AWS verdict is
+   unmoved (the gating fact, the FERPA-whitepaper asymmetry, and Object Lock
+   all re-verified) — but the record now carries the true number.
+2. **A fabricated vendor quote is retracted (EV-T-2):** RESEARCH §S2 had
+   quoted "schema violations are impossible by design" as vendor wording;
+   Anthropic's documentation says "guarantee schema-compliant responses
+   through constrained decoding" and enumerates the exceptions. D-004's
+   engineering already assumed those exceptions (refusal/max_tokens
+   branching; abstention-in-schema) — the design was honest; the quotation
+   marks were not. Retracted in the open, per the D-015 convention.
+3. Precision cures (EV-T-3..6): Haiku 4.5's true context/cutoff; the spike's
+   false cleanup sentence corrected with the examiner's double-edged finding
+   preserved; Agent-SDK license split (TS Commercial ToS / Python MIT-Alpha);
+   AlloyDB's conflicting Google dates resolved to the release notes.
+4. **Honest residue, assigned:** the memory-product survey details carry the
+   formal unverified presumption (examiner close-out before its sub-check
+   returned); the convergence wave's evidence lane closes the cluster; D-002
+   stands on fully-verified substrate facts independent of it.
+**Confidence.** High; the evidence base "merits trust once the two P2
+citations are corrected in place" — they now are.

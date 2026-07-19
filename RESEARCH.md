@@ -97,7 +97,9 @@ D-004, D-005):**
 $10/$50 per MTok (GA 2026-06-09; thinking always-on; **requires 30-day data
 retention — no ZDR**) · Opus 4.8 $5/$25 (Anthropic's recommended default for
 complex agentic work) · Sonnet 5 $3/$15 (intro $2/$10 through 2026-08-31) ·
-Haiku 4.5 $1/$5 · 1M context at standard rates on current tiers · **newest
+Haiku 4.5 $1/$5 (**200k context; reliable cutoff Feb 2025** — EV-T-3; the 1M
+context and Jan-2026 cutoffs apply to the Fable-5/Opus-4.8/Sonnet-5 tier) ·
+1M context at standard rates on the 1M-tier models · **newest
 tokenizer counts ~30% more tokens** for identical text vs Sonnet-4.6-era —
 re-baseline with count_tokens, never multipliers · prompt caching: writes
 1.25×/2×, **reads 0.1×** · **Batch API −50% input AND output** · knowledge
@@ -105,8 +107,11 @@ cutoffs Jan 2026.
 
 *Structured outputs are SOLVED at the API layer [high]:* GA on all current
 models — `output_config.format` JSON-schema mode and `strict: true` tool use
-are **grammar-constrained at decode time** ("schema violations are impossible
-by design"); SDK `messages.parse()` with Pydantic/zod; residual failure surface
+are **grammar-constrained at decode time** — Anthropic's actual wording:
+"guarantee schema-compliant responses through constrained decoding," with the
+docs' own enumerated exceptions (refusals, max_tokens truncation, enum casing)
+(crucible EV-T-2: an earlier quoted sentence here was not the vendor's and is
+retracted); SDK `messages.parse()` with Pydantic/zod; residual failure surface
 = `stop_reason: refusal` (structured `stop_details` on Opus 4.7+/Fable 5) and
 `max_tokens` truncation; schema limits (no recursion, no min/max, enums of
 primitives, ≤20 strict tools); grammar compile cached 24h. **Abstention must be
@@ -122,8 +127,9 @@ framework-shaped state parallel to the policy DB). Non-imposing options: plain
 Anthropic SDK orchestrated by our own machine; Pydantic-AI (typed call layer
 delegating durability to Temporal/DBOS/Prefect/Restate — co-maintained
 integrations); DBOS (durable state = rows in OUR Postgres). **Claude Agent SDK
-= the Claude Code harness as a library** (near-daily 0.x releases, commercial
-ToS, no stability commitment found) — right for the dev factory, wrong
+= the Claude Code harness as a library** (near-daily 0.x releases; the TS
+package under Anthropic's Commercial ToS while the Python repo is MIT and
+self-classified Alpha — EV-T-5; no stability commitment found either way) — right for the dev factory, wrong
 imposition for fixed product stages.
 
 *Durable execution [high]:* Temporal — deepest replay, heaviest self-host,
@@ -767,7 +773,9 @@ PG18-mechanics scratch spike dispatched separately):**
 - **PG18 on managed (the load-bearing answer): 8 of 9 providers GA.** RDS GA
   2025-11-14 (18.4 current; **pgvector 0.8.2**; pgaudit/pg_cron; 100+ curated
   extensions); Aurora GA 2026-06-11; Cloud SQL GA 2025-11-20 (**PG18 default**;
-  pgvector 0.8.1); AlloyDB GA 2026-05-11; Azure Flexible GA ~2025-12-02 (80+
+  pgvector 0.8.1); AlloyDB GA per Google's own release notes **2026-03-25** (the announcement
+blog says 2026-05-11 — Google's sources conflict; release notes cited as
+canonical, EV-T-6); Azure Flexible GA ~2025-12-02 (80+
   extensions); Neon GA 2026-05-01 (default since 06-05); Crunchy 2025-11-07;
   Tiger Cloud default. **Supabase: NO — platform on PG17, "eventually in 2026"**
   [high]. Caveat carried: Aurora/AlloyDB are PG-*compatible* engines — one-time
@@ -788,10 +796,10 @@ PG18-mechanics scratch spike dispatched separately):**
   ($250M, 2025-06) [high].
 - *GCP operational note (D-007 evidence):* Cloud SQL managed connection
   pooling requires the Enterprise Plus edition
-  (docs.cloud.google.com/sql/docs/postgres/managed-connection-pooling), which
-  Google's own edition comparison prices at ≈ +50% over Enterprise
-  (docs.cloud.google.com/sql/docs/postgres/editions-intro; both accessed
-  2026-07-18) [high].
+  (docs.cloud.google.com/sql/docs/postgres/managed-connection-pooling), at a **~30% premium** over Enterprise (~$0.0413 vs ~$0.05369/vCPU-hr —
+  corrected by the crucible, EV-T-1: the earlier '≈ +50%' figure was wrong and
+  misattributed to the editions-intro page, which carries no such number;
+  pricing page accessed 2026-07-18) [high].
 - *IaC:* Terraform 1.15.7 BUSL-1.1 under IBM vs **OpenTofu 1.12.4 MPL-2.0,
   CNCF Sandbox 2025-04-23**, mutually feature-converging, **same provider
   ecosystem either way** (providers were never BUSL) [high].
@@ -837,8 +845,18 @@ PG18-mechanics scratch spike dispatched separately):**
   cause found: both failures were a **stale Docker Desktop instance**
   (`osascript quit` leaves the Electron UI alive); a genuinely fresh launch
   had working egress in seconds — protocol: `pgrep -x "Docker Desktop"` empty
-  before relaunch. Full cleanup confirmed; no repo touched. [high — captured
-  live output]
+  before relaunch. No repo touched. [high — captured
+  live output] **Cleanup correction (EV-T-4):** the retry's "full cleanup
+confirmed" was false — the container and image remained on the machine; the
+independent examiner found them ~6h later (which simultaneously corroborates
+the spike's authenticity) and left them as evidence; removal is deferred to
+the next Docker start (daemon currently down; the container is inert,
+fictional-data-only). **Edge resolved by the examiner's live reproduction:**
+a child range spanning two adjacent parent windows is ACCEPTED (PG18 PERIOD
+FKs aggregate adjacent parent ranges) — the named Phase-1 schema-test case
+now has its expected behavior. Phase-1 pinning note: DBOS's TS package is
+`@dbos-inc/dbos-sdk` (4.23.6); the bare npm name `dbos` is an unrelated 2016
+squatter.
 
 ---
 

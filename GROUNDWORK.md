@@ -502,7 +502,39 @@ written from what wave 1 teaches.*
 
 | # | Lane | Blind charter (one line) | Status |
 |---|---|---|---|
-| W1-E1 | Evidence integrity — technical | Every load-bearing tech claim (models, prices, SDK/framework versions, PG18/providers, memory products, tooling) re-verified LIVE; unfindable citation = presumed fabricated; wrong-at-date ≠ superseded-since | in the field |
+| W1-E1 | Evidence integrity — technical | Every load-bearing tech claim (models, prices, SDK/framework versions, PG18/providers, memory products, tooling) re-verified LIVE; unfindable citation = presumed fabricated; wrong-at-date ≠ superseded-since | **RETURNED — sound-with-corrections, "unusually sound"** |
+
+**W1-E1 RETURNED — verdict: "sound-with-corrections — and unusually sound";
+~90 claims re-verified live, zero P0/P1; the PG18 spike REPRODUCED end-to-end
+in a fresh container** (23P01, PERIOD-FK 23503, superuser-blocked-by-trigger
+then bypassed via DISABLE TRIGGER exactly as the tamper-cost nuance states,
+FORCE-RLS pitfall, pgvector 0.8.5 — and the honestly-flagged untested edge
+RESOLVED: adjacent-parent-window spanning children are ACCEPTED). The
+verbatim-verified set includes the $37/10k anchor, the S3 compliance-mode
+sentence, SWE-bench 43-vs-63, the WebKit A2HS sentence, the 20-strict-tools
+limit; the recomputed cost bands confirm D-015. Challenges (all CONCEDED,
+cured this sweep):
+| ID | Sev | Challenge | Cure |
+|---|---|---|---|
+| EV-T-1 | P2 | Cloud SQL Enterprise Plus premium is ~30%, not "≈ +50%", and the cited page carries no such number | RESEARCH corrected in place; D-025 points the D-007 evidence line back |
+| EV-T-2 | P2 | "Schema violations are impossible by design" was a FABRICATED vendor quote — Anthropic's real words guarantee via constrained decoding WITH enumerated exceptions | Quote retracted, real wording seated (engineering unaffected: the package's own refusal/truncation branching already assumed the caveats) |
+| EV-T-3 | P3 | Haiku 4.5 mis-tabled (200k context, Feb-2025 cutoff — a working-set model) | Row corrected |
+| EV-T-4 | P3 | The spike's "full cleanup confirmed" was FALSE — container+image found ~6h later (corroborating the spike's authenticity while falsifying its hygiene claim) | Record corrected; residue removal deferred to next Docker start (daemon down; inert, fictional-only) |
+| EV-T-5 | P3 | Agent-SDK "commercial ToS" is TS-only; the Python repo is MIT/Alpha | Per-language split recorded |
+| EV-T-6 | P3 | AlloyDB GA: Google's release notes say 2026-03-25; the blog 2026-05-11 (sources conflict) | Release notes cited as canonical, conflict noted |
+Superseded notes: `@dbos-inc/dbos-sdk` 4.23.6 (bare `dbos` npm = 2016
+squatter — Phase-1 pinning note) · Terraform one patch stale at own date.
+**Honest residue:** the memory-product survey cluster (Graphiti field names,
+Zep CE retirement, Letta/LangMem/Cognee/Supermemory/XTDB/AGE details) was NOT
+completed end-to-end — its two sharpest claims (Mem0 v3 graph removal
+verbatim at the cited URL; the Zep arXiv paper) verified exactly, and D-002
+stands on fully-verified substrate facts regardless; the cluster carries the
+formal unverified presumption and is assigned to the convergence wave's
+evidence lane. WITHSTOOD: the entire Claude platform block · the managed-PG18
+matrix to the day and version · the sealed-store facts · the language/
+toolchain block · the framework/durable-execution/eval facts · both package
+self-corrections (D-015 arithmetic, D-019 pgvector) proven right against
+live data.
 | W1-E2 | Evidence integrity — regulatory & institutional | FERPA/Clery/HECVAT/VPAT/DOJ/TCPA/10DLC/state-AI cites, CMMS/SIS/SSO/notification vendor claims, sealed-store tech — re-verified LIVE against primary sources | **RETURNED — largely withstands** |
 
 **W1-E2 RETURNED — verdict: "this evidence base largely withstands … no
