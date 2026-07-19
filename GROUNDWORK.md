@@ -237,6 +237,11 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 - AC-13 the unwarned person's standing: a synthetic member outside every
   audience opens an un-anchored appeal ("I should have been covered"), it
   routes to the named human, and the sealed answer closes the loop (CF-1).
+- AC-14 the emergency floor holds without the model (D-026): with the breaker
+  forced open, a tripwire-matching synthetic report fires the §5.8 redirect
+  and seals the deflection; a forced `refusal` on a non-tripwire report
+  routes toward the emergency screen; and a recompute delta beyond the
+  magnitude guard parks for ratification instead of applying (B-2).
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
@@ -535,6 +540,64 @@ matrix to the day and version · the sealed-store facts · the language/
 toolchain block · the framework/durable-execution/eval facts · both package
 self-corrections (D-015 arithmetic, D-019 pgvector) proven right against
 live data.
+
+### Wave 2 — the machine and the path · dispatched 2026-07-18 (launch turn interrupted; roster seated post-hoc; silent lanes re-launched at next heartbeat)
+
+**W2-A1 · Architecture red-team (engineering) — RETURNED. Verdict: "does not
+hold as written" — 2 P0-class, 7 P1-class, ~12 P2 concrete failure scenarios.
+The named meta-pattern, conceded by the accountable hand: CURES THAT DON'T
+COMPOSE — each wave-1 cure locally sound and locally verified; no prior round
+ran pairs of cures against each other under one concrete incident.** The
+examiner's convergence-wave design is ADOPTED: one multi-week synthetic
+worst-night incident (SIS-as-the-incident · model brownout · mid-incident
+graph release · a merge · late-discovered harm · a restore) traced through
+§5.9 with every cure armed — the "nothing waved away" bar applied to the
+worst night.
+
+**The two P0s (immediate founder checkpoint per the charter; cures applied
+same-turn, D-026):**
+| ID | Finding | Cure |
+|---|---|---|
+| B-1 | **The emergency screen has no floor beneath the model.** Breaker-open or `refusal` routes emergency-like reports to a business-hours inbox — and safety refusals correlate with precisely the most alarming content: the design routed the most dangerous reports AWAY from the emergency screen | **CURED (D-026):** a deterministic, model-free floor — standing 911 line on every intake surface · a versioned keyword tripwire that fires §5.8 BEFORE and without any model call · refusal now routes TOWARD the emergency screen · degraded-mode emergency posture (banner elevates; tripwire-first triage ordering; the handoff channel is model-free by design) · new AC |
+| B-2 | **The living-audience recompute is an unguarded automated narrower** — a truncated batch file silently drops 200 residents from an active contamination notice, sealed and approval-riding: the S3-5 cure reintroduced the harm class §5.5's own law forbids | **CURED (D-026):** asymmetric autonomy — additions ride the standing approval; **removals from an active notice NEVER auto-apply** (queued as proposed narrowing, operator-ratified, floor-1 scrutiny) · magnitude anomaly guard (delta >5% or >25 members parks for a human; `sync_degraded`/freshness anomalies freeze removals) · `impact.reassessed` carries `ratified_by` on every removal |
+
+**The seven P1s (cure round at wave end):** B-3 `merged` disposes of live
+obligations incl. the emergency hold · B-4 the notice lifecycle has no
+withdrawn/rejected terminal (deadlocks card resolution; invalidation
+semantics for ACTIVE notices unspecified) · B-5 standing approval × blast cap
+× recompute growth undefined; doubt-expansion has no ceiling · B-6
+graph-release swap mid-incident is two-horned (mass invalidation storm vs
+forever-invisible new classes; D-023's scoped ingestion makes horn 2
+structural) · B-7 the confession guard's release condition is theater-or-
+deadlock (and overreads Vision §V against the institution's own record
+access) · B-8 harm discovered after `resolved` has no path — the confession
+law's likeliest real case · B-9 restore inside the anchor cadence permanently
+reds the verifier (orphaned institution-held anchors; the schema lock cannot
+represent a send whose approval row was amputated).
+
+**The ~12 P2s + P3s (same cure round):** B-10 triage_review lacks the
+not-campus exit · B-11 the rendering artifact & impact snapshots are
+multi-person durable person-data the DEK scheme can't shred and no access
+law scopes · B-12 the kill-switch correction carve-out is an open channel
+under compromise (needs two-person under freeze) · B-13 DLR-delay escalation
+storms (no clustering damper) · B-14 duplicates-over-drops vs ambiguous-
+reconciliation precedence unspecified · B-15 CMMS idempotency has no named
+enforcement point + bulk-close storms · B-16 the tiered shield is set at
+intake on information that exists only after routing (+ officer SPOF +
+unswept reporter-facing sub-flows) · B-17 cross-card guidance contradiction
+has no machinery — the core scale-out hazard for an access product · B-18
+pre-track states have no clocks (floor 4 missing exactly where cards wait
+earliest) · B-19 sequencer poison stalls the tenant chain; exports lack
+as-of-checkpoint declarations; merged-card exports omit predecessor leaves ·
+B-20 the un-anchored appeal is an unthrottled amplifier aimed at named
+humans · P3s: depth-bound truncation is silent narrowing · client-side queue
+loss · quiet hours unaddressed · deferred closed_unverified trigger unnamed.
+
+**Withstood under attack:** the three-lock approval core · §5.6a channel
+physics · D-022's cryptographic design ("the breaks are operational
+interactions, not the data-structure law") · D-023's scope law · the
+injection posture · pooled RLS + KEK · the conflict matrix's authority
+allocation · the U-DAG arithmetic.
 | W1-E2 | Evidence integrity — regulatory & institutional | FERPA/Clery/HECVAT/VPAT/DOJ/TCPA/10DLC/state-AI cites, CMMS/SIS/SSO/notification vendor claims, sealed-store tech — re-verified LIVE against primary sources | **RETURNED — largely withstands** |
 
 **W1-E2 RETURNED — verdict: "this evidence base largely withstands … no

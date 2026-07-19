@@ -148,7 +148,7 @@ the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
 
 | Step | What enters | Model work (structured output) | Gate & routes |
 |---|---|---|---|
-| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, rationale, confidence}` | **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
+| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, rationale, confidence}` | **The emergency screen has a deterministic floor beneath the model (D-026, cures B-1):** (i) every intake surface renders a **standing 911/campus-safety line**, always, before any classification; (ii) a **versioned keyword tripwire** (fire·smoke·gas·trapped·unconscious·weapon·bleeding·…, eval-tested, Registry-versioned) runs BEFORE U1 with **no model dependency** and fires §5.8 on match — breaker-open or not; (iii) a `stop_reason: refusal` on a report the tripwire didn't catch routes **TOWARD the emergency screen** (reporter-facing 911 redirect + tripwire-first triage priority), never to a quiet inbox — safety refusals correlate with exactly the most alarming content; (iv) under an open breaker the intake surfaces elevate the 911 line to a prominent interstitial and triage orders tripwire-hits first; the §5.8 handoff channel is model-free by design. U1's model call then adds *recall on subtle cases* on top of the floor. **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
 | **U2 classification** | U1-passed report | Issue type from the fixed taxonomy + `unknown` member | `unknown` or low confidence → triage_review |
 | **U3 asset/location resolution** | Report + graph release slice | Deterministic matcher first (IDs, exact names); model assists fuzzy text → ranked candidate graph entities + `no_match` | Ambiguity above threshold → operator disambiguation task; **never a guessed entity**. Resolution records the graph version used |
 | **U4 urgency & sensitivity** | Classified report | Bounded urgency enum + safety-adjacent flag + rationale | Safety-adjacent flag raises approval scrutiny downstream; never auto-acts |
@@ -284,14 +284,21 @@ computed set is an operator act with recorded reason and floor-1 scrutiny —
 deciding who is *not* affected is a verdict too (Vision §V). `no_impact_beyond_repair`
 is an explicit, recorded determination, never a default.
 
-**The living audience (cures S3-5 — the wedge incident lasts weeks):** while a
+**The living audience (cures S3-5; guarded per D-026, curing B-2):** while a
 notice is `notice_active`, the recipient set is **recomputed on membership
-delta and on a standing cadence**: mid-incident arrivals (the wheelchair user
-assigned to the affected dorm on day 4) receive the current notice; departures
-stop receiving updates. Each delta is sealed
-(`impact.reassessed{delta, cause}`) and inherits the standing approval — the
-approval binds **criteria + content**, so membership-data deltas ride it,
-while any criteria or content change still invalidates per §5.6. The proof
+delta and on a standing cadence** — with asymmetric autonomy: **additions**
+(the wheelchair user assigned to the affected dorm on day 4) ride the
+standing approval and receive the current notice; **removals NEVER
+auto-apply to an active notice** — a departure is a *proposed narrowing*,
+queued for operator ratification under the same floor-1 scrutiny as any
+narrowing, because a truncated batch file must never silently drop residents
+from a live safety audience. A **magnitude anomaly guard** parks any single
+delta > 5% of the audience or > 25 members (Registry seeds) in either
+direction for a human; adapter `sync_degraded` or freshness anomalies freeze
+removals entirely. Each delta seals as `impact.reassessed{delta, cause,
+ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
+standing approval only within these guards; any criteria or content change
+still invalidates per §5.6. The proof
 log therefore shows reach against the audience *as it lived*, never against a
 day-one snapshot.
 

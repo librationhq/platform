@@ -964,3 +964,78 @@ append-only decision lineage points true:
    stands on fully-verified substrate facts independent of it.
 **Confidence.** High; the evidence base "merits trust once the two P2
 citations are corrected in place" — they now are.
+
+---
+
+## D-026 · The two P0 cures — a floor beneath the model, a guard on the narrower — 2026-07-18 (crucible B-1, B-2; immediate per the charter)
+
+**Context.** The wave-2 engineering red-team found the two places the specced
+machine could put a person at risk if built as written: the emergency screen
+rode the system's least reliable dependency with no deterministic fallback
+(and refusals — which correlate with the most alarming content — routed the
+most dangerous reports AWAY from the screen); and the living-audience
+recompute could silently narrow an active safety audience on bad data, sealed
+and approval-riding, against §5.5's own anti-narrowing law.
+
+**Decision.**
+1. **The emergency floor is deterministic and model-free (cures B-1;
+   ARCHITECTURE §5.1 U1 row):** a standing 911/campus-safety line on every
+   intake surface, always rendered; a versioned, e
+---
+
+## D-026 · The P0 cures — a deterministic emergency floor; a guarded living audience — 2026-07-18 (crucible B-1, B-2; checkpointed to the founder mid-wave per the charter)
+
+**Context.** The wave-2 engineering red-team found the two places the machine,
+as written, would put a person at risk if built: the emergency screen rode the
+system's least reliable dependency with no floor (and routed model-refusals —
+which correlate with the most alarming content — AWAY from the screen), and
+the living-audience recompute could silently narrow an active safety audience
+on bad data, sealed and approval-riding.
+
+**Decision.**
+1. **The
+---
+
+## D-026 · The two P0 cures — the emergency floor and the guarded narrower — 2026-07-18 (crucible B-1, B-2)
+
+**Context.** The wave-2 architecture red-team found the first P0-class defects
+of the entire pass, both in the interaction between wave-1 cures and the
+worst-night machine — the founder is checkpointed by the ledger row above and
+by this record; the cures are deterministic, additive floors applied
+same-turn because each closes a person-risk and no reasonable reading objects.
+
+**B-1 — the emergency screen had no floor beneath the model.** A model-down
+breaker or a `stop_reason: refusal` routed emergency-like reports to a
+business-hours inbox; worse, safety refusals correlate with the most alarming
+content, so the design routed the *most dangerous* reports away from the
+screen. **Decision (ARCHITECTURE §5.1):** a deterministic, model-free floor —
+(1) a standing 911/campus-safety line on every intake surface, always,
+before any classification; (2) a versioned, eval-tested keyword tripwire that
+runs BEFORE U1 with no model dependency and fires §5.8 on match regardless of
+breaker state; (3) `refusal` routes TOWARD the emergency screen, never to a
+quiet inbox; (4) a degraded-mode emergency posture (prominent 911
+interstitial when the breaker is open; tripwire-first triage ordering; the
+§5.8 handoff channel is model-free by design). The model call adds recall on
+subtle cases on TOP of the floor; it is never the only gate. A new AC
+exercises breaker-open emergency intake.
+
+**B-2 — the living-audience recompute was an unguarded automated narrower.**
+§5.5's own law forbids "narrowing without an operator act, in every form,"
+and §5.5's own S3-5 cure had departures silently drop from an active safety
+audience on a batch delta — the harm class reintroduced one mechanism over.
+**Decision (ARCHITECTURE §5.5):** asymmetric autonomy — additions ride the
+standing approval; **removals from an active notice never auto-apply**
+(proposed narrowing → operator ratification → floor-1 scrutiny; `ratified_by`
+mandatory on the sealed delta). A magnitude anomaly guard parks any delta
+> 5% or > 25 members (Registry seeds) for a human; `sync_degraded`/freshness
+anomalies freeze removals entirely. Additions remain automatic — the living
+audience still catches the day-4 arrival; only the dangerous direction gains
+the human gate the covenant already required.
+
+**Gate check.** Gate 1 (a narrowing is a verdict — now human-gated); Gate 6
+(targeted help reaches the affected even under model-down); floor 1 (no silent
+suffering) restored at both holes. **Prime Directive trace.** The two holes
+were the two places the machine could fail a person at 2:14 AM without anyone
+choosing it; both now require the model to be absent-safe and the human to
+own every subtraction. **Confidence.** High on both floors; the anomaly
+thresholds are founder-ratifiable Registry seeds.
