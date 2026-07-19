@@ -584,6 +584,27 @@ accounts per environment + SCPs (strengthening); third-party audit before
 first procurement ("no CI pipeline can honestly generate a VPAT"); AWS-over-
 Azure at 65% with a named flip condition (an Azure-committed pilot campus).
 
+**W1-R3 STAGE 2 RETURNED — sign-off: D-007/D-008/D-009 ALL STAND.** The
+package won three contested points outright (in-app inbox as the confirmed-
+read anchor — "my ledger had no channel that could truthfully emit
+confirmed_read"; CSP selection at the moment 10DLC binding makes it real —
+"the fact I missed"; Capacitor-now over defer — "my deferral bought nothing"),
+and the examiner softened its own stage-1 third-party-VPAT demand as
+over-calibrated for pilot scale. Challenges (all CONCEDED; cures at wave end):
+| ID | Sev | Challenge | Cure |
+|---|---|---|---|
+| RD3-1 | **P2** | Environment ladder names stages + data rule but NO isolation mechanism — E9.4/E8.5 rest on IAM hygiene, not structure; account topology is retrofit-expensive | Separate AWS accounts per rung under one Organization + SCPs (deny prod from CI except deploy role; Object-Lock admin deny-by-default), decided before first `tofu apply` (→ D-007 successor) |
+| RD3-2 | P3 | CI→AWS credential posture unstated | GitHub Actions → AWS via OIDC federation; zero long-lived cloud keys (→ D-009 Phase-1 list) |
+| RD3-3 | P3 | D-007 lacks the Azure revisit trigger its sibling records carry | One sentence: reopens if pilot #1's security review is materially smoother on Azure |
+| RD3-4 | P3 | VPAT authorship independence unspecified | Self-authored ACR on manual-AT evidence + fresh-eyes review (maker≠checker) + named third-party-audit trigger (first state RFP / first paying institution — founder picks) |
+| RD3-5 | P3 | No engineering strategy for the ~70% non-automatable AA criteria at the component layer | New complex interactive DS primitives use react-aria hooks internally — behavior only, zero visual opinion, composes with the sealed Design System |
+| RD3-6 | P3 | Terraform steelman absent; Azure/GCP steelmen sub-full; indie-vendor record missing the 2025 acquisition sweep (Neon→Databricks ~$1B, Crunchy→Snowflake $250M) | Steelman paragraphs appended; conclusions independently corroborated, unchanged |
+WITHSTOOD: AWS · plain-RDS-PG18-not-Aurora · Multi-AZ+cross-region DR ·
+OpenTofu (CNCF 2025-04-23 verified) · fictional-only ladder · the D-006/D-014
+anchoring design ("supersedes my sketch — strictly stronger") · Vite/no-Next ·
+TanStack Router (coin flip closed by the record's own evidence) · the reach
+composition · uv+pnpm+oracle-first.
+
 **W1-C1 (canon fidelity) — RETURNED. Verdict: "mixed, weighted strongly
 toward correctly read" — 50+ traces verbatim-faithful, six places canon
 sharpened beyond its letter; the named failure pattern, conceded in full by
