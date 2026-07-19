@@ -248,7 +248,12 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   chain (the salted-commitment check);
 - AC-13 the unwarned person's standing: a synthetic member outside every
   audience opens an un-anchored appeal ("I should have been covered"), it
-  routes to the named human, and the sealed answer closes the loop (CF-1).
+  routes to the named human, and the sealed answer closes the loop (CF-1) —
+  **plus the W7-3 legs (W8's P2): a synthetic DEPARTED member reaches the
+  same question through the non-SSO door (proofing enforced: recycled-handle
+  alone fails a sensitive-audience case; proofing-failure shape uniform),
+  and a post-shred case returns `record-expired` — never a fabricated
+  yes/no.**
 - AC-14 the emergency floor holds without the model (D-026): with the breaker
   forced open, a tripwire-matching synthetic report fires the §5.8 redirect
   and seals the deflection; a forced `refusal` on a non-tripwire report
@@ -268,7 +273,11 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   re-perform the hold before any clock resumes. Two wave-7 legs (W7's P3): a
   late `harm_correction` reopen against refs near their clock (the pause must
   fire, `reach_expired` only where refs died BEFORE discovery) and an
-  elevated card's CMMS push (content minimal AND timing-decorrelated).**
+  elevated card's CMMS push (content minimal AND timing-decorrelated). One
+  wave-8 leg (W8-1): a tenant-exit ceremony over a card with an active hold
+  and an in-flight discovery — the KEK destruction must carve out the
+  held/discovery DEKs and seal `retention.exit_accounting` with the stayed
+  set; the ceremony must never notarize its own spoliation.**
 - AC-16 **the reporter shield holds end to end** (CF-4's promised AC, written
   at last per the W3 audit): an elevated synthetic report is invisible to
   implicated-chain operators at every surface (queue, card, CMMS packet,
@@ -417,8 +426,9 @@ member door's record slice — one values question, four faces).
 5. **GOV-1 — the Anthropic-affinity disclosure** (the accountable hand AND
    the examiner fleet are Anthropic models; ratify knowingly).
 6. **GOV-2 — the P0-checkpoint mechanism** (a sealed ledger row + the
-   visible session report; used by waves 2, 5, 6, and 7 while awaiting this
-   confirmation).
+   visible session report; P0s were checkpointed this way in waves 2, 5,
+   and 6, and every wave-landing has used the same mechanism since, while
+   awaiting this confirmation — tally corrected per W8A-7).
 7. **The unruled-forks-at-lock rule** (decide-by events + on-silence
    behavior for every open fork).
 8. **SLO/Registry values ratification** (§8.1 proposals; §18 seeds:
@@ -426,10 +436,32 @@ member door's record slice — one values question, four faces).
    quiet hours, reconciliation window, churn-window bands).
 9. **Successor-Goal seating** (§7 above, after lock).
 10. **The D-030 readiness workstream** (human-capacity model FIRST — the one
-    gap all four blind-spot lenses agreed on — then insurance, provider DPA,
-    HECVAT-AI, IR/breach, vendor BC, adoption model, minors/cross-border,
-    contractor clocks, cost curve) + the D-034 pilot-queue items
-    (BS-6/12/21/22/29/30/31).
+    gap all four blind-spot lenses agreed on; **its scope now names the
+    W7-3 door's proofing/answering function** — then insurance, provider
+    DPA, HECVAT-AI, IR/breach, vendor BC, adoption model, minors/
+    cross-border, contractor clocks, cost curve) + the D-034 pilot-queue
+    items (BS-6/12/21/22/29/30/31) + **BS-15's signing-entity timing**
+    (rides the E16.7 charter decision — named here per W8A-4).
+11. **D-023.1 — the membership-class retention row**, PROPOSED for the
+    vault's Data-Governance §3 table **at founder seating** — a vault edit
+    exactly parallel to item 9 (added per W8-2).
+12. **D-024.5 — the VPAT third-party-audit trigger**: first state-system
+    RFP or first paying institution — **founder picks which at lock**
+    (added per W8-2).
+13. **The AC quantitative floors** (§8b): AC-6/7/11/12/14 carry
+    builder-proposed thresholds; each needs a **founder-ratified floor**
+    (case counts, generator breadth, perf environment) — distinct from
+    item 8's SLO/Registry values (added per W8-2).
+14. **RD2-2's residual — single-provider concentration**: accept with a
+    **recorded risk acceptance at lock**, or direct the mitigation (added
+    per W8-2).
+15. **§21 Live-Rule candidates to ratify at lock** (added per W8A-1 — one
+    of these was born in the record that created this section and wasn't
+    listed; the law must obey itself): **(a)** the one-artifact law
+    (D-035.7: a list the founder/counsel must read exists as ONE artifact,
+    or no record may claim additions to it); **(b)** the BP-5 cure-descent
+    rule (D-028: a cure is not cured until the mechanics spec carries it,
+    not just the decision record).
 
 ## 8 · The adversarial sweep — findings ledger
 
@@ -1231,3 +1263,44 @@ same-turn) — but the first fully-clean lane landed, the core is untouched
 seven waves running, and the record-hygiene class got a structural cure
 (§7b + the one-artifact law), not another per-instance patch. **Wave 8 is
 the next convergence test.***
+
+#### Wave 8 — the fourth convergence test (2026-07-19)
+
+**W8-V · Verdict lane.** "Not converged, by a margin of exactly two seams…
+cure these two, run wave 9… that wave has, for the first time, a machine in
+front of it with no seam I could find left to name." **W8-1 (P1):** the
+exit ceremony's whole-KEK destruction had no stay for held/discovery cards
+— W7-1's defect at W7-4's trigger, D-014.6 vs D-022.3 in unreconciled
+contradiction → CURED §5.7 (held/discovery DEKs carved out of destruction;
+`retention.exit_accounting` a named literal; AC-15 exit leg; E5.8 drill
+asserts the carve-out). **W8-2 (P1):** §7b's completeness claim false by
+enumeration → CURED (items 11-15 added: Data-Gov row seating, VPAT at-lock
+pick, AC floors, RD2-2 acceptance, §21 Live-Rule candidates). P2s (door
+proofing bar + enumeration hygiene; effective-clock verifier; door AC) +
+P3s (pause-release, manual-packet timing, life-over-shield honesty,
+F-006(c) subpoena cost, record-expired shape, GOV-2 tally) → all cured
+(D-036). F-006's four faces verified COMPLETE (proposed fifth faces
+dissolve on inspection). Composition pairs: door×shield HOLDS,
+decorrelation×emergency HOLDS, discovery-pause×restore-pause HOLDS,
+(c)×minimization HOLDS as a fork; discovery-pause×exit BROKE and is cured.
+Eighth fresh sweep of the core: nothing fell — "every contested canon
+reading found routed to the founder, none self-adjudicated," an eighth
+time.
+
+**W8-A · Records lane.** **The trial's cleanest propagation audit: 15/15
+D-035 cures present, section-exact, load-bearing words quoted.**
+Append-only forensically proven a third time (the two historical deletions
+match the record's account to the commit). F-006 faithful, four faces
+accurate, no dangling flags (two-hop resolution via §7b). Taxonomy intact
+(zero new literals in the wave-7 diff). The evidence-lane closure verified
+to close exactly where D-025 pre-declared it would. Findings: **W8A-1
+(P1)** — §7b missed the founder item born in its own birth record (the
+one-artifact law's §21 candidacy) → CURED (item 15; "the record means what
+it says everywhere except about itself" — now including itself). W8A-2
+(P2) exit literal → named. W8A-3 (P2) door threat row → added. W8A-4..7
+(P3) → cured or accepted-with-reason (D-036.4).
+
+*Convergence read: NOT converged (3 material P1, all cured same-turn) —
+but the eighth consecutive core-untouched wave, the cleanest records
+audit, and a verdict lane that names wave 9's field as seamless. **Wave 9
+is the convergence test.***

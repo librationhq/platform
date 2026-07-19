@@ -1608,3 +1608,66 @@ law) is structural, not per-instance. **Wave 8 is the next convergence
 test.** **Gate check.** Prime Directive + Gate 5 (W7-1 was the machine
 destroying its own duty's evidence; the pause closes it). **Confidence.**
 High on cures; wave 8 owns the verdict.
+
+---
+
+## D-036 · The wave-8 cure round — the ceremony that stays its own hand; the law that obeys itself — 2026-07-19 (crucible W8-1, W8-2, W8A-1..7 + P2/P3 sweep)
+
+**Context.** Wave 8, the fourth convergence test. The records lane returned
+the trial's cleanest propagation audit — **15/15 D-035 cures present,
+section-exact** — and proved append-only forensically to the commit for a
+third time. The verdict lane found 2 P1s, both squarely in the trial's
+named pattern (newest-cure composition seams and record-hygiene), with the
+strongest closing line of the pass: cure these two and wave 9 faces "a
+machine with no seam I could find left to name."
+
+**Decision — cures in spec text, verified before this record:**
+1. **W8-1 (P1, the last composition seam):** the exit ceremony's whole-KEK
+   destruction had no stay for cards with active legal holds or in-flight
+   `harm_correction` discoveries — W7-1's defect at W7-4's trigger, the
+   sealed vow-accounting notarizing its own spoliation. Cured §5.7: the
+   ceremony **carves held/discovery DEKs out of the destruction** (re-
+   wrapped under a hold-scoped key, institution-notified, shredding with
+   their own accounting at resolution); D-014.6 ("holds pause any clock")
+   now includes the exit clock; the seal is a taxonomy literal —
+   **`retention.exit_accounting{counts, stayed_cards[]}`** (cures W8A-2) —
+   and AC-15 gains the exit-composition leg; the E5.8 exit drill asserts
+   the carve-out.
+2. **W8-2 + W8A-1 (P1, the consolidation obeying itself):** §7b's
+   "everything in ONE place" was false by enumeration. §7b now carries
+   items 11-15: the D-023.1 Data-Gov row seating; the D-024.5 VPAT-trigger
+   at-lock pick; the AC quantitative floors; RD2-2's risk-acceptance
+   option; and **the §21 Live-Rule candidates — including the one-artifact
+   law itself**, the founder item born in D-035.7's own sentence that its
+   own artifact had missed. BS-15 named into item 10 (W8A-4); the GOV-2
+   tally corrected (W8A-7); the door's proofing/answering function named
+   into the capacity model's scope.
+3. **P2s:** the door's proofing bar hardened (recycled-handle-alone never
+   suffices for sensitive-audience answers — documented-identity/MFA;
+   uniform proofing-failure shape against enumeration; a §7.4 threat row
+   for the impersonation face, cures W8A-3); the verifier asserts
+   shred-at-or-after-the-**EFFECTIVE**-clock (nominal + visible
+   pause/hold events — a shred during a pause reads as an anomaly); AC-13
+   gains the door + `record-expired` legs.
+4. **P3s, all landed:** pause releases on declined hold review (§5.7); the
+   elevated manual-entry packet inherits the timing rule (§5.3); the
+   life-over-shield sentence's "not the accused party" overclaim retired
+   for the honest ruling (§5.8); F-006(c)'s cost line names the E10.4
+   subpoena-surface growth (FORKS); `record-expired` cites the uniform
+   policy clock so answer shape can't distinguish had-a-record from
+   never-had-one (§5.7); RESEARCH §S3 carries the as-of anchor of the
+   W7-E verification (cures W8A-6); the F-006 citation-style asymmetry
+   stands as-is with §7b as the resolving hop (W8A-5, accepted — the flags
+   resolve in two hops and re-dressing D-031/D-034 provenance would edit
+   history's wording for symmetry's sake).
+
+**Convergence read.** Wave 8: 2 P1 + 3 P2 + ~9 P3, all cured or
+dispositioned above; the core untouched an **eighth** consecutive time,
+now including fresh angles (the reopen hair-trigger, the proof log's own
+timestamp join, solo-phase pause review) that all resolved governed.
+NOT converged — but the verdict lane's own words name what wave 9 faces:
+no seam it could find left to name. **Wave 9 is the convergence test.**
+**Gate check.** Gate 5 + Prime Directive (W8-1 was the sealed record
+notarizing a destruction the duty forbade; the ceremony now stays its own
+hand). **Confidence.** High on cures; wave 9 owns the verdict, and the
+convergence law owns wave 9.

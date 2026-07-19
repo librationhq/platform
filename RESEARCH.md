@@ -261,6 +261,16 @@ physical tenancy undocumented; Cognee edu deployments vendor-narrated; Mem0
 platform internals closed; SEO pollution heavy in this market (low-grade sources
 excluded or corroborated).
 
+*As-of 2026-07-19 (crucible wave-7 evidence lane; W8A-6's anchor):* every
+load-bearing landscape claim above was re-verified LIVE — 21/21 confirmed,
+zero wrong-at-date, zero unlocatable; three immaterial supersessions
+recorded ledger-side (Graphiti gained Kuzu as a third self-host backend;
+Letta's active development moved to a successor repo; Mem0's SOC-2 Type II
+audit in progress), each reinforcing this survey's characterizations. The
+formal unverified presumption D-025.4 carried is LIFTED (D-035; GROUNDWORK
+§9 W7-E). Neo4j CE limits and pricing were confirmed in the same pass; Zep
+Cloud tenancy remains undocumented, as stated.
+
 ---
 
 ## S4 · The integration surface

@@ -256,7 +256,9 @@ The packet becomes a **CMMS projection** (card sub-object, own lifecycle):
 field is API-writable but event-deaf): **push-to-create with idempotency keys;
 poll-to-track** on per-campus cadence; a `push_failed` past its retry budget
 surfaces a **formatted manual-entry packet** for the operator to key into the
-CMMS by hand — the never-decommissioned manual path applies to our own
+CMMS by hand — **on an elevated card the manual packet inherits the §5.0(iii)
+timing rule too (W8's P3): it surfaces to the keying operator on the same
+decorrelated cadence, or the timestamp join re-enters through human hands** — the never-decommissioned manual path applies to our own
 integrations too, and the outage window seals as its own event (cures RD4-4); their work-order ID is the record of
 record, ours the join object; retries with backoff; a poll gap past threshold
 = `sync_degraded` shown to operators and sealed (`workorder.sync_degraded`).
@@ -713,9 +715,10 @@ redirect.* · correction.* · appeal.* · **card.\*** (`card.merged` ·
 disposition seals as `report.dispositioned`, its single home — cures W4A-3's
 double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
 confirmed · unobtainable — cures BP-6) · **retention.\*** (shredded · clock
-events — admitted to the closed set with D-022.4's `retention.shredded`; a
+events · **exit_accounting** (W8A-2) — admitted to the closed set with
+D-022.4's `retention.shredded`; a
 closed taxonomy that a mandated event sits outside of is a contradiction, cured
-per W3-audit) · degrade.* · restore.* · anchor.* ·
+per W3-audit and again per W8A-2) · degrade.* · restore.* · anchor.* ·
 access.*`. Every event:
 `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
 row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
@@ -733,10 +736,11 @@ issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
 re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
 discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
 shred and declared-gap supersession from tampering, **and asserts
-shred-at-or-after-clock (cures W7's P3: `retention.shredded` carries
-`{clock, policy}`, so an attributed EARLY shred — the hasten-the-shred
-gaming angle on the confession's reach — reads as a flagged anomaly, never
-as lawful)**. **The sequencer
+shred-at-or-after-the-EFFECTIVE-clock (cures W7's P3, deepened by W8's P2:
+`retention.shredded` carries `{clock, policy}`, and the effective clock =
+the nominal clock plus every visible pause/hold event in the chain — so an
+attributed early shred AND a shred fired during a W7-1 discovery-pause or
+an active hold both read as flagged anomalies, never as lawful)**. **The sequencer
 isolates poison (cures B-19a):** an unfoldable staging row (malformed payload)
 is quarantined to a dead-letter table and paged — never stalling the tenant's
 whole chain across all namespaces; the fold continues, the quarantined event
@@ -771,16 +775,24 @@ when}}`, routes to the named human like every other, and its sealed answer —
 covered / should-have-been (a correction follows) / correctly-not-covered
 (with the reason) / **record-expired (the honest fourth answer, cures W7-3:
 "whether you were covered is no longer derivable — the record lawfully
-expired at [clock]; here is what the named human can still tell you" — never
-a fabricated yes or no over a shredded record)** — closes it; unanswered
+expired at [the uniform policy clock — cited by POLICY, never by this
+record's own dates, so the answer's shape cannot distinguish had-a-record
+from never-had-one (W8's P3)]; here is what the named human can still tell
+you" — never a fabricated yes or no over a shredded record)** — closes it; unanswered
 appeals age into the same visible-escalation machinery as stale notices; and
 per E10.6's posture, an appeal the institution stonewalls is honorable by
 Libration directly. **The door does not require a live campus login (cures
 W7-3 — the person MOST likely to ask late is exactly the person the IdP has
 deprovisioned):** a departed member reaches the same standing question
-through an **identity-verified non-SSO path** (identity proofing against the
-card's own reach handles or documented identity, shield-and-privacy rules
-unchanged) — the Vision grants the question to "anyone our systems leave
+through an **identity-verified non-SSO path** — with the proofing bar honest
+about handles (cures W8's P2): **a possibly-recycled reach handle alone
+never suffices for a sensitive-audience answer** (a "covered" answer on a
+disability-criteria audience discloses protected status, so those answers
+require documented-identity or multi-factor proofing), **proofing failures
+return a uniform shape** (the flow must not become a
+was-this-handle-ever-in-an-audience oracle), and the proofing/answering
+function is named human work in the D-030 capacity model — shield-and-
+privacy rules unchanged — the Vision grants the question to "anyone our systems leave
 unwarned," and graduation must not close the only door; the door's own
 record-retention slice rides the F-006 fork beside the reach-ref clock. No verdict in this system — including `not_campus`, a narrowing,
 or `no_impact_beyond_repair` — is unappealable or secret.
@@ -835,17 +847,31 @@ running at discovery):** a `harm_correction` reopen **pauses the shred
 clocks on that card's referenced person-content immediately and
 automatically**, pending two-person legal-hold review — the same
 pause-then-reconcile primitive as W4-2's restore-side pause, with the same
-bounded, paged escalation — because a discovered guidance-harm is the
+bounded, paged escalation, **and the pause releases when the review
+declines the hold** (W8's P3: declined = clocks resume from where they
+paused, sealed) — because a discovered guidance-harm is the
 textbook "reasonable anticipation of litigation," and our own retention
 automation must never destroy a harmed person's reach handle *after the
 duty to reach them attached*. **The vow's reach also does not end silently
 at tenant exit (cures W7-4 — W6-1's defect at a second, unratified
 trigger):** the exit ceremony (E5.8/D-022.3) gains a **vow-accounting
-step** sealed before the chain closes — an exit-analog of `reach_expired`
-enumerating the audience-of-record counts whose reach ends with the KEK —
-and *who owes the confession after exit* (the institution holds the
-record; a duty-transfer clause in the MSA is the honest candidate) is a
-values question on the founder's fork, not a silent hard stop (F-006); (3) a bounded
+step** — sealed as **`retention.exit_accounting{counts, stayed_cards[]}`**,
+a named member of the closed `retention.*` family (cures W8A-2: a mandated
+seal is a taxonomy literal, never a description) — before the chain closes,
+enumerating the audience-of-record counts whose reach ends with the KEK.
+**And the ceremony stays its own hand where a duty is attached (cures
+W8-1 — W7-1's defect recurring at the exit trigger; D-014.6 and D-022.3
+reconciled at last):** whole-KEK destruction **does not cover cards with an
+active legal hold or an in-flight `harm_correction`** — their
+per-(person×class×card) DEKs are carved out of the destruction event
+(re-wrapped under a hold-scoped key, institution-notified) and survive
+until the hold lifts or the correction terminalizes, then shred with their
+own accounting; the exit drill (E5.8) asserts the carve-out, and AC-15
+gains the exit-composition leg. "Legal holds pause any clock" now
+includes the exit clock — the ceremony can never notarize its own
+spoliation. *Who owes the confession after exit* (the institution holds
+the record; a duty-transfer clause in the MSA is the honest candidate)
+remains a values question on the founder's fork (F-006); (3) a bounded
 timer (Registry seed) forces the block to a named-human decision rather than
 blocking forever — **this third bound is founder-flagged (D-031): it creates a
 lawful path where our outward explanation may release before the harmed person
@@ -957,9 +983,12 @@ be activated** — the go-live blocker is a schema constraint, not a checklist
 item. **Life over shield, as a ruling not an accident (W7's P3):** the
 tripwire fires this path BEFORE shield evaluation completes, so an
 elevated-to-be report's content reaches the safety desk pre-shield — that
-precedence is deliberate and sealed (the safety desk is not the accused
-party, and a life-safety handoff outranks the shield in the one place they
-can collide); the shield re-asserts over every subsequent surface. A declared dependency that turns a routine failure into personal danger
+precedence is deliberate and sealed (a life-safety handoff outranks the
+shield in the one place they can collide — even in the rare case where the
+implicated party staffs the desk, the ruling is life first, recorded as a
+ruling rather than a claim the collision cannot occur; W8's P3 retired the
+"not the accused party" overclaim); the shield re-asserts over every
+subsequent surface. A declared dependency that turns a routine failure into personal danger
 (Goal §4.6) escalates through this same path. The false-deflection is the
 accepted error; the missed emergency is not.
 
@@ -1228,6 +1257,7 @@ control now and its test/drill at build):
 | **Employer-as-surveillance-actor** (the paying institution mining worker timing) | §5.4's structural restraint: aggregate-only performance surfaces; cross-card worker roll-ups are a missing capability; individual records only via ratified policy flags | Export-content audit in the oracle (no worker roll-ups representable) |
 | **Malicious media uploads** (malware, embedded GPS, disturbing or unlawful content, incl. from `unverified`-tier reporters) | §5.0's media law: scan-on-ingest quarantine, type/size allowlists, EXIF strip-and-sequester, typed-vision-input-only model rule; counsel item 12 (CSAM duties) | AV corpus test at build; operator-exposure protocol in the pilot runbook |
 | **Appeal-channel abuse** (scripted appeal floods aimed at the named-humans registry; harassment-by-appeal against a specific operator) | §5.7's B-20 throttle: content-and-identity rate limit that collapses a burst to one reviewable item without denying the standing right; appeals route through the registry, never to a person directly addressable by the abuser | Appeal-flood drill in the eval abuse suite (row added per the W3 audit — §5.7 asserted this row existed before it did) |
+| **Departed-member-door impersonation** (identity-proofing as a departed member to extract coverage answers — a protected-status oracle; probing recycled handles for audience membership) | §5.7's door law (row added per W8A-3): recycled-handle-alone never suffices for sensitive-audience answers (documented-identity/MFA required); uniform proofing-failure shape (no enumeration); named-human answerer; B-20 throttle keyed on the proofed identity; access-logged | Impersonation + enumeration cases in the eval abuse suite; door drill in the pilot runbook |
 
 **7.5 The cliff/tier crossings — named, with their gates.**
 
