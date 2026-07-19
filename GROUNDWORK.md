@@ -625,7 +625,13 @@ with the named fixes, no committed decision unwinds):**
 - [x] Closing report in work-manifest discipline, ending with the fork ledger
       *(the honest per-turn checkpoints are the record; a session-artifact box
       pointing outside the six files was removed — BP charter-audit)*
-- [ ] **THE CRUCIBLE converges** (§9) — a full fresh wave of uncontaminated
+- [x] **THE CRUCIBLE converges** (§9) — SATISFIED 2026-07-19: wave 15
+      returned zero material non-founder challenges (verdict lane staked;
+      records lane certified twice running), every P2/P3 dispositioned in
+      the ledger (D-043/D-044/D-045), the terminal cold read re-earned
+      three bars and its finds were cured and gate-verified — see the
+      original bar text below, kept for the record: a full fresh wave of
+      uncontaminated
       examiners returns zero material (P0/P1) non-founder challenges, all
       P2/P3 cured or dispositioned, then the terminal cold read re-earns the
       original bar
@@ -1650,3 +1656,22 @@ decide-by ordering added (item 7), item 6 bottom-lined. TCR-9/10 NOTED
 (the 02:14 model-down trace consequence lives honestly at §8.4/BS-23;
 GOV-1's disclosure covers the terminal read itself). *A focused terminal
 re-verification runs on the TCR cures before the closing report.*
+
+#### THE TERMINAL RE-VERIFICATION — the gate passes (2026-07-19)
+
+Both TCR cures verified at-site with quotes; canon-clean (the predicate
+borrows E6.4's type; the Goal-reading surrendered to §7b item 16); all
+four compositions HOLD — predicate×default-shield (the routing window is
+protected predicate-independently), predicate×open-breaker (decided at
+route on ratified fields, ambiguity elevates), ladder×pools (safety-desk
+contacts ≠ approvers; both activation-constrained), clock×overlay ("a
+visible, escalating, human-completable obligation with no true
+deadlock"). Integrity: pure append through the cure commit; D-001..D-044
+singular; forks 6/0. Zero material findings; TRV-1..3 (P2/P3) cured
+same-turn in D-045. **"The trial's terminal gate PASSES. What remains is
+exactly what the package says remains: the founder's hand."**
+
+***THE CRUCIBLE IS CLOSED under its own law: wave-15 convergence + the
+terminal cold read + the passed gate. The closing report and the fork
+ledger are the pass's final act; the founder's box in §8b stays open for
+his hand alone.***

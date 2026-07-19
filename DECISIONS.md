@@ -2103,3 +2103,33 @@ one.
 closing report — the trial does not certify its own last edits.
 **Confidence.** The verification counts in this commit are pasted from
 the run.
+
+---
+
+## D-045 · THE TERMINAL GATE PASSES — the trial closes — 2026-07-19 (TRV-1..3)
+
+**Context.** The focused terminal re-verification returned: both TCR
+cures real at-site and canon-clean (the predicate borrows E6.4's own
+type and surrenders the Goal-reading to the founder); all four
+compositions HOLD (the B-16 default shield protects the routing window
+predicate-independently; open-breaker elevation is decided at route on
+the triage operator's ratified fields, ambiguity elevating; the handoff
+ladder draws on safety-desk contacts, not approvers, and holds in
+shadow; the overlay's hold is now "a visible, escalating,
+human-completable obligation with no true deadlock"). Zero material
+findings. **"The trial's terminal gate PASSES."**
+
+**Decision.** The three for-the-record items cured same-turn (verified
+by pasted counts in the commit): TRV-1 — U1's schema carries
+`person_implicating` and U4 may raise, never lower, the determination;
+TRV-2 — the open-breaker elevation path stated in one clause at the
+predicate; TRV-3 — shadow's human-relay hold inherits the handoff clock
+and page by name. **THE CRUCIBLE IS CLOSED under its own law:
+convergence (D-043, wave 15) + the terminal integrated cold read
+(D-044) + this gate. What remains is the founder's hand alone — §7b
+items 1-17 and forks F-001..F-006 — and the fourth bar (implementable-
+as-is) that the package honestly declines until items 16-17 and the
+BP-9 build-start drafts land.** The closing report and the fork ledger
+follow as the pass's final act. **Gate check.** All five gates; the
+founder's box stays open until his hand. **Confidence.** Staked by
+seventeen independent examinations that owed this work nothing.
