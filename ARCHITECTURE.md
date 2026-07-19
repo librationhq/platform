@@ -71,8 +71,11 @@ creation.
 
 Not a 911/emergency system (redirect + handoff only) · not a CMMS · not a
 mass-notification replacement · no person-watching capability, structurally ·
-US-first (no i18n in v1) · no Perception build until the founder judges the human
-loop proven (schema headroom only).
+US-first — with the recipient-language question **explicitly excluded from
+this non-goal**: console i18n is deferred, but whether guidance reaches
+members in their own language is open fork F-002 and this line is conditioned
+on its ruling (cures CF-5) · no Perception build until the founder judges the
+human loop proven (schema headroom only).
 
 ## 5 · The loop, stage by stage — *the mechanics spec*
 
@@ -91,6 +94,13 @@ location_hints[], occurred_at?, received_at, provenance{source, chain, time}}`.
 Verification tiers are explicit: `authenticated_member · operator · coordinator_relay
 · email_domain_verified · unverified` — a tier is provenance, never a verdict
 (Goal §4.1: unverified reports still enter, as low-reliability signals).
+**Shield levels are set at intake** (cures CF-4; Goal §4.1's own-chain rule):
+every report carries `shield_level: default | elevated`; a report about one's
+own chain (an RA on Housing, a tech on their own PI — detected from the
+reporter's role vs the routed owner, or reporter-declared) is `elevated`:
+reporter identity becomes invisible to the implicated chain's operators (§7.1
+role-scoping enforces it), visible only to a designated shield officer in the
+tenant registry — a schema-day-one shield TIER, not a policy note.
 
 **Steps.** (1) Channel adapter parses (email path: DMARC-checked; failing DMARC
 → `unverified` tier, never dropped); (2) media lands in the content store
@@ -173,7 +183,10 @@ The packet becomes a **CMMS projection** (card sub-object, own lifecycle):
 `draft → pushed → linked → status_synced(...) → closed`, or `push_failed` /
 `sync_degraded` — visible states, never silent. Adapter law (evidence S4: the
 field is API-writable but event-deaf): **push-to-create with idempotency keys;
-poll-to-track** on per-campus cadence; their work-order ID is the record of
+poll-to-track** on per-campus cadence; a `push_failed` past its retry budget
+surfaces a **formatted manual-entry packet** for the operator to key into the
+CMMS by hand — the never-decommissioned manual path applies to our own
+integrations too, and the outage window seals as its own event (cures RD4-4); their work-order ID is the record of
 record, ours the join object; retries with backoff; a poll gap past threshold
 = `sync_degraded` shown to operators and sealed (`workorder.sync_degraded`).
 Adapter credentials are per-campus custody (named API users are the field's
@@ -255,7 +268,11 @@ per-edge-type rules (elevator → its routes → route-dependent members; utilit
 served spaces), bounded depth, all rule versions recorded. (2) Apply
 **doubt-expansions** — versioned rules like "water intrusion: include floor
 below," "route closure: include whole accessible route" — inclusion is the
-default at the margin. (3) Resolve entities → people through memberships valid
+default at the margin; **membership staleness is itself a doubt axis** (cures
+RD4-5): data stale past its freshness threshold (batch campuses, adapters in
+`sync_degraded`) triggers inclusion-bias — a day-old departure list may
+never silently narrow the audience, because narrowing without an operator
+act is forbidden here in every form. (3) Resolve entities → people through memberships valid
 in the window. (4) Union declared dependencies (their holders are flagged
 `high_need` where the declaration says the failure blocks them). (5) Dedupe →
 the recipient set, **each recipient carrying an inclusion-reason trace**
@@ -438,7 +455,15 @@ D-014 lawful-order pathway.
 reason, actor}`; surfaces render the corrected state with the history visible
 (the demo's correction doctrine, graduated). Retractions are corrections with
 reach: a corrected active notice re-notifies its recipients through the same
-delivery machinery.
+delivery machinery. **The confession ordering is machinery, not culture**
+(cures CF-9; Vision §V verbatim: when our guidance itself harms a person, "we
+tell that person first, in plain words, before we explain ourselves to anyone
+else"): a correction classed `harm_correction{harmed_recipients[]}` **blocks
+every institutional notification of the incident** — operator broadcasts,
+proof exports, status-page postmortems — until the harmed recipients'
+correction deliveries reach gateway-accepted-or-better or exhaust the unreached
+ladder to a named human; the ordering is a state-machine guard, sealed like
+everything else.
 
 **The member's own record (E10.6).** Any member may view their record: notices
 addressed to them, delivery states, their reports' dispositions — redacted of
@@ -610,7 +635,13 @@ power).
 **7.1 Identity & roles.** SSO: SAML2 SP with MDQ + InCommon Sponsored-Partner
 membership (sponsor letter at first pilot; ~$3,200 first year) + **REFEDS
 entity/attribute categories** for attribute release + bilateral Entra/Okta
-SAML/OIDC (evidence S4). Every acting human maps to a **tenant
+SAML/OIDC (evidence S4). **The requested attribute bundle is minimal by name**
+(cures RD4-6; E10.1 at the handshake): `eduPersonPrincipalName ·
+eduPersonScopedAffiliation · mail · displayName` — release negotiations start
+at the minimization floor, never negotiate down from a vendor default.
+**Own-chain shield scoping** (CF-4): `shield_level: elevated` reports are
+role-invisible to operators in the implicated chain; only the tenant's
+designated shield officer resolves them. Every acting human maps to a **tenant
 named-humans registry** entry (the per-campus analog of E16.1): approver,
 safety contact, escalation owners — approvals and appeals resolve to these, by
 construction. Roles: `member · reporter · coordinator · operator · approver ·
@@ -704,12 +735,21 @@ this (E13.5's truth-first, applied to ourselves).
 behind the API; RDS PG18 multi-AZ + RDS Proxy; S3 (content store ·
 Object-Lock checkpoint bucket); OpenTofu for everything. Environments: dev →
 synthetic (the permanent fixture campus) → staging → prod; **fictional data
-only below prod** (oracle-enforced lint, demo law graduated).
+only below prod** (oracle-enforced lint, demo law graduated). **The isolation
+boundary is the AWS account** (cures RD3-1): one account per rung under one
+Organization, SCPs pinning the guardrails — CI roles cannot reach the prod
+account except through the deploy role; Object-Lock bucket administration
+deny-by-default — so E9.4's zero-standing-access and E8.5's
+no-prod-credentials-in-agent-cages are structural, not hygiene. **CI
+authenticates via OIDC federation only** (RD3-2): GitHub Actions → AWS with
+zero long-lived cloud keys anywhere.
 
 **9.2 Adapters.** Every foreign system is a typed projection owner:
 CMMS adapters (AiM · Asset Essentials · WebTMA · ServiceNow — reference pair
 first per the locked strategy posture, built in pilot-#1's order), SIS/identity
-adapters (Ethos pub/sub-polling · Canvas · batch SFTP normalizer), reach
+adapters (Ethos pub/sub-polling · Canvas via institution-issued developer
+keys **scoped to minimal read scopes**, NRPS the named fallback where REST
+keys are refused (RD4-9) · batch SFTP normalizer), reach
 providers (SMS/email/push/voice), the safety-handoff channel. Adapters are
 non-spine (E20.6: regenerable), their *contracts* are spine. Each adapter
 declares: auth custody, sync mode (push/poll + cadence), field map, failure

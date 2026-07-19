@@ -872,3 +872,63 @@ criteria engine keeps its deterministic floor).
 **Prime Directive trace.** We hold exactly what helping requires, for exactly
 as long as helping requires — and can prove both.
 **Confidence.** High.
+
+---
+
+## D-024 · Wave-1 P2/P3 cures — mechanisms, postures, and completed steelmen — 2026-07-18 (crucible)
+
+Thin record (named as such); each item traces to its conceded challenge, no
+unrelated rewrites.
+1. **Eval-suite immutability mechanized (RD2-1, P2; amends D-005/D-018):** the
+   CI tier's cases (synthetic/fictionalized by D-018's own law) live **in git
+   as fixture files** under §22's file-pin machinery; the case-set hash is
+   pinned and oracle-verified; case tables in the enclave tier carry
+   INSERT-only privilege + guard triggers like the proof log. A weakened or
+   deleted case now fails red instead of passing silently — E7.2's ratchet
+   gains a gate.
+2. **Provider-loss posture (RD2-2, P3):** a cold portability drill joins the
+   Registry cadence — the golden set runs against one pinned non-Anthropic
+   model, results recorded, nothing shipped; founder may instead ratify a
+   recorded risk acceptance at lock. Gate 4 pointed at the model vendor.
+3. **Steelmen completed in the record (RD2-3/4/5, RD3-6, RD4-8; amend
+   D-004/D-005/D-007/D-010 by pointing):** LangGraph's full case (first-class
+   HITL interrupts, persistent checkpointing/time-travel, the largest
+   regulated-enterprise list) — still loses because floors-as-code cannot
+   live in a third party's graph runtime and its checkpointer is a second
+   history beside the proof log. Temporal's best fit (days-long approval
+   waits as durable timers) — still loses to deadline-columns + sweeps, which
+   are queryable where sleeps are invisible. Braintrust's statistical CI
+   merge-gating — genuinely ahead; still outside because the case store must
+   sit inside the tenancy/retention regime. Terraform's real case (BUSL does
+   not bind an end-user; largest mindshare; IBM-scale stewardship) — OpenTofu
+   still wins on decade governance + state encryption + the E5.7 symmetry,
+   with the provider ecosystem shared either way. Azure's real case (campus
+   IT is Microsoft-first; first to PG18 GA) — identity is protocol not
+   hosting; reliability record weakest for a worst-night system. GCP's
+   strongest cards (AlloyDB failover, BigQuery endgame, per-second billing) —
+   procurement gravity and Gate-4 posture still decide. Webhook-first's real
+   case (latency; ServiceNow Business Rules; Ethos events exist) — a missed
+   event is indistinguishable from no event; the poller is the reconciliation
+   loop; events are hints (the Ethos poll-the-pubsub choice IS the synthesis).
+4. **Infra postures (RD3-1/2/3; amend D-007/D-009):** account-per-environment
+   + SCPs and CI-via-OIDC are now ARCHITECTURE §9.1 law; D-007 gains its
+   revisit trigger — *reopens if pilot #1's security review would be
+   materially smoother on Azure, before infrastructure lands.*
+5. **VPAT authorship (RD3-4; amends D-008):** self-authored ACR grounded in
+   the documented manual-AT evidence, reviewed fresh-eyes (maker≠checker),
+   with a third-party audit trigger at first state-system RFP or first paying
+   institution (founder picks which at lock). **DS primitives (RD3-5):** new
+   complex interactive Design-System primitives use react-aria hooks
+   internally — behavior only, zero visual opinion, the sealed look untouched.
+6. **Citation hygiene (CF-8; corrects D-002's context line by pointing):**
+   "compiled, not consulted into being" is Goal §7 verbatim; "human-ratified"
+   is this platform's own law, sourced from E6.1's ratified type + D-017 —
+   not the Goal's text. **Constraint demotion (CF-3):** GROUNDWORK §1.10 now
+   carries only its canon-backed core; the typed-projection doctrine is
+   hereby committed as engineering doctrine on its own merits — revisable by
+   evidence, not fork-locked.
+7. Evidence-file cures executed this sweep: EV-R-1 (99.67(e)), EV-R-2 (MSU
+   2026-02-10), EV-R-3..6 (Workday/ServiceNow/NC State/TCR figures), AB 1159
+   + FERPA-NPRM watch items, the indie-acquisition sweep, the brand-of-record
+   lean (RD4-7).
+**Confidence.** High; every cure additive.

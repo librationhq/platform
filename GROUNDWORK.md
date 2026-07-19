@@ -59,7 +59,9 @@ evidence**, never a silent re-decision.
    (card opened, deflection sealed, named safety contact notified with delivery
    confirmation, card held open); the pre-configured handoff channel is a hard
    go-live blocker. Handoff posture locked: pluggable handoff, direct channel
-   first, no vendor partnership until a pilot demands digital handoff (vault:
+   first, no vendor partnership until a pilot's safety office asks for digital
+   handoff by name **or the direct channel proves insufficient in drill or
+   live use** (both tripwire arms per the locked record — CF-7 cure; vault:
    `1_Truth/decisions/2026-07-14-emergency-handoff-posture.md`).
 7. **Degraded mode is a designed state** — queue-and-forward, visible degradation,
    outage windows enter the proof log, the campus's manual path is never
@@ -72,12 +74,15 @@ evidence**, never a silent re-decision.
    protection floor beneath campus policy and the proof log that binds against
    everyone, including the customer (Goal §11, §4.8; vault
    `2_Strategy/3_Data_Governance.md` §1).
-10. **Card-atom headroom (locked at strategy level, engineering form):** the
-    Campus Impact Card represents emergency-grade states losslessly from v1 —
-    "redirected is a state, never a disposal" (Goal §11) — and every
-    foreign-system interaction (CMMS work-order record, each notification's
-    delivery record, the §11 handoff record) is a **typed, stateful, first-class
-    linked projection of the card** with its own lifecycle (Goal §4.4, §4.8).
+10. **Card-atom headroom (canon-backed core; CF-3 cure):** the Campus Impact
+    Card represents emergency-grade states losslessly from v1 — "redirected is
+    a state, never a disposal" (Goal §11) — and proof points at each foreign
+    system's record of record, never a copy (Goal §4.4, §4.8). *The
+    typed-stateful-projection doctrine that engineers this* (every foreign
+    interaction as a first-class linked sub-object with its own lifecycle) is
+    **committed engineering doctrine on its own merits — D-024 §CF-3 — not a
+    canon constraint**: evidence colliding with it is a revisable design
+    question, not a fork-against-canon.
 11. **Learned normals accumulate from pilot #1's first week** out of what the
     continuity loop already records — conditions-only, typed, versioned; Perception
     inherits years of normal, not a cold start (vault: `3_Data_Governance.md` §3).
@@ -279,7 +284,8 @@ registry + handoff channel config + exit-path documentation (Gate 4).
 
 ## 6b · What the design-partner campus gets from us (the honest pitch surface)
 
-A named founding co-development program (per the locked trust motion), the
+A named founding co-development program (per the locked trust motion — vault:
+`2_Strategy/2_Business.md` §8; CF-6 cure), the
 proof log that binds against us too, the exit that is tested (E5.8), business-
 hours human support stated plainly + always-on safe degradation (§8.4), and a
 system that arrives bargaining-ready for the trades (Goal §11: worker records

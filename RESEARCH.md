@@ -315,7 +315,9 @@ webhooks** — sync model is **push-to-create, poll-to-track** [high].
   set); rate limits in-instance configurable; **no native external webhooks** —
   outbound = campus-built Business Rules + RESTMessageV2; facilities lives in
   Workplace Service Delivery (`sn_wsd_core`, WSD API; FSM `wm_order` when
-  installed); free PDIs; Store listing = $5k/yr partner program [high].
+  installed); free PDIs; Store listing historically $5k/yr Technology Partner fee — **restructured
+2026-01-20** (streamlined membership, Registered/Select/Premier/Elite tiers +
+free Access Tier; EV-R-4 — stale at original access date, corrected) [med].
 
 *Higher-ed SSO 2026:* InCommon 1,000+ orgs / 6,300+ SPs; **legacy metadata
 aggregate retired 2025-01-20 — MDQ per-entity resolution now mandatory**;
@@ -325,7 +327,9 @@ via OpenID Federation 1.0 is pilot-stage** (spec final vote Feb 2026; eduGAIN
 12-mo pilot since 2025-07) — production OIDC is bilateral (Entra/Okta) [high].
 Entra drift is real: Microsoft publishes a dedicated multilateral-federation
 architecture series because **Entra cannot natively join InCommon** (preferred
-fix: Cirrus Bridge); NC State moves Shibboleth→Entra summer–fall 2026 [high].
+fix: Cirrus Bridge); NC State is migrating Shibboleth→Entra (announced 2025-05; applications
+transitioning gradually through summer 2026; **no announced end date for
+Shibboleth** — phrasing matched to source, EV-R-5) [high].
 SCIM is NOT a higher-ed norm — R&E provisioning runs midPoint/Grouper/COmanage
 + SIS batch feeds [med]. Vendor floor: SAML2 SP with MDQ + InCommon membership
 + REFEDS attribute categories + bilateral Entra/Okta SAML/OIDC [assessment].
@@ -337,8 +341,9 @@ resources cover exactly our need (`persons`, `sections`, `section-registrations`
 consumed by polling** (≤1,000 msgs/call) = near-real-time without webhooks;
 requires the campus to own Ethos + issue a key [high]. **PeopleSoft CS** = no
 vendor-hosted REST; per-campus Integration Broker services (real-time once
-built; Coursedog pattern documented) [high]. **Workday Student**: ~85 live /
-200+ signed institutions (2025-10 PR); docs behind Community login [high].
+built; Coursedog pattern documented) [high]. **Workday Student**: 85 live customers; 140+ customers representing 190
+institutions (figures matched to the 2025-10-15 PR by the crucible, EV-R-3);
+docs behind Community login [high].
 **Canvas** = the one open door: public Enrollments/Sections/Courses APIs,
 institution-issued OAuth2 developer keys, FERPA-gated by the campus; roster
 freshness = whatever the SIS feed gives it [high]. Real-time vs nightly-SFTP
@@ -405,14 +410,16 @@ parse with tooling at build); Ethos partner-program terms; brand-of-record
 accountable mind; per-channel truth table graduated into ARCHITECTURE §5.6):**
 
 *SMS path reality (all fees TCR/carrier pass-throughs, accessed 2026-07-18):*
-10DLC — brand $4.50 one-time, campaign $1.50–$10/mo standard tiers, DCA review
+10DLC — brand registration $4 one-time typical ($4.50 is Twilio's specific
+pass-through; EV-R-6), campaign $1.50–$10/mo standard tiers, DCA review
 3–7 business days (plan 3–4 weeks), throughput by Trust Score (~25–225 MPS
 mid-tier), carrier surcharges ~$0.0035–0.0045/msg (Bandwidth/Aerialink/Twilio
 docs) [high]. **"Higher Education" is a STANDARD auto-approved 10DLC use case**, and
 **"Account Notifications" is likewise standard** (Bandwidth use-case list,
 bandwidth.com/support 10DLC campaign use cases, accessed 2026-07-18) — our
 lanes; "Emergency services" is a specialty class that is explicitly not our
-lane [high]. Toll-free verified: ~20 MPS, EIN required
+lane [high]. Toll-free verified: throughput provider-dependent (Twilio default 3 MPS,
+raisable; ~20–25 MPS at other CSPs' verified tiers — EV-R-6), EIN required
 for new verifications from 2026-01-01 [high]. Short codes: $500–1,000/mo lease,
 8–16 weeks provisioning — the incumbents' choice (Rave ships on shared codes
 67283/226787) [high]. Unregistered US long-code traffic is now hard-blocked;
@@ -465,8 +472,10 @@ surface — no per-viewer state exists; "content displayed" is the ceiling.
 2007 — ~2h to first vague email, max Clery fine, produced the 2008
 emergency-notification duty [high]. MSU 2023 — 12–13 min alert delay because
 **no one remained at the console** (every officer responded physically) — the
-2:14 AM staffing truth in one incident [high]. MSU 2024 — erroneous
-active-violence alert retracted [med-high]. Campus Safety 2024 survey: email
+2:14 AM staffing truth in one incident [high]. MSU **2026-02-10** — erroneous "ACTIVE VIOLENCE" alert sent during a
+monthly test (wrong button at the Security and Operations Center), retracted
+in two minutes, days before the shooting's three-year anniversary (date and
+cause corrected by the crucible, EV-R-2; msutoday.msu.edu 2026-02) [high]. Campus Safety 2024 survey: email
 used for non-emergencies by 91%, practitioner-stated fatigue risk, only 7% run
 a single system, 19% test annually-or-never [med-high]. **No incumbent publishes
 measured per-channel reach; no peer-reviewed campus-alert delivery study found —
@@ -475,7 +484,10 @@ as absence finding].
 
 *Open items:* per-carrier DLR fidelity needs empirical measurement at pilot;
 brand-of-record question (vendor vs institution brand for 10DLC) needs CSP
-confirmation; **RCS A2P (the one carrier channel with real read receipts)
+confirmation — crucible lean recorded (RD4-7): ISV brand + per-campus
+campaigns (DLR custody end-to-end, per-institution blast isolation, clean
+Gate-4 offboarding), flippable per-campus where a strong existing registered
+number exists; **RCS A2P (the one carrier channel with real read receipts)
 deliberately deferred — dedicated evidence pass when reach layer is built**;
 state mini-TCPAs → counsel list.
 
@@ -529,7 +541,9 @@ annual notification (99.7) [high]. Written agreement not strictly required but
 ED-recommended — the DPA is how "direct control" is evidenced [high].
 Recordation (99.32) is the institution's duty and school-official disclosures
 are **exempt** — our disclosure log is value-add above the floor [high].
-**99.33(e) five-year debarment** for improper redisclosure = the existential
+**the five-year debarment at 34 CFR 99.67(e)** (pinpoint corrected by the
+crucible, EV-R-1 — earlier text cited a nonexistent §99.33(e); the substance,
+debarment for improper redisclosure under §99.33, stands) = the existential
 vendor risk; engineer redisclosure discipline (incl. what exported audit
 summaries reveal) [high]. FERPA has **no breach-notification duty** — state
 statutes (all 50 + DC + territories) and contracts fill it [high]. Watch item:
@@ -564,7 +578,11 @@ date); parallel HHS 504 extension to 2027/2028 [high]. Universities are buying
 WCAG 2.1 AA conformance NOW because procurement controls already changed
 [med-high].
 
-*State layer:* SOPIPA + copycats are K-12-only — don't over-comply [high].
+*State layer:* SOPIPA + copycats are K-12-only — don't over-comply [high]
+— **WATCH (crucible, E2): CA AB 1159 would extend SOPIPA-style protections to
+HIGHER ED with a private right of action; passed two Assembly committees
+(2026-01); if enacted, this posture line flips materially. Also: the FERPA
+NPRM slipped past its Jan-2026 target — the date is not to be relied on.**
 Comprehensive state privacy laws: most exempt higher-ed/nonprofits BUT
 **NJ lacks a FERPA data carve-out; DE/MN cover nonprofits; CA/OR/DE/MD include
 higher-ed** — we can be a covered processor where the customer is exempt
@@ -764,7 +782,10 @@ PG18-mechanics scratch spike dispatched separately):**
   designation in its DPA**; Google's FERPA page exists but is
   Workspace-for-Education-centric (cloud.google.com/security/compliance/ferpa,
   accessed 2026-07-18); indie providers (Neon/Supabase/Crunchy/Tiger) document
-  SOC 2/HIPAA but no FERPA pages [high/med].
+  SOC 2/HIPAA but no FERPA pages [high/med]; decade-horizon note (crucible
+  RD3-6): the 2025 acquisition sweep moved the independents into data-platform
+  giants' strategies — Neon→Databricks (~$1B, 2025-05), Crunchy→Snowflake
+  ($250M, 2025-06) [high].
 - *GCP operational note (D-007 evidence):* Cloud SQL managed connection
   pooling requires the Enterprise Plus edition
   (docs.cloud.google.com/sql/docs/postgres/managed-connection-pooling), which
