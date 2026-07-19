@@ -539,7 +539,13 @@ logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
 routine notice honors the tenant's configured quiet-hours window (held for
 morning, not pushed to 400 phones at 2:14 AM), while an urgent/safety notice
 overrides it — the unreached timer runs from actual dispatch, so a held routine
-notice is never falsely counted unreached.
+notice is never falsely counted unreached. **And a `harm_correction`
+re-notify is NEVER quiet-hours-held (cures W13-1 — B-P3b x the confession
+machinery, never run as a pair): a correction of guidance that harmed a
+person is urgency-classed at issuance with a safety floor, overriding the
+window regardless of the original notice's class — the confession outranks
+the comfort feature, always; "we tell that person first" cannot wait for
+morning.**
 
 **Dispatch & lifecycle.** Approved notice fans out to per-recipient-per-channel
 delivery projections (§5.6a table below governs their states); **the notice is
@@ -696,7 +702,7 @@ cannot bury the lone business-hours human under 400 tasks; genuine
 per-recipient last-inch work spawns as the cohort is worked down. **The
 damper is general, not channel-scoped (cures W3-4):** the same
 cluster-detector logic covers **pre-track stale-escalation storms** — a model
-brownout that floods `triage_review` and later breaches those cards' B-18
+brownout or queue-wedge that floods `received` or `triage_review` (W13-2) and later breaches those cards' B-18
 clocks *together* collapses to one incident with the cohort attached (per-card
 timers held while the shared cause is live), on the same principle: when the
 failure is the dependency, the escalation names the dependency once, not the
@@ -830,7 +836,8 @@ reason, actor}` (the family also carries `correction.reach_expired` — W6-1's
 honest accounting, inside the closed taxonomy's existing namespace); surfaces render the corrected state with the history visible
 (the demo's correction doctrine, graduated). Retractions are corrections with
 reach: a corrected active notice re-notifies its recipients through the same
-delivery machinery. **The confession ordering is machinery, not culture**
+delivery machinery (a `harm_correction` re-notify at the W13-1 safety
+urgency floor — never quiet-hours-held). **The confession ordering is machinery, not culture**
 (cures CF-9; Vision §V verbatim: when our guidance itself harms a person, "we
 tell that person first, in plain words, before we explain ourselves to anyone
 else"): a correction classed `harm_correction{harmed_recipients[]}` orders the
@@ -1077,7 +1084,7 @@ state except through the named transitions below.)*
 | any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor). **Guard (cures B-3):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves. Merge never disposes of a person-facing obligation |
 | `triaged` | `active` | routing succeeds → resolve + protect tracks open |
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
-| `routing_exception`/`triage_review` | `stale_escalated` *(self-loop)* | **pre-track clocks (cures B-18):** a card waiting on a human before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the two states where a card waits earliest |
+| `received`/`routing_exception`/`triage_review` | `stale_escalated` *(self-loop)* | **pre-track clocks (cures B-18; extended by W13-2 — §5.6's sweep sentence and this table now agree):** a card waiting on a human OR on a wedged pipeline before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the three states where a card waits earliest (`received` is the earliest of all: a queue-wedge with the breaker closed must age visibly, not sit dark) |
 | any | `redirected_emergency` *(overlay)* | the emergency tripwire (§5.1, model-free) OR U1 fires — overlays the current state; tracks continue; the overlay is a **hold that survives `merged` (via transfer) and blocks every terminal** until `redirect.handoff_confirmed` |
 | `resolved`/`resolved_pending_proof`/`closed_unverified`/`closed_not_campus` | `reopened_for_correction` | **harm/error discovered post-terminal (cures B-8):** a `harm_correction` or material error on a terminal card reopens it into a correction-only state — a fresh notice lifecycle opens on the (frozen) sealed audience-of-record, the delivery machinery re-engages, and the confession ordering (§5.7) governs. **From `closed_not_campus` the correction's reach follows the audience that actually exists (cures W4A-5 as corrected by W5-2; predicate sharpened by W6-5): the decidable predicate is "a dispatched audience-of-record exists" — not the card's state-origin (an `active`-originated card that never dispatched has no reached audience). No dispatched audience → reporter-facing (a wrong disposition corrected to them, re-entering triage if the matter was in fact ours); a dispatched audience-of-record → a `harm_correction` reaches those `harmed_recipients[]` through the full confession machinery exactly as on any other terminal. "The matter is the city's" never voids "our guidance harmed these people." And a harmed person OUTSIDE the frozen audience (secondhand guidance, cures W6-6) may be added to `harmed_recipients[]` by operator-ratified `impact.expanded` operating in the reopened state — the frozen audience bounds the notice machinery, never the confession's reach.** Guidance harm surfaces late more often than mid-flight; the machine must be able to run the confession then |
 | `reopened_for_correction` | prior terminal (or `triaged`, if the not-campus verdict itself was the error) | **the correction completes (cures W4A's missing exit row):** every correction-notice terminal + confession-ordering guard satisfied → the card re-terminalizes to the state it reopened from, sealed `card.reterminalized{from_correction}` |

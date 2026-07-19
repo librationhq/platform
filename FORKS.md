@@ -81,7 +81,11 @@ moderate-high.
 ## F-003 · When does E16.7's "first production deployment" fire? — OPEN — 2026-07-18
 
 **The fork.** The constitution vests an **external human witness** (not the
-founder, not under company keys) at "first production deployment," and the
+founder, not under company keys) at "first production deployment" — E16.7's
+own appositive, quoted verbatim per W13's P3 so the fork is evenhanded:
+*"first production deployment — the first time Libration stands between a
+real person and harm"* (the strongest textual evidence for option (b),
+stated beside the recommendation for (a)) — and the
 covenant audit found the build path never names the trigger. The genuine
 ambiguity: Phase 3 (shadow — real reports, real person-data under our keys,
 zero sends) or Phase 4 (first live sends)? This is an interpretation of the

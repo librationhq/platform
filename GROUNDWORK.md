@@ -432,7 +432,9 @@ member door's record slice — one values question, four faces).
    the artifact itself:** five P0s, all cured same-turn — waves 2 (B-1/B-2
    → D-026; BP-1 → D-028), 3 (W3-1 → D-031), and 5 (W5-2 → D-033); every
    other wave through the ledger's tail, none (range generative per
-   W12A-3 — re-derive from §9's per-wave convergence reads). **Per-P0 mechanism honesty (sharpened per
+   W12A-3 — re-derive from §9's per-wave convergence reads AS CORRECTED
+   by their pointing records: D-038.3 for wave 9's P1 count, D-041 for
+   the core-withstood metric — W13's P3). **Per-P0 mechanism honesty (sharpened per
    W11A-4/W11A-5 — this item exists to let you weigh mechanisms, so the
    variance is stated per P0, not per wave):** B-1/B-2 (D-026) and W5-2
    (D-033) carried in-record checkpoint sentences; **BP-1 (D-028) and
@@ -1506,3 +1508,35 @@ ready."
 record-class, cured same-turn in D-040. Machine-clean: waves 10-12 ·
 P0-free: 6-12 · core-withstood: 1-12. **Wave 13 is the convergence
 wave.***
+
+#### Wave 13 — the convergence wave, relaunched (2026-07-19)
+
+**W13-A · Records certification lane.** **THE TRIAL'S FIRST FULL
+CERTIFICATION: zero P0, zero P1, zero P2.** All six D-040 cures
+re-verified from scratch; the three streaks independently re-derived and
+TRUE; append-only intact (deletion count still exactly two, matched to
+the line); Card hash + Vision pin + baseline tag recomputed by the
+auditor's own hand — all TRUE; three never-sampled adversarial probes
+(D-024 steelmen; §6b pitch-surface vs spec; wave-1 stage-2 cures) ALL
+PASS. Two P3 phrasings only. "The record means what it says — including
+about itself. Certified ready for the terminal cold read."
+
+**W13-V · Verdict lane.** The machine's frontier found again — 2 spec
+P1s, both newest-cure × oldest-machinery seams never run as a pair:
+**W13-1** — a `harm_correction` re-notify could inherit a routine class
+and be quiet-hours-held (the confession waiting for morning) → CURED
+§5.6/§5.7 (safety urgency floor, always overrides). **W13-2** — D-040's
+received-aging sentence vs §5.9's single truth → CURED (the B-18 row
+covers `received`; damper covers received-floods). **W13-3 (record):**
+"core-withstood 1-12" underivable → superseded by D-041's based metrics
+(verdicts-unwound 0/13; core-untouched 3-13 on the post-wave-2 base).
+Least-examined corners (§8 dispositions re-sampled · §6b/§7/README
+promise surfaces · RESEARCH non-S3): ALL CLEAN — plus the examiner read
+§22's oracle code itself (BP-2 real, correctly founder-homed). Docket
+finality: clean both directions. P3s cured (F-003 now quotes E16.7's
+appositive verbatim — the fork argues both options at full strength).
+
+*Convergence read (metrics named): wave 13 = 3 P1 (2 spec + 1 record),
+cured same-turn in D-041 with generated verification. P0-free: waves
+6-13, eight · verdicts unwound: 0 in 13 waves. **Wave 14 is the
+convergence wave.***

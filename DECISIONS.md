@@ -1895,3 +1895,59 @@ convergence arm is yet satisfied (this wave's material count is 1, not
 0). **Wave 13 is the convergence wave.** **Gate check.** Gate 5.
 **Confidence.** The verification lines above are pasted from the run;
 re-run them.
+
+---
+
+## D-041 · The wave-13 cure round — the confession outranks the comfort window — 2026-07-19 (crucible W13-1..W13-3 + P3s; certification lane: CERTIFIED)
+
+**Context.** Wave 13, relaunched after a process restart cancelled the
+first pair (the founder confirmed the kill accidental). The records lane
+returned the trial's FIRST full certification: zero P0/P1/P2 — every
+D-040 cure re-verified from scratch, all three streaks independently
+re-derived, the Card hash / Vision pin / baseline tag recomputed by the
+auditor's own hand, three never-sampled probes passed. The verdict lane
+then found what certification cannot see: two spec seams of the newest
+cures against the oldest cross-cutting machinery, and the fifth
+consecutive record-sentence failure — at the same site as the last cure.
+
+**Decision — cures landed, verification generated:**
+1. **W13-1 (P1, spec — the gravest of the wave):** nothing forbade a
+   `harm_correction` re-notify from inheriting a routine urgency class
+   and being quiet-hours-held — the confession waiting for morning while
+   the harmed person walks into the wrong stairwell. Cured §5.6 + §5.7:
+   a `harm_correction` re-notify is urgency-classed at issuance with a
+   **safety floor that overrides quiet hours regardless of the original
+   notice's class** — the confession outranks the comfort feature,
+   always. VERIFIED (generated): grep count NEVER-quiet-hours-held=1.
+2. **W13-2 (P1, spec):** D-040's received-aging sentence landed in §5.6
+   while §5.9's self-declared single truth still contradicted it. Cured
+   §5.9: the B-18 row now covers `received` ("the three states where a
+   card waits earliest" — the rationale is true again), and the W3-4
+   damper covers `received`-floods. VERIFIED: three-states grep=1.
+3. **W13-3 (P1, record — pointing correction):** "core-withstood: waves
+   1-12" used an undefined, flattering base (wave 2 charged the
+   pre-crucible core with 3 P0s under "does not hold as written"). The
+   derivable metrics, stated with their bases: **no committed verdict
+   ever unwound: waves 1-13, thirteen · pre-crucible core untouched
+   (post-wave-2-cures base): waves 3-13, eleven · machine-clean: waves
+   10-12, ended at three by W13-1/W13-2 · P0-free: waves 6-13, eight.**
+   D-040's "core-withstood 1-12" and §9-W12's echo stand superseded by
+   this record.
+4. **P3s:** §9-W10's "W10-3..5 (P3)" identifier slip noted (W10-3 was
+   the P1 tally item; the P3s were W10-4/5 — both records agree on 3 P1
+   total, no tally harm); item 6's derivation instruction now points
+   through the correcting records (D-038.3, D-041); F-003 gains E16.7's
+   verbatim appositive so the fork argues both options at full strength
+   (VERIFIED: quote grep=1). The wave-13 records lane's two P3s
+   (W13A-1 AC-15 paper-vs-gate clause; W13A-2 the fragmented wave-1
+   table) stay owned by §8c items 1/3 — restructuring, not cures.
+
+**Convergence read (metrics named per item 15(d)).** Wave 13: 2 spec P1
++ 1 record P1, all cured above; P0-free now 8 (waves 6-13); no committed
+verdict unwound in 13 waves; the certification lane's verdict stands for
+the record's health, the verdict lane's for the machine's remaining
+frontier — newest-cure × un-paired-machinery seams, now two fewer.
+Neither convergence arm satisfied (material count 3, not 0). **Wave 14
+is the convergence wave.** **Gate check.** Prime Directive — W13-1 was
+the vow waiting on a comfort feature; it cannot, now, ever. **Confidence.**
+The verification numbers above are pasted from the run.
