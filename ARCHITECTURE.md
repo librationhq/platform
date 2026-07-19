@@ -1,12 +1,15 @@
 # ARCHITECTURE — the system design and the mechanics spec
 
-*Status: SWEEP-CURED (2026-07-18) — all stages, the trust fabric, the
-reliability posture, and the topology specified; four fresh-eyes verification
-rounds applied (findings ledger: GROUNDWORK §8); pending only the founder's
-lock. Reading rule: choices are argued in DECISIONS.md /
-FORKS.md; this file states the design and traces it. The bar (the pass charter's mechanics
-clause, GROUNDWORK §0): a reader can trace one report from arrival to sealed
-proof with nothing waved away.*
+*Status: IN THE CRUCIBLE (2026-07-19; header honesty per W9A-2 — the prior
+"SWEEP-CURED… pending only the founder's lock" predated the trial and had
+gone stale) — all stages, the trust fabric, the reliability posture, and the
+topology specified; six pre-crucible fresh-eyes rounds plus nine crucible
+waves applied, every cure carried in this text (ledgers: GROUNDWORK §8 + §9);
+the LOCK-READY verdict is suspended until the crucible converges. Reading
+rule: choices are argued in DECISIONS.md / FORKS.md; this file states the
+design and traces it. The bar (the pass charter's mechanics clause,
+GROUNDWORK §0): a reader can trace one report from arrival to sealed proof
+with nothing waved away.*
 
 ---
 
@@ -714,10 +717,12 @@ redirect.* · correction.* · appeal.* · **card.\*** (`card.merged` ·
 `card.reopened` · `card.reterminalized` — card-level lifecycle only;
 disposition seals as `report.dispositioned`, its single home — cures W4A-3's
 double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
-confirmed · unobtainable — cures BP-6) · **retention.\*** (shredded · clock
-events · **exit_accounting** (W8A-2) — admitted to the closed set with
-D-022.4's `retention.shredded`; a
-closed taxonomy that a mandated event sits outside of is a contradiction, cured
+confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
+`exit_accounting` (W8A-2) · **`clock_paused{cause: hold|discovery|restore|exit}`
+· `clock_resumed` · `hold_placed` · `hold_lifted`** — the pause/hold family
+named as LITERALS per W9-3: the effective-clock verifier computes over these,
+and "clock events" as a description was the same
+closed-taxonomy contradiction cured
 per W3-audit and again per W8A-2) · degrade.* · restore.* · anchor.* ·
 access.*`. Every event:
 `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
@@ -736,11 +741,18 @@ issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
 re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
 discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
 shred and declared-gap supersession from tampering, **and asserts
-shred-at-or-after-the-EFFECTIVE-clock (cures W7's P3, deepened by W8's P2:
+shred-at-or-after-the-EFFECTIVE-clock (cures W7's P3, deepened by W8-P2b:
 `retention.shredded` carries `{clock, policy}`, and the effective clock =
-the nominal clock plus every visible pause/hold event in the chain — so an
+the nominal clock plus every visible
+`retention.clock_paused/clock_resumed/hold_placed/hold_lifted` event in the
+chain — the named literals, per W9-3: an assertion over events that existed
+only as a description was unfalsifiable — so an
 attributed early shred AND a shred fired during a W7-1 discovery-pause or
-an active hold both read as flagged anomalies, never as lawful)**. **The sequencer
+an active hold both read as flagged anomalies, never as lawful; the W7-1
+pause seals `clock_paused{cause: discovery}`, its declined-review release
+seals `clock_resumed`, and retention-reconciliation's completion seals
+`clock_resumed{cause: restore}` — every pause boundary is a chain event the
+verifier can see)**. **The sequencer
 isolates poison (cures B-19a):** an unfoldable staging row (malformed payload)
 is quarantined to a dead-letter table and paged — never stalling the tenant's
 whole chain across all namespaces; the fold continues, the quarantined event
@@ -785,12 +797,16 @@ Libration directly. **The door does not require a live campus login (cures
 W7-3 — the person MOST likely to ask late is exactly the person the IdP has
 deprovisioned):** a departed member reaches the same standing question
 through an **identity-verified non-SSO path** — with the proofing bar honest
-about handles (cures W8's P2): **a possibly-recycled reach handle alone
+about handles (cures W8-P2a): **a possibly-recycled reach handle alone
 never suffices for a sensitive-audience answer** (a "covered" answer on a
 disability-criteria audience discloses protected status, so those answers
-require documented-identity or multi-factor proofing), **proofing failures
-return a uniform shape** (the flow must not become a
-was-this-handle-ever-in-an-audience oracle), and the proofing/answering
+require documented-identity or multi-factor proofing — and the proofing
+EVIDENCE is a registered data class, §6.7: verify-and-discard the artifact,
+retain outcome + throttle key on a short seed clock, cures W9-1),
+**proofing failures return a uniform shape** (the flow must not become a
+was-this-handle-ever-in-an-audience oracle) **and failed attempts throttle
+on their own named key — handle + source — since they never acquire a
+proofed identity (cures W9-7)**, and the proofing/answering
 function is named human work in the D-030 capacity model — shield-and-
 privacy rules unchanged — the Vision grants the question to "anyone our systems leave
 unwarned," and graduation must not close the only door; the door's own
@@ -866,7 +882,13 @@ active legal hold or an in-flight `harm_correction`** — their
 per-(person×class×card) DEKs are carved out of the destruction event
 (re-wrapped under a hold-scoped key, institution-notified) and survive
 until the hold lifts or the correction terminalizes, then shred with their
-own accounting; the exit drill (E5.8) asserts the carve-out, and AC-15
+own accounting — **and the stayed tail keeps its proof physics after chain
+close (cures W9-2): the stayed set seals into a residual chain segment whose
+anchor job keeps running (dual TSAs + WORM push) until the last stayed card
+resolves, and the final post-resolution checkpoint is pushed to the exited
+institution — D-022.4's "deletion is evented" and "verify without trusting
+us" both survive the tenancy that no longer exists**; the exit drill (E5.8)
+asserts the carve-out and the residual segment's anchoring, and AC-15
 gains the exit-composition leg. "Legal holds pause any clock" now
 includes the exit clock — the ceremony can never notarize its own
 spoliation. *Who owes the confession after exit* (the institution holds
@@ -1160,7 +1182,15 @@ REGISTERED class with its own clock (cures BS-11; E10.2: no data class without
 a clock — the run history is the system's most litigable archive and must not
 become a forever-store; outputs carry person-referring claims and shred on
 their referenced content's clock, the run *decision record* rides a bounded
-audit schedule set with counsel)**. Retention deletes
+audit schedule set with counsel)** · **door proofing evidence (W9-1 — the
+third new-intake surface caught without a class; the last, per the D-037
+registration law): the identity artifact itself is VERIFY-AND-DISCARD (never
+stored past the proofing session; an ID image transits the crypto-shreddable
+store only for the verification's duration); what is retained is the
+proofing OUTCOME + the throttle key (handle + source), on a short seed clock
+(days-scale, counsel-tunable); the answer's own retention rides F-006 face
+4** — a graduate asking about a disability-criteria audience must never
+leave their passport in our archive. Retention deletes
 content and keeps proof (hash-preserving crypto-shredding through D-014's
 payload-envelope law); **legal holds pause any clock** (D-014, two-person
 power).

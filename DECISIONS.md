@@ -1671,3 +1671,74 @@ no seam it could find left to name. **Wave 9 is the convergence test.**
 notarizing a destruction the duty forbade; the ceremony now stays its own
 hand). **Confidence.** High on cures; wave 9 owns the verdict, and the
 convergence law owns wave 9.
+
+---
+
+## D-037 · The wave-9 cure round — the graduate at the door, named; the registration law — 2026-07-19 (crucible W9-1..W9-7, W9A-1..7)
+
+**Context.** Wave 9, the fifth convergence test. The verdict lane found
+exactly ONE material defect and staked the rest plainly ("the parent of the
+child asleep in that dorm is not failed anywhere in this text; the one
+person this wave found still standing outside a registered clock is the
+graduate at the door, holding their ID — and now they are named too");
+§7b's completeness test PASSED for the first time in three attempts; the
+core survived a ninth independent attack including the examiner's own git
+forensics. The records lane verified all 18 D-036 cure-sites
+section-exact, ran the pre-terminal sweep (zero orphan annotations, zero
+dangling cross-references across all six files), and found the two
+honesty-of-record P1s sitting exactly where a cold reader lands first.
+
+**Decision — cures in spec text, verified before this record:**
+1. **W9-1 (P1):** door proofing evidence REGISTERED (§6.7): the identity
+   artifact is verify-and-discard (never stored past the proofing
+   session); retained = outcome + throttle key on a short seed clock
+   (counsel-tunable); the answer's retention rides F-006 face 4. **THE
+   REGISTRATION LAW (pass law from this record; §21 Live-Rule candidate →
+   §7b item 15 gains it): every new person-data intake surface registers
+   its data class — store, clock, minimization rule — in the SAME change
+   that creates it.** Three times an examiner caught the class after the
+   fact (RD4-1 memberships · BS-11 ai_runs · W9-1 proofing evidence); the
+   law makes W9-1 the last.
+2. **W9-2 (P2):** the stayed tail keeps proof physics after chain close
+   (§5.7): a residual chain segment whose anchor job keeps running until
+   the last stayed card resolves; final checkpoint pushed to the exited
+   institution; the E5.8 drill asserts it.
+3. **W9-3 (P2):** the pause/hold family named as LITERALS in the closed
+   taxonomy (`retention.clock_paused{cause}` · `clock_resumed` ·
+   `hold_placed` · `hold_lifted`); the effective-clock verifier now
+   computes over events that exist; W7-1's pause, its declined release,
+   and reconciliation-complete each seal their literal.
+4. **W9A-1 (P1):** the GOV-2 tally re-derived from the ledger itself —
+   P0s in waves 2, 3, and 5 (five total, all cured same-turn); waves 4,
+   6-9 none; the two prior "corrections" were both wrong, and the fix is
+   now anchored to the D-026/D-028/D-031/D-033 records rather than to
+   memory. D-031's checkpoint rode its commit message + session report —
+   named rather than backfilled.
+5. **W9A-2 (P1):** ARCHITECTURE's status header rewritten honest ("IN THE
+   CRUCIBLE… LOCK-READY suspended until convergence") — the pre-baseline
+   "SWEEP-CURED… pending only the founder's lock" was BP-8's cured class
+   on the sibling surface, in the first ten lines the terminal read opens.
+6. **P2/P3 sweep:** wave-8's canonical tally stated (3 P1 · 5 P2 · 9 P3 as
+   FINDINGS — D-036's "2 P1 + 3 P2" mixed cure-groups with finding
+   counts, W9A-3); §8b's F-range and threat-model counts made generative +
+   the AC-floors two-whens reconciled (drafted by the build-oracle pass,
+   ratified at lock — W9A-4/W9-5); wave-1's lane-table cells updated to
+   RETURNED (W9A-5); the three "W8's P2" annotations lettered W8-P2a/b/c
+   (W9A-6); failed proofing attempts throttle on handle+source (W9-7);
+   the counsel list pointed at from §7b item 10; **W9-6 (pointing record,
+   D-019 unedited per append-only): the CSP bake-off criteria gain a
+   sixth — security/compliance posture (SOC 2 / breach history /
+   sub-processor terms) — for the vendor that will custody the sending
+   identity**; W9A-7's quote-precision note accepted (D-014.6 says "shred
+   clocks"; "any clock" is §6.7's standing generalization).
+
+**Convergence read.** Wave 9: 2 P1 (one spec, one record-honesty — both
+cured) + 2 P2 + ~7 P3, all cured or dispositioned; §7b completeness PASSED;
+the core untouched a NINTH time; the pre-terminal sweep found zero orphan
+annotations and zero dangling references. The verdict lane's own words:
+"cure these, and the machine has earned its lock-read." **Wave 10 is the
+convergence wave** — if it returns zero material non-founder findings, the
+terminal integrated cold read runs, then the closing report and the fork
+ledger. **Gate check.** Prime Directive (the graduate at the door is
+named; the registration law makes the next unnamed person impossible by
+construction). **Confidence.** High on cures; wave 10 owns the verdict.

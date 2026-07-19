@@ -167,7 +167,7 @@ is named in the build path so it cannot be missed.
 | Repo & factory | This repo = the platform monorepo; §22 oracle materialized as Build Phase 1's first commit; uv + pnpm workspaces; synthetic campus from the demo's fiction; GATE_CHECKS staged in; dependency register opens with this stack | D-009 |
 | Integration doctrine | Typed projections of the card; push-to-create / poll-to-track; `RedactedPacketView` at every foreign boundary; per-campus credential custody; SAML2+MDQ+InCommon+REFEDS identity floor | D-010 |
 | Reach doctrine | In-app inbox anchor · per-channel honest ceilings · voice+DTMF high-need ack · deterministic criteria with inclusion traces · 10DLC Higher-Ed posture · CSP selected at Phase-2 start against recorded criteria; Phase-1 email = SES | D-011, D-019 |
-| Trust fabric | Three-lock approval invariant w/ rendering-artifact evidence · pooled RLS + guardrails + dedicated-DB reserve tier · named-humans registry · threat model seeded (11 rows) · crossings named incl. E16.7 seats · `appeal.*` machinery | D-012, D-014, D-015 |
+| Trust fabric | Three-lock approval invariant w/ rendering-artifact evidence · pooled RLS + guardrails + dedicated-DB reserve tier · named-humans registry · threat model seeded (§7.4's rows — count generative, W9A-4) · crossings named incl. E16.7 seats · `appeal.*` machinery | D-012, D-014, D-015 |
 | Reliability | SLO values proposed for §18 ratification (anchor freshness ≤5 min per D-014) · degradation ladder engineered · duplicates-over-drops at the provider hop · restore ceremony · on-call honesty | D-013, D-014 |
 | Graph pipeline | ingest → draft → ratify (+ release-blocking floor validation) → immutable release → drift watch; onboarding-cost metric | D-017 |
 
@@ -249,7 +249,7 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 - AC-13 the unwarned person's standing: a synthetic member outside every
   audience opens an un-anchored appeal ("I should have been covered"), it
   routes to the named human, and the sealed answer closes the loop (CF-1) —
-  **plus the W7-3 legs (W8's P2): a synthetic DEPARTED member reaches the
+  **plus the W7-3 legs (W8-P2c): a synthetic DEPARTED member reaches the
   same question through the non-SSO door (proofing enforced: recycled-handle
   alone fails a sensitive-audience case; proofing-failure shape uniform),
   and a post-shred case returns `record-expired` — never a fabricated
@@ -441,7 +441,9 @@ member door's record slice — one values question, four faces).
     DPA, HECVAT-AI, IR/breach, vendor BC, adoption model, minors/
     cross-border, contractor clocks, cost curve) + the D-034 pilot-queue
     items (BS-6/12/21/22/29/30/31) + **BS-15's signing-entity timing**
-    (rides the E16.7 charter decision — named here per W8A-4).
+    (rides the E16.7 charter decision — named here per W8A-4) + **the
+    counsel list (RESEARCH §S6, items 1–15 — its own single artifact,
+    pointed at from here per W9's note)**.
 11. **D-023.1 — the membership-class retention row**, PROPOSED for the
     vault's Data-Governance §3 table **at founder seating** — a vault edit
     exactly parallel to item 9 (added per W8-2).
@@ -561,13 +563,16 @@ with the named fixes, no committed decision unwinds):**
       compose and has not yet been run; §5.2/§5.5 still owe failure/degradation
       specs (BP charter-audit "PARTIAL")
 - [x] Every stream committed in DECISIONS.md (D-001 through the ledger's tail — see DECISIONS.md; hardcoded ranges re-staled twice, W5A-3) or queued in
-      FORKS.md (F-001..F-005) — nothing ambiguous
+      FORKS.md (F-001 through the fork ledger's tail — the F-axis made
+      generative per W9A-4, the same class fix) — nothing ambiguous
 - [ ] **AC quantitative floors** (BP gameability audit): AC-6/7/11/12/14 carry
       builder-defined thresholds; each needs a founder-ratified floor (case
       counts, generator breadth, perf environment) so a dishonest-but-green
-      build cannot pass — queued for the build-oracle pass
-- [x] §18 stubs seeded: threat model (11 rows, §7.4) · SLO proposals (§8.1) ·
-      golden-set plan (D-018)
+      build cannot pass — **proposed values drafted by the build-oracle pass,
+      RATIFIED at lock (§7b item 13 — the two-whens reconciled per W9A-4:
+      drafting is the builder's, the floor is the founder's)**
+- [x] §18 stubs seeded: threat model (§7.4's rows — count made generative per
+      W9A-4) · SLO proposals (§8.1) · golden-set plan (D-018)
 - [x] Pre-crucible adversarial sweep run and survived (§8) — six fresh-eyes
       rounds, 59 findings, all cured; then the founder reopened the verdict
       with THE CRUCIBLE (§9), which is where "survived" is now re-earned
@@ -750,11 +755,11 @@ standard use classes verbatim · state privacy/AI statutes (NJ/DE/MN/CA/OR/MD
 list aligned; CO SB 26-189 exact; TX TRAIGA hedge correct) · HECVAT/VPAT ·
 CMMS/SSO/SIS vendor facts · QLDB/immudb/ACL/Tessera/TSA/Object-Lock/Bucket-
 Lock survey · VT/MSU-2023/survey figures verbatim.
-| W1-R1 | Blind re-derivation — data spine | Memory + sealed proof store derived first-principles-up with no sight of any deliverable; then compared vs D-002/D-006/D-014 | in the field (stage 1) |
-| W1-R2 | Blind re-derivation — language/runtime/evals | Spine language + AI runtime + eval harness derived blind; then compared vs D-003/D-004/D-005/D-015 | in the field (stage 1) |
-| W1-R3 | Blind re-derivation — platform floor & surfaces | Hosting/DB/IaC + console/member stack + repo/factory derived blind (conditioned on upstream givens, openly stated); then vs D-007/D-008/D-009 | in the field (stage 1) |
-| W1-R4 | Blind re-derivation — doctrine | Integration, reach, tenancy/trust, reliability doctrine derived blind; then vs D-010/D-011/D-012/D-013 | in the field (stage 1) |
-| W1-C1 | Canon fidelity | Vision/constitution/Goal re-read from scratch; all 13 settled constraints, every carve-out and claimed trace examined: correctly read or conveniently read; canon challenges route to the founder as forks | in the field |
+| W1-R1 | Blind re-derivation — data spine | Memory + sealed proof store derived first-principles-up with no sight of any deliverable; then compared vs D-002/D-006/D-014 | RETURNED · two-stage complete · signed off (see the per-lane results below) |
+| W1-R2 | Blind re-derivation — language/runtime/evals | Spine language + AI runtime + eval harness derived blind; then compared vs D-003/D-004/D-005/D-015 | RETURNED · two-stage complete · signed off (see the per-lane results below) |
+| W1-R3 | Blind re-derivation — platform floor & surfaces | Hosting/DB/IaC + console/member stack + repo/factory derived blind (conditioned on upstream givens, openly stated); then vs D-007/D-008/D-009 | RETURNED · two-stage complete · signed off (see the per-lane results below) |
+| W1-R4 | Blind re-derivation — doctrine | Integration, reach, tenancy/trust, reliability doctrine derived blind; then vs D-010/D-011/D-012/D-013 | RETURNED · two-stage complete · signed off (see the per-lane results below) |
+| W1-C1 | Canon fidelity | Vision/constitution/Goal re-read from scratch; all 13 settled constraints, every carve-out and claimed trace examined: correctly read or conveniently read; canon challenges route to the founder as forks | RETURNED · signed off (CF-1..CF-9 landed; CF-2→F-004) |
 
 *Challenges, adjudications, cures, and the WITHSTOOD register land here as
 examiners return. No finding dies silently; no survival goes unrecorded.*
@@ -1304,3 +1309,44 @@ it says everywhere except about itself" — now including itself). W8A-2
 but the eighth consecutive core-untouched wave, the cleanest records
 audit, and a verdict lane that names wave 9's field as seamless. **Wave 9
 is the convergence test.***
+
+#### Wave 9 — the fifth convergence test (2026-07-19)
+
+**W9-V · Verdict lane.** "**No — not zero, by a margin of exactly one.**"
+W9-1 (P1): the door's identity-proofing evidence was an unregistered
+person-data class — the trial's twice-P1 class (RD4-1, BS-11) at its third
+intake surface → CURED §6.7 (verify-and-discard artifact; outcome +
+throttle key on a short seed clock; F-006 face-4 cross-ref) **+ THE
+REGISTRATION LAW** (every new person-data intake registers its class in
+the same change — pass law, §21 candidate). W9-2/W9-3 (P2): the stayed
+tail's post-close proof physics; the pause/hold literal family → CURED
+§5.7 + taxonomy. W9-4..7 (P3) → cured (GOV-2 tally; generative counts;
+CSP sixth criterion via D-037 pointing record; failed-attempt throttle
+key). **§7b completeness PASSED — first time in three attempts.** Exit
+carve-out verdict: HOLDS ("conditional deletion honestly told is stronger
+than absolute deletion falsely promised"). Core untouched a NINTH time,
+append-only re-proven by the examiner's own forensics. Closing: "cure
+these, and the machine has earned its lock-read… the one person this wave
+found still standing outside a registered clock is the graduate at the
+door, holding their ID — and now they are named too."
+
+**W9-A · Records lane (the pre-terminal sweep).** All 18 D-036 cure-sites
+PRESENT section-exact; append-only proven independently (two historical
+deletions, matched to the line); D-001..D-036 singular; forks 6/0;
+`retention.exit_accounting` in the family line; **zero orphan "cures X"
+annotations (~100 traced) and zero dangling cross-references across all
+six files**. Findings: W9A-1 (P1) the "corrected" GOV-2 tally still false
+(true P0 waves: 2, 3, 5 — wave 6 had none) → RE-DERIVED from the ledger
+and fixed; W9A-2 (P1) ARCHITECTURE's header claimed "pending only the
+founder's lock" since pre-baseline → rewritten honest ("IN THE
+CRUCIBLE"); W9A-3..7 (P2/P3: tally units, §8b staleness class, wave-1
+cells, annotation lettering, quote precision) → all cured (D-037).
+Verdict: "on everything load-bearing, yes — and provably… cure those two
+P1s and the record walks into the terminal cold read meaning what it says
+everywhere — including about itself."
+
+*Convergence read: NOT converged (2 P1, both cured same-turn) — but the
+margin is now sentences, not seams: §7b completeness passed, the
+pre-terminal sweep is clean, the core is untouched nine waves running, and
+both lanes independently name the next step. **Wave 10 is the convergence
+wave.***
