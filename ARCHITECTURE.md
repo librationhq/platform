@@ -409,7 +409,7 @@ deltas route to a scheduled batch-review lane) so the registrar's normal
 tides don't bury the operator in false parks — while OUTSIDE a declared
 window the tight bands hold, and a mid-semester 30% swing is still exactly
 the anomaly the guard exists to park. **What the window does NOT widen
-(W7's P3 — the guards that make this safe are named as unwidened):** SEC-7's
+(W7-P3b — the guards that make this safe are named as unwidened):** SEC-7's
 addition-provenance checks and identity-diff re-touch, B-5's approved-
 audience envelope band (§5.6, calendar-blind by design), and the
 removals-freeze on `sync_degraded` all hold at full strength inside a churn
@@ -552,7 +552,9 @@ notice_resolved` — **`withdrawn`** (drafter abandons pre-approval) and
 exactly as §5.9 states them (B-4; the W3 audit caught this lifecycle line and
 §5.9 disagreeing). The stale
 sweep is a standing job: `update_due` breached → operator task + escalation,
-sealed. Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
+sealed — and it also ages `received` (a card waiting pre-understanding,
+the one waiting state older than B-18's two; W12's build note, cured as
+one sentence rather than carried). Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
 updated/corrected/expired/
 resolved/clarify_sent` (an abandoned draft and a declined approval are sealed
 transitions, not vanishing rows), `delivery.state_changed` per projection with
@@ -742,7 +744,7 @@ issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
 re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
 discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
 shred and declared-gap supersession from tampering, **and asserts
-shred-at-or-after-the-EFFECTIVE-clock (cures W7's P3, deepened by W8-P2b:
+shred-at-or-after-the-EFFECTIVE-clock (cures W7-P3c, deepened by W8-P2b:
 `retention.shredded` carries `{clock, policy}`, and the effective clock =
 the nominal clock plus every visible
 `retention.clock_paused/clock_resumed/hold_placed/hold_lifted` event in the
@@ -1006,7 +1008,7 @@ if a pilot demands digital handoff) and the card **holds open until a named
 human confirms the handoff landed** (`redirect.handoff_confirmed{by}`);
 (4) tenant validation law: **no configured handoff channel ⇒ the tenant cannot
 be activated** — the go-live blocker is a schema constraint, not a checklist
-item. **Life over shield, as a ruling not an accident (W7's P3):** the
+item. **Life over shield, as a ruling not an accident (W7-P3d):** the
 tripwire fires this path BEFORE shield evaluation completes, so an
 elevated-to-be report's content reaches the safety desk pre-shield — that
 precedence is deliberate and sealed (a life-safety handoff outranks the

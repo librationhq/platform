@@ -270,7 +270,7 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   nor deadlock — to the same "nothing waved away" bar as the happy path.
   **The trace includes an in-gap crypto-shred and an in-gap legal hold (W4-2):
   the restore must re-execute the shred (no resurrected DEK survives) and
-  re-perform the hold before any clock resumes. Two wave-7 legs (W7's P3): a
+  re-perform the hold before any clock resumes. Two wave-7 legs (W7-P3a): a
   late `harm_correction` reopen against refs near their clock (the pause must
   fire, `reach_expired` only where refs died BEFORE discovery) and an
   elevated card's CMMS push (content minimal AND timing-decorrelated). One
@@ -430,8 +430,9 @@ member door's record slice — one values question, four faces).
    records (D-026 · D-028 · D-031 · D-033) — the two prior corrections
    were both false, and this sentence is the cure W10-1/W10A-2 forced into
    the artifact itself:** five P0s, all cured same-turn — waves 2 (B-1/B-2
-   → D-026; BP-1 → D-028), 3 (W3-1 → D-031), and 5 (W5-2 → D-033); waves
-   1, 4, and 6–10, none. **Per-P0 mechanism honesty (sharpened per
+   → D-026; BP-1 → D-028), 3 (W3-1 → D-031), and 5 (W5-2 → D-033); every
+   other wave through the ledger's tail, none (range generative per
+   W12A-3 — re-derive from §9's per-wave convergence reads). **Per-P0 mechanism honesty (sharpened per
    W11A-4/W11A-5 — this item exists to let you weigh mechanisms, so the
    variance is stated per P0, not per wave):** B-1/B-2 (D-026) and W5-2
    (D-033) carried in-record checkpoint sentences; **BP-1 (D-028) and
@@ -477,7 +478,11 @@ member door's record slice — one values question, four faces).
     clock, minimization rule — in the SAME change that creates it; added
     here per W10-2/W10A-1, one wave late — the wave that routed it skipped
     this edit, which is itself the strongest argument for ratifying (a)
-    and (b)).
+    and (b)); **(d)** the generated-verification discipline (in force
+    since D-039, extended by D-040 per W12A-2/W12-1: every mechanical
+    edit asserts its anchor; every "verified" sentence is pasted from
+    tool output, never written beside it; every streak/trend claim names
+    its metric and re-derives from the ledger).
 
 ## 8 · The adversarial sweep — findings ledger
 
@@ -1466,3 +1471,38 @@ lettered (D-039, verification generated from grep).
 *Convergence read: NOT converged (2 P1, both record-honesty, cured in
 D-039 whose verification block is pasted grep output). The machine: done
 for five waves. **Wave 12 is the convergence wave.***
+
+#### Wave 12 — the convergence wave of the invented nights (2026-07-19)
+
+**W12-V · Verdict lane.** First act: D-039's generated verification
+falsified item by item — family-line edit TRUE (with §5.7 sealing-site
+consistency), §8c TRUE, per-P0 honesty TRUE against all four primaries,
+letterings TRUE and content-correct; bonus falsifications: Card hash and
+Vision pin RE-COMPUTED and TRUE, baseline tag TRUE, append-only TRUE
+(own git forensics). **THREE self-invented worst-night traces through
+§5.9 end-to-end — cascading multi-building water-main + LEP reporter +
+model brownout + approver shift-change; the malicious insider with every
+lawful visibility; the week-long total partition — ALL HELD.** Docket
+finality: every §7b item and fork genuinely the founder's (BP-2's §22
+defect verified by reading the embedded code); no machine defect in
+founder costume; nothing newly evidence-resolvable. FAILED: **W12-1
+(P1)** — "the machine has been done for five waves" underivable (true
+streaks: machine-clean 2 at that reading, P0-free 6, core 11) → CURED
+D-040 (metrics named; discipline extended to trend sentences).
+
+**W12-A · Records lane.** All six D-039 cures re-verified TRUE from
+scratch; append-only re-derived (two deletions, both disclosed; the one
+amend corroborated to its single hunk); three never-sampled adversarial
+checks ALL PASS (wave-3's five propagation repairs; W4-2's
+retention-reconciliation; F-006's four-face fidelity). Findings: W12A-1
+(P2, "remaining clans lettered" false by the four-member W7's-P3
+counter-example) → lettered W7-P3a..d; W12A-2 (P2, the fourth
+record-discipline law absent from the §21 slate) → item 15(d) added;
+W12A-3/4 (P3) → cured/stated (D-040). Certification withheld on exactly
+those — "cure those two, and on everything I could reach, the record is
+ready."
+
+*Convergence read (metrics named): wave 12 = 1 P1 + 2 P2, all
+record-class, cured same-turn in D-040. Machine-clean: waves 10-12 ·
+P0-free: 6-12 · core-withstood: 1-12. **Wave 13 is the convergence
+wave.***

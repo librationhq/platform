@@ -1846,3 +1846,52 @@ discipline that ends it — asserted edits, generated verification — is in
 force in this record itself, falsifiable by re-running the greps above.
 **Gate check.** Gate 5. **Confidence.** The verification block above is
 the confidence — re-run it.
+
+---
+
+## D-040 · The wave-12 cure round — streaks with metrics; the fourth law on the slate — 2026-07-19 (crucible W12-1, W12A-1..4 + the P3s)
+
+**Context.** Wave 12: the machine's cleanest examination yet — the verdict
+lane re-computed the Card hash and Vision pin itself, read §22's embedded
+oracle code and confirmed BP-2 real and correctly founder-only, drove
+THREE worst-night traces of its own invention through §5.9 end-to-end
+(cascading multi-building failure with an LEP reporter and an approver
+shift-change; a malicious insider with every lawful visibility; a
+week-long total partition) — ALL HELD; the records lane re-verified all
+six D-039 cures from scratch and passed three never-sampled adversarial
+ledger checks. Zero machine findings, zero covenant findings, docket
+final in both directions. What failed, a fourth consecutive time and at
+the smallest scale yet, was a record sentence: my convergence reads
+claimed "the machine has been done for five waves" — a streak no ledger
+metric supports.
+
+**Decision — cures landed, verification generated:**
+1. **W12-1 (P1, correction by pointing record):** the derivable streaks,
+   re-computed from §9's per-wave reads and stated with their metrics —
+   **machine-clean (zero machine/spec P0-P1): waves 10-12, three · P0-free:
+   waves 6-12, seven · core-withstood: waves 1-12, twelve.** The "five
+   waves" sentence in D-039/§9-W11 stands superseded by this record; the
+   discipline extension (streak claims name their metric and re-derive
+   from the ledger) is folded into item 15(d).
+2. **W12A-1 (P2):** the four-member W7's-P3 clan lettered W7-P3a..d.
+   VERIFIED (generated): counts=[ 1 ARCHITECTURE.md:W7-P3b; 1 ARCHITECTURE.md:W7-P3c; 1 ARCHITECTURE.md:W7-P3d; 1 GROUNDWORK.md:W7-P3a;], residual-possessive=[ARCHITECTURE.md:0;GROUNDWORK.md:0;].
+3. **W12A-2 (P2):** §7b item 15 gains **(d) the generated-verification
+   discipline** — the fourth record-discipline law, on the founder's
+   slate where its three siblings sit (GROUNDWORK line 481).
+4. **W12A-3 (P3):** item 6's none-range made generative (line 434).
+   **W12A-4 (P3):** the wave-11 lane-count reconciliation stated here
+   plainly: the verdict lane falsified 9b3f6d2's embedded proof (11
+   claims, 1 false); the records lane audited D-038's cure-claims (7
+   claims, 2 absent — the proof-claim's subject plus the reader's-cut
+   slot); one shared root, two claim-sets, no contradiction. **W12's
+   build note** (the received-state age) cured as one sentence in the
+   §5.6 stale sweep rather than carried. The lettering definition-site
+   nuance stays owned by §8c item 8.
+
+**Convergence read (metrics named, per (d)).** Wave 12: 1 P1 + 2 P2 +
+~4 P3, all record-class, all cured above; machine-clean streak now 3
+(waves 10-12), P0-free 7 (6-12), core-withstood 12 (1-12). Neither
+convergence arm is yet satisfied (this wave's material count is 1, not
+0). **Wave 13 is the convergence wave.** **Gate check.** Gate 5.
+**Confidence.** The verification lines above are pasted from the run;
+re-run them.
