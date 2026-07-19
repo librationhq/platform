@@ -431,12 +431,13 @@ member door's record slice — one values question, four faces).
    were both false, and this sentence is the cure W10-1/W10A-2 forced into
    the artifact itself:** five P0s, all cured same-turn — waves 2 (B-1/B-2
    → D-026; BP-1 → D-028), 3 (W3-1 → D-031), and 5 (W5-2 → D-033); waves
-   4 and 6–10, none. Per-wave honesty: waves 2 and 5 were checkpointed by
-   sealed ledger row + session report; **wave 3's checkpoint rode the
-   commit message + session report with no in-record sentence** — a
-   mechanism variance this item exists to let you weigh. Every
-   wave-landing has used the ledger-row + report mechanism while awaiting
-   this confirmation.
+   1, 4, and 6–10, none. **Per-P0 mechanism honesty (sharpened per
+   W11A-4/W11A-5 — this item exists to let you weigh mechanisms, so the
+   variance is stated per P0, not per wave):** B-1/B-2 (D-026) and W5-2
+   (D-033) carried in-record checkpoint sentences; **BP-1 (D-028) and
+   W3-1 (D-031) rode the commit message + session report with no
+   in-record sentence.** Every wave-landing has used the ledger-row +
+   report mechanism while awaiting this confirmation.
 7. **The unruled-forks-at-lock rule** (decide-by events + on-silence
    behavior for every open fork).
 8. **SLO/Registry values ratification** (§8.1 proposals; §18 seeds:
@@ -598,6 +599,44 @@ with the named fixes, no committed decision unwinds):**
       original bar
 - [ ] **Founder lock — then the foundation stands** *(the one box only the
       founder can tick; the fork ledger — old and crucible-born — rides it)*
+
+## 8c · The build-start queue — the reader's-cut, as a real artifact
+
+*(Born of W11A-2: D-038 claimed "the reader's-cut list carries the
+consolidation" while the list existed only as a six-group parenthetical in
+the §9 ledger plus a session archive — an artifact-slot holding nothing.
+This section IS the artifact now; restructuring tasks for Build Phase 1's
+first documentation pass, NOT crucible cures. The wave-5 audit's nine items
+verbatim, plus the accretions:)*
+
+1. **GROUNDWORK: split record from deliverable** — move §8/§8b/§8c/§9 to an
+   appendix (or their own file when the six-file law relaxes at build
+   start), leaving a ~10-line verdict digest + pointer.
+2. **GROUNDWORK §0: an explicit reading map** — one paragraph naming §0–§7b
+   as the deliverable and §8–§9 as the verification record.
+3. **§6 Phase 1: AC-1..AC-16 as a table** (ID · property proven · negative
+   test · source cure), narrative demoted to footnotes.
+4. **ARCHITECTURE §5.6: sub-headed** — composition · the three locks +
+   set-binding · envelope/caps/coherence · freeze & corrections (incl. the
+   witness-fallback) · dispatch lifecycle + provider boundary · 5.6a table.
+5. **ARCHITECTURE §5.1: extract the U1 emergency floor** into its own block
+   (§5.1a); the table cell cites it.
+6. **ARCHITECTURE §5.7: sub-headed** — store physics · the closed taxonomy
+   (one table) · appeals + the door · corrections/confession · exports ·
+   the restore/retention/exit ceremonies as numbered checklists.
+7. **§5.9: extract the long guard paragraphs** into named guard notes
+   (G-1, G-2…) beneath the table; cells cite them.
+8. **Cure-attribution normalization** — inline "(cures …)" parentheticals
+   become trailing per-section provenance lines (the lettering discipline
+   W5A-4/W9A-6/W10A-5/W11A-7 applied piecemeal gets finished wholesale).
+9. **Kill the hardcoded-extent class everywhere** — every count/range in
+   living text becomes generative or self-updating (the class re-staled
+   at W5A-3, W9A-4, W9A-5, W11A-3 despite four spot fixes).
+10. **CSP bake-off criteria consolidation (W10-4/W11A-2):** D-019's five
+    criteria + D-037.6's sixth (security/compliance posture) become one
+    list where the Phase-2 bake-off will actually read it.
+11. **The wave-5 archive note:** the full original reader's-cut enumeration
+    lives in the session archive; THIS section is the binding form.
 
 ## 9 · THE CRUCIBLE — the independent falsification pass (challenge ledger)
 
@@ -1394,3 +1433,36 @@ same-turn in D-038 with grep-proof embedded in the commit). Zero machine
 or covenant findings for the first time in the trial. **Wave 11 is the
 convergence wave**; its records lane's first act is falsifying D-038's own
 §7b claims.*
+
+#### Wave 11 — the convergence wave that falsified the proof (2026-07-19)
+
+**W11-V · Verdict lane.** First act executed: 9b3f6d2's embedded proof
+FALSIFIED item by item — the §7b tally TRUE (re-derived from the four
+primary records independently), item 15(c) TRUE, letterings TRUE, door
+literal TRUE — and one claim FALSE: the `clock_resumed{cause?}` edit never
+landed (the string existed only inside D-038's claim; the script replace
+was an unasserted no-op). **W11-1 (P1, record-honesty):** the
+recorded-but-absent class recurred inside the round that claimed the root
+cause owned; "checked by machine" was false for that item. Machine sweep:
+**eleventh consecutive untouched wave** — every send class governed, every
+terminal guarded, tenancy/proof-chain/shield/confession all held; zero
+covenant findings; docket clean BOTH directions (every fork is genuinely
+values; BP-2 verified a real §22 defect only the founder may fix). Cure:
+the one-line edit (asserted), D-039's generated-verification discipline.
+
+**W11-A · Records lane (terminal-readiness certification).** D-038: 5/7
+present; **2 recorded-but-absent (the same two the verdict lane found —
+W11A-1 the family line; W11A-2 the phantom reader's-cut slot)** →
+CERTIFICATION WITHHELD on exactly those + the P2s (ARCHITECTURE header
+count re-staled, W11A-3; the GOV-2 mechanism dichotomy glossed BP-1's
+variance, W11A-4). Append-only proven a FIFTH time (two deletions +
+one corroborated amend, nothing else in 35 commits); the wave-10 §7b
+sentences verified REALLY THERE; three fresh adversarial samples (SEC
+dispositions vs D-029; BS-28 vs §5.5; W7-E vs the RESEARCH anchor) ALL
+PASS. Cures: §8c born (the reader's-cut as a real artifact, wave-5's nine
++ the CSP consolidation); item 6 per-P0 honest; header generative; clans
+lettered (D-039, verification generated from grep).
+
+*Convergence read: NOT converged (2 P1, both record-honesty, cured in
+D-039 whose verification block is pasted grep output). The machine: done
+for five waves. **Wave 12 is the convergence wave.***

@@ -3,8 +3,9 @@
 *Status: IN THE CRUCIBLE (2026-07-19; header honesty per W9A-2 — the prior
 "SWEEP-CURED… pending only the founder's lock" predated the trial and had
 gone stale) — all stages, the trust fabric, the reliability posture, and the
-topology specified; six pre-crucible fresh-eyes rounds plus nine crucible
-waves applied, every cure carried in this text (ledgers: GROUNDWORK §8 + §9);
+topology specified; six pre-crucible fresh-eyes rounds plus the crucible's
+waves applied — count generative per W11A-3, the ledger is the tally
+(GROUNDWORK §8 + §9) — every cure carried in this text;
 the LOCK-READY verdict is suspended until the crucible converges. Reading
 rule: choices are argued in DECISIONS.md / FORKS.md; this file states the
 design and traces it. The bar (the pass charter's mechanics clause,
@@ -113,7 +114,7 @@ out). Every reporter-facing sub-flow on an elevated card — U6 clarify sends,
 §5.4 reporter ride-back, any delivery projection whose recipient ref is the
 reporter — inherits the elevated role-scoping, so the shield is structure, not
 a single well-guarded door. **The shield covers content-bearing derived
-surfaces, class-wide (cures W4's P2 — identity fields were structural, but
+surfaces, class-wide (cures W4-P2a — identity fields were structural, but
 content re-identifies: "I'm the night custodian on 3rd shift…"):** an elevated
 report's raw content renders only to shield-cleared roles on EVERY surface
 that derives from it — U5 duplicate-candidate evidence panels on sibling
@@ -370,7 +371,7 @@ depth bound seals a `truncated_at_depth` marker and surfaces to the operator
 proposed-additions (W5's P2: a visible-but-unclocked narrowing is the same
 silent miss W3-2 cured; the marker is named in that clock's class now, not
 left to a broad reading)**
-(cures B-P3: a truncation is a visible narrowing at the margin, never silent). (2) Apply
+(cures B-P3a: a truncation is a visible narrowing at the margin, never silent). (2) Apply
 **doubt-expansions** — versioned rules like "water intrusion: include floor
 below," "route closure: include whole accessible route" — inclusion is the
 default at the margin; **membership staleness is itself a doubt axis** (cures
@@ -534,7 +535,7 @@ floors are compiled here: guidance cannot be disabled while proof collection
 runs; reporter identity can never reach recipients; no config reaches an
 unbounded verdict; **an approval sitting past the campus SLA forces a visible,
 logged escalation** (`notice.stale_escalated`) — delay is never a quiet veto.
-**Quiet-hours policy (cures B-P3):** each notice carries an urgency class; a
+**Quiet-hours policy (cures B-P3b):** each notice carries an urgency class; a
 routine notice honors the tenant's configured quiet-hours window (held for
 morning, not pushed to 400 phones at 2:14 AM), while an urgent/safety notice
 overrides it — the unreached timer runs from actual dispatch, so a held routine
@@ -719,7 +720,7 @@ disposition seals as `report.dispositioned`, its single home — cures W4A-3's
 double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
 confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
 `exit_accounting` (W8A-2) · **`clock_paused{cause: hold|discovery|restore|exit}`
-· `clock_resumed` · `hold_placed` · `hold_lifted`** — the pause/hold family
+· `clock_resumed{cause?}` · `hold_placed` · `hold_lifted`** — the pause/hold family
 named as LITERALS per W9-3: the effective-clock verifier computes over these,
 and "clock events" as a description was the same
 closed-taxonomy contradiction cured
@@ -1070,7 +1071,7 @@ state except through the named transitions below.)*
 | `understanding` | `triage_review` | abstention · low confidence · timeout · breaker |
 | `triage_review` | `triaged` | operator completes/ratifies the claims |
 | `received`/`understanding`/`triage_review` | `closed_not_campus` | operator-ratified disposition (§5.1 U1; reporter told; sealed) — reachable from triage too (cures B-10) |
-| `active` | `closed_not_campus` | **late not-campus discovery (cures W4's P2 — the machine had no honest exit for a routed card that turns out to be the city's):** operator-ratified late disposition, allowed only with obligations discharged — the CMMS projection canceled/closed at the vendor, any notice lifecycle honestly terminated (`withdrawn`, or a `corrected` final update telling recipients where the matter went), **any open unreached-high-need escalation or accepted last-inch task resolved or explicitly transferred (cures W5A-2 — the same obligation class the `merged` guard names)**, the reporter told; sealed like every disposition. Never a quiet abandonment; never `closed_unverified` (which would falsely imply work occurred) |
+| `active` | `closed_not_campus` | **late not-campus discovery (cures W4-P2b — the machine had no honest exit for a routed card that turns out to be the city's):** operator-ratified late disposition, allowed only with obligations discharged — the CMMS projection canceled/closed at the vendor, any notice lifecycle honestly terminated (`withdrawn`, or a `corrected` final update telling recipients where the matter went), **any open unreached-high-need escalation or accepted last-inch task resolved or explicitly transferred (cures W5A-2 — the same obligation class the `merged` guard names)**, the reporter told; sealed like every disposition. Never a quiet abandonment; never `closed_unverified` (which would falsely imply work occurred) |
 | any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor). **Guard (cures B-3):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves. Merge never disposes of a person-facing obligation |
 | `triaged` | `active` | routing succeeds → resolve + protect tracks open |
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
@@ -1080,7 +1081,7 @@ state except through the named transitions below.)*
 | `reopened_for_correction` | prior terminal (or `triaged`, if the not-campus verdict itself was the error) | **the correction completes (cures W4A's missing exit row):** every correction-notice terminal + confession-ordering guard satisfied → the card re-terminalizes to the state it reopened from, sealed `card.reterminalized{from_correction}` |
 | `active` | `resolved_pending_proof` | resolve track at `verified_resolved` AND protect track terminal (`closed_unverified` never satisfies the resolved path) |
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
-| `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved`. **A deferred trigger** (the stale sweep) fires this transition when a blocking notice finally terminates after the verification window has already lapsed (cures B-P3) |
+| `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved`. **A deferred trigger** (the stale sweep) fires this transition when a blocking notice finally terminates after the verification window has already lapsed (cures B-P3c) |
 
 **Resolve track (canonical):** `owner_assigned → acknowledged → in_progress →
 work_done → verified_resolved | closed_unverified` (+ `stale_escalated`

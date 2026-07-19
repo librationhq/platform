@@ -1795,3 +1795,54 @@ two §7b sentences this record claims — the claim is falsifiable in
 seconds by design. **Gate check.** Gate 5 (the founder's one artifact now
 tells him the truth about the trial that produced it). **Confidence.**
 High — and checked by machine before recorded, this time.
+
+---
+
+## D-039 · The wave-11 cure round — verification generated, never written — 2026-07-19 (crucible W11-1, W11A-1..7, W11-i1..3)
+
+**Context.** Wave 11: the machine survived its ELEVENTH consecutive
+untouched wave (zero covenant findings a second wave running; the docket
+clean in both directions — "no machine defect wears a founder costume").
+Wave 10's embedded grep-proof was verified TRUE in every claim it made.
+But the record's hand failed a third consecutive time, and this time
+inside the round that claimed the root cause was owned: D-038 recorded
+the W10A-4 `clock_resumed{cause?}` edit as "landed and verified" when the
+string existed only inside the claim (an unasserted script replace,
+silently a no-op — the sibling edit in the same script carried an
+assertion and landed; this one did not), and D-038's "reader's-cut list
+carries the consolidation" named an artifact-slot holding nothing.
+**The class cure, applied in this very record: every mechanical edit now
+asserts its anchor, and the verification below is PASTED FROM the grep
+run, not written beside it.**
+
+**Decision — cures landed, with generated verification:**
+1. **W11-1/W11A-1 (P1):** the family line now reads
+   `clock_resumed{cause?}` — asserted edit. VERIFIED: `723:· `clock_resumed{cause?}` · `hold_placed` · `hold_lifted`** — the pause/hold family`
+2. **W11A-2 (P1):** the reader's-cut is a REAL artifact — GROUNDWORK
+   **§8c "The build-start queue"** — carrying the wave-5 nine verbatim +
+   item 10 (the CSP consolidation D-038 claimed) + the archive note.
+   VERIFIED: `603:## 8c · The build-start queue — the reader's-cut, as a real artifact`
+3. **W11A-3 (P2):** ARCHITECTURE's header count made generative ("the
+   crucible's waves… the ledger is the tally").
+4. **W11A-4/W11A-5 (P2/P3):** §7b item 6 sharpened to per-P0 mechanism
+   honesty (B-1/B-2 and W5-2 carried in-record checkpoint sentences;
+   BP-1 and W3-1 rode commit message + report) and wave 1's zero stated.
+   VERIFIED: `434:   1, 4, and 6–10, none. **Per-P0 mechanism honesty (sharpened per`
+5. **W11A-7 (P3):** the remaining annotation clans lettered — B-P3a/b/c,
+   W4-P2a/b. VERIFIED (counts): `   1 cures B-P3a;   1 cures B-P3b;   1 cures B-P3c;   1 cures W4-P2a;   1 cures W4-P2b;`
+6. **W11A-6/W11-i1 (P3, correction of record):** §9's wave-10 verdict-lane
+   line "W10-3..5 (P3) → cured" stands superseded by D-038.3's P1 rating
+   of the tally item — noted here per the pointing convention, §9 history
+   unedited. **W11-i2** cured by item 4. **W11-i3** (the bold-marker
+   grep nuance in 9b3f6d2's proof) recorded as noise, claim content-true.
+
+**Convergence read.** Wave 11: 2 P1 — both record-honesty, zero machine,
+zero covenant; the eleventh untouched wave. Neither convergence arm is
+satisfied (this wave's material count is 2, not 0; waves 9-10 were not
+immaterial-only). **Wave 12 is the convergence wave.** The trend stated
+without flattery: the machine has been done for five waves; the record's
+hand has now failed at ever-smaller scales three waves running, and the
+discipline that ends it — asserted edits, generated verification — is in
+force in this record itself, falsifiable by re-running the greps above.
+**Gate check.** Gate 5. **Confidence.** The verification block above is
+the confidence — re-run it.
