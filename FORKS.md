@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 4 · Ruled: 0**
+**Open forks: 5 · Ruled: 0**
 
 ---
 
@@ -139,6 +139,13 @@ whichever reading you ratify; the §22 pii-lint gate gets wired to your ruling.
   person-data. Costs: measurable understanding-fidelity loss on exactly the
   reports where names carry safety signal; a false-mask can strip the fact
   that matters ("Maria is TRAPPED").
+- **(b′) Default-redact with evaluated safety-signal carve-outs** (the middle
+  the crucible's governance lane found missing between a and b): mask
+  identifiers by default, but keep the specific tokens the Phase-2 fidelity
+  eval shows carry the *safety fact* (a trapped person's location/name when it
+  is the emergency). Buys: near-b posture without b's blunt fidelity loss.
+  Costs: the carve-out list is itself a judgment surface that needs its own
+  eval discipline.
 - **(c) Strict reading, redesigned pipeline:** no raw text to any external
   model — self-hosted/edge models for extraction, external models only for
   de-identified downstream stages. Buys: maximal posture. Costs: a different
@@ -150,5 +157,50 @@ the mission's own floor ("understand the report") argues the report itself is
 the minimum. Second: **(b)** if your reading of "unminimized" is stricter than
 the mission-minimum construction. Confidence: moderate — the engineering
 analysis is firm; the reading of your constitution's word is yours.
+
+**Ruling.** *(pending)*
+
+---
+
+## F-005 · The direct-honor posture vs FERPA's school-official framework — OPEN — 2026-07-18 (crucible BS-9)
+
+**The fork.** §5.7 and E10.6 commit that an appeal or own-record request "the
+institution stonewalls is honorable by Libration directly." But Libration's
+entire lawful basis for holding the data is the FERPA **school-official
+exception** — acting on the institution's behalf, under its direct control
+(34 CFR 99.31(a)(1)(i)(B)). Unilateral disclosure over the institution's
+objection is arguably the improper redisclosure whose penalty the package
+itself names as existential: the **34 CFR 99.67(e) five-year debarment**. This
+is a genuine covenant-vs-statute collision — keep the vow (honor the person
+directly → risk debarment) or obey the agency framework (→ soften a covenant
+clause) — and by the pass's own law a canon-vs-evidence collision is the
+founder's, with counsel. It is on no prior docket.
+
+**Options.**
+- **(a) Keep the direct-honor clause; engineer around the statute.** The vow
+  stands; counsel structures the direct-honor path to survive FERPA (e.g., the
+  member's own record is arguably the *member's* to receive under §99.10's
+  access right, distinct from redisclosure to a third party; frame Libration's
+  honoring as facilitating the student's own access, not disclosing to an
+  outsider). Buys: the covenant unbent. Costs: a counsel-dependent legal theory
+  carrying real debarment risk if wrong; a live conflict with the paying
+  customer at the worst moment.
+- **(b) Condition direct-honor on a lawful channel.** The clause becomes: the
+  member's *own-record* access is honored directly (§99.10 basis); a
+  *third-party* appeal the institution refuses routes to a named human +
+  regulator path rather than unilateral disclosure. Buys: statute-safe. Costs:
+  softens "honorable by Libration directly" for the contested case — a Vision
+  §V amendment-discipline question (does this *sharpen* or *soften*?).
+- **(c) Escalate to the covenant's keepers.** This is exactly the "sharpen,
+  never soften" test the Vision reserves to its keepers; treat it as a
+  potential Vision-amendment question, not a product decision.
+
+**Recommendation.** First: **(a) explored with counsel before (b) is
+conceded** — the own-record-access framing (§99.10) may dissolve the conflict
+entirely for the most important case (a person seeing their own record), which
+is most of what E10.6 protects; only genuine third-party redisclosure needs
+(b). Second: **(b)** if counsel finds (a)'s theory too thin. Confidence:
+low — this is law + covenant, both yours, and it needs a lawyer before a
+recommendation is worth much. Added to the counsel list (item 14) regardless.
 
 **Ruling.** *(pending)*

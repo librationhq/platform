@@ -210,7 +210,13 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 *Acceptance criteria (each an oracle check):*
 - AC-1 a synthetic report reaches card `resolved` (resolve track at
   `verified_resolved`, protect track at `protect_complete`) with a sealed
-  export whose chain the verifier validates end-to-end;
+  export whose chain the **standalone shipped verifier binary** validates
+  end-to-end — **pinned golden scenario (cures BP-3): the run MUST exercise at
+  least one U-pipeline pass, at least one approved notice dispatched on both
+  Phase-1 channels with delivery states present in the export, and
+  reporter-ride-back verification (not operator attestation)** — so the one
+  traced report cannot route around the AI, the approval machinery, or a single
+  delivery and still pass green;
 - AC-2 dispatch without approval is impossible at all three locks (negative
   tests at type, schema, and worker layers);
 - AC-3 delivery states never coerce upward (bite tests per channel);
@@ -254,8 +260,11 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
-reference-pair posture), SIS membership adapters (batch normalizer first;
-Ethos where the campus owns it), SMS + push reach (**CSP selected at Phase-2
+reference-pair posture), SIS membership adapters **demand-pulled (D-023.4): built only when pilot #1's
+ratified graph names a recipient group no campus-maintained list can resolve —
+the ADA wedge's first rung needs zero SIS (declared dependencies + role groups
++ building lists); batch normalizer first, Ethos where the campus owns it**,
+SMS + push reach (**CSP selected at Phase-2
 start against D-019's recorded criteria, then** 10DLC registration started
 immediately — weeks of lead time; Capacitor member app), **the D-015
 pre-model-redaction fidelity eval** (adopt-or-decline, recorded either way),
@@ -444,21 +453,31 @@ with the named fixes, no committed decision unwinds):**
 
 ## 8b · The done bar
 
-- [x] GROUNDWORK.md readable in one sitting, implementable as-is (post-fix-pass)
-- [x] ARCHITECTURE.md traceable end to end — §5.0→§5.9, one report, arrival →
-      sealed proof, with the state machine assembled in §5.9
-- [x] Every stream committed in DECISIONS.md (D-001..D-019) or queued in
-      FORKS.md (F-001..F-003) — nothing ambiguous
+- [~] GROUNDWORK readable in one sitting — **strained** post-crucible (~half
+      the file is now the §8/§9 verification ledger; the deliverable spine
+      still reads, but the honest mark is "strained, needs a reader's-cut" —
+      cures BP-8/BS-7's readability finding); implementable-as-is is **not yet
+      true** — the wave-2 build-path audit named concrete Monday blockers
+      (object-field schemas that live only in the vault, undefined issue
+      taxonomy, the §22 GATE_CHECKS oracle hole) queued below
+- [~] ARCHITECTURE traceable end to end — the happy path traces; the
+      worst-night composition trace (AC-15) is the gate that proves the cures
+      compose and has not yet been run; §5.2/§5.5 still owe failure/degradation
+      specs (BP charter-audit "PARTIAL")
+- [x] Every stream committed in DECISIONS.md (D-001..D-030) or queued in
+      FORKS.md (F-001..F-005) — nothing ambiguous
+- [ ] **AC quantitative floors** (BP gameability audit): AC-6/7/11/12/14 carry
+      builder-defined thresholds; each needs a founder-ratified floor (case
+      counts, generator breadth, perf environment) so a dishonest-but-green
+      build cannot pass — queued for the build-oracle pass
 - [x] §18 stubs seeded: threat model (11 rows, §7.4) · SLO proposals (§8.1) ·
       golden-set plan (D-018)
-- [x] Adversarial sweep run and survived — three fresh-eyes verifiers, **59
-      numbered findings (58 unique — S2-6 duplicates S3-4; the count grew by
-      one when cure round 2 gave every batch finding its own row)**, every
-      FIX disposition executed same-day, then re-verified by a fourth
-      fresh-eyes round (its 13 findings cured in round 2) and a fifth
-      terminal round (its 4 residuals cured in round 3) — see §8; combined
-      verdict: covenant kept, no committed decision unwound
+- [x] Pre-crucible adversarial sweep run and survived (§8) — six fresh-eyes
+      rounds, 59 findings, all cured; then the founder reopened the verdict
+      with THE CRUCIBLE (§9), which is where "survived" is now re-earned
 - [x] Closing report in work-manifest discipline, ending with the fork ledger
+      *(the honest per-turn checkpoints are the record; a session-artifact box
+      pointing outside the six files was removed — BP charter-audit)*
 - [ ] **THE CRUCIBLE converges** (§9) — a full fresh wave of uncontaminated
       examiners returns zero material (P0/P1) non-founder challenges, all
       P2/P3 cured or dispositioned, then the terminal cold read re-earns the
@@ -819,3 +838,102 @@ firewall + reverse unlinked-WO scan ("three elaborations stronger") ·
 record · the emergency-exception steelman ("full strength, stronger than
 mine") · the 10DLC use-class finding · the federation landscape · the
 delivery-honesty sharpenings.
+
+#### Wave 2 — the four remaining lanes returned (2026-07-18)
+
+**W2-A2 · Security red-team.** Verdict: *"an unusually serious and honest
+design… not yet defensible as written"* — the D-022 cryptography holds ("could
+not break the math"; every break is operational/custodial), the three-lock
+core holds, the delivery-honesty physics holds. 6 P1 + 13 P2/P3, all CONCEDED:
+SEC-1 RDS-Proxy tenant-GUC leak → §7.2 SET LOCAL + reset-on-checkin + pooler
+probe. SEC-2 SAML not tenant-bound → §7.1 entityID↔tenant binding + pinned
+XSW-hardened lib. SEC-3 approval hash binds a summary not the recipient SET →
+§5.6 hash includes the impact.assessed snapshot digest (the crown jewel's core
+proof property, now proven not asserted). SEC-4 tripwire evadable → §5.1
+tripwire-is-one-input + always-present affirmative emergency control. SEC-5
+unverified-intake DoS on the safety desk → §5.0 structural non-person rate
+limit. SEC-6 solo-phase two-person is procedural not cryptographic → **founder
+item (D-030): split the checkpoint-signing key across founder + external
+witness in solo phase; institution checkpoint retain-and-compare as an
+activation constraint.** SEC-7 addition-provenance → §5.5 additions carry
+freshness+provenance. SEC-8 reconciliation-as-tamper-laundering, SEC-9
+cross-tenant privileged components, SEC-10 KEK honest coverage → §7.2/§5.7.
+SEC-11 confidence-gaming the disambiguation gate → wire E6.3 calibration to
+the gate. SEC-12 pgvector duplicate-recall suppression → severity-asymmetric
+merge. SEC-13 shield is visibility not data-flow → route elevated reports
+through F-004 redaction. SEC-14 approver reads the disability roster on a
+pretext → seal `access.audience_viewed` at render. SEC-15 OIDC trust-policy
+scoping, SEC-16 CMMS credential scope, SEC-17 approval-replay, SEC-18
+coordinator spoofing, SEC-19 media decompression/visual-injection → cured or
+recorded (D-030).
+
+**W2-B · Build-path realism.** Verdict: *"could I build Phase 1 Monday? No —
+but narrowly, for repairable reasons, not rotten ones."* Charter audit: no
+commanded deliverable silently dropped; the mechanics bar PARTIAL; **one cure
+was recorded-but-not-in-the-text (BP-5 — the sharpest: D-022 never descended
+into ARCHITECTURE, RD4-3 never re-worded GROUNDWORK §6; my verification
+narrative was wrong about my own package)** — both now propagated. BP-1
+**shadow mode had no zero-send mechanism AND collided with the emergency-send
+requirement — a third P0**, cured (§5.8 structural send-freeze + human-relay
+emergency protocol as an activation constraint). BP-2 the §22 oracle's
+GATE_CHECKS treat not-found as not-a-failure → oracle green with every covenant
+check unwired → **founder item: this is a change to §22 (cliff 8, the
+constitution's embedded code) — routed, with an AC-8 requirement that all six
+checks assert-as-executed as the interim guard.** BP-3 AC-1 gameable → pinned
+golden scenario. BP-4 core-object field schemas live only in the vault → the
+Goal §4.4/4.6/4.7 field lists must descend into ARCHITECTURE at build start
+(recorded D-028; a Monday blocker). BP-6 verification ride-back was an
+ungoverned send class → §5.4 send lock + `verification.*` events. BP-7
+two-person powers can't be run by one person → **founder item (D-030): the
+solo-phase mapping.** BP-8 done-bar over-claim → boxes corrected above. P2/P3
+(BP-9 undefined taxonomies, BP-10 SES has no message-list API, BP-11 Python
+type-lock, BP-12 perf environment, BP-13 Phase-2 lead-times + no phase owns
+design-partner acquisition, BP-15 "skeleton" is most of the trust fabric) →
+recorded as the build-oracle/pilot-workstream queue (D-028/D-030).
+
+**W2-C · Blind-spot panel (CTO/GC/CISO/campus-ops).** 31 findings; the one
+thing all four agree is most missing: **the package never counts, prices, or
+staffs the humans it depends on** — the named human is the most-invoked
+component, with no load rating. → **founder-required deliverable (D-030): a
+human-capacity model** (touches-per-card, founder-hours-per-phase, campus-side
+staffing minimums, the continuity/incapacity plan for every two-person power),
+ratified alongside the SLOs. Individual P1s → D-030 workstream: BS-1 cost
+curve at 10/50 campuses, BS-2 founder-hours critical path, BS-3 model-
+deprecation treadmill, BS-8 liability/insurance program, BS-9 FERPA-vs-direct-
+honor → **F-005**, BS-10 model-provider DPA un-diligenced, BS-11 `ai_runs`
+unregistered class → §6.7 (cured), BS-16 IR/breach commitments, BS-17 vendor
+BC/escrow, BS-18 HECVAT AI/ML unanswered (blocked on F-004 + BS-10), BS-23
+overnight human-gate arithmetic, BS-24 trades reality poisons the clocks,
+BS-25 contractor-serviced elevators (the wedge's own assets) have no
+projection, BS-26 tripwire English-only → §5.1 multilingual (cured), BS-27
+the in-app inbox anchor presumes an install base no campus app has had →
+adoption model needed. Withstood: "the machine itself is designed by someone
+who listened" (campus-ops); the security substance "would pass the hard parts
+of HECVAT"; the counsel-list quality "rare before counsel is engaged."
+
+**W2-D · Fork & governance integrity.** Verdict: the fork/decision boundary is
+*"drawn correctly in substance and in places exemplarily"* — no decision needs
+demoting beyond the one already demoted (F-004); no needless forks; the
+successor-Goal draft softens nothing. Failures concentrate in "self-
+adjudication at its own margins": GOV-1 the Anthropic-affinity (its own maker)
+undisclosed in D-004/D-015 → **founder disclosure item.** GOV-2 the D-026 "P0
+checkpoint" satisfied by writing a ledger row → checkpoint semantics need
+founder confirmation. **The hold-close amendment is unlawful in procedure**
+(the rule protecting the founder's held-close was relaxed by the hand that
+breached it, self-effective, burden inverted) → **founder item (D-030): ratify
+the §3 amendment or strip the paraphrases.** F-004 missing middle option →
+added (b′). Fork-silence-at-lock decides forks by default → an unruled-forks
+rule needed. **GOV-A (the highest-value gap): the founding record's custody is
+nowhere decided — one laptop, no git remote, hold-close content aboard, and
+D-009+RD3-2 commit a GitHub-Actions future that puts this repo on GitHub —
+a founder-only one-way door being decided by default** → **founder item, top
+of the lock agenda (D-030).** The two Live Rules verified lawful under E1.4
+against the actual diff. Withstood: the append-only correction convention, the
+true-at-birth successor mechanism, the vault-never-written discipline — all
+"exemplary."
+
+*Convergence read: wave 2 EXPANDED the finding surface (3 P0s, ~19 P1s) rather
+than converging — fresh lenses hit fresh surfaces the six prior rounds never
+charged. The pass is NOT converged; a wave-3 against the wave-2-cured text is
+required by the convergence law, and the human/operational/governance workstream
+(D-030) is now a first-class part of "done."*

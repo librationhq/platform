@@ -967,35 +967,6 @@ citations are corrected in place" — they now are.
 
 ---
 
-## D-026 · The two P0 cures — a floor beneath the model, a guard on the narrower — 2026-07-18 (crucible B-1, B-2; immediate per the charter)
-
-**Context.** The wave-2 engineering red-team found the two places the specced
-machine could put a person at risk if built as written: the emergency screen
-rode the system's least reliable dependency with no deterministic fallback
-(and refusals — which correlate with the most alarming content — routed the
-most dangerous reports AWAY from the screen); and the living-audience
-recompute could silently narrow an active safety audience on bad data, sealed
-and approval-riding, against §5.5's own anti-narrowing law.
-
-**Decision.**
-1. **The emergency floor is deterministic and model-free (cures B-1;
-   ARCHITECTURE §5.1 U1 row):** a standing 911/campus-safety line on every
-   intake surface, always rendered; a versioned, e
----
-
-## D-026 · The P0 cures — a deterministic emergency floor; a guarded living audience — 2026-07-18 (crucible B-1, B-2; checkpointed to the founder mid-wave per the charter)
-
-**Context.** The wave-2 engineering red-team found the two places the machine,
-as written, would put a person at risk if built: the emergency screen rode the
-system's least reliable dependency with no floor (and routed model-refusals —
-which correlate with the most alarming content — AWAY from the screen), and
-the living-audience recompute could silently narrow an active safety audience
-on bad data, sealed and approval-riding.
-
-**Decision.**
-1. **The
----
-
 ## D-026 · The two P0 cures — the emergency floor and the guarded narrower — 2026-07-18 (crucible B-1, B-2)
 
 **Context.** The wave-2 architecture red-team found the first P0-class defects
@@ -1108,3 +1079,138 @@ where cures that don't compose kill people; this round makes the machine's
 cures survive each other under one traced incident. **Confidence.** High on
 the mechanisms; AC-15 is the gate that proves they compose, and thresholds are
 founder-ratifiable Registry seeds.
+
+---
+
+## D-028 · Ledger integrity repair + wave-2 build-path cures — 2026-07-18 (crucible BP-1..BP-15)
+
+**Integrity repair (BP-14/BS-7/GOV-C).** DECISIONS.md held three D-026
+headers, two of them truncated mid-sentence — editor-crash debris from aborted
+heredoc appends (a `>>` write interrupted twice before the third completed),
+never valid records. Removed the two fragments, keeping the one complete D-026;
+the append-only law binds *records*, and abort-debris is damage (the v1.9.1
+accidental-damage precedent), not a record to preserve. Recorded here so the
+history is honest: the ledger was briefly corrupted by my own tooling and is
+repaired.
+
+**Build-path cures.** BP-1 (P0): shadow mode was a promise, not machinery, and
+collided with the constraint-6 emergency-send requirement — cured as a
+structural send-freeze (type-unreachable sends) + a human-relay emergency
+protocol as a shadow activation constraint, so the one send that must survive
+zero-send (the life-safety handoff) is carried by a human, never dropped,
+never automated (§5.8). BP-5 (the sharpest): D-022's hardening had never
+descended into ARCHITECTURE §5.7 and RD4-3's demand-pull rule had never been
+worded into GROUNDWORK §6 — two cures the record *claimed* were "in spec text"
+but were not; both are now propagated, and the lesson is logged: **a cure is
+not cured until the mechanics spec, not just the decision record, carries it**
+(a §21 Live Rule candidate). BP-3 AC-1 pinned (must exercise a U-pass, an
+approved dispatched notice on both channels, ride-back verification). BP-6
+verification asks are a governed send class with `verification.*` events, in
+AC-2's negative tests. BP-8 the done-bar over-claims corrected to honest
+marks. **Recorded as build-start blockers (not silent):** BP-4 the Work-Order
+Packet / declared-dependency / guidance field lists live only in the vault
+digest and MUST descend into ARCHITECTURE at Build Phase 1's first architecture
+commit; BP-9 the issue taxonomy, ontology, and per-edge expansion rules are
+build-start deliverables; BP-10 SES has no message-list API — email
+reconciliation is event-destination-capture, a different mechanism than
+Twilio's, named now. **Founder-routed:** BP-2 — the §22 oracle's GATE_CHECKS
+treat a not-found command as not-a-failure, so the covenant checks can stay
+unwired while the oracle is green; fixing the aggregate logic is a change to
+§22 (cliff 8, the constitution's embedded executable, materialized from the
+vault) and is the founder's; the interim guard is AC-8's requirement that all
+six checks assert-as-executed. **Gate check.** Gate 5 (the oracle's teeth and
+the ledger's honesty both restored). **Confidence.** High on the cured items;
+BP-2 awaits the founder.
+
+## D-029 · Wave-2 security cures — the crown jewel, closed at its seams — 2026-07-18 (crucible SEC-1..SEC-19)
+
+The security red-team could not break D-022's cryptography or the three-lock
+core; every break was an operational/custodial seam, and each is cured in spec:
+SEC-1 (pooled-RLS leak via RDS-Proxy pinning) → SET LOCAL + reset-on-checkin +
+a pooler-path oracle probe (§7.2); SEC-2 (SAML not tenant-bound) → assertion
+entityID↔tenant binding + a pinned XSW-hardened library with negative tests
+(§7.1); SEC-3 (the approval bound a summary, not the recipient set — the crown
+jewel's core promise) → the ApprovalToken hash now includes the
+impact.assessed snapshot digest so "a named human approved *these people*" is
+proven, with a one-identity-swap negative AC (§5.6); SEC-4/SEC-5 (tripwire
+evadable / unverified-intake DoS) → tripwire-as-one-input + affirmative control
++ structural non-person rate limit (§5.0/§5.1); SEC-7 (addition provenance) →
+freshness+provenance on live-notice additions (§5.5); SEC-9/SEC-10 (privileged
+components; KEK honest coverage) → per-tenant sequencer role, enclave RLS/KEK
+parity, and the KEK's coverage stated honestly (at-rest + exit, not runtime)
+(§7.2); SEC-17 (approval replay) → the worker re-checks
+`approval.rendering_hash == notice.current_render_hash` (§5.6); SEC-18
+(coordinator spoofing) → authenticated coordinator + non-conflated relay tier
+(§7.1). **Founder item:** SEC-6 — in solo phase the checkpoint-signing key,
+KEK-decrypt grant, and kill switch are effectively single-controlled, which
+undercuts the "verify without trusting us" headline; the cure (split the
+signing key founder + external witness; make institution checkpoint
+retain-and-compare an activation constraint) touches the E16.7 witness timing
+(F-003) and is the founder's to seat. **Recorded for the build/threat-model
+pass (D-030 workstream):** SEC-8 (constrain reconciliation to re-add only
+pre-anchored commitments; provider-sourced post-restore events enter as new
+attested events), SEC-11 (wire E6.3 calibration to the disambiguation gate +
+sample high-confidence ratifications), SEC-12 (severity-asymmetric merge),
+SEC-13 (route elevated reports through F-004 redaction before the provider),
+SEC-14 (seal `access.audience_viewed` at render, not a review cadence), SEC-15
+(pin the OIDC trust policy to a protected-branch/environment `sub`, no
+wildcard), SEC-16 (short-lived leased CMMS credentials, minimum WO scope),
+SEC-19 (decompressed-size/pixel caps; pixel-embedded text as an injection
+surface). **Gate check.** Gate 2 (the send channel and proof log — the gravest
+powers — get the tightest new bindings); Gate 5 (proof stays honest through
+restore). **Confidence.** High on the spec cures; SEC-6 is the founder's.
+
+## D-030 · The human, operational, and governance workstream — what "done" must now include — 2026-07-18 (crucible W2-C, W2-D)
+
+The blind-spot panel and the governance lane surfaced a class of gaps that are
+not spec bugs but **missing dimensions of readiness** — and the crucible's own
+loyalty-to-truth demands they be named as first-class parts of "done," not
+waved off because they are hard or human. **Decision: the following become
+required deliverables of the pass and the pilot workstream; several are
+founder-only and ride the lock.**
+
+*Founder-only (top of the lock agenda):* **(1) GOV-A — the founding record's
+custody:** this repo lives on one laptop with no git remote, now carries
+hold-close paraphrases, and D-009/RD3-2 commit a GitHub-Actions future that
+puts it on a hosted remote; where the record lives, what backs it up, and
+whether hold-close content may ride to GitHub is a founder one-way door being
+decided by default — decide it before Build Phase 1. **(2) The hold-close §3
+amendment:** ratify it or strip the paraphrases (it was self-relaxed
+mid-pass). **(3) SEC-6 / BP-7 — the solo-phase mapping of every two-person
+power** (signing key, legal holds, corrections-under-freeze) and the founder-
+incapacity plan (E16.7 covers death, not incapacity). **(4) F-005** (FERPA vs
+direct-honor) and **F-004** (now with option b′). **(5) GOV-1** disclosure:
+the accountable hand is itself an Anthropic model, undisclosed where the
+Anthropic-primary decision was committed — stated now, ratified knowingly at
+lock. **(6) An unruled-forks-at-lock rule** (decide-by events + on-silence
+behavior for every open fork).
+
+*Required deliverables before/at pilot (the workstream):* **the human-capacity
+model** (the one thing all four lenses agreed is most missing — touches-per-
+card, founder-hours-per-phase, campus staffing minimums, continuity plans);
+the **liability & insurance program** (E&O/cyber/GL; MSA allocation for
+guidance-followed-harm and told-them/they-didn't-act — the product manufactures
+the evidence for these disputes); the **model-provider DPA diligence** (FERPA
+school-official sub-processor terms; the actual retention posture of the pinned
+workhorse models for this account — assumed, never verified); **`ai_runs`
+registered as a data class** with its clock (cured, §6.7); **IR/breach-SLA,
+sub-processor register, pen-test cadence, vulnerability-disclosure policy**
+(HECVAT table stakes); **vendor business-continuity** (escrow + operational
+wind-down, since the exit drill answers data, not operations); the **HECVAT
+AI/ML domain** answers (blocked on F-004 + the DPA); **minors and cross-border
+members** postures; **contractor-serviced-asset interaction** (the ADA wedge's
+own elevators are third-party-maintained — an attestation-clock regime, not
+in-house-labor clocks); the **trades-reality clock calibration** (batch CMMS
+entry, radio dispatch, union callback rules poison point-of-work clocks); a
+**member-adoption model** (the in-app confirmed-read anchor presumes an install
+base no campus app has had); and a **cost-and-ops curve at 10/50 campuses**.
+The wedge-side operational findings (BS-24/25, trades and contractors) feed
+the graph-compilation and CMMS-adapter design; the rest feed the pilot
+readiness gate.
+
+**Gate check.** Prime Directive — a system that will help decide who is warned
+is not "done" when its machine is proven but the humans it leans on, the
+liability it creates, and the record it lives in are unmodeled. **Confidence.**
+High that these belong in "done"; the founder rules which he takes now vs at
+pilot. **This record is why the pass is not converged: "done" grew a
+dimension the first six rounds never measured.**

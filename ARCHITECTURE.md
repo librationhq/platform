@@ -126,8 +126,12 @@ outside that purpose** (Data-Gov §3, structural not procedural); (4)
 content-keyed throttles
 apply (burst of near-duplicates → collapsed; per-§18's examples table this is
 discernment — **no person-attached limit exists in v1 by structure**, because
-any such limit is a judgment and its machinery is not yet built); (5) card
-opened, state `received`.
+any such limit is a judgment and its machinery is not yet built) — but a
+**structural, non-person rate limit on `unverified` intake and on safety-desk
+handoff issuance** damps the flood (cures SEC-5: unbounded unverified intake ×
+per-tripwire handoff-with-human-confirmation is a DoS on the campus safety
+desk, and varied-content reports evade the content-keyed throttle), overflow
+visibly queued and never dropped; (5) card opened, state `received`.
 
 **Proof events.** `report.received` (provenance, tier, content hashes) ·
 `report.media_stored`. **Failure/degradation:** an intake adapter down = its
@@ -157,7 +161,7 @@ the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
 
 | Step | What enters | Model work (structured output) | Gate & routes |
 |---|---|---|---|
-| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, rationale, confidence}` | **The emergency screen has a deterministic floor beneath the model (D-026, cures B-1):** (i) every intake surface renders a **standing 911/campus-safety line**, always, before any classification; (ii) a **versioned keyword tripwire** (fire·smoke·gas·trapped·unconscious·weapon·bleeding·…, eval-tested, Registry-versioned) runs BEFORE U1 with **no model dependency** and fires §5.8 on match — breaker-open or not; (iii) a `stop_reason: refusal` on a report the tripwire didn't catch routes **TOWARD the emergency screen** (reporter-facing 911 redirect + tripwire-first triage priority), never to a quiet inbox — safety refusals correlate with exactly the most alarming content; (iv) under an open breaker the intake surfaces elevate the 911 line to a prominent interstitial and triage orders tripwire-hits first; the §5.8 handoff channel is model-free by design. U1's model call then adds *recall on subtle cases* on top of the floor. **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
+| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, rationale, confidence}` | **The emergency screen has a deterministic floor beneath the model (D-026, cures B-1):** (i) every intake surface renders a **standing 911/campus-safety line**, always, before any classification; (ii) a **versioned keyword tripwire** (fire·smoke·gas·trapped·unconscious·weapon·bleeding·… — **multilingual, the campus's top languages, not English-only**, cures BS-26: the 2:14 AM reporter is disproportionately LEP night-shift staff, and "fuego, María atrapada" must trip the floor) runs BEFORE U1 with **no model dependency** and fires §5.8 on match; the tripwire is one input, not the whole floor (cures SEC-4: keyword lists are evadable) — every intake surface also carries an always-present **"Is this an emergency?" affirmative control that routes to the safety-desk handoff regardless of keywords or model state**, and the tripwire lexicon grows from missed-emergency eval cases as an adversarial corpus; (iii) a `stop_reason: refusal` on a report the tripwire didn't catch routes **TOWARD the emergency screen** (reporter-facing 911 redirect + tripwire-first triage priority), never to a quiet inbox — safety refusals correlate with exactly the most alarming content; (iv) under an open breaker the intake surfaces elevate the 911 line to a prominent interstitial and triage orders tripwire-hits first; the §5.8 handoff channel is model-free by design. U1's model call then adds *recall on subtle cases* on top of the floor. **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
 | **U2 classification** | U1-passed report | Issue type from the fixed taxonomy + `unknown` member | `unknown` or low confidence → triage_review |
 | **U3 asset/location resolution** | Report + graph release slice | Deterministic matcher first (IDs, exact names); model assists fuzzy text → ranked candidate graph entities + `no_match` | Ambiguity above threshold → operator disambiguation task; **never a guessed entity**. Resolution records the graph version used |
 | **U4 urgency & sensitivity** | Classified report | Bounded urgency enum + safety-adjacent flag + rationale | Safety-adjacent flag raises approval scrutiny downstream; never auto-acts |
@@ -251,7 +255,12 @@ verified_resolved | closed_unverified`, each transition clocked and sealed.
 type: *reporter ride-back* (the reporter is asked, on their channel, whether
 the fix holds), *affected-sample* (for wide-impact cards, a sample of
 recipients is asked), or *operator attestation with recorded reason* — the
-floor, never the default where a person can be asked. No response within the
+floor, never the default where a person can be asked. **Ride-back and sample
+asks are a governed send class (cures BP-6):** they carry their own send lock
+(reporter/sample-scoped, template-bound, `verification.*` events), sit inside
+AC-2's no-unapproved-send negative tests, and are never an ungoverned back
+channel — every send in the system, without exception, is an approved,
+sealed, testable one. No response within the
 verification window → the card closes **`closed_unverified`** — an honest
 terminal state the proof report names plainly; paperwork alone never mints
 `verified_resolved`.
@@ -393,7 +402,27 @@ screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
 3. *Action-plane lock:* the send worker independently re-verifies approval,
    policy floors, **blast-radius caps** (recipient count vs cap → over-cap
    requires distinct re-approval, E9.2), and the **kill switch** (tenant +
-   global send-freeze flags, drilled) before any provider call.
+   global send-freeze flags, drilled) before any provider call — and
+   **re-checks `approval.rendering_hash == notice.current_render_hash`** so an
+   approval can never be replayed onto a different or mutated notice (cures
+   SEC-17; negative AC: replaying an approval onto a changed notice fails at
+   the worker).
+
+**The approval binds the recipient SET, not a summary (cures SEC-3 — the crown
+jewel's core proof property).** The ApprovalToken's hash includes the
+**`impact.assessed` snapshot digest** — criteria version + graph release + a
+**memberships-as-of digest** from which the enumerated recipient set is
+byte-reproducible — not merely "content + count + sample." Two different
+audiences of equal size and matching sample can no longer collide to the same
+approval; "a named human approved *these specific people*" becomes a *proven*
+property, not an asserted one (negative AC: a one-identity swap under constant
+count and sample must fail approval verification). **Audience additions carry
+provenance, not just magnitude (cures SEC-7):** the B-2 magnitude guard checks
+size; additions to a live notice additionally carry the **same freshness +
+provenance checks as the criteria engine's initial computation**, and net
+identity-diff growth past a small threshold re-touches the approver even below
+the magnitude band — a poisoned SIS feed cannot inject attacker-chosen
+recipients into an approved, institution-trusted send.
 
 Approval budgets and sampling (E7.7, §18 values) apply from v1. The four E5.3
 floors are compiled here: guidance cannot be disabled while proof collection
@@ -525,14 +554,26 @@ campus-subdomain email sending under the 2024+ bulk-sender rules.
 
 **Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
 · route.* · workorder.* · assign.* · impact.* · notice.* · delivery.* ·
-redirect.* · correction.* · appeal.* · degrade.* · restore.* · anchor.* ·
+redirect.* · correction.* · appeal.* · **card.\*** (merge · disposition · reopen
+· terminal transitions) · **verification.\*** (ride-back sent · sample sent ·
+confirmed · unobtainable — cures BP-6) · degrade.* · restore.* · anchor.* ·
 access.*`. Every event:
 `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
 row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
 trigger guard; **per-tenant hash chains with a per-card Merkle index,
 sequenced writes, minutes-scale anchoring, the payload envelope law
 (person-data by ref only), the restore ceremony, and legal holds — all per
-D-014**, which supersedes D-006's singular-chain language. **The sequencer
+D-014**, and the **D-022 hardening is the operative law of this store (cures
+BP-5a — earlier text pointed only at D-014):** every content reference in a
+payload carries a **salted commitment `H(salt‖content)`** with the salt inside
+the per-(person×class×card) DEK envelope (so crypto-shred provably destroys it
+and a substituted blob is verifier-detectable); row hashes are computed over an
+**RFC 8785 (JCS) canonical byte string** that is itself stored, never over
+`payload::text`; checkpoints are **pushed to institution-held storage at
+issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
+re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
+discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
+shred and declared-gap supersession from tampering. **The sequencer
 isolates poison (cures B-19a):** an unfoldable staging row (malformed payload)
 is quarantined to a dead-letter table and paged — never stalling the tenant's
 whole chain across all namespaces; the fold continues, the quarantined event
@@ -666,6 +707,24 @@ interruption is never an unexplained gap):
 The kill switch (§5.6) and serious-event mode (E9.2 — automation suspended,
 humans take the loop, transitions logged) are drilled before first live send.
 
+**Shadow mode is machinery, not a promise (cures BP-1, P0).** A shadow tenant
+carries a **structural send-freeze flag distinct from the kill switch** — the
+send worker is type-unreachable while the flag is set (the same
+unreachable-by-construction primitive as the approval invariant, not a
+procedural "we won't send"), and every would-be dispatch seals a
+`delivery.suppressed_shadow` event instead of calling a provider. But zero-send
+collides with constraint 6 (a tripwire-matching emergency requires a
+delivery-confirmed safety-desk handoff — itself a send): the resolution is that
+**shadow's activation constraint includes a human-relay emergency protocol** —
+an emergency-like report in shadow does NOT auto-send and does NOT go silent;
+it raises an immediate, unmissable operator alert with the 911/safety-desk
+script and holds the card open until a human confirms they relayed it, sealed
+exactly as a live handoff would be. The one send class that must survive
+zero-send is the life-safety handoff, carried by a human in shadow rather than
+the machine — never dropped, never automated. A shadow tenant that lacks the
+human-relay protocol configured **cannot enter shadow** (activation constraint,
+like the handoff channel itself).
+
 ### 5.9 The card state machine, assembled — the orchestrator's single truth
 
 *(Cures sweep S1-3: D-004 crowns this machine as the orchestrator; here it
@@ -787,7 +846,13 @@ card + schedule · intake metadata (device loc/IP/EXIF) — **short clock, days*
 · declared dependencies — until revoked or membership ends · memberships/
 schedules — refreshed per adapter, superseded rows age out · delivery/notice
 records — proof-log schedule · learned baselines — rolling, shifts logged,
-condition-aggregates retained · eval cases — D-018's class. Retention deletes
+condition-aggregates retained · eval cases — D-018's class · **`ai_runs`
+(model id/version, prompt hash, input refs, outputs, confidence) — a
+REGISTERED class with its own clock (cures BS-11; E10.2: no data class without
+a clock — the run history is the system's most litigable archive and must not
+become a forever-store; outputs carry person-referring claims and shred on
+their referenced content's clock, the run *decision record* rides a bounded
+audit schedule set with counsel)**. Retention deletes
 content and keeps proof (hash-preserving crypto-shredding through D-014's
 payload-envelope law); **legal holds pause any clock** (D-014, two-person
 power).
@@ -797,7 +862,17 @@ power).
 **7.1 Identity & roles.** SSO: SAML2 SP with MDQ + InCommon Sponsored-Partner
 membership (sponsor letter at first pilot; ~$3,200 first year) + **REFEDS
 entity/attribute categories** for attribute release + bilateral Entra/Okta
-SAML/OIDC (evidence S4). **The requested attribute bundle is minimal by name**
+SAML/OIDC (evidence S4). **The assertion is bound to the tenant, and the SAML
+library is a pinned evaluated dependency (cures SEC-2):** a multi-IdP SP must
+verify that an assertion's issuing IdP entityID is the one **bound to the
+tenant** (an assertion from IdP-A can never authenticate into tenant B), plus
+full `Audience`/`Recipient`/`InResponseTo`/`NotOnOrAfter` + replay-cache
+validation; the XSW/canonicalization-hardened library is named in the
+dependency register from day one with negative oracle tests (XSW-forged and
+cross-tenant assertions must fail) — SAML XML-signature-wrapping is a live
+2025–26 class. `coordinator_relay` reports carry an **authenticated coordinator
+identity** and an `attributed-by-coordinator` reporter_ref that is never
+conflated with an authenticated-member tier (cures SEC-18). **The requested attribute bundle is minimal by name**
 (cures RD4-6; E10.1 at the handshake): `eduPersonPrincipalName ·
 eduPersonScopedAffiliation · mail · displayName` — release negotiations start
 at the minimization floor, never negotiate down from a vendor default.
@@ -812,9 +887,22 @@ zone/building where the graph says so. Nobody approves their own gated work.
 
 **7.2 Tenancy.** Pooled Postgres with **RLS under the documented guardrails**
 (evidence S6): `FORCE ROW LEVEL SECURITY` on every tenant table; app connects
-as a non-owner role; tenant GUC set per-connection with pooling discipline; no
-`SECURITY DEFINER` without an audit entry; **policy tests in the oracle**
-(cross-tenant probes that must fail). A **dedicated-DB tier** is held in
+as a non-owner role; no `SECURITY DEFINER` without an audit entry **that
+re-asserts the caller's tenant (a definer function still runs as owner — the
+guardrail is "re-assert + test," not merely "log")**. **The connection-pooler
+leak is closed by construction (cures SEC-1):** because RDS Proxy pins on any
+`SET`/`SET LOCAL`, the tenant context is set with `SET LOCAL` inside every
+tenant transaction AND a **reset-on-checkin** discipline is proven, so a
+backend session can never carry one tenant's GUC to the next client; the
+oracle's cross-tenant probe runs **through the real pooler under multiplexing**
+(a clean-connection probe would pass while the pooler leaks). Cross-tenant
+privileged components are individually confined (cures SEC-9): the **sequencer
+runs per-tenant with a tenant-scoped role** (no global-bypass identity), and
+the **eval enclave enforces the same RLS/KEK as prod, per tenant**. The
+per-institution KEK's honest coverage (SEC-10): it bounds **stolen-ciphertext
+and tenant-exit crypto-shred**, NOT runtime app-role compromise (the pooled app
+holds decrypt on every tenant's KEK by necessity) — runtime isolation is the
+dedicated-DB tier, not the KEK, and the record says so rather than overclaiming. A **dedicated-DB tier** is held in
 reserve as the HECVAT "single-tenant?" answer for regulated/flagship buyers.
 On-prem is not offered (trend evidence + tiny team); revisit only on a real
 RFP's hard requirement — that arrival is a fork, not a drift.
