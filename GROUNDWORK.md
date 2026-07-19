@@ -561,6 +561,33 @@ accounts per environment + SCPs (strengthening); third-party audit before
 first procurement ("no CI pipeline can honestly generate a VPAT"); AWS-over-
 Azure at 65% with a named flip condition (an Azure-committed pilot campus).
 
+**W1-C1 (canon fidelity) — RETURNED. Verdict: "mixed, weighted strongly
+toward correctly read" — 50+ traces verbatim-faithful, six places canon
+sharpened beyond its letter; the named failure pattern, conceded in full by
+the accountable hand: convenience lived not in reading but in ADJUDICATION —
+where canon pinched, the pass settled contested readings itself instead of
+routing them to the founder.** Zero FOUNDER-ROUTED canon challenges (no place
+where canon itself was wrongly applied). Challenges (all CONCEDED; cures at
+wave end):
+| ID | Sev | Challenge | Disposition |
+|---|---|---|---|
+| CF-1 | P1 | The unwarned person's standing under-delivered: appeals anchor on objects a member can see; the never-targeted person has no object to open — "unwarned" appears nowhere in the package | CONCEDED — cure: un-anchored standing appeal action ("I believe I should have been covered for X") on the member surface, carried by the existing `appeal.*` family + a Phase-1 AC exercising an appeal from outside every audience |
+| CF-2 | P1 | D-015 self-adjudicated E7.5's INVARIANT reading ("no unminimized person-data in prompts" → "raw text flows purpose-bound; structured barred") inside DECISIONS — against the pass's own decides-none law; makes §7's "collided with canon nowhere" an overstatement | CONCEDED — cure: **F-004 opened** (the E7.5 reading is the founder's), engineering stands under whichever reading he ratifies; §7's sentence corrected to name the one constitutional-interpretation collision, routed |
+| CF-3 | P2 | Constraint #1.10's projection doctrine is package doctrine wearing canon's clothes — cited sections carry only fragments; the claimed strategy lock is uncitable here | CONCEDED — cure: constraint 10 reduced to its canon-backed core; the typed-projection doctrine recorded as an engineering decision on its own merits |
+| CF-4 | P2 | Goal §4.1's own-chain ELEVATED reporter shielding never carried — a schema-day-one omission (shield levels, operator-visibility scoping) | CONCEDED — cure: tiered shield in §5.0/§5.3/§7.1 + AC |
+| CF-5 | P2 | "US-first (no i18n in v1)" pre-judges open fork F-002 | CONCEDED — cure: §4 line bracketed as conditioned on F-002 |
+| CF-6..9 | P3 | §6b paraphrase missing its vault path · constraint 6 drops the handoff tripwire's second arm ("or the direct channel proves insufficient in drill or live use") · D-002 attributes "human-ratified" to Goal §7's text · Vision §V's person-first confession ORDERING has no named mechanism | CONCEDED — cures: cite added; tripwire arm restored; citation corrected by pointing record; harmed-person-first ordering named in the correction/incident machinery |
+Omissions: own-chain shielding (=CF-4) · confession ordering (=CF-9) ·
+raw-reports-never-public noted-not-charged. WITHSTOOD (deep-checked):
+constraints 1–3, 5, 7–9, 11–13 verbatim-faithful · §5.8 emergency path
+"genuinely verbatim as machinery" · §5.6a "exemplary descent of canon into
+machine states" · `closed_unverified` as the anti-paperwork clause mechanized
+· worker restraint · conditions-never-people structure · floors sharpened by
+compile-time validation · the two Live Rules lawful under E1.4 · the
+successor-Goal draft itself clean ("nothing softens; true-at-seating") ·
+D-015's correction discipline "the constitution's own change-honesty,
+practiced."
+
 **W1-R4 (integration/reach/tenancy/reliability doctrine) — verdict returned;
 stage 2 in flight.** Blind verdict ≈ committed doctrine to an unusual degree:
 push-create/poll-track with webhooks-as-latency-hints-never-truth · the
