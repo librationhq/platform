@@ -1359,3 +1359,66 @@ zero material non-founder findings, the terminal integrated cold read runs.
 **Gate check.** Gate 2 + Gate 5 (the witness-ack and the shred-parity cures
 both guard the sealed record's truthfulness under the machine's worst
 nights). **Confidence.** High on the cures; wave 5 owns the verdict.
+
+---
+
+## D-033 · The wave-5 cure round — the covenant hole in my own wave-4 pair — 2026-07-18 (crucible W5-1, W5-2, W5A-1..4 + P2/P3; P0 checkpointed to the founder by this record and the session report)
+
+**Context.** Wave 5 was the convergence test. The records lane returned the
+trial's cleanest audit: 16/16 D-032 cures present verbatim, append-only
+proven forensically across the entire history (sole deletion = the
+adjudicated D-028 debris repair), every new event literal in the closed
+taxonomy, no fork touched — "the record still means what it says." The
+verdict lane returned **1 P0 + 1 P1** — both seams between cures *I wrote in
+wave 4*, run as a pair for the first time: the convergence law caught
+exactly what it exists to catch.
+
+**Decision — cures in spec text, verified before this record:**
+1. **W5-2 (P0, covenant-class — the confession vow had a hole on a real
+   state chain):** the wave-4 pair `active → closed_not_campus` (which
+   permits a card with a reached audience) and the W4A-5 reporter-facing
+   reopen (premised on "a not-campus card has no audience") composed into:
+   a harmed audience the confession machinery could never reach ("the
+   matter is the city's" silently voiding "our guidance harmed these
+   people"). Cured §5.9: the correction's reach follows the audience that
+   actually exists — an `active`-originated `closed_not_campus` card
+   retains its sealed audience-of-record and a `harm_correction` reaches
+   those people through the full confession machinery; jurisdiction never
+   voids the vow. **Checkpointed to the founder immediately per the
+   charter, by this record and the visible session report.**
+2. **W5-1 (P1 — the shield flag rode references, not copies):** a model's
+   paraphrase of elevated content is new bytes; U5's cross-card evidence
+   text could leak a whistleblower's content to the implicated supervisor.
+   Cured §5.0: every copy-producing step (model calls with elevated inputs;
+   merges materializing text) **stamps its output row with the highest
+   shield level of its inputs** — `ai_runs` rows are shield-scoped stores;
+   evidence text renders only to cleared roles; independent of F-004 (that
+   fork governs the provider boundary; this governs who reads our own
+   stores); GATE_CHECKS floor test extended to `ai_runs`.
+3. **P2s:** `truncated_at_depth` named into W3-2's waiting-task clock class
+   (§5.5); the intake overflow queue orders tripwire/LEP candidates first —
+   the LEP floor now exists at the layer the flood hits (§5.0); the
+   `active→closed_not_campus` discharge list gains the unreached-escalation
+   /last-inch obligation class (W5A-2, §5.9).
+4. **P3s:** the witness's "content digest" disambiguated to a human-readable
+   summary + hash (real second judgment, §5.6); the retention-reconciliation
+   pause bounded with a paged, owned escalation (§5.7); the four "W4-P3"
+   attributions disambiguated to W4-P3a/b/c/d (W5A-4); the done-bar range
+   made generative ("through the ledger's tail" — the hardcoded-extent class
+   that re-staled twice is dead, W5A-3). **Acknowledged per append-only
+   (record wording only, spec was right):** D-032's "2 P2" tally was three
+   (W5A-1).
+
+**Convergence read.** Wave 5: 1 P0 + 1 P1 (both cured same-turn) — the
+convergence law is NOT satisfied; **wave 6 is the next convergence test.**
+The honest trend, stated without spin: waves 4 and 5 each found material
+seams ONLY between the cures of the immediately-prior wave, never in the
+pre-crucible core (untouched since wave 2) — the frontier is now
+self-inflicted seams, each wave's cure round smaller than the last (wave 4:
+2 P1 + ~13 others; wave 5: 1 P0 + 1 P1 + ~7 others). Diminishing in breadth,
+not yet at zero. The next wave examines only text that has already survived
+one examination plus this small cure set. **Gate check.** Prime Directive —
+W5-2 was a hole in the vow the whole machine exists to keep; it is closed
+because a fifth independent examiner read the state machine like the parent
+of the child in that dorm. **Confidence.** High on the cures; wave 6 owns
+the verdict.

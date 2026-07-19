@@ -482,7 +482,7 @@ with the named fixes, no committed decision unwinds):**
       worst-night composition trace (AC-15) is the gate that proves the cures
       compose and has not yet been run; §5.2/§5.5 still owe failure/degradation
       specs (BP charter-audit "PARTIAL")
-- [x] Every stream committed in DECISIONS.md (D-001..D-031) or queued in
+- [x] Every stream committed in DECISIONS.md (D-001 through the ledger's tail — see DECISIONS.md; hardcoded ranges re-staled twice, W5A-3) or queued in
       FORKS.md (F-001..F-005) — nothing ambiguous
 - [ ] **AC quantitative floors** (BP gameability audit): AC-6/7/11/12/14 carry
       builder-defined thresholds; each needs a founder-ratified floor (case
@@ -1042,3 +1042,47 @@ founder can read this ledger as a record that means what it says."
 defect class returning clean, the second consecutive wave with a falling
 finding count, and a red-team closing statement that names the now-closed
 seams as the remaining distance. **Wave 5 is the convergence test.***
+
+#### Wave 5 — the convergence test (2026-07-18)
+
+**W5-V · Convergence-verdict examiner.** Verdict: **"No — and I stake my
+name on it"** — 1 P0 + 1 P1, both composition seams between the wave-4
+cures, run as a pair for the first time. **W5-2 (P0, covenant-class):**
+`active→closed_not_campus` × the reporter-facing reopen left a harmed
+audience unreachable by the §V confession machinery ("the matter is the
+city's" voided "our guidance harmed these people") → CURED §5.9 (reach
+follows the audience that exists; jurisdiction never voids the vow;
+founder-checkpointed per the charter). **W5-1 (P1):** the shield flag rode
+references, not model-generated COPIES — U5's paraphrase could leak
+elevated content cross-card → CURED §5.0 (copy-producing steps stamp
+outputs with input shield level; `ai_runs` shield-scoped; fork-independent).
+P2s (truncated_at_depth clock; LEP×rate-limit layering) + P3s (witness
+summary human-readable; retention-pause bounded) → all cured (D-033).
+WAVE-4 CURES VERDICT: witness-hash-binding HOLDS (social-engineering
+foreclosed); retention-reconciliation HOLDS (pause is the safe direction);
+composition pairs (witness×shadow_hold, retention×holds×solo,
+not-campus×overlay, side-channel×exports, LEP×rate-limit) HOLD or cured
+above. WITHSTOOD under the fifth independent attack: SEC-3 set-binding
+("no colliding audience or replay"), D-022 crypto, B-2×poisoned-SIS, the
+emergency floor, delivery physics, pooled-RLS incl. autocommit probe,
+merge/envelope guards, export redaction, restore disposition — and "the
+package's genuinely strongest property": every contested canon reading on
+the founder's docket, none self-adjudicated.
+
+**W5-A · Records audit.** The trial's cleanest: 16/16 D-032 cures present
+verbatim; append-only proven forensically over the FULL history (+68/−0 at
+tip; sole historical deletion = the adjudicated debris repair); all 32
+headers singular; every new literal in the closed taxonomy; D-032 cures
+sharpen E5.3/E10.3/E11.2/E12.4/§V, none bend; no fork decided. Findings:
+1 P2 (W5A-2 discharge-list gap — cured) + 3 P3 (tally slip acknowledged;
+done-bar class-fixed; attributions disambiguated). Delivered the
+**reader's-cut list** (9 restructuring items — GROUNDWORK record/deliverable
+split, §5.6/§5.7 sub-heading, U1 extraction, AC table, guard notes,
+provenance normalization) — build-start tasks, not crucible cures. "The
+record still means what it says."
+
+*Convergence read: NOT converged (1 P0 + 1 P1, cured). The honest trend:
+two consecutive waves found material seams ONLY between the prior wave's
+own cures — the pre-crucible core is untouched since wave 2; the frontier
+is self-inflicted seams and each cure round is smaller. **Wave 6 is the
+next convergence test.***
