@@ -282,7 +282,10 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   at last per the W3 audit): an elevated synthetic report is invisible to
   implicated-chain operators at every surface (queue, card, CMMS packet,
   delivery projections, exports); retro-elevation fires when routing resolves
-  an own-chain owner; the shield officer's named backup can resolve it; and a
+  an own-chain owner AND the report is person-implicating — **and the
+  negative direction is tested too (TCR-1): a pure condition-report routed
+  to the reporter's own chain must NOT elevate** (its packet carries the
+  operational narrative, un-decorrelated); the shield officer's named backup can resolve it; and a
   negative test asserts no reporter-identifying field is reachable from any
   foreign projection type — **including the content side channels (W4): the
   elevated report's content must not render to implicated-chain roles via U5
@@ -426,7 +429,9 @@ member door's record slice — one values question, four faces).
 5. **GOV-1 — the Anthropic-affinity disclosure** (the accountable hand AND
    the examiner fleet are Anthropic models; ratify knowingly).
 6. **GOV-2 — the P0-checkpoint mechanism** (a sealed ledger row + the
-   visible session report). **The true tally, re-derived from the primary
+   visible session report). **BOTTOM LINE (collapsed per TCR-6): five
+   P0s, all cured same-turn, in waves 2, 3, and 5; none since. The trail,
+   for the record:** **The true tally, re-derived from the primary
    records (D-026 · D-028 · D-031 · D-033) — the two prior corrections
    were both false, and this sentence is the cure W10-1/W10A-2 forced into
    the artifact itself:** five P0s, all cured same-turn — waves 2 (B-1/B-2
@@ -442,7 +447,12 @@ member door's record slice — one values question, four faces).
    in-record sentence.** Every wave-landing has used the ledger-row +
    report mechanism while awaiting this confirmation.
 7. **The unruled-forks-at-lock rule** (decide-by events + on-silence
-   behavior for every open fork).
+   behavior for every open fork) — **with the proposed decide-by ordering
+   (TCR-6, yours to ratify): GOV-A + item 17's descent BEFORE Build Phase
+   1 · F-004 + F-002 before the first migration (pii-lint wiring; the
+   language attribute) · item 13's AC floors + items 15-16 AT lock ·
+   F-003 before Phase 3 · F-001 by first-pilot signature · F-005/F-006
+   counsel-paced (items 14/15 of the counsel list).**
 8. **SLO/Registry values ratification** (§8.1 proposals; §18 seeds:
    verification windows, cap bands, tripwire lexicon, anomaly thresholds,
    quiet hours, reconciliation window, churn-window bands).
@@ -485,6 +495,21 @@ member door's record slice — one values question, four faces).
     edit asserts its anchor; every "verified" sentence is pasted from
     tool output, never written beside it; every streak/trend claim names
     its metric and re-derives from the ledger).
+16. **TCR-1 — the shield-elevation predicate's reach** (added per the
+    terminal cold read): ratify the narrowed reading — elevation =
+    own-chain owner AND person-implicating content (E6.4-typed), a pure
+    condition-report does not elevate — as the correct application of
+    Goal §4.1's own-chain rule; elevation stays the fail-safe on
+    ambiguity. The cold read found the un-narrowed predicate made every
+    staff-reported repair elevated, stripping operational narrative from
+    routine urgent packets.
+17. **TCR-3 — the field-list descent happens AT SEATING, by your hand**
+    (sharpening BP-4/D-028): the Work-Order Packet fields (Goal §4.4),
+    the declared-dependency shape (§4.6), and the guidance questions
+    (§4.7) live only in the vault; the scheduled "descend at Build Phase
+    1's first architecture commit" is impossible for a vault-less team.
+    At lock, either you descend the three field lists into ARCHITECTURE
+    (a §7-seating-class act) or the build hand-off includes the Goal.
 
 ## 8 · The adversarial sweep — findings ledger
 
@@ -1596,3 +1621,32 @@ P0-free 6-15 (ten) · verdicts-unwound 0/15 · core-untouched 3-15
 zero material (P0/P1) non-founder challenges, every P2/P3 dispositioned
 in the ledger. The terminal integrated cold read runs next; then the
 closing report and the fork ledger, laid before the founder.***
+
+#### THE TERMINAL COLD READ (2026-07-19)
+
+One fresh examiner, no wave context, the package read as an external
+hand-off. **Verdict: "This package re-earns three of its four bars and
+honestly declines to claim the fourth… a foundation that survived being
+read the way its own covenant demands: presumed wrong, and mostly failing
+to be."** One-sitting read: PASSES, strained exactly as self-marked, §8c
+owns every stumble. The 2:14 AM trace (flooded elevator machine room,
+arrival → sealed export): every state's next transition determinable
+except TWO — the finds only the ORDINARY case could surface: **TCR-1**
+(the elevation predicate made every staff condition-report elevated —
+"fifteen warm waves all reasoned the shield from the extraordinary case")
+→ CURED §5.0/AC-16 (person-implicating AND own-chain; ratification = §7b
+item 16); **TCR-2** (the handoff sub-machine claimed, never enumerated —
+the most safety-critical wait in the machine) → CURED §5.8/§8.1
+(enumerated, clocked, laddered, paged). TCR-3 (vault-less descent
+impossible) → §7b item 17: the descent happens at seating by the
+founder's hand. TCR-4 = BP-9, already owned. Monday-morning test:
+approval fabric, sealed store, delivery machinery, criteria engine,
+tenancy, intake — "buildable as-is… specified to a depth I have rarely
+seen in a pre-code package, with its confessions in the text rather than
+in the gaps"; the forced-invention list = exactly the package's own
+§8b/§8c/BP-4/BP-9 confessions + the two finds above. Decision package:
+"substantially complete and comprehensible… FORKS.md is exemplary" —
+decide-by ordering added (item 7), item 6 bottom-lined. TCR-9/10 NOTED
+(the 02:14 model-down trace consequence lives honestly at §8.4/BS-23;
+GOV-1's disclosure covers the terminal read itself). *A focused terminal
+re-verification runs on the TCR cures before the closing report.*

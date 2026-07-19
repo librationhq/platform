@@ -2057,3 +2057,49 @@ record's: wave 13. **Gate check.** All five gates — this record declares
 the machine scrutiny-proven under the charter's own law; the founder's
 box stays open until his hand. **Confidence.** Two independent lanes
 staked it; the terminal cold read owns the last word before the report.
+
+---
+
+## D-044 · The terminal cold read and its cures — the ordinary case teaches the shield — 2026-07-19 (TCR-1..TCR-10)
+
+**Context.** After convergence (D-043), the terminal integrated cold read
+ran: one fresh examiner, no wave context, reading the package as an
+external hand-off and tracing a flooded elevator machine room from
+`report.received` to a sealed export. Verdict: **three of four bars
+re-earned; the fourth (implementable-as-is) honestly declined by the
+package's own §8b first** — "a foundation that survived being read the way
+its own covenant demands: presumed wrong, and mostly failing to be." It
+found what fifteen warm waves could not, because they all reasoned the
+shield from the extraordinary case and the cold read walked the ordinary
+one.
+
+**Decision — the BLOCKS-BUILD findings, cured or docketed:**
+1. **TCR-1 (cured §5.0 + AC-16; ratification = §7b item 16):** the
+   elevation predicate narrowed — own-chain owner AND person-implicating
+   content (E6.4-typed, machine-determined, operator-correctable, sealed);
+   a pure condition-report does not elevate, so the night custodian's
+   flood narrative rides the normal packet; elevation stays the fail-safe
+   on ambiguity; the reading of Goal §4.1's reach is the founder's.
+2. **TCR-2 (cured §5.8/§8.1):** the handoff sub-machine ENUMERATED —
+   `engaged → contact_attempted(n)` ⟲ Registry-seeded retry →
+   `acknowledged` | no-ack → the tenant's safety-desk escalation ladder →
+   manual path + page; the wait joins the W3-2 clock class by name;
+   `handoff_unconfirmed past seed` pages.
+3. **TCR-3 (docketed, §7b item 17):** the field-list descent happens at
+   seating by the founder's hand (the scheduled vault-less descent was
+   impossible) — BP-4/D-028 sharpened.
+4. **TCR-4:** already package-owned (BP-9): taxonomy/ontology/rule content
+   are build-start deliverables, named as inventions the team must draft
+   for ratification.
+5. **COSTS-POLISH/NOTED:** TCR-5 (§5.2/§5.5 template sections) stands
+   with the §8b PARTIAL confession; TCR-6 cured (§7b item 6 bottom-lined;
+   item 7 carries the proposed decide-by ordering); TCR-7 owned by §8c;
+   TCR-8 cured (the composer's degradation row — operator composes from
+   ratified templates, guidance never waits silently on a model); TCR-9
+   stands as the honest §8.4 trace consequence, living at BS-23/D-030;
+   TCR-10 recorded — GOV-1's disclosure covers the terminal read itself.
+
+**Gate.** The terminal gate re-runs focused on these cures before the
+closing report — the trial does not certify its own last edits.
+**Confidence.** The verification counts in this commit are pasted from
+the run.

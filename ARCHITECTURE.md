@@ -104,9 +104,21 @@ found — the routed owner is unknown at intake, yet elevation depends on
 "reporter-role vs routed-owner" — is closed by **default-shielding the raw
 report from ALL operators until relevance + routing complete** (no operator
 sees an identified raw report before the system knows whose chain it
-implicates), then **re-evaluating shield level at route** (retro-elevation:
-if U3/route resolves an owner in the reporter's own chain, the report elevates
-before any chain operator gains visibility). `elevated` means reporter
+implicates), then **re-evaluating shield level at route** — with the predicate NARROWED
+per TCR-1 (the terminal cold read's catch: fifteen waves reasoned the shield
+from the confrontation case; the ordinary case broke it): retro-elevation
+fires when routing resolves an own-chain owner **AND the report is
+person-implicating** (it carries accusation-bearing or conduct-describing
+content about a person, determined at U1/U4 through the same E6.4-typed
+fields the composer already excludes — a machine determination, operator-
+correctable, sealed). A pure CONDITION report routed to the reporter's own
+chain — the night custodian reporting the flood their own shop will fix —
+stays default-shielded until routing completes but does NOT elevate: its
+operational narrative rides the normal packet, un-decorrelated, because the
+retaliation risk the shield exists for attaches to person-implicating
+content, not to a wet floor. **The predicate's reach is a reading of Goal
+§4.1's own-chain rule and rides the lock agenda (§7b item 16) for
+ratification; elevation stays the fail-safe on genuine ambiguity.** `elevated` means reporter
 identity is invisible to the implicated chain's operators (§7.1 role-scoping),
 visible only to a designated **shield officer** in the tenant registry — who
 has a **named backup** (an elevated report never deadlocks when the officer is
@@ -1027,7 +1039,16 @@ sealed: timestamp, classification, *exactly what the reporter was told*
 pre-configured campus-safety channel (direct channel first per the locked
 posture — phone/SMS to the safety desk with acknowledgment; vendor-API leg only
 if a pilot demands digital handoff) and the card **holds open until a named
-human confirms the handoff landed** (`redirect.handoff_confirmed{by}`);
+human confirms the handoff landed** (`redirect.handoff_confirmed{by}`) —
+**with the sub-machine ENUMERATED (cures TCR-2 — §5.9 claimed it; nothing
+carried it, on the single most safety-critical wait in the machine):**
+`engaged → contact_attempted(n)` ⟲ retry on a Registry-seeded cadence →
+`acknowledged` (seals `redirect.handoff_confirmed{by}`) **| no-ack past the
+seed → the NEXT contact in the tenant's safety-desk escalation ladder**
+(named contacts in the tenant registry, ladder exhaustion → the campus
+manual path + operator page); the handoff wait is a **named member of the
+W3-2 floor-4 waiting-task clock class**, and `handoff_unconfirmed past
+seed` is on the §8.1 page list by name;
 (4) tenant validation law: **no configured handoff channel ⇒ the tenant cannot
 be activated** — the go-live blocker is a schema constraint, not a checklist
 item. **Life over shield, as a ruling not an accident (W7-P3d):** the
@@ -1048,7 +1069,7 @@ interruption is never an unexplained gap):
 
 | Dependency down | Behavior | Operator/member truth |
 |---|---|---|
-| Model API slow/down | U-steps time out → cards to `triage_review` raw within seconds; intake unaffected; SLA clocks keep running; recovered backlog replays | Console banner "AI assist degraded — raw triage"; nothing waits silently |
+| Model API slow/down | U-steps time out → cards to `triage_review` raw within seconds; intake unaffected; SLA clocks keep running; recovered backlog replays. **The guidance composer degrades the same way (TCR-8): breaker open → operator composes from the ratified templates by hand — guidance never waits silently on a model** | Console banner "AI assist degraded — raw triage"; nothing waits silently |
 | A reach channel down | Per-recipient failover to next channel in plan; high-need without any live channel → human task | Delivery projections show channel failure honestly |
 | CMMS adapter failing | `sync_degraded` on affected projections; queued pushes retry | Visible per-card; never fake "pushed" |
 | SIS feed stale | Criteria engine stamps membership freshness; past threshold → operator warning on audience quality | Approval evidence view shows data-as-of |
@@ -1349,7 +1370,7 @@ cluster resolution, so damper and SLO never contradict, cures W4A-4) · proof-lo
 anchor cadence is the RPO). **Page on harm-risk, never on CPU** (E13.2): active stale guidance,
 unacknowledged critical card, channel-failure cluster, kill-switch state,
 anchor-job failure, **a held `harm_correction` (W14-1), intake queue-age
-past seed (W14-2)**.
+past seed (W14-2), `handoff_unconfirmed` past seed (TCR-2)**.
 
 **8.2 Failure design.** The §5.8 degradation table is the canonical ladder;
 every recovery replays queued work idempotently **up to the provider hop** —
