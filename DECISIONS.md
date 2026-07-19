@@ -1039,3 +1039,72 @@ were the two places the machine could fail a person at 2:14 AM without anyone
 choosing it; both now require the model to be absent-safe and the human to
 own every subtraction. **Confidence.** High on both floors; the anomaly
 thresholds are founder-ratifiable Registry seeds.
+
+---
+
+## D-027 · The wave-2 architecture cure round — the state machine that composes — 2026-07-18 (crucible B-3..B-20 + P3s)
+
+Thin record (named as such). The architecture red-team's meta-finding was
+*cures that don't compose* — locally-sound wave-1 cures interacting to
+reopen harms. This round hardens the §5.9 machine and its mechanics so the
+cures survive one traced worst-night incident (now AC-15); each item traces
+to its B-#, no unrelated rewrites.
+
+**State machine (§5.9):** `merged` gains an obligation-transfer guard — a card
+with an unconfirmed emergency overlay or a live notice/open escalation cannot
+merge until the survivor inherits them (B-3); the emergency overlay is a hold
+that survives merge via transfer and blocks every terminal (B-3). Notice
+lifecycle gains `withdrawn`/`rejected` draft-side terminals, and
+`protect_complete` accepts them — an abandoned or rejected draft no longer
+deadlocks card resolution (B-4). A `reopened_for_correction` state gives
+post-terminal harm a path — the confession law's likeliest real case (B-8).
+`triage_review → closed_not_campus` exit added (B-10). Pre-track states
+(`routing_exception`, `triage_review`) gain floor-4 stale-escalation clocks —
+delay is a quiet veto nowhere (B-18). A deferred sweep fires
+`active → closed_unverified` when a blocking notice terminates after the
+verification window lapsed (P3).
+
+**Notify/criteria mechanics:** the approval seals an **approved audience
+envelope** (count + criteria); growth beyond a tolerance band re-shows the
+approver and parks the delta, and doubt-expansion has a population ceiling —
+no send to a materially larger population than a human blessed, no campus-wide
+reach by rule composition (B-5). Active-notice invalidation is a **correction
+cycle**, never a silent rewrite of a notice people have seen (B-4 companion).
+Cross-card **guidance-coherence check** at dispatch — two honest notices never
+hand one person contradictory safety guidance (B-17). Corrections under a
+send-freeze require **two-person approval** — the crown jewel doesn't un-freeze
+on one key (B-12). Escalation **clustering** damps the DLR-brownout storm
+(B-13). Ambiguous-outcome **precedence + reconciliation window** defined (B-14).
+The living recompute's graph-release is **pinned**; mid-incident additions are
+operator-proposed; an empty newly-added class emits `coverage_gap`, never a
+silent zero (B-6). Depth-bound truncation seals a visible marker (P3);
+quiet-hours policy added (P3).
+
+**Proof/security mechanics:** the confession guard is **bounded three ways**
+(blocks only Libration's own outward explanation — never the harmed person's
+correction, never the institution's lawful record access; a terminal
+"named-human-accepts-the-last-inch" condition; a bounded timer) — neither
+theater nor deadlock, and it never holds a subpoena or public-records
+production hostage (B-7). Restore inside the anchor cadence emits
+`anchor.superseded` + `declared_gap`; the verifier reports "gap declared,
+superseded" not tampering; a reconciled in-gap send carries a typed
+`reconciled_send` with an honest `approval_unrecoverable` flag rather than a
+fabricated approval (B-9). The approval **rendering artifact and the impact
+snapshots are shred-compatible** — audience by k-thresholded person-reference,
+not inline names; snapshot reads purpose-bound + access-logged; person-content
+rides the membership clock (B-11). CMMS idempotency enforced at our boundary +
+a **bulk-change damper** for mass-close storms (B-15). The tiered shield is
+**default-shield-until-routed + retro-elevate-at-route**, with an officer
+backup and role-scoped reporter-facing sub-flows (B-16). Sequencer **poison
+quarantine** per tenant (B-19a); exports **declare their as-of checkpoint**
+(B-19b); merged-card exports include **predecessor Merkle leaves** (B-19c).
+Un-anchored appeals are **rate-limited** without denying the right, a
+threat-model row (B-20).
+
+**Gate check.** Floors 1/4 restored at every reopened hole; Gate 1 (narrowing
+is human-gated), Gate 5 (verifier stays honest through restore), Gate 6
+(coherent targeted guidance). **Prime Directive trace.** The worst night is
+where cures that don't compose kill people; this round makes the machine's
+cures survive each other under one traced incident. **Confidence.** High on
+the mechanisms; AC-15 is the gate that proves they compose, and thresholds are
+founder-ratifiable Registry seeds.

@@ -242,6 +242,15 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   and seals the deflection; a forced `refusal` on a non-tripwire report
   routes toward the emergency screen; and a recompute delta beyond the
   magnitude guard parks for ratification instead of applying (B-2).
+- AC-15 **the worst-night composition trace** (A1's convergence test, made an
+  acceptance gate): ONE multi-week synthetic incident — SIS-as-the-incident ·
+  model brownout · a mid-incident graph release · a duplicate merge · a
+  late-discovered guidance harm · a database restore inside the anchor cadence
+  — traced through §5.9 with **every cure armed**, asserting at each step that
+  no cure defeats another: no silent narrowing, no lost obligation across the
+  merge, no notice deadlock, no false-green verifier after restore, no send
+  beyond the approved envelope, and the confession ordering neither theater
+  nor deadlock — to the same "nothing waved away" bar as the happy path.
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
