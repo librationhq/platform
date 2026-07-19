@@ -1291,3 +1291,71 @@ findings; wave 4 is that wave. **Gate check.** Prime Directive + Gate 5 (the
 composition trace is where the covenant lives or dies at 02:14; the
 propagation audit is why the record can be trusted at all). **Confidence.**
 High on the cures; the verdict on convergence belongs to wave 4, not to me.
+
+---
+
+## D-032 · The wave-4 cure round — two seams from convergence, closed — 2026-07-18 (crucible W4-1, W4-2, W4A-1..6 + P2/P3 sweep)
+
+**Context.** Wave 4 was the first convergence candidate: a full-spectrum
+examiner attacking the newest cures hardest, and a records auditor hunting the
+twice-recurred recorded-but-absent defect class across all 20 D-031 claims.
+The auditor's verdict: **the defect class is extinct this round** — zero
+absences, append-only proven by diff (+77/−0 on the ledger), every event
+literal inside the closed taxonomy, no fork silently decided, canon kept.
+The red-team's verdict: **"No — not yet, by a margin of exactly two seams"**
+— both completions of cures one seam short at composition points, neither
+unwinding any committed verdict, with an explicit closing read: "if these two
+cures land in spec text… I found nothing else… that a further adversarial
+wave should expect to overturn."
+
+**Decision — all cures in spec text, verified before this record:**
+1. **W4-1 (P1):** the witness-fallback authenticated the witness, not the
+   witnessed — one social-engineering call reopened the compromised-key hole
+   the cure claimed closed. Cured §5.6: the sealed ack **quotes the
+   correction's render hash** (content digest + audience count read back over
+   the independent channel) — the SEC-3/SEC-17 bind-the-artifact discipline
+   applied to its own newest mechanism. Plus W4A-1: the constraint is
+   universal (the global kill switch makes every tenant freeze-capable; no
+   readable exemption).
+2. **W4-2 (P1):** a PITR restore resurrects crypto-shredded DEKs and can
+   amputate an in-gap legal hold — the restore and retention lanes had never
+   been traced together. Cured §5.7: the restore ceremony gains a
+   **retention-reconciliation step** (re-execute in/after-gap shreds with a
+   shred-state parity check; re-perform in-gap holds before any clock
+   resumes; all shred clocks paused until reconciliation completes); the
+   E11.2 drill asserts shred-state parity and hold survival; **AC-15's trace
+   now includes an in-gap shred and an in-gap hold.**
+3. **P2s:** the post-routing not-campus dead end → new §5.9 row
+   (`active → closed_not_campus`, obligations discharged, never
+   `closed_unverified`); the shield's content side channels → §5.0 class-wide
+   rule (elevated flag rides the content reference; U5 panels, merge history,
+   semantic-recall citations inherit by construction) + AC-16 clause.
+4. **P3s, all landed:** sentinel approvals dispatch-invalid by type (§5.7);
+   appeal-throttle parent cite corrected + collapse expiry named (§5.7);
+   damper distinguishes receipt-visibility from delivery failure — high-need
+   failover stays live under submit failure (§5.6a); signing-key two-person
+   scope = custody/rotation/export, runtime signer automated under those
+   controls (§7.3); `reopened_for_correction` exit row + not-campus-shaped
+   reporter-facing correction + `card.merged/reopened/reterminalized`
+   literals with disposition single-homed (§5.9/§5.7); SLO↔damper
+   reconciliation (§8.1); byte-reproducibility time-bound stated (§5.6);
+   `access.audience_viewed` landed in spec at the render point (§5.6 —
+   preempting the audit's named next recorded-but-absent candidate); done-bar
+   range D-031 (W4A-2). W4A-6's wording inversion in D-031 item 4 is
+   acknowledged here per append-only: the spec was right; the record's
+   sentence inverted the direction.
+5. **Disclosure carried forward:** the W4 red-team volunteered that it, too,
+   is an Anthropic model — GOV-1's affinity disclosure applies to the
+   examiner fleet as it does to the accountable hand; recorded so the founder
+   weighs the whole lineage with that fact in view.
+
+**Convergence read.** Wave 4: 2 P1 (cured), 2 P2 (cured), ~11 P3 (cured) —
+material findings nonzero, so the convergence law is NOT yet satisfied; but
+this is the first wave where an entire defect class returned clean, the
+finding count fell for the second consecutive wave, and the red-team's own
+words name the remaining distance as the two seams now closed. **Wave 5 — a
+fresh full wave against this text — is the convergence test.** If it returns
+zero material non-founder findings, the terminal integrated cold read runs.
+**Gate check.** Gate 2 + Gate 5 (the witness-ack and the shred-parity cures
+both guard the sealed record's truthfulness under the machine's worst
+nights). **Confidence.** High on the cures; wave 5 owns the verdict.

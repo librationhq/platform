@@ -263,13 +263,18 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   merge, no notice deadlock, no false-green verifier after restore, no send
   beyond the approved envelope, and the confession ordering neither theater
   nor deadlock — to the same "nothing waved away" bar as the happy path.
+  **The trace includes an in-gap crypto-shred and an in-gap legal hold (W4-2):
+  the restore must re-execute the shred (no resurrected DEK survives) and
+  re-perform the hold before any clock resumes.**
 - AC-16 **the reporter shield holds end to end** (CF-4's promised AC, written
   at last per the W3 audit): an elevated synthetic report is invisible to
   implicated-chain operators at every surface (queue, card, CMMS packet,
   delivery projections, exports); retro-elevation fires when routing resolves
   an own-chain owner; the shield officer's named backup can resolve it; and a
   negative test asserts no reporter-identifying field is reachable from any
-  foreign projection type.
+  foreign projection type — **including the content side channels (W4): the
+  elevated report's content must not render to implicated-chain roles via U5
+  evidence panels, merge history, or semantic-recall citations.**
 
 **Phase 2 · PILOT-ABLE** — SSO (SAML2+MDQ + bilateral Entra), first CMMS
 adapter live against a vendor sandbox (pilot-#1's system first, per the locked
@@ -477,7 +482,7 @@ with the named fixes, no committed decision unwinds):**
       worst-night composition trace (AC-15) is the gate that proves the cures
       compose and has not yet been run; §5.2/§5.5 still owe failure/degradation
       specs (BP charter-audit "PARTIAL")
-- [x] Every stream committed in DECISIONS.md (D-001..D-030) or queued in
+- [x] Every stream committed in DECISIONS.md (D-001..D-031) or queued in
       FORKS.md (F-001..F-005) — nothing ambiguous
 - [ ] **AC quantitative floors** (BP gameability audit): AC-6/7/11/12/14 carry
       builder-defined thresholds; each needs a founder-ratified floor (case
@@ -997,3 +1002,43 @@ inverted: wave 2 found missing dimensions; wave 3 found cures one seam short
 ("they complete cures… neither unwinds a committed verdict"). Wave 4 — a
 fresh full wave against this cured text — is the convergence law's next
 required step.*
+
+#### Wave 4 — the convergence candidate (2026-07-18)
+
+**W4-R · Full-spectrum examiner (newest cures attacked hardest + fresh
+sweep).** Verdict: **"not yet 'zero material non-founder defects,' by a
+margin of exactly two seams"** — and "if these two cures land in spec text…
+I found nothing else… that a further adversarial wave should expect to
+overturn. That is as close to convergence as a package can stand without
+being there." FAILED: **W4-1 (P1)** — the witness-fallback ack bound the
+witness's identity, not the witnessed artifact (social-engineering reopened
+the hole; same class as SEC-3/SEC-17) → CURED §5.6 (ack quotes the render
+hash). **W4-2 (P1)** — restore resurrects shredded DEKs / amputates in-gap
+legal holds (the restore×retention pair no wave ever ran) → CURED §5.7
+(retention-reconciliation step, shred-parity drill, AC-15 extended). P2s
+(not-campus dead end; shield content side-channels) + ~8 P3s → all cured
+(D-032). NEWEST-CURES VERDICT: witness-fallback BREAKS (cured); everything
+else from wave 3 HOLDS (post_gap_attested, task clocks, LEP floor, AC-8
+clause, AC-16, signing key, D-031 itself). WITHSTOOD under the fourth
+independent attack: the three-lock + SEC-3 binding ("could not construct a
+colliding audience or a replay"), B-2×poisoned-SIS, the emergency floor, the
+§5.6a physics, the D-022 crypto core, merge/envelope guards, pooled-RLS, and
+— "the single strongest property of this package" — every contested canon
+reading routed to the founder, none self-adjudicated. Disclosure: the
+examiner is itself an Anthropic model (GOV-1 applies to the fleet; recorded).
+
+**W4-A · Records re-audit (the twice-recurred defect class, hunted at all 20
+D-031 claims).** Verdict: **extinct this round** — 20/20 present in
+load-bearing words; append-only proven (+77/−0); every dotted event literal
+inside the closed taxonomy; AC-1..AC-16 all reference mechanisms that exist;
+the four cross-file stories (after-hours, shadow, demand-pull, two-person
+powers) are ONE story; no fork silently decided (F-002/F-004/F-005 territory
+checked expressly); canon kept with the one genuine Vision-§V tension (B-7
+third bound) founder-flagged in the spec's own text. Findings: 1 P2 (W4A-1
+freeze-capability edge — cured same-turn) + 5 P3 (all cured, D-032). "The
+founder can read this ledger as a record that means what it says."
+
+*Convergence read: NOT converged (2 P1s) — but the first wave with a whole
+defect class returning clean, the second consecutive wave with a falling
+finding count, and a red-team closing statement that names the now-closed
+seams as the remaining distance. **Wave 5 is the convergence test.***
