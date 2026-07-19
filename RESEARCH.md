@@ -655,7 +655,17 @@ user-uploaded media — reporting mechanics, preservation windows, and their
 interaction with crypto-shredding and legal holds (sweep S3-13);
 (13) **Title VI meaningful-access obligations** for recipient-facing guidance
 language (limited-English-proficiency populations at federally-funded
-institutions) — bears on F-002's ruling either way (sweep S3-7).
+institutions) — bears on F-002's ruling either way (sweep S3-7);
+(14) **the direct-honor path's FERPA mechanics** (F-005: whether §99.10
+own-record access through the vendor dissolves the redisclosure conflict;
+the debarment exposure of option (a)) — *F-005 already cited "item 14"; the
+crucible's W7A-3 found that citation pointing at a list that ended at (13) —
+repaired here*;
+(15) **litigation-readiness of the proof log itself** (BS-12: buyer-side
+counsel's view of a record that binds its own customer; authentication and
+hearsay posture, FRE 902(13)/(14) self-authentication via the shipped
+verifier, discovery scope of `ai_runs`) — rides beside items 4 and 9, and
+F-006's four faces bear on it.
 
 ---
 

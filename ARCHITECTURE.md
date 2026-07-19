@@ -124,9 +124,10 @@ enumerated (a model call whose inputs include elevated content; a merge that
 materializes predecessor text), and each **stamps its output row with the
 highest shield level of its inputs** — an `ai_runs` row derived from an
 elevated report is itself shield-scoped, its evidence text withheld from
-non-cleared viewers (U5 may show a cleared candidate *reference* — id + hash —
-to the owning operator; the paraphrased evidence renders only to
-shield-cleared roles). This is internal role-scoping of our own stores; it
+non-cleared viewers (U5 may show a candidate *reference* — id + hash — **only
+to shield-cleared viewers**, per W6-3; the paraphrased evidence renders only
+to shield-cleared roles — the earlier "to the owning operator" wording
+contradicted W6-3 on a floor-2 surface and is corrected, cures W7-5). This is internal role-scoping of our own stores; it
 depends on no fork (F-004 governs what reaches the *provider*; this governs
 who reads the *output*). The GATE_CHECKS floor test extends: no
 elevated-derived text reachable by implicated-chain roles from any store,
@@ -144,10 +145,22 @@ test cannot see because it exits through the VENDOR'S store):* an elevated
 card's CMMS packet carries a **structurally minimal evidence summary** (issue
 + location + priority — no reporter-context narrative, no who-knew-what), or
 a shield-officer-reviewed summary where minimal is operationally
-insufficient; §5.3's `RedactedPacketView` law is extended to strip
+insufficient (**the officer-review task carries the W3-2 floor-4 waiting-task
+clock** — cures W7-6, the third new-waiting-task-born-outside-the-clock-class
+recurrence); §5.3's `RedactedPacketView` law is extended to strip
 elevated-derived narrative text, and the GATE_CHECKS floor test covers packet
-composition — what leaves for the campus CMMS from an elevated card can
-never re-identify the reporter in a population of three.
+composition. **And the metadata channel is named honestly (cures W7-2 —
+content minimality cannot close it):** a work order for *that* closet,
+created minutes after the confrontation, re-identifies through the
+timestamp join no content rule touches — so **non-urgent elevated pushes are
+timing-decorrelated** (batched to the campus's normal WO cadence, jittered
+within the repair SLA; urgent ones fall to shield-officer judgment, where
+speed-vs-shield is a recorded human ruling). What is engineered is content
+minimality + push-timing decorrelation + officer judgment on the urgent
+residual; **in a small-enough population with an irreducible location, the
+residual risk is real and is named to the shield officer rather than
+claimed away** — the earlier "can never re-identify in a population of
+three" sentence overclaimed and is retired (W7-2's honesty leg).
 
 **Steps.** (1) Channel adapter parses (email path: DMARC-checked; failing DMARC
 → `unverified` tier, never dropped); (2) media lands in the content store
@@ -256,9 +269,17 @@ never forks. Events: `workorder.drafted/pushed/linked/status_changed/closed`.
 projection composes from a **`RedactedPacketView`** — a type that structurally
 lacks reporter identity and raw-report content, exactly as the guidance
 composer's view does (§5.6). What the campus CMMS receives is the issue, the
-location, the evidence summary, the priority — never who reported it. A
-GATE_CHECKS floor test asserts no reporter-identifying field is reachable from
-any projection type.
+location, the evidence summary, the priority — never who reported it. **For an
+elevated card the law tightens (W6-2/W7-2, carried HERE where every CMMS
+projection is governed — cures W7A-1, the §5.0 promise this section didn't
+keep):** the evidence summary is structurally minimal (issue + location +
+priority — no reporter-context narrative, no who-knew-what) or
+shield-officer-reviewed; `RedactedPacketView` strips elevated-derived
+narrative text (the model's paraphrase is bytes the type must exclude, not
+just fields); and non-urgent elevated pushes are timing-decorrelated per
+§5.0(iii). A GATE_CHECKS floor test asserts no reporter-identifying field is
+reachable from any projection type **and covers elevated packet composition
+(content + the §5.0(iii) timing rule)**.
 
 **Two-sided edit conflicts (poll-to-track means both sides move):** a conflict
 matrix governs — **their record wins on work-order fields** (status, assignee,
@@ -381,7 +402,14 @@ inside one, the anomaly bands widen to the window's ratified values (or
 deltas route to a scheduled batch-review lane) so the registrar's normal
 tides don't bury the operator in false parks — while OUTSIDE a declared
 window the tight bands hold, and a mid-semester 30% swing is still exactly
-the anomaly the guard exists to park. Each delta seals as `impact.reassessed{delta, cause,
+the anomaly the guard exists to park. **What the window does NOT widen
+(W7's P3 — the guards that make this safe are named as unwidened):** SEC-7's
+addition-provenance checks and identity-diff re-touch, B-5's approved-
+audience envelope band (§5.6, calendar-blind by design), and the
+removals-freeze on `sync_degraded` all hold at full strength inside a churn
+window — the window relaxes the false-park nuisance, never the approval or
+provenance physics; the residual alarm load that shifts onto SEC-7's
+re-touch during move-in is a named, accepted cost. Each delta seals as `impact.reassessed{delta, cause,
 ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
 standing approval only within these guards; any criteria or content change
 still invalidates per §5.6. The proof
@@ -548,6 +576,11 @@ growth **beyond** it (recompute, doubt-expansion cascade, or a graph-release
 addition) **parks the delta and re-shows the approver the current audience** —
 no send to a materially larger population than a human actually blessed, and
 the approver's sealed artifact can never diverge arbitrarily from reality.
+**This band is calendar-blind by design (W7A-7):** §5.5's churn windows widen
+only the impact lane's anomaly bands; the approval envelope re-parks at its
+fixed tolerance even during move-in — approval integrity over operator
+convenience, and the extra churn-window re-shows are a named cost, absorbed
+where possible by the scheduled batch-review lane upstream.
 **Doubt-expansion has a ceiling:** any expansion whose resolved set exceeds a
 fraction of the tenant's population (Registry seed) requires ratification
 before send — campus-wide reach is never reachable by rule composition alone.
@@ -699,7 +732,11 @@ and a substituted blob is verifier-detectable); row hashes are computed over an
 issuance** and timestamped by **two independent RFC 3161 TSAs** with an LTV
 re-stamp policy; deletion emits `retention.shredded{...}` and a post-restore
 discontinuity emits `anchor.superseded` — the verifier distinguishes lawful
-shred and declared-gap supersession from tampering. **The sequencer
+shred and declared-gap supersession from tampering, **and asserts
+shred-at-or-after-clock (cures W7's P3: `retention.shredded` carries
+`{clock, policy}`, so an attributed EARLY shred — the hasten-the-shred
+gaming angle on the confession's reach — reads as a flagged anomaly, never
+as lawful)**. **The sequencer
 isolates poison (cures B-19a):** an unfoldable staging row (malformed payload)
 is quarantined to a dead-letter table and paged — never stalling the tenant's
 whole chain across all namespaces; the fold continues, the quarantined event
@@ -732,10 +769,20 @@ construction, no notice to open it on (cures CF-1). An un-anchored appeal
 opens as `appeal.opened{by, concerns: uncovered_claim{description, where,
 when}}`, routes to the named human like every other, and its sealed answer —
 covered / should-have-been (a correction follows) / correctly-not-covered
-(with the reason) — closes it; unanswered appeals age
-into the same visible-escalation machinery as stale notices; and per E10.6's
-posture, an appeal the institution stonewalls is honorable by Libration
-directly. No verdict in this system — including `not_campus`, a narrowing,
+(with the reason) / **record-expired (the honest fourth answer, cures W7-3:
+"whether you were covered is no longer derivable — the record lawfully
+expired at [clock]; here is what the named human can still tell you" — never
+a fabricated yes or no over a shredded record)** — closes it; unanswered
+appeals age into the same visible-escalation machinery as stale notices; and
+per E10.6's posture, an appeal the institution stonewalls is honorable by
+Libration directly. **The door does not require a live campus login (cures
+W7-3 — the person MOST likely to ask late is exactly the person the IdP has
+deprovisioned):** a departed member reaches the same standing question
+through an **identity-verified non-SSO path** (identity proofing against the
+card's own reach handles or documented identity, shield-and-privacy rules
+unchanged) — the Vision grants the question to "anyone our systems leave
+unwarned," and graduation must not close the only door; the door's own
+record-retention slice rides the F-006 fork beside the reach-ref clock. No verdict in this system — including `not_campus`, a narrowing,
 or `no_impact_beyond_repair` — is unappealable or secret.
 
 **Export redaction (floor 2 at the last boundary):** proof exports redact
@@ -782,7 +829,23 @@ recipient whose refs lawfully shredded before discovery seals
 **`correction.reach_expired{count, clock_ref}`** — an explicit accounting
 that the vow's reach ended at a ratified clock, never an empty loop — and
 the named human owns the last inch with what is still lawfully known (the
-k-thresholded criteria trace survives shred by construction); (3) a bounded
+k-thresholded criteria trace survives shred by construction). **Discovery
+stops the janitor (cures W7-1 — the cure's own blind side: refs still
+running at discovery):** a `harm_correction` reopen **pauses the shred
+clocks on that card's referenced person-content immediately and
+automatically**, pending two-person legal-hold review — the same
+pause-then-reconcile primitive as W4-2's restore-side pause, with the same
+bounded, paged escalation — because a discovered guidance-harm is the
+textbook "reasonable anticipation of litigation," and our own retention
+automation must never destroy a harmed person's reach handle *after the
+duty to reach them attached*. **The vow's reach also does not end silently
+at tenant exit (cures W7-4 — W6-1's defect at a second, unratified
+trigger):** the exit ceremony (E5.8/D-022.3) gains a **vow-accounting
+step** sealed before the chain closes — an exit-analog of `reach_expired`
+enumerating the audience-of-record counts whose reach ends with the KEK —
+and *who owes the confession after exit* (the institution holds the
+record; a duty-transfer clause in the MSA is the honest candidate) is a
+values question on the founder's fork, not a silent hard stop (F-006); (3) a bounded
 timer (Registry seed) forces the block to a named-human decision rather than
 blocking forever — **this third bound is founder-flagged (D-031): it creates a
 lawful path where our outward explanation may release before the harmed person
@@ -891,7 +954,12 @@ if a pilot demands digital handoff) and the card **holds open until a named
 human confirms the handoff landed** (`redirect.handoff_confirmed{by}`);
 (4) tenant validation law: **no configured handoff channel ⇒ the tenant cannot
 be activated** — the go-live blocker is a schema constraint, not a checklist
-item. A declared dependency that turns a routine failure into personal danger
+item. **Life over shield, as a ruling not an accident (W7's P3):** the
+tripwire fires this path BEFORE shield evaluation completes, so an
+elevated-to-be report's content reaches the safety desk pre-shield — that
+precedence is deliberate and sealed (the safety desk is not the accused
+party, and a life-safety handoff outranks the shield in the one place they
+can collide); the shield re-asserts over every subsequent surface. A declared dependency that turns a routine failure into personal danger
 (Goal §4.6) escalates through this same path. The false-deflection is the
 accepted error; the missed emergency is not.
 

@@ -265,7 +265,10 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
   nor deadlock — to the same "nothing waved away" bar as the happy path.
   **The trace includes an in-gap crypto-shred and an in-gap legal hold (W4-2):
   the restore must re-execute the shred (no resurrected DEK survives) and
-  re-perform the hold before any clock resumes.**
+  re-perform the hold before any clock resumes. Two wave-7 legs (W7's P3): a
+  late `harm_correction` reopen against refs near their clock (the pause must
+  fire, `reach_expired` only where refs died BEFORE discovery) and an
+  elevated card's CMMS push (content minimal AND timing-decorrelated).**
 - AC-16 **the reporter shield holds end to end** (CF-4's promised AC, written
   at last per the W3 audit): an elevated synthetic report is invisible to
   implicated-chain operators at every surface (queue, card, CMMS packet,
@@ -384,6 +387,49 @@ disturbance to the settled flow. **Draft text, verbatim:**
 installer (E4.1) so traveling digests carry the status; (4) note: the draft
 says "founder-locked" — seat it only *after* locking this groundwork, so the
 sentence is true at birth.
+
+## 7b · THE LOCK AGENDA — everything awaiting the founder, in ONE place
+
+*(Born of crucible W7A-2: founder items had scattered across D-030, D-031,
+D-034, and spec flags — "a list the founder is expected to read must exist as
+one artifact, or no record may claim additions to it." This section is that
+artifact; every wave that routes an item to the founder MUST add it here in
+the same change. Nothing below is decided by the pass.)*
+
+**The forks (FORKS.md carries options + recommendations):**
+F-001 product name · F-002 recipient language access · F-003 E16.7
+first-production-deployment trigger · F-004 E7.5 "unminimized" reading ·
+F-005 FERPA vs direct-honor · **F-006 when may the vow's reach end** (the
+confession's expiries: the B-7 third-bound timer, the W6-1 audience
+reach-ref clock, the W7-4 tenant-exit duty transfer, the W7-3 departed-
+member door's record slice — one values question, four faces).
+
+**Ratifications and one-way doors (lock items):**
+1. **GOV-A — the founding record's custody** (one laptop, no remote,
+   hold-close paraphrases aboard, GitHub-CI future) — decide before Build
+   Phase 1; nothing pushes to any remote until ruled.
+2. **Hold-close §3 amendment** — ratify or strip the paraphrases.
+3. **SEC-6/BP-7 — the solo-phase mapping of every two-person power**
+   (checkpoint-signing key · legal holds · corrections-under-freeze) + the
+   founder-incapacity plan.
+4. **BP-2 — the §22 oracle aggregate fix** (cliff 8: not-found must fail;
+   AC-8's assert-as-executed is the interim guard).
+5. **GOV-1 — the Anthropic-affinity disclosure** (the accountable hand AND
+   the examiner fleet are Anthropic models; ratify knowingly).
+6. **GOV-2 — the P0-checkpoint mechanism** (a sealed ledger row + the
+   visible session report; used by waves 2, 5, 6, and 7 while awaiting this
+   confirmation).
+7. **The unruled-forks-at-lock rule** (decide-by events + on-silence
+   behavior for every open fork).
+8. **SLO/Registry values ratification** (§8.1 proposals; §18 seeds:
+   verification windows, cap bands, tripwire lexicon, anomaly thresholds,
+   quiet hours, reconciliation window, churn-window bands).
+9. **Successor-Goal seating** (§7 above, after lock).
+10. **The D-030 readiness workstream** (human-capacity model FIRST — the one
+    gap all four blind-spot lenses agreed on — then insurance, provider DPA,
+    HECVAT-AI, IR/breach, vendor BC, adoption model, minors/cross-border,
+    contractor clocks, cost curve) + the D-034 pilot-queue items
+    (BS-6/12/21/22/29/30/31).
 
 ## 8 · The adversarial sweep — findings ledger
 
@@ -1126,3 +1172,62 @@ trend holds a third wave: material findings only between the newest cures
 and un-paired machinery; the core untouched since wave 2. **Wave 7 (verdict
 + records + the actually-fielded evidence lane) is the next convergence
 test.***
+
+#### Wave 7 — the third convergence test, three lanes (2026-07-19)
+
+**W7-E · The evidence lane (the E1 cluster, actually fielded — discharging
+W6A-2).** **PRESUMPTION LIFTED — the pass's first fully-clean lane.** All 21
+memory-product-landscape claims verified live against primary sources: zero
+wrong-at-date, zero unlocatable; three immaterial supersessions (Kuzu as a
+third Graphiti backend; Letta's repo migration; Mem0's SOC-2 Type II in
+progress) — each reinforcing the survey. The strongest counter-case
+(Zep/Graphiti: genuine four-timestamp bitemporality, typed ontologies, BYOC)
+steelmanned at full strength and still fails the spine on proof physics
+(no hash chain/WORM/sealed-store), hard tenancy (`group_id` is app-level),
+and the fact that the extraction pipeline — the product's actual value — is
+the part we don't want. Mem0 deleting graph support and Cognee defaulting
+all-Postgres corroborate the substrate verdict. Spot checks: 99.67(e)
+five-year debarment verbatim-confirmed; MSU 2026-02-10 confirmed in every
+particular; Twilio $4.50 brand fee confirmed with fee-class nuance intact.
+**D-002 stands on fully verified ground end-to-end.**
+
+**W7-V · Verdict lane.** 4 P1 — the fourth consecutive wave where every
+material finding is a prior-wave-cure × un-paired-machinery seam; the core
+untouched a seventh time ("several of its locks composing correctly on
+cases nobody wrote — the signature of a sound machine"). W7-1 discovery ×
+still-running shred clocks (the janitor after the duty attached) → CURED
+§5.7 (automatic pause + hold review; verifier asserts
+shred-at-or-after-clock). W7-2 the elevated packet's timestamp join →
+CURED §5.0(iii)/§5.3 (timing decorrelation; the "population of three"
+overclaim retired for honesty). W7-3 the departed never-told person had no
+door and no honest answer → CURED §5.7 (non-SSO identity-verified door;
+`record-expired` fourth answer). W7-4 tenant exit ended the vow silently →
+CURED §5.7 (exit vow-accounting; duty-transfer to F-006). P2s/P3s all
+cured (W7-5 contradiction; W7-6 clock; BS-28 unwidened guards; life-over-
+shield sealed as a ruling; AC-15 legs). Composition pairs: calendar×envelope
+HOLDS, packet×manual-fallback HOLDS by construction, witness×substitution
+HOLDS; reach_expired×appeals and clock×exit BROKE and are cured above.
+
+**W7-A · Records lane.** 9/10 D-034 cure-sites verbatim; W6A-1's forensic
+correction git-exact; append-only intact; headers singular; forks
+undecided; `correction.reach_expired` lawfully in the taxonomy; the
+disposition map arithmetically complete (31/31). **But the recorded-but-
+absent class recurred in cross-reference form** (W7A-1: §5.0 promised a
+§5.3 extension §5.3 didn't carry — now carried), and two map claims named
+artifacts that don't hold them (W7A-2 GOV-2 "added" to an agenda that
+existed nowhere as one artifact; W7A-3 BS-12 "rides the counsel list" +
+F-005's phantom item 14). **Class cure: GROUNDWORK §7b — THE LOCK AGENDA —
+now exists as the single consolidated founder artifact, and the
+one-artifact law is pass law (D-035.7).** Counsel items (14)/(15) repaired
+into RESEARCH. W7A-5's boundary ruling executed: contested-canon values
+trades are forks — **F-006 ("When may the vow's reach end?") consolidates
+the confession's four expiries** (B-7 timer · reach-ref clock · exit duty ·
+door slice) with options and a ranked recommendation. W7A-4's limitation
+accepted and named (the W2-C original lives in the session archive; the map
+is the binding record).
+
+*Convergence read: NOT converged (7 material P1 across two lanes, all cured
+same-turn) — but the first fully-clean lane landed, the core is untouched
+seven waves running, and the record-hygiene class got a structural cure
+(§7b + the one-artifact law), not another per-instance patch. **Wave 8 is
+the next convergence test.***

@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 5 · Ruled: 0**
+**Open forks: 6 · Ruled: 0**
 
 ---
 
@@ -202,5 +202,56 @@ is most of what E10.6 protects; only genuine third-party redisclosure needs
 (b). Second: **(b)** if counsel finds (a)'s theory too thin. Confidence:
 low — this is law + covenant, both yours, and it needs a lawyer before a
 recommendation is worth much. Added to the counsel list (item 14) regardless.
+
+**Ruling.** *(pending)*
+
+---
+
+## F-006 · When may the vow's reach end? — OPEN — 2026-07-19 (crucible B-7/W6-1/W7-3/W7-4 consolidated; opened per W7A-5's boundary ruling)
+
+**The fork.** Vision §V's confession ordering ("we tell that person first")
+and its standing question ("anyone our systems leave unwarned… may put the
+same question") are absolute on their face — but four pieces of machinery
+give the vow's *reach* an ending, and each ending is a values trade on
+contested canon, which this pass's own law sends HERE, not to a spec flag:
+(1) the **B-7 third bound** — a bounded timer that can release Libration's
+outward explanation before the harmed person is reached; (2) the **W6-1
+reach-ref clock** — the retention clock on audience-of-record reach handles,
+after which a harmed person cannot be enumerated (`correction.reach_expired`
+seals the accounting); (3) the **W7-4 tenant-exit trigger** — whole-KEK
+destruction ends reach at the institution's timing (the exit vow-accounting
+seals it; who owes the confession after exit is unowned); (4) the **W7-3
+departed-member door's record slice** — how long the non-SSO door can still
+answer "was I covered." The machinery for all four is built and honest
+(nothing expires silently; everything seals an accounting); what is NOT the
+machine's to decide is where the lines sit and who carries the duty past
+them.
+
+**Options.**
+- **(a) Maximal reach:** no timer release (the block holds until reached or
+  last-inch accepted); reach-refs ride the card-lifetime/proof-log clock;
+  the MSA transfers post-exit confession duty to the institution with a
+  named contact; the door answers as long as the proof log lives. Buys: the
+  vow at full strength. Costs: over-retention of person-data the rest of
+  the covenant works to minimize; a heavier MSA ask; the timer's
+  deadlock-risk returns to named humans.
+- **(b) Ratified bounds with sealed accounting (the engineered default):**
+  founder-set timer, clock, exit accounting, and door window — each named,
+  each sealed when it ends the reach, none silent. Buys: minimization and
+  the vow honestly balanced, every ending on the record. Costs: the vow
+  genuinely ends for the late-discovering person past the bounds — you are
+  choosing where.
+- **(c) Asymmetric:** maximal reach for `harm_correction` specifically
+  (harm suspends minimization: refs held at card-lifetime for any card that
+  ever dispatched guidance), ratified bounds elsewhere. Buys: the vow
+  strongest exactly where it binds hardest; minimization intact for the
+  unharmed majority. Costs: two retention regimes to explain to counsel and
+  buyers.
+- **Recommendation.** First: **(c)** — the covenant's own asymmetry (the
+  harmed person outranks tidiness) argues reach-refs for *guidance-bearing*
+  cards deserve the longer clock, while the timer and exit-duty take
+  ratified bounds with accounting. Second: **(b)** uniformly if counsel
+  finds (c)'s dual regime untenable. Confidence: moderate on the shape; the
+  values are yours, with counsel (items 11/14/15 bear on all four faces).
 
 **Ruling.** *(pending)*

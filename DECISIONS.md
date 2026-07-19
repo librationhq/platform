@@ -1520,3 +1520,91 @@ next convergence test.** **Gate check.** Prime Directive (W6-1 was the vow
 acquiring an unratified expiry; it now expires only at a clock the founder
 ratifies with the trade named, and never silently). **Confidence.** High on
 cures; wave 7 owns the verdict.
+
+---
+
+## D-035 · The wave-7 cure round — the vow's four expiries become one fork; the one-artifact law — 2026-07-19 (crucible W7-1..W7-6, W7A-1..7; evidence lane: presumption LIFTED)
+
+**Context.** Wave 7 ran three lanes. The **evidence lane** returned the
+pass's first fully-clean lane: all 21 memory-product-landscape claims
+verified live (zero wrong-at-date, zero unlocatable; three immaterial
+supersessions that all point D-002's way), the Zep/Graphiti steelman argued
+at full strength and still failing the spine's proof-physics and hard-
+tenancy needs, and the three EV-R spot checks re-confirmed — **the E1
+cluster's unverified presumption is LIFTED; D-002 stands on fully verified
+ground end-to-end.** The **verdict lane** found 4 P1s — a fourth consecutive
+wave where every material finding is a seam between the prior wave's cures
+and machinery never run as a pair; the core untouched a seventh time. The
+**records lane** found the recorded-but-absent class recurred in
+cross-reference form (a §5.0 promise §5.3 didn't keep) and two
+disposition-map claims naming artifacts that don't carry them — with the
+root cause named: *no consolidated artifact existed for the lists the
+founder and counsel are expected to read.*
+
+**Decision — cures in spec text, verified by grep before this record:**
+1. **W7-1 (P1):** a `harm_correction` reopen now **pauses the card's
+   referenced person-content shred clocks automatically**, pending
+   two-person hold review (the W4-2 pause primitive, discovery-side) — our
+   janitor can no longer destroy a harmed person's reach handle after the
+   duty attached (§5.7). Companion P3: the verifier asserts
+   shred-at-or-after-clock, closing the hasten-the-shred angle.
+2. **W7-2 (P1):** non-urgent elevated CMMS pushes are **timing-decorrelated**
+   (batched/jittered within SLA; urgent → recorded officer judgment), and
+   the overclaiming "can never re-identify in a population of three"
+   sentence is retired for an honest statement: content minimality + timing
+   decorrelation + a NAMED small-population residual (§5.0(iii)/§5.3).
+3. **W7-3 (P1):** the standing question gains a **non-SSO identity-verified
+   door** for departed members and an honest fourth answer —
+   **record-expired** — so the graduated wheelchair user has a door and
+   never gets a fabricated yes/no over a shredded record (§5.7).
+4. **W7-4 (P1):** the exit ceremony gains a **vow-accounting step** sealed
+   before chain close; who owes the confession after exit goes to the
+   founder (F-006), not to silence (§5.7).
+5. **W7-5/W7-6 (P2):** the §5.0 owning-operator sentence corrected to
+   W6-3's law; the officer packet-review task carries the W3-2 clock.
+   **P3s:** BS-28 names its unwidened guards (SEC-7, B-5 envelope,
+   removals-freeze) + the envelope's calendar-blindness stated in §5.6
+   (W7A-7); life-over-shield precedence sealed as a deliberate ruling
+   (§5.8); AC-15 gains the reopen-near-clock and elevated-push legs.
+6. **W7A-1 (P1, the recurred class):** §5.3 itself now carries the
+   elevated-packet law (minimal-or-officer-reviewed; RedactedPacketView
+   strips elevated-derived narrative; GATE_CHECKS covers packet
+   composition + timing) — the §5.0 promise is kept where CMMS projections
+   are governed.
+7. **W7A-2 (P1):** **GROUNDWORK §7b — THE LOCK AGENDA — now exists as the
+   one consolidated artifact**: all six forks + ten lock items (GOV-A,
+   hold-close, SEC-6/BP-7, BP-2, GOV-1, GOV-2, unruled-forks rule,
+   SLO/Registry, successor-Goal seating, the D-030/D-034 workstream).
+   **The one-artifact law is pass law from this record forward:** a list a
+   founder or counsel is expected to read exists as ONE artifact, or no
+   record may claim additions to it; every future founder-routing adds to
+   §7b in the same change. (Candidate §21 Live Rule at lock — the founder's
+   to ratify.)
+8. **W7A-3 (P1):** the counsel list now carries **item (14)** (F-005's
+   FERPA mechanics — repairing the phantom citation) and **item (15)**
+   (BS-12 litigation-readiness) in RESEARCH §S6.
+9. **W7A-5 (P2, the boundary ruling):** contested-canon values trades are
+   FORK-shaped by FORKS' own preamble — so **F-006 "When may the vow's
+   reach end?"** consolidates the B-7 third-bound timer, the W6-1 reach-ref
+   clock, the W7-4 exit duty, and the W7-3 door slice into one fork with
+   options and a recommendation (first: asymmetric — maximal reach for
+   harm-corrections, ratified bounds elsewhere). B-7's and W6-1's spec
+   flags now resolve to F-006 via §7b. Parameter *ratifications* (SLOs,
+   Registry seeds) remain lock items — the boundary is recorded.
+10. **W7A-4 (P2, accepted limitation):** the recovered W2-C 31-finding
+    report lives in the session archive
+    (`~/.claude/projects/...f2f63696.../subagents/agent-af603163749435098.jsonl`),
+    outside the six files; D-034's map is the binding record and this
+    pointer is its audit trail — a new file was not minted (six-file law;
+    the trade is named rather than silent). **W7A-6 (P3):** BS-15's referent
+    is the D-030 pilot-readiness workstream; "pilot docket" was that
+    workstream's informal name.
+
+**Convergence read.** Wave 7: 4+3 material P1 (all cured), the first fully-
+clean lane (evidence), the core untouched a seventh time. NOT converged —
+but the frontier narrowed again: every P1 was either a seam of the newest
+cures or a record-hygiene defect whose class cure (§7b + the one-artifact
+law) is structural, not per-instance. **Wave 8 is the next convergence
+test.** **Gate check.** Prime Directive + Gate 5 (W7-1 was the machine
+destroying its own duty's evidence; the pause closes it). **Confidence.**
+High on cures; wave 8 owns the verdict.
