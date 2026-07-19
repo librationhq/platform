@@ -497,3 +497,66 @@ written from what wave 1 teaches.*
 
 *Challenges, adjudications, cures, and the WITHSTOOD register land here as
 examiners return. No finding dies silently; no survival goes unrecorded.*
+
+#### Stage-1 blind verdicts returned (compact record; formal challenges arrive with each examiner's stage-2 comparison)
+
+**W1-R2 (language/runtime/evals) — verdict returned; stage 2 in flight.**
+Blind verdict: Python spine ~85% (agent-reliability evidence, eval-ecosystem
+gravity, the canon's own Python oracle, runtime-validation culture) ·
+no-agent-framework thin typed calls ~90% ("forced by the constitution's own
+architecture — floors-as-code, three planes") · Postgres-as-truth ~95% ·
+in-repo hash-pinnable eval suite as *constitutionally forced* (E19.7 — an
+argument stronger than the committed record's own) · fictional fixtures +
+de-identification bar. Divergences to prosecute: Pydantic-AI as the model-call
+boundary vs raw SDK; a warm second provider (recorded-fallback + confidence
+penalty) vs single-primary; DBOS-now (~70%, for durable timers + exactly-once)
+vs boring-queue-first; Langfuse self-hosted at day one; **Inspect rejected**
+("model benchmarking, not a product regression suite") vs D-005's commitment.
+
+**W1-R1 (data spine) — verdict returned; stage 2 in flight.**
+Blind verdict ≈ the committed core, independently: Postgres spine ·
+event-sourced append-only proof log · hash chain + signed Merkle checkpoints +
+external anchors + published open verifier · hash-then-shred · graph and
+baselines as human-ratified immutable revisions · pgvector as index-over-
+attributable-records · memory products "illegal three ways under this canon" ·
+QLDB/Kuzu as the buy-the-engine cautionary precedents (~90% core confidence).
+Divergences to prosecute: **database-per-institution as primary tenancy**
+(with RLS retained inside each tenant DB for the reporter shield) vs pooled
+RLS + reserve tier; salted content commitments; a customer-held checkpoint
+feed; dual independent TSAs; per-record DEK / per-institution KEK; deletion
+itself as a recorded event; vanilla-≥16 posture vs the committed PG18-native
+temporal-constraint reliance.
+
+**W1-R3 (platform floor & surfaces) — verdict returned; stage 2 in flight.**
+Blind verdict ≈ committed: AWS + **plain RDS PG18, deliberately not Aurora**
+(same Gate-4 reasoning) 90% · Multi-AZ + PITR + cross-region snapshots,
+honest hours-scale DR · OpenTofu 60/40 (state encryption + governance + E5.7
+symmetry) · Vite/React SPA console, no Next.js ("a second backend beside the
+Python spine") 85% · monorepo + uv + pnpm, no meta-build-tool 90% · Object-
+Lock witness pattern · fictional-data-only ladder · OIDC-only CI. Divergences
+to prosecute: member reach as email/SMS floor + Declarative-Web-Push
+enhancement with the native wrapper deferred-until-adoption-data vs the
+committed Capacitor-at-reach-phase; React Aria substrate (blind to the
+founder's Design System — fence held; composability question); separate AWS
+accounts per environment + SCPs (strengthening); third-party audit before
+first procurement ("no CI pipeline can honestly generate a VPAT"); AWS-over-
+Azure at 65% with a named flip condition (an Azure-committed pilot campus).
+
+**W1-R4 (integration/reach/tenancy/reliability doctrine) — verdict returned;
+stage 2 in flight.** Blind verdict ≈ committed doctrine to an unusual degree:
+push-create/poll-track with webhooks-as-latency-hints-never-truth · the
+integration boundary as a floor-2 redaction boundary · per-channel state-
+evidence physics matching §5.6a nearly row-for-row (SMS tops out at gateway-
+accepted; app-side receipts; DTMF as the strong ack) · provided-number consent
+with the emergency exception held in reserve, never standing · pooled Postgres
++ FORCE RLS + SET LOCAL discipline + per-tenant keys · no on-prem, sold as the
+drilled exit instead · degradation ladder with the campus email inbox as the
+designed degraded front door · business-hours on-call honesty. Divergences to
+prosecute: **query-at-need, never mirror** (hold NO rosters; resolve
+membership at send time; only send-time snapshots persist — a P1-class
+challenge to the committed membership-adapter design on §10/E10.4 grounds) ·
+LTI 1.3 + NRPS as the sanctioned Canvas path vs the committed Canvas-API-keys
+reading · one-master-per-field vs the conflict matrix · integration state as a
+fourth honest state-set · wedge-needs-zero-SIS at first rung · revocation-rule
+date nuances (to reconcile with E2's regulatory findings) · 10DLC
+brand-of-record lean (per-campus campaigns under our ISV brand).
