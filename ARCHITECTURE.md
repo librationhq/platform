@@ -130,7 +130,24 @@ shield-cleared roles). This is internal role-scoping of our own stores; it
 depends on no fork (F-004 governs what reaches the *provider*; this governs
 who reads the *output*). The GATE_CHECKS floor test extends: no
 elevated-derived text reachable by implicated-chain roles from any store,
-including `ai_runs`.
+including `ai_runs`. **Three completions (W6):** (i) *even the existence
+signal is scoped (cures W6-3):* an elevated duplicate-candidate REFERENCE
+(id + hash, text withheld) renders only to shield-cleared roles — a withheld
+candidate on the implicated supervisor's own card would itself announce "a
+shielded report exists about this incident"; merges involving an elevated
+card are shield-officer-ratified. (ii) *human copies inherit the class rule
+(cures W6-7):* any content-bearing field authored in an elevated card's
+context (operator notes, clarify drafts) inherits the stamp — the rule is
+written before the first such surface exists, not after. (iii) *the outbound
+packet is the boundary member of this class (cures W6-2 — the leak the gate
+test cannot see because it exits through the VENDOR'S store):* an elevated
+card's CMMS packet carries a **structurally minimal evidence summary** (issue
++ location + priority — no reporter-context narrative, no who-knew-what), or
+a shield-officer-reviewed summary where minimal is operationally
+insufficient; §5.3's `RedactedPacketView` law is extended to strip
+elevated-derived narrative text, and the GATE_CHECKS floor test covers packet
+composition — what leaves for the campus CMMS from an elevated card can
+never re-identify the reporter in a population of three.
 
 **Steps.** (1) Channel adapter parses (email path: DMARC-checked; failing DMARC
 → `unverified` tier, never dropped); (2) media lands in the content store
@@ -357,7 +374,14 @@ narrowing, because a truncated batch file must never silently drop residents
 from a live safety audience. A **magnitude anomaly guard** parks any single
 delta > 5% of the audience or > 25 members (Registry seeds) in either
 direction for a human; adapter `sync_degraded` or freshness anomalies freeze
-removals entirely. Each delta seals as `impact.reassessed{delta, cause,
+removals entirely. **The guard is calendar-aware (cures BS-28 — move-in,
+add/drop, and end-of-semester churn exceed the bands BY CONSTRUCTION):**
+the tenant's ratified academic calendar declares expected-churn windows;
+inside one, the anomaly bands widen to the window's ratified values (or
+deltas route to a scheduled batch-review lane) so the registrar's normal
+tides don't bury the operator in false parks — while OUTSIDE a declared
+window the tight bands hold, and a mid-semester 30% swing is still exactly
+the anomaly the guard exists to park. Each delta seals as `impact.reassessed{delta, cause,
 ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
 standing approval only within these guards; any criteria or content change
 still invalidates per §5.6. The proof
@@ -557,8 +581,13 @@ binds the artifact, not merely the witness (cures W4-1 — the SEC-3/SEC-17
 discipline applied to its own newest mechanism):** the witness receives the
 correction's **render-hash-bound summary** (a **human-readable content
 summary** — the witness exercises real second judgment on what the correction
-*says*, never a bare hash — plus audience count and the hash itself) read
-back over the independent channel, and the sealed ack **quotes that hash** — an attacker holding the console credential cannot
+*says*, never a bare hash — plus audience count and the hash itself),
+**platform-derived from the hash-bound rendering artifact and delivered over
+the witness's registered channel** — never composed or relayed by the
+requesting approver, and its derivation is oracle-tested exactly as the
+approval artifact's is (cures W6-4: the S3-10 lesson applied to its own
+newest ceremony — a compromised console must not pair a benign summary with
+a malicious hash) — and the sealed ack **quotes that hash** — an attacker holding the console credential cannot
 collect a valid ack by describing a different correction, because the ack
 that seals is an acknowledgment of *these bytes to these people*, not of a
 phone call. Floor 1 stays open (a life-safety correction never deadlocks)
@@ -716,7 +745,8 @@ never who reported, unless lawful compulsion opens that door through the
 D-014 lawful-order pathway.
 
 **Corrections are events, never edits.** `correction.issued{corrects_event_id,
-reason, actor}`; surfaces render the corrected state with the history visible
+reason, actor}` (the family also carries `correction.reach_expired` — W6-1's
+honest accounting, inside the closed taxonomy's existing namespace); surfaces render the corrected state with the history visible
 (the demo's correction doctrine, graduated). Retractions are corrections with
 reach: a corrected active notice re-notifies its recipients through the same
 delivery machinery. **The confession ordering is machinery, not culture**
@@ -739,7 +769,20 @@ harm*, e.g. hospitalized with a destroyed phone, does not deadlock the world;
 the named human owning the last inch is the covenant's "answer for making it
 right") — **and acceptance cannot become abandonment (cures W3-7): the
 accepted last-inch task inherits its own stale-escalation clock**, so
-accept-and-forget re-escalates like any stalled obligation; (3) a bounded
+accept-and-forget re-escalates like any stalled obligation. **The confession's
+reach and the retention clocks are reconciled honestly (cures W6-1 — the vow
+must not silently expire on a clock nobody ratified for that purpose):**
+late-discovered harm depends on audience-of-record reach-refs surviving to
+discovery, and those refs ride retention clocks; the clock for
+audience-of-record reach-refs is therefore a **founder-ratified Registry
+value with the tension named to his face** (reach-for-the-vow vs
+minimization — a values trade the machine may not decide; on the lock agenda,
+D-034). Whatever he ratifies, the machine never no-ops silently: a harmed
+recipient whose refs lawfully shredded before discovery seals
+**`correction.reach_expired{count, clock_ref}`** — an explicit accounting
+that the vow's reach ended at a ratified clock, never an empty loop — and
+the named human owns the last inch with what is still lawfully known (the
+k-thresholded criteria trace survives shred by construction); (3) a bounded
 timer (Registry seed) forces the block to a named-human decision rather than
 blocking forever — **this third bound is founder-flagged (D-031): it creates a
 lawful path where our outward explanation may release before the harmed person
@@ -759,7 +802,12 @@ here pending the founder's ruling with counsel.*
 **Proof reports.** Per-card sealed export (human PDF + machine JSON): the event
 chain, approvals with evidence hashes, delivery outcomes including `unreached`,
 corrections — with the chain-checkpoint reference so the **shipped open
-verifier** (D-006) can validate it without us. An export **declares its as-of
+verifier** (D-006) can validate it without us. **Exports and the verifier
+carry a forever-compatibility law (cures BS-5):** every export declares its
+format version; the event taxonomy is already versioned; the verifier
+maintains backward compatibility with every format version ever shipped —
+a proof report handed to an institution in year one must still verify in
+year ten, or the "verify without trusting us" promise has a silent expiry. An export **declares its as-of
 checkpoint** (cures B-19b): "verified as of checkpoint N" — a cut between
 checkpoints can never present a partial tail as complete; freshness is part of
 the verdict, bounded by the ≤5-min cadence. A **merged card's export includes
@@ -906,7 +954,7 @@ state except through the named transitions below.)*
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
 | `routing_exception`/`triage_review` | `stale_escalated` *(self-loop)* | **pre-track clocks (cures B-18):** a card waiting on a human before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the two states where a card waits earliest |
 | any | `redirected_emergency` *(overlay)* | the emergency tripwire (§5.1, model-free) OR U1 fires — overlays the current state; tracks continue; the overlay is a **hold that survives `merged` (via transfer) and blocks every terminal** until `redirect.handoff_confirmed` |
-| `resolved`/`resolved_pending_proof`/`closed_unverified`/`closed_not_campus` | `reopened_for_correction` | **harm/error discovered post-terminal (cures B-8):** a `harm_correction` or material error on a terminal card reopens it into a correction-only state — a fresh notice lifecycle opens on the (frozen) sealed audience-of-record, the delivery machinery re-engages, and the confession ordering (§5.7) governs. **From `closed_not_campus` the correction's reach follows the audience that actually exists (cures W4A-5 as corrected by W5-2 — the wave-4 pair composed wrong): a triage-originated not-campus card has no audience-of-record, so its correction is reporter-facing (a wrong disposition corrected to them, re-entering triage if the matter was in fact ours); but a card that reached `closed_not_campus` FROM `active` retains its sealed audience-of-record — a `harm_correction` there reaches those `harmed_recipients[]` through the full confession machinery exactly as on any other terminal. "The matter is the city's" never voids "our guidance harmed these people": the confession vow attaches to the harm we caused, not to whose jurisdiction the repair was.** Guidance harm surfaces late more often than mid-flight; the machine must be able to run the confession then |
+| `resolved`/`resolved_pending_proof`/`closed_unverified`/`closed_not_campus` | `reopened_for_correction` | **harm/error discovered post-terminal (cures B-8):** a `harm_correction` or material error on a terminal card reopens it into a correction-only state — a fresh notice lifecycle opens on the (frozen) sealed audience-of-record, the delivery machinery re-engages, and the confession ordering (§5.7) governs. **From `closed_not_campus` the correction's reach follows the audience that actually exists (cures W4A-5 as corrected by W5-2; predicate sharpened by W6-5): the decidable predicate is "a dispatched audience-of-record exists" — not the card's state-origin (an `active`-originated card that never dispatched has no reached audience). No dispatched audience → reporter-facing (a wrong disposition corrected to them, re-entering triage if the matter was in fact ours); a dispatched audience-of-record → a `harm_correction` reaches those `harmed_recipients[]` through the full confession machinery exactly as on any other terminal. "The matter is the city's" never voids "our guidance harmed these people." And a harmed person OUTSIDE the frozen audience (secondhand guidance, cures W6-6) may be added to `harmed_recipients[]` by operator-ratified `impact.expanded` operating in the reopened state — the frozen audience bounds the notice machinery, never the confession's reach.** Guidance harm surfaces late more often than mid-flight; the machine must be able to run the confession then |
 | `reopened_for_correction` | prior terminal (or `triaged`, if the not-campus verdict itself was the error) | **the correction completes (cures W4A's missing exit row):** every correction-notice terminal + confession-ordering guard satisfied → the card re-terminalizes to the state it reopened from, sealed `card.reterminalized{from_correction}` |
 | `active` | `resolved_pending_proof` | resolve track at `verified_resolved` AND protect track terminal (`closed_unverified` never satisfies the resolved path) |
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
@@ -984,7 +1032,10 @@ later *reads* these; nothing here waits for Perception to exist.
 templates) for similar-incident retrieval at understand-time. **Explainable
 recall law:** any recalled fact that enters an AI stage's reasoning is cited in
 the reasoned record by id + version + timestamp — influence we cannot show is
-influence we do not use.
+influence we do not use. Citations are reference-form by this law's own
+grammar, so they remain lawful when the cited content is shield-withheld from
+a given viewer (W5-1/W6A-6): the influence is shown — to the eyes cleared to
+see it; the reasoned record never becomes the shield's back door.
 
 **6.6 The bitemporal law.** Proof-bearing and graph tables answer both questions
 — *what was true at T* (valid time: PG18 `WITHOUT OVERLAPS` keys / `PERIOD` FKs

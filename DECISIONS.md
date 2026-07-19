@@ -1422,3 +1422,101 @@ W5-2 was a hole in the vow the whole machine exists to keep; it is closed
 because a fifth independent examiner read the state machine like the parent
 of the child in that dorm. **Confidence.** High on the cures; wave 6 owns
 the verdict.
+
+---
+
+## D-034 · The wave-6 cure round — the vow, the clocks, and the orphans discharged — 2026-07-18 (crucible W6-1..W6-7, W6A-1..6, the BS-1..31 disposition map)
+
+**Context.** Wave 6: the verdict lane found 2 P1s — again seams between the
+prior wave's cures and machinery never run as a pair; the pre-crucible core
+survived its sixth attack untouched ("the distance remaining is these two
+seams, not the foundation"). The records lane answered the orphan question
+honestly: three silent convergence-blockers existed. All discharged below.
+
+**Decision — cures in spec text:**
+1. **W6-1 (P1, covenant×retention):** the reopened confession composed wrong
+   with the retention clocks — late harm could surface after the audience's
+   reach-refs lawfully shredded, and the vow would no-op silently on a clock
+   nobody ratified FOR that purpose. Cured §5.7 two ways: the reach-ref
+   clock is a **founder-ratified Registry value with the values trade named
+   to his face** (reach-for-the-vow vs minimization — FOUNDER ITEM, lock
+   agenda), and whatever he ratifies, the machine seals
+   `correction.reach_expired{count, clock_ref}` (inside the correction.*
+   namespace) — an explicit accounting, never an empty loop; the named human
+   owns the last inch with what remains lawfully known.
+2. **W6-2 (P1, shield×packet):** the elevated card's CMMS packet could
+   re-identify the reporter through the VENDOR'S store (a leak our gate test
+   cannot see) or deadlock the repair. Cured §5.0(iii)+§5.3: structurally
+   minimal evidence summary (issue+location+priority) or shield-officer-
+   reviewed; RedactedPacketView extended to elevated-derived narrative;
+   GATE_CHECKS covers packet composition.
+3. **W6-3..W6-7 + W6A-6:** existence-signal scoping (elevated candidate refs
+   render only to cleared roles; elevated merges officer-ratified, §5.0);
+   witness summary platform-derived over the registered channel +
+   derivation oracle test (§5.6); the reopen predicate = "a dispatched
+   audience-of-record exists," not state-origin (§5.9); harmed persons
+   outside the frozen audience reachable via ratified impact.expanded in the
+   reopened state (§5.9); human-authored copies inherit the stamp
+   class-wide (§5.0); §6.5 reconciled with viewer-relative shielding.
+4. **From the recovered blind-spot report (W6A-3's discharge):** two spec
+   cures the thematic absorption had left uncured — **BS-28** (the magnitude
+   guard is calendar-aware: ratified expected-churn windows widen the bands;
+   outside them the tight bands hold, §5.5) and **BS-5** (exports/verifier
+   forever-compatibility law: versioned formats, verifier
+   backward-compatible with every version ever shipped, §5.7).
+
+**THE BS-1..31 DISPOSITION MAP (discharges orphan W6A-3; the original W2-C
+report was recovered verbatim from the session archive):**
+CURED IN SPEC: BS-5 (§5.7 version law, this record) · BS-7 (D-028 ledger
+repair) · BS-11 (§6.7 ai_runs class) · BS-26 (§5.1 multilingual tripwire) ·
+BS-28 (§5.5 calendar-aware guard, this record).
+FOUNDER-ROUTED / FORKED: BS-4 (solo-phase two-person incapacity → D-030.3) ·
+BS-9 (→ F-005) · BS-15 (signing-entity timing → E16.7 charter decision,
+named to the pilot docket).
+D-030 WORKSTREAM (named there): BS-1 (cost curve) · BS-2 (founder-hours) ·
+BS-3 (deprecation treadmill) · BS-8 (liability/insurance) · BS-10 (provider
+DPA) · BS-13/BS-14 (minors; cross-border) · BS-16 (IR/breach) · BS-17
+(vendor BC/escrow) · BS-18 (HECVAT-AI) · BS-19 (sub-processor register) ·
+BS-20 (pen-test/VDP) · BS-23 (overnight arithmetic → human-capacity model) ·
+BS-24 (trades clocks) · BS-25 (contractor assets) · BS-27 (adoption model).
+QUEUED TO THE PILOT WORKSTREAM WITH REASON (new dispositions, this record):
+BS-6 (product-improvement telemetry loop — §8.3's eval-drift dashboard is
+the seed; the full loop is pilot-fed, not spec) · BS-12 (proof-log
+litigation-readiness analysis — rides the counsel list beside items 4/9) ·
+BS-21 (personnel-security answer sheet for an AI-agent workforce — a HECVAT
+artifact, drafted with BS-18's answers) · BS-22 (SIEM export + MSA uptime
+SLA — pilot MSA artifacts) · BS-29 (notice-ownership politics — a pilot
+governance MOU, the campus comms office named in the tenant registry) ·
+BS-30 (adoption incentive vs timestamped backlogs — sales-motion design,
+Business §6's stop-rule territory) · BS-31 (tribal-knowledge compilation —
+§9.3's ratify step already interviews humans; onboarding runbook makes it
+explicit). Every one of the 31 now has a recorded ID → disposition.
+
+**THE OTHER ORPHANS DISCHARGED:**
+- **W6A-2 (memory-survey evidence cluster):** the "convergence wave's
+  evidence lane" is hereby actually fielded — wave 7 carries a dedicated
+  evidence examiner whose charter is the E1 cluster (the S3 memory-product
+  survey claims re-verified live) plus spot re-verification of EV-R/EV-T.
+  The assignment is no longer a ghost.
+- **W6A-4 (GOV-2):** ADDED to the consolidated founder lock agenda: confirm
+  or reshape the P0-checkpoint mechanism (a sealed ledger row + the visible
+  session report) — noting honestly that waves 2, 5, and 6 all used exactly
+  this mechanism while it awaited his confirmation.
+- **W6A-1 (the "sole deletion" claim):** corrected per append-only: commit
+  4c46214 (pre-baseline) also deleted one DECISIONS *preamble* sentence
+  (rewritten to permit thin pointer-records; disclosed in substance at the
+  time). Append-only of RECORDS is intact; the wave-5 audit's forensic
+  boast was off by one benign preamble edit. The class lesson (absolute
+  claims about history need the command that proves them) is noted.
+- **W6A-5:** BP-14 and GOV-C are named here as dispositioned by D-028 (the
+  ledger repair) — the §9 wave-2 paragraphs never carried the IDs.
+
+**Convergence read.** Wave 6: 2 P1 + 2 P2 + 3 P3 (verdict lane) + 4 P2 + 2
+P3 (records lane) — all cured or dispositioned above; NOT converged. The
+trend holds a third time: material findings only at seams between the
+newest cures and un-paired machinery; the core untouched since wave 2.
+**Wave 7 — verdict + records + the actually-fielded evidence lane — is the
+next convergence test.** **Gate check.** Prime Directive (W6-1 was the vow
+acquiring an unratified expiry; it now expires only at a clock the founder
+ratifies with the trade named, and never silently). **Confidence.** High on
+cures; wave 7 owns the verdict.

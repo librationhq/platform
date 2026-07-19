@@ -1086,3 +1086,43 @@ two consecutive waves found material seams ONLY between the prior wave's
 own cures — the pre-crucible core is untouched since wave 2; the frontier
 is self-inflicted seams and each cure round is smaller. **Wave 6 is the
 next convergence test.***
+
+#### Wave 6 — the second convergence test (2026-07-18)
+
+**W6-V · Verdict examiner.** "**No** — two material (P1) defects remain… the
+distance remaining is these two seams, not the foundation." **W6-1 (P1,
+covenant×retention):** the reopened confession × the retention clocks — the
+vow could silently expire on a clock nobody ratified for that purpose →
+CURED §5.7 (reach-ref clock = founder-ratified Registry value with the
+values trade named — FOUNDER ITEM; `correction.reach_expired` seals the
+honest accounting, never an empty loop). **W6-2 (P1, shield×packet):** the
+elevated evidence summary exits through the campus CMMS where the implicated
+chain reads work orders — a floor-2 leak under a green gate test → CURED
+§5.0/§5.3 (minimal-or-officer-reviewed packet summary; RedactedPacketView
+extended; GATE_CHECKS covers packet composition). P2s (existence channel;
+witness-summary derivation) + P3s (predicate proxy; harmed-outside-audience;
+human copies) → all cured (D-034). Composition pairs (stamp×shred,
+stamp×exports, audience×merge, LEP×fairness): HOLD. Sixth fresh sweep of
+the pre-crucible core: nothing fell.
+
+**W6-A · Records + orphan audit.** D-033: 9/9 cures present verbatim (the
+recorded-but-absent class extinct a third consecutive audit); no new
+literals; no fork decided; one story. **But the orphan audit answered NO —
+three silent convergence-blockers:** the W1-E1 memory-survey cluster
+assigned to an evidence lane two convergence waves never fielded; ~15 of
+W2-C's 31 findings with no recorded ID→disposition; GOV-2 off the
+consolidated lock agenda while its concern was re-enacted by every P0
+checkpoint. **ALL DISCHARGED (D-034):** the original 31-finding report
+recovered verbatim from the session archive and a complete BS-1..31
+disposition map recorded (yielding two overlooked spec cures — BS-28
+calendar-aware magnitude guard; BS-5 export/verifier forever-compatibility
+law); the evidence lane actually fielded in wave 7; GOV-2 on the lock
+agenda; the wave-5 "sole deletion" forensic claim corrected (off by one
+benign pre-baseline preamble edit — records-append-only intact); BP-14/GOV-C
+named to their disposition (D-028).
+
+*Convergence read: NOT converged (2 P1, cured; orphans discharged). The
+trend holds a third wave: material findings only between the newest cures
+and un-paired machinery; the core untouched since wave 2. **Wave 7 (verdict
++ records + the actually-fielded evidence lane) is the next convergence
+test.***
