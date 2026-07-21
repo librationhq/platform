@@ -2133,3 +2133,94 @@ BP-9 build-start drafts land.** The closing report and the fork ledger
 follow as the pass's final act. **Gate check.** All five gates; the
 founder's box stays open until his hand. **Confidence.** Staked by
 seventeen independent examinations that owed this work nothing.
+
+---
+
+## D-046 · THE LOCK SESSION — the founder rules the docket — 2026-07-20
+
+**Context.** With the crucible closed (D-045), the founder convened the
+lock session and ruled every fork and every lock item in five rounds,
+choosing deliberately (each question carried ranked recommendations with
+reasoning; he took the first recommendation where it was strongest and
+diverged where his judgment differed — the divergences are marked).
+
+**THE RULINGS (all final unless marked provisional):**
+1. **GOV-A:** private GitHub org, hardware-key 2FA, branch protection;
+   the vault NEVER gets a remote; the CI future (D-009/RD3-2) unblocked.
+   Push happens only after the org exists with 2FA enforced — no interim
+   weaker configuration.
+2. **Hold-close §3:** the paraphrase amendment is RATIFIED — the
+   self-relaxation defect (GOV-C) is cured by his signature.
+3. **GOV-1:** disclosure ratified + one outside check before Build Phase
+   1 — **a different model family (GPT/Gemini-class) blind-re-derives
+   D-004 and D-015** *(his pick; the human-architect option was the
+   first recommendation — recorded faithfully)*.
+4. **GOV-2:** the ledger-row + session-report mechanism CONFIRMED, with
+   an added law: any future P0 fires an immediate push notification; the
+   cure never waits on his availability.
+5. **F-001:** "Libration", unadorned. **F-002:** mechanism now,
+   translations by pilot. **F-003:** shadow is the trigger. **F-004:**
+   D-015's reading ratified, the Phase-2 redaction eval a live gate.
+   **F-006:** asymmetric — harm suspends minimization. (Full ruling
+   texts beneath each fork in FORKS.md.)
+6. **F-005 (the one covenant amendment, PROVISIONAL):** direct-honor
+   conditioned on the lawful channel effective immediately (own-record
+   via §99.10 honored directly; refused third-party appeals → named
+   human + regulator); counsel items 14/15 stay open as verification —
+   if the §99.10 theory holds at full strength the vow snaps back to
+   unconditioned directness; if counsel confirms the exposure the
+   amendment finalizes and rides the Vision's amendment discipline.
+   *(His pick of the second recommendation; the accountable hand's
+   provisional flag accepted by his continuation.)*
+7. **Item 7:** the unruled-forks rule = split-by-class (covenant/canon/
+   safety forks BLOCK at their decide-by gate; taste-class auto-proceeds
+   on the first recommendation with a mandatory review flag); the
+   decide-by ordering ratified as written.
+8. **Item 15:** the four record-discipline laws RATIFIED as written —
+   §21 Live Rules (seated into the constitution master at the vault
+   edit; the ratification is effective now by this record).
+9. **Item 17:** the field-list descent happens AT SEATING, BY HIS HAND —
+   the vault's perimeter stays absolute.
+10. **Item 14:** RD2-2 accepted with the named tripwire: a provider
+    incident, deprecation notice, or DPA failure ACTIVATES the designed
+    mitigation as scheduled work.
+11. **Item 16:** the narrowed shield predicate RATIFIED as the correct
+    application of Goal §4.1 + a weekly shield-officer retro-audit
+    sample of non-elevated own-chain reports (the human check on the
+    machine determination's negatives; Registry seed for the sample
+    size).
+12. **Item 12:** the VPAT third-party audit triggers at FIRST PAYING
+    INSTITUTION — the accessibility identity is independently attested
+    from the first dollar.
+13. **Item 13:** AC quantitative floors anchor to an EXTERNAL basis
+    (published standards or the outside reviewer's numbers) — the
+    builder drafts, but never grades itself against its own bar.
+14. **Item 3:** solo-phase two-person powers = the external witness
+    (F-003's shadow-vested seat) as the recorded second control for the
+    signing ceremony + legal holds; witness-agent cooling-off for
+    corrections-under-freeze; mandatory next-business-day retro.
+15. **Item 10:** the founder personally authors the HUMAN-CAPACITY MODEL
+    before Build Phase 1 (touches-per-card, his hours as critical path,
+    campus staffing minimums); insurance/DPA/HECVAT-AI/IR/BC defer to
+    pilot prep with counsel. Items 8/13's values ratify at seating; item
+    9 (successor-Goal) and item 11 (D-023.1 row) execute at the vault
+    edit.
+
+**WHAT REMAINS — the seating, by his hand (the enumerated acts):**
+(i) create the GitHub org with hardware-key 2FA + branch protection,
+then the accountable hand pushes; (ii) the ONE vault-edit sitting: paste
+§13 (successor Goal) after §12 + regenerate the digest; add the D-023.1
+membership row to Data-Governance §3; seat the four §21 Live Rules into
+the constitution master; then refresh traveling copies via the installer
+(E4.1); (iii) the descent: read Goal §4.4/§4.6/§4.7 and place the three
+field lists into ARCHITECTURE (§5.1 U7 / §5.5 / §5.6 respectively);
+(iv) ratify the SLO/Registry seed values (§8.1 + the scattered seeds —
+one sitting against the proposals); (v) commission the cross-model
+outside check of D-004/D-015; (vi) author the human-capacity model.
+When (i)–(iv) are done, the §8b founder-lock box ticks and BUILD PHASE 1
+OPENS.
+
+**Gate check.** All five — the covenant's open questions now carry his
+signature or his named path home. **Confidence.** These are his rulings,
+recorded verbatim-faithful; the one provisional clause is stated in the
+ruling it governs.

@@ -408,6 +408,30 @@ one artifact, or no record may claim additions to it." This section is that
 artifact; every wave that routes an item to the founder MUST add it here in
 the same change. Nothing below is decided by the pass.)*
 
+**⚖ THE LOCK SESSION — RULED 2026-07-20 (D-046 is the record).** All six
+forks ruled (F-005 provisional-pending-counsel, per its own ruling text);
+all seventeen items ruled or directed: GOV-A = private GitHub org
+(hardware-key 2FA) with the §3 amendment RATIFIED; GOV-1 ratified + a
+cross-model-family outside check of D-004/D-015 before Build Phase 1;
+GOV-2 confirmed + immediate push notification on any future P0; the
+unruled-forks rule = split-by-class (covenant/canon/safety BLOCK at their
+gate; taste-class auto-proceeds on first recommendation with mandatory
+review) + the decide-by ordering ratified; SLO/Registry seeds to be
+ratified at seating; the §21 four-law slate RATIFIED as written; item 10 =
+the founder personally authors the human-capacity model before Build
+Phase 1 (rest of D-030 to pilot prep with counsel); D-023.1 row seats at
+the vault edit; VPAT audit at FIRST PAYING INSTITUTION; AC floors anchor
+to an EXTERNAL basis (published standard or the outside reviewer's
+number), never self-picked; RD2-2 = recorded risk acceptance + named
+tripwire (provider incident/deprecation/DPA failure activates the designed
+mitigation); the shield predicate RATIFIED narrowed + a weekly
+shield-officer retro-audit sample of non-elevated own-chain reports; the
+descent happens AT SEATING BY THE FOUNDER'S HAND; solo-phase two-person
+powers = the external witness (F-003's seat) as the recorded second
+control, witness-agent cooling-off for freeze-corrections, mandatory
+next-day retro. **What remains is the seating (his hand): the vault edits
++ the GitHub org creation + the descent — enumerated in D-046.**
+
 **The forks (FORKS.md carries options + recommendations):**
 F-001 product name · F-002 recipient language access · F-003 E16.7
 first-production-deployment trigger · F-004 E7.5 "unminimized" reading ·

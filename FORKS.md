@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 6 · Ruled: 0**
+**Open forks: 0 · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
 
 ---
 
@@ -41,7 +41,7 @@ the covenant posture where the company itself is the brand of restraint. Second:
 than first-pilot signature so nothing ships renamed. Confidence: low-moderate —
 this is taste, and the taste is yours.
 
-**Ruling.** *(pending)*
+**Ruling (2026-07-20, the founder, final).** **(a) — "Libration", unadorned.** One name, earned once; the company is the brand of restraint. Recorded in D-046.
 
 ---
 
@@ -74,7 +74,7 @@ the same way. Second: **(b)** only if pilot scope demands it, with the gap
 recorded as an accepted risk in DECISIONS, never silent. Confidence:
 moderate-high.
 
-**Ruling.** *(pending)*
+**Ruling (2026-07-20, the founder, final).** **(a) — commit the mechanism now; translations by pilot.** The language attribute enters the first migration; human-reviewed templates for the pilot campus's top languages by Phase 2; honest English fallback marked. Recorded in D-046.
 
 ---
 
@@ -112,7 +112,7 @@ the stakes appear," and real person-data is the stakes. Second: **(b)** with
 the witness search *started* at Phase 2 so the seat is warm either way.
 Confidence: moderate — this is your constitution's word to interpret.
 
-**Ruling.** *(pending)*
+**Ruling (2026-07-20, the founder, final).** **(a) — shadow is the trigger.** The external-witness seat vests at Phase 3 (shadow); §7.5's conditioned rows resolve to the earlier reading. The witness search begins now (the seat also serves the item-3 solo-phase second-control ruling). Recorded in D-046.
 
 ---
 
@@ -162,7 +162,7 @@ the minimum. Second: **(b)** if your reading of "unminimized" is stricter than
 the mission-minimum construction. Confidence: moderate — the engineering
 analysis is firm; the reading of your constitution's word is yours.
 
-**Ruling.** *(pending)*
+**Ruling (2026-07-20, the founder, final).** **(a) — D-015's reading is ratified.** The report's own free text is the mission's irreducible minimum, under the §14 flow record + provider DPA (no-training, retention) + E10.4 extended to provider-held copies; structured/bulk person-data stays out of prompts absolutely. **The Phase-2 redaction-fidelity eval remains a LIVE gate** — adopt-or-decline on evidence, recorded either way. The §22 pii-lint wires to this reading. Recorded in D-046.
 
 ---
 
@@ -207,7 +207,7 @@ is most of what E10.6 protects; only genuine third-party redisclosure needs
 low — this is law + covenant, both yours, and it needs a lawyer before a
 recommendation is worth much. Added to the counsel list (item 14) regardless.
 
-**Ruling.** *(pending)*
+**Ruling (2026-07-20, the founder — adopted as a PROVISIONAL covenant amendment pending counsel).** **(b) — direct-honor conditioned on the lawful channel, effective immediately:** a member's OWN-record access is honored by Libration directly on the §99.10 basis; a THIRD-PARTY appeal the institution refuses routes to a named human + regulator path, never unilateral disclosure. **Provisional clause (the accountable hand's flag, accepted by continuing):** because this conditions Vision-§V-derived text (E10.6) before counsel has tried to save it, counsel items 14/15 remain OPEN as verification — if the §99.10 own-record theory holds at full strength, the vow snaps back to unconditioned directness and this ruling narrows to the third-party case only; if counsel confirms the exposure, the amendment becomes final and rides the Vision's amendment discipline at the next keeper review. Nothing about this ruling is silent: the operating posture is statute-safe TODAY, and the vow's full form has a named path home. Recorded in D-046.
 
 ---
 
@@ -264,4 +264,4 @@ them.
   finds (c)'s dual regime untenable. Confidence: moderate on the shape; the
   values are yours, with counsel (items 11/14/15 bear on all four faces).
 
-**Ruling.** *(pending)*
+**Ruling (2026-07-20, the founder, final).** **(c) — asymmetric: harm suspends minimization.** Any card that ever dispatched guidance keeps its audience reach-refs at CARD-LIFETIME (the people who might be owed a confession stay reachable as long as the duty could surface); the confession timer, exit accounting, and the departed-member door's window take founder-ratified Registry bounds with sealed accounting (`correction.reach_expired` / `retention.exit_accounting` / `record-expired`). The named costs are accepted with eyes open: two retention regimes, and the larger E10.4 subpoena surface on guidance-bearing cards. Counsel items 11/14/15 verify the mechanics. Recorded in D-046.
