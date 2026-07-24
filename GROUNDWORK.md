@@ -535,6 +535,100 @@ member door's record slice — one values question, four faces).
     At lock, either you descend the three field lists into ARCHITECTURE
     (a §7-seating-class act) or the build hand-off includes the Goal.
 
+## 7c · THE SEATING PACKET — the founder's one vault sitting, paste-ready (D-047)
+
+*(Everything below is assembled so the sitting is minutes, not a hunt. The
+vault is written by the founder's hand only.)*
+
+**(1) Successor Current Goal §13** — the verbatim text is §7 above; paste
+after the vault Goal's §12, add the provenance line, regenerate
+`1_Current_Goal.digest.md`, re-stamp traveling copies via the installer
+(E4.1). Seat only now that the groundwork is locked — the draft's
+"founder-locked" sentence is true at birth.
+
+**(2) Data-Governance §3 — the D-023.1 membership row** (paste into the
+retention table): *Membership/schedule mirrors (SIS-derived) — refreshed
+per adapter cadence; superseded rows age out ≤30 days past supersession;
+never joined outside the criteria engine's typed queries; sealed
+`impact.assessed/reassessed` snapshots are the durable record (refs only,
+shred with their class).* **Per the F-006 ruling, append:** *EXCEPT
+audience reach-refs on guidance-bearing cards, which ride CARD-LIFETIME —
+harm suspends minimization (D-046).*
+
+**(3) Constitution §21 — the four ratified Live Rules** (seat into the
+master; traveling copies refresh): **(a) One-artifact** (a list the
+founder/counsel must read exists as ONE artifact, or no record may claim
+additions to it — D-035.7) · **(b) Cure-descent** (a cure is not cured
+until the mechanics spec carries it, not just the decision record —
+D-028) · **(c) Registration** (every new person-data intake surface
+registers its data class — store, clock, minimization — in the SAME
+change that creates it — D-037) · **(d) Generated-verification** (every
+mechanical edit asserts its anchor; every "verified" sentence is pasted
+from tool output; every streak/trend claim names its metric and
+re-derives from the ledger — D-039/D-040/D-046).
+
+## 7d · THE REGISTRY SEED TABLE — proposed values awaiting ratification (D-047)
+
+*(Every Registry value the spec names, in one artifact per the
+one-artifact law. Ratified values are pilot-tunable: changes are sealed,
+versioned, and — where a value guards a floor — re-touch the approval
+machinery per W3-5.)*
+
+| # | Seed | Proposed | Source |
+|---|---|---|---|
+| 1 | Understand p95 (report → structured card or raw handoff) | ≤ 60 s | §8.1 |
+| 2 | Degraded path to raw triage | ≤ 5 s | §8.1/D-026 |
+| 3 | Time-to-owner (business hours) | ≤ 15 min p95 | §8.1 |
+| 4 | Unreached-high-need escalation from final channel failure | ≤ 10 min | §8.1 |
+| 5 | Proof-log anchor cadence (= RPO) | ≤ 5 min | D-014 |
+| 6 | Living-audience magnitude guard | > 5 % or > 25 members parks | §5.5/B-2 |
+| 7 | Approved-audience envelope tolerance | +10 % or +20 members | §5.6/B-5 |
+| 8 | Provider reconciliation window | 15 min | §5.6/B-14 |
+| 9 | Doubt-expansion ceiling (fraction of tenant population) | 10 % | §5.6 |
+| 10 | Dependency-edge depth bound | 4 hops (truncation sealed + clocked) | §5.5 |
+| 11 | Verification (ride-back) window | 72 h | §5.4 |
+| 12 | Assignment ack deadline | campus SLA; default 30 min urgent / 4 h routine | §5.2/§5.4 |
+| 13 | Quiet-hours default window | 22:00–07:00 tenant-local (harm-corrections + urgent override always) | §5.6/W13-1 |
+| 14 | Intake overflow queue-age alarm | 10 min | §5.0/W14-2 |
+| 15 | Handoff retry cadence / ladder step | 2 min per contact, 3 attempts before next rung | §5.8/TCR-2 |
+| 16 | Held-harm-correction escalation timer | 15 min to named human; his ruling clocked | §5.6/W14-1 |
+| 17 | Last-inch task stale clock | 4 h | §5.7/W3-7 |
+| 18 | Retention-reconciliation pause bound | 72 h to named-owner escalation | §5.7/W5 |
+| 19 | Appeal burst-collapse window | 24 h | §5.7/B-20 |
+| 20 | Churn-window widened bands (inside ratified calendar windows) | 15 % / 75 members | §5.5/BS-28 |
+| 21 | k-threshold (audience samples / trace survival) | k = 5 | §5.6/B-11 |
+| 22 | Shield-officer retro-audit sample | 10 non-elevated own-chain reports / week | D-046 item 16 |
+| 23 | Door proofing-outcome retention clock | 30 days | §6.7/W9-1 |
+| 24 | Door record-answer window (F-006 face 4) | proof-log lifetime (record-expired only past class clocks) | F-006 ruling |
+| 25 | Tripwire lexicon | founder-ratified list; campus top-3 languages minimum | §5.1/BS-26 |
+| 26 | AC quantitative floors | anchored to EXTERNAL basis at build-oracle pass | D-046 item 13 |
+
+## 7e · THE HUMAN-CAPACITY MODEL — skeleton for the founder's hand (D-047)
+
+*(The one artifact all four blind-spot lenses agreed was missing. The
+arithmetic below is derived from the spec; the [bracketed] judgment
+values are the founder's to fill — the model is real when they are.)*
+
+**A. Touches-per-card (v1 named-human touches, from §5's gates):**
+routine card ≈ 2–4 (triage ratify if degraded · notice approval ·
+verification close) · complex/incident card ≈ 8–15 (adds: disambiguation,
+merge, clarify approval, corrections, removals/additions ratification,
+coverage-gap work, last-inch, appeal). Emergency overlay adds handoff
+confirmation. Elevated adds shield-officer review.
+**B. Campus-side staffing minimums (activation constraints, already
+law):** ≥2 independent after-hours approvers OR approver+witness fallback
+· shield officer + named backup · safety-desk ladder ≥2 rungs ·
+[operator coverage model: the founder writes the campus's honest
+overnight answer].
+**C. Libration-side (solo phase):** founder = the only operator-of-last-
+resort + the accountable eng. **[Founder's committed build hours/week:
+___]** · **[target Phase-1 duration at that commitment: ___]** ·
+external witness (F-003 seat) = second control, [candidate: ___] ·
+cross-model check + AC-floor external basis = outsourced eyes.
+**D. The load equation (fill and check):** cards/week at pilot × mean
+touches × minutes/touch must fit inside [operator hours available];
+BS-23's overnight arithmetic must close with B's minimums, not hope.
+
 ## 8 · The adversarial sweep — findings ledger
 
 *Three fresh-eyes verifiers (consistency · covenant · missing-hard-problems)

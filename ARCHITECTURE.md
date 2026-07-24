@@ -248,7 +248,7 @@ the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
 | **U4 urgency & sensitivity** | Classified report | Bounded urgency enum + safety-adjacent flag + **person-implicating refinement (TRV-1: U4 may raise, never lower, U1's determination)** + rationale | Safety-adjacent flag raises approval scrutiny downstream; never auto-acts |
 | **U5 duplicate candidates** | Card + pgvector recall over episodic store + rule keys (asset+type+window) | Ranked duplicate candidates with per-candidate evidence | Merge is **operator-ratified** in v1; auto-merge is a trust-ladder question for later, not a default |
 | **U6 missing info** | Card so far | What's missing + a drafted clarify question | Clarify sends are their own send class with their own lock: reporter-only audience, template-bound, **operator-approved in v1** (pre-approved-template automation is a later ladder rung), evented as `notice.clarify_sent` — drafted ≠ sent |
-| **U7 packet draft** | Card + graph slice | The Work-Order Packet fields (Goal §4.4) | Draft only; operator may edit (edits recorded) |
+| **U7 packet draft** | Card + graph slice | The Work-Order Packet fields — **descended from Goal §4.4 at the lock (D-047, cures TCR-3/item 17): high-signal issue description · exact location and/or asset · submitted proof · source + timestamp · responsible department/team · priority level · duplicate links · missing information · affected people/buildings/rooms/routes/services · recommended first action · policy flags · proof trail from intake** (on an elevated card the packet composes under the §5.0(iii)/§5.3 minimality law) | Draft only; operator may edit (edits recorded) |
 | **U8 impact hypothesis** | Card + dependency edges | Radius *hypothesis*: affected entities + suggested recipient groups + reasoning | **A claim for §5.5's deterministic engine — never a recipient list.** |
 
 Model mix (D-004): Haiku 4.5 for U1/U5/U6, Sonnet 5 for U2/U3/U4/U7/U8,
@@ -377,7 +377,14 @@ the people; doubt resolves toward the plausibly exposed.**
 
 **Inputs.** Ratified affected entities (U3 + operator), the impact window,
 the graph release (spaces, typed dependency edges, recipient groups), declared
-dependencies (Goal §4.6 — the flag, never the diagnosis), membership relations
+dependencies — **shape descended from Goal §4.6 at the lock (D-047): a
+standing member-placed declaration `{member_ref, target (asset|route|
+space|service), relation ("I depend on this elevator" / "cover me on
+this route" / "this freezer holds my work"), placed_at}` — held
+minimally (the dependency, NEVER the diagnosis), feeding the impact
+radius directly, the member's own to see and revoke (E10.6); the Goal's
+own reason recorded: institutional records systematically undercount
+the people most at risk** — membership relations
 from SIS adapters (residence, registration + meeting times/locations, roles),
 each membership row carrying **source + as-of freshness** (bitemporal: resolved
 as-valid-in-the-impact-window).
@@ -477,7 +484,12 @@ record.
 **Composition.** The guidance composer consumes a **RedactedCardView** — a type
 that structurally lacks reporter identity, raw report content, internal
 reasoning, and accusation-bearing fields (E6.4 made unrepresentable, not
-filtered). Templates answer the Goal §4.7 questions; plain-language and
+filtered). Templates answer the Goal §4.7 questions — **descended at the lock
+(D-047): what changed · where it matters · who/what is affected ·
+current status · the alternate (route, entrance, room, parking, pickup
+point, service plan, or workaround) · what the recipient should do ·
+when the next update or expiration is expected · whom to contact if
+blocked** —; plain-language and
 readability budgets are oracle-checked (E15.3: short sentences, no jargon,
 screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
 **owner · approval · expiry/next-update** (E5.1).
