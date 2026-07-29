@@ -223,7 +223,9 @@ amendment with evidence):*
   Phase-1 channels with delivery states present in the export, and
   reporter-ride-back verification (not operator attestation)** — so the one
   traced report cannot route around the AI, the approval machinery, or a single
-  delivery and still pass green;
+  delivery and still pass green — **plus the D-057 negative leg: reject or
+  withdraw every draft on a card with a ratified audience and run completion;
+  a protect track that completes on draft disposal alone is red (FX-1)**;
 - AC-2 dispatch without approval is impossible at all three locks (negative
   tests at type, schema, and worker layers);
 - AC-3 delivery states never coerce upward (bite tests per channel);

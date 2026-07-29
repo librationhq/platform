@@ -40,6 +40,7 @@ decision records (DECISIONS.md), which point here.
   lane's reports landed on main — and its reports reference no D-054/D-055
   material. The two lanes are mutually uncontaminated: overlap between them
   is genuine two-lineage confirmation.
-- **Status:** adjudication in progress against current (post-D-055) canon —
-  every finding receives a recorded verdict (accepted / rejected / deferred
-  with evidence) in GROUNDWORK §10.
+- **Status:** fully adjudicated (D-056 — all 21 findings conceded on
+  verified evidence, led by FX-1, the P0 both prior examinations missed)
+  and cured (D-057); the founder items it raised were ruled in the D-058
+  sitting. The exchange is answered in full, both directions.

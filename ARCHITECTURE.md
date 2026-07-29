@@ -820,7 +820,8 @@ campus-subdomain email sending under the 2024+ bulk-sender rules.
 ### 5.7 Prove — the sealed spine
 
 **Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
-· route.* · workorder.* · assign.* · impact.* · notice.* · delivery.* ·
+· route.* · workorder.* · assign.* · impact.* · notice.* · **protect.\***
+(`obligation_discharged` — the discharge law's seal, D-059) · delivery.* ·
 redirect.* · correction.* · appeal.* · **card.\*** (`card.merged` ·
 `card.reopened` · `card.reterminalized` — card-level lifecycle only;
 disposition seals as `report.dispositioned`, its single home — cures W4A-3's
@@ -904,8 +905,14 @@ reassessed · expanded · danger_flagged · `notice.` drafted · approved ·
 withdrawn · rejected · dispatched · updated · corrected · expired ·
 resolved · clarify_sent · stale_escalated · addition_dispatched ·
 `delivery.` state_changed · suppressed_shadow · reconciled_send ·
-post_gap_attested · resent_on_ambiguity · `redirect.` deflection_sealed ·
-contact_attempted · handoff_confirmed · `correction.` issued ·
+post_gap_attested · resent_on_ambiguity · **endpoint_suppressed**
+*(admitted by the D-059 versioned act — the D-057 endpoint-invalidation
+law mandated this seal without admitting it here; the convergence read
+caught the omission)* · `redirect.` deflection_sealed ·
+contact_attempted · handoff_confirmed · **`protect.`
+obligation_discharged** *(new namespace, same D-059 act — the seal of the
+protect-discharge law's DISCHARGED leg, FX-1's cure; card-scoped, actor =
+the ratifying named human)* · `correction.` issued ·
 reach_expired · `claim.` ratified · `appeal.` opened · routed · answered ·
 `card.` merged · reopened · reterminalized · `verification.`
 class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
@@ -1301,7 +1308,7 @@ state except through the named transitions below.)*
 | `reopened_for_correction` | prior terminal (or `triaged`, if the not-campus verdict itself was the error) | **the correction completes (cures W4A's missing exit row):** every correction-notice terminal + confession-ordering guard satisfied → the card re-terminalizes to the state it reopened from, sealed `card.reterminalized{from_correction}` |
 | `active` | `resolved_pending_proof` | resolve track at `verified_resolved` AND protect track terminal (`closed_unverified` never satisfies the resolved path) |
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
-| `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved`. **A deferred trigger** (the stale sweep) fires this transition when a blocking notice finally terminates after the verification window has already lapsed (cures B-P3c) |
+| `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved` — **AND the protect track is terminal under the discharge law (every audience SERVED or DISCHARGED; stated here in the row, not only in the compressed both-tracks sentence, so a table-only implementer cannot re-mint FX-1 at this terminal — D-059)**. **A deferred trigger** (the stale sweep) fires this transition when a blocking notice finally terminates after the verification window has already lapsed (cures B-P3c) |
 
 **THE STATE-DIMENSION LAW (cures FX-3 — a scalar status cannot hold a base
 phase, an emergency overlay, and repeated escalation events at once; the
