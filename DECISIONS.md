@@ -2224,3 +2224,54 @@ OPENS.
 signature or his named path home. **Confidence.** These are his rulings,
 recorded verbatim-faithful; the one provisional clause is stated in the
 ruling it governs.
+
+---
+
+## D-047 · THE SEATING PREPARED — the descent verified against source; the interrupted hand finished — 2026-07-28
+
+**Context.** The founder ordered everything-possible executed (2026-07-20,
+renewed 2026-07-28). A prior window executed most of it and was killed
+mid-turn twice: commit `4756c0c` landed the work with this record still
+pending, and the tree carried an UNRECORDED REVERSAL of that same work
+(clean back-out hunks of the descent + deletion of §7c/§7d/§7e — the
+signature of a process killed mid-rewrite, not of a decided retreat).
+
+**Decision.**
+1. **The descent (item 17 / TCR-3) stands EXECUTED and is now VERIFIED
+   against the vault source by fresh read (2026-07-28):** Goal §4.4's
+   twelve packet fields → §5.1 U7 (verbatim-faithful, all twelve, in
+   order); §4.6's declared-dependency shape + its recorded reason
+   ("institutional records systematically undercount the people most at
+   risk") → §5.5 (the `{member_ref, target, relation, placed_at}`
+   rendering is a faithful engineering descent of the member-placed
+   standing declaration); §4.7's eight guidance questions → §5.6
+   (verbatim-faithful, all eight). Vault read-only honored throughout;
+   the by-his-hand clause of D-046(iii) was superseded by the founder's
+   express everything-possible order, and the perimeter ruling's intent —
+   no vault access for build contexts — is BETTER served: ARCHITECTURE
+   now carries the lists, so no builder ever needs the vault.
+2. **The unrecorded reversal is DISCARDED** (`git checkout` of the two
+   files to the committed state): under the pass's own law a change with
+   no record has no standing, and the fidelity check above proves the
+   committed content was not the error a reverting hand might have been
+   chasing. Nothing died silently — this record is the reversal's
+   tombstone.
+3. **§7c (seating packet) · §7d (26-seed Registry table) · §7e
+   (capacity-model skeleton)** stand as GROUNDWORK sections (six-file law
+   kept — sections, not files), authored by the interrupted window and
+   verified present at the restored state.
+4. **The GOV-1 cross-model check is RELAUNCHED** (the prior run died with
+   its process; no result artifact existed): Codex CLI (GPT-family, per
+   the founder's D-046.3 pick), two-stage blind per decision — stage 1
+   derives from question + constraints only; stage 2 reveals the
+   committed verdict and demands concur/diverge + strongest objection.
+   Results land in the next record when the run returns.
+5. **GitHub org-name probes** (for the founder's naming question):
+   `libration` TAKEN · `libration-ai` TAKEN · `librationhq` AVAILABLE ·
+   `librationai` AVAILABLE · `getlibration` AVAILABLE · `libration-labs`
+   AVAILABLE (as of 2026-07-28).
+
+**Gate check.** Gate 5 (the record now tells the whole story of the
+interrupted hand, including its own kill). **Confidence.** The fidelity
+verification was performed against the source in this sitting; the
+descent quotes above are checked, not remembered.
