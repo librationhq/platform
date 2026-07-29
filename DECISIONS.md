@@ -3070,3 +3070,72 @@ fresh convergence read → §8b closes → BUILD OPENS. **Reversal:** any
 ruling here is the founder's to reverse by a pointing record; floors
 lower only with evidence. **Gate check.** All five. **Confidence.**
 The founder's own words head this record.
+
+## D-059 · THE CONVERGENCE READS — two fresh examiners, three cure acts, the versioned literal admission — 2026-07-28
+
+**Context.** With the exchange answered in full (D-058) and the record
+brought current, the fresh convergence read required to re-close §8b's
+crucible box ran as TWO independent cold examiners (fresh lineage each,
+maker≠checker, repo-only, report-only, no quotas — both delegations
+disclosed to the founder in-session).
+
+**READ 1 (terminal cold read, full charter): NOT CONVERGED — 16/16
+record-claims verified true, the full loop traced clean, one material
+P1 + three immaterial.** The P1 was my own twice-ruled class again:
+D-057's cures MANDATED two seals (`protect.obligation_discharged`,
+`delivery.endpoint_suppressed`) never admitted to THE CLOSED LITERAL
+TABLE, whose own law makes an unadmitted literal nonexistent — the
+builder could not seal the DISCHARGED leg of the exchange's headline P0
+cure. Immaterial: the founder-lane README status stale; AC-1's
+narrative missing the negative leg inline; the `closed_unverified` row
+carrying its protect guard only in the compressed sentence.
+
+**THE VERSIONED ACT (this record is it):** the closed table admits
+`delivery.endpoint_suppressed` and the new **`protect.` namespace** with
+`obligation_discharged{audience_ref, reason, ratified_by}` (actor = the
+ratifying named human); the §5.7 prose namespace list gains `protect.*`
+— and, per read 2's sweep, **`claim.*`**, which sat in the authoritative
+table with no prose sibling (the same omission class, cured in the same
+act). All four read-1 findings cured at `4546f72`.
+
+**READ 2 (confirming read, hostile re-probe): cures 4/4 VERIFIED exact
+with zero collateral damage (10/10 table spot-checks) — and its re-run
+terminal hunt EARNED ITS KEEP: NOT CONVERGED, one material P2.** The
+FX-1 class — draft disposal standing in for discharge — survived at the
+ONE terminal my cure round did not sweep: the `active →
+closed_not_campus` row's own definition of "obligations discharged"
+blessed `withdrawn`, so a ratified-but-never-dispatched audience on a
+card that late-turns city-owned could end untold, unsealed. A §21
+CLASS-EDIT failure by the accountable hand: I cured the predicate, not
+the class. Also: the `merged` guard's B-3 trigger list blind to the
+same obligation shape (law-level closed, table-level seam); the
+`claim.*` prose omission; and D-059 cited five times in canon before
+this record existed (disclosed sequencing, closed by this record).
+
+**READ-2 CURES (all conceded, all landed):** the `closed_not_campus`
+row now extends the discharge law's jurisdiction to that terminal
+explicitly — a DISPATCHED audience gets the `corrected` final update; an
+UN-SERVED audience is discharged only by the ratifying human's
+per-audience `protect.obligation_discharged` seal; `withdrawn` disposes
+only the draft; AC-1's negative leg extends to the late disposition ·
+the `merged` B-3 trigger list gains the FX-1 obligation shape ·
+`claim.*` admitted to the prose list · this record ends the dangling
+citation.
+
+**The honest pattern, named for the record:** three consecutive
+examinations (the exchange's two lanes, now these reads) have each
+caught the accountable hand on variants of the same class — a cure
+recorded somewhere its consequences don't fully reach (recorded-but-
+absent → closed-table omission → unswept terminal). The structural
+answer is already ratified: H-5's executable state spec generates the
+transition table and AC-15 proves composition — prose stops being the
+only carrier. Until the machine checks the machine, fresh eyes stay in
+the loop at every landing.
+
+**STATUS: read 3 (fresh lineage, focused: verify read-2's cures ·
+re-run the terminal hunt over the amended rows · confirm this record
+resolves the citations) runs immediately after this record lands. Its
+verdict ticks — or holds — the §8b crucible box, recorded there.**
+**Gate check.** All five. **Confidence.** Two hostile reads verified
+16/16 and 4/4 of my claims before finding what I missed — the counts
+are pasted in their reports, preserved in the session record.
