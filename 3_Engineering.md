@@ -2,7 +2,7 @@
 
 *The main engineering document. Every engineer and every AI agent that builds software for Libration is **required** to study this and follow it closely.*
 
-**Status — v1.9.2, established 2026-06-09 as v1.0; declared in force 2026-06-10 by the founder — E17.1's heavier locks now govern covenant-derived text.** **Purpose:** this document exists to let autonomous agents and their sub-agents work for days, weeks, and months without human intervention — self-correcting, recalibrating, on the deliverables, at their A-game — producing work of the highest caliber for humanity's good. §19 is the machinery; E12.5 scales the ceremony to proven reliability; the inversion that makes it safe: we trust the cage for months, and the cage trusts the agent one verified day at a time.
+**Status — v1.10, established 2026-06-09 as v1.0; declared in force 2026-06-10 by the founder — E17.1's heavier locks now govern covenant-derived text.** **Purpose:** this document exists to let autonomous agents and their sub-agents work for days, weeks, and months without human intervention — self-correcting, recalibrating, on the deliverables, at their A-game — producing work of the highest caliber for humanity's good. §19 is the machinery; E12.5 scales the ceremony to proven reliability; the inversion that makes it safe: we trust the cage for months, and the cage trusts the agent one verified day at a time.
 
 Only the Vision is locked; this document is not — it changes freely and often, forever, quality gating every change (E17.1), its mirrors moving only with the Vision (E1.1). The Card and every Check bind from this line forward; the Witness audits against this text as baseline. The change ceremony's heavier locks (E17.1) have been engaged since the founder declared this document in force — 2026-06-10, recorded below.
 
@@ -799,10 +799,14 @@ Run this check at session close, once deliverables pass and I've accepted the re
 - **Build verification skills first.** Scripts that drive the real environment end-to-end and assert on results are the highest-ROI artifacts in the repo — the oracle's reach into reality (E3.7). Start with the most painful "looked right, didn't work" pattern.
 
 #### Live rules (repo copies only — dated, agent-appended; durable lessons, never law)
-In each repo's copy of this document, agents may append terse dated rules here (practice layer; proposals under the oracle and review, E1.4). The vault master's section stays empty — vault-side lessons ride the corrections distillation (E1.3) into my ratification queue.
+In each repo's copy of this document, agents may append terse dated rules here (practice layer; proposals under the oracle and review, E1.4). The vault master's section carries ONLY founder-ratified rules (the four seated 2026-07-29 per the groundwork's D-058 stand above); agent-appended practice rules remain repo-copy-only, and vault-side lessons still ride the corrections distillation (E1.3) into my ratification queue.
 <!-- e.g., "2026-06-09: <gotcha>." Rules, not logs. -->
 - 2026-07-18: Docker Desktop wedges when a STALE instance lingers — `osascript quit app "Docker"` leaves the Electron UI alive, and the half-dead instance then reports a healthy engine API with dead VM egress (pulls move zero bytes) or 500s. Protocol: verify `pgrep -x "Docker Desktop"` is empty before relaunch; after launch, probe egress with a tiny pull (`alpine`) before real work — a socket readiness check is not an egress check. (Root-caused live: fresh launch had working egress in seconds.)
 - 2026-07-18: an adversarial sweep verifies the draft it read; a large fix pass applied afterward is itself unverified work — run a fresh-eyes verification round on the cures before calling the done bar green (maker ≠ checker applies to fixes too).
+- 2026-07-29: **One-artifact** — a list the founder/counsel must read exists as ONE artifact, or no record may claim additions to it (D-035.7).
+- 2026-07-29: **Cure-descent** — a cure is not cured until the mechanics spec carries it, not just the decision record (D-028).
+- 2026-07-29: **Registration** — every new person-data intake surface registers its data class — store, clock, minimization — in the SAME change that creates it (D-037).
+- 2026-07-29: **Generated-verification** — every mechanical edit asserts its anchor; every "verified" sentence is pasted from tool output; every streak/trend claim names its metric and re-derives from the ledger (D-039/D-040/D-046).
 - 2026-07-29: **One-artifact** — a list the founder/counsel must read exists as ONE artifact, or no record may claim additions to it (D-035.7).
 - 2026-07-29: **Cure-descent** — a cure is not cured until the mechanics spec carries it, not just the decision record (D-028).
 - 2026-07-29: **Registration** — every new person-data intake surface registers its data class — store, clock, minimization — in the SAME change that creates it (D-037).
@@ -1377,6 +1381,7 @@ All three live in `1_Truth/audits/`, append-only, agent-writable (the E1.4 excep
 | 2026-07-08 | v1.8.1: witness instrumentation gains the **Vision whole-file pin** (`8dff0fc1…`, re-pinned at each ratified amendment) and the **execution-mode ruling** (founder-triggered); Constitutional-locks cooling-off row annotated with its ruled scope |
 | 2026-07-08 | v1.9: Initiation re-pinned (`bc3e54a5…`; Current Goal in reading order, three doors, ORIENTED close); **session hook + installer rows added** (`1_Truth/hooks/`); repo-copies rows now the **traveling pair** + goal digest (`2_Strategy/1_Current_Goal.digest.md`); enforcement stage recorded (injection now, gate on evidence) |
 | 2026-07-23 | v1.9.2: interim-logs trail row gains **same-breath entry timing** (retro ratification; witness P1 2026-07-23-1's enforced reading textualized) |
+| 2026-07-29 | v1.10: **7-day covenant-amendment lock REPEALED** by Vision Amendment 2 (effective-on-recording; 24h/48h stand, agent-scoped); **Vision pin re-seated** post-Amendment-2 (`8bf3546d60b2ca68…`); the four groundwork Live Rules seated in §21 (founder-commanded sitting, executed by the delegated hand) |
 
 ---
 
@@ -1387,7 +1392,7 @@ All three live in `1_Truth/audits/`, append-only, agent-writable (the E1.4 excep
 <!-- GOAL-DIGEST:BEGIN -->
 # Current Goal — dated digest for TRAVELING orientation
 
-*Dated 2026-07-23 (Goal v2.1, the identity rename — "Continuity AI for Institutions"; prior: v2 red-team hardening, 2026-07-08). This digest is a pointer for vault-unreachable contexts (E4.1/E8.1), never a rival to the Goal — where they differ, the Goal is right and this file is stale. Regenerated whenever the Goal substantively changes; stamped into repo constitution copies by the installer.*
+*Dated 2026-07-29 (Goal v2.1 + §13 seated at the groundwork's founder-commanded sitting; the identity rename — "Continuity AI for Institutions" — 2026-07-23; prior: v2 red-team hardening, 2026-07-08). This digest is a pointer for vault-unreachable contexts (E4.1/E8.1), never a rival to the Goal — where they differ, the Goal is right and this file is stale. Regenerated whenever the Goal substantively changes; stamped into repo constitution copies by the installer.*
 
 **Libration is Continuity AI for Institutions.** Any verified campus member — or the building itself (Perception) — reports a non-emergency issue; Libration understands, routes to the owner, drafts the work-order packet, coordinates assignment, assesses who is affected, sends targeted guidance through approved workflows, and preserves proof from report to resolution. The canonical loop, eight steps: report/perceive → understand → route → work order → assign → assess impact → notify → prove. Three pillars on one spine: **Perceive · Resolve · Protect**, sharing the decision graph and the proof log.
 
