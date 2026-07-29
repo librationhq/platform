@@ -503,6 +503,7 @@ member door's record slice — one values question, four faces).
 14. **RD2-2's residual — single-provider concentration**: accept with a
     **recorded risk acceptance at lock**, or direct the mitigation (added
     per W8-2).
+15-EX. **THE EXCHANGE'S FOUNDER ITEMS (D-054, 2026-07-28):** **(18a)** F-005's FORM — Sol showed the provisional amendment did not follow the Vision's own amendment law (movement, seven-day lock, qualifying witness) IF it is a covenant amendment; classify it: a covenant amendment (the ceremony is owed) or an operating/legal interpretation (reword D-046.6 accordingly); the descent of the ruling-as-made into §5.7 is executed either way. **(18b)** THE ACTUATION RULING (H-10) — permanent refusal ever to directly actuate physical systems, or a reserved ActuationProjection class under a separately ratified safety case; silence is not an answer. **(18c)** THE WITNESSED CHECKPOINT LOG (X-5) — ratify the Phase-3 activation constraint that cures equivocation (mechanism + cost), promoted from optional upgrade. **(19)** RATIFY THE AC FLOORS (exchange/DIRECTED_FLOORS.md — the external basis your item 13 demanded; Sol stakes RATIFY AS WRITTEN; the hand seconds). **(20)** RATIFY THE BUILD-START DRAFTS (exchange/DIRECTED_DRAFTS.md — taxonomy v0 · ontology+expansion rules v0 · verification map v0; four atomic seams in its §4).
 15. **§21 Live-Rule candidates to ratify at lock** (added per W8A-1 — one
     of these was born in the record that created this section and wasn't
     listed; the law must obey itself): **(a)** the one-artifact law
@@ -757,7 +758,7 @@ with the named fixes, no committed decision unwinds):**
 - [x] Closing report in work-manifest discipline, ending with the fork ledger
       *(the honest per-turn checkpoints are the record; a session-artifact box
       pointing outside the six files was removed — BP charter-audit)*
-- [x] **THE CRUCIBLE converges** (§9) — SATISFIED 2026-07-19: wave 15
+- [~] **THE CRUCIBLE converges** (§9) — was marked SATISFIED 2026-07-19 (wave 15); REOPENED 2026-07-28 by the foreign lineage (D-054: EXAM1 falsified the zero-material conclusion with 7 P0 + 10 P1); re-closes when the exchange cure round completes and a fresh convergence read runs. The original record: wave 15
       returned zero material non-founder challenges (verdict lane staked;
       records lane certified twice running), every P2/P3 dispositioned in
       the ledger (D-043/D-044/D-045), the terminal cold read re-earned
