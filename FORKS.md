@@ -12,7 +12,7 @@ fork, dated, and are final.*
 
 ---
 
-## F-001 · What the product is called — OPEN — 2026-07-18
+## F-001 · What the product is called — RULED 2026-07-20 — opened 2026-07-18
 
 **The fork.** The repo is `Libration AI Platform` (founder-given). What the
 *product* is called — in the operator console masthead, the member app store
@@ -45,7 +45,7 @@ this is taste, and the taste is yours.
 
 ---
 
-## F-002 · Recipient language access — OPEN — 2026-07-18
+## F-002 · Recipient language access — RULED 2026-07-20 — opened 2026-07-18
 
 **The fork.** The sweep found the one silence the vision cannot afford: is
 guidance English-only? US campuses carry large limited-English-proficiency
@@ -78,7 +78,7 @@ moderate-high.
 
 ---
 
-## F-003 · When does E16.7's "first production deployment" fire? — OPEN — 2026-07-18
+## F-003 · When does E16.7's "first production deployment" fire? — RULED 2026-07-20 — opened 2026-07-18
 
 **The fork.** The constitution vests an **external human witness** (not the
 founder, not under company keys) at "first production deployment" — E16.7's
@@ -116,7 +116,7 @@ Confidence: moderate — this is your constitution's word to interpret.
 
 ---
 
-## F-004 · What does E7.5's "no unminimized person-data in prompts" permit? — OPEN — 2026-07-18 (crucible CF-2)
+## F-004 · What does E7.5's "no unminimized person-data in prompts" permit? — RULED 2026-07-20 — opened 2026-07-18 (crucible CF-2)
 
 **The fork.** The canon-fidelity examiner found the pass self-adjudicating a
 constitutional INVARIANT's reading: D-015 committed that raw report free-text
@@ -166,7 +166,7 @@ analysis is firm; the reading of your constitution's word is yours.
 
 ---
 
-## F-005 · The direct-honor posture vs FERPA's school-official framework — OPEN — 2026-07-18 (crucible BS-9)
+## F-005 · The direct-honor posture vs FERPA's school-official framework — RULED-PROVISIONAL 2026-07-20 (pending counsel; form question = §7b item 18a) — opened 2026-07-18 (crucible BS-9)
 
 **The fork.** §5.7 and E10.6 commit that an appeal or own-record request "the
 institution stonewalls is honorable by Libration directly." But Libration's
@@ -211,7 +211,7 @@ recommendation is worth much. Added to the counsel list (item 14) regardless.
 
 ---
 
-## F-006 · When may the vow's reach end? — OPEN — 2026-07-19 (crucible B-7/W6-1/W7-3/W7-4 consolidated; opened per W7A-5's boundary ruling)
+## F-006 · When may the vow's reach end? — RULED 2026-07-20 — opened 2026-07-19 (crucible B-7/W6-1/W7-3/W7-4 consolidated; per W7A-5's boundary ruling)
 
 **The fork.** Vision §V's confession ordering ("we tell that person first")
 and its standing question ("anyone our systems leave unwarned… may put the

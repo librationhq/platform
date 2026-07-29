@@ -2661,3 +2661,81 @@ the exchange cure round completes and a fresh convergence read runs.
 verdict than a defended one. **Confidence.** Every disposition above
 traces to quoted finding text; the concession rate is 100% because the
 findings earned it.
+
+---
+
+## D-055 · THE EXCHANGE CURE ROUND — every foreign finding answered — 2026-07-28
+
+**Executed per D-054's adjudication, all cures asserted-anchor +
+generated verification (the pasted counts: [1
+1
+1
+1
+1
+1
+1
+1
+1
+1
+1
+1
+6,]):**
+
+**The P0 batch:** X-1 → the autocommit path ABOLISHED (§7.2:
+transaction-wrapped tenant access by construction; oracle asserts the
+path's absence; AC-1 RLS-through-pooler leg). X-2 → the shield resolves
+at READ TIME from every ancestor's current level (§5.0; temporal
+aliasing dead; AC-16 pre-route-copy leg). X-3+H-2 → the authorization
+TAGGED UNION (§5.6: CaseApprovalToken frozen-set semantics intact +
+AdditionPolicyToken signed at approval; additions validate against the
+policy hash, sealed per person; policy rung's broader use stays a later
+trust-ladder rung). X-4 → the approval is per-assertion RATIFICATION
+(§5.6: the artifact enumerates assertions + epistemic types;
+claim.ratified sealed; the worker rejects sub-corroborated guidance;
+corroboration policy = Registry class). X-5 → the binding claim stated
+at true strength + the WITNESSED CHECKPOINT LOG promoted to a Phase-3
+activation constraint (§5.7; mechanism/cost = founder item 18c);
+verifier trust-root honesty. X-6 → the dependency-danger EDGE (§5.8:
+impact.danger_flagged opens the emergency overlay + handoff; AC-4/AC-14
+legs). H-6 → the Perception gate tests CAPABILITY (§7.5:
+prohibited-inference probes; labeled representations; edge extraction;
+raw streams die before central transfer). X-8 → corrected in D-054.
+
+**The P1 batch:** X-9 → THE ATOMICITY LAW (§5.7: domain + proof in one
+transaction; transactional outbox; AC-10 cross-namespace matrix). X-10 →
+escalation is an EVENT (report.stale_escalated), the dead-end state row
+repaired (§5.9). X-11 → EVERY terminal carries the proof-finalization
+guard (§5.7). X-12 → the first-progress budget (4s Registry seed; AC-5
+starts breaker-CLOSED). X-13 → the ambiguity bound holds for EVERY
+recipient (resend-on-expiry regardless of evidence-source health;
+delivery.resent_on_ambiguity). X-14 → the per-card create LEASE (§5.3;
+"idempotency" wording honest). X-15 → THE MULTI-PERSON CONTENT LAW
+(§6.7: separable segments; redacted-residual re-materialization;
+hold precedence; the deletion drill runs Sol's own trace). X-16 → THE
+CLOSED LITERAL TABLE (§5.7: ~60 literals authoritative;
+workorder.conflict unified; new literals admitted: impact.danger_flagged
+· notice.addition_dispatched · claim.ratified ·
+delivery.resent_on_ambiguity · report.stale_escalated ·
+access.holder_registered). X-17 → the emergency-handoff GOVERNED CLASS
+(§5.8: standing approval artifact ratified at activation; three locks
+intact; AC-2 extended). X-18 → the reissue duty scoped to REGISTERED
+holders; global recall named impossible-by-construction (§5.7). X-21 →
+fork headings machine-readably RULED / RULED-PROVISIONAL (FORKS.md).
+X-19/X-20 → evidence-class dispositions recorded in D-054.
+
+**The horizon seams:** §5.10 born — nine v1 contracts (H-1 StageResult ·
+H-3 backend qualification · H-4 evidence ceilings/attestation slot ·
+H-5 the executable state spec as an AC-15 co-gate · H-7 location-neutral
+computation · H-8 federation reserved · H-9 the observation boundary ·
+H-11 recipient principals · H-12 cryptographic agility) — types and
+seams only; Sol's own "what not to build now" honored in the section's
+preamble.
+
+**STATUS: Sol's strongest examination is ANSWERED — every finding cured,
+founder-routed (§7b 15-EX: 18a F-005 form · 18b actuation · 18c
+witnessed log · 19 floors · 20 drafts), or evidence-dispositioned;
+nothing refuted (the concession rate stayed 100%); everything WITHSTOOD
+recorded in D-054 and the exchange reports preserved in-repo. What
+remains of the exchange is the founder's half + the fresh convergence
+read after his ratifications.** **Gate check.** All five. **Confidence.**
+The verification counts head this record, pasted from the run.

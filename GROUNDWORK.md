@@ -1846,5 +1846,8 @@ adjudications needed; the findings earned it.** Founder items → §7b
 15-EX. My own terminal verdicts (D-043/D-045/D-049 conclusions)
 superseded by pointing — the fifteen waves were real; their "zero
 material" conclusion did not survive a second lineage, which is
-precisely what the exchange was for. **STATUS: THE CURE ROUND EXECUTES
-(D-055+).**
+precisely what the exchange was for. **STATUS: THE CURE ROUND IS EXECUTED (D-055) — all 33 foreign findings
+cured, founder-routed (§7b 15-EX), or evidence-dispositioned; zero
+refuted; the 15 WITHSTOOD verdicts + the horizon's 7 recorded as the
+foundation's proof against a second lineage. Awaiting the founder's
+half (items 18a/18b/18c/19/20), then the fresh convergence read.**

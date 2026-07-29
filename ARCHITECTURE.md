@@ -141,8 +141,14 @@ rather than by remembering to add it. **And the flag rides COPIES, not only
 references (cures W5-1 — a model's paraphrase is new bytes, and a flag on the
 source cannot follow bytes it doesn't touch):** every copy-producing step is
 enumerated (a model call whose inputs include elevated content; a merge that
-materializes predecessor text), and each **stamps its output row with the
-highest shield level of its inputs** — an `ai_runs` row derived from an
+materializes predecessor text), and each **records its source refs and the
+shield RESOLVES AT READ TIME from every ancestor's CURRENT level (cures
+X-2 — the foreign lineage's temporal-aliasing P0: stamp-at-copy-time let
+pre-route copies escape route-time retro-elevation; 'highest shield of
+inputs at copy time' is replaced by 'current shield of every ancestor at
+render time', so retro-elevation covers already-made copies by
+construction; an AC-16 leg forces a pre-route `ai_runs` copy to go
+invisible after route-time elevation)** — an `ai_runs` row derived from an
 elevated report is itself shield-scoped, its evidence text withheld from
 non-cleared viewers (U5 may show a candidate *reference* — id + hash — **only
 to shield-cleared viewers**, per W6-3; the paraphrased evidence renders only
@@ -232,11 +238,16 @@ architecture). Per-step timeout budget: 10s p95 / 30s hard; timeout or
 `stop_reason: refusal` → the step yields `abstained` and the card routes to
 **`triage_review`** with everything gathered so far shown to the operator *as
 claims* — the system degrades to a good inbox, never to silence. **Fast-fail
-breaker (cures the ≤5s promise):** a provider health state (rolling error +
-latency window) opens a circuit *ahead of* per-step timeouts — breaker open ⇒
-U-steps are skipped immediately and the card lands raw in `triage_review`
-within seconds; the 30s hard timeout is the per-call backstop, never the
-detection mechanism. **Execution DAG:** U1 gates everything; U2·U3·U4·U5 run
+breaker (cures the ≤5s promise; first-failure bound per X-12 — the foreign
+lineage showed the FIRST hung call could ride the 30s backstop while the
+breaker was still closed):** every U-step call carries a **first-progress
+budget (Registry seed: 4s)** — no first token/streaming progress within it
+⇒ the call aborts, the card lands raw in `triage_review` inside the ≤5s
+promise, and the failure feeds the breaker; a provider health state
+(rolling error + latency window) opens the circuit *ahead of* per-step
+timeouts — breaker open ⇒ U-steps are skipped immediately; the 30s hard
+timeout is the per-call backstop, never the detection mechanism. **AC-5
+must begin breaker-CLOSED and time the first failure.** **Execution DAG:** U1 gates everything; U2·U3·U4·U5 run
 in parallel after U1; U6·U7·U8 run after those — three sequential rounds, so
 the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
 
@@ -315,10 +326,11 @@ reassigned WOs) raises an operator task, sealed as
 `workorder.conflict_detected`. The tracker also polls for **unlinked campus
 WOs matching open cards' assets** and feeds them to U5 as duplicate
 candidates — the campus's own tickets and ours never tell divergent stories
-silently. **Idempotency enforcement + bulk damper (cures B-15):** the
-idempotency key is enforced at **our** boundary (a create is guarded by a
-pre-write search on the card-ID reference field, search-then-create within one
-poll cycle) — but because a vendor API may not honor a client token, a crash
+silently. **Create mutual-exclusion + bulk damper (cures B-15; honest per X-14 —
+search-then-create was a race, not idempotency):** a vendor create runs
+under a **per-card create LEASE** (a Postgres advisory lock / unique
+in-flight row: one writer per card, ever) with the pre-write search inside
+the lease — but because a vendor API may not honor a client token, a crash
 between vendor-create-success and our linkage write can still mint a duplicate
 in *their* system; that residual window is covered by the unlinked-WO reverse
 scan promoting to a `workorder.conflict` task. A **bulk-change damper** guards
@@ -559,8 +571,33 @@ size; additions to a live notice additionally carry the **same freshness +
 provenance checks as the criteria engine's initial computation**, and net
 identity-diff growth past a small threshold re-touches the approver even below
 the magnitude band — a poisoned SIS feed cannot inject attacker-chosen
-recipients into an approved, institution-trusted send.
+recipients into an approved, institution-trusted send. **AND THE AUTHORIZATION
+IS A TAGGED UNION (cures X-3, the foreign lineage's P0 — one token cannot
+bind both a frozen exact set and a changed set — converged with its H-2
+seam):** the **CaseApprovalToken** binds the exact set (the SEC-3 snapshot
+digest, the render-hash recheck, the one-identity-swap negative test — all
+intact and unchanged for the set as approved); at approval the named human
+ALSO signs an explicit **AdditionPolicyToken** — criteria version + tolerance
+bands + template + expiry + revocation + the approver's identity — and every
+living-audience ADDITION validates against the POLICY token's hash (never
+the case token's frozen digest), sealing
+`notice.addition_dispatched{policy_ref, member_ref}` per person. Two
+authorization semantics, two objects, one fail-closed validator on the send
+worker; a swap still fails the case token; an addition outside the policy's
+bands parks for a fresh case approval. The policy rung's broader use
+(H-2's `notice-within-policy`) remains a later, evidence-earned trust-ladder
+rung — v1 scope is the addition envelope only.**
 
+**The approval is per-assertion ratification (cures X-4, the foreign
+lineage's P0 — the truth-before-action law had no mechanical transition on
+the happy path):** the canonical rendering artifact ENUMERATES the notice's
+load-bearing factual assertions with their epistemic types; the approval
+seals `claim.ratified{assertion_refs[]}` — the named human owns those facts,
+recorded per assertion — and the send worker REJECTS dispatch while any
+load-bearing assertion sits below corroborated-or-ratified (E6.2 made
+mechanical, not aspirational). The corroboration policy per claim class is a
+Registry object: which classes demand independent corroboration vs may be
+approver-ratified-single-source, with that choice recorded on every seal.
 Approval budgets and sampling (E7.7, §18 values) apply from v1. The four E5.3
 floors are compiled here: guidance cannot be disabled while proof collection
 runs; reporter identity can never reach recipients; no config reaches an
@@ -606,11 +643,15 @@ post-recovery via provider message-list APIs; a poison event (crashes its
 worker repeatedly) **quarantines and pages** rather than retrying forever.
 **Precedence & clock (cures B-14):** an `outcome_ambiguous` projection waits
 one reconciliation window (Registry seed: 15 min) for the provider message-list
-API before the duplicates-over-drops law forces a resend; if the message-list
-API is itself degraded, the projection holds `outcome_ambiguous` (visible, not
-silently dropped) and the resend fires when reconciliation recovers or the
-high-need escalation ladder takes over — a duplicate is a tolerated harm, a
-drop to a high-need recipient is not.
+API before the duplicates-over-drops law forces a resend; if the evidence
+source is itself degraded, the bound STILL HOLDS FOR EVERY RECIPIENT (cures
+X-13 — the old override let an ordinary recipient wait forever behind a
+dead message-list API): at the reconciliation window's expiry the
+duplicates-over-drops law FIRES REGARDLESS — resend, on the failover channel
+where one exists, sealed as `delivery.resent_on_ambiguity`; bounded retries
+then an operator task; an indefinite visible hold is a drop with a
+dashboard entry, and this machine does not take that trade for anyone —
+a duplicate is a tolerated harm, a drop is not, high-need or not.
 
 **Cap × living-recompute × standing approval (cures B-5):** the approval seals
 an **approved audience envelope** — the count and the criteria as approved,
@@ -779,7 +820,15 @@ per W3-audit and again per W8A-2) · degrade.* · restore.* · anchor.* ·
 access.*`. Every event:
 `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
 row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
-trigger guard; **per-tenant hash chains with a per-card Merkle index,
+trigger guard; **THE ATOMICITY LAW (cures X-9): a domain-state mutation and
+its proof-event staging row commit in ONE PostgreSQL transaction — same
+database by D-002's own gift — so no crash schedule can advance a card,
+notice, or projection without its foldable event, or seal an event for a
+transition the domain never committed; external side effects ride a
+transactional OUTBOX (schema-real, recovery-specified: claimed → executed →
+acknowledged, with crash-replay across every boundary), and AC-10's crash
+matrix extends to the full cross-namespace set of domain↔proof↔side-effect
+boundaries;** **per-tenant hash chains with a per-card Merkle index,
 sequenced writes, minutes-scale anchoring, the payload envelope law
 (person-data by ref only), the restore ceremony, and legal holds — all per
 D-014**, and the **D-022 hardening is the operative law of this store (cures
@@ -811,6 +860,32 @@ whole chain across all namespaces; the fold continues, the quarantined event
 is human-reconciled, never silently dropped. **Actor is never
 nullable** — every event answers "who"; `card_id` is nullable only for the
 enumerated system-scoped namespaces (§5.9).
+
+**THE CLOSED LITERAL TABLE (cures X-16 — a wildcard namespace list is
+extensible, not closed; this table is AUTHORITATIVE, prose wildcards are
+shorthand, never license; payloads as specified at each literal's emission
+site; versioned with the export format):**
+`report.` received · media_stored · dispositioned · stale_escalated ·
+`understand.` step_completed · abstained · pipeline_completed ·
+pipeline_degraded · `route.` resolved · exception · `workorder.` drafted ·
+pushed · linked · status_changed · closed · sync_degraded ·
+conflict_detected *(the prose's bare "workorder.conflict" is UNIFIED to
+this literal)* · `assign.` stale_escalated · `impact.` assessed ·
+reassessed · expanded · danger_flagged · `notice.` drafted · approved ·
+withdrawn · rejected · dispatched · updated · corrected · expired ·
+resolved · clarify_sent · stale_escalated · addition_dispatched ·
+`delivery.` state_changed · suppressed_shadow · reconciled_send ·
+post_gap_attested · resent_on_ambiguity · `redirect.` deflection_sealed ·
+contact_attempted · handoff_confirmed · `correction.` issued ·
+reach_expired · `claim.` ratified · `appeal.` opened · routed · answered ·
+`card.` merged · reopened · reterminalized · `verification.`
+class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
+`retention.` shredded · exit_accounting · clock_paused · clock_resumed ·
+hold_placed · hold_lifted · `degrade.` entered · exited · `restore.`
+performed · `anchor.` superseded · `access.` member_view ·
+export_generated · export_superseded · audience_viewed · door_answered ·
+holder_registered. **A literal not in this table does not exist; adding
+one is a versioned schema act.**
 
 **Appeal and contest — machinery, not a table cell (cures S2-2).** The
 taxonomy gains the **`appeal.*` family**: `appeal.opened{by, concerns —
@@ -969,7 +1044,20 @@ here pending the founder's ruling with counsel.*
 **Proof reports.** Per-card sealed export (human PDF + machine JSON): the event
 chain, approvals with evidence hashes, delivery outcomes including `unreached`,
 corrections — with the chain-checkpoint reference so the **shipped open
-verifier** (D-006) can validate it without us. **Exports and the verifier
+verifier** (D-006) can validate it without us. **The binding claim, stated
+at its true strength (cures X-5, the foreign lineage's P0 — a signer can
+fork two valid histories from one head and show different holders different
+worlds):** this store is TAMPER-EVIDENT for any history a holder received,
+and SPLIT-VIEW-RESISTANT only across holders who compare checkpoints;
+"binds against the company" at full strength requires the **WITNESSED
+CHECKPOINT LOG** — every checkpoint head co-published to an append-only
+transparency mechanism outside company control — which is hereby promoted
+from optional upgrade to a **named Phase-3 activation constraint** (no real
+person-data under our keys before the witness stands; mechanism + cost
+await the founder's ratification, §7b item 18c). The verifier's own trust
+root is named honestly: spec + test vectors + an
+independent-implementation path ship with it, because open source makes
+inspection possible, not independence automatic. **Exports and the verifier
 carry a forever-compatibility law (cures BS-5):** every export declares its
 format version; the event taxonomy is already versioned; the verifier
 maintains backward compatibility with every format version ever shipped —
@@ -981,10 +1069,16 @@ the verdict, bounded by the ≤5-min cadence. A **merged card's export includes
 its predecessor's Merkle leaves** (cures B-19c) — the court-handed proof for a
 surviving card carries the original report's arrival, never omits it. An export
 is itself an event (`access.export_generated`). **A distributed record does
-not silently omit later harm (cures W3-8):** a reopen classed
-`harm_correction` on a card whose proof export was already generated marks
-those exports **superseded** (`access.export_superseded{export_ref, by}`) and
-raises a re-issue task toward the holders of record — as-of-checkpoint honesty
+not silently omit later harm (cures W3-8; scoped honestly per X-18):** a
+reopen classed `harm_correction` on a card whose proof export was already
+generated marks those exports **superseded**
+(`access.export_superseded{export_ref, by}`) and raises a re-issue task
+toward the **REGISTERED holders of record** — the institution's custody
+endpoint named at activation plus every generating account
+(`access.holder_registered` seals each) — while the spec states plainly
+what no design can promise: an export built to verify without us can be
+copied without telling us, so global recall is impossible by construction
+and the reissue duty runs exactly as far as the registry — as-of-checkpoint honesty
 is preserved AND the institution holding last month's export learns the record
 grew its most material fact.
 
@@ -1051,7 +1145,15 @@ separation**.
 unmistakably**, before any other response; (2) the card enters
 `redirected_emergency` — **a state, never a disposal** — and the deflection is
 sealed: timestamp, classification, *exactly what the reporter was told*
-(`redirect.deflection_sealed`); (3) a typed **handoff projection** engages the
+(`redirect.deflection_sealed`); (3) a typed **handoff projection** — **its sends are a GOVERNED CLASS
+(cures X-17: 'every send approved' and 'automatic before human
+confirmation' were both asserted): at tenant activation the campus's named
+human ratifies the handoff template + destination as a STANDING APPROVAL
+ARTIFACT (a persisted approval row, class=emergency_handoff, three locks
+intact), and every `redirect.contact_attempted` seals its reference — the
+life-safety send fires without a per-case click because the click already
+happened, at activation, on the record; AC-2's negative tests extend to
+the class** — engages the
 pre-configured campus-safety channel (direct channel first per the locked
 posture — phone/SMS to the safety desk with acknowledgment; vendor-API leg only
 if a pilot demands digital handoff) and the card **holds open until a named
@@ -1078,8 +1180,16 @@ implicated party staffs the desk, the ruling is life first, recorded as a
 ruling rather than a claim the collision cannot occur; W8-P3d retired the
 "not the accused party" overclaim); the shield re-asserts over every
 subsequent surface. A declared dependency that turns a routine failure into personal danger
-(Goal §4.6) escalates through this same path. The false-deflection is the
-accepted error; the missed emergency is not.
+(Goal §4.6) escalates through this same path — **and that promise now has
+its EDGE (cures X-6, the foreign lineage's P0: the sentence had no
+state-machine entry): when the criteria engine resolves a danger-class
+declared dependency (`blocks_member` on a dependency whose failure class =
+personal danger), it seals `impact.danger_flagged{member_ref_class,
+dependency_ref}` and the card OPENS the `redirected_emergency` overlay
+with the full safety-desk handoff machinery, exactly as a tripwire hit
+would — a late-arriving danger is a first-class emergency entry, not a
+paragraph. AC-4 and AC-14 gain the declared-dependency-danger leg.** The
+false-deflection is the accepted error; the missed emergency is not.
 
 **Degraded mode is a designed state** (engineered per dependency; every entry
 and exit self-records as `degrade.entered/exited{scope, window}` — an
@@ -1142,7 +1252,7 @@ state except through the named transitions below.)*
 | any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor). **Guard (cures B-3):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves; **the survivor's waiting-state clocks inherit the oldest predecessor age (W14-4: a sealed merge trail is honest, but a serial merge must not re-zero the quiet-veto clocks)**. Merge never disposes of a person-facing obligation |
 | `triaged` | `active` | routing succeeds → resolve + protect tracks open |
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
-| `received`/`routing_exception`/`triage_review` | `stale_escalated` *(self-loop)* | **pre-track clocks (cures B-18; extended by W13-2 — §5.6's sweep sentence and this table now agree):** a card waiting on a human OR on a wedged pipeline before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the three states where a card waits earliest (`received` is the earliest of all: a queue-wedge with the breaker closed must age visibly, not sit dark) |
+| `received`/`routing_exception`/`triage_review` | *(no state change — seals `report.stale_escalated`; cures X-10: the old row named a target state with no exits, a specified dead-end)* | **pre-track clocks (cures B-18; extended by W13-2 — §5.6's sweep sentence and this table now agree):** a card waiting on a human OR on a wedged pipeline before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the three states where a card waits earliest (`received` is the earliest of all: a queue-wedge with the breaker closed must age visibly, not sit dark) |
 | any | `redirected_emergency` *(overlay)* | the emergency tripwire (§5.1, model-free) OR U1 fires — overlays the current state; tracks continue; the overlay is a **hold that survives `merged` (via transfer) and blocks every terminal** until `redirect.handoff_confirmed` |
 | `resolved`/`resolved_pending_proof`/`closed_unverified`/`closed_not_campus` | `reopened_for_correction` | **harm/error discovered post-terminal (cures B-8):** a `harm_correction` or material error on a terminal card reopens it into a correction-only state — a fresh notice lifecycle opens on the (frozen) sealed audience-of-record, the delivery machinery re-engages, and the confession ordering (§5.7) governs. **From `closed_not_campus` the correction's reach follows the audience that actually exists (cures W4A-5 as corrected by W5-2; predicate sharpened by W6-5): the decidable predicate is "a dispatched audience-of-record exists" — not the card's state-origin (an `active`-originated card that never dispatched has no reached audience). No dispatched audience → reporter-facing (a wrong disposition corrected to them, re-entering triage if the matter was in fact ours); a dispatched audience-of-record → a `harm_correction` reaches those `harmed_recipients[]` through the full confession machinery exactly as on any other terminal. "The matter is the city's" never voids "our guidance harmed these people." And a harmed person OUTSIDE the frozen audience (secondhand guidance, cures W6-6) may be added to `harmed_recipients[]` by operator-ratified `impact.expanded` operating in the reopened state — the frozen audience bounds the notice machinery, never the confession's reach.** Guidance harm surfaces late more often than mid-flight; the machine must be able to run the confession then |
 | `reopened_for_correction` | prior terminal (or `triaged`, if the not-campus verdict itself was the error) | **the correction completes (cures W4A's missing exit row):** every correction-notice terminal + confession-ordering guard satisfied → the card re-terminalizes to the state it reopened from, sealed `card.reterminalized{from_correction}` |
@@ -1178,10 +1288,72 @@ which also means an in-flight notice blocks `closed_unverified`: the card may
 close unverified on the repair while still owing its people the notice
 lifecycle's honest end.
 
+**Terminal proof-finalization (cures X-11 — the loop's own promise, made a
+guard):** EVERY terminal — `resolved`, `merged`, `closed_not_campus`,
+`closed_unverified`, and each `card.reterminalized` — requires the sealed
+per-card proof export generated and verifier-valid before the terminal
+commits (the same gate `resolved_pending_proof` always carried, now
+universal); a terminal that cannot yet finalize holds visibly on its clock,
+never closes silently unproven. AC legs per terminal.
+
 **System-scoped events:** `degrade.*`, `restore.*`, and anchor/checkpoint
 events carry `card_id = NULL` with a **required `scope`** field — the §5.7
 schema reads: actor never nullable; `card_id` nullable **only** for the
 system-scoped namespaces, enumerated in schema.
+
+### 5.10 The horizon seams — v1 contracts that keep the future open (D-054/EXAM2)
+
+*(Option-preserving TYPES and SEAMS, not built systems — "keep today's
+implementation choices as defaults, but stop encoding them as the only
+lawful representation." Nothing here expands v1 scope; each is a schema
+shape v1 carries so the futures below need no rewrite.)*
+
+- **H-1 · StageResult over model-call:** each U-stage's canonical unit is a
+  **StageResult** carrying `InferenceAttempt[]` (+ optional read-only
+  `EvidenceReceipt[]`, sandboxed/allowlisted if ever used), a stage digest,
+  cost/latency totals, and an execution-policy id; the v1 default plan =
+  exactly one tool-less call. The card machine consumes stage results,
+  never call receipts.
+- **H-3 · Backend qualification:** an `InferenceBackendManifest` + signed
+  `BackendQualification` per logical stage (model/runtime identity, prompt
+  + schema versions, egress region, eval-corpus digest, achieved floors,
+  expiry, rollback target); v1 configures ONE provider; any later failover
+  is lawful only among currently-qualified backends and visible in proof.
+- **H-4 · Evidence ceilings:** every inference/criteria/export event
+  renders its provenance class honestly — **application-recorded** vs
+  **attested** — with an optional `ExecutionAttestationRef` slot (attester,
+  measurement, appraisal policy, nonce binding, validity); absence NEVER
+  renders as attested.
+- **H-5 · The executable state spec:** before schema code, the canonical
+  state/obligation machine exists as ONE machine-checkable transition
+  model (TLA+-class) with a refinement map from transactions/events to
+  spec actions; AC-15 gains it as a co-gate; prose defers to the model.
+- **H-7 · Location-neutral computation:** criteria evaluation, policy
+  checks, and condition-to-claim projection take **versioned signed
+  bundles in, typed commitments out**; tenant/subject/card identifiers are
+  custody-neutral (no central-sequence dependence) — a campus-resident
+  worker is a deployment choice, never a rewrite.
+- **H-8 · Federation reserved:** globally stable IDs for physical
+  events/assets/assertions + a reserved **ForeignIncidentProjection**
+  (signed minimal claims, issuer trust-realm, vocabulary version,
+  epistemic type, proof link, revocation) — tenant cards stay private
+  projections; federation is NOT built, and never weakens RLS.
+- **H-9 · The observation boundary:** `ObservationBatch` →
+  `DerivedFeatureSet` → `ConditionClaim` are distinct trust objects; ONLY
+  typed claims + calibration + derivation ids + content-addressed batch
+  commitments may enter the permanent spine; raw streams are short-lived,
+  local, and outside the proof sequencer absent a specific obligation.
+- **H-11 · Recipient principals:** `human · human_delegate ·
+  assistive_agent · institutional_agent · device_endpoint`, with scoped,
+  expiring, revocable delegation evidence and distinct states
+  (`agent-accepted`, `agent-acted`) that NEVER render as
+  `confirmed-read` — human understanding is a ceiling no delegation
+  reaches.
+- **H-12 · Cryptographic agility:** every signed/hashed object names its
+  canonicalization profile, hash, signature suite, key, and
+  timestamp/verifier-policy versions; a **renewal object** re-anchors
+  prior heads without rewriting history; hybrid classical/post-quantum
+  signatures are representable the day the evidence gate says to move.
 
 ## 6 · Memory — what Libration remembers and how
 
@@ -1261,7 +1433,19 @@ store only for the verification's duration); what is retained is the
 proofing OUTCOME + the throttle key (handle + source), on a short seed clock
 (days-scale, counsel-tunable); the answer's own retention rides F-006 face
 4** — a graduate asking about a disability-criteria audience must never
-leave their passport in our archive. Retention deletes
+leave their passport in our archive. **THE MULTI-PERSON CONTENT LAW (cures X-15 — one byte-string naming three
+people defeats per-person keys):** person-attributed content is stored as
+per-person envelope SEGMENTS wherever separable; where a narrative is
+inseparable (one report naming several people), a person's clock expiry
+executes as **re-materialize the redacted residual** (that person's tokens
+removed by the deterministic redaction pipeline, the residual re-sealed
+with fresh commitments) **+ destroy the old blob's DEK** — selective
+erasure by reconstruction, never by pretending a shared blob has parts;
+**hold precedence:** a hold on ANY named person holds the blob whole, with
+the other persons' expiries queued and sealed as waiting; the deletion
+drill (E10.3) extends to exactly Sol's falsifiable trace — hold one
+subject, expire the reporter, revoke the second subject, prove each
+person's bytes present or gone correctly. Retention deletes
 content and keeps proof (hash-preserving crypto-shredding through D-014's
 payload-envelope law); **legal holds pause any clock** (D-014, two-person
 power).
@@ -1304,10 +1488,18 @@ leak is closed by construction (cures SEC-1):** because RDS Proxy pins on any
 tenant transaction AND a **reset-on-checkin** discipline is proven, so a
 backend session can never carry one tenant's GUC to the next client; the
 oracle's cross-tenant probe runs **through the real pooler under multiplexing**
-(a clean-connection probe would pass while the pooler leaks) — **including the
-autocommit / no-explicit-transaction read path, where `SET LOCAL` has no
-transaction to scope to and only reset-on-checkin stands between tenants**
-(W3's one named residual on this seam). Cross-tenant
+(a clean-connection probe would pass while the pooler leaks). **THE
+AUTOCOMMIT PATH IS ABOLISHED (cures X-1 — the foreign lineage's first P0:
+PostgreSQL makes `SET LOCAL` outside a transaction a warning no-op, so the
+formerly-permitted autocommit read path was either context-less or
+session-SET-plus-infallible-reset — neither is 'closed by construction'):
+every tenant-scoped query, reads included, executes inside an explicit
+transaction (`BEGIN; SET LOCAL app.tenant_id = …; …; COMMIT`), enforced by
+the data-access layer by construction; the oracle asserts no autocommit
+tenant-query path exists AND runs the cross-tenant probe on the
+transaction-wrapped path through the real pooler; reset-on-checkin remains
+defense-in-depth, never the load-bearing wall. A new AC-1 leg exercises an
+RLS-through-pooler read inside the golden scenario.** Cross-tenant
 privileged components are individually confined (cures SEC-9): the **sequencer
 runs per-tenant with a tenant-scoped role** (no global-bypass identity), and
 the **eval enclave enforces the same RLS/KEK as prod, per tenant**. The
@@ -1370,7 +1562,7 @@ control now and its test/drill at build):
 | First real campus, shadow (E12.2) | T3 ceremony | Shadow mode: real reports read-only beside the campus's process, zero sends; HECVAT + VPAT delivered; handoff channel configured (activation constraint); counsel items 3–5 **and 12 (real user media first arrives here)** closed; **E16.7 external-witness seat vested if F-003 rules shadow = first production deployment** |
 | First paying institution (likely pilot signature) | E16.7 tripwire | **Executor for `1_Truth/` named** (will or letter of instruction) — a trigger passed unvested is a witness P0 |
 | First real send | T3 (cliff 1) | Per-case named-human approval (by design at R0); caps armed + kill switch drilled; Clery-distinctness review done; delivery-state measurement live; **E16.7 external-witness seat vested no later than here, whichever way F-003 rules** |
-| Perception build | Founder gate | Wedge-proof judged by the founder (Goal §9); conditions-only telemetry law; Judge-Agent charter written before any person-judging feature (§18) |
+| Perception build | Founder gate | Wedge-proof judged by the founder (Goal §9); conditions-only telemetry law **amended per H-6 (the horizon's P0): the gate's test is CAPABILITY, not schema — a model can watch people without a person field. Before any condition-derived modality, feature, embedding, or learned normal enters durable memory: adversarial prohibited-inference probes (identity, membership, attribute, linkage) must fail above the ratified baseline; representations carry purpose/modality/derivation/prohibited-inference labels through every copy and export; extraction happens at the edge where possible with raw streams deleted before central transfer; a representation that makes prohibited inference materially possible cannot enter merely because its declared purpose is a condition**; Judge-Agent charter written before any person-judging feature (§18) |
 
 ## 8 · Reliability — 2:14 AM behavior
 
