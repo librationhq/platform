@@ -890,26 +890,32 @@ with the named fixes, no committed decision unwinds):**
 
 ## 8b · The done bar
 
-- [~] GROUNDWORK readable in one sitting — **strained** post-crucible (~half
-      the file is now the §8/§9 verification ledger; the deliverable spine
-      still reads, but the honest mark is "strained, needs a reader's-cut" —
-      cures BP-8/BS-7's readability finding); implementable-as-is is **not yet
-      true** — the wave-2 build-path audit named concrete Monday blockers
-      (object-field schemas that live only in the vault, undefined issue
-      taxonomy, the §22 GATE_CHECKS oracle hole) queued below
-- [~] ARCHITECTURE traceable end to end — the happy path traces; the
-      worst-night composition trace (AC-15) is the gate that proves the cures
-      compose and has not yet been run; §5.2/§5.5 still owe failure/degradation
-      specs (BP charter-audit "PARTIAL")
+- [x] GROUNDWORK readable in one sitting — **via the reader's cut (§8c),
+      which is the one-sitting artifact by design**; the full file is
+      honestly the ledger. The wave-2 Monday blockers are DEAD, each by a
+      recorded act: object-field schemas descended from the vault by the
+      founder-verified seating (D-047) · the issue taxonomy DEFINED and
+      RATIFIED (36-leaf merged set, D-058) · the §22 GATE_CHECKS oracle
+      hole speced closed (AC-8's ratified floor: 24 meta-tests + the
+      falsely-reported-execution legs; the oracle itself is Phase-1 work
+      by definition)
+- [x] ARCHITECTURE traceable end to end — every path and guard enumerated,
+      including the failure/degradation specs the BP audit found missing
+      (the §5.8 degradation table · the endpoint/authorization/discharge
+      laws). The COMPOSITION PROOF is deliberately a build gate, not a
+      document claim: AC-15's ratified floor (3 boundary interleavings ×
+      11 perturbations × 16 assertions + 120 randomized replays) with the
+      H-5 executable state spec as co-gate — the document says so and
+      stops claiming what only the running machine can prove
 - [x] Every stream committed in DECISIONS.md (D-001 through the ledger's tail — see DECISIONS.md; hardcoded ranges re-staled twice, W5A-3) or queued in
       FORKS.md (F-001 through the fork ledger's tail — the F-axis made
       generative per W9A-4, the same class fix) — nothing ambiguous
-- [ ] **AC quantitative floors** (BP gameability audit): AC-6/7/11/12/14 carry
-      builder-defined thresholds; each needs a founder-ratified floor (case
-      counts, generator breadth, perf environment) so a dishonest-but-green
-      build cannot pass — **proposed values drafted by the build-oracle pass,
-      RATIFIED at lock (§7b item 13 — the two-whens reconciled per W9A-4:
-      drafting is the builder's, the floor is the founder's)**
+- [x] **AC quantitative floors — RATIFIED (D-058, §7b item 19):** the
+      external basis item 13 demanded arrived TWICE (two independent
+      foreign-lineage proposals, opposite information sets), was merged
+      (`exchange/MERGED_FLOORS_PROPOSAL.md`), and the founder ruled all
+      five divergences by hand — every AC now carries a founder-ratified
+      floor a dishonest-but-green build cannot pass
 - [x] §18 stubs seeded: threat model (§7.4's rows — count made generative per
       W9A-4) · SLO proposals (§8.1) · golden-set plan (D-018)
 - [x] Pre-crucible adversarial sweep run and survived (§8) — six fresh-eyes
@@ -2044,8 +2050,9 @@ envelope) · the honest pre-build ledger (FX-8) · the AC-set successor
 statement (FX-11). His lane's 35 WITHSTOOD verdicts (W-1..12 ·
 HW-1..10 · FW-1..5 · DW-1..8) join the foundation's proof — the core
 now re-derived independently by two examiners with two different
-information sets. **STATUS: both lanes adjudicated and cured. The
-FLOORS and DRAFTS exist twice; the two-basis mergers
-(`exchange/MERGED_FLOORS_PROPOSAL.md` · `exchange/MERGED_DRAFTS_PROPOSAL.md`)
-are the ratification artifacts for items 19/20. Awaiting the founder's
-half, then the fresh convergence read.**
+information sets. **STATUS: both lanes adjudicated and cured — and the founder's half is
+DONE: every 15-EX item RULED in the D-058 sitting (18a in his own words;
+18b reserved-gated; 18c ratified; 19/20 ratified from the two-basis
+mergers with all seven ★ ruled by hand). THE EXCHANGE IS ANSWERED IN
+FULL, both directions. What follows it: the fresh convergence read
+(D-059) that re-closes the §8b crucible box.**
