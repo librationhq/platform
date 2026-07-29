@@ -453,7 +453,22 @@ audience envelope band (§5.6, calendar-blind by design), and the
 removals-freeze on `sync_degraded` all hold at full strength inside a churn
 window — the window relaxes the false-park nuisance, never the approval or
 provenance physics; the residual alarm load that shifts onto SEC-7's
-re-touch during move-in is a named, accepted cost. Each delta seals as `impact.reassessed{delta, cause,
+re-touch during move-in is a named, accepted cost. **THE
+ENDPOINT-INVALIDATION LAW (cures FX-6 — the founder lane found the
+never-auto-remove rule guarding the wrong thing in one case: a REASSIGNED
+or closed reach handle held active pending ratification is not protected
+coverage, it is disclosure to the wrong receiver):** the D-026 rule governs
+the **obligation** (who is owed reach), never the **endpoint** (where reach
+currently lands). A handle invalidated by identity lifecycle — reassigned,
+closed, confirmed-departed, channel-opt-out — is **suppressed immediately
+and audibly** (`delivery.endpoint_suppressed{reason}`, no ratification
+wait); the audience obligation **survives suppression untouched** and opens
+a restore-reach waiting task on the W3-2 clock class (valid handle,
+alternate channel, or coordinator relay — the person is still owed the
+notice). Only narrowing the obligation itself takes the ratification path
+above. Negative AC: a reassigned fictional handle receives zero further
+protected sends while its member remains in the obligation set with an
+open restore-reach task.** Each delta seals as `impact.reassessed{delta, cause,
 ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
 standing approval only within these guards; any criteria or content change
 still invalidates per §5.6. The proof
@@ -828,7 +843,21 @@ transition the domain never committed; external side effects ride a
 transactional OUTBOX (schema-real, recovery-specified: claimed → executed →
 acknowledged, with crash-replay across every boundary), and AC-10's crash
 matrix extends to the full cross-namespace set of domain↔proof↔side-effect
-boundaries;** **per-tenant hash chains with a per-card Merkle index,
+boundaries. THE AUTHORIZATION EPOCH (cures FX-4 — the founder lane's
+TOCTOU: a worker paused after its final preflight check, its approval
+revoked or the freeze engaged, resumes and still calls the provider —
+checks without a fence are a race, not a lock):** every outbox claim pins
+the **authorization epoch** at claim time — approval row + version,
+kill-switch/send-freeze state version, policy-cap version, graph release —
+and the provider call is lawful only while that epoch is CURRENT: any
+revocation, freeze, cap change, or release change bumps the epoch, and a
+stale-epoch claimant **fails closed back to re-validation before the
+wire** (compare-and-proceed inside the claim, not check-then-hope before
+it). Claims are single-claimant leases with expiry — an expired claim
+returns to the queue, a repeatedly-failing item dead-letters VISIBLY on
+the §8.1 page list, never silently. **AC-2 gains the worker-race leg:
+invalidate authorization between claim and wire; zero provider calls and
+zero dispatch records is the only green;** **per-tenant hash chains with a per-card Merkle index,
 sequenced writes, minutes-scale anchoring, the payload envelope law
 (person-data by ref only), the restore ceremony, and legal holds — all per
 D-014**, and the **D-022 hardening is the operative law of this store (cures
@@ -1153,7 +1182,19 @@ ARTIFACT (a persisted approval row, class=emergency_handoff, three locks
 intact), and every `redirect.contact_attempted` seals its reference — the
 life-safety send fires without a per-case click because the click already
 happened, at activation, on the record; AC-2's negative tests extend to
-the class** — engages the
+the class. The artifact's authority is PINNED, not implied (FX-2's
+second-lineage demand): scope = emergency-handoff dispatches only;
+recipients = the ratified safety-desk destination set and nothing else;
+content boundary = the ratified template with typed variable slots only;
+expiry + re-ratification = any change to destination or template creates
+a NEW artifact and revokes the old (no silent drift of a life-safety
+authorization), with a Registry-seeded re-ratification cadence; revocation
+= instant, by the named human or the kill switch — and a tenant with no
+valid artifact CANNOT rely on the automated leg: the manual safety-desk
+path (always rendered, §5.1) is the floor, the operator is paged, and the
+activation constraint re-engages. AC-4 gains the paired leg: the handoff
+both fires within its seed clock AND seals a valid artifact reference —
+latency and authorization proven together, never traded** — engages the
 pre-configured campus-safety channel (direct channel first per the locked
 posture — phone/SMS to the safety desk with acknowledgment; vendor-API leg only
 if a pilot demands digital handoff) and the card **holds open until a named
@@ -1260,9 +1301,25 @@ state except through the named transitions below.)*
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
 | `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved`. **A deferred trigger** (the stale sweep) fires this transition when a blocking notice finally terminates after the verification window has already lapsed (cures B-P3c) |
 
+**THE STATE-DIMENSION LAW (cures FX-3 — a scalar status cannot hold a base
+phase, an emergency overlay, and repeated escalation events at once; the
+prior text's own words betrayed it, calling a cross-status transition a
+"self-loop" and an any-state transition an "overlay"):** the card's canonical
+state is a **TUPLE** — base phase × resolve track × protect track × emergency
+overlay × open waiting/escalation tasks — each axis with its own lifecycle.
+`redirected_emergency` is a value of the OVERLAY axis (never of base phase;
+the ordinary tracks continue beneath it, which is only coherent because it
+is a separate dimension), and `stale_escalated` is an **event + waiting-task
+on the escalation axis** (state unchanged on every other axis). The H-5
+executable state spec (§5.10) models the tuple; its generated transition
+table is the authoritative enumeration, **with commutation obligations
+proven as tests: an overlay engaging must not halt or corrupt base-flow
+transitions, and vice versa** (AC-15's co-gate carries this). Prose track
+listings below are projections of the tuple, one axis at a time.
+
 **Resolve track (canonical):** `owner_assigned → acknowledged → in_progress →
 work_done → verified_resolved | closed_unverified` (+ `stale_escalated`
-self-loop at any waiting state). The track opens at `owner_assigned` — routing
+event at any waiting state — escalation axis, not a track state). The track opens at `owner_assigned` — routing
 is complete when the track begins (§5.2 resolves the accountable *owner*).
 **Assignment is a sub-machine, not track states:** §5.4's dispatcher-level
 coordination (`unassigned → assigned → assignee-acknowledged`) runs *inside*
@@ -1281,12 +1338,28 @@ update_due/updated/corrected → {expired | notice_resolved}`) — with
 (approver declines) as first-class DRAFT-side terminals (cures B-4: a
 no-longer-needed or rejected draft no longer deadlocks card resolution).
 Exactly like the CMMS, delivery, and handoff projections this section exempts;
-`guiding` holds while any notice is live and `protect_complete` requires every
-notice **in a terminal state** (`notice_resolved`, `expired`, `withdrawn`, or
-`rejected`). Card `resolved_pending_proof` requires BOTH tracks terminal —
-which also means an in-flight notice blocks `closed_unverified`: the card may
-close unverified on the repair while still owing its people the notice
-lifecycle's honest end.
+`guiding` holds while any notice is live. **THE PROTECT-DISCHARGE LAW (cures
+FX-1 — the founder lane's P0: disposing of a draft is not discharging a duty;
+under the prior predicate a card with a ratified impacted audience could reach
+`resolved` with zero dispatches by rejecting or withdrawing every draft — a
+legal silent-suffering path that B-4's deadlock cure quietly opened):**
+`protect_complete` is a predicate over the OBLIGATIONS, not the drafts — every
+audience in the ratified impact estimate must be either **SERVED** (at least
+one notice for that audience was dispatched and reached its honest lifecycle
+end, `notice_resolved` or `expired`) or **DISCHARGED** by a named-human
+determination sealed as `protect.obligation_discharged{audience_ref, reason,
+ratified_by}` (the `no_impact_beyond_repair` determination generalized
+per-audience: notification is no longer owed, and the record says why).
+`withdrawn` and `rejected` remain first-class DRAFT terminals — B-4's cure
+stands, a dead draft never deadlocks the card — but they terminate only the
+draft: a rejected or withdrawn draft for an un-discharged audience keeps
+`guiding` holding on the obligation and opens a replacement-draft waiting
+task on the W3-2 clock class. **AC-1 gains the negative leg: reject/withdraw
+every draft on a card with a ratified audience and run completion — a card
+that completes its protect track on draft disposal alone is red.** Card
+`resolved_pending_proof` requires BOTH tracks terminal — which also means an
+in-flight notice blocks `closed_unverified`: the card may close unverified on
+the repair while still owing its people the notice lifecycle's honest end.
 
 **Terminal proof-finalization (cures X-11 — the loop's own promise, made a
 guard):** EVERY terminal — `resolved`, `merged`, `closed_not_campus`,
@@ -1313,11 +1386,22 @@ shape v1 carries so the futures below need no rewrite.)*
   `EvidenceReceipt[]`, sandboxed/allowlisted if ever used), a stage digest,
   cost/latency totals, and an execution-policy id; the v1 default plan =
   exactly one tool-less call. The card machine consumes stage results,
-  never call receipts.
+  never call receipts. **The policy id resolves to a versioned value in
+  `{single · independent_ensemble · generate_then_verify ·
+  abstain_to_human}` (FH-2, second lineage): v1 pins `single`; any later
+  plan records every constituent run + the deterministic aggregation rule
+  in the StageResult — and no ensemble vote, however unanimous, crosses a
+  human-approval boundary.**
 - **H-3 · Backend qualification:** an `InferenceBackendManifest` + signed
   `BackendQualification` per logical stage (model/runtime identity, prompt
   + schema versions, egress region, eval-corpus digest, achieved floors,
-  expiry, rollback target); v1 configures ONE provider; any later failover
+  expiry, rollback target **— plus, per FH-3 (second lineage): an
+  execution-boundary class (`on_device · campus_controlled · cloud`), a
+  provider-retention class, a capability profile, and an
+  input-left-controlled-boundary flag, all first-class POLICY INPUTS so
+  shield flow, DPA applicability, deletion proof, breaker behavior, and
+  eval eligibility compute from the manifest, never from provider-specific
+  branches**); v1 configures ONE provider; any later failover
   is lawful only among currently-qualified backends and visible in proof.
 - **H-4 · Evidence ceilings:** every inference/criteria/export event
   renders its provenance class honestly — **application-recorded** vs
@@ -1354,6 +1438,57 @@ shape v1 carries so the futures below need no rewrite.)*
   timestamp/verifier-policy versions; a **renewal object** re-anchors
   prior heads without rewriting history; hybrid classical/post-quantum
   signatures are representable the day the evidence gate says to move.
+  **Per FH-9 (second lineage): the verifier carries a versioned TRUST
+  POLICY with per-suite state (`accepted · deprecated · refused`) — old
+  evidence under a deprecated suite verifies with its state shown, never
+  silently forever; multi-suite verification fixtures (old-suite chain +
+  renewal + new-suite continuation) are permanent verifier tests.**
+- **H-13 · Bounded delegation (FH-1):** a sealed **`agent_work_order`**
+  type — purpose; tenant + card; permitted tools and resource selectors;
+  read/write boundary; budgets (max reads, writes, spend, elapsed time);
+  forbidden effects; approval/commit checkpoints; model/executor
+  identity; revocation epoch; append-only tool trace; typed terminal
+  result. **Defined, never activated in v1** — the type exists so a
+  future long-horizon investigation can receive BOUNDED authority instead
+  of the only two things an undefined seam can offer (none, or too much);
+  external effects remain unreachable except through the action plane,
+  and the three-plane firewall is not softened by delegation.
+- **H-14 · Evidence provenance (FH-4):** media evidence preserves and
+  validates available content credentials (C2PA-class) BEFORE any
+  transformation strips them; typed per-asset signals — source class,
+  signer/trust state, edit lineage, validation result, and an explicit
+  `provenance_absent` state. **Absence or invalidity is NEVER treated as
+  proof of fabrication and never excludes a reporter** — provenance
+  informs corroboration weight and is sealed with the evidence path. v1
+  preserves + records; a validation library is a qualified dependency
+  before any decision leans on it.
+- **H-15 · Non-report origin (FH-5):** a reserved
+  `signal → issue_candidate → human-ratified card` path for lawful,
+  non-person-directed institutional signals (recurring work-order
+  patterns, environmental telemetry, condition detections). Every
+  connector is purpose-approved and conditions-only; a candidate can
+  never notify, discipline, locate, or alter graph truth — a named human
+  ratifies it into a card or it dies. The H-6 capability-tested
+  Perception gate binds ANY source or inference pointed at people; this
+  seam exists precisely so proactive detection never needs to invent a
+  fake reporter or bypass the report proof path.
+- **H-16 · The run DAG and the review budget (FH-8):** model work is
+  representable as a content-addressed DAG of typed runs (inputs, claims,
+  tool events, verifier results, deterministic parent commitments) so a
+  500-branch future investigation neither drowns the approver nor hides
+  behind a model-authored summary: approval views disclose decisive
+  paths, disagreements, uncertainty, and omissions, with drill-down to
+  sealed leaves; **human attention and maximum reviewable evidence volume
+  join the §7e capacity model** — machine volume is never a substitute
+  for discernment.
+- **H-17 · The offline envelope (FH-10):** a dormant, signed
+  offline-intake contract — immutable reporter bytes separated from
+  locally-generated derivations; policy/template version; device + model
+  attestation slots; encryption + expiry; monotonic local sequence;
+  idempotent server receipt with duplicate-linking on reconnection. The
+  UI remains fully usable with no model present; local assistance, when
+  it ever arrives, degrades to the same honest "assistance unavailable"
+  the cloud path already promises — never a competing source of truth.
 
 ## 6 · Memory — what Libration remembers and how
 
@@ -1370,6 +1505,19 @@ the release is an immutable version with per-node/edge provenance (source
 document, page, ingestion run). Nothing in the graph is accreted from
 conversation — it is configuration with a history, like infrastructure state, not
 chat memory. A drifted graph is a detectable event, never a silent one (Goal §7).
+**THE EPISTEMIC-CLASS LAW (cures FH-6 — as models grow able to infer
+dependencies and predict failure paths, their conjectures must have
+somewhere lawful to live that is not the deterministic graph):** every
+graph-shaped assertion carries `epistemic_class ∈ {asserted_fact,
+derived_fact, hypothesis}` with provenance, method/model, confidence, and
+expiry. v1 releases admit `asserted_fact` (and `derived_fact` only under a
+ratified derivation rule); **`hypothesis` is a quarantined namespace that
+criteria evaluation, routing, and reach computation are structurally unable
+to read** — a model's inferred "this route is probably blocked" can be
+stored, compared, challenged, and disproven as a first-class claim, but it
+reaches no person until a validated release promotes it, and promotion is a
+ratified release act, never an in-place upgrade. The release validator
+enforces the class gate.
 
 **6.2 The institutional world-model.** The same graph's entity layer: people
 (minimized per §10 — role, affiliation, reach handles, declared dependencies,
@@ -1383,6 +1531,19 @@ person-location surface exists in this system, structurally.
 store: append-only typed events, replayable by construction — each closed case is
 eval-harness input (S2), each miss a permanent regression case (E7.2). No second
 "memory product" copy of reality exists (E5.6: one source of truth).
+**THE NON-SATURATION LAW (cures FH-7 — a fixed golden set is regression
+evidence, not a ceiling: an increasingly benchmark-aware model can pass
+every committed case while failing its semantic twin):** the permanent
+corpus is necessary and never sufficient. The harness additionally
+generates **invariant-preserving variants** of golden cases each run —
+paraphrase and translation equivalence, irrelevant-detail stability,
+ordering/locale permutation, graph-release-timing shifts — asserting the
+INVARIANT, not the surface string; a rotating **hidden holdout** subset is
+excluded from anything prompt-visible; a **contamination canary** (cases
+whose text exists nowhere the model could have seen) guards the corpus's
+independence. A generated variant that exposes a miss graduates to a
+permanent fixture under D-018's class — the corpus grows from its own
+escapes.
 
 **6.4 Learned normals.** Typed, versioned baseline tables from pilot #1's first
 week: (space × condition-class × time-window) → distribution parameters, each
@@ -1391,8 +1552,23 @@ self-update — a shift is a recorded release, queryable and reversible. Percept
 later *reads* these; nothing here waits for Perception to exist.
 
 **6.5 Semantic recall.** pgvector embeddings over episodic memory (and guidance
-templates) for similar-incident retrieval at understand-time. **Explainable
-recall law:** any recalled fact that enters an AI stage's reasoning is cited in
+templates) for similar-incident retrieval at understand-time. **THE
+DERIVED-MEANING LAW (cures FX-5 — an embedding of a person's report is
+person-derived meaning; ungoverned, it survives the source's clock and
+slips the shield):** embedding rows are a **REGISTERED derived-data class**
+(§6.7): every vector carries lineage to its source row + version, inherits
+its source's tenant boundary AND shield level (an elevated report's vectors
+are visible only where the report is), and **dies on its source's effective
+clock — shred and hold propagate to derived rows in the same transaction**
+(the X-15 residual law extends to derived meaning: source shredded ⇒ vector
+destroyed; re-embedding the redacted residual is the lawful replacement).
+Rows carry embedding model id + version; a model change is a **versioned
+rebuild operation**, never an in-place mutation. The embedding execution
+itself — provider, locality, data flow — is a **qualified-backend decision
+(H-3 manifest) that must be recorded before U5 activates**; no silent
+default provider rides in with a library. AC leg: shred a fictional source
+memory and query its former neighborhood — a retrievable vector after the
+clock is red. **Explainable recall law:** any recalled fact that enters an AI stage's reasoning is cited in
 the reasoned record by id + version + timestamp — influence we cannot show is
 influence we do not use. Citations are reference-form by this law's own
 grammar, so they remain lawful when the cited content is shield-withheld from
@@ -1433,7 +1609,10 @@ store only for the verification's duration); what is retained is the
 proofing OUTCOME + the throttle key (handle + source), on a short seed clock
 (days-scale, counsel-tunable); the answer's own retention rides F-006 face
 4** — a graduate asking about a disability-criteria audience must never
-leave their passport in our archive. **THE MULTI-PERSON CONTENT LAW (cures X-15 — one byte-string naming three
+leave their passport in our archive · **semantic embeddings — the §6.5
+derived class, registered here per the D-037 law: lineage-bound, shield-
+inheriting, dead on the source's effective clock (no derived row without
+a clock)**. **THE MULTI-PERSON CONTENT LAW (cures X-15 — one byte-string naming three
 people defeats per-person keys):** person-attributed content is stored as
 per-person envelope SEGMENTS wherever separable; where a narrative is
 inseparable (one report naming several people), a person's clock expiry
@@ -1466,9 +1645,27 @@ cross-tenant assertions must fail) — SAML XML-signature-wrapping is a live
 2025–26 class. `coordinator_relay` reports carry an **authenticated coordinator
 identity** and an `attributed-by-coordinator` reporter_ref that is never
 conflated with an authenticated-member tier (cures SEC-18). **The requested attribute bundle is minimal by name**
-(cures RD4-6; E10.1 at the handshake): `eduPersonPrincipalName ·
+(cures RD4-6; E10.1 at the handshake): **`subject-id` (or `pairwise-id`
+where the IdP releases only that) · `eduPersonPrincipalName` ·
 eduPersonScopedAffiliation · mail · displayName` — release negotiations start
 at the minimization floor, never negotiate down from a vendor default.
+THE DURABLE-KEY LAW (cures FX-10 — the founder lane's catch: ePPN is
+institutionally REASSIGNABLE per Shibboleth's own identifier guidance, and
+a durable proof record keyed on a reassignable name will one day join a new
+student to a former student's acknowledgements, appeals, and own-record
+view):** every durable person-bound record — proof links, notice
+acknowledgements, memberships, declared dependencies, own-record continuity
+— keys on the **non-reassignable subject identifier**, tenant-scoped; ePPN
+is display/compatibility only, never a durability key. An assertion
+presenting a known ePPN with a NEW subject identifier is a **new person**
+— never auto-joined to the prior record; recovery of a genuinely-same
+person routes through the proofing path (F-006's machinery), recorded.
+Bilateral Entra/Okta tenants must map an equivalent immutable claim (OID /
+immutable `sub`) into the same slot at integration time — no tenant
+activates without a declared non-reassignable key. Negative oracle tests:
+reassignment (old name, new subject), rename (same subject, new name —
+continuity preserved), duplicate-subject collision, and
+missing-subject-id assertion (refused, visibly).
 **Own-chain shield scoping** (CF-4): `shield_level: elevated` reports are
 role-invisible to operators in the implicated chain; only the tenant's
 designated shield officer resolves them. Every acting human maps to a **tenant

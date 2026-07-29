@@ -207,7 +207,11 @@ verifier v0 (D-014) → sealed proof-report export. **Tenant-scoped schema +
 FORCE RLS from the first migration, one synthetic tenant seeded — RLS is
 never a retrofit** (D-019). *Explicit non-goals:* no real campus data, no
 SMS/push, no live CMMS, no SSO (local auth), no Perception.
-*Acceptance criteria (each an oracle check):*
+*Acceptance criteria (each an oracle check; navigational note per FX-11:
+D-016 committed AC-1..12 as the walking-skeleton set — the crucible and
+exchange waves added AC-13..16, and **the committed set of record is
+AC-1..16** (successor statement recorded in D-056; D-016 unedited per the
+append-only law)):*
 - AC-1 a synthetic report reaches card `resolved` (resolve track at
   `verified_resolved`, protect track at `protect_complete`) with a sealed
   export whose chain the **standalone shipped verifier binary** validates
@@ -226,7 +230,16 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 - AC-6 the eval harness runs a first golden set in CI (D-005);
 - AC-7 accessibility floor green on both surfaces: axe suite + the E15.3
   budgets (readability of outbound templates; degraded-profile render checks)
-  (D-008);
+  (D-008) — **and task completion, not conformance alone (cures FX-9 — a
+  page with valid labels and zero axe findings can still drop focus on
+  route change and never announce an async approval result; D-008 itself
+  recorded that only a minority of WCAG criteria automate): named
+  critical-task scripts (report · emergency redirect · own-record/appeal ·
+  triage · route/assign · compose/approve · delivery inspection ·
+  correction) completed keyboard-only AND by screen reader, with explicit
+  focus-order, focus-recovery, and async-status-announcement assertions,
+  plus zoom/reflow legs — the automated suite is the floor's necessary
+  layer, never its sufficient one**;
 - AC-8 full oracle green including floors and PII-lint (fictional-only) —
   **and the oracle must assert that all six GATE_CHECKS (`notice-invariants` ·
   `policy-floors` · `pii-lint` · `action-plane-typed` · `judgment-invariants` ·
@@ -503,7 +516,19 @@ member door's record slice — one values question, four faces).
 14. **RD2-2's residual — single-provider concentration**: accept with a
     **recorded risk acceptance at lock**, or direct the mitigation (added
     per W8-2).
-15-EX. **THE EXCHANGE'S FOUNDER ITEMS (D-054, 2026-07-28):** **(18a)** F-005's FORM — Sol showed the provisional amendment did not follow the Vision's own amendment law (movement, seven-day lock, qualifying witness) IF it is a covenant amendment; classify it: a covenant amendment (the ceremony is owed) or an operating/legal interpretation (reword D-046.6 accordingly); the descent of the ruling-as-made into §5.7 is executed either way. **(18b)** THE ACTUATION RULING (H-10) — permanent refusal ever to directly actuate physical systems, or a reserved ActuationProjection class under a separately ratified safety case; silence is not an answer. **(18c)** THE WITNESSED CHECKPOINT LOG (X-5) — ratify the Phase-3 activation constraint that cures equivocation (mechanism + cost), promoted from optional upgrade. **(19)** RATIFY THE AC FLOORS (exchange/DIRECTED_FLOORS.md — the external basis your item 13 demanded; Sol stakes RATIFY AS WRITTEN; the hand seconds). **(20)** RATIFY THE BUILD-START DRAFTS (exchange/DIRECTED_DRAFTS.md — taxonomy v0 · ontology+expansion rules v0 · verification map v0; four atomic seams in its §4).
+15-EX. **THE EXCHANGE'S FOUNDER ITEMS (D-054, 2026-07-28):** **(18a)** F-005's FORM — Sol showed the provisional amendment did not follow the Vision's own amendment law (movement, seven-day lock, qualifying witness) IF it is a covenant amendment; classify it: a covenant amendment (the ceremony is owed) or an operating/legal interpretation (reword D-046.6 accordingly); the descent of the ruling-as-made into §5.7 is executed either way. **(18b)** THE ACTUATION RULING (H-10) — permanent refusal ever to directly actuate physical systems, or a reserved ActuationProjection class under a separately ratified safety case; silence is not an answer. **(18c)** THE WITNESSED CHECKPOINT LOG (X-5) — ratify the Phase-3 activation constraint that cures equivocation (mechanism + cost), promoted from optional upgrade. **(19)** RATIFY THE AC FLOORS — the external basis your item 13 demanded now exists TWICE (two independent lanes: `exchange/sealed-lane/DIRECTED_FLOORS.md` + `exchange/founder-lane/DIRECTED_FLOORS.md`); you ratify from the **two-basis merger** (`exchange/MERGED_FLOORS_PROPOSAL.md`, per your 2026-07-28 lock), divergences flagged for your eye. **(20)** RATIFY THE BUILD-START DRAFTS — same two-lane shape (taxonomy v0 · ontology+expansion rules v0 · verification map v0 in both lanes); ratify from `exchange/MERGED_DRAFTS_PROPOSAL.md`.
+
+**The honest pre-build ledger (cures FX-8 — the founder lane caught D-049
+declaring "the ONLY act remaining is the vault sitting" while this
+section's own items stood open; a readiness claim that under-counts its
+gates is the recorded-but-absent class applied to the future):** what
+stands between this record and Build Phase 1 is ALL of: the 15-EX items
+above (18a·18b·18c·19·20) · the §7e blanks (B's operator coverage model ·
+C's witness candidate + Phase-1 duration · D's load equation, filled and
+checked) · the founder's physical vault sitting (§7c) · the founder-lock
+box (§8b) · the fresh convergence read that re-closes the reopened
+crucible box. D-049's narrower sentence is superseded by pointing
+(D-056). No single-act story again.
 15. **§21 Live-Rule candidates to ratify at lock** (added per W8A-1 — one
     of these was born in the record that created this section and wasn't
     listed; the law must obey itself): **(a)** the one-artifact law
@@ -1851,3 +1876,41 @@ cured, founder-routed (§7b 15-EX), or evidence-dispositioned; zero
 refuted; the 15 WITHSTOOD verdicts + the horizon's 7 recorded as the
 foundation's proof against a second lineage. Awaiting the founder's
 half (items 18a/18b/18c/19/20), then the fresh convergence read.**
+
+**THE SECOND LANE RETURNS (2026-07-28, D-056/D-057).** The exchange was
+run TWICE by design ruled after the fact into the record's honesty: the
+sealed vault-free lane above, and the **founder's own interactive Codex
+session** (initiate → handoff per AGENTS.md, maximal knowledge per
+D-052/D-053) — commit `22df7d6` on `codex/exchange-handoff`, imported
+byte-identical to `exchange/founder-lane/` under the founder's locked
+two-lane layout (provenance: `exchange/README.md`). **The lanes are
+mutually uncontaminated** (his branch forked BEFORE the sealed reports
+landed; zero D-054/D-055 references in his lane's text) — overlap is
+genuine two-lineage confirmation. The push gate ran before anything
+remoted: zero shared 6-grams against all four hold-close vault files ×
+four reports, and a full topical read found no vault subject matter.
+**His lane's EXAM1 found a defect set largely DISJOINT from the sealed
+lane's — led by FX-1 (P0): under the pre-cure predicate a card with a
+ratified impacted audience could reach `resolved` by rejecting or
+withdrawing every notice draft — a legal silent-suffering path both my
+fifteen crucible waves and the sealed lane missed.** Adjudication
+(D-056): all 21 findings CONCEDED on verified evidence (zero refuted, a
+third consecutive 100% — each verified against current canon by my hand
+before concession); FX-7 was already answered verbatim by D-055's X-12
+cure (two-lineage-confirmed, cure re-verified); 19 cured now (D-057):
+the PROTECT-DISCHARGE LAW · the STATE-DIMENSION LAW · the pinned
+emergency-handoff authority · the AUTHORIZATION EPOCH · the
+DERIVED-MEANING LAW (embeddings registered) · the ENDPOINT-INVALIDATION
+LAW · the DURABLE-KEY LAW (subject-id) · AC-7 task-completion legs · the
+EPISTEMIC-CLASS LAW · the NON-SATURATION LAW · H-1/H-3/H-12 sharpened +
+five new seams (H-13 bounded delegation · H-14 evidence provenance ·
+H-15 non-report origin · H-16 run DAG + review budget · H-17 offline
+envelope) · the honest pre-build ledger (FX-8) · the AC-set successor
+statement (FX-11). His lane's 35 WITHSTOOD verdicts (W-1..12 ·
+HW-1..10 · FW-1..5 · DW-1..8) join the foundation's proof — the core
+now re-derived independently by two examiners with two different
+information sets. **STATUS: both lanes adjudicated and cured. The
+FLOORS and DRAFTS exist twice; the two-basis mergers
+(`exchange/MERGED_FLOORS_PROPOSAL.md` · `exchange/MERGED_DRAFTS_PROPOSAL.md`)
+are the ratification artifacts for items 19/20. Awaiting the founder's
+half, then the fresh convergence read.**

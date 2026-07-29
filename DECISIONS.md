@@ -2739,3 +2739,226 @@ recorded in D-054 and the exchange reports preserved in-repo. What
 remains of the exchange is the founder's half + the fresh convergence
 read after his ratifications.** **Gate check.** All five. **Confidence.**
 The verification counts head this record, pasted from the run.
+
+## D-056 · THE SECOND LANE RETURNS — the founder's own exchange, adjudicated — 2026-07-28
+
+**Context.** The exchange ran twice: the sealed vault-free lane
+(D-050/D-054/D-055) AND the founder's own interactive Codex session
+(initiate → handoff per AGENTS.md; maximal knowledge per D-052/D-053),
+which committed `22df7d6` on `codex/exchange-handoff` — four reports,
+867 lines, additions only, no canon touched (report-only proven by the
+diffstat). The duplication was surfaced to the founder honestly
+(including that "additive" was my call to make loudly, not silently);
+he locked the resolution in four rulings, 2026-07-28: **(1)** symmetric
+two-lane layout (`exchange/sealed-lane/` + `exchange/founder-lane/` +
+provenance README; his commit preserved on its branch as anchor);
+**(2)** on any hold-close reproduction: affected report stays
+local-only, unchanged, founder rules the remedy; **(3)** items 19/20
+ratify from a TWO-BASIS MERGER of both lanes' floors/drafts; **(4)**
+overlap adjudication = every finding gets a verdict row, overlaps
+recorded two-lineage-confirmed with the D-055 cure re-verified against
+HIS lane's phrasing, new findings under the full standing law.
+
+**Independence, proven:** his branch forked from `646f9f1` — BEFORE the
+sealed reports landed on main (`a362608`) — and his lane's text contains
+zero references to D-054/D-055 material. The lanes are mutually
+uncontaminated; overlap between them is genuine independent confirmation.
+
+**The push gate (ruling 2's scan, run BEFORE the layout commit was
+pushed):** mechanical layer — ZERO shared 6-word sequences across all 16
+pairs (4 hold-close vault files × 4 reports); semantic layer — a full
+line-by-line read found no hold-close subject matter (every claim cites
+repo canon or live external sources: NIST, OWASP, WCAG, CDC, Shibboleth,
+C2PA, AWS, Stanford AI Index, METR, Apple, Hypothesis, pgbench, RFCs).
+Gate PASSED; the two-lane layout pushed as `f2e4a40`.
+
+**ADJUDICATION — all 21 findings, each verified against current
+(post-D-055) canon by my hand before any verdict:**
+
+*EXAM1 (founder-lane X-1..X-11, recorded here as FX- to keep the sealed
+lane's X- namespace unambiguous):*
+- **FX-1 (P0) ACCEPTED — the protect-discharge hole.** Verified live in
+  §5.9: `protect_complete` required every notice terminal, with
+  `withdrawn`/`rejected` counting as terminal — so a card with a ratified
+  impacted audience could reach `resolved` with zero dispatches and no
+  determination, by draft disposal alone. A legal silent-suffering path;
+  B-4's deadlock cure opened it; fifteen crucible waves and the sealed
+  lane both missed it. The founder was checkpointed in-session (P0 law).
+  Cure: THE PROTECT-DISCHARGE LAW (D-057).
+- **FX-2 (P1) ACCEPTED, two-lineage-confirmed (sealed X-17), cure
+  re-verified INSUFFICIENT for his phrasing:** the standing artifact
+  existed but its scope/recipients/content-boundary/expiry/revocation
+  were unpinned, and no AC proved latency AND authorization together.
+  Delta cured (D-057).
+- **FX-3 (P1) ACCEPTED:** the scalar-status contradiction is real in the
+  record's own words ("self-loop" to a different status; any-state
+  "overlay"). Cure: THE STATE-DIMENSION LAW — the card state is a tuple;
+  H-5's executable spec generates the authoritative table; commutation
+  proven as tests.
+- **FX-4 (P1) ACCEPTED, two-lineage-confirmed (sealed X-9/X-13/X-14),
+  cure re-verified PARTIAL:** atomicity law + outbox + create-lease +
+  ambiguity bound stood, but nothing fenced authorization between final
+  check and provider call. Delta cured: THE AUTHORIZATION EPOCH.
+- **FX-5 (P1) ACCEPTED:** embeddings were an unregistered
+  derived-person-data class (§6.7's registry had no row; no clock, no
+  shield inheritance, no model pin, no provider decision). Cure: THE
+  DERIVED-MEANING LAW + §6.7 registration + qualified-backend decision
+  gate before U5.
+- **FX-6 (P1) ACCEPTED:** D-026's never-auto-remove, applied to
+  ENDPOINTS, keeps a reassigned handle receiving protected content
+  pending ratification — disclosure to the wrong receiver. Cure: THE
+  ENDPOINT-INVALIDATION LAW (obligation ≠ endpoint; suppress
+  immediately + audibly; obligation survives; restore-reach task).
+- **FX-7 (P1) ACCEPTED, two-lineage-confirmed, ALREADY CURED:** D-055's
+  X-12 cure (first-progress budget 4s; AC-5 begins breaker-CLOSED and
+  times the first failure) answers his onset-latency phrasing verbatim.
+  No delta. Recorded as the overlap law's cleanest case.
+- **FX-8 (P1) ACCEPTED (record class):** D-049 declared "the ONLY act
+  remaining before Build Phase 1: the vault sitting" while §7e's blanks
+  and (later) 15-EX stood open. D-049's sentence is **superseded by
+  pointing** — the honest pre-build ledger now lives in §7b (after
+  15-EX): 15-EX items + §7e blanks + vault sitting + founder-lock box +
+  convergence re-close. My third readiness over-claim caught by an
+  examiner (after D-043/D-045/D-049 in D-054) — the class is now
+  structurally cured by the enumerated ledger, not by my resolve.
+- **FX-9 (P1) ACCEPTED:** AC-7 certified conformance, not completion —
+  D-008 itself recorded that only a minority of WCAG criteria automate,
+  and the AC didn't carry the consequence. Cure: task-completion legs
+  (named critical-task scripts, keyboard + screen reader, focus and
+  announcement assertions, zoom/reflow) in AC-7's bar.
+- **FX-10 (P1) ACCEPTED:** the SAML bundle keyed durable records on
+  reassignable ePPN (Shibboleth's own classification; his citation
+  verified). Cure: THE DURABLE-KEY LAW — subject-id/pairwise-id
+  required, tenant-scoped, ePPN display-only; new-subject ≠ old person;
+  proofing-path recovery; reassignment/rename/duplicate/missing
+  negative tests; bilateral IdPs map an immutable claim at integration.
+- **FX-11 (P2) ACCEPTED:** D-016 says "ACs 1–12" with no successor
+  pointer; the committed set is AC-1..16. **Successor statement, per the
+  append-only law (D-016 unedited): the build path's acceptance set of
+  record is AC-1 through AC-16** — D-016 committed 1–12; the crucible
+  and exchange waves added 13–16. A navigational note now heads the AC
+  list in GROUNDWORK.
+
+*EXAM2 (founder-lane H-1..H-10, recorded as FH-):*
+- **FH-1 (P1) ACCEPTED — new seam H-13** (bounded delegation:
+  `agent_work_order`, defined never activated).
+- **FH-2 (P2) ACCEPTED, confirms sealed H-1; delta cured** (policy value
+  set pinned: single · independent_ensemble · generate_then_verify ·
+  abstain_to_human; aggregation recorded; no vote crosses a
+  human-approval boundary).
+- **FH-3 (P2) ACCEPTED, confirms sealed H-3/H-7; delta cured**
+  (execution-boundary class, retention class, capability profile,
+  input-locality flag as first-class policy inputs).
+- **FH-4 (P1) ACCEPTED — new seam H-14** (evidence provenance,
+  C2PA-class; absence never proof of fabrication).
+- **FH-5 (P2) ACCEPTED — new seam H-15** (signal → issue_candidate →
+  human-ratified card; conditions-only; H-6 gate binds).
+- **FH-6 (P1) ACCEPTED — cured in §6.1** (THE EPISTEMIC-CLASS LAW:
+  asserted_fact/derived_fact/hypothesis; hypothesis quarantined from
+  reach; promotion = ratified release).
+- **FH-7 (P2) ACCEPTED — cured in §6.3** (THE NON-SATURATION LAW:
+  invariant-preserving generation, hidden holdouts, contamination
+  canary, escapes graduate to fixtures).
+- **FH-8 (P2) ACCEPTED — new seam H-16** (content-addressed run DAG;
+  review budget joins the §7e capacity model).
+- **FH-9 (P1) ACCEPTED, confirms sealed H-12; delta cured** (per-suite
+  trust-policy state accepted/deprecated/refused; multi-suite fixtures).
+- **FH-10 (P2) ACCEPTED — new seam H-17** (dormant signed offline
+  envelope; UI usable with no model).
+
+**REJECTED: none. DEFERRED: none new** — 19/20 were already the
+founder's (his lane's FLOORS/DRAFTS become merger inputs per his ruling
+3; its floors' own carve-out — "numbers cannot cure a malformed state
+predicate or an unfenced provider call" — is honored by the FX-1/FX-4
+cures landing FIRST). **Concession rate 100% for the third consecutive
+adjudication — earned by the findings, verified line-by-line against
+canon before each concession, not granted by policy.**
+
+**WITHSTOOD, second lineage:** his lane's 35 survivals — EXAM1 W-1..12
+(substrate boundary · SDK-thin truth · layered proof · delivery honesty ·
+approval set-binding · reporter shielding · model-free floor · two
+tracks · typed projections · bitemporal releases · correction/appeal
+posture · phased crossings), EXAM2 HW-1..10 (named-human accountability
+"not an overfit to weak models" · claims-not-facts · deterministic reach
+· three-plane firewall · model-free floor · append-only proof ·
+bitemporal truth · manual continuity · anti-surveillance gate · runged
+authority), FLOORS FW-1..5, DRAFTS DW-1..8 — join D-054's fifteen. The
+core has now been re-derived independently by the same foreign model
+family under two OPPOSITE information sets (nothing but the package;
+everything including the vault) and withstood both.
+
+**His lane's staked verdicts, recorded:** EXAM1 — "architecturally
+withstood but not yet executable at its own claimed safety floor" (the
+gap = FX-1..FX-10; closed by D-057). EXAM2 — "does not fundamentally
+overfit to weak models... it overfits to small numbers of short,
+cloud-hosted, one-shot calls" (closed by the seam set). FLOORS —
+"ratify as the initial build-oracle floor" post-mechanics-cure. DRAFTS —
+"build from these after accountable-hand review."
+
+**Reversal:** any finding here reopens on evidence; cures are new
+records pointing back, never edits. **Gate check.** All five.
+**Confidence.** High — every concession traces to a canon line I
+re-read this session.
+
+## D-057 · THE SECOND CURE ROUND — the founder lane's findings answered in canon — 2026-07-28
+
+**Context.** Executes D-056's verdicts under the standing law (cures
+class-wide by the one accountable hand; asserted edits; generated
+verification pasted). ARCHITECTURE.md received: THE PROTECT-DISCHARGE
+LAW (FX-1, §5.9 — protect_complete is a predicate over OBLIGATIONS:
+every ratified audience SERVED or DISCHARGED by named-human
+determination `protect.obligation_discharged{audience_ref, reason,
+ratified_by}`; withdrawn/rejected terminate only the draft; AC-1 gains
+the draft-disposal negative leg) · THE STATE-DIMENSION LAW (FX-3, §5.9
+head — the card state is a TUPLE; H-5's generated table authoritative;
+commutation tests; stale_escalated re-labeled an escalation-axis event)
+· the pinned emergency-handoff authority (FX-2 delta at the X-17 cure —
+scope/recipients/content/expiry/revocation/no-valid-artifact behavior +
+AC-4's paired latency+authorization leg) · THE AUTHORIZATION EPOCH
+(FX-4 delta inside THE ATOMICITY LAW — epoch pinned at claim; stale
+epoch fails closed pre-wire; lease expiry; visible dead-letter; AC-2
+worker-race leg) · THE DERIVED-MEANING LAW (FX-5, §6.5 + §6.7
+registration — embeddings lineage-bound, shield-inheriting, dead on the
+source's effective clock, in-transaction propagation; qualified-backend
+decision before U5) · THE ENDPOINT-INVALIDATION LAW (FX-6, §5.5 —
+obligation ≠ endpoint; immediate audible suppression; restore-reach
+task) · THE DURABLE-KEY LAW (FX-10, §7.1 — subject-id in the bundle and
+under every durable join) · THE EPISTEMIC-CLASS LAW (FH-6, §6.1) · THE
+NON-SATURATION LAW (FH-7, §6.3) · H-1/H-3/H-12 sharpened (FH-2/FH-3/
+FH-9) · new seams H-13..H-17 (FH-1/FH-4/FH-5/FH-8/FH-10).
+GROUNDWORK.md received: AC-7 task-completion legs (FX-9) · the AC-set
+navigational note + successor statement (FX-11) · the honest pre-build
+ledger (FX-8, §7b after 15-EX) · items 19/20 re-pointed at the
+two-lane paths + merger artifacts · the §10 second-lane chapter.
+
+**Verification (pasted from the run, wrap-safe re-probe included after
+two first-pass greps missed line-wrapped markers — the probe was wrong,
+not the edit; both re-verified present):**
+
+    THE PROTECT-DISCHARGE LAW: ARCH=1
+    THE STATE-DIMENSION LAW: ARCH=1
+    THE AUTHORIZATION EPOCH: ARCH=1
+    DERIVED-MEANING LAW: ARCH=1
+    ENDPOINT-INVALIDATION LAW: ARCH=1
+    THE DURABLE-KEY LAW: ARCH=1
+    THE EPISTEMIC-CLASS LAW: ARCH=1
+    THE NON-SATURATION LAW: ARCH=1
+    H-13 · Bounded delegation: ARCH=1
+    H-14 · Evidence provenance: ARCH=1
+    H-15 · Non-report origin: ARCH=1
+    H-16 · The run DAG: ARCH=1
+    H-17 · The offline envelope: ARCH=1
+    cures FX-1=1 cures FX-3=1 cures FX-4=1 cures FX-5=1 cures FX-6=1
+    cures FX-10=1 cures FH-6=1 cures FH-7=1 (all ARCH)
+    FX-2 pin=1 FH-2 amend=1 FH-3 amend=1 FH-9 amend=1
+    embeddings-registered-6.7=1
+    cures FX-9 (AC-7 legs): GROUNDWORK=1
+    FX-11 successor note: GROUNDWORK=1
+    cures FX-8 (honest pre-build ledger): GROUNDWORK=1
+    THE SECOND LANE RETURNS (S10): GROUNDWORK=1
+    stale exchange/DIRECTED pointers outside lane paths: none found
+
+**What remains of the exchange:** the two-basis mergers (floors ·
+drafts) as the item-19/20 ratification artifacts, then the founder's
+half (18a·18b·18c·19·20), then the fresh convergence read. **Gate
+check.** All five. **Confidence.** The counts above are the evidence.
