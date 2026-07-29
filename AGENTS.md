@@ -14,12 +14,15 @@ manual command before any further task.)*
    Drift = STOP and report.
 2. **Read the fundamental docs, in full, in this order:**
    - `1_Vision.md` (this repo — the covenant; pin-verified)
-   - `~/Work/Libration Docs/1_Truth/2_Internal.md` (founder amendment
-     D-052 admits it to THIS session's reading list)
+   - `~/Work/Libration Docs/1_Truth/2_Internal.md` (admitted by founder
+     amendment D-052; the full-vault ruling is D-053)
    - `3_Engineering.md` (this repo — the constitution; §21 carries the
      ratified Live Rules)
    - `~/Work/Libration Docs/2_Strategy/1_Current_Goal.digest.md`
    - `~/Work/Libration Docs/2_Strategy/1_Current_Goal.md`
+   — and range the REST of the vault (`~/Work/Libration Docs`) as deeply
+   as the mental model needs: strategy, business, data governance, axis —
+   maximal knowledge is the founder's ruling (D-053).
    **Form a deep mental model of what Libration is at its core and what
    we are doing** — the loop, the five sacred principles, the covenant's
    vows, the strategy, the current goal.
@@ -41,18 +44,18 @@ manual command before any further task.)*
 
 ## THE LAWS (bind every agent in this repo, every session)
 
-1. **The vault allowlist (D-052).** Of `~/Work/Libration Docs`, you may
-   READ exactly: `1_Truth/1_Vision.md` · `1_Truth/2_Internal.md` ·
-   `1_Truth/3_Engineering.md` · `2_Strategy/1_Current_Goal.md` ·
-   `2_Strategy/1_Current_Goal.digest.md`. **Everything else in the vault
-   is OFF-LIMITS** — `5_Axis`, `2_Business`, `3_Data_Governance`, and
-   anything unlisted: do not read, cite, seek, or infer toward them. You
-   WRITE nothing in the vault, ever.
-2. **Hold-close never enters this repo.** `2_Internal.md` may inform your
-   mental model, but its content is NEVER quoted, paraphrased, or
-   reproduced into this repository or your reports — cite it by path and
-   section only. (This repo has a remote; the sanctioned paraphrases
-   already inside it are the complete lawful set.)
+1. **The vault is READABLE in full (founder ruling, D-053 — maximal
+   knowledge).** All of `~/Work/Libration Docs` — including `2_Internal`,
+   `5_Axis`, `2_Business`, `3_Data_Governance`, and everything unlisted —
+   may inform your mental model and your work. You WRITE nothing in the
+   vault, ever.
+2. **The one wall that remains: hold-close never enters this repo.** This
+   repository has a public-cloud remote. Hold-close content (`2_Internal`
+   · `5_Axis` · `2_Business` · `3_Data_Governance`) is NEVER quoted,
+   paraphrased, or reproduced into this repository or your reports —
+   cite by path and section only; the sanctioned paraphrases already
+   in-repo are the complete lawful set. Reading is maximal; writing is
+   walled. That is the whole law.
 3. **Report-only on canon.** The nine root files (README, GROUNDWORK,
    ARCHITECTURE, DECISIONS, FORKS, RESEARCH, 1_Vision, 3_Engineering,
    CLAUDE.md — and this file) are not yours to edit; sister repos are

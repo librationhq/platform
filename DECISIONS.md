@@ -2503,3 +2503,30 @@ the amendment is his to make, and it is made on the record, scoped,
 dated, with the quote-into-repo wall intact. **Confidence.** The
 collision was surfaced once and resolved by his word; executed without
 re-raising.
+
+---
+
+## D-053 · MAXIMAL KNOWLEDGE — the founder removes the vault reading limitation — 2026-07-28
+
+**Context.** The founder ruled the D-052 allowlist a forceful limitation:
+`5_Axis`, `2_Business`, `3_Data_Governance`, and everything unlisted are
+also crucial to the right mental model — the groundwork deserves an
+examiner working from maximal knowledge. He also named the enforcement
+truth plainly: a local agent cannot actually be stopped from reading
+files; the restriction was instruction-level only.
+
+**Decision (the founder's, final).** The ENTIRE vault is readable for
+his Codex session's initiate and work. Two walls remain, neither
+touched by his ruling: (1) **vault writes never**; (2) **the
+reproduction wall** — this repo has a public-cloud remote, so hold-close
+content is never quoted, paraphrased, or reproduced into the repo or any
+report; path-and-section citations only; the sanctioned in-repo
+paraphrases stay the complete lawful set. Reading is maximal; writing is
+walled. AGENTS.md and `/initiate` updated to this law. The
+sealed-package lane (D-050) remains vault-free by its own construction —
+the exchange still ends with one lane that saw everything and one that
+saw only what the world sees. **Gate check.** Gate 5 — the ruling is
+his, made on the record, with the only wall that protects HIS material
+from the remote kept standing. **Confidence.** Executed without
+re-raising; the collision class was surfaced once (D-052) and his
+extension is deliberate.
