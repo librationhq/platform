@@ -3330,3 +3330,50 @@ early witness seating. His written resolution closes the P0 and lands
 in the trail. **Gate check.** All five. **Confidence.** The law bit
 its own author within the hour of its birth — which is exactly what
 it was written to do.
+
+## D-064 · v1.12 THE REVIEW-GATED LOOP — the founder's resolution seated, attacked, and certified fail-safe-in-law — 2026-07-29
+
+**The arc, in one record.** The founder's v1.11 P0 resolution (three
+written rulings; his mechanism verbatim in the vault trail) landed as
+constitution **v1.12** (vault `576e08f`, guard green incl. the new
+MACHINERY PIN; traveling copies refreshed everywhere): T3 agent
+self-approval is REVIEW-GATED — proposed-not-effective, fresh attacker
+per round on the strongest model at max effort with a diff-hash brief,
+loop until genuinely clean, ONLY THEN self-approval, approval without
+linked verdict VOID, stalled loop escalates, no effect-gating timers ·
+the four irreversible classes belt-and-suspenders · machinery edits
+under pre-change law with E16.2/E16.5/E17.1/E9.3 hash-pinned in
+verify-pins.sh · break-glass launches its attacker + P1-suspends · the
+'human, always' texts class-swept. **The P0 closed on the vault trail
+entry; the stop rule lifted.**
+
+**The same-breath review of v1.12 itself** (E17.1 founder-branch duty;
+launched 14:00:11Z, fable, max effort, diff-hash MATCH):
+**WITHSTANDS-WITH-CURES — no P0.** Its stake: "the first version of
+this control that fails in the safe direction… cure the nine and this
+is the strongest self-binding in the document's history." Filed:
+vault `1_Truth/audits/2026-07-29-v1.12-adversarial-review.md`. The
+nine P1s are COMPLETIONS of the founder's mechanism, not challenges:
+(1) rounds must bind cumulatively (anti-verdict-shopping) · (2)
+severity routing restored inside the loop (a mid-loop P0 pages the
+founder even on abandonment) · (3) the irreversible four named
+break-glass-ineligible (founder's-own-hand only) · (4) anti-slicing
+aggregation (same actor, witness window = one act; evasion-splitting
+itself a P0) · (5) "genuinely clean" defined (the attacker's own
+verdict token; no open findings ≥ the named bar; never the proposer's
+summary) · (6) the stall row seated in §18 + the no-timers slogan
+scoped to effect-gating · (7) the VOID's enforcement point named or
+honestly ⚠ Stub'd until the Phase-1 oracle · (8) MACHINERY_SHA
+mirrored into §18 like the Vision pin + run-point stated · (9) the
+class sweep completed (E16.1 Check · E17.1 Check split · the E17.1
+agent-branch reconciled with E1.4's vault-never law: agent hands touch
+covenant-derived TRAVELING text only via mirror-compilation of ratified
+movements; the vault master stays the founder's). P2s: front-door +
+registry descriptors · the disclosure duty (a T3 recommendation to the
+founder discloses every open/abandoned loop finding on its substance —
+binds agents, not him) · pre-change-text in the machinery brief. All
+dispositioned to the founder as one cure slate (v1.13). **Gate
+check.** All five. **Confidence.** Two constitutional versions in one
+day, each attacked within the hour of its birth by the strongest
+available mind — the law is now living the way the founder designed
+it to.
