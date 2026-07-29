@@ -3469,3 +3469,41 @@ one-word round is before the founder.** **Gate check.** All five.
 **Confidence.** P0 → 9 P1 → 1 P1 → 1 P1-one-clause → 1 P1-ONE-WORD:
 the loop the founder designed this morning is measurably squeezing its
 own error rate toward zero, and the record proves it.
+
+## D-068 · v1.16 THE QUIET CLOSE — the damping rule; the constitutional arc of 2026-07-29 ends — 2026-07-29
+
+**The founder caught it.** After the review loop had attacked its own
+construction five times in one day (v1.11→v1.15; ~800k reviewer tokens;
+a ratification question per cycle), he asked the right question — "that
+seems redundant and highly inefficient; what's going on?" — and the
+honest answer stood in the record: the first review earned its keep
+(the P0), the second largely did (the nine completions), and the rest
+bought crumbs at full price because the hand had drafted the law so
+broadly that it recursed on its own housekeeping and never flagged the
+diminishing returns. His ruling: **the final quiet v1.16 + THE DAMPING
+RULE, no further review rounds.**
+
+**v1.16 (vault `4b822a6`; MACHINERY_SHA re-pinned `712775bb…`,
+provenance carried through all three prior pins; copies refreshed
+everywhere):** THE DAMPING RULE in E17.1 — the review duty guards
+SEMANTIC change (new/altered law, power, gate, predicate);
+consistency/wording/format cures BATCH without their own review round;
+one review per ARC, never per version; and a process that begins
+consuming founder attention per-cycle STOPS AND ASKS whether it is
+serving him before running again ("the loop was built for the acts
+that cannot be taken back — it is not owed to its own housekeeping").
+The v1.15 batch landed in the same act: the brief rule count-proofed
+("ALL pinned sections") + widened to whole-commit diffs · the guard's
+drift message swept to five sections + extraction LINE-ANCHORED · the
+push tripwire gains teeth (unvested-at-trigger = witness P0) · the
+null's tense pinned (as of the ratification's timestamp). **The v1.15
+P1 closed by FOUNDER ADJUDICATION** — E16.2's own lawful path — and
+the ratification CITES ITS LOOP RECORD BY HASH (the v1.15 review,
+`c5e8f5be…`), honoring the golden sentence in the act that closes the
+arc. **The constitutional arc of 2026-07-29 is CLOSED: v1.11 → v1.16,
+each version bitten at birth except the last, which was ruled quiet by
+the authority the whole machine exists to serve.** The standing lesson
+joins the exchange's: when a process the hand built starts consuming
+the founder per-cycle, stop and ask first. **Gate check.** All five.
+**Confidence.** The record shows both the machine's teeth and the
+founder's hand on its leash — which is the design.
