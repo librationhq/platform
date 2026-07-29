@@ -2,7 +2,7 @@
 
 *The main engineering document. Every engineer and every AI agent that builds software for Libration is **required** to study this and follow it closely.*
 
-**Status — v1.11, established 2026-06-09 as v1.0; declared in force 2026-06-10 by the founder — E17.1's heavier locks now govern covenant-derived text.** **Purpose:** this document exists to let autonomous agents and their sub-agents work for days, weeks, and months without human intervention — self-correcting, recalibrating, on the deliverables, at their A-game — producing work of the highest caliber for humanity's good. §19 is the machinery; E12.5 scales the ceremony to proven reliability; the inversion that makes it safe: we trust the cage for months, and the cage trusts the agent one verified day at a time.
+**Status — v1.11, established 2026-06-09 as v1.0; declared in force 2026-06-10 by the founder — E17.1's same-breath adversarial review governs covenant-derived text (effect on recording, Vision Amendment 2).** **Purpose:** this document exists to let autonomous agents and their sub-agents work for days, weeks, and months without human intervention — self-correcting, recalibrating, on the deliverables, at their A-game — producing work of the highest caliber for humanity's good. §19 is the machinery; E12.5 scales the ceremony to proven reliability; the inversion that makes it safe: we trust the cage for months, and the cage trusts the agent one verified day at a time.
 
 Only the Vision is locked; this document is not — it changes freely and often, forever, quality gating every change (E17.1), its mirrors moving only with the Vision (E1.1). The Card and every Check bind from this line forward; the Witness audits against this text as baseline. The change ceremony's heavier locks (E17.1) have been engaged since the founder declared this document in force — 2026-06-10, recorded below.
 
@@ -807,14 +807,6 @@ In each repo's copy of this document, agents may append terse dated rules here (
 - 2026-07-29: **Cure-descent** — a cure is not cured until the mechanics spec carries it, not just the decision record (D-028).
 - 2026-07-29: **Registration** — every new person-data intake surface registers its data class — store, clock, minimization — in the SAME change that creates it (D-037).
 - 2026-07-29: **Generated-verification** — every mechanical edit asserts its anchor; every "verified" sentence is pasted from tool output; every streak/trend claim names its metric and re-derives from the ledger (D-039/D-040/D-046).
-- 2026-07-29: **One-artifact** — a list the founder/counsel must read exists as ONE artifact, or no record may claim additions to it (D-035.7).
-- 2026-07-29: **Cure-descent** — a cure is not cured until the mechanics spec carries it, not just the decision record (D-028).
-- 2026-07-29: **Registration** — every new person-data intake surface registers its data class — store, clock, minimization — in the SAME change that creates it (D-037).
-- 2026-07-29: **Generated-verification** — every mechanical edit asserts its anchor; every "verified" sentence is pasted from tool output; every streak/trend claim names its metric and re-derives from the ledger (D-039/D-040/D-046).
-- 2026-07-29: **One-artifact** — a list the founder/counsel must read exists as ONE artifact, or no record may claim additions to it (D-035.7).
-- 2026-07-29: **Cure-descent** — a cure is not cured until the mechanics spec carries it, not just the decision record (D-028).
-- 2026-07-29: **Registration** — every new person-data intake surface registers its data class — store, clock, minimization — in the SAME change that creates it (D-037).
-- 2026-07-29: **Generated-verification** — every mechanical edit asserts its anchor; every "verified" sentence is pasted from tool output; every streak/trend claim names its metric and re-derives from the ledger (D-039/D-040/D-046).
 
 ---
 
@@ -1258,15 +1250,15 @@ Separation order on hiring (E16.3): 1. decision-graph editor ≠ notice approver
 - **HITL budgets (E7.7):** ≤30 gated approvals per person per shift · 10% of approvals sampled for re-review · evidence-bearing approval UI mandatory from v0.
 - **T1 human sampling (E16.4):** ≥20% of merges.
 - **Model adoption bar, cliff paths (E7.3):** golden set + replay green, then 1 week shadow vs. incumbent before live.
-- **Witness cadence values (E16.5, §20):** weekly consolidation (fresh ≤8 days) · monthly deep (first Mon; fresh ≤31 days) · triggers: T3 self-approval, covenant-derived change proposal, break-glass, serious-event transition, oracle RED on drift/Card · campaign milestones (E19.8) · Step-0 preflight at every consolidation.
+- **Witness cadence values (E16.5, §20):** weekly consolidation (fresh ≤8 days) · monthly deep (first Mon; fresh ≤31 days) · triggers: T3 self-approval, covenant-derived change (recorded), break-glass, serious-event transition, oracle RED on drift/Card · campaign milestones (E19.8) · Step-0 preflight at every consolidation.
 
 ### Constitutional locks (amendment-only — never tuned)
 
 Protections, not seeds: these change only through the Amendment Record.
 
-- T3 self-approval cooling-off (E16.2): 24 hours. Scope, ruled 2026-07-08: binds *agent self-approved* T3 work; founder-ratified-in-session changes are not self-approvals — the human key is the second control. **The 24-hour delay REPEALED (founder ruling 2026-07-29): effect is immediate; the control is the SAME-BREATH independent adversarial review — strongest available model, maximum reasoning effort — findings per E16.5's severity consequences. Scope unchanged: agent self-approvals only. The 48h break-glass window stands.**
+- T3 self-approval control (E16.2): **SAME-BREATH independent adversarial review, effect immediate** — strongest available model, maximum reasoning effort; findings per E16.5's severity consequences (v1.11, founder ruling 2026-07-29). Scope (ruled 2026-07-08, unchanged): binds *agent self-approved* T3 work only; founder-ratified-in-session is not a self-approval — the human key is the second control. History: 24-hour cooling-off (v1.3), repealed by v1.11.
 - Break-glass review window (E12.4): 48 hours.
-- Covenant-derived change time-lock (E17.1): 7 days. **7-day covenant-amendment lock REPEALED by Vision Amendment 2 (2026-07-29 — amendments effective on recording; declarations: `1_Truth/decisions/2026-07-29-vision-amendment-2.md`). The 24h/48h cooling-offs STAND (agent-self-approval scope, per the 2026-07-08 ruling).**
+- Covenant-derived change (E17.1): **effect on recording, same-breath adversarial review — the 7-day time-lock REPEALED by Vision Amendment 2** (2026-07-29; declarations: `1_Truth/decisions/2026-07-29-vision-amendment-2.md`). History: 7-day lock (v1.3), repealed by Amendment 2. The 48h break-glass window stands; the 24h cooling-off was subsequently REPEALED by v1.11 — the same-breath review is the control.**
 
 ### Seeds — tune freely, date every change
 
