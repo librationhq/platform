@@ -3213,3 +3213,68 @@ founder acts — the vault sitting and the lock word.** **Reversal:**
 every value re-tunes at founder word; the tripwire threshold is his to
 move. **Gate check.** All five. **Confidence.** The numbers are his;
 the arithmetic is checked; the control is written.
+
+## D-062 · THE SITTING EXECUTED — the vault carries the groundwork; one box remains in all the world — 2026-07-29
+
+**Context.** The founder's verbatim command: "You can launch a highly
+capable and rich-context aware sub-agent to perform the entier list of
+task(s) to get a 'sitting done' (editing session in the 'Libration
+Docs' docs folder) youself. Do it end to end and with great precision,
+and surgical care, Stop once fully done." Under that authorization the
+sitting — reserved until now for the founder's own hand — was executed
+by the accountable hand's delegated agent (one maximal-context Fable 5
+agent, disclosed), then independently verified and completed by the
+accountable hand as checker (maker≠checker).
+
+**WHAT THE VAULT NOW CARRIES (commits `2cc2fd5` + `6b11c81`, pushed to
+the founder's ratified private mirror):**
+1. **VISION AMENDMENT 2 — in force 2026-07-29:** the amendment clause
+   simplified per the founder's 18a ruling (a change takes effect the
+   moment it is recorded; no waiting period; the keeper's one hand; the
+   witness moved from gate to attestation; sharpen-never-soften, the
+   open movement, and the everlasting record stand) · the footer line ·
+   the declaration file `1_Truth/decisions/2026-07-29-vision-amendment-2.md`
+   with transition honesty (his plenary authority; his recorded command;
+   executed by the delegated hand; witness attests upon seating).
+2. **Constitution v1.10:** the 7-day covenant-amendment lock REPEALED
+   (annotated, history kept; 24h/48h agent-scoped cooling-offs STAND) ·
+   the four groundwork Live Rules seated in §21 (one-artifact ·
+   cure-descent · registration · generated-verification) · the Vision
+   pin re-seated post-Amendment-2 · the v1.10 amendment-table row + §18
+   changelog row · front door reads v1.10.
+3. **Current Goal §13** seated verbatim from the groundwork's
+   founder-locked draft, with provenance in the header and the digest
+   re-dated (Goal v2.1 + §13).
+4. **Data-Governance §3** gains the D-023.1 membership row with the
+   F-006 appendix (harm suspends minimization).
+
+**THE PIN MOVEMENT (the record of record):** Vision whole-file pin
+`8dff0fc1777c0cea…` (post-Amendment-1) → **`8bf3546d60b2ca6865157ef419
+b32d1d1d3c597b19b98f115a1141d8ffa50a80`** (post-Amendment-2), re-seated
+in the constitution §18, the vault's pre-commit guard constants (per
+that guard's own amendment-time rule; no bypass used — the guard passed
+on its own), and the platform AGENTS.md initiate pins. **THE CARD NEVER
+MOVED:** `724c765863…` verified byte-identical before, during (the
+vault's own pre-commit guard: "canon pins verified — card · vision ·
+markers"), and after, in master and traveling copy both.
+
+**PROPAGATION:** platform traveling pair refreshed + pins updated
+(commits `6fa44d3` + `a875c52`, pushed) · website PR #100 + demo PR #69
+opened with their refreshed pairs (their CI decides; unmerged by
+design). **Honesty items:** the sandbox's automated scanner flagged the
+delegation as possibly unauthorized — it cannot see conversation
+context; the authorization is the founder's verbatim in-session command
+quoted above, and this record is its provenance. The packet's 07-28
+dates landed as 07-29 (the actual day). The agent's nine flagged
+deviations were each verified by the checker; five were residuals
+(stale front-door version · the §21 "stays empty" contradiction · the
+missing §18 changelog row · the Goal-header provenance clause · the
+digest date) — cured in the completion pass `6b11c81`, traveling copy
+re-refreshed `a875c52`.
+
+**WHAT REMAINS, in all the world:** the §8b FOUNDER-LOCK BOX — his
+word. (Parallel, non-blocking: counsel → the five-minute F-005 ceremony
+under the NEW amendment law · the witness name · the org UI setting ·
+PRs #100/#69 riding their CI.) **Gate check.** All five.
+**Confidence.** Every hash in this record is pasted from a tool run;
+the guard that would have caught a lie passed instead.

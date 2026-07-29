@@ -550,11 +550,11 @@ contracts of record = `exchange/MERGED_DRAFTS_PROPOSAL.md` with both ★
 ruled (36-leaf merged taxonomy · attributed-edge rules form); the four
 atomic seams ratify together as written.
 
-**The honest pre-build ledger (cures FX-8; updated at D-061):** what
-stands between this record and Build Phase 1: **the founder's physical
-vault sitting** (§7c + §7c-EX: the amendment-law simplification + the
-standing packet; my traveling-pair refresh + re-pin follows on his
-word) · **the founder-lock box** (§8b — his word, the last box). Ruled
+**The honest pre-build ledger (cures FX-8; updated at D-062):** what
+stands between this record and Build Phase 1: **THE FOUNDER-LOCK BOX
+ALONE (§8b — his word, the last box in all the world).** The vault
+sitting is EXECUTED (D-062 — Amendment 2 in force; constitution v1.10;
+§13 seated; the Data-Gov row landed; pins re-seated; Card unmoved). Ruled
 and done: the 15-EX items (D-058) · the §7e human-capacity model
 RATIFIED with his real numbers (D-061 — all seven values his; the one
 open field is the witness candidate's NAME, a person not a number) ·
@@ -597,7 +597,7 @@ superseded by pointing (D-056). No single-act story again.
     At lock, either you descend the three field lists into ARCHITECTURE
     (a §7-seating-class act) or the build hand-off includes the Goal.
 
-## 7c · THE SEATING PACKET — the founder's one vault sitting, paste-ready (D-047)
+## 7c · THE SEATING PACKET — ✅ EXECUTED 2026-07-29 (D-062; items 1-3 seated in the vault by the founder's command, item 4 was already done)
 
 *(Everything below is assembled so the sitting is minutes, not a hunt. The
 vault is written by the founder's hand only.)*
@@ -638,7 +638,7 @@ live (admins included · force-pushes blocked · deletions blocked ·
 linear history required — the append-only law extended to the remote).
 The vault never gets a remote.
 
-### 7c-EX · THE AMENDMENT SITTING ADDENDUM — paste-ready for the founder's hand (D-058)
+### 7c-EX · THE AMENDMENT SITTING ADDENDUM — ✅ EXECUTED 2026-07-29 (D-062: founder-commanded, delegated-hand applied, checker-verified; Vision pin now 8bf3546d60b2ca68…; dates landed as 07-29)
 
 *(Your 18a ruling executed as a packet. The vault is yours alone to
 edit; everything below is drafted text for YOUR hand, applied in the
