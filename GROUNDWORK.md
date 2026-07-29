@@ -1807,3 +1807,20 @@ exactly what the package says remains: the founder's hand."**
 terminal cold read + the passed gate. The closing report and the fork
 ledger are the pass's final act; the founder's box in §8b stays open for
 his hand alone.***
+
+## 10 · THE EXCHANGE — the foreign-lineage examination (challenge ledger)
+
+*(Founder-commanded 2026-07-28; charter and sealed package manifest in
+D-050. Examiner: Codex GPT 5.6 Sol, xhigh reasoning, its own charters —
+report-only on canon; self-claims are its docket items; the vault stays
+home; findings adjudicate under the standing law on return: concede by
+default · blind third adjudicator on contests · cures class-wide under
+generated-verification · fork-shaped and ruling-challenges to the founder
+untouched. This section grows as the returns land; nothing dies silently;
+everything that withstands a second lineage is recorded as part of the
+foundation's proof.)*
+
+**Status: IN THE FIELD** — EXAM1 (independent total) · EXAM2 (horizon,
+the lens no wave ran) · DIRECTED (AC quantitative floors — the external
+basis D-046 item 13 demands) · DIRECTED (build-start drafts: taxonomy ·
+ontology + expansion rules · verification-class map).

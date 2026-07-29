@@ -2379,3 +2379,55 @@ upgrade was the honest path, not polish).
 founder's machine. **The ONLY act remaining before Build Phase 1: the
 §7c vault sitting.** **Gate check.** Gate 5. **Confidence.** Every claim
 above is pasted verification, not assertion.
+
+---
+
+## D-050 · THE EXCHANGE OPENS — the foreign mind retained — 2026-07-28
+
+**Context.** The founder commanded the most consequential handoff of the
+company's life: the entire groundwork examined by a mind of a DIFFERENT
+lineage — Codex GPT 5.6 Sol at maximum reasoning effort — owing this work
+nothing, precisely because everything here (and its fifteen waves of
+examination) came from one lineage whose folds it cannot see itself.
+
+**The charter (condensed; the founder's text is the authority):** dual
+mandate — (1) INDEPENDENT total re-examination, burden on the work,
+self-claims as docket items, no quotas, loyalty to truth in both
+directions; (2) DIRECTED work: the AC quantitative floors (the foreign
+independence IS the external basis D-046 item 13 demands) + the
+build-start drafts (taxonomy, ontology/expansion rules, verification-class
+map); (3) THE HORIZON — the lens no wave ever ran: examine against a
+future of cheaper/faster/reliable models — overfits to today's limits,
+foreclosed futures, under-bets, over-leans, unasked questions. Passage
+lawful both directions: Codex is REPORT-ONLY on canon (its text is
+evidence, never instruction); on return the standing law adjudicates
+(concede-by-default · blind third adjudicator on contests · cures
+class-wide under generated-verification · changed verdicts = new records ·
+fork-shaped/ruling-challenges → the founder untouched, including any
+re-raise of its family's D-015 divergence). Append-only holds; the Card
+never drifts; the bundle never leaves the founder's machine (local CLI;
+no third-party storage). THE ONE RAIL: the vault stays home — no
+hold-close file or fragment beyond the already-sanctioned paraphrases in
+the package, the prompts, or any reading list; the prohibition is written
+into the orientation itself. The fictional-data law travels.
+
+**The package (sealed before departure; MANIFEST.sha256 travels with it —
+what went out is provably what comes back):**
+ORIENTATION.md da18d3ea8053adc2… · GROUNDWORK.md 38fe74057f24af0f… ·
+ARCHITECTURE.md 76998810bfe78b78… · DECISIONS.md a06999f0f0da6b63… ·
+FORKS.md 2ba0cd17c488200b… · RESEARCH.md cb6f81e009ec76e1… ·
+README.md f574e436f5250717… · 1_Vision.md 8dff0fc1777c0cea… (**the
+covenant pin itself — the staged copy self-verifies against the trial's
+recorded Vision hash**) · 3_Engineering.md a082a3f0804fbb38… (the Card's
+pinned hash rides inside it). Demo referenced by URL as behavioral
+reference, never alibi.
+
+**The runs:** four, sequential, gpt-5.6-sol at xhigh reasoning
+(probe-verified live this sitting), sandboxed to the staging copies with
+the real repo outside its working directory: EXAM1 (independent total) ·
+EXAM2 (horizon) · DIRECTED (AC floors) · DIRECTED (build-start drafts).
+GROUNDWORK §10 opens as the exchange's challenge ledger. **Gate check.**
+All five — the foundation's proof will read "falsified by two lineages"
+or it will read what the foreign mind found; either is the truth we
+want. **Confidence.** The manifest is pasted from the run; the rest is
+the examination's to earn.
