@@ -2469,3 +2469,37 @@ ADDITIVE — same laws, same output contract, findings adjudicate
 identically into §10. **Gate check.** Gate 5 + the vault rail. 
 **Confidence.** The pins in AGENTS.md are pasted from this sitting's
 runs; the refusal of option A is the charter's own sentence applied.
+
+---
+
+## D-052 · THE INITIATE AMENDMENT — the founder admits 2_Internal to the foreign session — 2026-07-28
+
+**Context.** The founder defined `initiate` for his interactive Codex
+(Sol) session: read ALL fundamental docs — 1_Vision · **2_Internal** ·
+3_Engineering · 1_Current_Goal.digest · 1_Current_Goal — form the deep
+mental model, understand the current work (the public site at
+libration.ai / sister repo `Libration Website`; the demo at
+demo.libration.ai / sister repo `Libration Continuity AI Demo`), then
+STOP; he commands the handoff manually. The accountable hand raised the
+one collision once — 2_Internal is the hold-close file D-050's rail
+excluded from any foreign reading list — and the founder ruled:
+**include it, as a recorded amendment.**
+
+**Decision (the founder's, final).** For THIS founder-driven session:
+the vault reading allowlist is exactly five files (Vision master ·
+2_Internal · Engineering master · Goal + digest); all other vault
+content (5_Axis, 2_Business, 3_Data_Governance, anything unlisted)
+remains off-limits; vault writes never. **The law that survives
+untouched: hold-close is never quoted, paraphrased, or reproduced into
+this repo or any report — path-and-section citations only** (the repo
+has a remote; the sanctioned in-repo paraphrases remain the complete
+lawful set). Report-only on canon holds with mechanical proof (git
+status = exchange/ additions only). AGENTS.md rewritten to this
+definition; `/initiate` updated to match; initiate now ends in a full
+STOP awaiting his manual command. **The sealed-package lane (D-050's
+four runs, vault-free) is unaffected and preserves the pure no-vault
+examination regardless of this amendment.** **Gate check.** Gate 5 —
+the amendment is his to make, and it is made on the record, scoped,
+dated, with the quote-into-repo wall intact. **Confidence.** The
+collision was surfaced once and resolved by his word; executed without
+re-raising.
