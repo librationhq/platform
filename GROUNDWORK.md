@@ -1015,6 +1015,21 @@ verbatim, plus the accretions:)*
     list where the Phase-2 bake-off will actually read it.
 11. **The wave-5 archive note:** the full original reader's-cut enumeration
     lives in the session archive; THIS section is the binding form.
+12. **THE CONSTITUTION'S VESTING STUBS (v1.13–v1.16) — the governance
+    machinery's promises land in THIS build, or they rot as decoration
+    (added D-069; the 2026-07-29 hole-hunt found the two documents did
+    not cross-reference):** (a) **the VOID check** vests in the Phase-1
+    product oracle (AC-8's family): a T3 self-approval taking effect
+    without its linked clean verdict must be MECHANICALLY refused —
+    constitution E16.2's "⚠ Stub" retires the day this gate runs;
+    (b) **the founder P0 push channel** is seated at or before the first
+    §19 campaign or first unattended run — a trigger passed unvested is a
+    witness P0 (seat-early option open: needs only the founder's endpoint
+    pick — phone/ntfy/email); (c) **the convergence-loop stall clock**
+    (5 rounds/24h, §18) gains its runner when the build's first standing
+    scheduler exists — until then the trail + witness carry it, as the
+    constitution confesses. Each stub's retirement lands as a dated
+    §18/trail note, so the confession and the cure stay one record.
 
 ## 9 · THE CRUCIBLE — the independent falsification pass (challenge ledger)
 
