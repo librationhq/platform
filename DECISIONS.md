@@ -3441,3 +3441,31 @@ All five. **Confidence.** Four constitutional versions in one day,
 each bitten at birth, each bite smaller — and the reviewer now proves
 the pins from the record's own words, which is the whole point of a
 record.
+
+## D-067 · v1.15 BITTEN — convergence is one word away; the pin lineage proven to the byte — 2026-07-29
+
+**v1.15** (vault `3b2b8aa`; five-section pin perimeter; copies
+refreshed) was attacked same-breath (fable, max effort, 14:55:45Z; one
+network interruption — the same instance resumed its own round, nothing
+lost): **WITHSTANDS-WITH-CURES, no P0.** The reviewer recomputed the
+machinery pin on BOTH the vault master and the traveling copy — MATCH —
+and recomputed BOTH prior pins from their era texts — TRUE — proving
+the guarded sections have only ever moved with ratification, to the
+byte, across three versions. **One P1 remains in all the machinery: a
+single stale word** — E17.1's brief rule says "the four pinned
+sections" where five are now pinned (+ its guard-message sibling, the
+day's fourth sweep-miss of the recurring class). P2s: the push
+tripwire needs teeth + a §18 seat; the v1.15 ratification's own
+citation slot was empty — **CURED same-breath by append-only filing**
+(the v1.14 review cited by hash `760bc08e…`; the reviewer's words:
+"the machinery self-detects its own gap, which is the loop working").
+P3s: the null's three-word tense pin · whole-commit briefs ·
+line-anchored guard extraction. **THE CONVERGENCE JUDGMENT, verbatim:**
+"each round's worst finding an order smaller than the last… cure F1,
+file F3, and nothing above P2 remains — but that judgment is not mine
+to close: a finding counts as open until the NEXT round's attacker
+rules it cured, and that final one-word round is owed." **The v1.16
+one-word round is before the founder.** **Gate check.** All five.
+**Confidence.** P0 → 9 P1 → 1 P1 → 1 P1-one-clause → 1 P1-ONE-WORD:
+the loop the founder designed this morning is measurably squeezing its
+own error rate toward zero, and the record proves it.
