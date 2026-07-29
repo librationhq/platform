@@ -3139,3 +3139,29 @@ verdict ticks — or holds — the §8b crucible box, recorded there.**
 **Gate check.** All five. **Confidence.** Two hostile reads verified
 16/16 and 4/4 of my claims before finding what I missed — the counts
 are pasted in their reports, preserved in the session record.
+
+## D-060 · THE CONVERGENCE — the crucible box re-closes; the record's side of the loop is COMPLETE — 2026-07-29
+
+**Decision.** Read 3 (fresh lineage, arbitrating charter) returned
+**CONVERGED**: all four read-2 cures verified exact (the amended
+`closed_not_campus` row · the completed `merged` trigger list · the
+20-namespace prose/table identity proven bidirectionally, every dotted
+literal in canon confirmed present in the authoritative table · D-059
+resolving all its citations); its own from-scratch terminal hunt —
+`resolved`, `closed_unverified`, both `closed_not_campus` rows, the
+merge-laundering chain (obligated card merged into a pre-active
+survivor: HOLDS at the approval-constructibility guard), and the
+reopened-state return paths (`harmed_recipients[]` + the
+confession-ordering guard) — found **no trace that ends a ratified
+audience unserved and unsealed**; consistency sweep clean, including
+the ratified floors/drafts. One immaterial finding (the AC-1
+narrative/floor cell lagging D-059's extension leg) — cured same-turn
+in GROUNDWORK §6 and the ratified floors artifact (an additive leg;
+floors are minima, no amendment owed). **The §8b crucible box is
+ticked with the three-read chain recorded in it. The convergence was
+extracted, not declared: two of three fresh reads found real defects
+first, and the third could not.** What remains in §8b is the one box
+only the founder can tick. **Gate check.** All five. **Confidence.**
+Three independent hostile reads, each verifying its predecessors
+against raw text before adding its own attack — the strongest
+convergence evidence this record has ever carried.

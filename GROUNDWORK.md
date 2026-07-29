@@ -225,7 +225,10 @@ amendment with evidence):*
   traced report cannot route around the AI, the approval machinery, or a single
   delivery and still pass green — **plus the D-057 negative leg: reject or
   withdraw every draft on a card with a ratified audience and run completion;
-  a protect track that completes on draft disposal alone is red (FX-1)**;
+  a protect track that completes on draft disposal alone is red (FX-1) — and
+  the D-059 extension leg: a late `closed_not_campus` disposition that ends a
+  ratified audience with neither the corrected final update nor the
+  per-audience discharge seal is red**;
 - AC-2 dispatch without approval is impossible at all three locks (negative
   tests at type, schema, and worker layers);
 - AC-3 delivery states never coerce upward (bite tests per channel);
@@ -926,7 +929,21 @@ with the named fixes, no committed decision unwinds):**
 - [x] Closing report in work-manifest discipline, ending with the fork ledger
       *(the honest per-turn checkpoints are the record; a session-artifact box
       pointing outside the six files was removed — BP charter-audit)*
-- [~] **THE CRUCIBLE converges** (§9) — was marked SATISFIED 2026-07-19 (wave 15); REOPENED 2026-07-28 by the foreign lineage (D-054: EXAM1 falsified the zero-material conclusion with 7 P0 + 10 P1); re-closes when the exchange cure round completes and a fresh convergence read runs. The original record: wave 15
+- [x] **THE CRUCIBLE converges** (§9) — was marked SATISFIED 2026-07-19
+      (wave 15); REOPENED 2026-07-28 by the foreign lineage (D-054: EXAM1
+      falsified the zero-material conclusion with 7 P0 + 10 P1);
+      **RE-CLOSED 2026-07-29 (D-059/D-060) the hard way: after both
+      exchange lanes were cured (D-055/D-057) and every founder item ruled
+      (D-058), THREE consecutive fresh cold examiners read the record —
+      read 1 verified 16/16 of its claims and found the closed-table
+      omission (cured, the versioned act); read 2 verified those cures 4/4
+      and caught FX-1 re-licensed at the one unswept terminal (cured,
+      jurisdiction extended); read 3 presumed the cures wrong, re-attacked
+      every terminal including the merge-laundering chain and the
+      reopened-state returns, verified the prior examiners' claims against
+      raw commits, and returned CONVERGED with one immaterial echo-lag
+      (cured same-turn). The convergence was not declared; it was
+      extracted.** The original record: wave 15
       returned zero material non-founder challenges (verdict lane staked;
       records lane certified twice running), every P2/P3 dispositioned in
       the ledger (D-043/D-044/D-045), the terminal cold read re-earned
