@@ -2431,3 +2431,41 @@ All five — the foundation's proof will read "falsified by two lineages"
 or it will read what the foreign mind found; either is the truth we
 want. **Confidence.** The manifest is pasted from the run; the rest is
 the examination's to earn.
+
+---
+
+## D-051 · THE FOREIGN DOOR — AGENTS.md born; the founder's session question ruled — 2026-07-28
+
+**Context.** For his interactive Codex (Sol) session the founder asked:
+point the session at the vault repo (`Libration Docs`) and let the agent
+"initiate then find its way" to the Platform — or point it at the
+Platform from the get-go with `initiate` made possible there.
+
+**Decision.** **Platform from the get-go; the vault option REFUSED** —
+setting the foreign mind's working directory to `Libration Docs` puts the
+hold-close canon itself into its reading list, violating D-050's one rail
+("the vault stays home… enters no package, no prompt, no reading list");
+no initiation convenience survives that breach. `initiate` is made
+possible on the Platform NOW: **AGENTS.md** (the Codex-native door —
+Codex reads AGENTS.md, not CLAUDE.md/hooks) carries the INITIATE
+procedure (both pins verified with PASTED output — Card
+`724c765863a90c8b…` inside 3_Engineering.md, Vision file-hash
+`8dff0fc1777c0cea…` — drift = STOP), the read order, THE LAWS (vault
+prohibition in-file · report-only-on-canon with mechanical proof:
+post-session `git status` shows only `exchange/` additions · fictional
+data · severity + challenge bar · append-only spirit), the exchange
+mandate, and the output contract. Machine-side,
+`~/.codex/prompts/initiate.md` gives a literal `/initiate`. **Written
+reason for the new file (the six-file law):** AGENTS.md is TOOLING (the
+foreign examiner's door beside the existing CLAUDE.md), not canon — the
+canonical six are unchanged; it is deliberately NOT a CLAUDE.md mirror
+(gstack is Claude-side machinery; the divergence is by design and named
+here). After the exchange closes, AGENTS.md evolves into the standing
+build orientation with THE LAWS surviving verbatim.
+
+**Also standing:** the four sealed-package Sol runs (D-050) remain in
+flight and are unaffected; an interactive founder-driven session is
+ADDITIVE — same laws, same output contract, findings adjudicate
+identically into §10. **Gate check.** Gate 5 + the vault rail. 
+**Confidence.** The pins in AGENTS.md are pasted from this sitting's
+runs; the refusal of option A is the charter's own sentence applied.
