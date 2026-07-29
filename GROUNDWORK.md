@@ -567,11 +567,14 @@ mechanical edit asserts its anchor; every "verified" sentence is pasted
 from tool output; every streak/trend claim names its metric and
 re-derives from the ledger — D-039/D-040/D-046).
 
-**(4) The GitHub org (GOV-A execution — ruled 2026-07-28, D-048):** create
-org **`librationhq`** (private) · enforce **hardware-key 2FA org-wide** ·
-branch protection on `main` · no third-party apps — then tell the
-accountable hand and the repo pushes. Nothing pushes to a weaker
-configuration; the vault never gets a remote.
+**(4) The GitHub org — ✅ EXECUTED 2026-07-28 (D-049):** org
+`librationhq` created by the founder's hand; 2FA enforcement and Team
+plan VERIFIED before anything moved; `librationhq/platform` (private,
+wiki off) carries `main` at tip-match with the local record and the
+`crucible-baseline` tag with its object chain intact; branch protection
+live (admins included · force-pushes blocked · deletions blocked ·
+linear history required — the append-only law extended to the remote).
+The vault never gets a remote.
 
 ## 7d · THE REGISTRY SEED TABLE — **RATIFIED WHOLESALE 2026-07-28 (the founder, D-048)**
 

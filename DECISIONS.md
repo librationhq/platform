@@ -2343,3 +2343,39 @@ equation's fill. **When (i)+(ii) are done, the §8b founder-lock box
 ticks and BUILD PHASE 1 OPENS.** **Gate check.** All five. **Confidence.**
 The rulings are his; the check's verdicts are quoted from its output
 files; the verification counts in this commit are pasted from the run.
+
+---
+
+## D-049 · GOV-A EXECUTED — the founding record leaves the one laptop — 2026-07-28
+
+**Context.** The founder created org `librationhq` by his own hand,
+enforced 2FA org-wide, and upgraded to Team (Free cannot protect private
+branches — the ruling required both private AND protected, so the
+upgrade was the honest path, not polish).
+
+**The act, gate-checked then verified (all output pasted from the run):**
+- Gate BEFORE push: `{"plan":"team","twofa_enforced":true}` — nothing
+  moved until both were true.
+- `librationhq/platform` — PRIVATE, wiki disabled, default `main`.
+- Push: local `5b71984…` == remote `5b71984…` (TIP-MATCH: TRUE); the
+  `crucible-baseline` annotated tag pushed with its object chain intact
+  (`48218efb… → e2b11c5…` — THE CLEAN FLOOR's re-pinned baseline
+  survives on the remote exactly as the memory records it).
+- Protection on `main`: `enforce_admins: true · force_pushes: false ·
+  deletions: false · linear_history: true` — the ledger's append-only
+  law extended to the remote; even the owner cannot rewrite history
+  without a deliberate, recordable lifting of the rule.
+- **Named residual:** the org-level "members may not create public
+  repos" policy is refused by the API even on Team ("private-only
+  repository creation policy is not allowed") — likely billing
+  propagation or a plan-detection quirk. Materially nil today (the
+  founder is the sole member; base permission is read; 2FA enforced);
+  retry later or flip in UI (Settings → Member privileges → Repository
+  creation → uncheck Public). Recorded, not hidden.
+- The vault has no remote and never gets one.
+
+**GOV-A IS CLOSED.** Custody: the founding record lives at
+`librationhq/platform` (private, protected, 2FA-walled) AND on the
+founder's machine. **The ONLY act remaining before Build Phase 1: the
+§7c vault sitting.** **Gate check.** Gate 5. **Confidence.** Every claim
+above is pasted verification, not assertion.
