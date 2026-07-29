@@ -567,12 +567,19 @@ mechanical edit asserts its anchor; every "verified" sentence is pasted
 from tool output; every streak/trend claim names its metric and
 re-derives from the ledger — D-039/D-040/D-046).
 
-## 7d · THE REGISTRY SEED TABLE — proposed values awaiting ratification (D-047)
+**(4) The GitHub org (GOV-A execution — ruled 2026-07-28, D-048):** create
+org **`librationhq`** (private) · enforce **hardware-key 2FA org-wide** ·
+branch protection on `main` · no third-party apps — then tell the
+accountable hand and the repo pushes. Nothing pushes to a weaker
+configuration; the vault never gets a remote.
+
+## 7d · THE REGISTRY SEED TABLE — **RATIFIED WHOLESALE 2026-07-28 (the founder, D-048)**
 
 *(Every Registry value the spec names, in one artifact per the
-one-artifact law. Ratified values are pilot-tunable: changes are sealed,
-versioned, and — where a value guards a floor — re-touch the approval
-machinery per W3-5.)*
+one-artifact law. **All 26 rows below are RATIFIED as proposed — the
+founder's wholesale ratification, 2026-07-28 (D-048).** They are LIVING
+values: changes are sealed, versioned, founder-signed, and — where a
+value guards a floor — re-touch the approval machinery per W3-5.)*
 
 | # | Seed | Proposed | Source |
 |---|---|---|---|
@@ -621,9 +628,13 @@ law):** ≥2 independent after-hours approvers OR approver+witness fallback
 [operator coverage model: the founder writes the campus's honest
 overnight answer].
 **C. Libration-side (solo phase):** founder = the only operator-of-last-
-resort + the accountable eng. **[Founder's committed build hours/week:
-___]** · **[target Phase-1 duration at that commitment: ___]** ·
-external witness (F-003 seat) = second control, [candidate: ___] ·
+resort + the accountable eng. **Founder's committed build hours/week: 35+ (full-time founder build —
+ratified 2026-07-28, D-048; the phase plan sizes against this as its
+ceiling)** · **[target Phase-1 duration at that commitment: ___ — falls
+out of the load equation once D fills]** ·
+external witness (F-003 seat) = second control — **class ruled: a senior
+technical peer under NDA (D-048); [candidate name: ___ — the founder's
+search, to be seated BEFORE the Phase-1 signing-key ceremony]** ·
 cross-model check + AC-floor external basis = outsourced eyes.
 **D. The load equation (fill and check):** cards/week at pilot × mean
 touches × minutes/touch must fit inside [operator hours available];

@@ -2275,3 +2275,71 @@ signature of a process killed mid-rewrite, not of a decided retreat).
 interrupted hand, including its own kill). **Confidence.** The fidelity
 verification was performed against the source in this sitting; the
 descent quotes above are checked, not remembered.
+
+---
+
+## D-048 · THE FINAL FOUR RULED + THE OUTSIDE CHECK DISCHARGED — the last gate before build — 2026-07-28
+
+**Context.** The founder ruled the four remaining forks in one sitting,
+and the GOV-1 cross-model check (his D-046.3 pick: a GPT-family model,
+Codex CLI, two-stage blind per decision) returned in the same hour.
+
+**THE FOUR RULINGS (final):**
+1. **GOV-A execution — the org is `librationhq`** (private, hardware-key
+   2FA org-wide, branch protection, no third-party apps; `libration` and
+   `libration-ai` were taken; the name keeps F-001's "Libration,
+   unadorned" — HQ marks the home, renames nothing). §7c step (4)
+   carries the act; the push happens only after the org exists at full
+   configuration.
+2. **§7d — RATIFIED WHOLESALE:** all 26 Registry seeds as proposed;
+   living values thereafter (sealed, versioned, founder-signed changes;
+   floor-guarding values re-touch approvals per W3-5).
+3. **§7e — founder hours: 35+ (full-time founder build);** the phase
+   plan sizes against this ceiling.
+4. **The external witness class: a senior technical peer under NDA** —
+   seated BEFORE the Phase-1 signing-key ceremony (the item-3
+   second-control need arrives with the ceremony, not with shadow); the
+   named candidate is the founder's search.
+
+**THE GOV-1 OUTSIDE CHECK — DISCHARGED (blind, two-stage, GPT-family):**
+- **D-004 (SDK-thin runtime): CONCUR.** The blind stage independently
+  derived (c) — SDK-thin + Postgres card-machine as sole orchestrator —
+  before seeing the committed verdict. Two practitioner cautions
+  RECORDED AS BUILD LAW: (i) "Postgres-as-orchestrator can quietly
+  become a homemade workflow engine" — leases, retries, deadlines,
+  dead-letter, crash recovery must be built deliberately, and if
+  workflows become long-running/cross-system the Temporal reevaluation
+  trigger fires (corroborates D-004's own revisit clause); (ii) pinned
+  model ids do not guarantee serving-behavior stability — record
+  prompt/schema/params/response per run (ai_runs already does) AND hold
+  fixed golden cases + fallback drills before any model migration
+  (sharpens E7.3; the golden-set law already carries the machinery, the
+  vendor-drift-behind-an-id nuance is new and kept). Its third note —
+  proof-log replay needs adjudicated expected outcomes, not raw replay —
+  is ALREADY law (D-018's adjudicated golden-set discipline; recorded
+  here as independent confirmation).
+- **D-015 (provider flow): DIVERGE, recorded plainly.** The blind stage
+  picked (c) default-redact-with-carve-outs — the exact argument F-004's
+  option (b′) carried when the founder ruled with it in view. Its own
+  comparison stage concedes the committed (a) is "defensible as a
+  governed interim posture" and names the costs of its own pick
+  (redaction breaks co-reference and identity-dependent safety context;
+  the redactor becomes its own sensitive surface). **Disposition: no
+  re-decision — the founder ruled F-004 with this argument on the table;
+  the divergence is surfaced to him in the closing report, STRENGTHENS
+  the Phase-2 redaction-fidelity eval's standing as a genuinely live
+  gate (it is now also the answer to an independent model family's
+  objection), and is preserved verbatim in the session record.** The
+  objection's core — "the evaluation comes after exposure has begun" —
+  is true and known: it is the cost the founder accepted with eyes open
+  in D-046.5, bounded by DPA/no-training/retention and the accountable
+  owner's ratification.
+
+**WHAT NOW REMAINS — two physical acts, both his:** (i) create
+`librationhq` at full configuration → the hand pushes; (ii) the §7c
+vault sitting (successor §13 · Data-Gov row · the four §21 Live Rules ·
+installer refresh). §7e wants only the witness's name and the load
+equation's fill. **When (i)+(ii) are done, the §8b founder-lock box
+ticks and BUILD PHASE 1 OPENS.** **Gate check.** All five. **Confidence.**
+The rulings are his; the check's verdicts are quoted from its output
+files; the verification counts in this commit are pasted from the run.
