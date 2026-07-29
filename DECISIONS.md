@@ -2530,3 +2530,134 @@ his, made on the record, with the only wall that protects HIS material
 from the remote kept standing. **Confidence.** Executed without
 re-raising; the collision class was surfaced once (D-052) and his
 extension is deliberate.
+
+---
+
+## D-054 · THE EXCHANGE RETURNS — the foreign mind's verdict, adjudicated — 2026-07-28
+
+**The return, proven.** MANIFEST.sha256 re-verified 9/9 OK before any
+report was read — report-only PROVEN mechanically, not promised. Four
+reports (~1.40M Sol tokens: exam1 505,936 · exam2 382,077 · floors
+165,175 · drafts 344,337), preserved in-repo at `exchange/` with hashes
+in the commit; fictional-register check passed; zero hold-close
+references (the sealed lane never saw the vault).
+
+**The verdicts, plainly.** EXAM1: "REJECT FOUNDATION-CLOSED; ACCEPT THE
+CORE FOR REPAIR" — 7 P0 + 10 P1 + 4 P2, AND a fifteen-item WITHSTOOD
+list that independently re-derives the core (Postgres spine, SDK-thin,
+firewall, delivery honesty, criteria engine, static approval locks,
+phase ladder, the record's own honesty). EXAM2: "the soul is more
+future-proof than the implementation" — 1 P0 + 8 P1 foreclosures +
+3 P2 + eleven no-regret option-preserving seams. FLOORS: complete
+external-basis table, staked RATIFY AS WRITTEN. DRAFTS: taxonomy v0 +
+ontology/expansion rules v0 + verification map v0, PROPOSED with four
+atomic ratification seams.
+
+**ADJUDICATION (standing law: concede-by-default; the accountable hand
+contested NOTHING — zero blind adjudications needed; every EXAM1/EXAM2
+finding stands on real text or real mechanics):**
+
+*EXAM1 — all conceded; cures assigned (executed in D-055+):*
+X-1 autocommit SET LOCAL no-op → ABOLISH the autocommit path: every
+tenant-scoped query runs inside a transaction; oracle asserts it; AC
+leg. X-2 pre-route copies escape retro-elevation → shield resolves at
+READ TIME from the source's current level (derived rows carry
+source_ref; temporal aliasing dead); AC-16 leg. X-3 exact-set vs
+standing-additions unsatisfiable → TWO-TOKEN semantics: CaseApprovalToken
+(frozen set, SEC-3 intact) + AdditionPolicyToken the approver signs at
+approval (criteria+bands envelope; additions validate against the
+policy hash and seal per-dispatch) — converges with EXAM2 H-2's tagged
+union. X-4 no corroboration transition → the approval IS per-assertion
+ratification: the rendering artifact enumerates assertions + epistemic
+types; approval seals claim.ratified{refs}; worker rejects
+guidance-bearing claims below corroborated/ratified; corroboration
+policy = Registry class. X-5 equivocation → claim precision cured in
+spec (tamper-evident + split-view-resistant only across comparing
+holders) + WITNESSED CHECKPOINT LOG promoted from optional to a named
+Phase-3 activation constraint (FOUNDER ratifies the mechanism/cost —
+§7b item 18c). X-6 dependency-danger has no emergency edge → §5.9 row:
+impact.assessed danger-class → emergency overlay + handoff; AC-4/AC-14
+legs. X-7 F-005 form → SPLIT: the descent is CURED per the ruling
+as-made (§5.7 conditioned per D-046.6); the CLASSIFICATION (covenant
+amendment demanding Vision movement/7-day/witness vs operating
+interpretation) → FOUNDER UNTOUCHED (§7b item 18a). X-8 "only one act"
+false → pointing correction: the honest gate list restated (vault
+sitting + floors ratification + drafts ratification + capacity fill +
+BP-9 now largely delivered by DRAFTS); D-049's sentence stands
+superseded. X-9 → the ATOMICITY LAW: domain mutation + proof staging in
+ONE Postgres transaction (same DB — D-002's gift); transactional outbox
+for side effects; AC-10 crash matrix extended. X-10 → escalation is an
+EVENT (sealed *.stale_escalated), never a state; table repaired. X-11 →
+every terminal carries the proof-finalization guard. X-12 → first-call
+fast budget (streaming-progress timeout, Registry seed) so the FIRST
+hang degrades ≤5s; AC-5 must start breaker-closed. X-13 → the ambiguity
+bound holds for ALL recipients (reconciliation window then
+duplicates-over-drops resend + failover; message-list degradation no
+longer overrides). X-14 → per-card create LEASE (advisory lock; single
+writer) + reverse-scan stays backstop; "idempotency" wording honest.
+X-15 → multi-person content law: person-attributed segments where
+separable; where inseparable, shred = re-materialize redacted residual
++ destroy old blob DEK; hold precedence; deletion drill extended. X-16
+→ THE CLOSED LITERAL TABLE assembled in spec (every event literal +
+payload, one table; wildcard prose retired; workorder.conflict_detected
+unified). X-17 → the emergency-handoff SEND CLASS: activation-time
+standing approval artifact (tenant's named human ratifies
+template+destination; persisted approval row class=emergency_handoff;
+per-use seal references it) — three locks hold, life-safety fires
+without per-case clicks; AC-2 extended. X-18 → holder registry: exports
+to REGISTERED holders (institution endpoint at activation) carry the
+reissue duty; the global-recall impossibility stated honestly. X-19 →
+evidence-class disposition: remote/tip claims re-labeled "asserted by
+the accountable run; reproducible with repo+remote access" — and
+re-proven live in this commit's push. X-20 → adopt Sol's wording: facts
+withstand primary-source checking; historical executions are narrative.
+X-21 → fork headings RULED (F-005 → PROVISIONAL); machine-readable
+status.
+
+*EXAM2 — conceded; the no-regret seams enter spec as v1 CONTRACTS (types
+and seams, not built systems); "what not to build now" honored:*
+H-1 → U-stages become logical obligations: StageResult +
+InferenceAttempt[] (+ optional read-only evidence receipts), default
+plan = one tool-less call. H-2 → the authorization tagged union (case +
+policy tokens; one fail-closed validator) — same object as X-3's cure.
+H-3 → InferenceBackendManifest + BackendQualification per stage; one
+provider configured in v1. H-4 → evidence ceilings stated
+("application-recorded" vs "attested"); optional ExecutionAttestationRef
+slot. H-5 → the executable state spec: a machine-checkable transition
+model (TLA+-class) becomes an AC-15 co-gate before schema code;
+refinement map required. H-6 (P0) → THE PERCEPTION GATE AMENDED:
+capability/inference minimization — no condition-derived modality,
+feature, embedding, or learned normal enters durable memory before
+passing prohibited-inference probes (identity/attribute/linkage);
+purpose+derivation labels ride representations. H-7 → custody-neutral
+IDs + location-neutral criteria bundles (signed bundles in, typed
+commitments out). H-8 → globally stable event/asset IDs +
+ForeignIncidentProjection RESERVED (typed, signed, epistemic-typed;
+federation itself NOT built). H-9 → observation boundary types:
+ObservationBatch / DerivedFeatureSet / ConditionClaim; only claims +
+commitments enter the spine. H-10 (actuation) → FOUNDER UNTOUCHED (§7b
+item 18b: permanent refusal vs reserved ActuationProjection class —
+silence is not an answer). H-11 → recipient principal types reserved
+(human / human_delegate / assistive_agent / institutional_agent /
+device_endpoint; agent-accepted ≠ confirmed-read ever). H-12 → crypto
+agility: every signed object names its suite; renewal object re-anchors
+without rewriting; hybrid-capable.
+
+*FLOORS → the external basis D-046.13 demanded, delivered; my
+adjudication seconds RATIFY AS WRITTEN → FOUNDER (§7b item 19).*
+*DRAFTS → PROPOSED v0 ×3 with the cross-artifact invariant → FOUNDER
+(§7b item 20).*
+
+**The corrections I own (my verdicts, falsified by a second lineage —
+by pointing, history unedited):** D-043's "zero material non-founder
+defects," D-045's "terminal gate PASSES," and D-049's "only one act
+remains" stand SUPERSEDED by this record: the crucible's fifteen waves
+were real and their cures real, but their terminal conclusion did not
+survive a foreign mind — which is exactly why the founder commissioned
+one. The §8b crucible-converges box reverts to open-with-history until
+the exchange cure round completes and a fresh convergence read runs.
+
+**Gate check.** All five — the covenant is better served by a reopened
+verdict than a defended one. **Confidence.** Every disposition above
+traces to quoted finding text; the concession rate is 100% because the
+findings earned it.

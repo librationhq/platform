@@ -1824,3 +1824,26 @@ foundation's proof.)*
 the lens no wave ran) · DIRECTED (AC quantitative floors — the external
 basis D-046 item 13 demands) · DIRECTED (build-start drafts: taxonomy ·
 ontology + expansion rules · verification-class map).
+
+### THE EXCHANGE RETURNS (2026-07-28) — the sealed lane's four reports
+
+**Report-only PROVEN** (MANIFEST 9/9 re-verified before reading); ~1.40M
+Sol tokens; reports preserved at `exchange/` (hashes in the commit).
+**EXAM1 (independent):** "REJECT FOUNDATION-CLOSED; ACCEPT THE CORE FOR
+REPAIR" — 7 P0 + 10 P1 + 4 P2 (the autocommit SET LOCAL no-op; pre-route
+copies escaping retro-elevation; exact-set vs standing-additions;
+the missing corroboration transition; equivocation; the dependency-danger
+edge; "only one act" falsified; + the P1 mechanics) AND fifteen WITHSTOOD
+verdicts independently re-deriving the core. **EXAM2 (horizon):** "the
+soul is more future-proof than the implementation" — H-6 P0 (a model can
+watch people without a person field → the Perception gate's test amended
+to prohibited-inference capability) + 8 P1 foreclosures + 11 no-regret
+seams. **FLOORS:** the complete external-basis table, RATIFY AS WRITTEN.
+**DRAFTS:** taxonomy/ontology/verification-map v0, PROPOSED.
+**ADJUDICATION (D-054): 100% conceded — zero contests, zero blind
+adjudications needed; the findings earned it.** Founder items → §7b
+15-EX. My own terminal verdicts (D-043/D-045/D-049 conclusions)
+superseded by pointing — the fifteen waves were real; their "zero
+material" conclusion did not survive a second lineage, which is
+precisely what the exchange was for. **STATUS: THE CURE ROUND EXECUTES
+(D-055+).**
