@@ -3377,3 +3377,36 @@ check.** All five. **Confidence.** Two constitutional versions in one
 day, each attacked within the hour of its birth by the strongest
 available mind — the law is now living the way the founder designed
 it to.
+
+## D-065 · v1.13 THE LOOP FORGED — attacked at birth, pin true, powers only narrowed — 2026-07-29
+
+**The founder ratified the full v1.12-review slate in one act → v1.13**
+(vault `ca01e0e`, guard green, MACHINERY_SHA re-pinned + mirrored into
+§18; copies refreshed everywhere): findings BIND across rounds ·
+in-loop severity routing · the irreversible four joined the
+NO-BREAK-GLASS list (the founder's own hand the only emergency door) ·
+anti-slicing aggregation (evasion-splitting = P0) · GENUINELY CLEAN
+defined (the attacker's own verdict, zero open P0/P1/P2) · the §18
+stall row (5 rounds/24h, liveness-only) · the VOID honestly ⚠ Stub'd
+until the Phase-1 oracle · the class sweep extended · the disclosure
+duty · pre-change text in the machinery brief · witness triggers gain
+stalled/abandoned loops.
+
+**Its same-breath review** (fable, max effort, 14:22:02Z; brief per
+v1.13's own new law — diff hash + PRE-change machinery text, both
+verified MATCH): **WITHSTANDS-WITH-CURES, no P0.** The reviewer
+independently recomputed the machinery pin: **TRUE AT BIRTH.** Its
+stake: "the hash is true, the powers only narrowed, and what survives
+my attack are seams of honesty and consistency, not of power." One P1
+— E16.4's Check is the class-sweep's missed member (the completeness
+claim falsified by one line; the same lesson, again, recorded against
+the hand) — plus five P2 honesty/consistency seams, four P3s, and one
+golden sentence proposed: a founder ratification of any T3 act CITES,
+BY HASH, the complete loop record it was shown — no citation, no
+solo-phase standing. **The v1.14 micro-slate is before the founder
+in-session; the P1's response window (§18, ≤7 days) is live.** Filed:
+vault `audits/2026-07-29-v1.13-adversarial-review.md` + trail. **Gate
+check.** All five. **Confidence.** Three constitutional versions in
+one day, each bitten at birth by the strongest available mind, each
+bite smaller than the last — the loop is converging exactly the way
+the founder designed it to.
