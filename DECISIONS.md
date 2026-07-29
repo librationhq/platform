@@ -3165,3 +3165,51 @@ only the founder can tick. **Gate check.** All five. **Confidence.**
 Three independent hostile reads, each verifying its predecessors
 against raw text before adding its own attack — the strongest
 convergence evidence this record has ever carried.
+
+## D-061 · THE CAPACITY MODEL RATIFIED — the founder's real numbers replace the strawman; §7e is his — 2026-07-29
+
+**Context.** D-046 made the human-capacity model the founder's to
+author before build; D-047 built the skeleton; D-058 commissioned the
+worked strawman; this sitting replaced every strawman value with the
+founder's ruling, in seven questions across two rounds.
+
+**THE SEVEN RULINGS:** **(1)** pilot campus = mid-size, 8,000–15,000
+members (plan midpoint ~10k). **(2)** load = plan 40 cards/week,
+stress-tested at 80 (the 2× storm week must degrade batchably, never
+silently). **(3)** founder ops band = **5–8 h/week ALLOWED — his
+second-option choice, made knowingly: more founder presence in the
+first campus's care, consciously paid from build speed** (expected
+≈3–4 h; THE CAPACITY TRIPWIRE set above his band: two consecutive
+weeks >10 h = a recorded capacity incident, adoption growth pauses,
+scope re-examined). **(4)** Phase-1 calendar = 16-week PLAN with THE
+GATES SOVEREIGN (the date bends to the gate, never the reverse) + the
+week-8 honest re-forecast; the two budgets live on different calendars
+(build weeks = full 35 h, ops band bites only when the pilot runs).
+**(5)** THE OVERNIGHT ANSWER ratified as written: danger → campus
+safety desk 24/7 (model-free floor, handoff paged); machine-integrity
+P0s page the founder; everything else → morning triage with clocks
+visible, never re-zeroed. **(6)** the human-hands gate work = THE
+HYBRID: the hand authors everything authorable; the founder runs free
+continuous smoke passes (keyboard + VoiceOver); one hired professional
+auditor certifies the 72 AT journey runs at the gate; hired native
+speakers review the 12 tripwire lanes. **(7)** the budget envelope
+RATIFIED: ≈$5–12k one-time + a few hundred/month staging during test
+windows + witness honorarium + counsel — each spend recorded when it
+lands; no gate ever stalls on a purchase.
+
+**THE EQUATION, CLOSED WITH HIS NUMBERS:** 40 × ≈24 min ≈ 16 h/week
+total human touch — campus ≈12–13 h across its named humans, Libration
+inside the 5–8 band with the >10h tripwire; the 80-card stress week
+(≈32 h) absorbs through machinery already law (damper collapse, batched
+verification, parked-with-visible-clocks) with the safety floor
+untouched. BS-23's overnight arithmetic closes through the ratified
+layered answer. **CHECK: CLOSED — fitted, stressed, and tripwired, not
+hoped.** The one open field in §7e is the witness candidate's NAME — a
+person, not a number; the search brief is ready and the seat gates the
+signing-key ceremony, not this model.
+
+**§7b's honest ledger updated: what blocks build is now exactly two
+founder acts — the vault sitting and the lock word.** **Reversal:**
+every value re-tunes at founder word; the tripwire threshold is his to
+move. **Gate check.** All five. **Confidence.** The numbers are his;
+the arithmetic is checked; the control is written.

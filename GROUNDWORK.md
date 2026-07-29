@@ -550,18 +550,20 @@ contracts of record = `exchange/MERGED_DRAFTS_PROPOSAL.md` with both ★
 ruled (36-leaf merged taxonomy · attributed-edge rules form); the four
 atomic seams ratify together as written.
 
-**The honest pre-build ledger (cures FX-8; updated at D-058 — the 15-EX
-items are now ALL RULED):** what stands between this record and Build
-Phase 1 is ALL of: the founder's §7e STRAWMAN corrections (B's overnight
-answer · C's witness candidate + duration · D's equation values — the
-strawman below is filled, his hand corrects and ratifies) · the founder's
-physical vault sitting (§7c + §7c-EX: the amendment-law simplification +
-the standing packet) · the F-005 ceremony (five minutes, the day counsel
-answers; counsel brief ready at `briefs/COUNSEL_BRIEF.md`) · the external
-witness seated before the Phase-1 signing-key ceremony (search brief at
-`briefs/WITNESS_SEAT_BRIEF.md`) · the founder-lock box (§8b) · the fresh
-convergence read that re-closes the reopened crucible box (runs
-immediately after the sitting). D-049's narrower sentence remains
+**The honest pre-build ledger (cures FX-8; updated at D-061):** what
+stands between this record and Build Phase 1: **the founder's physical
+vault sitting** (§7c + §7c-EX: the amendment-law simplification + the
+standing packet; my traveling-pair refresh + re-pin follows on his
+word) · **the founder-lock box** (§8b — his word, the last box). Ruled
+and done: the 15-EX items (D-058) · the §7e human-capacity model
+RATIFIED with his real numbers (D-061 — all seven values his; the one
+open field is the witness candidate's NAME, a person not a number) ·
+the convergence read (D-059/D-060 — three fresh reads, converged the
+hard way). Running in PARALLEL, non-blocking for build-start: counsel's
+answer → the five-minute F-005 ceremony (`briefs/COUNSEL_BRIEF.md`
+ready) · the witness seated before the Phase-1 signing-key ceremony
+(`briefs/WITNESS_SEAT_BRIEF.md` ready) · the 2-minute org
+private-repo-creation setting. D-049's narrower sentence remains
 superseded by pointing (D-056). No single-act story again.
 15. **§21 Live-Rule candidates to ratify at lock** (added per W8A-1 — one
     of these was born in the record that created this section and wasn't
@@ -764,50 +766,70 @@ confirmation. Elevated adds shield-officer review.
 **B. Campus-side staffing minimums (activation constraints, already
 law):** ≥2 independent after-hours approvers OR approver+witness fallback
 · shield officer + named backup · safety-desk ladder ≥2 rungs ·
-**[STRAWMAN — the founder's hand corrects:** the campus's honest
-overnight answer is layered, not staffed: emergencies never wait on us —
-the model-free floor routes danger to the campus safety desk (24/7,
-already exists) with the handoff clock paged; non-emergency overnight
-cards land in the morning triage queue with their clocks VISIBLE and
-running (never hidden, never re-zeroed); the ≥2 after-hours approvers
-exist for the rare overnight send (an active emergency correction), not
-for routine flow. Overnight promise, stated honestly: "danger reaches
-humans in minutes; everything else reaches humans in the morning, and
-the clock never lies."**]**
+**THE OVERNIGHT ANSWER — RATIFIED BY THE FOUNDER (D-061, 2026-07-29):**
+layered, not staffed: emergencies never wait on us — the model-free
+floor routes danger to the campus safety desk (24/7, already exists)
+with the handoff clock paged; the machine pages the FOUNDER overnight
+only for machine-integrity emergencies (the §8.1 page list: kill-switch
+state, anchor failure, held harm-correction, handoff unconfirmed);
+non-emergency overnight cards land in the morning triage queue with
+their clocks VISIBLE and running (never hidden, never re-zeroed); the
+≥2 after-hours approvers exist for the rare overnight send, not routine
+flow. The promise, stated honestly: "danger reaches humans in minutes;
+everything else reaches humans in the morning, and the clock never
+lies."
 **C. Libration-side (solo phase):** founder = the only operator-of-last-
 resort + the accountable eng. **Founder's committed build hours/week: 35+ (full-time founder build —
 ratified 2026-07-28, D-048; the phase plan sizes against this as its
-ceiling)** · **[STRAWMAN — target Phase-1 duration at 35 h/wk: ≈16
-weeks to all sixteen ACs green at the D-058 floors — spine/schema/RLS/
-proof store ≈4 wk · U-pipeline + the 824-case corpus ≈4 wk (corpus
-authoring is the delegable long pole, with the 2,400-utterance tripwire
-lanes translatable work) · action plane/channels/chaos ≈3 wk ·
-surfaces + the 72-run accessibility audit ≈3 wk · gates + worst-night +
-slack ≈2 wk — the founder corrects the calendar, not the floors]** ·
+ceiling)** · **Phase-1 duration — RATIFIED (D-061): a 16-WEEK PLAN with
+THE GATES SOVEREIGN — the date bends to the gate, never the gate to the
+date — and an honest re-forecast checkpoint at week 8 (catches the long
+pole while it can still be hired out). The two budgets live on
+different calendars: build weeks carry the full 35 (no campus is live);
+the ops band below bites only when the pilot runs. Plan shape:
+spine/schema/RLS/proof store ≈4 wk · U-pipeline + the 824-case corpus
+≈4 wk (authoring delegated to the accountable hand's AI work, founder
+reviews) · action plane/channels/chaos ≈3 wk · surfaces + accessibility
+≈3 wk · gates + worst-night + slack ≈2 wk** ·
+**the human-hands gate work — RATIFIED (D-061): THE HYBRID** — the hand
+authors everything authorable (the 824 golden cases · the 2,400
+tripwire utterances · every template); the founder runs free continuous
+smoke passes during build (keyboard-only + VoiceOver); at the gate, ONE
+hired professional accessibility auditor certifies the 72 journey runs
+across the four AT pairs, and hired native speakers review the 12
+corpus lanes · **the budget envelope — RATIFIED (D-061): ≈$5–12k
+one-time (pro audit $3–8k · native review $1–2k · JAWS ~$100) + a few
+hundred/month staging during test windows + witness honorarium +
+counsel; each spend still lands as a recorded line when it happens; no
+gate ever stalls on a purchase** ·
 external witness (F-003 seat) = second control — **class ruled: a senior
-technical peer under NDA (D-048); [candidate name: ___ — the ONE blank
-no strawman can fill: the founder's search, brief ready at
+technical peer under NDA (D-048); [candidate name: ___ — the ONE open
+field, a person not a number: the founder's search, brief ready at
 `briefs/WITNESS_SEAT_BRIEF.md`, seated BEFORE the Phase-1 signing-key
 ceremony]** ·
 cross-model check + AC-floor external basis = outsourced eyes.
-**D. The load equation (fill and check):** cards/week at pilot × mean
-touches × minutes/touch must fit inside [operator hours available] —
-**[STRAWMAN, every value the founder's to correct:** pilot campus
-≈10,000 members → ≈40 cards/week at pilot adoption · mix ≈85% routine
-(3 touches × 5 min = 15 min) + ≈15% complex (11 touches × 7 min ≈ 77
-min) → mean ≈ 24 min of named-human touches per card → **≈16 h/week of
-total human touch at pilot**, of which the CAMPUS side owns the
-approvals/verification majority (≈12–13 h across its named humans —
-within one working day spread over a week for a facilities operation
-this size) and the Libration side absorbs exceptions, escalations, and
-merges (**≈3–4 h/week of founder ops — ~10% of the 35-hour week,
-leaving build velocity intact**). BS-23's overnight arithmetic closes
-through B: danger → safety desk (campus-side, 24/7, model-free);
-routine → morning with visible clocks; the ≥2-approver constraint
-covers the rare overnight send. CHECK: 16 h total < available operator
-hours with margin ✓ — but the check is real only after the founder
-corrects cards/week and minutes/touch against his own read of the pilot
-campus.**]**
+**D. THE LOAD EQUATION — RATIFIED WITH THE FOUNDER'S NUMBERS (D-061,
+2026-07-29):** pilot campus = **mid-size, 8,000–15,000 members** (plan
+midpoint ~10k) · load = **plan 40 cards/week, STRESS-TESTED AT 80** ·
+mix ≈85% routine (3 touches × 5 min = 15 min) + ≈15% complex (11
+touches × 7 min ≈ 77 min) → mean ≈ 24 min of named-human touch per card
+→ **≈16 h/week total human touch at plan**, campus side owning the
+approvals/verification majority (≈12–13 h across its named humans) and
+the Libration side absorbing exceptions, escalations, and merges —
+**founder ops band: 5–8 h/week ALLOWED (his ruling: more founder
+presence in the first campus's care, consciously paid from build
+speed), expected ≈3–4 h · THE CAPACITY TRIPWIRE: two consecutive weeks
+above 10 h = a recorded capacity incident — adoption growth pauses and
+scope is re-examined before build velocity erodes silently.** THE
+STRESS LEG (80 cards/week): ≈32 h total touch — absorbed honestly by
+the machinery already law: the damper collapses storm cohorts into one
+incident, non-urgent verification asks batch, parked non-urgent work
+holds with visible clocks, and the safety floor is untouched (danger
+routes to the campus safety desk regardless of queue depth); the
+founder band and tripwire hold unchanged. BS-23's overnight arithmetic
+closes through B. **CHECK: CLOSED ✓ — 16 h plan-touch fits the named
+humans with margin; the 80-card stress week degrades batchably, never
+silently; the founder's moat is tripwired, not hoped.**
 
 ## 8 · The adversarial sweep — findings ledger
 
