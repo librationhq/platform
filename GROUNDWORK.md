@@ -211,7 +211,10 @@ SMS/push, no live CMMS, no SSO (local auth), no Perception.
 D-016 committed AC-1..12 as the walking-skeleton set — the crucible and
 exchange waves added AC-13..16, and **the committed set of record is
 AC-1..16** (successor statement recorded in D-056; D-016 unedited per the
-append-only law)):*
+append-only law). **The quantitative floors for every AC are RATIFIED
+(item 19, D-058): `exchange/MERGED_FLOORS_PROPOSAL.md` is the floor of
+record** — minima, never targets; lowering one requires a founder-recorded
+amendment with evidence):*
 - AC-1 a synthetic report reaches card `resolved` (resolve track at
   `verified_resolved`, protect track at `protect_complete`) with a sealed
   export whose chain the **standalone shipped verifier binary** validates
@@ -516,19 +519,45 @@ member door's record slice — one values question, four faces).
 14. **RD2-2's residual — single-provider concentration**: accept with a
     **recorded risk acceptance at lock**, or direct the mitigation (added
     per W8-2).
-15-EX. **THE EXCHANGE'S FOUNDER ITEMS (D-054, 2026-07-28):** **(18a)** F-005's FORM — Sol showed the provisional amendment did not follow the Vision's own amendment law (movement, seven-day lock, qualifying witness) IF it is a covenant amendment; classify it: a covenant amendment (the ceremony is owed) or an operating/legal interpretation (reword D-046.6 accordingly); the descent of the ruling-as-made into §5.7 is executed either way. **(18b)** THE ACTUATION RULING (H-10) — permanent refusal ever to directly actuate physical systems, or a reserved ActuationProjection class under a separately ratified safety case; silence is not an answer. **(18c)** THE WITNESSED CHECKPOINT LOG (X-5) — ratify the Phase-3 activation constraint that cures equivocation (mechanism + cost), promoted from optional upgrade. **(19)** RATIFY THE AC FLOORS — the external basis your item 13 demanded now exists TWICE (two independent lanes: `exchange/sealed-lane/DIRECTED_FLOORS.md` + `exchange/founder-lane/DIRECTED_FLOORS.md`); you ratify from the **two-basis merger** (`exchange/MERGED_FLOORS_PROPOSAL.md`, per your 2026-07-28 lock), divergences flagged for your eye. **(20)** RATIFY THE BUILD-START DRAFTS — same two-lane shape (taxonomy v0 · ontology+expansion rules v0 · verification map v0 in both lanes); ratify from `exchange/MERGED_DRAFTS_PROPOSAL.md`.
+15-EX. **THE EXCHANGE'S FOUNDER ITEMS — ALL RULED 2026-07-28 (D-058):**
+**(18a) RULED, the founder's own words final:** "I don't want any seven
+day locks. I'm a solo founder and speed is my only moat right now. Every
+change/amendment goes in effect immediately. Simplify the language to be
+consistent with that. That's my final decision. And then we can do the
+Vision's full ceremony." — the Vision's amendment law is simplified BY
+HIS HAND at the sitting (paste-ready text: §7c-EX below): amendments
+take effect the moment recorded, no waiting period; sharpen-never-soften,
+the written open movement, and witness ATTESTATION (non-gating) all
+remain. F-005 then runs the full simplified ceremony the day counsel
+answers its substance. The trade — cooling-off exchanged for the solo
+founder's speed — is his deliberate ruling, recorded once here.
+**(18b) RULED — reserved, gated:** `ActuationProjection` defined never
+activated (descended: ARCHITECTURE §5.10 H-10); activation = founder
+gate + independent safety case + counsel + seated external witness +
+the campus's own named authority. **(18c) RATIFIED:** the witnessed
+checkpoint log is a Phase-3 activation constraint (descended: §5.7).
+**(19) RATIFIED:** the AC floors of record = `exchange/
+MERGED_FLOORS_PROPOSAL.md` with all five ★ ruled at first
+recommendation (AC-6 = 824 + the grading law · AC-7 = full manual depth
++ CDC ≥90 · AC-11 = two-tier 2k/20k · AC-12 = crisis bar + contention ·
+AC-14 = 12 lanes + operational legs). **(20) RATIFIED:** the build-start
+contracts of record = `exchange/MERGED_DRAFTS_PROPOSAL.md` with both ★
+ruled (36-leaf merged taxonomy · attributed-edge rules form); the four
+atomic seams ratify together as written.
 
-**The honest pre-build ledger (cures FX-8 — the founder lane caught D-049
-declaring "the ONLY act remaining is the vault sitting" while this
-section's own items stood open; a readiness claim that under-counts its
-gates is the recorded-but-absent class applied to the future):** what
-stands between this record and Build Phase 1 is ALL of: the 15-EX items
-above (18a·18b·18c·19·20) · the §7e blanks (B's operator coverage model ·
-C's witness candidate + Phase-1 duration · D's load equation, filled and
-checked) · the founder's physical vault sitting (§7c) · the founder-lock
-box (§8b) · the fresh convergence read that re-closes the reopened
-crucible box. D-049's narrower sentence is superseded by pointing
-(D-056). No single-act story again.
+**The honest pre-build ledger (cures FX-8; updated at D-058 — the 15-EX
+items are now ALL RULED):** what stands between this record and Build
+Phase 1 is ALL of: the founder's §7e STRAWMAN corrections (B's overnight
+answer · C's witness candidate + duration · D's equation values — the
+strawman below is filled, his hand corrects and ratifies) · the founder's
+physical vault sitting (§7c + §7c-EX: the amendment-law simplification +
+the standing packet) · the F-005 ceremony (five minutes, the day counsel
+answers; counsel brief ready at `briefs/COUNSEL_BRIEF.md`) · the external
+witness seated before the Phase-1 signing-key ceremony (search brief at
+`briefs/WITNESS_SEAT_BRIEF.md`) · the founder-lock box (§8b) · the fresh
+convergence read that re-closes the reopened crucible box (runs
+immediately after the sitting). D-049's narrower sentence remains
+superseded by pointing (D-056). No single-act story again.
 15. **§21 Live-Rule candidates to ratify at lock** (added per W8A-1 — one
     of these was born in the record that created this section and wasn't
     listed; the law must obey itself): **(a)** the one-artifact law
@@ -602,6 +631,82 @@ live (admins included · force-pushes blocked · deletions blocked ·
 linear history required — the append-only law extended to the remote).
 The vault never gets a remote.
 
+### 7c-EX · THE AMENDMENT SITTING ADDENDUM — paste-ready for the founder's hand (D-058)
+
+*(Your 18a ruling executed as a packet. The vault is yours alone to
+edit; everything below is drafted text for YOUR hand, applied in the
+same one sitting as the §7c items above. After you sit, tell me — I
+refresh the traveling pair, re-pin, record, and run the convergence
+read.)*
+
+**(1) `1_Truth/1_Vision.md` — the amendment clause (replaces the current
+final sentences of the "bind even the power to change these words"
+paragraph):**
+
+> And we bind even the power to change these words. This covenant may be
+> amended only to sharpen it, never to soften it — only in service of
+> the goals written here, never against them. A change requires its
+> keeper to say, in writing and in the open, which goal it serves and
+> how it raises the bar rather than lowers it. A change takes effect the
+> moment it is recorded — there is no waiting period — and every change
+> is attested by a witness meant to outlast any of us, in a record that
+> can never be quietly rewritten. If a change cannot be shown to sharpen
+> the covenant, that is the proof that it must not be made.
+
+*(What changed, so your hand knows exactly what it signs: the seven-day
+lock dies; "more than one hand to make" becomes the keeper's one hand —
+your ruling's necessary consequence for a solo founder — with the
+witness moved from gate to attestation. Sharpen-never-soften, the open
+written movement, and the everlasting witness record all stand.)*
+
+**(2) `1_Truth/1_Vision.md` — the footer gains the Amendment 2 line:**
+
+> *Amended 28 July 2026 — the second amendment: the power to change
+> these words made as fast as the mission it serves. Amendments now take
+> effect on recording; the waiting period is removed; the keeper's open
+> movement, the sharpening test, and the witness's everlasting
+> attestation remain. Made by the founder's hand under his authority
+> over this covenant, recorded openly; declarations:
+> `1_Truth/decisions/2026-07-28-vision-amendment-2.md`.*
+
+**(3) New file `1_Truth/decisions/2026-07-28-vision-amendment-2.md`:**
+
+> # Vision Amendment 2 — immediate effect, the lock removed — 2026-07-28
+> The founder's ruling, verbatim: "I don't want any seven day locks. I'm
+> a solo founder and speed is my only moat right now. Every
+> change/amendment goes in effect immediately. Simplify the language to
+> be consistent with that. That's my final decision." Movement: this
+> serves the mission's duty to endure and the open road — a covenant
+> that can only be corrected on a delay is weaker, not stronger, in the
+> hands of the one keeper who answers for it; the restraints that bind
+> content (sharpen-never-soften), honesty (the open written movement),
+> and memory (the witness's append-only attestation) are untouched — the
+> delay alone dies. Transition honesty: this amendment is itself made
+> under the founder's plenary authority over his own covenant, effective
+> on recording; the seated witness attests this record upon seating.
+> In force: immediately. — [founder's signature line]
+
+**(4) `1_Truth/3_Engineering.md` §18 Constitutional locks — annotate the
+7-day row:** the seven-day covenant-amendment lock is REPEALED by Vision
+Amendment 2 (amendments effective on recording). **The 24h/48h
+cooling-off rows STAND** — they bind agent self-approvals only (the
+2026-07-08 scope ruling), and your ruling names amendment speed, not the
+machine's self-restraint; if you intend those struck too, strike them by
+hand and say so, and the record will follow your hand.
+
+**(5) The pin refresh (after your edits, my work on your word):** Vision
+sha256 re-computed → §18 pin row re-pinned + dated · `AGENTS.md` pin
+prefix updated · the traveling pair refreshed into this repo + the
+website/demo repos via the idempotent installer · the refresh committed
+with the new hashes pasted. The Card (`724c765…`) is untouched by this
+sitting.
+
+**(6) Then:** F-005's ceremony (five minutes, under the new law) the day
+counsel answers — the counsel brief is ready at
+`briefs/COUNSEL_BRIEF.md`. And the org residual while you're at the
+keyboard: Settings → Member privileges → repository creation → private
+only (the API refused it on plan grounds; the UI may not).
+
 ## 7d · THE REGISTRY SEED TABLE — **RATIFIED WHOLESALE 2026-07-28 (the founder, D-048)**
 
 *(Every Registry value the spec names, in one artifact per the
@@ -654,20 +759,50 @@ confirmation. Elevated adds shield-officer review.
 **B. Campus-side staffing minimums (activation constraints, already
 law):** ≥2 independent after-hours approvers OR approver+witness fallback
 · shield officer + named backup · safety-desk ladder ≥2 rungs ·
-[operator coverage model: the founder writes the campus's honest
-overnight answer].
+**[STRAWMAN — the founder's hand corrects:** the campus's honest
+overnight answer is layered, not staffed: emergencies never wait on us —
+the model-free floor routes danger to the campus safety desk (24/7,
+already exists) with the handoff clock paged; non-emergency overnight
+cards land in the morning triage queue with their clocks VISIBLE and
+running (never hidden, never re-zeroed); the ≥2 after-hours approvers
+exist for the rare overnight send (an active emergency correction), not
+for routine flow. Overnight promise, stated honestly: "danger reaches
+humans in minutes; everything else reaches humans in the morning, and
+the clock never lies."**]**
 **C. Libration-side (solo phase):** founder = the only operator-of-last-
 resort + the accountable eng. **Founder's committed build hours/week: 35+ (full-time founder build —
 ratified 2026-07-28, D-048; the phase plan sizes against this as its
-ceiling)** · **[target Phase-1 duration at that commitment: ___ — falls
-out of the load equation once D fills]** ·
+ceiling)** · **[STRAWMAN — target Phase-1 duration at 35 h/wk: ≈16
+weeks to all sixteen ACs green at the D-058 floors — spine/schema/RLS/
+proof store ≈4 wk · U-pipeline + the 824-case corpus ≈4 wk (corpus
+authoring is the delegable long pole, with the 2,400-utterance tripwire
+lanes translatable work) · action plane/channels/chaos ≈3 wk ·
+surfaces + the 72-run accessibility audit ≈3 wk · gates + worst-night +
+slack ≈2 wk — the founder corrects the calendar, not the floors]** ·
 external witness (F-003 seat) = second control — **class ruled: a senior
-technical peer under NDA (D-048); [candidate name: ___ — the founder's
-search, to be seated BEFORE the Phase-1 signing-key ceremony]** ·
+technical peer under NDA (D-048); [candidate name: ___ — the ONE blank
+no strawman can fill: the founder's search, brief ready at
+`briefs/WITNESS_SEAT_BRIEF.md`, seated BEFORE the Phase-1 signing-key
+ceremony]** ·
 cross-model check + AC-floor external basis = outsourced eyes.
 **D. The load equation (fill and check):** cards/week at pilot × mean
-touches × minutes/touch must fit inside [operator hours available];
-BS-23's overnight arithmetic must close with B's minimums, not hope.
+touches × minutes/touch must fit inside [operator hours available] —
+**[STRAWMAN, every value the founder's to correct:** pilot campus
+≈10,000 members → ≈40 cards/week at pilot adoption · mix ≈85% routine
+(3 touches × 5 min = 15 min) + ≈15% complex (11 touches × 7 min ≈ 77
+min) → mean ≈ 24 min of named-human touches per card → **≈16 h/week of
+total human touch at pilot**, of which the CAMPUS side owns the
+approvals/verification majority (≈12–13 h across its named humans —
+within one working day spread over a week for a facilities operation
+this size) and the Libration side absorbs exceptions, escalations, and
+merges (**≈3–4 h/week of founder ops — ~10% of the 35-hour week,
+leaving build velocity intact**). BS-23's overnight arithmetic closes
+through B: danger → safety desk (campus-side, 24/7, model-free);
+routine → morning with visible clocks; the ≥2-approver constraint
+covers the rare overnight send. CHECK: 16 h total < available operator
+hours with margin ✓ — but the check is real only after the founder
+corrects cards/week and minutes/touch against his own read of the pilot
+campus.**]**
 
 ## 8 · The adversarial sweep — findings ledger
 

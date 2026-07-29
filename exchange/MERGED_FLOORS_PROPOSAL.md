@@ -1,6 +1,10 @@
 # MERGED FLOORS — the two-basis ratification artifact for §7b item 19
 
-**Status:** PROPOSED FOR FOUNDER RATIFICATION (item 19) · **Bases:** two
+**Status: RATIFIED BY THE FOUNDER 2026-07-28 (D-058) — the floor of
+record. All five ★ ruled at first recommendation: AC-6 = 824 + the
+grading law · AC-7 = full manual depth + CDC ≥90 · AC-11 = two-tier
+2k/20k · AC-12 = crisis bar + contention · AC-14 = 12 lanes + the
+operational legs.** · **Bases:** two
 independent external proposals from the same foreign model family under
 OPPOSITE information sets — `sealed-lane/DIRECTED_FLOORS.md` (vault-free,
 package-only) and `founder-lane/DIRECTED_FLOORS.md` (maximal knowledge) ·

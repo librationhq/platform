@@ -2962,3 +2962,111 @@ not the edit; both re-verified present):**
 drafts) as the item-19/20 ratification artifacts, then the founder's
 half (18a·18b·18c·19·20), then the fresh convergence read. **Gate
 check.** All five. **Confidence.** The counts above are the evidence.
+
+## D-058 · THE EXCHANGE SITTING — every founder item ruled; the loop's last decisions before build — 2026-07-28
+
+**Context.** With both exchange lanes adjudicated and cured
+(D-056/D-057), the founder took the full remaining docket in three
+question rounds and ruled everything. This record is the ratification
+ledger; descents executed same-session with verification pasted below.
+
+**THE RULINGS:**
+
+**18a — F-005's form, the founder's own words, FINAL:** "I don't want
+any seven day locks. I'm a solo founder and speed is my only moat right
+now. Every change/amendment goes in effect immediately. Simplify the
+language to be consistent with that. That's my final decision. And then
+we can do the Vision's full ceremony." Executed as: the Vision's
+amendment law is simplified BY HIS HAND at the vault sitting —
+paste-ready text prepared in GROUNDWORK §7c-EX (amendments effective on
+recording; no waiting period; "more than one hand" becomes the keeper's
+one hand with the witness moved from gate to attestation;
+sharpen-never-soften + the open written movement + the everlasting
+witness record all stand). Amendment 2's declaration file is drafted
+with transition honesty (made under the founder's plenary authority,
+effective on recording, witness attests upon seating). The 24h/48h
+agent-scoped cooling-offs STAND unless his hand strikes them — his
+ruling names amendment speed, not the machine's self-restraint; flagged
+visibly in the packet for his confirm. F-005's full ceremony runs under
+the new law the day counsel answers its substance. The trade —
+cooling-off exchanged for the solo founder's speed — is his deliberate
+ruling, recorded once, never re-raised.
+
+**18b — Actuation: RESERVED CLASS, GATED** (his pick = first
+recommendation): `ActuationProjection` defined never activated —
+descended as ARCHITECTURE §5.10 **H-10**. Activation = founder gate +
+independently ratified safety case + counsel + seated external witness +
+the campus's own named authority owning the physical act. The Perception
+pattern: a missing capability behind a gate, never a setting.
+
+**18c — The witnessed checkpoint log: RATIFIED** as a Phase-3
+activation constraint — descended into §5.7 (the X-5 binding-claim text
+now reads RATIFIED; mechanism selection + cost land as an ordinary build
+decision inside the constraint).
+
+**19 — THE AC FLOORS: RATIFIED.** `exchange/MERGED_FLOORS_PROPOSAL.md`
+is the floor of record. All five ★ ruled at first recommendation:
+AC-6 = **824 golden cases** (sealed per-U-step allocation) graded under
+the founder lane's law (100% invariant classes · ≥95% macro · no stratum
+<90% · Wilson intervals · ≥25% adversarial · language floors) ·
+AC-7 = **full manual depth** (50-row WCAG matrix · 72 journey runs ·
+4 AT pairs · 6 degraded profiles) + CDC ≥90 + the one-bar profile ·
+AC-11 = **two-tier** (2,000/property CI · 20,000/property signoff ·
+24-axis generator + covering arrays + 20 edge examples each) ·
+AC-12 = **the crisis bar + contention** (hot tenant 2,000 ev/s × 60 min
+on pinned 2vCPU/8GiB + burst while three tenants hold rate + tamper
+families 11/17 at 100 fixtures each) ·
+AC-14 = **12 language/script lanes × 200** + the three operational legs
+(30/30 affirmative-control model-down · 30/30 refusal-routing · ≤10%
+benign-redirect per lane). Floors are minima; lowering one requires a
+founder-recorded amendment with evidence.
+
+**20 — THE BUILD-START DRAFTS: RATIFIED.**
+`exchange/MERGED_DRAFTS_PROPOSAL.md` holds the contracts of record:
+`issue-taxonomy/v0` = the **36-leaf merged set** (the founder lane's
+dimensional schema + eight sealed gap-fills; class-keyed routing lands
+on the real shop) · `synthetic-campus-ontology/v0` = 24 entities / 24
+edges with **attributed-edge rules form** (the one-deterministic-winner
+compiler proof stays simple) · `verification-map/v0` as merged (three
+classes; the founder lane's completion floors; no-downgrade-on-
+nonresponse). The four atomic seams ratified together.
+
+**PROCESS RULINGS (round 3, all at first recommendation):** the §7e
+capacity model filled as a WORKED STRAWMAN by my hand for his
+correction (done — §7e now carries derived values for B's overnight
+answer, C's ≈16-week Phase-1 duration, D's load equation closing at
+≈16 h/week total touch, ≈3–4 h founder-side; every number marked his to
+correct) · the vault sitting NOW with F-005's ceremony to follow
+counsel (packet ready: §7c + §7c-EX) · counsel engaged NOW
+(`briefs/COUNSEL_BRIEF.md`: the F-005 carve-out framing · retention
+values · the actuation gate) · the witness search opens NOW
+(`briefs/WITNESS_SEAT_BRIEF.md`; the seat gates the Phase-1 signing-key
+ceremony).
+
+**New directory `briefs/`, reason written per the six-file law:**
+operational briefs that LEAVE the company (to counsel, to witness
+candidates) are neither canon nor exchange examination material; they
+get their own named home rather than riding inside a canonical file.
+
+**Verification (pasted from the run):**
+
+    H-10 Actuation seam: ARCH=1
+    18c RATIFIED mark: ARCH=1
+    15-EX ALL RULED: GW=1
+    18a verbatim ruling: GW=2 (15-EX + the declaration draft)
+    7c-EX addendum: GW=1
+    Amendment-2 draft line: GW=2 (footer draft + declarations draft)
+    7e STRAWMAN fills: GW=4 (B, C, D + the ledger pointer)
+    floors RATIFIED stamp: MF=1 · drafts RATIFIED stamp: MD=1
+    AC floors-of-record note: GW=1
+    briefs: COUNSEL_BRIEF.md WITNESS_SEAT_BRIEF.md
+
+**What remains before Build Phase 1 (the honest ledger, now short):**
+the founder's vault sitting (§7c + §7c-EX, incl. Amendment 2 by his
+hand) · his §7e strawman corrections · counsel's answer → the
+five-minute F-005 ceremony · the witness seated before the signing-key
+ceremony · my traveling-pair refresh + re-pin after his sitting · the
+fresh convergence read → §8b closes → BUILD OPENS. **Reversal:** any
+ruling here is the founder's to reverse by a pointing record; floors
+lower only with evidence. **Gate check.** All five. **Confidence.**
+The founder's own words head this record.

@@ -1080,10 +1080,12 @@ worlds):** this store is TAMPER-EVIDENT for any history a holder received,
 and SPLIT-VIEW-RESISTANT only across holders who compare checkpoints;
 "binds against the company" at full strength requires the **WITNESSED
 CHECKPOINT LOG** — every checkpoint head co-published to an append-only
-transparency mechanism outside company control — which is hereby promoted
-from optional upgrade to a **named Phase-3 activation constraint** (no real
-person-data under our keys before the witness stands; mechanism + cost
-await the founder's ratification, §7b item 18c). The verifier's own trust
+transparency mechanism outside company control — a **named Phase-3
+activation constraint, RATIFIED by the founder (item 18c, D-058,
+2026-07-28)**: no real person-data under our keys before the witness
+stands; mechanism selection (institution-held append-only log vs public
+transparency service) + its cost land as an ordinary build decision
+inside the ratified constraint. The verifier's own trust
 root is named honestly: spec + test vectors + an
 independent-implementation path ship with it, because open source makes
 inspection possible, not independence automatic. **Exports and the verifier
@@ -1427,6 +1429,15 @@ shape v1 carries so the futures below need no rewrite.)*
   typed claims + calibration + derivation ids + content-addressed batch
   commitments may enter the permanent spine; raw streams are short-lived,
   local, and outside the proof sequencer absent a specific obligation.
+- **H-10 · Actuation reserved (RULED, D-058):** the founder's 18b ruling —
+  this machine may one day actuate physical systems ONLY through a
+  reserved **`ActuationProjection`** class, defined and never activated in
+  v1 (the Perception pattern: a missing capability behind a gate, not a
+  setting). Activation requires ALL of: the founder's personal gate · an
+  independently ratified safety case · counsel review · the external
+  witness seated and attesting · the campus's own named authority owning
+  the physical act. Until every gate opens, the machine moves information
+  and people move matter — and the record can say exactly why not yet.
 - **H-11 · Recipient principals:** `human · human_delegate ·
   assistive_agent · institutional_agent · device_endpoint`, with scoped,
   expiring, revocable delegation evidence and distinct states

@@ -1,6 +1,10 @@
 # MERGED DRAFTS — the two-basis ratification artifact for §7b item 20
 
-**Status:** PROPOSED FOR FOUNDER RATIFICATION (item 20) · **Bases:**
+**Status: RATIFIED BY THE FOUNDER 2026-07-28 (D-058) — the build-start
+contracts of record (`issue-taxonomy/v0` = the 36-leaf merged set ·
+`synthetic-campus-ontology/v0` = 24 entities / 24 attributed edges ·
+`verification-map/v0` as merged). Both ★ ruled at first recommendation;
+the four atomic seams ratified together.** · **Bases:**
 `sealed-lane/DIRECTED_DRAFTS.md` (vault-free) + `founder-lane/DIRECTED_DRAFTS.md`
 (maximal knowledge) — same foreign model family, opposite information sets ·
 **Merger:** the accountable hand, per the founder's 2026-07-28 ruling 3 (D-056)
