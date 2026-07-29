@@ -3278,3 +3278,55 @@ under the NEW amendment law · the witness name · the org UI setting ·
 PRs #100/#69 riding their CI.) **Gate check.** All five.
 **Confidence.** Every hash in this record is pasted from a tool run;
 the guard that would have caught a lie passed instead.
+
+## D-063 · v1.11 AND ITS OWN ATTACKER — the founder's immediate-review ruling, the law exemplified at birth, the stop rule invoked — 2026-07-29
+
+**THE RULING (founder, in session, final):** the 24-hour T3
+self-approval cooling-off is REPEALED — a T3 agent self-approval takes
+effect immediately and, in the same breath, launches its independent
+adversarial review: a fresh agent on the strongest available model at
+maximum reasoning effort, given the change and the Vision, instructed
+to attack it; findings route per E16.5's severity ladder (P0 = stop
+rule). Scope unchanged (agent self-approvals only; founder-ratified-in-
+session is not a self-approval); the 48h break-glass window stands.
+Landed as constitution v1.11 (vault `67ee08a`, pushed; E16.2 · E9.3 ·
+E17.1 aligned; §18 rows; t3-trail row; guard passed; Card untouched).
+
+**THE LAW APPLIED TO ITS OWN BIRTH (E17.1's same-breath duty):** review
+launched 2026-07-29T13:33:38Z on claude-fable-5 at maximum effort.
+**VERDICT: FAILS-AS-WRITTEN — the idea survives, the universal text
+does not.** 1 P0 (the irreversibility window: for acts that cannot be
+taken back — mass sends, bulk export — the entire control now operates
+after the harm completes) + 5 P1 (launch not machine-forced ·
+self-amendment bootstrap · the T3-self-approval contradiction with
+E3.6/E8.9/E16.4 · break-glass inversion · the §18 sibling-row
+contradiction) + 4 P2 + 1 P3. Full report:
+vault `1_Truth/audits/2026-07-29-v1.11-adversarial-review.md`.
+**Per the new law's own routing: the P0 invokes the stop rule — no
+agent T3 self-approvals occur until the founder's written resolution;
+his checkpoint was delivered in-session the same hour.**
+
+**CURED IMMEDIATELY (non-ruling, the hand's own repairs):** finding 6
+(the v1.10/v1.11 sibling-row contradiction swept; both §18 lock rows
+now LEAD with current law, history dated) · finding 11 (front-door
+"heavier locks" + witness-trigger "proposal" debris; and the TRIPLED
+§21 Live Rules in the traveling copies — a real compounding splice bug
+in the installer's preserve logic, ROOT-FIXED in
+`install-libration-initiation.sh` (preserve only lines absent from the
+regenerated copy) and verified: platform copy 3×→1×, website 2×→1×,
+demo 2×→1× (vault `a6120de`; platform `0e5df4e`; PR branches
+`f7bee6a`/`1a0d114`)). The reviewer's observation stands recorded: the
+tripled paste was committed by the same delegated hand that installed
+the Generated-verification rule — the class-discipline lesson is noted
+against ME, not the agent.
+
+**LAID BEFORE THE FOUNDER UNTOUCHED (findings 1-5, 7-10 — they
+challenge or extend his ruling):** the irreversible-class staging
+carve-out · machine-forced launch + diff-hash brief + completion
+deadline · pre-change-law adjudication for machinery edits · the
+T3-self-approval enumeration · break-glass same-breath alignment ·
+the witness T3 auto-trigger carve-out · P1-on-live-act suspension ·
+early witness seating. His written resolution closes the P0 and lands
+in the trail. **Gate check.** All five. **Confidence.** The law bit
+its own author within the hour of its birth — which is exactly what
+it was written to do.
