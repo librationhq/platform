@@ -3410,3 +3410,34 @@ check.** All five. **Confidence.** Three constitutional versions in
 one day, each bitten at birth by the strongest available mind, each
 bite smaller than the last — the loop is converging exactly the way
 the founder designed it to.
+
+## D-066 · v1.14 LANDED AND BITTEN — the golden sentence needs one clause; the loop is converging on its own law — 2026-07-29
+
+**v1.14** (vault `78a15d4`; MACHINERY_SHA re-pinned `9632e51b…`, §18
+mirror + guard same commit; copies refreshed) landed the founder's full
+micro-slate: the E16.4 Check door (the P1, cured inside its window) ·
+the VOID + P0-notify honesty stubs · the stall row AMENDMENT-ONLY · the
+monthly ≤31d aggregation window · E9.2 windowed-aggregate caps ("sliced
+sending is mass sending") · open-finding custody = the attacker's
+verdict · the either-hand pre-change clause · the pin row's document
+order · THE GOLDEN SENTENCE (a founder ratification of any T3 act
+cites the loop record BY HASH).
+
+**Its same-breath review** (fable, max, 14:37:32Z; pre-change brief per
+law; every hash MATCH; **the pin lineage proven end-to-end** — the
+reviewer reproduced BOTH the v1.13 and v1.14 pins from the texts
+alone): **WITHSTANDS-WITH-CURES, no P0.** One P1: the golden sentence
+carries a strict reading that would void the founder's own loop-less
+ratifications (future amendments; the 3am emergency door) — the
+reviewer confirmed on three independent grounds that today's
+v1.11→v1.14 acts are NOT void, and drafted the one-clause cure: **the
+explicit null is itself the citation** (where no loop ran, the
+ratification says so; a null the trail contradicts voids standing).
+Plus the citation duty's record-format sweep, the pin row's provenance
+label, the stall-claim stub, and the E9.2 pin-perimeter question. **The
+convergence across the day: P0 → 9 P1 → 1 P1 → 1 P1 with a one-clause
+cure. The v1.15 closing slate is before the founder.** **Gate check.**
+All five. **Confidence.** Four constitutional versions in one day,
+each bitten at birth, each bite smaller — and the reviewer now proves
+the pins from the record's own words, which is the whole point of a
+record.
