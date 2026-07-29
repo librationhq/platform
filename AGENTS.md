@@ -9,8 +9,8 @@ manual command before any further task.)*
 
 1. **Verify the pins (paste the output — never assert):**
    `grep CARD_SHA256 3_Engineering.md` must yield
-   `724c765863a90c8bfb1371f75464179e1ef4a21e462b99f4bff207bb9666e8e5`;
-   `shasum -a 256 1_Vision.md` must begin `8bf3546d60b2ca68`.
+   `e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`;
+   `shasum -a 256 1_Vision.md` must begin `19c6fc0a82a088af`.
    Drift = STOP and report.
 2. **Read the fundamental docs, in full, in this order:**
    - `1_Vision.md` (this repo — the covenant; pin-verified)
