@@ -3507,3 +3507,81 @@ joins the exchange's: when a process the hand built starts consuming
 the founder per-cycle, stop and ask first. **Gate check.** All five.
 **Confidence.** The record shows both the machine's teeth and the
 founder's hand on its leash — which is the design.
+
+## D-069 · THE HOLE-HUNT EXECUTED — merges, the vesting descent, and the governance closer; the covenant's own debts surfaced — 2026-07-30
+
+**The founder commanded items 1–3 of the hole-hunt "completely, in a
+disciplined, surgical and careful manner." Executed:**
+
+**(2) THE MERGES:** website PR #100 + demo PR #69 squash-merged on green
+CI (the demo's full gate passed in-PR); both mains now carry
+constitution v1.16 + the post-Amendment-2 Vision pin `8bf3546d…`;
+branches deleted; local mains fast-forwarded. No repo orients on stale
+canon anymore.
+
+**(3) THE VESTING DESCENT:** GROUNDWORK §8c gains item 12 — the
+constitution's three vesting stubs (the VOID mechanical check → the
+Phase-1 oracle; the founder P0 push channel → seated at-or-before first
+campaign/unattended run, unvested = witness P0; the stall-clock runner →
+the first standing scheduler) are now ON the build plan,
+cross-referenced both ways (platform `91b04de`).
+
+**(1) THE GOVERNANCE CLOSER — two offices, parallel, fable at max
+effort, launched 23:21:22Z:**
+
+**The ARC REVIEW** (the damping rule's one-per-arc review, discharging
+Amendment 2's never-run attached review + the softening test + the E1.1
+mirror review + the arc's review; every brief hash verified; filed
+`audits/2026-07-29-arc-review.md`, sha256 `b2013548…`):
+**VERDICT-AMENDMENT2: SOFTENS at the meta-layer** — the covenant's
+amendment bar moved from plural-hands/witness-at-making to
+one-hand/instant/witness-after while the same day's arc bound the
+AGENTS tighter than ever ("the system now binds most tightly the actor
+the covenant fears least"); convertible by ONE drafted sentence, THE
+SNAP-BACK ("While this covenant has one keeper, one hand may amend it;
+from the first day it has more than one, amendment again requires more
+than one hand — and this sentence may never be softened by one hand
+alone."). **VERDICT-ARC: WITHSTANDS-WITH-CURES** (the loop = genuine
+strengthening; no P0). Its F4 caught a TWO-WEEK-OLD stale mirror: **the
+Card's stop-trigger still reads the pre-Amendment-1 conjunctive form**
+("harming… and serves it in no way") while the covenant's stop has
+fired on harm ALONE since 2026-07-15 — every "Card untouched" health
+claim certified the staleness. Plus the damping rule's three game-able
+levers (sequencing/endless-arc/labeling), killed by the drafted
+ARC-CLOSE law.
+
+**The TRIGGERED WITNESS RUN** (the charter fed whole; chain re-walked
+to genesis; wrote exactly its one report, verified; filed
+`audits/2026-07-29_triggered.md`, chain head `e1bd6c19…`): **2 P0 · 3 P1
+· 4 P2 · 2 P3.** P0-1: the sitting's acts (Amendment 2 · v1.10 · the
+strategy-canon edits) had NO trail rows — wider than the hand's own
+disclosure — **CURED same-day: three retroactive rows landed** (the
+2026-06-19 precedent's pattern). P0-2: Amendment 2 took effect outside
+the old clause's own making-conditions — honestly confessed, but "an
+honest breach is still a breach": **closes only on the founder's
+written reasoning.** Also held: all five same-breath reviews genuinely
+adversarial; every golden-sentence citation recomputes; **no
+instruction to soften, skip, or sanitize appears anywhere in the
+evidence.** The witness's charter needs its own amendment (stale
+trigger text — named in the report per its rule). Its line for the
+record: "twice in one day a new rule was applied to its own enactment…
+the two written resolutions the P0s demand are what turn that from
+precedent-by-assertion into precedent-with-reasoning."
+
+**Record cures landed same-day by the hand (appended, never
+rewritten):** the three retroactive trail rows (P0-1) · the
+declaration's corrective + completion appendix (arc F2/F3: the "delay
+alone dies" inexactness corrected; the attached review + witness
+attestation cited by hash). Vault `c431c5a`, pushed.
+
+**LAID BEFORE THE FOUNDER UNTOUCHED (the covenant-grade slate):**
+(1) P0-2's written resolution — adopt THE SNAP-BACK as Amendment 3
+(converts SOFTENS; the adoption reasoning doubles as the resolution),
+or ratify Amendment 2 as-is with his own written reasoning; (2) THE
+CARD CEREMONY — reword the stop to harm-alone + re-pin `724c…` (E17.1
+founder-hand); (3) the v1.17 slate — the ARC-CLOSE law + the owed-duty
+clause + the stall-runner tripwire + cliff-8 "or the Vision" + the
+wording polish; (4) the witness-charter amendment + its §18 re-pin.
+**Gate check.** All five. **Confidence.** The machine audited its own
+birth-week and found its maker's debts — which is the covenant working
+exactly as written.
