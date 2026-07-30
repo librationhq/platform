@@ -4,7 +4,7 @@
 the production system behind the AI Campus Continuity OS described in the vault's
 Current Goal (`~/Work/Libration Docs/2_Strategy/1_Current_Goal.md`). The clickable
 promise lives at [demo.libration.ai](https://demo.libration.ai) (repo:
-`~/Work/Libration AI OS Demo`); this repo is where the promise becomes machinery
+`~/Work/Libration Continuity AI Demo`); this repo is where the promise becomes machinery
 destined for real institutions, where every decision will touch a real person.
 
 **Current phase: THE GROUNDWORK** — the founding research-and-architecture pass

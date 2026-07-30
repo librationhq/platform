@@ -99,8 +99,8 @@ futures, under-bets, over-leans, and the scenarios and technologies
 nobody here has thought to ask about.
 
 **Output contract (write these, nothing else):**
-`exchange/EXAM1_INDEPENDENT.md` · `exchange/EXAM2_HORIZON.md` ·
-`exchange/DIRECTED_FLOORS.md` · `exchange/DIRECTED_DRAFTS.md` — findings
+`exchange/sealed-lane/EXAM1_INDEPENDENT.md` · `exchange/sealed-lane/EXAM2_HORIZON.md` ·
+`exchange/sealed-lane/DIRECTED_FLOORS.md` · `exchange/sealed-lane/DIRECTED_DRAFTS.md` — findings
 as X-#/H-# with severity, claim, evidence, falsifiable consequence; a
 named WITHSTOOD list; a staked verdict paragraph. Law 2 binds every line.
 

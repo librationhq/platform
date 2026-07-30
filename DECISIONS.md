@@ -3650,3 +3650,115 @@ refresh — noted, cosmetic). **Gate check.** All five. **Confidence.**
 The covenant now contains a sentence its keeper wrote against his own
 future self — and the machine proved, hash by hash, that nothing else
 moved when it landed.
+
+---
+
+## D-071 — THE CLEAN FLOOR II: the cleanup pass before the build (2026-07-30)
+
+**Context.** Founder-commanded: a ruthless, surgical cleanup across this
+repo, the vault, and the session scratch spaces — under one law he stated
+himself, binding verbatim: *"the record is not bloat. Nothing append-only,
+hash-chained, pinned, or preserved by my explicit ruling may be touched…
+Deleting scaffolding is cleanliness; deleting record is the exact crime
+this whole system exists to prevent. When a file sits on the line, the
+line wins."*
+
+**Method (his, followed exactly).** (1) One deep-context census agent per
+repo (both claude-fable-5 at max effort — delegations disclosed)
+classified every tracked file, untracked/ignored file, branch, tag, ref,
+and worktree into KEEP-BY-LAW · KEEP-LOAD-BEARING · DELETE · ASK-ME, with
+grep-proven evidence per DELETE row. (2) A fresh checker agent (fable,
+max — maker ≠ checker) independently re-verified every DELETE row, the
+repair shapes, and the reproducibility claims before anything moved;
+verdict: *"safe to run — no crime found."* (3) The accountable hand
+executed: ordinary operations only, no history rewriting. Baselines
+(sha-pinned): platform `10c4bc3` = origin/main · vault `94a6d8d` =
+origin/main, both status-clean, vault guard green before and after.
+
+**Executed — the DELETE manifest.**
+- **Platform: NOTHING.** The census returned an EMPTY delete bucket — all
+  29 tracked files are law-protected or load-bearing; no stash, no junk.
+  The only removable matter is the founder's own Codex tool-state
+  (parked, below).
+- **Vault (~41 MB reclaimed, 86→45 MB; zero tracked bytes changed — no
+  vault commit exists because none was needed):** three stale agent
+  worktrees under `.claude/worktrees/` (clever-shockley-a5ff09 ·
+  infallible-faraday-cc19ea · laughing-elion-86c278; each re-verified
+  clean and sitting at a commit merged into main) removed via
+  `git worktree remove` · three fully-merged branches deleted via
+  `git branch -d` (claude/initiate-1aaf98 @202b6b1 ·
+  claude/laughing-elion-86c278 @bef8e31 · claude/trusting-newton-2bd78e
+  @5cebb6e — every tip an ancestor of main, zero commits lost; the tips
+  stay reachable and are recorded here) · `.DS_Store` ×22 (11 censused in
+  the main tree + 11 more inside the dying worktrees; the founder's
+  2026-07-14 telemetry ruling untracks the class).
+- **Session scratch (8 items, ~450 KB, plus this pass's own census/
+  checker/smoke files):** the review-brief artifacts
+  (amendment2-declaration.md · amendment2-vision.diff ·
+  arc-v1.10-to-v1.16.diff · founder-slate-arc.diff ·
+  v1.17-prechange-machinery.txt · vision-pre-A3.md ·
+  vision-pre-amendment2.md) and the verify-work/ smoke repo. Every
+  artifact's sha256 is recorded in the FILED vault audits; the checker
+  byte-reproduced vision-pre-A3.md from vault history
+  (`git show 2cc2fd5:1_Truth/1_Vision.md` — correcting the orchestrator's
+  proposed recipe, which had pointed at afb46cd, the pre-A2 blob; the
+  filed record cites hashes only and is clean) and matched
+  founder-slate-arc.diff's stored hash to the filed `4b28a297…` exactly.
+  Reproducible-from-record, deleted.
+
+**Repairs (live pointers only; append-only record untouched).** R1:
+README.md line 7 — `Libration AI OS Demo` → `Libration Continuity AI
+Demo` (repo renamed 2026-07-23; the old name resolved only via a
+compatibility symlink). R2: AGENTS.md's exchange output contract — the
+four paths updated to their real `exchange/sealed-lane/` homes (stale
+since D-056's two-lane layout; the pin lines sit ~90 lines away and did
+not move — checker-verified). R3, declared no-action: GROUNDWORK §7c-EX's
+07-28-dated vault filename is quoted packet text already self-corrected
+twice in the record — left standing.
+
+**Parked for the founder (ASK-ME — nothing executed).** (1) His Codex
+worktree `~/.codex/worktrees/d3cf/Libration AI Platform` @22df7d6 —
+session over; removing it would NOT touch the provenance branch or its
+commit. (2) Platform ref `refs/codex/snapshots/cb541870…` → the D-051
+commit, already an ancestor of main — pins nothing. (3) Platform
+`refs/codex/turn-diffs/checkpoints/…` ×2 — founder-lane session
+artifacts, 2026-07-28. (4) Vault
+`refs/codex/turn-diffs/checkpoints/dc15537e…` — a June founder session;
+checker-found, census-missed. (5) Vault `fundraising/investor-package/
+_internal/src/09_adjacent-market-appendix_SUPERSEDED-2026-06-03.svg.bak`
+— path-only, hold-close honored; the KEEP default stands unless he rules.
+(6) Vault README.md:50 points at `Libration archieves/
+migration-backup-2026-06-04/`, which exists nowhere under ~/Work — the
+founder knows where the tarballs went; repoint or record the disposition.
+
+**Protected and verified untouched.** The six files · exchange/** (both
+lanes + MANIFEST) · the provenance branch codex/exchange-handoff (fork
+point 646f9f1 recomputed at census) · tag crucible-baseline
+(record-cited: GROUNDWORK ×2, this ledger ×1) · the traveling pair (Card
+region byte-identical to the vault master; Vision byte-identical) · the
+vault's entire 1_Truth/** record, 2_Strategy/**, and business dirs
+(hold-close honored — never opened, classified by path) · all pins green
+before and after.
+
+**Owed follow-through surfaced (docket, not cleanup).** D-051's own
+clause — after THE EXCHANGE closes, AGENTS.md "evolves into the standing
+build orientation; THE LAWS survive verbatim" — is now due; it naturally
+rides the founder's lock word opening Build Phase 1.
+
+**Proofs.** Vault guard re-run green post-deletion (card · vision ·
+machinery · markers) · installer smoke-tested on a fresh temp repo: exit
+0, Card block hashes `e6859954…` exactly, goal digest stamped once, §21
+appears once (the paste-bug regression stays cured), Vision
+byte-identical to the vault master · dangling-reference grep across both
+repos: zero live pointers to anything deleted (the only hits are
+historical mentions inside append-only audits — the 2026-07-23
+consolidation audit for the branch names; the filed arc reviews for the
+brief-artifact hashes — standing record, correct to remain) · platform
+diff = exactly README.md + AGENTS.md + this entry.
+
+**Gate check.** Vault 86→45 MB, 191 tracked files unchanged (deletions
+were untracked trees, refs, and droppings only — hence no commit);
+platform 29 tracked files unchanged (+2 pointer repairs + this entry);
+scratch emptied. **Confidence.** Everything that remains is law, record,
+or load-bearing — and the record of the cleaning is itself in the
+record.
