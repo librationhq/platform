@@ -1,6 +1,6 @@
 # THE GROUNDWORK — the founding pass of the Libration AI Platform
 
-**Status: CONVERGED — AWAITING THE FOUNDER'S §8b LOCK WORD** · built and
+**Status: FOUNDER-LOCKED 2026-07-31 — his word, verbatim: "locked — build it" — BUILD PHASE 1 OPEN (D-076)** · built and
 six-round verified 2026-07-18 · the crucible ran to convergence (waves 1–15,
 §9; terminal gate D-045) · founder-locked in session D-046 · exchanged
 against a second lineage in full (§10; D-054–D-060 — convergence EXTRACTED
@@ -988,8 +988,15 @@ with the named fixes, no committed decision unwinds):**
       examiners returns zero material (P0/P1) non-founder challenges, all
       P2/P3 cured or dispositioned, then the terminal cold read re-earns the
       original bar
-- [ ] **Founder lock — then the foundation stands** *(the one box only the
+- [x] **Founder lock — then the foundation stands** *(the one box only the
       founder can tick; the fork ledger — old and crucible-born — rides it)*
+      — **TICKED 2026-07-31 by the founder's word, in session, verbatim:
+      "locked — build it."** D-076 is the record (the E16.5 golden sentence;
+      declared null — no examination loop ran on this act; the word is his
+      direct exercise of the reserved power). The fork ledger rode the word
+      ruled: F-001–F-006 all carry founder dispositions (F-005
+      RULED-PROVISIONAL on its named counsel track, non-blocking per §7b).
+      **THE FOUNDATION STANDS — Build Phase 1 is open.**
 
 ## 8c · The build-start queue — the reader's-cut, as a real artifact
 

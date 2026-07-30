@@ -4119,3 +4119,49 @@ repo's traveling pair; demo/website/DS pick up v1.19 at their next
 refresh (their canon-pin checks are self-referential and pass any
 faithful copy). Remaining in the whole world: the counsel send ·
 **THE §8b WORD.**
+
+---
+
+## D-076 · THE LOCK — the founder's §8b word; Build Phase 1 opens — 2026-07-31
+
+**Context.** Everything before this record: the groundwork built and
+six-round verified (D-001–D-045), locked in session (D-046), exchanged
+against a foreign lineage in full and re-converged the hard way
+(D-054–D-060), capacity ratified with his real numbers (D-061), the vault
+sitting executed (D-062), the floors cleaned (D-071/D-072), the threshold
+passed with its one blocker cured same-day (D-073/D-074), the constitution
+signal-passed to v1.19 and proven behaviorally equivalent (D-075). The
+honest pre-build ledger (§7b) named what remained between the record and
+Build Phase 1: THE FOUNDER-LOCK BOX ALONE.
+
+**The word (the E16.5 golden sentence).** The founder's authorizing words,
+in session, 2026-07-31, verbatim: **"locked — build it."** Declared null:
+no §19 campaign and no E16.2 examination loop ran on this act — the word
+is the founder's direct exercise of §8b's reserved power, the one box only
+he can tick. GROUNDWORK §8b is ticked in this same commit, quoting the
+word. The fork ledger rode the word ruled: F-001–F-006 all carry founder
+dispositions (F-005 RULED-PROVISIONAL on its named counsel track, running
+parallel and non-blocking per §7b).
+
+**Decision.** THE GROUNDWORK IS FOUNDER-LOCKED. Build Phase 1 — the
+walking skeleton, GROUNDWORK §6 — is OPEN. The first build commit is
+already ruled and follows this record immediately: §22 materialization +
+oracle wiring (D-009 item 1 — the oracle exists before the first feature).
+Then, per the ruled order: §8c items 1–2 (the doc restructure) · migration
+zero from its eight named sources (FORCE RLS from the first migration,
+D-019) · the H-5 executable state-machine model before schema code · the
+queue-library spike (D-004's named procedure) · the demo as behavioral
+reference (D-009 item 3), never an alibi. Acceptance = AC-1..16 against
+the ratified floors (`exchange/MERGED_FLOORS_PROPOSAL.md`, D-058);
+`exchange/MERGED_DRAFTS_PROPOSAL.md` read before the first schema commit;
+no calendar dates — gates sovereign under §7e's capacity model.
+
+**Gate check.** §8b (the reserved box, his word verbatim) · E16.5 (the
+golden sentence above; null loop declared) · E2.1 (the recording hand
+declared T2 under the founder's live command — the cliff-crossing is his,
+exercised in his words).
+
+**Prime Directive trace.** The machine bound its own power all the way to
+the last box: nothing was built until the named human said build.
+
+**Confidence.** His.
