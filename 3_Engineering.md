@@ -953,10 +953,11 @@ import hashlib, os, re, subprocess, sys, shlex
 # ── Layer 1: deterministic gates — put your repo's REAL commands here ─────────
 GATES: list[tuple[str, str]] = [
     # ("label", "shell command that must exit 0")
-    ("tests",     "<command that runs ALL tests>"),
-    ("typecheck", "<typecheck command>"),
-    ("lint",      "<lint command>"),
-    # ("build",   "<build command>"),
+    # Wired 2026-07-31, Build Phase 1 first commit (D-009 item 1 / D-076):
+    # the repo's real surface today is its canon — the one real gate is the
+    # pin + canonical-set check. Workspace rows (tests, typecheck, lint,
+    # build) land as D-009 items 2–4 create the surfaces they run against.
+    ("canon-pins", "python3 evals/check_pins.py"),
 ]
 
 # ── Layer 1.5: covenant gate checks (§E3.4) ─────────────────────
@@ -1163,6 +1164,9 @@ jobs:
 # Bytecode caches
 __pycache__/
 *.pyc
+
+# Session-orientation markers (E8.1 hook; per-machine)
+.claude/.oriented/
 ```
 <!-- EXECUTABLE: .gitignore END -->
 
