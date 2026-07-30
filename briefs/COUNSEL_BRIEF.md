@@ -78,3 +78,20 @@ requirement is the right legal anchor or should be strengthened.
 promptly; Questions 2–3 shape build-phase schema and contracts. A call
 plus written answers is ideal. Reference documents (covenant, data
 governance, architecture excerpts) available under NDA on request.
+
+---
+
+*Added 2026-07-30 (D-074):*
+
+**4. The ceremony ask (30 minutes, one-time).** Under our governance design,
+the platform's checkpoint-signing key is minted at a witnessed ceremony —
+two-person control for a solo company. We ask you to serve as the named human
+witness for that single ceremony (target: before build week 12): you observe
+the key generation, confirm the recorded transcript matches what you saw, and
+sign a one-page attestation. Professional witnessing, not technical work.
+
+**5. Name and IP housekeeping (standard).** (a) A trademark/name clearance
+check on "Libration" before the first pilot signs — our own record calls the
+name a one-way door at that point; (b) confirmation the company entity owns,
+on paper, the repositories, the domain, and everything authored to date
+(founder + AI output) — a standard assignment if anything is loose.

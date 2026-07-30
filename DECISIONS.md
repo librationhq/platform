@@ -3943,3 +3943,68 @@ stands between him and an honest word — rule the incapacity half of
 lock-item 3 (write the letter, or defer it by dated ruling), speak the
 build-hours sentence, and the word is whole; everything else found today
 has a date, an owner, and a cure that does not touch the word.
+
+---
+
+## D-074 — THE THRESHOLD CLOSES: the founder's seven rulings + the hybrid witness architecture (2026-07-30)
+
+**The rulings (two lock rounds in session; every executable one executed
+same-breath).** (1) THE BLOCKER CURE: letter-now — the one-page continuity
+letter DRAFTED and delivered in session (repo/mirror map · who-is-told ·
+default = PARK 12 months · E16.7(4) pointer); closes on the founder's two
+blanks (the named person; the storage place) + his signature; the vault
+§14 record and the GROUNDWORK §7b annotation land the moment he says where
+it lives. (2) THE HOURS SENTENCE: **35h build-weeks stand as ratified** —
+the 5–8h band is pilot-ops; the hand's lane-4 premise confusion dies here.
+(3) The three instrument cures: RATIFIED (landed in v1.18). (4) THE
+HYBRID WITNESS ARCHITECTURE — the founder's answer to his own question
+("can the witness be another class of models?"), re-ruling D-046 item 14's
+solo-phase seat shape: an AI can be the EYES, never the SEAT — so the seat
+becomes three layers: dual-lineage AI witness offices (the first office +
+the new **Witness-Codex**, foreign lineage, cross-attesting every run — no
+single lineage audits alone) + the record's external no-rewind anchors
+(public timestamps, compliance-mode locks, externally published chain
+heads — promoted to the spine's named control from the first checkpoint) +
+a NAMED HUMAN at the ceremonial acts only (key minting,
+corrections-under-freeze, legal holds). E16.7(3) untouched: the standing
+human witness still vests at first production deployment. The AI-only
+option was REFUSED on the record's own grounds (custody, refusal-force,
+deposability — the charter's confessed leash). (5) CEREMONY HUMAN:
+**counsel** (one-time professional act, target ≤ week 12; the letter's
+person as alternate); dev-key-labeled-honestly until the witnessed
+ceremony; fallback at week 8 if unresolved: the ceremony waits, gates
+sovereign. (6) P0 PAGER: **ntfy** — wired tonight (topic local-only at
+`~/.libration/ntfy-topic`, never in any repo; §18 row ⚠ pre-vested until
+the founder's phone subscribes + one test page). (7) REPAIR BATCH: GO —
+all executed tonight.
+
+**Executed, this same evening.** Constitution **v1.18** (vault `1df91b9`;
+guard green pre-commit; whole-commit sha256 `9d963fb3e11e7ca2…`; machinery
+re-pinned `ed44c91b→d59c532e` with full provenance; the guard grew three
+whole-file constants — first charter, Initiation, second charter: the pins
+no reviewer could verify are machine-checked from tonight). The
+**Witness-Codex charter born** (`1_Truth/6_Witness-Codex.md`, pinned
+`1d242071…`, guarded from birth; inaugural mandate = THE GOVERNANCE
+FOREIGN EXAM). Practice riders (vault `410d30d`): the owner profile seats
+the three memory-only working agreements (the threshold's bus-factor
+cure) · README gains ruled≠landed + review-briefs-are-record ·
+`audits/briefs/` born with the v1.18 brief as its own rule's first
+customer · flags.md landing note for the 2026-07-21 E4.2 order ·
+`notify-founder.sh` wired. The **same-breath review** launched with the
+arc commit under the arc's own widened-brief law (fresh fable-max; brief
+archived; files at `audits/2026-07-30-v1.18-adversarial-review.md`; the
+arc closes on its verdict). Platform: stale CRUCIBLE headers cured
+(GROUNDWORK + ARCHITECTURE — the ledgers outrank headers, and now the
+headers agree) · §7e's once-open witness field FILLED by the ruling ·
+CLAUDE.md becomes the Claude-side door with the law-role definition the
+resume-blind test demanded · the witness search brief annotated as record
+· the counsel brief gains the ceremony ask + the name/IP housekeeping
+items. Demo, Website, and Design System canon-pin gate checks: delegated
+PRs in flight on their own green gates (the 07-21 order's artifacts;
+links recorded at the flags row's close).
+
+**Remaining, in the whole world:** the founder's two blanks + signature on
+the letter (then the §14 record + §7b annotation land and THE BLOCKER
+DIES) · his phone subscribing to the pager topic + one test page (then
+the §18 row vests) · his counsel and org-setting sends · **the §8b lock
+word.**

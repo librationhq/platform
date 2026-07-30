@@ -1,5 +1,15 @@
 # The External Witness Seat — search brief (prepared 2026-07-28)
 
+> **RE-RULED 2026-07-30 — kept as record.** The founder's hybrid ruling
+> (platform D-074; constitution v1.18) re-shaped the solo-phase seat:
+> dual-lineage AI witness offices + the record's external no-rewind anchors +
+> a named human at the ceremonial acts only (counsel first, the continuity
+> letter's person as alternate). The recruited-peer search this brief
+> describes is no longer on any critical path; the brief stands as the record
+> of the original design and revives only on the founder's word — or at
+> E16.7(3)'s vesting (first production deployment), when a standing human
+> witness is owed regardless.
+
 **What Libration is (one paragraph, shareable):** a campus continuity
 platform for universities — people report campus problems, an
 AI-assisted pipeline structures them, deterministic rules compute who is

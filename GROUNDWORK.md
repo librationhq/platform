@@ -1,13 +1,16 @@
 # THE GROUNDWORK — the founding pass of the Libration AI Platform
 
-**Status: IN THE CRUCIBLE** · built and six-round verified 2026-07-18, then
-placed under independent falsification by the founder's charter (§9). **The
-LOCK-READY verdict is suspended until the crucible converges** — the prior
-verification lineage (§8) proved consistency and cure-execution; it never
-re-derived a verdict from scratch. Every section still ends in a committed
-decision (→ DECISIONS.md) or a named fork (→ FORKS.md); what changes is the
-burden of proof: the deliverables are presumed wrong until they withstand
-examiners who owe them nothing.
+**Status: CONVERGED — AWAITING THE FOUNDER'S §8b LOCK WORD** · built and
+six-round verified 2026-07-18 · the crucible ran to convergence (waves 1–15,
+§9; terminal gate D-045) · founder-locked in session D-046 · exchanged
+against a second lineage in full (§10; D-054–D-060 — convergence EXTRACTED
+via three cold reads, never declared) · threshold-passed 2026-07-30 (D-073:
+five new instruments; one blocker found — the continuity letter — drafted
+same day, closing on the founder's two blanks, D-074). Every section ends in
+a committed decision (→ DECISIONS.md) or a ruled fork (→ FORKS.md); the §8b
+box is the founder's alone. *(Header refreshed 2026-07-30 per the threshold
+pass's stale-status finding; §8c items 1–2 still own the deep restructure at
+build-open.)*
 
 ## 0 · Charter and declaration
 
@@ -802,11 +805,16 @@ one-time (pro audit $3–8k · native review $1–2k · JAWS ~$100) + a few
 hundred/month staging during test windows + witness honorarium +
 counsel; each spend still lands as a recorded line when it happens; no
 gate ever stalls on a purchase** ·
-external witness (F-003 seat) = second control — **class ruled: a senior
-technical peer under NDA (D-048); [candidate name: ___ — the ONE open
-field, a person not a number: the founder's search, brief ready at
-`briefs/WITNESS_SEAT_BRIEF.md`, seated BEFORE the Phase-1 signing-key
-ceremony]** ·
+external witness (F-003 seat) = second control — **RE-RULED 2026-07-30
+(D-074, the hybrid; constitution v1.18): the solo-phase seat is a
+three-layer design — dual-lineage AI witness offices (the first office +
+Witness-Codex, `1_Truth/6_Witness-Codex.md`, cross-attesting every run) +
+the record's external no-rewind anchors + a NAMED HUMAN at the ceremonial
+acts (counsel at the key ceremony, target ≤ week 12; the continuity
+letter's person as alternate). The once-open field is FILLED by the
+ruling — no recruit gates the build; E16.7(3)'s standing human witness
+still vests at first production deployment; the original search brief
+stands annotated as record** ·
 cross-model check + AC-floor external basis = outsourced eyes.
 **D. THE LOAD EQUATION — RATIFIED WITH THE FOUNDER'S NUMBERS (D-061,
 2026-07-29):** pilot campus = **mid-size, 8,000–15,000 members** (plan

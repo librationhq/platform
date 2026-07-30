@@ -1,12 +1,14 @@
 # ARCHITECTURE — the system design and the mechanics spec
 
-*Status: IN THE CRUCIBLE (2026-07-19; header honesty per W9A-2 — the prior
-"SWEEP-CURED… pending only the founder's lock" predated the trial and had
-gone stale) — all stages, the trust fabric, the reliability posture, and the
+*Status: CONVERGED — awaiting the founder's §8b lock word (header refreshed
+2026-07-30 per the threshold pass's stale-status finding: the crucible's
+suspension ended at D-043/D-045 and the exchange's convergence was EXTRACTED
+at D-059/D-060; this line had outlived both because ledgers outrank headers —
+now cured) — all stages, the trust fabric, the reliability posture, and the
 topology specified; six pre-crucible fresh-eyes rounds plus the crucible's
-waves applied — count generative per W11A-3, the ledger is the tally
-(GROUNDWORK §8 + §9) — every cure carried in this text;
-the LOCK-READY verdict is suspended until the crucible converges. Reading
+waves plus two exchange lanes applied — count generative per W11A-3, the
+ledger is the tally (GROUNDWORK §8 + §9 + §10) — every cure carried in this
+text. Reading
 rule: choices are argued in DECISIONS.md / FORKS.md; this file states the
 design and traces it. The bar (the pass charter's mechanics clause,
 GROUNDWORK §0): a reader can trace one report from arrival to sealed proof
