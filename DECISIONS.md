@@ -3585,3 +3585,68 @@ wording polish; (4) the witness-charter amendment + its §18 re-pin.
 **Gate check.** All five. **Confidence.** The machine audited its own
 birth-week and found its maker's debts — which is the covenant working
 exactly as written.
+
+## D-070 · THE COVENANT SLATE EXECUTED AND ITS ARC CLOSED — Amendment 3 SHARPENS; the governance corpus converges — 2026-07-30
+
+**The founder's four ratifications, executed in one ceremonial act
+(vault `161611e`; the guard BLOCKED the first incomplete attempt
+mid-script — constants and content move together — and passed the
+completed one; that catch is part of the record):**
+
+1. **VISION AMENDMENT 3 — THE SNAP-BACK, in force:** one hand amends
+   only while one keeper stands; plural hands return permanently at the
+   first co-keeper, un-softenable by one hand. Adopted verbatim from
+   the arc review's drafted cure. Its declaration quotes the founder's
+   written resolution **CLOSING the witness P0-2**. Vision pin
+   `8bf3546d…` → `19c6fc0a…`.
+2. **THE CARD CEREMONY (v1.17):** the Card's stop reworded to
+   harm-alone with the written-path continuation — the two-week stale
+   mirror of Amendment 1 cured; CARD_SHA256 re-pinned `724c7658…` →
+   `e6859954…` in §22 + guard + installer + repo pins, one act.
+3. **v1.17's law:** THE ARC-CLOSE LAW (an arc opens in the record,
+   closes AT its review, the review comes last; review-free cures land
+   drafted text verbatim or they are semantic) + the owed-duty clause ·
+   cliff-8 gains the Vision · E16.4 de-contradicted · disclosure
+   dispositions · lock-idiom sweep · stall-runner vesting tripwire.
+4. **The witness charter amended** per its own named-change rule
+   (triggers + steps aligned to the current regime) and its hash
+   pinned in §18.
+
+**THE ARC-CLOSE REVIEW (fable, max effort; whole-commit brief per
+v1.17's own rule; filed `audits/2026-07-30-arc-close-review.md`):
+AMENDMENT 3 = SHARPENS** ("it destroys the permanence — the part that
+made A2 a softening") · **ARC = WITHSTANDS-WITH-CURES, no P0** ·
+**P0-2 CLOSURE = SOUND** ("reasoning, not restated authority"). Every
+pin recomputed MATCH — including the Card by §22's own extraction
+method — and the covenant PROVEN moved by exactly the two declared
+edits: "NOTHING SMUGGLED." Its one P1 (F1: §18 carried a SECOND, stale
+charter pin `07087810…` the hand never saw — and the v1.17 "never
+existed" narrative was therefore WRONG) **cured same-breath per its
+C1** (one file, one pin, honest provenance correction; a dated
+Registry edit, batching per the damping rule; vault `94a6d8d`).
+
+**CONVERGENCE, the reviewer's own words:** "with this arc closed,
+exactly one finding above P2 was open anywhere in the visible
+governance corpus" — F1, cured. "Each review in this lineage has
+returned smaller and more peripheral findings than the last; that is
+what convergence looks like from inside it."
+
+**Docketed to the founder (P2 sharpening debts, no urgency):** C2 —
+the regression-ratchet sentence (a one-hand-recordable sharpening,
+drafted verbatim: "And once plural hands are required, they are
+required forever: the requirement never lapses back to one hand,
+whatever the number of keepers becomes.") · C3 — the co-keeper trigger
+(a §14 decision tying covenant co-keepership to an E16.7 seat).
+**Queued to named ceremonies:** C4 Card "in the open" + C8 Gate-1
+unwarned-person (next Card ceremony) · C5 the P0-2 memorialization
+(the monthly deep witness audit, 2026-08-03) · C6 multi-commit-arc
+brief (next E17.1 semantic change) · C7 quorum (the keeper-body's
+first plural act).
+
+**PROPAGATION:** platform `27b962c` + the C1 refresh (direct);
+website PR #101 + demo PR #70 merged on green CI (both carry the new
+Card + Vision pins; the C1 Registry row rides their next routine
+refresh — noted, cosmetic). **Gate check.** All five. **Confidence.**
+The covenant now contains a sentence its keeper wrote against his own
+future self — and the machine proved, hash by hash, that nothing else
+moved when it landed.
