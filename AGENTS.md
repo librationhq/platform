@@ -88,9 +88,11 @@ is ratified (GROUNDWORK §7e, D-061) · the floor is cleaned (D-071/D-072).
 
 **When the build is open:** Phase 1 = the walking skeleton — one
 ADA/access-outage report through all eight steps, honestly, end to end,
-on a fictional campus — per GROUNDWORK §8 (the build path; gates
-sovereign, week-8 re-forecast) and ARCHITECTURE.md, traceable end to
-end. Discipline that binds every build session: declare cliff status
+on a fictional campus — per GROUNDWORK **§6** (the build path; first
+commit = §22 materialization + oracle wiring, D-009) with §7e's
+capacity model (gates sovereign, week-8 re-forecast) and
+ARCHITECTURE.md, traceable end to end. *(Door corrected 2026-07-31 —
+the build path is §6; §8–§10 are the verification ledgers.)* Discipline that binds every build session: declare cliff status
 and tier (E2.1) before editing; asserted edits with verification pasted
 from tool output (D-039); maker ≠ checker on every non-trivial change;
 the AC floors are the acceptance basis; evidence-vs-canon collisions are
