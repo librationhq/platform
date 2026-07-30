@@ -3762,3 +3762,42 @@ platform 29 tracked files unchanged (+2 pointer repairs + this entry);
 scratch emptied. **Confidence.** Everything that remains is law, record,
 or load-bearing — and the record of the cleaning is itself in the
 record.
+
+---
+
+## D-072 — THE CLEAN FLOOR II CLOSES: the founder's four rulings executed (2026-07-30)
+
+**The rulings (one lock round, four questions; all at first
+recommendation except the map row, where he supplied the fact only he
+held):** (1) Codex tool-state: SWEEP ALL FIVE. (2) fundraising
+`…SUPERSEDED-2026-06-03.svg.bak`: KEEP — deliberate retention; the line
+wins. (3) The vault map's archive row: the migration-backup tarballs
+were DELETED after the 2026-06-04 migration proved good — the map now
+records that disposition instead of pointing at a directory that no
+longer exists. (4) The D-051-owed AGENTS.md evolution: NOW, end to end.
+
+**Executed.** (1) His Codex worktree removed — status-checked CLEAN
+first, then `git worktree remove`; platform refs deleted
+(`refs/codex/snapshots/cb541870…` · two
+`refs/codex/turn-diffs/checkpoints/…` trees from the 07-28 session);
+vault ref deleted (`refs/codex/turn-diffs/checkpoints/dc15537e…`, June).
+Post-sweep verification: the ONLY codex-named ref remaining anywhere is
+the provenance branch `codex/exchange-handoff` itself — tip `22df7d6`
+and fork point `646f9f1` re-verified intact after the sweep. (2) No
+action; the ruling stands recorded. (3) Vault README amended — the
+archive row records the disposition and date, and the map's
+"last verified" stamp gains the 2026-07-30 census re-verification
+(ordinary vault commit; pin guard green). (4) AGENTS.md evolved into
+THE STANDING BUILD ORIENTATION: THE LAWS survive verbatim (byte-for-byte
+— the diff touches no law line), INITIATE kept with its stale
+handoff-era tail cured ("the founder commands every task manually"),
+the exchange mandate retired to an ANSWERED-IN-FULL record block whose
+full text remains in this file's git history, pins untouched at
+`e6859954…` / `19c6fc0a…`.
+
+**State after this entry.** ASK-ME is EMPTY. The docket carries only
+what was already there (C2/C3 covenant sharpenings, deliberately not
+folded into a cleanup round; the queued ceremony items C4–C8; the
+monthly witness audit 2026-08-03). The workspace holds nothing but law,
+record, and load-bearing work. **The next act on this repository is the
+founder's §8b lock word.**

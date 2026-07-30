@@ -39,7 +39,7 @@ manual command before any further task.)*
      there is a docket item you may later falsify, never an anchor.
 4. **State an ORIENTED block** — repo tip (`git log --oneline -1`), pins
    OK (pasted), one line acknowledging THE LAWS — **then STOP. The
-   founder commands the handoff task manually. Do not begin it on your
+   founder commands every task manually. Do not begin work on your
    own.**
 
 ## THE LAWS (bind every agent in this repo, every session)
@@ -74,35 +74,39 @@ manual command before any further task.)*
 6. **Append-only spirit everywhere:** corrections are new text pointing
    back; never rewrite history, yours or ours.
 
-## THE STANDING MANDATE — THE EXCHANGE (executes only on the founder's manual command)
+## THE STANDING BUILD ORIENTATION (this file's evolved form — D-051 → D-072)
 
-**The command:** when the founder says **"handoff"** (or "begin the
-handoff", or `/handoff`), execute this mandate in full — all three
-parts, all four output files, THE LAWS binding every line. Work
-sequentially (EXAM1 → EXAM2 → FLOORS → DRAFTS), announce each part as
-you begin it, and if the session pauses, "continue" resumes where you
-stopped. Do not begin on any other word.
+**Where this repo stands (2026-07-30).** THE GROUNDWORK is complete and
+converged: D-001–D-072 in `DECISIONS.md` — fifteen waves of one lineage,
+then a full second-lineage examination (THE EXCHANGE, closed D-058;
+convergence extracted D-059/D-060), every finding adjudicated on the
+record. The AC floors of record are ratified
+(`exchange/MERGED_FLOORS_PROPOSAL.md`, D-058) · the build-start drafts
+are ratified (`exchange/MERGED_DRAFTS_PROPOSAL.md`) · the capacity model
+is ratified (GROUNDWORK §7e, D-061) · the floor is cleaned (D-071/D-072).
+**The build opens on the founder's §8b lock word — and not before.**
 
-You are a mind of a different lineage examining a groundwork produced and
-fifteen-times-examined by one lineage (Anthropic). Burden of proof on the
-work; no quotas in either direction; the loyalty is to what is true, both
-ways. **(1) INDEPENDENT:** re-examine everything — D-001..D-052, §5.0–
-§5.9, cures, ACs, the record's claims about itself — by your own
-structure; derive blind verdicts before reading committed ones where that
-adds power. **(2) DIRECTED:** (a) the AC-1..16 quantitative floors — you
-are the EXTERNAL BASIS (D-046 item 13): number + one-paragraph basis per
-floor; (b) the build-start drafts as PROPOSALS: issue taxonomy v0 ·
-campus ontology + per-edge expansion rules v0 · verification-class map
-v0. **(3) THE HORIZON:** examine against a future of far cheaper, faster,
-genuinely reliable models — overfits to today's limits, foreclosed
-futures, under-bets, over-leans, and the scenarios and technologies
-nobody here has thought to ask about.
+**When the build is open:** Phase 1 = the walking skeleton — one
+ADA/access-outage report through all eight steps, honestly, end to end,
+on a fictional campus — per GROUNDWORK §8 (the build path; gates
+sovereign, week-8 re-forecast) and ARCHITECTURE.md, traceable end to
+end. Discipline that binds every build session: declare cliff status
+and tier (E2.1) before editing; asserted edits with verification pasted
+from tool output (D-039); maker ≠ checker on every non-trivial change;
+the AC floors are the acceptance basis; evidence-vs-canon collisions are
+forks for the founder, never re-decisions.
 
-**Output contract (write these, nothing else):**
-`exchange/sealed-lane/EXAM1_INDEPENDENT.md` · `exchange/sealed-lane/EXAM2_HORIZON.md` ·
-`exchange/sealed-lane/DIRECTED_FLOORS.md` · `exchange/sealed-lane/DIRECTED_DRAFTS.md` — findings
-as X-#/H-# with severity, claim, evidence, falsifiable consequence; a
-named WITHSTOOD list; a staked verdict paragraph. Law 2 binds every line.
+## THE EXCHANGE — ANSWERED IN FULL (the mandate is retired; the record keeps)
 
-*(After THE EXCHANGE closes, this file evolves into the standing build
-orientation; THE LAWS survive verbatim.)*
+The standing mandate that lived in this file executed 2026-07-28 in two
+lanes and is ANSWERED IN FULL: the sealed lane (`exchange/sealed-lane/`,
+D-054/D-055) · the founder's own lane (`exchange/founder-lane/`,
+D-056/D-057) · the two-basis mergers ratified (D-058) · convergence
+extracted (D-059/D-060). The mandate's full text is preserved verbatim
+in this file's git history (`git log -p -- AGENTS.md`) and its outputs
+live under `exchange/`. Neither "handoff" nor any other prior trigger
+fires it again — it re-arms only on a fresh written founder charter.
+
+*(Evolved 2026-07-30 per D-051's own clause — "after THE EXCHANGE
+closes, this file evolves into the standing build orientation; THE LAWS
+survive verbatim." They do, byte for byte, above.)*
