@@ -4059,3 +4059,63 @@ first org member beyond the founder, this setting is revisited
 (restrict creation, or Enterprise) — a first-hire docket item beside
 E16.3's separation order. **Remaining in the whole world: the counsel
 send (parallel, non-blocking) · THE §8b WORD.**
+
+---
+
+## D-075 — THE SIGNAL PASS: constitution v1.19, the pre-word lean (2026-07-30)
+
+**Context.** The founder's last major act before the word: strip the
+constitution — the document every build session will live under — to
+load-bearing signal, under his cut test ("would a fresh frontier mind
+behave differently without this sentence?"), his jurisdiction lines
+(Card and soul exempt · §22 untouched · record archivable by relocation
+only · sharpen-never-soften with the burden on the cut · E15.2 no
+manufactured lean), and his gate: nothing removed before his ruling.
+
+**Process, as commanded.** Census (one deeply-fed fable-max mind, 227
+items; honest yield: "~90% muscle, the rest memory, not fat") → fresh
+CHECKER (every classification CONFIRMED; pin-perimeter verified
+mechanically — all seven proposal ranges intersect zero pinned bytes;
+the hunt for performed lean returned empty and said so) → THE
+FOUNDER'S SIX RULINGS in session (slate: archive all 14 · B-1
+delegation standing order TRAVELS · B-2 worked example → wiki · B-3
+keep the E15.4/E5.5 echo · B-4 keep the v1.13 door gloss · B-5 E10.6
+reclassified COVENANT-DERIVED) → draft built with every replacement
+asserted exactly-once → **BEHAVIORAL-EQUIVALENCE PROBES: ten fresh
+fable-max minds, five scenarios, old-vs-new briefs — 5/5 PASS**, sole
+measured divergence = S5's delegation answer, exactly the ratified B-1
+change (the old text forced agents to reconcile two contradicting
+doctrines; the new text has one) → ONE ceremony commit (vault
+`bb54273`; guard green; trail row riding the law commit per the F-2
+lesson) → same-breath review under the v1.18-widened brief.
+
+**The verdict: WITHSTANDS-WITH-CURES — no P0, no P1** (filed
+`1_Truth/audits/2026-07-30-v1.19-adversarial-review.md`, sha256
+`f94fbbc8…`; brief + checker + probe annexes archived in
+`audits/briefs/`). **THE ZERO-LOSS LEDGER: BALANCED TO THE BYTE** —
+all 24 relocated record rows byte-identical in the new
+`1_Truth/3_Engineering.archive.md`; the 21 worked-example lines
+byte-identical in the wiki; the pinned surfaces proven identical by
+independent extraction from BOTH sides of the commit ("relocation,
+never deletion: verified, not trusted"). The reviewer itself probed
+the one surface the suite missed (B-5): divergence exactly the
+ratified tightening — the diff has TWO behavioral deltas, both
+founder-ratified. Same-breath cures landed (filing + archived brief +
+arc-close row); docketed: F-1's drafted E2.1 cure (the archive joins
+the cliff-8 enumeration, next lawful E2.1 amendment) · the
+one-probe-per-ratified-semantic-change rule (next suite).
+
+**Before/after.** Master: 1,420 → 1,381 lines · 187,389 → 169,764
+bytes · ~46.8k → ~42.4k tokens per session-load (~4.4k saved every
+session, forever). Traveling copies: 171,470 bytes (v1.19, refreshed
+here this commit; the ~19.3 KB archive never travels). The honest
+split, the census's own words: the law body yielded one generic-craft
+sentence and three compressions — "the remaining looseness is measured
+in sentences, the remaining weight is history, and the correct act is
+to move the history." Moved, verbatim, pointed-to, proven.
+
+**State.** The constitution is v1.19 on the vault master and this
+repo's traveling pair; demo/website/DS pick up v1.19 at their next
+refresh (their canon-pin checks are self-referential and pass any
+faithful copy). Remaining in the whole world: the counsel send ·
+**THE §8b WORD.**
