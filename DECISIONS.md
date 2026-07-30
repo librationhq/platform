@@ -4008,3 +4008,33 @@ the letter (then the §14 record + §7b annotation land and THE BLOCKER
 DIES) · his phone subscribing to the pager topic + one test page (then
 the §18 row vests) · his counsel and org-setting sends · **the §8b lock
 word.**
+
+**Completion appendix (the v1.18 same-breath review's cures — the arc
+closed WITHSTANDS-WITH-CURES, no P0; filed
+`1_Truth/audits/2026-07-30-v1.18-adversarial-review.md`, sha256
+`05ab8605a1bee72fcf62dc42bf6e304819b1b26d3c15f7e3f5aa683eda98eb4f`).**
+TIMING, honestly (F-1): at `1df91b9`'s commit moment this entry did not
+yet exist — the reviewer caught the four "recorded at D-074" citations
+pointing at nothing before `9f14ea1` landed mid-review; the cure was
+in flight, and the reviewer's deeper sentence stands on the record:
+*"recorded" must never be written before the record.* THE D-046
+RULING-14 DISPOSITIONS (F-3; the reviewer's drafted recommendation
+adopted verbatim — cite as "D-046 ruling 14 (lock-docket item 3)" per
+F-10): (1) the standing human seat + its search → **RETIRED into the
+three-layer hybrid**; revives at E16.7(3)'s vesting (= Phase-3 shadow
+per F-003) or on the founder's word. (2) the witness-agent cooling-off
+for corrections-under-freeze → **TRANSFORMED**: superseded by the
+stronger control — a named human outside the company's keys physically
+at the act, dual-office attestation, anchors sealing. (3) the
+next-business-day retro → **CARRIED**: every ceremonial act of the
+E9.3 class receives a next-business-day retrospective review, recorded
+in the trail (seated in the §18 ceremonial row). DOCKET from the
+review: F-4 reciprocal chain-verification joins the first charter at
+its next lawful amendment · F-6's multi-commit-arc clause (drafted by
+the reviewer) + F-11 E16.5 pluralization + F-12 parenthetical +
+F-14/F-15 wording seams ride the next machinery arc · rider commit
+`410d30d` docketed to that arc's brief (F-7). Verdict of record, the
+attacker's own words: *"the hybrid is an honest trade, honestly
+confessed in its own charter — sharper eyes now, custody independence
+deferred to the moment real stakes arrive, a human hand physically
+present at the acts that mint keys and freeze records."*
