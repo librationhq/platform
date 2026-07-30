@@ -3801,3 +3801,145 @@ folded into a cleanup round; the queued ceremony items C4–C8; the
 monthly witness audit 2026-08-03). The workspace holds nothing but law,
 record, and load-bearing work. **The next act on this repository is the
 founder's §8b lock word.**
+
+---
+
+## D-073 — THE THRESHOLD: the last look before the word (2026-07-30)
+
+**Context.** Founder-commanded pre-lock adversarial pass, his charter
+verbatim in session: presume "converged" is wrong; every prior green was
+orchestrated by the same accountable hand whose failure signature is
+documented; the NEW-INSTRUMENTS LAW — every lane attacks something no
+prior charter asked; his blocker vocabulary (BLOCKS-THE-WORD ·
+BECOMES-BLOCKING-AT-WEEK-N · OWED-BUT-PARALLEL · NOISE); ONE pass under
+the damping rule; P0 checkpoints mid-pass.
+
+**Method (disclosed).** Lane 1 = the hand's own mechanical re-execution:
+every pin recomputed on all four repos (Card `e6859954…` ×4 · Vision
+`19c6fc0a…` ×4 · machinery `ed44c91b…` on master+copy · charter
+`d14aa4b4…` and initiation `bc3e54a5…` recomputed for the FIRST time ·
+constants triple-consistent §22/guard/installer) · witness chain +
+golden-sentence citations recomputed (`760bc08e…`, `b2013548…`) · both
+exchange lanes proven byte-identical to landing blobs · merged proposals
+touched only by ratification commits · remotes = local mains · demo gate
+run LIVE: 10/10 GREEN · D-071/72 world-state re-executed. Lanes 2–5 =
+four fresh claude-fable-5 max agents: the instrument meta-lane · the
+silence hunt · the day-one forward simulation · the resume-blind test.
+
+**VERDICT: THE WORD IS SPEAKABLE AFTER ONE SHORT SITTING (15–30 min).**
+
+**The one blocker (verified by the hand before filing).** Lock-docket
+item 3's second half — THE FOUNDER-INCAPACITY PLAN — was directed into
+the D-030 capacity deliverable (its spec names "the continuity/
+incapacity plan," GROUNDWORK:1445), and §7e/D-061 delivered the capacity
+numbers WITHOUT it; nothing ever re-flagged the dropped half, while
+§7b's completeness sentence ("all seventeen items ruled or directed")
+stands over the lock box. Four corpus hits for "incapacity," all asks,
+zero answers. Until E16.7(4)'s executor vests (first paying institution,
+~6 months), an accident orphans company and covenant — witness unseated,
+zero employees. **Cure, two lawful branches:** (a) the one-page letter
+of instruction now (E16.7(4)'s own form brought forward: repo/mirror
+locations, who is told, default disposition = park), recorded as a §14
+record; or (b) a dated founder ruling explicitly deferring it. Caveat:
+possibly already papered hold-close — then the cure is one pointer.
+
+**One kickoff sentence (not a blocker; instrument-honesty).** §7e/D-061
+ratify ~35h founder build-weeks (5–8h is the PILOT-OPS band); the hand's
+own lane-4 brief injected a stale 5–8 premise — the pass's THIRD
+hand-stale-premise caught by its own instruments (also: the MANIFEST
+semantics misread; the "PG18 spike never ran" premise — §S11 records the
+abort AND the same-day 6/6 green retry). Each caught, each corrected
+against the record. One confirming sentence from the founder at kickoff
+retires the band question.
+
+**The becomes-blocking calendar (Phase 1 opening ~2026-08-03):**
+wk 1–2 — GOV-2/§8c-12(b) P0-push endpoint picked+wired before the first
+unattended run (workaround: supervised sessions) · signing-key ceremony
+SCOPE ruling (first checkpoint ~wk 3 vs gate exports ~wk 12 — sets the
+witness deadline) · wk 3–4 OR wk 12 — WITNESS SEATED (gates the
+signing-key ceremony per the brief's hard constraint; search effectively
+starts THIS WEEK; empty-search fallback branch unrecorded — one-line
+ruling wanted) · wk 5 (~08-31) — Anthropic API org/billing/keys + pinned
+model-id strings into the H-3 manifest · wk 8 — a11y auditor + native
+reviewers CONTRACTED (protects wk 13–16 gates; budget pre-ratified) ·
+wk 9 (~09-28) — AWS Organization stood up + the D-019 test-mail domain
+NAMED (SES lead times) · wks 5–16 — the corpus long pole (824 cases
+≈140–200h authoring from wk 5; founder review ≈10–15h wks 5–8, unpriced
+in §7e) · first build-era ARC-CLOSE — the guard lacks CHARTER_SHA +
+INITIATION_SHA (3-line cure) and same-breath cures are the one
+checkerless channel (witness Step-0 item) · first §19 campaign/
+unattended run — witness-EXECUTION vesting tripwire (the constitution's
+own drafted sentence, extended) · 2026-08-03 — the monthly deep witness
+audit COLLIDES with build week 1; it must close witness P0-1's
+mechanical-rule half and quote the P0-2 memorialization.
+
+**Owed-but-parallel (grouped, none touches the word).** Record repairs
+(the hand's, on the founder's word): platform CLAUDE.md gains the
+Claude-side door + the accountable-hand role definition (the blind test
+refused to edit canon for lack of it — correctly) · stale status headers
+(GROUNDWORK "IN THE CRUCIBLE" / ARCHITECTURE) · Current Goal §13
+"founder-locked" ambiguity (dissolves the moment the word is spoken;
+else one clause) · owner-profile refresh seating the three memory-only
+working rules (mine-yours-both · work-manifest norm · agent-model
+standing order) · "ruled ≠ landed" as distinct statuses + LANDING the
+2026-07-21 FIX-REALITY order (the demo's gate carries NO canon-pin check
+today — verified live; the order survived the whole review season
+because no brief contained the demo's gate) · ONE machinery micro-arc
+batching the instrument cures (arc-close briefs include guards + latest
+witness report; a change moving any §18 pin row or guard constant is
+semantic by definition; witness-execution tripwire) · review briefs
+archived or recipe-named (v1.12–v1.15 diff hashes are not reproducible
+by any obvious recipe — confirmed). Founder acts, parallel: counsel send
+(bites at Phase-2 exit) · GitHub recovery-code custody + offline clone
+(org allows member public-repo creation TODAY — machine-verified) ·
+one dated line recording the 2026-07-28 second-vendor retention terms ·
+a park-state paragraph (wk-8 home) · rest week + YC branch line in §7e ·
+hand-vendor dependency risk line (wk-8 re-forecast) · IP/name clearance
++ assignment as a counsel-list item. And the single highest-value unrun
+examination: a FOREIGN-LINEAGE EXAM OF THE GOVERNANCE CORPUS — the
+measured base rate is that the one prior Claude-certified "converged"
+verdict to meet a foreign mind (D-043/45→D-054) returned 7 P0, 100%
+conceded; the governance machinery has had Claude-only eyes for ~20
+rounds. Harness exists; cost ≈ one session; wanted before the machinery
+gates real T3 acts.
+
+**NOISE (recorded, never raised):** demo's PULSE naming (F-001 calls it
+demo-era scaffolding) · "routine refresh" trigger for sister-repo pairs
+undefined · the session worktree · LICENSE absence (private default
+correct) · CI-runner economics (wk 4–8 in-plan decision) · queue-library
+one-day spike (procedure already ruled) · migration-zero assembly
+(16–24h) + H-5 tool pick (24–48h) — priced in-plan wk 1–2 work, not
+gaps · §22 gitignore/GATES wiring interpretation (2–4h + 0.25h founder
+confirm) · pgvector version nit (recorded at D-019).
+
+**WITHSTOOD (named, so confidence has content):** all five pin systems
+recomputed true on every carrier · the hash chain to genesis · append-
+only proven in git (one filing commit per audit) · nothing smuggled
+post-arc-close (constitution delta since `161611e` = exactly the two
+declared C1 rows) · both exchange lanes byte-preserved since landing ·
+the demo gate 10/10 GREEN live on this machine · FileVault ON (verified)
+· vault DR ruled AND exercised (2026-07-14 incident, restore end-to-end)
+· founder-death-at-scale deliberately tripwired (E16.7(4)) · insurance
+deferral ON the record (D-030→D-046 item 15) · secrets posture specified
+to §7.3 depth · the AC floors external, ratified, and precise · the
+build-start contracts transcribable (36-leaf taxonomy, 24/24 ontology,
+verification map) · §5.9/§5.7 at implementation depth with PG18
+mechanics 6/6 live-verified · all 26 Registry seeds ratified · the
+resume-blind hand reconstructed the whole state from the record ALONE
+and chose the correct act (stop; ask if "continue" is the lock word) ·
+the teeth proven real (FAILS and SOFTENS returned against founder acts;
+the guard's mid-ceremony block) · v1.17's cures all present in text (the
+recorded-but-absent signature did NOT recur) · in-arc maker≠checker
+caught the hand four times · the witness found no instruction to soften
+anywhere.
+
+**Cost.** ~713k subagent tokens across four disclosed fable-max
+delegations (161 agent tool-uses; ~13–16 min wall-clock, parallel) + the
+hand's ~20 mechanical probes + one live demo-gate run (~4 min). One
+mid-pass P0-class checkpoint delivered (the blocker above), per charter.
+
+**The answer given to the founder, verbatim:** one 15–30 minute sitting
+stands between him and an honest word — rule the incapacity half of
+lock-item 3 (write the letter, or defer it by dated ruling), speak the
+build-hours sentence, and the word is whole; everything else found today
+has a date, an owner, and a cure that does not touch the word.
