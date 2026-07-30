@@ -4038,3 +4038,24 @@ attacker's own words: *"the hybrid is an honest trade, honestly
 confessed in its own charter — sharper eyes now, custody independence
 deferred to the moment real stakes arrive, a human hand physically
 present at the acts that mint keys and freeze records."*
+
+**Second completion appendix — the founder's three acts (2026-07-30,
+same evening).** (1) **THE LETTER IS SIGNED — THE BLOCKER IS DEAD.**
+Two physical copies: one with the founder's papers, one WITH the named
+person — who therefore already knows, stronger than the drafted design
+required. Vault §14 record:
+`1_Truth/decisions/2026-07-30-continuity-letter.md`; GROUNDWORK §7b
+item 3 annotated — the completeness sentence under the lock box is now
+true without asterisk. Side effect: the E9.3 ceremonial second control
+**VESTS via the alternate** (the §18 row dated; counsel becomes primary
+on engagement). (2) **The pager:** the founder's device subscribed; the
+one test page fired same evening; the §18 row vests on his receipt
+confirmation. (3) **The org repo-creation restriction — RULED CLOSED
+by the founder:** private-only member repo creation requires GitHub
+Enterprise Cloud, which he declines at this time; risk accepted, with
+the honest note that the org's sole member is the founder himself, so
+member-creation risk is near-moot today. **TRIPWIRE recorded:** at the
+first org member beyond the founder, this setting is revisited
+(restrict creation, or Enterprise) — a first-hire docket item beside
+E16.3's separation order. **Remaining in the whole world: the counsel
+send (parallel, non-blocking) · THE §8b WORD.**

@@ -471,7 +471,12 @@ member door's record slice — one values question, four faces).
 2. **Hold-close §3 amendment** — ratify or strip the paraphrases.
 3. **SEC-6/BP-7 — the solo-phase mapping of every two-person power**
    (checkpoint-signing key · legal holds · corrections-under-freeze) + the
-   founder-incapacity plan.
+   founder-incapacity plan. **[The incapacity half — D-030's silently
+   dropped component, THE THRESHOLD's one blocker (D-073) — CURED
+   2026-07-30: the continuity letter SIGNED, two copies (founder + the
+   named person); vault §14 record
+   `1_Truth/decisions/2026-07-30-continuity-letter.md`; D-074. The
+   completeness sentence above is now true without asterisk.]**
 4. **BP-2 — the §22 oracle aggregate fix** (cliff 8: not-found must fail;
    AC-8's assert-as-executed is the interim guard).
 5. **GOV-1 — the Anthropic-affinity disclosure** (the accountable hand AND
