@@ -1238,7 +1238,7 @@ Why: the record is where the cadence becomes visible. (E4.4.)
 | Domain | Owner | Since |
 |---|---|---|
 | All gate domains (solo phase) | Deepanker Seth, founder | 2026-06-09 |
-| Witness + Production Watch (E16.2, §20) | **Witness-Agent** — charter `1_Truth/4_Witness-Agent.md`, sha256 `d14aa4b49018a7b6ef0c5a223dc70bda3a877a29e44282fce95eb7dfa4cca06b` (pinned v1.17 — the charter's header claimed a §18 pin that never existed; the claim is now true; re-pinned at each ratified charter amendment); standing and succession per E16.2 | 2026-06-09 |
+| Witness + Production Watch (E16.2, §20) | **Witness-Agent** — charter `1_Truth/4_Witness-Agent.md`, hash pinned at the Witness-instrumentation row (one file, one pin — reconciled 2026-07-30 per the arc-close review's C1); standing and succession per E16.2 | 2026-06-09 |
 
 Separation order on hiring (E16.3): 1. decision-graph editor ≠ notice approver · 2. keeper-interface ≠ growth owner · extend at first hire.
 
@@ -1299,7 +1299,7 @@ Extend by precedent; ambiguous cases resolve as judgment (E2.4 — when unsure, 
 
 ### Witness instrumentation (E16.5)
 
-- Charter: `1_Truth/4_Witness-Agent.md` — pinned sha256 `07087810fe421ce85c868e1ba045ec10187ff7c41edbf8ad2f93b4d205249d6d` (the agent names charter changes in its next report).
+- Charter: `1_Truth/4_Witness-Agent.md` — pinned sha256 `d14aa4b49018a7b6ef0c5a223dc70bda3a877a29e44282fce95eb7dfa4cca06b` (re-pinned 2026-07-30 at the charter amendment; prior pin `07087810…` had gone STALE unnoticed — and the v1.17 row's words 'a §18 pin that never existed' were WRONG: this row existed, stale, which is a different confession; corrected here per the arc-close review's F1/C1. ONE file, ONE pin, THIS row — the Named-humans row points here. The agent names charter changes in its next report.)
 - Reports: `1_Truth/audits/` — append-only, hash-chained, self-indexing by filename.
 - Impact law: E16.5; the P-severity ladder values: P1 response ≤7 days · P2 ×3 consecutive → P1.
 - **Covenant file pin (2026-07-08 P0 resolution):** `1_Truth/1_Vision.md` — pinned sha256 `19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0` (whole file, post-Amendment-3 text; re-pinned 2026-07-30 at Vision Amendment 3 — prior pins `8bf3546d…` A2 2026-07-29 · `8dff0fc1…` A1 2026-07-08). Re-pinned here, dated, at each ratified amendment; any drift without a ratified re-pin is a witness P0.
