@@ -14,13 +14,17 @@ sorted; checked items are pruned once their proof is in the record.*
 > legs: **①** the stall runner LOADED + TESTED (artifacts seated:
 > `stall-check.sh` + launchd plist + `convergence-loops.md`; first clean
 > run green; awaiting the founder's one `launchctl` command + labeled
-> TEST page receipt) · **②** ✅ SATISFIED 2026-07-31: v1.20 LANDED
-> (vault `5dbdd47` + platform `1ed8fff` — E19.7 governed-growth law ·
-> contract Amendment 1 + START MANIFEST · CONTRACT/FLOORS re-pins ·
-> D-078 circularity ledger · G-1 ratified-retroactively; oracle GREEN)
-> with the same-breath review IN FLIGHT (brief byte-archived pre-launch,
-> sha `d1407927…`, vault `f0c9baf`; E17.1 effect-on-recording — a review
-> P0 re-pauses everything, standing rule; the arc closes on its filing) ·
+> TEST page receipt) · **②** ✅ SATISFIED under the STRICTER letter
+> (its review's F-5): v1.20 LANDED (vault `5dbdd47` + platform `1ed8fff`)
+> AND the same-breath review FILED WITHOUT P0 — **WITHSTANDS-WITH-CURES,
+> 1 P1 / 2 P2 / 3 P3** ("a genuine tightening; every wall of the old law
+> keeps its teeth"; filing sha `fad99c80…`; arc CLOSED, vault `4235c4b`;
+> F-1 cured same-breath — §18 provenance, both copies; F-3's line ON THE
+> RECORD: any byte change to check_pins.py or run_evals.py is
+> ANCHOR-BRANCH, founder-amendment-only, regardless of additive
+> direction; F-2 docketed to both charters' next amendments — adopted
+> practice in every report meanwhile; F-6 to the contract's next
+> amendment) ·
 > **③** Q-1/Q-2 written one-line dispositions. When ①③ also hold, the
 > build lane reopens at G-4. Company machinery continues throughout.
 
