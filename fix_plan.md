@@ -12,8 +12,17 @@ sorted; checked items are pruned once their proof is in the record.*
       byte-identical by diff against `git show HEAD`; kept head (1–846)
       identical; digest + §0 reading map seated; README + AGENTS +
       CANONICAL updated same-change; oracle green. Prune next pass.
-- [ ] **G-2** → promoted from Next: Witness-Codex inaugural governance
-      foreign exam (charter §I.5; due ≤2026-08-07; see Next for detail).
+- [ ] **G-2 · LAUNCHED 2026-07-31, running** — Witness-Codex inaugural
+      governance foreign exam in flight (gpt-5.6-sol, xhigh reasoning;
+      brief = launch preamble + charter byte-verbatim, sha `67f6d5c2…`;
+      sandbox write confined to `audits/`; the hand-launch wall stated in
+      the brief; model-id probed MODEL-OK before launch). The office runs
+      BESIDE the campaign (E19.8 rides along): the BUILD lane's
+      one-in-flight discipline continues — next pass takes G-4. On
+      completion: verify the report landed append-only as
+      `2026-07-31_codex-inaugural.md` + nothing else written, archive the
+      launch brief to `audits/briefs/`, trail row, commit; P0s page the
+      founder immediately per the charter.
 
 ## Next
 
