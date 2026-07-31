@@ -87,8 +87,38 @@ sorted; checked items are pruned once their proof is in the record.*
       the pre-schema reads owed by the charter: `exchange/
       MERGED_DRAFTS_PROPOSAL.md` IN FULL + ARCHITECTURE §5 stage-by-stage
       deep (§5.0–§5.8, §5.7 proof store).
-- [ ] **G-5 · Migration zero** from its eight named sources; `FORCE RLS`
-      from the first migration, one synthetic tenant seeded (D-019; ~16–24h).
+- [ ] **G-5 · Migration zero** [OPENED 2026-07-31 — in flight]. **THE
+      ASSEMBLY MANIFEST (the memory's "eight named sources," resolved by
+      derivation from the record — no verbatim list exists; this entry is
+      now the named list):** ① ARCH §5.7 the proof store (event envelope ·
+      atomicity law · outbox + authorization epoch · closed literal table
+      74 · salted commitments/DEK envelope · checkpoints/anchors/TSA ·
+      restore/retention/exit ceremonies · appeals/access family) — READ IN
+      FULL ✓ · ② §5.9/§5.10 + the H-5 executable model (states/transitions
+      → card/track/notice/audience/overlay/escalation tables; refinement
+      literals) ✓ · ③ MERGED_DRAFTS I issue-taxonomy/v0 (36 leaves +
+      facets/impacts/condition) ✓ · ④ MERGED_DRAFTS II ontology/v0 (24
+      entities/24 edges; release-vs-runtime; opaque member_ref) ✓ · ⑤
+      MERGED_DRAFTS III verification-map/v0 (classes/floors/reason codes)
+      ✓ · ⑥ §5.0–§5.2 intake Report + pipeline claims + routing records —
+      READ OWED (next pass) · ⑦ §5.3–§5.6 workorder/assign/criteria/
+      notice+locks+delivery projections — READ OWED (next pass) · ⑧
+      D-019 (FORCE RLS, SES, tenancy) + D-002 (bitemporal, 23P01) +
+      D-014/D-022 (store physics, hardening) + §7d registry seed ✓ from
+      the record. **MIGRATION PLAN (skeleton, refined by ⑥⑦):** 0001
+      tenants + FORCE-RLS pattern + synthetic tenant · 0002 the sealed
+      store (events INSERT-only + trigger guard · staging/outbox with
+      epoch-pinned leases + dead-letter · closed-literal version table —
+      THE card.proof_finalized VERSIONED SCHEMA ACT lands here, the G-4
+      proposal discharged · chains/Merkle/checkpoints/anchors ·
+      quarantine) · 0003 cards + H-5 tuple axes + notices + audience
+      obligations + escalation · 0004 reports/intake + claims + routing
+      (⑥) · 0005 release tables (taxonomy/ontology/verification-map
+      pinning) · 0006 workorder/delivery/handoff projections + criteria
+      snapshots (⑦) · 0007 retention/holds/DEK registry + appeals +
+      access. Every table FORCE RLS from 0001; person-content by-ref +
+      salted commitment; bitemporal per D-002. ~16–24h; through the
+      governed door.
 - [ ] **G-6 · Queue-library one-day spike** (D-004's named procedure; result
       = a §14 record).
 - [ ] **G-7 · Demo-as-reference practice** (2–4h; D-009 item 3 — `npm run
