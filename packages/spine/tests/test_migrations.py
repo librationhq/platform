@@ -127,6 +127,20 @@ class TestMigrationCorpus(unittest.TestCase):
         self.assertEqual(check_list("status"), {a.value for a in Aud})
         self.assertEqual(check_list("state"), {n.value for n in Notice})
 
+        # G5S3-5: the invariant expressions' embedded sets must also track
+        # the model (TERMINALS in I2's base list; OVERLAY_LIVE in its overlay
+        # list) — hand-verified once is free to drift silently; this is not.
+        from packages.spine.statespec.model import OVERLAY_LIVE, TERMINALS
+        i2 = re.search(
+            r"CONSTRAINT overlay_blocks_terminals CHECK(.*?)CONSTRAINT ",
+            sql, re.DOTALL)
+        self.assertIsNotNone(i2)
+        base_list, overlay_list = re.findall(r"IN \(([^)]+)\)", i2.group(1))
+        self.assertEqual(set(re.findall(r"'([a-z_]+)'", base_list)),
+                         {b.value for b in TERMINALS})
+        self.assertEqual(set(re.findall(r"'([a-z_]+)'", overlay_list)),
+                         {o.value for o in OVERLAY_LIVE})
+
     def test_fictional_only_seeds(self):
         email = re.compile(r"[\w.+-]+@([\w-]+\.[\w.-]+)")
         # separator-mandatory so UUID digit runs can never false-match:

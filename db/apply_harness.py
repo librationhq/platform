@@ -123,9 +123,9 @@ def main() -> int:
         rows = psql(
             "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,"
             " (SELECT count(*) FROM pg_policies p"
-            "   WHERE p.schemaname='spine' AND p.tablename=c.relname)"
+            "   WHERE p.schemaname=n.nspname AND p.tablename=c.relname)"
             " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
-            " WHERE n.nspname='spine' AND c.relkind='r';")
+            " WHERE n.nspname IN ('spine','intake_meta') AND c.relkind='r';")
         bad = []
         for line in rows.splitlines():
             name, rls, force, npol = line.split("|")
@@ -227,6 +227,72 @@ def main() -> int:
               "verified · prior-without-reopened · unsealed discharge) · valid "
               "card lands · card-less degrade WITHOUT scope refused · WITH "
               "scope lands · card-tied access literal card-less refused (F-3)")
+
+        # 7 · slice-4 witnesses (G5S3-4) + the intake surface + the cures.
+        psql("INSERT INTO spine.cards (tenant_id, base, resolve, protect, overlay)"
+             f" VALUES ('{TENANT}', 'resolved', 'verified_resolved',"
+             " 'protect_complete', 'engaged');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="overlay_blocks_terminals")
+        psql("INSERT INTO spine.cards (tenant_id, base, resolve, protect)"
+             f" VALUES ('{TENANT}', 'closed_unverified', 'verified_resolved',"
+             " 'protect_complete');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="closed_unverified_honest")
+        psql("INSERT INTO spine.events (tenant_id, seq, card_id, literal,"
+             " actor_type, actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 7, '{card}', 'degrade.entered', 'system_job',"
+             ' \'harness\', \'{"scope": "x"}\', \'\\x00\', \'\\x00\');',
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="card_scope")
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 8, 'appeal.opened', 'system_job',"
+             " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="card_scope")
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 9, 'appeal.opened', 'system_job',"
+             ' \'harness\', \'{"scope": "appeal"}\', \'\\x00\', \'\\x00\');',
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)"
+             f" VALUES ('{TENANT}', gen_random_uuid(), 0);", tenant=TENANT,
+             user="spine_app", expect_fail=True,
+             named="audiences_tenant_card_fkey")
+        psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)"
+             f" VALUES ('{TENANT}', '{card}', 0);", tenant=TENANT,
+             user="spine_app")
+        psql("INSERT INTO spine.notices (tenant_id, card_id, audience_idx,"
+             " state, owner_ref) VALUES"
+             f" ('{TENANT}', '{card}', 0, 'notice_active', 'op-1');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="approval_before_flight")
+        psql("INSERT INTO spine.notices (tenant_id, card_id, audience_idx,"
+             f" owner_ref) VALUES ('{TENANT}', '{card}', 0, 'op-1');",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.reports (tenant_id, card_id, source_channel,"
+             " verification_tier, content_text, provenance) VALUES"
+             f" ('{TENANT}', '{card}', 'member_web', 'authenticated_member',"
+             " 'The east elevator in Harrow Hall is not moving.', '{}');",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.appeals (tenant_id, opened_by, concerns) VALUES"
+             f" ('{TENANT}', 'member-fictional-1',"
+             ' \'{"uncovered_claim": {"description": "no notice received"}}\');',
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.appeals (tenant_id, opened_by, concerns, state)"
+             f" VALUES ('{TENANT}', 'member-fictional-2', '{{}}', 'answered');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="answered_is_sealed")
+        # slice-4 door F-1: the coherence-in-the-key law on the report edge —
+        # a media row pointing at a report outside the tenant-coherent key
+        # refuses by the composite FK's name.
+        psql("INSERT INTO spine.report_media (tenant_id, report_id, content_ref,"
+             f" commitment) VALUES ('{TENANT}', gen_random_uuid(), 'ref-x',"
+             " '\\x00');", tenant=TENANT, user="spine_app", expect_fail=True,
+             named="report_media_tenant_report_fkey")
+        print("• slice 4: I2 + I4 refused BY NAME · carded system literal "
+              "refused · appeal event legs (scope law) both directions · "
+              "composite audience FK refused BY NAME · approval_before_flight "
+              "refused BY NAME · draft notice, report, un-anchored appeal all "
+              "land · unsealed answer refused BY NAME")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
