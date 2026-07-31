@@ -117,7 +117,7 @@ Question decompositions live in RESEARCH.md; landings in DECISIONS.md / FORKS.md
 | S2 | The AI runtime (models, framework, orchestration, eval harness, cost) | **LANDED** — SDK-thin, card state machine in Postgres is the orchestrator; evals = replay-from-proof-log via Inspect in CI | D-004, D-005 |
 | S3 | Memory — definition first, then buy/build/hybrid | **LANDED** — built on Postgres, no memory product in the spine; definition + mechanics in ARCHITECTURE §6 | D-002 |
 | S4 | The integration surface (intake, CMMS, SIS/identity, BMS, mass-notification coexistence) | **LANDED** — typed projections; push-to-create/poll-to-track; SAML2+MDQ identity floor; ARCHITECTURE §5.3/§7.1/§9.2 | D-010 |
-| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | **LANDED** — per-channel honesty law (§5.6a) + deterministic criteria engine (§5.5) + compliance posture; provider bake-off criteria recorded (D-019), selection at Phase-2 start | D-011, D-019 |
+| S5 | Reach and the criteria engine (channels, honest deliverability, affected-people computation) | **LANDED** — per-channel honesty law (§5.6a) + deterministic criteria engine (§5.5) + compliance posture; provider bake-off criteria recorded (D-019 + D-037.6; the one consolidated list lives in §6 Phase 2), selection at Phase-2 start | D-011, D-019 |
 | S6 | The trust fabric (approval invariants, sealed proof log, RBAC/tenancy, deployment posture, FERPA/Clery, procurement assurance, cliff/tier map) | **LANDED** — three-lock approval invariant (§5.6), pooled-RLS tenancy + reserve tier, threat model seeded, crossings named (§7); counsel workstream open by design | D-006, D-012 |
 | S7 | 2:14 AM reliability (SLOs, degradation ladder, model-down behavior, observability, on-call) | **LANDED** — SLO values proposed for founder ratification; degradation ladder engineered (§5.8/§8) | D-013 |
 | S8 | The build path (walking skeleton → pilot-able; acceptance criteria; design-partner needs; team reality) | **LANDED** — five phases with acceptance criteria and crossing gates (§6 below) | D-016 |
@@ -179,7 +179,7 @@ is named in the build path so it cannot be missed.
 | Surfaces | Vite 8 + React 19 + TanStack Router SPA console on the **Libration Design System**, served by the spine; **Capacitor 8** member app at reach phase (in-app inbox = confirmed-read anchor); WCAG 2.1 AA law + axe-in-oracle floor + manual AT passes | D-008 |
 | Repo & factory | This repo = the platform monorepo; §22 oracle materialized as Build Phase 1's first commit; uv + pnpm workspaces; synthetic campus from the demo's fiction; GATE_CHECKS staged in; dependency register opens with this stack | D-009 |
 | Integration doctrine | Typed projections of the card; push-to-create / poll-to-track; `RedactedPacketView` at every foreign boundary; per-campus credential custody; SAML2+MDQ+InCommon+REFEDS identity floor | D-010 |
-| Reach doctrine | In-app inbox anchor · per-channel honest ceilings · voice+DTMF high-need ack · deterministic criteria with inclusion traces · 10DLC Higher-Ed posture · CSP selected at Phase-2 start against recorded criteria; Phase-1 email = SES | D-011, D-019 |
+| Reach doctrine | In-app inbox anchor · per-channel honest ceilings · voice+DTMF high-need ack · deterministic criteria with inclusion traces · 10DLC Higher-Ed posture · CSP selected at Phase-2 start against recorded criteria (the one consolidated list lives in §6 Phase 2); Phase-1 email = SES | D-011, D-019 |
 | Trust fabric | Three-lock approval invariant w/ rendering-artifact evidence · pooled RLS + guardrails + dedicated-DB reserve tier · named-humans registry · threat model seeded (§7.4's rows — count generative, W9A-4) · crossings named incl. E16.7 seats · `appeal.*` machinery | D-012, D-014, D-015 |
 | Reliability | SLO values proposed for §18 ratification (anchor freshness ≤5 min per D-014) · degradation ladder engineered · duplicates-over-drops at the provider hop · restore ceremony · on-call honesty | D-013, D-014 |
 | Graph pipeline | ingest → draft → ratify (+ release-blocking floor validation) → immutable release → drift watch; onboarding-cost metric | D-017 |
@@ -356,8 +356,17 @@ ratified graph names a recipient group no campus-maintained list can resolve —
 the ADA wedge's first rung needs zero SIS (declared dependencies + role groups
 + building lists); batch normalizer first, Ethos where the campus owns it**,
 SMS + push reach (**CSP selected at Phase-2
-start against D-019's recorded criteria, then** 10DLC registration started
-immediately — weeks of lead time; Capacitor member app), **the D-015
+start against the six recorded criteria — the one consolidated list
+below — then** 10DLC registration started
+immediately — weeks of lead time; Capacitor member app). **The six CSP
+bake-off criteria (consolidated per §8c item 10; sources verbatim —
+D-019's five + D-037.6's sixth, both records append-only): (1) DLR
+semantics honesty (handset-level evidence availability), (2)
+status-callback latency/reliability, (3) 10DLC registration tooling
+maturity, (4) per-message + surcharge economics,
+(5) toll-free/short-code path availability, (6) security/compliance posture (SOC 2 /
+breach history / sub-processor terms) — for the vendor that will
+custody the sending identity.** Continuing Phase 2: **the D-015
 pre-model-redaction fidelity eval** (adopt-or-decline, recorded either way),
 criteria engine v2
 (freshness stamps, ratified doubt-expansion rules), graph-compilation pipeline
