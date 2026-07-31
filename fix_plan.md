@@ -178,6 +178,22 @@ sorted; checked items are pruned once their proof is in the record.*
       test also asserts TERMINALS+OVERLAY_LIVE sets · G5S3-6 phrasing
       nits recorded (globals-in-count; set-equality not byte; the
       vacuous-probe catch was the pre-existing success-form trap).]
+      [SLICE 4 LANDED + PUSHED on round-2 CONFIRMED (`06a05c7`): 0004 —
+      intake surface whole (reports/media/sequestration-wall-as-schema/
+      overflow/ai_runs/claims/routing/appeals) + G5S3-1/2/3 cured +
+      ROUND-1's CATCH CURED AS A CLASS (report_media's fresh single-col
+      FK — the very class the headline claimed closed — swept with the
+      0002 members; 33-FK census: ZERO cross-tenant-capable edges; all
+      replays refused by composite names against real T2 objects).
+      **0006 DOCKET:** approvals table + approval_id FK leg (G5S3-2's
+      second half) + F-3(a) confirm · two-tenant harness witnesses so
+      the gate carries the cross-tenant half permanently (O-1) · O-2
+      line: "every cross-row edge" covers FK-BEARING edges; events/
+      staging/card_merkle card_id columns are deliberately FK-less
+      (pre-card seals) — never read the claim wider · O-4 harness
+      GLOBALS schema-qualify · O-5/G5S3-6 phrasing class: counts name
+      "tables under the RLS law" not "FORCE'd" when globals ride ·
+      seal-direction cosmetics F-3(b).]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria
