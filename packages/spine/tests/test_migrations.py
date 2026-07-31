@@ -31,11 +31,22 @@ MIGRATIONS = sorted(
 
 #: GLOBAL control tables — no tenant rows, no person data, ever. Additions to
 #: this list are law changes: reviewed, never convenient.
-GLOBAL_TABLES = {"spine.schema_migrations"}
+#: event_literals added at 0002 (the closed vocabulary is schema-global data).
+GLOBAL_TABLES = {"spine.schema_migrations", "spine.event_literals"}
 
 _CREATE = re.compile(
-    r"CREATE TABLE\s+(?P<name>[a-z_]+\.[a-z_]+)\s*\((?P<body>.*?)\);",
+    r"CREATE TABLE\s+(?P<name>[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\((?P<body>.*?)\);",
     re.IGNORECASE | re.DOTALL)
+
+#: F-3's COUNTING TRIPWIRE (slice-1 door review): every occurrence of any
+#: CREATE-TABLE shape must be classifiable by the strict parser above —
+#: IF NOT EXISTS, quoted identifiers, unqualified names, CTAS, SELECT INTO,
+#: UNLOGGED, and partition children are all shapes the lint cannot verify,
+#: so their mere presence REFUSES the file rather than passing invisibly.
+_ANY_CREATE = re.compile(
+    r"CREATE\s+(?:GLOBAL\s+|LOCAL\s+|TEMPORARY\s+|TEMP\s+|UNLOGGED\s+)*TABLE",
+    re.IGNORECASE)
+_SELECT_INTO = re.compile(r"\bSELECT\b[^;]*\bINTO\s+[a-z_\"]", re.IGNORECASE)
 
 
 class TestMigrationCorpus(unittest.TestCase):
@@ -53,6 +64,24 @@ class TestMigrationCorpus(unittest.TestCase):
                           f"{p.name}: L3 — no self-record")
             self.assertIn(f"'{version}'", text,
                           f"{p.name}: L3 — records a different version")
+
+    def test_counting_tripwire_no_invisible_shapes(self):
+        """F-3: a table-creating shape the strict parser cannot classify is a
+        refusal, never a silent pass."""
+        for p in MIGRATIONS:
+            text = p.read_text()
+            raw = len(_ANY_CREATE.findall(text))
+            strict = len(_CREATE.findall(text))
+            self.assertEqual(
+                raw, strict,
+                f"{p.name}: {raw - strict} CREATE-TABLE shape(s) the lint "
+                "cannot classify (IF NOT EXISTS / quoted / unqualified / "
+                "CTAS / UNLOGGED / partition child) — rewrite in the strict "
+                "shape or extend the parser deliberately")
+            self.assertNotRegex(
+                text, _SELECT_INTO,
+                f"{p.name}: SELECT ... INTO creates a table invisibly — "
+                "forbidden shape")
 
     def test_rls_law_every_table(self):
         for p in MIGRATIONS:

@@ -137,7 +137,24 @@ sorted; checked items are pruned once their proof is in the record.*
       self-record is a placeholder by construction, F-5); F-3's counting
       tripwire (every CREATE-TABLE shape strictly parsed or the file
       refuses) rides 0002's test slice through the door**) · 0003 cards +
-      H-5 tuple axes + notices + audience
+      H-5 tuple axes + notices + audience [SLICE-2 STATE 2026-07-31: 0002
+      WRITTEN (9 store tables · 74-literal closed vocabulary seeded + THE
+      card.proof_finalized VERSIONED ACT row · INSERT-only revoke+trigger ·
+      epoch-pinned outbox · quarantine · chains/Merkle/checkpoints/
+      supersessions) · F-3 counting tripwire + globals growth LANDED
+      (suite 26/26) · apply_harness.py WRITTEN (Docker protocol → apply →
+      sha reconcile → catalog RLS proof → behavioral probes → sealed-store
+      teeth) · LIVE GREEN on real PG (11 tables catalog-proven; NOSUPERUSER
+      witness after the superuser-probe emptiness was caught+cured) ·
+      db-apply WIRED into GATES post-proof (oracle: THREE real gates) ·
+      door round 1 REFUSED (F-1 empty FK witness — the CHECK answered for
+      the FK; F-2 replica-mode superuser edit path, proven live) → CURED:
+      probe isolates the FK with a card_id; trigger ENABLE ALWAYS +
+      replica-mode probe. **DOCKETED to 0003 (checker F-3/F-4): literal-
+      granular access-namespace exemption + payload-scope CHECK for
+      system-scoped events; the un-anchored appeal's card_id resolution
+      (container object vs enumerated exemption) — deliberate decisions,
+      recorded at 0003's landing.**]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria

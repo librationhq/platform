@@ -963,6 +963,12 @@ GATES: list[tuple[str, str]] = [
     # state-spec suite — the explicit-state model checker + every law-pinned
     # case, stdlib-only; the spine's first real test gate.
     ("spine-statespec", "python3 -m unittest discover -s packages/spine/tests -t ."),
+    # Wired 2026-07-31 (G-5; D-079's disclosed anchor-branch authority;
+    # wire-AFTER-proof — the harness ran GREEN on real PostgreSQL before this
+    # row existed): the LIVE migration apply + catalog-level RLS proof +
+    # sealed-store teeth, via the Live-rule Docker protocol. A daemon-down
+    # machine reads an honest RED; CI's runners carry docker natively.
+    ("db-apply", "python3 db/apply_harness.py"),
 ]
 
 # ── Layer 1.5: covenant gate checks (§E3.4) ─────────────────────
