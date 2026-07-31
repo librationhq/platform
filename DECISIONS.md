@@ -4165,3 +4165,127 @@ exercised in his words).
 the last box: nothing was built until the named human said build.
 
 **Confidence.** His.
+
+---
+
+## D-077 · THE BUILD — the first §19 campaign opens; the founder's standing charter, seated whole — 2026-07-31
+
+**Context.** The lock (D-076) landed at `743fc9c`; the oracle went green in
+its first CI run at `9e25c6f`. The founder then wrote and issued the
+standing campaign charter for the long build — the only standing autonomy
+this company recognizes: chartered, caged, recorded (§19). Its first acts
+were executed in order before this record: **(1)** the last thread closed —
+branch-protection state on `main` read back via the API and pasted in
+session: classic protection EXISTS (enforce_admins · required linear
+history · force-pushes and deletions blocked) but `required_status_checks`
+is ABSENT and the effective-rules read returned `[]` — the required check
+(`success-condition (the oracle)`) remains the founder's ~1-minute settings
+act, parked as fix_plan.md Q-2; **(2)** initiate — pins pasted in session
+(platform Card `e6859954…` grep + Vision `19c6fc0a…` shasum; vault guard
+"✓ canon pins verified", six pins); **(3)** the governing set read (§19 ·
+§21 · §16 · GROUNDWORK §6/§7e/§8c · MERGED_FLOORS in full · ARCHITECTURE
+§5.9 + the §5 map · the calendar) — with two reads deferred to their own
+charter-named deadline, disclosed, never silent: MERGED_DRAFTS in full +
+ARCHITECTURE §5 stage-by-stage deep ride goal G-4, before the first schema
+commit; **(4)** this record; **(5)** the E16.2 tripwire — FIRED and SEATED
+at vault `76e51e7` (§18 Execution-mode + Witness-Codex rows + the trail
+row), standing runs vested for both offices at-or-before the campaign's
+opening. **The trigger did not pass unvested.**
+
+**The seat.** The charter is seated twice, deliberately: whole in this
+record (§C below — the §14 command, "a §14 record opens the campaign and
+carries this text whole") and byte-identically as the authority section of
+the pinned mission contract `CAMPAIGN_CONTRACT.md` (its E19.1 shape:
+deliverables/ACs · boundaries · budgets · pre-auth classes · escalation ·
+cadences · renewal · abort · anchors), sha256
+`bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9`, pinned
+in `evals/check_pins.py` (CONTRACT_SHA256) so the oracle re-verifies the
+anchor every pass (E19.7). The two fenced copies are proven identical by
+diff in session, pasted with this commit. Amended or revoked only by the
+founder's written word.
+
+**The one open contract field, named so it cannot hide.** E19.1 demands
+budgets (time · tokens · spend). Time and spend are RULED (D-061/§7e: 35h
+founder build-weeks · the 16-week gates-sovereign shape · the ≈$5–12k
+envelope). TOKENS have no ruled number anywhere in the record: parked as
+fix_plan.md Q-1 with ranked recommendations; until ruled, renewal rides
+E19.3 health alone, with honest approximate spend accounting in every
+digest.
+
+**The campaign ledger opens.** fix_plan.md (the §21 template + the E19.5
+queue) is born in this commit carrying G-1..G-8 in the charter's ruled
+order; the task tracker mirrors it. One goal in flight at a time; a goal
+closes only on pasted proof. The loop (charter §II) is armed self-paced
+this session; on any session death: initiate → the contract → fix_plan.md
+→ continue. The files are the memory.
+
+**The golden sentence (E16.5).** The authorizing words are the founder's
+written charter, in session, 2026-07-31, carried whole in §C below — from
+its title to its final word, "GO." EXPLICIT NULL: no E16.2 examination
+loop ran on this act — it is the founder's direct written command, his
+standing-autonomy power exercised in the only form the constitution
+recognizes for it (§19: chartered, caged, recorded).
+
+**Gate check.** E19.1 (contract seated + hash-pinned; the one open field
+named) · E19.7 (anchors enumerated, oracle-verified every pass) · E16.2
+(vesting tripwire fired and seated, never passed) · E16.4 campaign mode
+(T0/T1 autonomous; unclassed T3 queues) · E19.5 (queue live: Q-1, Q-2) ·
+E17.1 (founder attention spent at forks and gates only).
+
+**Prime Directive trace.** The longest leash this company grants, and every
+inch of it is written law: the cage was built before the animal was let
+run.
+
+**Confidence.** High — and renewable only by recorded health (E19.3).
+
+### §C — the charter, verbatim
+
+```text
+# THE BUILD — the standing campaign charter (§19)
+
+The groundwork is locked (D-076). The oracle is green. This is my written charter for the long build — the campaign that turns the ratified record into the running machine. It is the only kind of standing autonomy this company recognizes: chartered, caged, recorded. I am writing it with everything I have, because what you build under it will one day stand between a frightened person and harm at 2:14 AM. Build like that person is already waiting — because somewhere, she is.
+
+**LAW 0 stands: ultrathink, every turn, no unearned conclusions.** Ultrathink is not a mood for the hard parts — it is the constant, from the first commit to the last, and it travels: every agent and sub-agent you spawn is spawned at maximum reasoning effort with an explicit ultrathink command in its brief, every delegation disclosed (§21). And think past the obvious — *within* the ruled frame, never against it: D-001–D-076 are settled law; your depth goes into craft, edge cases, failure modes, and the person on the other end — not into re-deciding what is ruled.
+
+## I. First acts, in order
+
+1. **Close the last thread:** read back the required-status-check state on `main` via the API, paste the proof, record it in the ledger.
+2. **initiate** — the full liturgy (E8.1): pins pasted never asserted, canon read, ORIENTED block, declarations before any edit.
+3. **Read the governing set before the first build act:** §19 (the cage — obey it as written) · GROUNDWORK §6 + §7e + §8c · `exchange/MERGED_FLOORS_PROPOSAL.md` (ratified minima, never targets) · `exchange/MERGED_DRAFTS_PROPOSAL.md` (in full, before the first schema commit) · ARCHITECTURE's spine (§5 stage-by-stage, §5.7 proof store, §5.9 state machine) · the calendar in build-era memory.
+4. **Seat this charter in the repo, verbatim** — a §14 record opens the campaign and carries this text whole. This charter is the campaign's golden sentence; every future session inherits its authority from the file, not from memory. It is amended or revoked only by my written word.
+5. **The E16.2 tripwire fires now:** the first §19 campaign vests the witness offices' standing runs — both offices. Schedule them. The 08-03 monthly audit and the Codex inaugural governance exam ride week 1 as calendared; the campaign runs them, it does not skip them.
+
+## II. The loop, the goals, and the workforce
+
+- Arm **/loop (self-paced)**. The loop input stays one line pointing at the seated charter — and it carries the word **ultrathink**, so every heartbeat wakes at full depth. The file is the law; the loop is only the heartbeat. On any resume or fresh session: initiate → read the charter and the campaign ledger → continue. Session death is nothing; the files are the memory.
+- **One goal in flight at a time.** Every goal is opened by name in the campaign ledger (task tracker + the canon's Now/Next block) before work, and closed only on pasted proof. No goal is abandoned silently; no goal is claimed done by narrative. *(gstack carries no /goal skill — this ledger discipline IS the goal machinery.)*
+- **You are encouraged — not merely permitted — to run multiple agents and sub-agents:** parallel research lanes, parallel implementation in worktrees, independent verification fleets, review panels. The doctrine that governs them (§21, traveling law) restricts *tiers*, never *count*: reasoning, judgment, and synthesis stay strongest-class — spawn as many strongest-class minds as the work deserves; lower tiers take zero-ambiguity mechanical briefs only; every delegation disclosed in the turn it happens. Reason from first principles before each launch (the agent-economy law) — then launch without timidity.
+- Each iteration: orient → take the top goal → spec before code → test red before green → oracle green → commit with an honest message → work manifest. Every turn ends with the manifest; every phase ends with a digest I can read in two minutes — what landed, what it cost, what's next, what worries you.
+
+## III. The order and the method
+
+- **The ruled order first:** §8c items 1–2 (the doc restructure) → migration zero from its eight named sources, `FORCE RLS` from the first migration (D-019) → the H-5 executable state-machine model **before any schema code** (tool pick = §14 record) → the queue-library spike (D-004) → 2–4 hours inside the demo as behavioral reference — reference, never alibi. Then §6's eight steps as vertical slices until one ADA report walks the whole loop and AC-1..16 hold.
+- **SDD and TDD are already our law — practice them as law:** the spec artifacts are ratified; BP-5 says a cure lives in the mechanics spec, not just the record; every behavior lands test-first; the oracle is the ONE arbiter of done; GATE_CHECKS wire in as their surfaces appear and a placeholder never counts as pass.
+- **The workforce at build scale:** parallel file-mutating work rides worktrees; maker ≠ checker on every non-trivial change — and the checker is always a *fresh* agent, never the maker's own context; merges are eval-gated (D-009 item 6). Where a hard call has more than one defensible shape, spawn independent strongest-class minds on separate lanes and let their convergence — or their honest divergence — inform the record before you commit.
+- **Honest dependencies:** my calendared acts (AWS org wk 2 · Anthropic org/keys wk 5 · SES + test-mail domain wk 9 · key ceremony wk 12) are queued and paged when due — never faked, never silently stalled on. Until keys exist, model stages run as labeled stubs with contract tests; **presumed ≠ confirmed applies to the build itself** — the system never claims a call it didn't make, and the dev-signed chain stays honestly labeled pre-ceremony.
+
+## IV. NO SLOP CODE ENTERS OUR SACRED CODEBASE
+
+- Nothing merges without: red-first test proof · oracle green · a fresh maker≠checker review. Reviewers are report-only; cures land by the accountable hand, tracing to findings.
+- **Deep redundancy passes at named triggers, not vibes:** after each vertical slice lands · before every phase gate · any stretch built in haste gets next session's first hour as its review. Crucible-grade: multiple fresh agents per wave, each spawned ultrathinking at maximum effort, blind to authorship, licensed to prosecute my absence of taste as much as your code.
+- The decoration alarm cuts both ways: slop is also a green check that proves nothing, a test that cannot fail, a metric groomed for the report. E15.2 in both directions — no manufactured work, no performed rigor.
+- Fictional data only, everywhere, forever (`example.edu` / `555-01xx`); the registration law (D-037) on any new person-data surface in the same change that creates it; the vault read-only; hold-close never enters an agent prompt.
+
+## V. When you come to me — and when you don't
+
+- **Don't stop for permission mid-phase.** You have my blessing to run for hours, days, weeks under this charter — across sessions, for as long as the ledger has goals.
+- **Do stop, immediately, for:** a cliff · a P0 (page me) · an evidence-vs-canon collision or genuine fork (laid before me untouched) · any taste call your research agents — plural, independent lanes, cross-checked — cannot settle on evidence. Bring options with your first and second recommendations, and take my answer in plain chat.
+- What research CAN settle, settle — and record as a §14 decision. My attention is spent at forks and gates, nowhere else (E17.1).
+- **Phase gates are sovereign.** A phase exits on its ACs + my judgment: page me, hand me the gate digest, park the gate; prep may continue, next-phase build waits for my word. That pause is not the machine stopping — it is the machine binding its own power, which is principle five, which is the company.
+
+## VI. The bar
+
+Done, per phase: every AC green against its ratified floor · oracle green · tested many ways over — unit and invariant, property and negative, the composition proof's interleavings and replays, crisis load, the adversarial waves, both witness offices — and accepted by me at the gate. Done, in full: every phase the groundwork defines, walked honestly, in order — **ultrathink on the first commit, ultrathink on the last.**
+
+Break this into steps, tasks, sub-tasks — each preceded by care, each followed by proof. The pride is not a feeling I'm asking you to chase; it is what the proof will produce. **GO.**
+```
