@@ -194,6 +194,15 @@ sorted; checked items are pruned once their proof is in the record.*
       GLOBALS schema-qualify · O-5/G5S3-6 phrasing class: counts name
       "tables under the RLS law" not "FORCE'd" when globals ride ·
       seal-direction cosmetics F-3(b).]
+      [SLICE 5 LANDED + PUSHED on round-2 CONFIRMED (`a16f441`): 0005 —
+      the D-058-ratified contracts as versioned data, 49-surface
+      byte-check CLEAN twice over; round-1 caught TRANSCRIPTION DRIFT
+      (serves/supplies inverted vs the record's FORWARD — cured, probed);
+      law 8 ENFORCED (six INSERT-only ENABLE ALWAYS triggers, all-six
+      replica-mode refusals proven); or-branch restored; GLOBALS now 8,
+      disclosed. 0006 docket GROWS: (a) the gate carries the release-
+      tables replica-mode witness permanently · (b) census counts pinned
+      to v0 — grow at any v1 release.]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria
