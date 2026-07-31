@@ -18,24 +18,26 @@ sorted; checked items are pruned once their proof is in the record.*
 > meanwhile; the 08-03 audit + the office's next report carry the
 > reminder). **G-4 is IN FLIGHT.**
 
-- [ ] **G-4 · the H-5 executable state-machine model** [OPENED 2026-07-31;
-      BUILT same day — awaiting the door's checker]: reads done as
-      disclosed (MERGED_DRAFTS whole · §5.8/§5.9/§5.10-H-5 · §5.7 + §5.0–
-      §5.6 depth rides G-5's pre-schema gate, its named deadline) · D-079
-      recorded (stdlib explicit-state checker; TLA-family escalation
-      tripwire) · `packages/spine/statespec/` LANDED: 40 guarded actions
-      each citing its §5.9 row · 6 invariants + diamond commutation proven
-      over 8,236 states/26,479 transitions (default bounds) and 409,012
-      states/1,730,702 transitions (deep bounds) — ZERO violations, zero
-      dead law · the model checker CAUGHT AND CURED three real encoding
-      defects en route (dangling audience ref on reassessment; the notice
-      sub-machine progressing post-terminal; an over-guard the overlay
-      law never wrote) · generated TRANSITIONS table with its own drift
-      test · refinement map total · spec 0001 with AC-a..k 1:1 to cases ·
-      §22 gains `spine-statespec` (16/16, inside the oracle, GREEN
-      pasted; anchor-branch per D-079's disclosed authority). Commit held
-      LOCAL pending the v1.20 door's fresh maker≠checker on the diff —
-      push + close on its green.
+- [x] **G-4 · CLOSED 2026-07-31 on the door's CONFIRMED** (`2875929` +
+      cure `6cf304c`, pushed): the H-5 executable state spec —
+      `packages/spine/statespec/`, 41 guarded actions each citing its
+      §5.9 row · **7 invariants + diamond commutation proven over 7,144
+      states / 25,320 transitions (default) and 350,376 / 1,610,712
+      (deep) — zero violations, zero dead law** · suite 21/21 inside the
+      oracle (`spine-statespec`, GREEN) · refinement map checked ⊆ §5.7's
+      closed table (byte-verified 74=74 by the second checker) + ONE
+      disclosed schema-act proposal (card.proof_finalized → rides G-5) ·
+      generated TRANSITIONS table with its own drift test. THE DOOR
+      WORKED AS LAW: first fresh checker REFUSED (2 P1 — the reopen row
+      silently re-ruled; phantom literals), cures landed F-1..F-7, second
+      fresh checker CONFIRMED with every cure graded from the law's own
+      bytes (both checkers = §21-disclosed fable-class delegations, their
+      full reports in the session record). Model-checker catches en
+      route: 3 encoding defects + 1 cure-ripple, all cured before any
+      reviewer saw them. DOCKETED at next statespec touch (checker
+      residue 2): fold the MODEL BOUND label into impact_estimated's
+      source string so the generated table self-discloses. Prune next
+      pass.
 
 > **⚖ THE PAUSE IS AT ITS RESTART GATE (2026-07-31).** Both P0s are
 > RESOLVED by the founder's written word, verbatim: **"Q-3: rec 1.
