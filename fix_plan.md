@@ -100,9 +100,26 @@ sorted; checked items are pruned once their proof is in the record.*
       facets/impacts/condition) ✓ · ④ MERGED_DRAFTS II ontology/v0 (24
       entities/24 edges; release-vs-runtime; opaque member_ref) ✓ · ⑤
       MERGED_DRAFTS III verification-map/v0 (classes/floors/reason codes)
-      ✓ · ⑥ §5.0–§5.2 intake Report + pipeline claims + routing records —
-      READ OWED (next pass) · ⑦ §5.3–§5.6 workorder/assign/criteria/
-      notice+locks+delivery projections — READ OWED (next pass) · ⑧
+      ✓ · ⑥ §5.0–§5.2 — READ IN FULL ✓ (Report schema + tiers + shield
+      levels/read-time resolution · sequestered short-clock intake
+      metadata, never-joined · U1–U8 ai_runs envelope · deterministic
+      routing records with rule paths) · ⑦ §5.3–§5.6 + 5.6a — READ IN
+      FULL ✓ (CMMS projection lifecycle + RedactedPacketView + create
+      LEASE · assignment sub-machine + stale clocks · criteria engine:
+      impact.assessed pinned snapshots, living audience with
+      addition-provenance + endpoint-invalidation + restore-reach,
+      declared dependencies minimal, anti-locating typed-joins-only ·
+      notify: the triad NOT-NULL, three locks, canonical rendering
+      artifact k-thresholded + shred-compatible, CaseApprovalToken +
+      AdditionPolicyToken tagged union, per-assertion claim.ratified,
+      envelope band, coherence holds, corrections-under-freeze witness
+      ack binding the artifact, audience-view seals · 5.6a per-channel
+      honest delivery states + unreached/clustering) — 0004 = reports/
+      media-quarantine/sequestered-metadata(own schema)/overflow-queue/
+      ai_runs(shield-scoped)/claims/routing_records; 0006 = workorder
+      projections+lease/assignment/impact snapshots+deltas/declared_deps/
+      notices+approvals+artifacts+tokens/assertion-ratifications/
+      delivery_projections+receipts/coherence+witness-ack tasks · ⑧
       D-019 (FORCE RLS, SES, tenancy) + D-002 (bitemporal, 23P01) +
       D-014/D-022 (store physics, hardening) + §7d registry seed ✓ from
       the record. **MIGRATION PLAN (skeleton, refined by ⑥⑦):** 0001
