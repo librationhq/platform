@@ -7,6 +7,27 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ THE BUILD IS OPEN — the restart gate closed 2026-07-31 (vault
+> `c7dca06`).** ① runner LOADED + TEST-paged on the vested channel
+> (pasted) with the §18 confession retired · ② v1.20 filed WITHOUT P0,
+> arc closed · ③ amended by the founder's own written word, verbatim:
+> "Continue exactly where you stopped and take this entire work to
+> completion. Do not stop until you're done, as has been the prior
+> commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
+> due ≤2026-08-07 (the contract's stated de-facto postures operate
+> meanwhile; the 08-03 audit + the office's next report carry the
+> reminder). **G-4 is IN FLIGHT.**
+
+- [ ] **G-4 · the H-5 executable state-machine model** [OPENED
+      2026-07-31]: the owed reads (MERGED_DRAFTS in full · ARCH §5.0–§5.8
+      deep incl. §5.7) → D-079 tool pick (§14) → packages/spine skeleton
+      (uv workspace, D-009 item 2) → the tuple model + generated
+      transition table + commutation tests, spec-first and test-first
+      through v1.20's governed door (fresh checker per addition; the
+      tests-gate wiring into §22 GATES is ANCHOR-BRANCH — it rides the
+      founder's completion command as its written amendment, disclosed
+      loudly, pins re-seated in the same act, D-080).
+
 > **⚖ THE PAUSE IS AT ITS RESTART GATE (2026-07-31).** Both P0s are
 > RESOLVED by the founder's written word, verbatim: **"Q-3: rec 1.
 > Q-4: rec 1. Go."** (vault `876d44e` — resolutions filed, quoted in
