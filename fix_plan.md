@@ -14,10 +14,14 @@ sorted; checked items are pruned once their proof is in the record.*
 > legs: **①** the stall runner LOADED + TESTED (artifacts seated:
 > `stall-check.sh` + launchd plist + `convergence-loops.md`; first clean
 > run green; awaiting the founder's one `launchctl` command + labeled
-> TEST page receipt) · **②** the v1.20 amendment LANDED (the
-> immutable-start-manifest / governed-test-growth split; arc DECLARED
-> OPEN; ceremony = the campaign's next pass, E17.1 same-breath review) ·
-> **③** Q-1/Q-2 written one-line dispositions. When ①②③ hold, the
+> TEST page receipt) · **②** ✅ SATISFIED 2026-07-31: v1.20 LANDED
+> (vault `5dbdd47` + platform `1ed8fff` — E19.7 governed-growth law ·
+> contract Amendment 1 + START MANIFEST · CONTRACT/FLOORS re-pins ·
+> D-078 circularity ledger · G-1 ratified-retroactively; oracle GREEN)
+> with the same-breath review IN FLIGHT (brief byte-archived pre-launch,
+> sha `d1407927…`, vault `f0c9baf`; E17.1 effect-on-recording — a review
+> P0 re-pauses everything, standing rule; the arc closes on its filing) ·
+> **③** Q-1/Q-2 written one-line dispositions. When ①③ also hold, the
 > build lane reopens at G-4. Company machinery continues throughout.
 
 - [x] **G-1 · §8c items 1–2 — the GROUNDWORK doc restructure** — CLOSED
