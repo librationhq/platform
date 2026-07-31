@@ -104,6 +104,29 @@ class TestMigrationCorpus(unittest.TestCase):
                     text, rf"CREATE POLICY \w+ ON {re.escape(name)}",
                     f"{p.name}: L2 — {name} has no policy")
 
+    def test_tuple_checks_match_the_model(self):
+        """H-5's own law at the schema boundary: 0003's CHECK lists must equal
+        the statespec enums byte-for-byte — the model is the source of truth,
+        and schema drift from it is refused here, not discovered in prod."""
+        from packages.spine.statespec.model import (
+            REOPENABLE, Aud, Base, Notice, Overlay, Protect, Resolve)
+        sql = next(p for p in MIGRATIONS if p.name.startswith("0003")).read_text()
+
+        def check_list(column: str) -> set[str]:
+            m = re.search(
+                rf"CHECK \({column} IN \(\s*([^)]+)\)\)", sql, re.DOTALL)
+            self.assertIsNotNone(m, f"no CHECK list found for {column}")
+            return set(re.findall(r"'([a-z_]+)'", m.group(1)))
+
+        self.assertEqual(check_list("base"), {b.value for b in Base})
+        self.assertEqual(check_list("resolve"), {r.value for r in Resolve})
+        self.assertEqual(check_list("protect"), {p.value for p in Protect})
+        self.assertEqual(check_list("overlay"), {o.value for o in Overlay})
+        self.assertEqual(check_list("prior_terminal"),
+                         {b.value for b in REOPENABLE})
+        self.assertEqual(check_list("status"), {a.value for a in Aud})
+        self.assertEqual(check_list("state"), {n.value for n in Notice})
+
     def test_fictional_only_seeds(self):
         email = re.compile(r"[\w.+-]+@([\w-]+\.[\w.-]+)")
         # separator-mandatory so UUID digit runs can never false-match:

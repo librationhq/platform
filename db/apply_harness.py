@@ -54,17 +54,26 @@ def run(*args: str, stdin: bytes | None = None, check: bool = True,
 
 
 def psql(sql: str, *, expect_fail: bool = False, tenant: str | None = None,
-         user: str = "postgres") -> str:
+         user: str = "postgres", named: str | None = None) -> str:
+    """Run SQL in the scratch container. `named` (door N-2): on an expected
+    refusal, the refusing constraint/mechanism's NAME must appear in stderr —
+    a probe that is refused for a different reason than it claims is an empty
+    witness (the F-1 lesson, made structural)."""
     if tenant:
         sql = f"SET app.tenant_id = '{tenant}';\n" + sql
     p = run("docker", "exec", "-i", CONTAINER, "psql", "-U", user,
             "-d", "spine", "-v", "ON_ERROR_STOP=1", "-qtA", "-f", "-",
             stdin=sql.encode(), check=False)
     ok = p.returncode == 0
+    err = p.stderr.decode()
     if expect_fail and ok:
         raise SystemExit(f"✗ expected refusal but succeeded (as {user}):\n{sql[:200]}")
     if not expect_fail and not ok:
-        raise SystemExit(f"✗ psql failed (as {user}):\n{sql[:200]}\n{p.stderr.decode()[:500]}")
+        raise SystemExit(f"✗ psql failed (as {user}):\n{sql[:200]}\n{err[:500]}")
+    if expect_fail and named and named not in err:
+        raise SystemExit(
+            f"✗ EMPTY WITNESS: refusal came from something other than "
+            f"'{named}' (as {user}):\n{err[:300]}")
     return p.stdout.decode().strip()
 
 
@@ -142,7 +151,8 @@ def main() -> int:
                     user="spine_app") == "0", "fail-closed broken for the app role"
         psql("INSERT INTO spine.tenants (tenant_id, slug, display_name) "
              "VALUES (gen_random_uuid(), 'evil', 'Evil U');",
-             user="spine_app", expect_fail=True)
+             user="spine_app", expect_fail=True,
+             named="row-level security policy")
         print("• behavior (spine_app, NOSUPERUSER): context sees 1 · no-context "
               "sees 0 · context-free INSERT refused")
 
@@ -153,11 +163,13 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 1, gen_random_uuid(), 'report.received', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT, user="spine_app")
-        psql("UPDATE spine.events SET actor_ref='tamper';", expect_fail=True)
-        psql("DELETE FROM spine.events;", expect_fail=True)
+        psql("UPDATE spine.events SET actor_ref='tamper';", expect_fail=True,
+             named="INSERT-only")
+        psql("DELETE FROM spine.events;", expect_fail=True, named="INSERT-only")
         # F-2's replica-mode bypass, probed shut (trigger is ENABLE ALWAYS):
         psql("SET session_replication_role=replica;"
-             "UPDATE spine.events SET actor_ref='tamper';", expect_fail=True)
+             "UPDATE spine.events SET actor_ref='tamper';", expect_fail=True,
+             named="INSERT-only")
         # F-1's honest FK witness: the unknown literal carries a card_id, so
         # card_scope passes and the FK is the ONLY refusal path (the first
         # probe design let the CHECK answer for the FK — an empty witness).
@@ -165,16 +177,56 @@ def main() -> int:
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 2, gen_random_uuid(), 'made.up_literal', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
-             user="spine_app", expect_fail=True)
+             user="spine_app", expect_fail=True, named="events_literal_fkey")
         psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
              " actor_ref, payload, canonical_bytes, row_hash) VALUES"
              f" ('{TENANT}', 3, 'report.received', 'system_job',"
              " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
-             user="spine_app", expect_fail=True)
+             user="spine_app", expect_fail=True, named="card_scope")
         print("• sealed store: app-role INSERT lands · UPDATE raised · DELETE "
               "raised · replica-mode UPDATE still raised (ENABLE ALWAYS) · "
-              "unknown literal (with card) FK-refused · card-scoped literal "
-              "without card CHECK-refused")
+              "unknown literal (with card) FK-refused BY NAME · card-scoped "
+              "literal without card CHECK-refused BY NAME")
+
+        # 6 · the tuple's row-local invariants (0003) — each refusal BY NAME,
+        # plus the F-3 scope law both directions.
+        psql("INSERT INTO spine.cards (tenant_id, base) VALUES"
+             f" ('{TENANT}', 'resolved');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="resolved_requires_verified")
+        psql("INSERT INTO spine.cards (tenant_id, prior_terminal) VALUES"
+             f" ('{TENANT}', 'resolved');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="prior_terminal_discipline")
+        card = psql("INSERT INTO spine.cards (tenant_id) VALUES"
+                    f" ('{TENANT}') RETURNING card_id;", tenant=TENANT,
+                    user="spine_app")
+        assert card, "valid card insert must land"
+        # AFTER the card exists (an INSERT…SELECT over zero rows succeeds
+        # vacuously — the empty-witness class again, caught by this harness's
+        # own refusal semantics on first run):
+        psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status)"
+             f" VALUES ('{TENANT}', '{card}', 0, 'discharged');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="discharge_is_sealed")
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 4, 'degrade.entered', 'system_job',"
+             " 'harness', '{}', '\\x00', '\\x00');", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="card_scope")
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 5, 'degrade.entered', 'system_job',"
+             ' \'harness\', \'{"scope": "tenant"}\', \'\\x00\', \'\\x00\');',
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 6, 'access.export_generated', 'system_job',"
+             ' \'harness\', \'{"scope": "x"}\', \'\\x00\', \'\\x00\');',
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="card_scope")
+        print("• tuple (0003): bad combos refused BY NAME (resolved-without-"
+              "verified · prior-without-reopened · unsealed discharge) · valid "
+              "card lands · card-less degrade WITHOUT scope refused · WITH "
+              "scope lands · card-tied access literal card-less refused (F-3)")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
