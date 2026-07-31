@@ -28,8 +28,9 @@ jobs:
 
       - name: Install toolchain
         run: |
-          # Replace with your repo's real install command(s) so the GATES can run.
-          true
+          # D-081.4: runtime deps enter by declared install; a missing dep
+          # FAILS the suite, never skips.
+          python -m pip install --quiet "psycopg[binary]"
 
       # The SAME command loop.sh uses. One source of truth for "done".
       - name: Run the oracle

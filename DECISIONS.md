@@ -4483,3 +4483,88 @@ sequestration law reaches job args).
 the job and the stage transition are one transaction, provably.
 
 **Confidence.** High; both candidates were run, not read about.
+
+## D-081 · Vertical-slice runtime scaffold: FastAPI on the Python spine · psycopg-raw over the migration-zero DDL · deps enter CI by declared install — 2026-07-31
+
+**Context.** G-12 (vertical slice 1: member web report → typed intake) forces
+the first runtime-scaffold decisions. Already ruled and not reopened: Python
+spine 3.13+/pydantic v2 with TS surfaces over a generated-schema seam (D-003) ·
+Vite 8 SPA served as static assets by the platform, ONE production runtime,
+WCAG 2.1 AA as build law (D-008) · AWS floor, dev is local (D-007) · plain-SDK
+AI stages + procrastinate over our own Postgres state machine (D-004/D-080) ·
+the store IS migration zero's DDL, live-proven (G-5). Environment truth
+(D-079's still holds): no uv/pytest on the build machine; CI runs bare
+python3 + stdlib unittest; CI has Docker (the db-apply gate runs there).
+
+**Decision 1 — web framework: FastAPI (Starlette), pinned at integration.**
+It is the pydantic-native boring choice: request/response models ARE the
+D-003 pydantic models, OpenAPI/JSON-Schema emission is built in (the D-008
+generated-TS-types seam consumes it), it serves the SPA's static assets from
+the same runtime, and its maintenance base is the largest in class. Weighed:
+*Django* — batteries, but its ORM is a parallel model layer beside our
+SQL-first store (the D-004 second-source-of-truth class; rejected);
+*Litestar* — credible, younger, smaller bus factor; named FIRST ALTERNATE if
+FastAPI's pydantic coupling ever breaks badly at a major; *stdlib http* — no
+schema emission, the seam law loses its source. Escalation trigger recorded:
+revisit at the Phase-1 retro alongside D-003's own trigger.
+
+**Decision 2 — DB access: psycopg 3, raw SQL, NO ORM.** Migration zero's DDL
+is the schema of record (47 tables, law in CHECKs/FKs/RLS); an ORM would
+re-describe it and drift (E5.6: one source of truth). The typed boundary is
+pydantic at the API edge; row↔model mapping is explicit code. psycopg 3 is
+already the stack's driver (procrastinate rides it, D-080). Transactions are
+explicit `with conn.transaction()` blocks — the atomicity law's unit.
+
+**Decision 3 — layout.** `packages/spine/` grows the runtime package beside
+the existing `statespec/`: `spine/store/` (connection + the staged-event
+writer + the fold/sequencer) · `spine/intake/` (the typed Report model, the
+§5.1a tripwire, the intake transaction) · `spine/api/` (FastAPI app; enters
+at the surface pass). Tests stay in `packages/spine/tests/` under stdlib
+unittest (the existing spine-statespec gate DISCOVERS them — test growth
+rides v1.20's governed door, no oracle byte changes). `web/` (the Vite SPA)
+enters at the surface pass.
+
+**Decision 4 — the dependency story (the honest new axis).** Runtime deps
+(psycopg[binary], fastapi, uvicorn, procrastinate) are declared in
+`packages/spine/pyproject.toml`; CI's install step gains ONE pip line (an
+ordinary governed-door workflow change — the pinned oracle files are
+untouched). Tests that need deps or Docker FAIL when absent — never skip:
+a green that skipped the store is a lie (E3.2). Local dev = a venv +
+the harness's own Docker protocol (tests spin a disposable pg18 container
+with migration zero applied, the db-apply pattern).
+
+**Decision 5 — the atomic intake shape (§5.7's law made code).** One
+transaction: INSERT `spine.cards` (base `received`, overlay per tripwire) +
+`spine.reports` + `spine.event_staging(report.received{...})` — commit or
+nothing. The FOLD (staging → sealed `events`) is a separate callable step
+(the sequencer's first honest increment): per tenant, FOR UPDATE on
+`chain_state`, seq++, canonical bytes via sorted-key/minimal-separator JSON
+(**declared gap: full RFC 8785 number/string canonicalization hardens at the
+D-014 verifier slice — the docket already holds that slice; our payloads are
+ASCII-safe object/string/int shapes until then, and the canonical bytes are
+STORED, so re-canonicalization is verifiable later**), `row_hash =
+sha256(prev_hash ‖ canonical_bytes)`, INSERT events, mark folded — one
+transaction per fold batch. **Slice decomposition recorded:** pass 1 = the
+spine core (this record + intake tx + fold + tripwire v1, red-first); pass
+2 = the API + member web surface (the standing 911 line + the affirmative
+control + the queued-banner honesty + axe floor); `redirect.deflection_sealed`
+seals at pass 2 when the deflection actually renders (a seal for a surface
+that hasn't shown is a false event); media (`report.media_stored`) is its
+own sub-pass under §5.0's media-security law.
+
+**Decision 6 — tripwire v1.** A VERSIONED in-code lexicon (`TRIPWIRE_V1`,
+English + Spanish seed per §5.1a's own examples — fire·smoke·gas·trapped·
+unconscious·weapon·bleeding · fuego·humo·atrapado/a·inconsciente·arma·
+sangrando — growth path: the adversarial corpus law), matched pre-U1 with no
+model dependency; a hit opens the card WITH the emergency overlay
+(`redirected_emergency` — H-5's EMERGENCY_TRIPWIRE action, "redirect is a
+state, not an exit") and the `report.received` payload carries
+`{tripwire: {version, hit}}`. The lexicon version is part of the event
+payload — the record shows which lexicon judged.
+
+**Prime Directive trace.** The first slice is the door a frightened person
+walks through at 2:14 AM: it lands their words in one atomic act that cannot
+half-happen, under a floor that recognizes an emergency with no model awake.
+
+**Confidence.** High on 1–3 and 5–6 (boring choices over ruled ground);
+moderate on 4's CI shape (first contact with real deps — the door grades it).
