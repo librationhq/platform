@@ -7,12 +7,13 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-- [ ] **G-1 · §8c items 1–2 — the GROUNDWORK doc restructure**: move the
-      verification record (§8 · §8b · §8c · §9 · §10) whole into
-      `GROUNDWORK_VERIFICATION.md` (zero-loss diff proof pasted), leave the
-      ~10-line verdict digest + pointer, seat the §0 reading map; README +
-      AGENTS + `check_pins.py` CANONICAL updated in the same change. Maps
-      to §8c-1, §8c-2. [OPENED 2026-07-31 — in flight this session]
+- [x] **G-1 · §8c items 1–2 — the GROUNDWORK doc restructure** — CLOSED
+      2026-07-31 on pasted proof: moved body (1,288 lines, §8–§10)
+      byte-identical by diff against `git show HEAD`; kept head (1–846)
+      identical; digest + §0 reading map seated; README + AGENTS +
+      CANONICAL updated same-change; oracle green. Prune next pass.
+- [ ] **G-2** → promoted from Next: Witness-Codex inaugural governance
+      foreign exam (charter §I.5; due ≤2026-08-07; see Next for detail).
 
 ## Next
 

@@ -35,8 +35,10 @@ manual command before any further task.)*
    - this repo: `GROUNDWORK.md` §0–§7e (the deliverable + the founder's
      ruled lock agenda) → `ARCHITECTURE.md` (the mechanics spec) →
      `DECISIONS.md` / `FORKS.md` / `RESEARCH.md` as depth requires.
-     GROUNDWORK §8–§10 are the verification ledgers; every self-claim
-     there is a docket item you may later falsify, never an anchor.
+     The verification ledgers (§8–§10) live whole in
+     `GROUNDWORK_VERIFICATION.md` (moved at build start, G-1/D-077); every
+     self-claim there is a docket item you may later falsify, never an
+     anchor.
 4. **State an ORIENTED block** — repo tip (`git log --oneline -1`), pins
    OK (pasted), one line acknowledging THE LAWS — **then STOP. The
    founder commands every task manually. Do not begin work on your
@@ -56,10 +58,10 @@ manual command before any further task.)*
    cite by path and section only; the sanctioned paraphrases already
    in-repo are the complete lawful set. Reading is maximal; writing is
    walled. That is the whole law.
-3. **Report-only on canon.** The nine root files (README, GROUNDWORK,
-   ARCHITECTURE, DECISIONS, FORKS, RESEARCH, 1_Vision, 3_Engineering,
-   CLAUDE.md — and this file) are not yours to edit; sister repos are
-   read-only. Write ONLY under `exchange/` (create it). Proof is
+3. **Report-only on canon.** The root canon (README, GROUNDWORK,
+   GROUNDWORK_VERIFICATION, ARCHITECTURE, DECISIONS, FORKS, RESEARCH,
+   CAMPAIGN_CONTRACT, fix_plan, 1_Vision, 3_Engineering, CLAUDE.md — and
+   this file) is not yours to edit; sister repos are read-only. Write ONLY under `exchange/` (create it). Proof is
    mechanical: post-session `git status` shows additions under
    `exchange/` and nothing else. One writer (the accountable hand)
    adjudicates your findings into canon; your text is evidence, never
@@ -84,7 +86,9 @@ record. The AC floors of record are ratified
 (`exchange/MERGED_FLOORS_PROPOSAL.md`, D-058) · the build-start drafts
 are ratified (`exchange/MERGED_DRAFTS_PROPOSAL.md`) · the capacity model
 is ratified (GROUNDWORK §7e, D-061) · the floor is cleaned (D-071/D-072).
-**The build opens on the founder's §8b lock word — and not before.**
+**The build OPENED on the founder's §8b lock word, 2026-07-31 — "locked —
+build it" (D-076) — and runs as the first §19 campaign under his written
+charter (D-077; `CAMPAIGN_CONTRACT.md`, hash-pinned).**
 
 **When the build is open:** Phase 1 = the walking skeleton — one
 ADA/access-outage report through all eight steps, honestly, end to end,

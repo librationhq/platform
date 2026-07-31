@@ -19,9 +19,10 @@ VISION_SHA256 = "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac
 CONTRACT_SHA256 = "bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9"
 
 CANONICAL = [
-    "README.md", "GROUNDWORK.md", "ARCHITECTURE.md", "DECISIONS.md",
-    "FORKS.md", "RESEARCH.md", "1_Vision.md", "3_Engineering.md",
-    "CAMPAIGN_CONTRACT.md", "fix_plan.md",
+    "README.md", "GROUNDWORK.md", "GROUNDWORK_VERIFICATION.md",
+    "ARCHITECTURE.md", "DECISIONS.md", "FORKS.md", "RESEARCH.md",
+    "1_Vision.md", "3_Engineering.md", "CAMPAIGN_CONTRACT.md",
+    "fix_plan.md",
 ]
 
 
