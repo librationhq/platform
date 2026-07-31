@@ -183,6 +183,19 @@ sorted; checked items are pruned once their proof is in the record.*
       RENDER, pass 3), /openapi.json emits the D-003 seam. 42/42 +
       oracle GREEN. Stale v1.1 comment fixed (re-read cosmetic).
       LEG 3 NEXT: the Vite member surface per D-008.]
+      [LEGS 1+2 PUSHED on the door's CONFIRMED (`1439879`; 33/33 live
+      probes — transaction unity held under two-way forced failure with
+      zero envelope leak; the shredded-slice re-issue graded
+      refuse-by-design fail-closed). Door residues: **F1 honesty clause
+      (applied here, its required response): the shred destroys the
+      COMMITMENT'S SALT — domain-row content deletion
+      (spine.reports.content_text) is the retention slice's work, and
+      no surface claims otherwise** · F2 P3: a typed refusal for
+      shredded-slice re-issue lands at the slice that first makes
+      envelope reuse reachable (retention / multi-report-per-card) ·
+      P4s: pin the 20k content bound + the OpenAPI enum VALUES at next
+      test_api touch · procrastinate rides pinned-unimported until its
+      first import (D-080's declared runner).]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
