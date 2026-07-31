@@ -228,7 +228,31 @@ append-only law). **The quantitative floors for every AC are RATIFIED
 (item 19, D-058): `exchange/MERGED_FLOORS_PROPOSAL.md` is the floor of
 record** — minima, never targets; lowering one requires a founder-recorded
 amendment with evidence):*
-- AC-1 a synthetic report reaches card `resolved` (resolve track at
+
+| ID | Property proven | Negative test | Source cure |
+|---|---|---|---|
+| AC-1 | One synthetic report runs the whole loop to `resolved` + `protect_complete`; the shipped verifier validates the sealed export end-to-end (≥1 U-pass · both channels dispatched with delivery states · reporter ride-back, not attestation) | Protect completing on draft disposal alone is red; a late `closed_not_campus` ending a ratified audience without the corrected final update or the per-audience discharge seal is red | D-016 · BP-3 · FX-1/D-057 · D-059 |
+| AC-2 | Dispatch without approval is impossible at all three locks | Refusal proven at type, schema, AND worker layers | D-016 |
+| AC-3 | Delivery states never coerce upward | Per-channel upward-coercion bite tests refused | D-016 (5.6a) |
+| AC-4 | Emergency-like reports redirect, seal the deflection, and hold the card open until confirmed handoff | A close before confirmed handoff is red | D-016 (§5.8) |
+| AC-5 | Model-down degradation lands raw reports with the operator ≤ 5 s | Breaker open, >5 s to operator is red | D-016 |
+| AC-6 | The eval harness runs a first golden set in CI | Golden-set regression is red in CI | D-005 |
+| AC-7 | Accessibility floor on both surfaces: axe + E15.3 budgets AND named critical tasks completed keyboard-only and by screen reader (focus-order/recovery · async announcements · zoom/reflow) | An axe-clean page that drops focus on route change or never announces an async approval result is red — automation is the necessary layer, never the sufficient one | D-008 · FX-9 |
+| AC-8 | Full oracle green including floors + PII-lint, with all six GATE_CHECKS proven EXECUTED | A not-found gate command is a FAILURE (never a warning) absent a founder-dated per-check waiver | BP-2 |
+| AC-9 | "What did the system know about card X at time T?" answered mechanically, as-recorded | An unanswerable time-T question is red | D-002/§6.6 |
+| AC-10 | Mid-fan-out crash replay: no drops, duplicates-over-drops, `outcome_ambiguous` reconciles | Workers killed during dispatch; any drop or unreconciled ambiguity is red | D-014/§5.6 |
+| AC-11 | Property-based suites over routing and recipient resolution | A property counterexample in the wrong-recipient class is red | E11.3 |
+| AC-12 | The sequencer sustains the D-014 events/sec budget; the verifier detects tampering | A withheld card, or a substituted content blob behind an intact chain (salted-commitment check), undetected is red | D-014 · D-022 |
+| AC-13 | The unwarned person's un-anchored appeal routes to the named human and closes with a sealed answer; the departed-member door works; post-shred answers stay honest | Recycled-handle alone passing a sensitive-audience case is red; a post-shred fabricated yes/no is red (`record-expired` only) | CF-1 · W7-3/W8-P2c |
+| AC-14 | The emergency floor holds without the model: tripwire redirect fires breaker-open; forced refusal routes to the emergency screen; over-magnitude recompute deltas park for ratification | Any of the three legs proceeding as if the model were alive is red | D-026 · B-2 |
+| AC-15 | The worst-night composition trace: one multi-week synthetic incident through §5.9 with every cure armed — no cure defeats another — including in-gap shred re-execution, in-gap hold re-performance, the two W7-P3a legs, and the tenant-exit carve-out | Silent narrowing · lost obligation across the merge · notice deadlock · false-green verifier after restore · send beyond the approved envelope · a resurrected DEK · a ceremony notarizing its own spoliation — each is red | A1 · W4-2 · W7-P3a · W8-1 |
+| AC-16 | The reporter shield holds end to end at every surface; retro-elevation fires on own-chain + person-implicating; the named backup can resolve; content side channels are sealed | A reporter-identifying field reachable from any foreign projection is red; a pure condition-report elevating is red (TCR-1); elevated content rendering to implicated-chain roles via U5 panels, merge history, or semantic recall is red | CF-4 · TCR-1 · W4 |
+
+*(The table is the index; the full statements below remain the normative
+text, unchanged at this restructure except the list-marker prefix —
+narrative demoted to footnotes per §8c item 3.)*
+
+**AC-1** — a synthetic report reaches card `resolved` (resolve track at
   `verified_resolved`, protect track at `protect_complete`) with a sealed
   export whose chain the **standalone shipped verifier binary** validates
   end-to-end — **pinned golden scenario (cures BP-3): the run MUST exercise at
@@ -242,14 +266,14 @@ amendment with evidence):*
   the D-059 extension leg: a late `closed_not_campus` disposition that ends a
   ratified audience with neither the corrected final update nor the
   per-audience discharge seal is red**;
-- AC-2 dispatch without approval is impossible at all three locks (negative
+**AC-2** — dispatch without approval is impossible at all three locks (negative
   tests at type, schema, and worker layers);
-- AC-3 delivery states never coerce upward (bite tests per channel);
-- AC-4 the emergency-like path redirects, seals the deflection, and holds the
+**AC-3** — delivery states never coerce upward (bite tests per channel);
+**AC-4** — the emergency-like path redirects, seals the deflection, and holds the
   card open until confirmed handoff (synthetic);
-- AC-5 model-down degradation lands raw reports with the operator ≤ 5s;
-- AC-6 the eval harness runs a first golden set in CI (D-005);
-- AC-7 accessibility floor green on both surfaces: axe suite + the E15.3
+**AC-5** — model-down degradation lands raw reports with the operator ≤ 5s;
+**AC-6** — the eval harness runs a first golden set in CI (D-005);
+**AC-7** — accessibility floor green on both surfaces: axe suite + the E15.3
   budgets (readability of outbound templates; degraded-profile render checks)
   (D-008) — **and task completion, not conformance alone (cures FX-9 — a
   page with valid labels and zero axe findings can still drop focus on
@@ -261,26 +285,26 @@ amendment with evidence):*
   focus-order, focus-recovery, and async-status-announcement assertions,
   plus zoom/reflow legs — the automated suite is the floor's necessary
   layer, never its sufficient one**;
-- AC-8 full oracle green including floors and PII-lint (fictional-only) —
+**AC-8** — full oracle green including floors and PII-lint (fictional-only) —
   **and the oracle must assert that all six GATE_CHECKS (`notice-invariants` ·
   `policy-floors` · `pii-lint` · `action-plane-typed` · `judgment-invariants` ·
   `exit-drill`) actually EXECUTED** (a not-found command is a FAILURE at this
   gate, never a warning) or carry a founder-dated waiver per unwired check —
   the §22 aggregate's not-found-passes hole (BP-2) cannot make this AC green
   with the covenant checks unwired;
-- AC-9 the bitemporal question answered mechanically: an oracle case asks
+**AC-9** — the bitemporal question answered mechanically: an oracle case asks
   "what did the system know about card X at time T?" and gets the
   as-recorded truth (D-002/§6.6);
-- AC-10 mid-fan-out crash replay: workers killed during dispatch recover with
+**AC-10** — mid-fan-out crash replay: workers killed during dispatch recover with
   no drops and duplicates-over-drops semantics; `outcome_ambiguous`
   projections reconcile (D-014/§5.6);
-- AC-11 property-based suites over routing and recipient resolution (E11.3) —
+**AC-11** — property-based suites over routing and recipient resolution (E11.3) —
   the wrong-recipient harm class is not left to example tests;
-- AC-12 sealed-store physics: the sequencer sustains the D-014 events/sec
+**AC-12** — sealed-store physics: the sequencer sustains the D-014 events/sec
   budget and the verifier detects a withheld card in a tampered export —
   **and** (per D-022) detects a substituted content blob behind an intact
   chain (the salted-commitment check);
-- AC-13 the unwarned person's standing: a synthetic member outside every
+**AC-13** — the unwarned person's standing: a synthetic member outside every
   audience opens an un-anchored appeal ("I should have been covered"), it
   routes to the named human, and the sealed answer closes the loop (CF-1) —
   **plus the W7-3 legs (W8-P2c): a synthetic DEPARTED member reaches the
@@ -288,12 +312,12 @@ amendment with evidence):*
   alone fails a sensitive-audience case; proofing-failure shape uniform),
   and a post-shred case returns `record-expired` — never a fabricated
   yes/no.**
-- AC-14 the emergency floor holds without the model (D-026): with the breaker
+**AC-14** — the emergency floor holds without the model (D-026): with the breaker
   forced open, a tripwire-matching synthetic report fires the §5.8 redirect
   and seals the deflection; a forced `refusal` on a non-tripwire report
   routes toward the emergency screen; and a recompute delta beyond the
   magnitude guard parks for ratification instead of applying (B-2).
-- AC-15 **the worst-night composition trace** (A1's convergence test, made an
+**AC-15** — **the worst-night composition trace** (A1's convergence test, made an
   acceptance gate): ONE multi-week synthetic incident — SIS-as-the-incident ·
   model brownout · a mid-incident graph release · a duplicate merge · a
   late-discovered guidance harm · a database restore inside the anchor cadence
@@ -312,7 +336,7 @@ amendment with evidence):*
   and an in-flight discovery — the KEK destruction must carve out the
   held/discovery DEKs and seal `retention.exit_accounting` with the stayed
   set; the ceremony must never notarize its own spoliation.**
-- AC-16 **the reporter shield holds end to end** (CF-4's promised AC, written
+**AC-16** — **the reporter shield holds end to end** (CF-4's promised AC, written
   at last per the W3 audit): an elevated synthetic report is invisible to
   implicated-chain operators at every surface (queue, card, CMMS packet,
   delivery projections, exports); retro-elevation fires when routing resolves
