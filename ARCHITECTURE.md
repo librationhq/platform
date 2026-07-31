@@ -255,7 +255,7 @@ the §8.1 p95 ≤ 60s budget holds at 10s-p95 steps with headroom.
 
 | Step | What enters | Model work (structured output) | Gate & routes |
 |---|---|---|---|
-| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, person_implicating (TRV-1: the E6.4-typed accusation-bearing/conduct-describing determination the TCR-1 predicate consumes), rationale, confidence}` | **The emergency screen has a deterministic floor beneath the model (D-026, cures B-1):** (i) every intake surface renders a **standing 911/campus-safety line**, always, before any classification; (ii) a **versioned keyword tripwire** (fire·smoke·gas·trapped·unconscious·weapon·bleeding·… — **multilingual, the campus's top languages, not English-only**, cures BS-26: the 2:14 AM reporter is disproportionately LEP night-shift staff, and "fuego, María atrapada" must trip the floor) runs BEFORE U1 with **no model dependency** and fires §5.8 on match; the tripwire is one input, not the whole floor (cures SEC-4: keyword lists are evadable) — every intake surface also carries an always-present **"Is this an emergency?" affirmative control that routes to the safety-desk handoff regardless of keywords or model state**, and the tripwire lexicon grows from missed-emergency eval cases as an adversarial corpus; (iii) a `stop_reason: refusal` on a report the tripwire didn't catch routes **TOWARD the emergency screen** (reporter-facing 911 redirect + tripwire-first triage priority), never to a quiet inbox — safety refusals correlate with exactly the most alarming content; (iv) under an open breaker the intake surfaces elevate the 911 line to a prominent interstitial and triage orders tripwire-hits first — **and floors LEP-tier and low-confidence-language intake to tripwire-adjacent triage priority (cures W3-6): a subtly-worded report in an under-resourced language, model down, must not sort to the back of the queue at exactly the hour the model that would catch it is gone**; the §5.8 handoff channel is model-free by design. U1's model call then adds *recall on subtle cases* on top of the floor. **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
+| **U1 relevance & emergency screen** | Report content + tier | `{campus_relevant, emergency_like, category_hint, person_implicating (TRV-1: the E6.4-typed accusation-bearing/conduct-describing determination the TCR-1 predicate consumes), rationale, confidence}` | **The emergency screen's deterministic floor beneath the model: §5.1a** (D-026). U1's model call then adds *recall on subtle cases* on top of the floor. **Recall-biased toward 911**: `emergency_like` at low threshold fires §5.8 immediately (and understanding continues — redirect is a state, not an exit). `not_campus` → disposition flow **operator-ratified in v1** (the AI proposes; a human owns the verdict; automation earns a ladder rung later): reporter told where it went or why not + `report.dispositioned{ratified_by}` sealed — rejection is a verdict too (Goal §4.2); a disposition is appealable (§5.7 `appeal.*`) |
 | **U2 classification** | U1-passed report | Issue type from the fixed taxonomy + `unknown` member | `unknown` or low confidence → triage_review |
 | **U3 asset/location resolution** | Report + graph release slice | Deterministic matcher first (IDs, exact names); model assists fuzzy text → ranked candidate graph entities + `no_match` | Ambiguity above threshold → operator disambiguation task; **never a guessed entity**. Resolution records the graph version used |
 | **U4 urgency & sensitivity** | Classified report | Bounded urgency enum + safety-adjacent flag + **person-implicating refinement (TRV-1: U4 may raise, never lower, U1's determination)** + rationale | Safety-adjacent flag raises approval scrutiny downstream; never auto-acts |
@@ -272,6 +272,10 @@ value proposed at eval-set birth. **Proof events emitted by this stage:**
 `understand.pipeline_completed` · `understand.pipeline_degraded{cause}` ·
 `report.dispositioned{ratified_by}` (U1's ratified verdict) ·
 `notice.clarify_sent` (U6's locked send class).
+
+### 5.1a The U1 emergency floor — the deterministic screen beneath the model
+
+**The emergency screen has a deterministic floor beneath the model (D-026, cures B-1):** (i) every intake surface renders a **standing 911/campus-safety line**, always, before any classification; (ii) a **versioned keyword tripwire** (fire·smoke·gas·trapped·unconscious·weapon·bleeding·… — **multilingual, the campus's top languages, not English-only**, cures BS-26: the 2:14 AM reporter is disproportionately LEP night-shift staff, and "fuego, María atrapada" must trip the floor) runs BEFORE U1 with **no model dependency** and fires §5.8 on match; the tripwire is one input, not the whole floor (cures SEC-4: keyword lists are evadable) — every intake surface also carries an always-present **"Is this an emergency?" affirmative control that routes to the safety-desk handoff regardless of keywords or model state**, and the tripwire lexicon grows from missed-emergency eval cases as an adversarial corpus; (iii) a `stop_reason: refusal` on a report the tripwire didn't catch routes **TOWARD the emergency screen** (reporter-facing 911 redirect + tripwire-first triage priority), never to a quiet inbox — safety refusals correlate with exactly the most alarming content; (iv) under an open breaker the intake surfaces elevate the 911 line to a prominent interstitial and triage orders tripwire-hits first — **and floors LEP-tier and low-confidence-language intake to tripwire-adjacent triage priority (cures W3-6): a subtly-worded report in an under-resourced language, model down, must not sort to the back of the queue at exactly the hour the model that would catch it is gone**; the §5.8 handoff channel is model-free by design.
 
 ### 5.2 Route — ownership resolved from the graph, explainably
 
@@ -510,6 +514,8 @@ record.
 
 ### 5.6 Notify — the approval invariant, then honest delivery
 
+#### Composition
+
 **Composition.** The guidance composer consumes a **RedactedCardView** — a type
 that structurally lacks reporter identity, raw report content, internal
 reasoning, and accusation-bearing fields (E6.4 made unrepresentable, not
@@ -522,6 +528,8 @@ blocked** —; plain-language and
 readability budgets are oracle-checked (E15.3: short sentences, no jargon,
 screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
 **owner · approval · expiry/next-update** (E5.1).
+
+#### The three locks + set-binding
 
 **The named-human approval invariant — three locks, one truth.**
 1. *Type lock:* `dispatch()` accepts only an `ApprovalToken` constructible
@@ -632,43 +640,7 @@ window regardless of the original notice's class — the confession outranks
 the comfort feature, always; "we tell that person first" cannot wait for
 morning.**
 
-**Dispatch & lifecycle.** Approved notice fans out to per-recipient-per-channel
-delivery projections (§5.6a table below governs their states); **the notice is
-a card sub-object with its own lifecycle** (mirrored by the protect track's
-`guiding` state, §5.9): `draft → pending_approval → {approved | withdrawn |
-rejected} `; `approved → dispatching →
-notice_active(expiry clock) ⟲ update_due/updated/corrected → expired |
-notice_resolved` — **`withdrawn`** (drafter abandons pre-approval) and
-**`rejected`** (approver declines) are first-class draft-side terminals here
-exactly as §5.9 states them (B-4; the W3 audit caught this lifecycle line and
-§5.9 disagreeing). The stale
-sweep is a standing job: `update_due` breached → operator task + escalation,
-sealed — and it also ages `received` (a card waiting pre-understanding —
-the earliest of B-18's three clocked waiting states, per W13-2; count
-reconciled per W14A-1). Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
-updated/corrected/expired/
-resolved/clarify_sent` (an abandoned draft and a declined approval are sealed
-transitions, not vanishing rows), `delivery.state_changed` per projection with
-the raw receipt reference.
-
-**Provider-boundary honesty (cures S3-9):** the provider hop is at-least-once
-— no major messaging API accepts idempotency keys. The law: **duplicates over
-drops** for guidance (E5.4's duplicate-send harm is mitigated, not inverted
-into silent non-delivery); a worker crash between provider-accept and record
-leaves the projection in an explicit **`outcome_ambiguous`** state, reconciled
-post-recovery via provider message-list APIs; a poison event (crashes its
-worker repeatedly) **quarantines and pages** rather than retrying forever.
-**Precedence & clock (cures B-14):** an `outcome_ambiguous` projection waits
-one reconciliation window (Registry seed: 15 min) for the provider message-list
-API before the duplicates-over-drops law forces a resend; if the evidence
-source is itself degraded, the bound STILL HOLDS FOR EVERY RECIPIENT (cures
-X-13 — the old override let an ordinary recipient wait forever behind a
-dead message-list API): at the reconciliation window's expiry the
-duplicates-over-drops law FIRES REGARDLESS — resend, on the failover channel
-where one exists, sealed as `delivery.resent_on_ambiguity`; bounded retries
-then an operator task; an indefinite visible hold is a drop with a
-dashboard entry, and this machine does not take that trade for anyone —
-a duplicate is a tolerated harm, a drop is not, high-need or not.
+#### Envelope / caps / coherence
 
 **Cap × living-recompute × standing approval (cures B-5):** the approval seals
 an **approved audience envelope** — the count and the criteria as approved,
@@ -708,6 +680,18 @@ the timer's release question rides the same founder lane, F-006 face 1) —
 and a held harm-correction is on the §8.1 page list. The confession that
 cannot wait for the comfort window cannot wait for a console either.
 
+**Audience-view restraint (cures S3-11 — the criteria engine builds the most
+sensitive artifact on campus):** audience previews are **purpose-bound**:
+aggregate counts + k-thresholded samples outside an active approval context;
+full recipient lists render only inside a live approval and are never
+exportable — **and every full-list render seals `access.audience_viewed{by,
+card, approval_context}` at render time (SEC-14, landed in spec — the wave-4
+audit named it the next recorded-but-absent candidate; it is absent no
+longer)**; declared-dependency flags are visible only to the roles the graph
+release names; preview volume is anomaly-monitored (§7.4).
+
+#### Freeze & corrections (incl. the witness-fallback)
+
 **Corrections under send-freeze (cures B-12):** the kill switch blocks new
 campaigns; a **correction of an active notice's content stays available** (floor
 1) — BUT under an active send-freeze a correction requires **two-person
@@ -746,16 +730,6 @@ the global kill switch makes EVERY tenant send-freeze-capable, so the
 ≥2-approvers-or-fallback requirement binds every tenant at activation — there
 is no "never enters tenant-level freeze" exemption to argue.
 
-**Audience-view restraint (cures S3-11 — the criteria engine builds the most
-sensitive artifact on campus):** audience previews are **purpose-bound**:
-aggregate counts + k-thresholded samples outside an active approval context;
-full recipient lists render only inside a live approval and are never
-exportable — **and every full-list render seals `access.audience_viewed{by,
-card, approval_context}` at render time (SEC-14, landed in spec — the wave-4
-audit named it the next recorded-but-absent candidate; it is absent no
-longer)**; declared-dependency flags are visible only to the roles the graph
-release names; preview volume is anomaly-monitored (§7.4).
-
 **After-hours reality (cures S3-8):** approver coverage is a
 **tenant-activation constraint** exactly like the handoff channel — a tenant
 without a named after-hours approval path (rotation, delegated backup, or an
@@ -768,7 +742,49 @@ safety-critical correction is a send; the kill switch blocks new campaigns,
 never a correction of an active notice's content — that path stays open, with
 its own approval).
 
-**5.6a The delivery-honesty law, per channel.** Every notice fans out into
+#### Dispatch lifecycle + provider boundary
+
+**Dispatch & lifecycle.** Approved notice fans out to per-recipient-per-channel
+delivery projections (§5.6a table below governs their states); **the notice is
+a card sub-object with its own lifecycle** (mirrored by the protect track's
+`guiding` state, §5.9): `draft → pending_approval → {approved | withdrawn |
+rejected} `; `approved → dispatching →
+notice_active(expiry clock) ⟲ update_due/updated/corrected → expired |
+notice_resolved` — **`withdrawn`** (drafter abandons pre-approval) and
+**`rejected`** (approver declines) are first-class draft-side terminals here
+exactly as §5.9 states them (B-4; the W3 audit caught this lifecycle line and
+§5.9 disagreeing). The stale
+sweep is a standing job: `update_due` breached → operator task + escalation,
+sealed — and it also ages `received` (a card waiting pre-understanding —
+the earliest of B-18's three clocked waiting states, per W13-2; count
+reconciled per W14A-1). Events: `notice.drafted/approved/**withdrawn/rejected**/dispatched/
+updated/corrected/expired/
+resolved/clarify_sent` (an abandoned draft and a declined approval are sealed
+transitions, not vanishing rows), `delivery.state_changed` per projection with
+the raw receipt reference.
+
+**Provider-boundary honesty (cures S3-9):** the provider hop is at-least-once
+— no major messaging API accepts idempotency keys. The law: **duplicates over
+drops** for guidance (E5.4's duplicate-send harm is mitigated, not inverted
+into silent non-delivery); a worker crash between provider-accept and record
+leaves the projection in an explicit **`outcome_ambiguous`** state, reconciled
+post-recovery via provider message-list APIs; a poison event (crashes its
+worker repeatedly) **quarantines and pages** rather than retrying forever.
+**Precedence & clock (cures B-14):** an `outcome_ambiguous` projection waits
+one reconciliation window (Registry seed: 15 min) for the provider message-list
+API before the duplicates-over-drops law forces a resend; if the evidence
+source is itself degraded, the bound STILL HOLDS FOR EVERY RECIPIENT (cures
+X-13 — the old override let an ordinary recipient wait forever behind a
+dead message-list API): at the reconciliation window's expiry the
+duplicates-over-drops law FIRES REGARDLESS — resend, on the failover channel
+where one exists, sealed as `delivery.resent_on_ambiguity`; bounded retries
+then an operator task; an indefinite visible hold is a drop with a
+dashboard entry, and this machine does not take that trade for anyone —
+a duplicate is a tolerated harm, a drop is not, high-need or not.
+
+#### 5.6a The delivery-honesty law, per channel
+
+Every notice fans out into
 per-recipient-per-channel **delivery projections** (typed sub-objects of the
 card). Each projection advances through the three honest states only on the
 evidence that channel can actually give; states never coerce upward, and no
