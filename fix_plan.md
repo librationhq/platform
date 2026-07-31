@@ -133,12 +133,13 @@ sorted; checked items are pruned once their proof is in the record.*
   was already merged (main run success) · demo PR #71 MERGED 05:09Z — the
   dead delegate's work recovered staged-uncommitted, checker-reviewed
   (maker≠checker), local gate GREEN 11/11 pasted; demo main CI runs
-  in_progress at pass end. STRICT CLOSE PENDING: when demo's main
-  ai-code-gates run is SUCCESS, file the vault flags RESOLUTION row citing
-  all three PR links (#71 · #102 · DS #21) + the three main-green runs;
-  THEN queue the v1.19 traveling-pair refreshes (demo · Website · DS —
-  their canon checks are self-referential and pass any faithful copy;
-  refresh = installer re-stamp, company lane).
+  in_progress at pass end → **CLOSED 2026-07-31: demo main ai-code-gates
+  SUCCESS @4f9c4e7; vault flags RESOLUTION row filed (`7cd898c`) citing
+  all three PR links + green runs.** NEXT company-lane act: the v1.19
+  traveling-pair refreshes (demo · Website · DS — installer re-stamp +
+  gate green + PR each; self-referential checks pass any faithful copy;
+  demo refresh must re-verify its gate since the new canon-pin check
+  reads the refreshed copy's own pins).
 
 - 2026-07-31: §8c item 12's stub ledger, current truth — (a) the VOID check
   vests in the Phase-1 product oracle (AC-8's family); (b) the founder P0
