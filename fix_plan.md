@@ -196,6 +196,47 @@ sorted; checked items are pruned once their proof is in the record.*
       P4s: pin the 20k content bound + the OpenAPI enum VALUES at next
       test_api touch · procrastinate rides pinned-unimported until its
       first import (D-080's declared runner).]
+      [LEG 3 (at the door, 2026-08-01): THE MEMBER SURFACE — web/ (Vite
+      8 + React 19 + TanStack Router per D-008; hand-written minimal
+      scaffold; tokens.css DERIVED from the DS lineage with the source
+      cited, not copied; tsc+vite build proven green, 87.8KB gz).
+      §5.1a leg (i): the standing 911/campus-safety line renders above
+      EVERYTHING on every route + the affirmative "Is this an
+      emergency?" control → /emergency-help (the §5.8 model-free
+      handoff surface). The form posts to the typed edge; the W2-A1
+      mortality banner shows verbatim-class text while unconfirmed +
+      on failure; the received state hands the member a card reference.
+      THE DEFLECTION renders on emergency_redirect and
+      redirect.deflection_sealed stages AT THAT RENDER — red-first: the
+      new POST /api/reports/{id}/deflection-rendered endpoint (seal
+      only when overlay is live, else 409 "a false event";
+      one-seal-per-card held UNDER CONTENTION — the door REPRODUCED the
+      unlocked check-then-insert race 15/15 with the duplicate landing
+      in the INSERT-only chain; cured with FOR UPDATE on the card row +
+      a red-first two-thread contention test; the door's F4 typed-uuid
+      422 cured in the same breath; system_job actor
+      member_web_surface). 46/46 + oracle GREEN. DOOR DOCKETS (leg-3
+      round 1): **F2** the seal payload grows the shown-copy verbatim/
+      version + classification ref at its next touch (§5.8's own
+      contract: "exactly what the reporter was told") · **F3** this
+      endpoint binds caller≡reporter BY NAME at the session-layer slice
+      (the false-positive direction the 409 cannot cover) · **F5** the
+      Deflection swap is silent to assistive tech (live region unmounts
+      pre-announce; no focus target; no SafetyLine) — NAMED as the
+      first test case of the axe/JS-harness debt · **F8** tokens seed is
+      grammar-divergent from the DS's current Earned-Light rules (azure
+      on controls) — the DS-integration debt lands consciously · **F9**
+      statespec binds deflection_sealed to overlay_engage's transaction;
+      the ruled render-seal timing gets its note when the orchestrator
+      materializes the statespec runtime · F7 input-border non-text
+      contrast rides the DS debt. BANKED HONESTLY (named debts for the slice-close
+      redundancy pass): the axe floor + the web build as oracle gates =
+      the next §22/GATES growth moment (anchor-branch class, disclosed
+      when taken) · a JS-side test harness (vitest/playwright) not yet
+      wired — the surface's behavior is currently proven by the API
+      tests + the build + manual dev; the seal-fires-once-per-render
+      client behavior is code-reviewed, not machine-tested · the DS
+      integration proper.]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own

@@ -71,6 +71,116 @@ class ApiSliceTest(unittest.TestCase):
             "provenance": {}})
         self.assertEqual(r.status_code, 422)
 
+    def test_deflection_seal_stages_at_confirmed_render(self):
+        # §5.8 + the pass-2 design note: redirect.deflection_sealed stages
+        # ONLY when the surface confirms the deflection rendered — a seal
+        # for an unshown surface is a false event.
+        r = self.client.post("/api/reports", json={
+            "source_channel": "member_web",
+            "reporter_ref": "member-iris@example.edu",
+            "verification_tier": "authenticated_member",
+            "content_text": "There is a fire in the trash can outside "
+                            "the west stairwell.",
+            "provenance": {"source": "member_web"}})
+        self.assertTrue(r.json()["emergency_redirect"])
+        report_id = r.json()["report_id"]
+        s = self.client.post(f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual(s.status_code, 200, s.text)
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)",
+                    (db_util.TENANT,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE literal = 'redirect.deflection_sealed' "
+                    "AND card_id = %s::uuid",
+                    (r.json()["card_id"],))
+                self.assertEqual(cur.fetchone()[0], 1)
+        # Idempotent: a second confirmed render never double-seals.
+        s2 = self.client.post(
+            f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual(s2.status_code, 200)
+        self.assertTrue(s2.json()["already_sealed"])
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)",
+                    (db_util.TENANT,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE literal = 'redirect.deflection_sealed' "
+                    "AND card_id = %s::uuid",
+                    (r.json()["card_id"],))
+                self.assertEqual(cur.fetchone()[0], 1)
+
+    def test_deflection_seal_survives_concurrency(self):
+        # The leg-3 door's F1 (P2, reproduced): the check-then-insert
+        # raced — two barrier-synced callers both sealed, and the
+        # duplicate entered the INSERT-only chain. The cure serializes
+        # per card (FOR UPDATE); this test is the contention proof.
+        import threading
+        r = self.client.post("/api/reports", json={
+            "source_channel": "member_web",
+            "reporter_ref": "member-lena@example.edu",
+            "verification_tier": "authenticated_member",
+            "content_text": "Smoke is coming from the loading dock "
+                            "vents.",
+            "provenance": {"source": "member_web"}})
+        report_id = r.json()["report_id"]
+        card_id = r.json()["card_id"]
+        barrier = threading.Barrier(2)
+        results = []
+
+        def hit():
+            barrier.wait()
+            resp = self.client.post(
+                f"/api/reports/{report_id}/deflection-rendered")
+            results.append(resp.status_code)
+
+        threads = [threading.Thread(target=hit) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(results, [200, 200])
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)",
+                    (db_util.TENANT,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE literal = 'redirect.deflection_sealed' "
+                    "AND card_id = %s::uuid", (card_id,))
+                self.assertEqual(
+                    cur.fetchone()[0], 1,
+                    "one seal per card must hold UNDER CONTENTION — a "
+                    "raced duplicate would enter the INSERT-only chain")
+
+    def test_deflection_seal_malformed_id_is_422(self):
+        # The leg-3 door's F4: garbage in the path refuses at the typed
+        # edge, never a 500 from the store driver.
+        s = self.client.post(
+            "/api/reports/not-a-uuid/deflection-rendered")
+        self.assertEqual(s.status_code, 422)
+
+    def test_deflection_seal_refused_without_live_deflection(self):
+        r = self.client.post("/api/reports", json={
+            "source_channel": "member_web",
+            "reporter_ref": "member-tomas@example.edu",
+            "verification_tier": "authenticated_member",
+            "content_text": "The corridor recycling bin is overflowing.",
+            "provenance": {"source": "member_web"}})
+        self.assertFalse(r.json()["emergency_redirect"])
+        s = self.client.post(
+            f"/api/reports/{r.json()['report_id']}/deflection-rendered")
+        self.assertEqual(s.status_code, 409,
+                         "no live deflection on this card — sealing it "
+                         "would be a false event")
+
     def test_openapi_schema_emits_the_seam(self):
         r = self.client.get("/openapi.json")
         self.assertEqual(r.status_code, 200)

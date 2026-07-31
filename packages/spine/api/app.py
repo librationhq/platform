@@ -13,6 +13,7 @@
 # then the API accepts an explicit reporter_ref and the tier law holds
 # (tier is provenance, never a verdict).
 import os
+import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, Literal
@@ -58,6 +59,65 @@ class ReportOut(BaseModel):
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
+
+
+class DeflectionSealOut(BaseModel):
+    sealed: bool
+    already_sealed: bool = False
+
+
+@app.post("/api/reports/{report_id}/deflection-rendered",
+          response_model=DeflectionSealOut)
+def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
+    """The surface confirms the §5.8 deflection RENDERED to the reporter —
+    only then does `redirect.deflection_sealed` stage (a seal for an
+    unshown surface would be a false event). One seal per card, held
+    UNDER CONTENTION: the card row is locked FOR UPDATE for the
+    check-then-insert (the leg-3 door reproduced the unlocked race and
+    its duplicate landing in the INSERT-only chain). Refused 409 when
+    the card carries no live deflection."""
+    from fastapi import HTTPException
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT r.card_id, c.overlay FROM spine.reports r "
+                    "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
+                    "AND c.card_id = r.card_id "
+                    "WHERE r.tenant_id = %s AND r.report_id = %s "
+                    "FOR UPDATE OF c",
+                    (tenant_id, report_id))
+                row = cur.fetchone()
+                if row is None:
+                    raise HTTPException(404, "unknown report")
+                card_id, overlay = row
+                if overlay != "engaged":
+                    raise HTTPException(
+                        409, "no live deflection on this card — sealing "
+                             "it would be a false event")
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND literal = 'redirect.deflection_sealed'",
+                    (tenant_id, card_id))
+                if cur.fetchone()[0] > 0:
+                    return DeflectionSealOut(sealed=True,
+                                             already_sealed=True)
+                import json
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES "
+                    "(%s, %s, 'redirect.deflection_sealed', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": str(report_id),
+                        "_actor": {"type": "system_job",
+                                   "ref": "member_web_surface"}})))
+    return DeflectionSealOut(sealed=True)
 
 
 @app.post("/api/reports", response_model=ReportOut)
