@@ -128,7 +128,16 @@ sorted; checked items are pruned once their proof is in the record.*
       epoch-pinned leases + dead-letter · closed-literal version table —
       THE card.proof_finalized VERSIONED SCHEMA ACT lands here, the G-4
       proposal discharged · chains/Merkle/checkpoints/anchors ·
-      quarantine) · 0003 cards + H-5 tuple axes + notices + audience
+      quarantine; **0002 PRECONDITION (door F-2): the LIVE apply harness —
+      real PostgreSQL via the Live-rule 2026-07-18 Docker protocol (pgrep
+      check → launch → alpine egress probe); the harness's catalog-level
+      RLS check (`pg_class.relrowsecurity/relforcerowsecurity` +
+      `pg_policies`) is the REAL enforcement, the stdlib lint the floor;
+      the harness computes + reconciles `file_sha256` (0001's in-file
+      self-record is a placeholder by construction, F-5); F-3's counting
+      tripwire (every CREATE-TABLE shape strictly parsed or the file
+      refuses) rides 0002's test slice through the door**) · 0003 cards +
+      H-5 tuple axes + notices + audience
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria

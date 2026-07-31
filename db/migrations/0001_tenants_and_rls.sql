@@ -54,6 +54,10 @@ CREATE POLICY tenant_isolation ON spine.tenants
 -- Meridian Ridge University is fictional; its people use @example.edu and
 -- 555-01xx registers exclusively (the demo's PII-lint law, carried over as
 -- oracle law per D-009 item 3).
+-- Door F-1 (slice-1 review): the seed must satisfy the very FORCE it just
+-- wrote — set the tenant context so the derived WITH CHECK passes for ANY
+-- applying role, superuser or not (self-consistent under this file's own law).
+SET LOCAL app.tenant_id = '00000000-0000-4000-8000-000000000001';
 INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)
 VALUES ('00000000-0000-4000-8000-000000000001',
         'meridian-ridge',
