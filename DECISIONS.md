@@ -4289,3 +4289,66 @@ Done, per phase: every AC green against its ratified floor · oracle green · te
 
 Break this into steps, tasks, sub-tasks — each preceded by care, each followed by proof. The pride is not a feeling I'm asking you to chase; it is what the proof will produce. **GO.**
 ```
+
+---
+
+## D-078 · v1.20 — THE START MANIFEST and governed test growth; the CX-02 cure lands — 2026-07-31
+
+**Context.** The Witness-Codex inaugural exam (report sha `eb98dbcd…`)
+returned P0 CX-02: the campaign hand's G-1 commit edited an oracle test the
+contract had declared agent-unwritable, and the deeper seam — E19.7's
+frozen-tests law and the charter's test-first law cannot both be obeyed
+over a months-long build unless the corpus splits the immutable acceptance
+root from governed test growth. THE FOUNDER'S WRITTEN RESOLUTION, in
+session, verbatim: **"Q-3: rec 1. Q-4: rec 1. Go."** (the golden sentence;
+EXPLICIT NULL — no E16.2 loop ran; full resolution rows in the vault flags,
+2026-07-31).
+
+**The amendment (paired act).** Vault `5dbdd47`: E19.7 re-titled "Anchors
+are unwritable; tests grow only under law" — THE START MANIFEST
+(founder-written-amendment-only, pins re-seated in the same act) + the one
+lawful test-growth door (append-only, maker≠checker, every addition
+disclosed; weaken/delete/skip/bypass any existing check, or edit an anchor
+under color of growth = campaign P0); §17 v1.20 row; the platform pair
+mirrors both byte-identically in this commit. This commit: the contract's
+Amendment 1 (the manifest table + the governed door + the adjudication
+below) and the checker's pins re-seated under the founder's amendment
+authority.
+
+**The post-act pins (the circularity ledger — this record is where the
+two-file loop grounds):**
+- `CAMPAIGN_CONTRACT.md` (amended): sha256
+  `f508e55a2a06fe66c1e952d596c8b0b41b3c5f2bd1d38adbd2064887c0e2b1ba`
+  (prior: `bb8b5149…`, the D-077 seating) — pinned as CONTRACT_SHA256.
+- `evals/check_pins.py` (the enforcement root, post-act): sha256
+  `e015de48f639022e353799c5ccfbecc661aee20d51ce5d930691b5bd49bfc866`
+- `exchange/MERGED_FLOORS_PROPOSAL.md`: sha256 `7b3892ba…` — pinned as
+  FLOORS_SHA256 (new manifest member; the acceptance basis cannot drift
+  silently).
+Either file of the contract/checker pair changing alone breaks the loop;
+changing both coherently requires the founder's written amendment; both
+witness offices recompute every pin from bytes each run.
+
+**G-1 adjudicated.** The `80d33b0` CANONICAL addition is RATIFIED
+RETROACTIVELY as the first governed test-growth addition — additive in
+direction, oracle green, examined by the office in the very finding it
+cures — effective at this landing, per the founder's resolution.
+
+**Process.** The arc was DECLARED OPEN at the resolution filing (vault
+`876d44e`); the law landed vault-first (`5dbdd47`), the instrument lands
+in this commit; the same-breath adversarial review launches with both
+whole-commit hashes in its byte-archived brief (CX-05's own sharpening),
+attacks under PRE-change law with sharpen-never-soften burden on the
+change; THE ARC CLOSES ON IT. Restart-gate leg ② is satisfied at this
+landing + launch per E17.1's effect-on-recording; a review P0 re-pauses
+everything, standing rule.
+
+**Gate check.** E17.1 (semantic law change: arc + same-breath review) ·
+E19.7 v1.20 (its own first application: these pin edits ride the founder's
+written amendment) · E16.5 (the office quotes the resolution in full next
+run).
+
+**Prime Directive trace.** The cage that caught its own maker now names the
+one door honest work needed — and walls it.
+
+**Confidence.** High; adversarially reviewed in the same breath.

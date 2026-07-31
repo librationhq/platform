@@ -109,6 +109,38 @@ second office (Witness-Codex) inaugural run = **the governance foreign exam,
 ≤2026-08-07**, then monthly (third Mon), cross-attesting the first office's
 chain head every run. Renewals cite the latest report.
 
+## Amendment 1 — v1.20: THE START MANIFEST and governed test growth (2026-07-31)
+
+**Authority:** the founder's written resolution of witness P0 CX-02, in
+session, verbatim: **"Q-3: rec 1. Q-4: rec 1. Go."** — adopting the split
+this section enacts (the vault flags rows of 2026-07-31 carry the full
+resolutions; the E19.7 v1.20 amendment lands in the same act, vault
+`5dbdd47`). Where this section and the Anchors paragraph above differ, this
+section governs; every other clause of this contract stands unchanged.
+
+**THE START MANIFEST — immutable; changed ONLY by the founder's written
+amendment, with the affected pins re-seated in the same act:**
+
+| Artifact | Pin |
+|---|---|
+| `CAMPAIGN_CONTRACT.md` (this file, incl. this manifest) | `CONTRACT_SHA256` in `evals/check_pins.py`; the post-amendment value is recorded in the append-only D-078 |
+| The Card (the canon's §0 block) | `CARD_SHA256` in `evals/run_evals.py` — `e6859954…` |
+| `1_Vision.md` | `VISION_SHA256` in `evals/check_pins.py` — `19c6fc0a…` |
+| The acceptance-oracle core (`evals/run_evals.py`) | drift-guarded byte-exact against the canon's §22 on every run |
+| `evals/check_pins.py` (the enforcement root) | its post-amendment sha256 is recorded in the append-only D-078 — the two-file circularity (the contract pins the checker's record; the checker pins the contract) resolves through the ledger: either file changing alone breaks the loop, changing both coherently requires the founder's written amendment, and both witness offices recompute every pin from bytes on every run |
+| `exchange/MERGED_FLOORS_PROPOSAL.md` (the ratified AC floors, D-058) | `FLOORS_SHA256` in `evals/check_pins.py` |
+
+**GOVERNED TEST GROWTH — the one lawful door (E19.7 v1.20):** new tests and
+checks land APPEND-ONLY under maker≠checker review, each addition disclosed
+in its commit; weakening, deleting, skipping, or bypassing any existing
+check — or editing an anchor under color of test growth — is a campaign P0.
+
+**G-1 adjudicated:** the 2026-07-31 `check_pins.py` CANONICAL addition
+(commit `80d33b0`) is **RATIFIED RETROACTIVELY** as the first governed
+test-growth addition — additive in direction, oracle green, examined by the
+office in CX-02 itself — effective at this amendment's landing, per the
+founder's resolution.
+
 ## §C — THE FOUNDER'S CHARTER, VERBATIM (the campaign's golden sentence)
 
 ```text

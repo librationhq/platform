@@ -14,9 +14,16 @@ import hashlib, os, sys
 VISION_SHA256 = "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0"
 
 # The §19 campaign mission contract (CAMPAIGN_CONTRACT.md, seated 2026-07-31,
-# D-077). Agent-unwritable while the campaign runs (E19.7); re-pin ONLY on
-# the founder's written amendment, in the same act.
-CONTRACT_SHA256 = "bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9"
+# D-077; Amendment 1 = v1.20's START MANIFEST, D-078). Founder-amendment-only
+# (E19.7 v1.20); re-pinned here in the same act as each written amendment.
+# History: bb8b5149… (D-077 seating) → this value (v1.20, D-078).
+CONTRACT_SHA256 = "f508e55a2a06fe66c1e952d596c8b0b41b3c5f2bd1d38adbd2064887c0e2b1ba"
+
+# The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
+# — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
+# drift; lowering any floor requires a founder-recorded amendment with
+# evidence (the artifact's own law), re-pinned here in that same act.
+FLOORS_SHA256 = "7b3892ba160d2e33f5ebed7e05d8e1997b4c594f5b4ba8c45a518cfa64403532"
 
 CANONICAL = [
     "README.md", "GROUNDWORK.md", "GROUNDWORK_VERIFICATION.md",
@@ -47,7 +54,11 @@ def main() -> int:
     )
     ok = _pin(
         "CAMPAIGN_CONTRACT.md", CONTRACT_SHA256, "contract pin",
-        "the mission contract is agent-unwritable (E19.7); re-pin only on the founder's written amendment (D-077)",
+        "the mission contract is founder-amendment-only (E19.7 v1.20); re-pin only with his written amendment (D-077/D-078)",
+    ) and ok
+    ok = _pin(
+        "exchange/MERGED_FLOORS_PROPOSAL.md", FLOORS_SHA256, "floors pin",
+        "the ratified AC floors are a START MANIFEST member (D-058/D-078); lowering a floor requires a founder-recorded amendment with evidence, re-pinned in the same act",
     ) and ok
     missing = [f for f in CANONICAL if not os.path.exists(f)]
     if missing:
