@@ -16,7 +16,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-11 is IN FLIGHT.**
+> reminder). **G-12 is IN FLIGHT.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -76,6 +76,27 @@ sorted; checked items are pruned once their proof is in the record.*
       note body · one-clause notes-intro precision — both later
       declared passes. Statespec verified unaffected (cites cure-IDs,
       never cell positions; 27/27). Prune next pass.
+- [x] **G-11 · CLOSED 2026-07-31 on the door's CONFIRMED (`0f909fa`
+      pushed; the door's two P3s folded into the close per its own
+      prescription — the toll-free/short-code re-wrap + the §4 sibling
+      row's CLASS-EDIT pointer).** §8c's small tail: item 10 — the six
+      CSP bake-off criteria consolidated as ONE list at the Phase-2
+      reading site, checker-proven WORD-FAITHFUL to both sources
+      (D-019's five + D-037.6's sixth; both records 0-byte untouched,
+      append-only law; the W10-4 "pointing record" ruling honored) ·
+      item 11 VERIFIED in place (the binding-form note at
+      GROUNDWORK_VERIFICATION 203–204) · item 12 VERIFIED with exact
+      citations — (b) P0 channel VESTED 2026-07-30 (vault §18:1288,
+      receipt confirmed) · (c) stall runner SEATED 2026-07-31 (vault
+      §18:1250, confession+cure one record) · (a) VOID check docked to
+      the Phase-1 product-oracle slice (the Notes stub). **RULED-ORDER
+      JUDGMENT at this close (charter §C line: "Then §6's eight steps
+      as vertical slices until one ADA report walks the whole loop and
+      AC-1..16 hold"): the restructure queue yields — THE FIRST
+      VERTICAL SLICE opens as G-12. §8c items 8 (cure-attribution
+      wholesale; NOT purely zero-loss, needs its own declared-transform
+      design) and 9 (generative counts; code+doc) PARK in Next,
+      un-numbered until opened.** Prune next pass.
 
 
 ## Next
@@ -85,25 +106,35 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [ ] **G-11 · §8c's small tail — items 10+11+12-verify** [OPENED
-      2026-07-31 — in flight; batching judgment recorded at G-10's
-      close]: (10) CSP bake-off criteria consolidation — D-019's five
-      criteria + D-037.6's sixth become ONE list where the Phase-2
-      bake-off will read it (locate both, consolidate additively with a
-      pointer from the non-binding site) · (11) verify the wave-5
-      archive note exists as the binding-form statement (likely already
-      in place — confirm, no edit if so) · (12) verify the vesting
-      stubs' state and record it: (b) founder P0 channel VESTED
-      2026-07-30 ✓ and (c) stall runner SEATED via launchd ✓ (both
-      already retired with dated notes — confirm the notes exist);
-      (a) the VOID check explicitly re-docketed to the Phase-1 product
-      oracle slice (AC-8's family — a BUILD item, not a restructure).
-      Items 8 (cure-attribution normalization, wholesale — HEAVY, and
-      NOT purely zero-loss: parentheticals are woven into sentence
-      grammar; needs its own declared-transform design) and 9
-      (generative counts — code+doc tooling) open later as G-12/G-13,
-      each its own goal. Same discipline: declared transforms · pinned
-      zero-loss where prose moves · oracle green · door before push.
+- [ ] **G-12 · VERTICAL SLICE 1 — the walking skeleton's first step**
+      [OPENED 2026-07-31 — in flight, per the ruled-order judgment at
+      G-11's close]: §6 step 1, "member web report → typed intake" made
+      REAL — a member submits a report on the platform's own web
+      surface and it lands as a typed Report + `report.received` (+
+      `report.media_stored` where attached) in the LIVE migration-zero
+      store (0004's reports + 0002's sealed events, the atomicity law
+      honored: domain row + staged event in ONE transaction), with the
+      §5.1a deterministic emergency floor live AT INTAKE (the standing
+      911 line + the versioned multilingual tripwire + the affirmative
+      control — D-026; no model in this slice), §5.0's tiering/shield
+      posture respected at the boundary, fictional-register fixtures
+      only (pii-lint law). OPENING DUTIES next pass: read §5.0 whole +
+      §6 step 1's exact scope + D-007/D-008 (stack/a11y floors) → the
+      runtime-scaffold decisions this slice forces (web framework ·
+      app layout · how the harness's Docker protocol serves dev) land
+      as §14 record D-081 BEFORE code → red-first tests (SDD/TDD law)
+      → build → oracle grows a slice gate ONLY via the governed door
+      (v1.20: append-only test growth, fresh maker≠checker) → door →
+      push on CONFIRMED. The charter's own trigger: a deep redundancy
+      pass after each vertical slice lands.
+- [ ] **PARKED · §8c item 8** — cure-attribution normalization,
+      wholesale (inline "(cures …)" → trailing per-section provenance
+      lines). NOT purely zero-loss; opens later with its own
+      declared-transform design turn. Known feed-ins: the G-9 door's
+      quiet-hours/X-4 weld note.
+- [ ] **PARKED · §8c item 9** — kill the hardcoded-extent class
+      (counts/ranges become generative or self-updating; code+doc
+      tooling). Opens later as its own goal.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
