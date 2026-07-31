@@ -16,7 +16,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-7 is IN FLIGHT.**
+> reminder). **G-8 is IN FLIGHT.**
 
 - [x] **G-5 · MIGRATION ZERO — CLOSED 2026-07-31 on slice 7's round-2
       CONFIRMED (`50c9791` pushed; origin/main carries the whole).**
@@ -76,19 +76,21 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [ ] **G-7 · Demo-as-reference practice** [OPENED 2026-07-31 — in
-      flight]. D-009 item 3, 2–4h: `npm run dev` in `~/Work/Libration
-      Continuity AI Demo` + walk the running PULSE surfaces + read
-      `src/fixtures/*` whole + the three guard scripts (soul-check ·
-      pulse-brand-check · pii-lint) as the behavioral reference for the
-      platform's own surfaces — reference, NEVER alibi (demo-inherited
-      behavior needs independent justification, crucible law). Outcome =
-      practice notes banked here (what the demo's shapes teach the
-      walking skeleton: presumed≠confirmed surfaces vs our 5.6a
-      projections · fixtures vs our 0003–0007 tables · guard patterns vs
-      the oracle); no repo code.
-- [ ] **G-8 · §8c item 3**: AC-1..16 as a table in §6 (ID · property ·
-      negative test · source cure); then §8c items 4–12 as later goals.
+- [x] **G-7 · CLOSED 2026-07-31 on the practice evidence** (D-009 item
+      3): dev server run live · BOTH deep doors walked end-to-end via
+      /browse (the INC-4471 thread report→understanding→routing→
+      assignment→stale-clock re-route→audience shaping→approval→send→
+      close→20-event sealed proof + tamper demo; the INC-4820 correction
+      door with its 34-event chain and full escalation ladder) · ALL 11
+      fixture files read whole (2,443 lines) · the three guards read
+      (pii-lint whole; soul-check's 20+ rule inventory + brand-check's
+      doctrine structurally). PRACTICE NOTES banked in Notes below;
+      no repo code, nothing inherited as alibi.
+- [ ] **G-8 · §8c item 3** [OPENED 2026-07-31 — in flight]: AC-1..16 as
+      a table in §6 (ID · property · negative test · source cure) —
+      GROUNDWORK.md is a canonical file: the edit is additive-structural,
+      zero-loss on the existing AC prose, and goes through the door
+      before push; then §8c items 4–12 as later goals.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
@@ -213,3 +215,64 @@ sorted; checked items are pruned once their proof is in the record.*
 - 2026-07-31: traveling-copy law meets §22 wiring — a future master→copy
   refresh of `3_Engineering.md` will overwrite the per-repo GATES wiring;
   re-wire + re-run the bootstrap is a named step of every refresh here.
+- 2026-07-31 | **G-7 PRACTICE NOTES — the demo as behavioral reference**
+  (reference NEVER alibi: each adoption needs independent justification).
+  **(a) The walk CONFIRMS migration zero's laws on daylight surfaces:**
+  "gateway-accepted, not the same as read" + "0 confirmed reads" live on
+  the send surface (= 5.6a ceiling CHECK) · "presumed not confirmed (no
+  ack yet)" on every page event · the triad on every notice card (sent
+  under a NAME · approved by a NAME · nextUpdate/expiry always shown) ·
+  the trim = a named human's ratified removal WITH reason, and the
+  removed group keeps a calmer planned notice (obligation survives
+  narrowing — our impact_deltas + suppression pair) · supersede-never-
+  rewrite rendered verbatim ("struck and superseded, pointing to its
+  correction… never silently rewrites") · the escalation ladder runs to
+  the honest terminal "standing executive decision — the system holds
+  the record, it does not auto-resolve" · declared dependencies feed the
+  radius ("cover me here") · cross-incident coherence surfaced (same
+  wing, water + cooling; "the guidance accounts for both").
+  **(b) Shapes our tables must HOLD (walking-skeleton checkpoints):**
+  per-datum provenance origin told/resolved/inferred + per-field
+  confidence (soul Rule P — datum grain) → the U1–U8 envelope + traces ·
+  routing trace = ordered NODE path with per-node notes + rule basis →
+  routing_records node-granular · assignment reasoning = named factors
+  (issue_type/asset_ownership/skill/shift/workload/approval_rule) ·
+  notice content = the 9-field shape (whatChanged/whereItMatters/
+  whoAffected/status/alternatePlan/whatToDo/nextUpdateAt/expiresAt/
+  contactPath) → feeds the G5S6-5b artifact-shape CHECK at the composer
+  slice · LABELED auto-approval (viaPolicyNodeId, "never silent") +
+  routing OVERRIDE (decision='overridden' + finalOwner + reason) →
+  confirm the 74-literal vocabulary carries both at the orchestrator
+  slice · expectedUndeliverable escalates to ONE NAMED owner (our
+  restore_reach/suppressions match) · sensor self-report HOLDS
+  uncorroborated ("one sensor is a rumor") until a NAMED human
+  corroborates on two sources independent in BOTH sourceType AND
+  circuit (a checkable independence predicate for verification_params) ·
+  mismatch detection: asset-state change invalidates live guidance +
+  system-drafts a correction into pending named-human approval (our
+  coherence_tasks flow) · the WITHHELD notice with reason preserved and
+  the clean NO-NOTICE resolve are first-class outcomes ("restraint is
+  part of the product") · emergency = recognized then REFUSED: card
+  'redirected', notice set stays EMPTY (refusal proven by absence) ·
+  the judgment litany as data (authority citation · published bounds ·
+  recorded reason · protect-not-punish; overrule via correctionOf).
+  **(c) Guard patterns → oracle test-growth candidates (governed door,
+  each; none adopted silently):** soul-check's method = extract
+  user-visible claims from surface code and lint against the record's
+  truth (accomplished-verb ban on counts · among-reached never "read" ·
+  the sealed-EXPORT summary held to the same honesty as daylight) → a
+  projection-honesty test class when console surfaces exist · guards
+  prove THEMSELVES on synthetic breach corpora (soul self-test, brand
+  --self-test; our expect_fail witnesses are already this discipline) ·
+  lints fail CLOSED on unparseable shapes (their JSX-peel note = our
+  F-3 law) · fictional registers @example.edu / 555-01xx + a pii-lint
+  BEFORE any synthetic-campus fixture lands (D-019's test-mail domain) ·
+  asset-keyed-never-people-roster rules (queue/graph/cartography) = UI
+  analogs of §5.5 anti-locating, testable at the console slice.
+  **(d) Divergences to respect:** demo chains are per-incident straight
+  chains (sealOf/GENESIS) vs our tenant-wide store + Merkle/checkpoints/
+  TSA · demo event kinds (Sensed/Decided/…/Corrected) are a PRESENTATION
+  vocabulary — the 74 literals are the law; map, never import · demo
+  understanding is pre-scripted (honestly labeled) — U1–U8 is the real
+  envelope. **(e)** Phase 1's walking skeleton = door 1's beats run on
+  real machinery; the demo IS the acceptance choreography reference.
