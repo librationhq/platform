@@ -16,7 +16,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-6 is IN FLIGHT.**
+> reminder). **G-7 is IN FLIGHT.**
 
 - [x] **G-5 · MIGRATION ZERO — CLOSED 2026-07-31 on slice 7's round-2
       CONFIRMED (`50c9791` pushed; origin/main carries the whole).**
@@ -49,6 +49,24 @@ sorted; checked items are pruned once their proof is in the record.*
       dek_envelope_unique covering shredded rows = D-022.3's intent
       (re-issue post-shred refuses; restore re-destroys). Prune next
       pass.
+- [x] **G-6 · CLOSED 2026-07-31 on the door's round-2 CONFIRMED
+      (`91cc9f1` pushed).** The one-day spike ran LIVE on PG 18.4:
+      procrastinate 3.9.0 and pgqueuer 1.3.2 BOTH proven C1-atomic
+      (enqueue → ROLLBACK → count 0 on our own transaction); workers
+      both consumed; C2/C4/C5 surfaces + shipped SQL verified. **PICK =
+      procrastinate, §14 record D-080** (versioned SQL defer contract —
+      no library in the write path · boring deps · ~7-year track record
+      · heartbeat+stalled-sweep recovery; pgqueuer honestly credited;
+      DBOS→Temporal trigger restated without drift). THE DOOR WORKED
+      TWICE OVER: round 1 REFUSED on a verified-false "~6 weeks" span in
+      the record (a transposition, caught via live PyPI dates before
+      push) → cured on the local commit's own bytes → round 2 graded
+      every cure TRUE against primary evidence, append purity 4415+70
+      EOF-pure, anchors byte-identical, the spike log reproduced
+      byte-identical on the checker's own re-run. Integration dockets
+      live in D-080 (queue-plane schema placement + worker-role grants
+      at the first orchestrator slice; payloads are refs, never
+      person-content). Prune next pass.
 
 
 ## Next
@@ -58,44 +76,17 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [ ] **G-6 · Queue-library one-day spike** [OPENED 2026-07-31 — spike
-      RUN, D-080 WRITTEN, at the door]. Both candidates ran LIVE on PG
-      18.4 (Docker protocol, py3.14): procrastinate 3.9.0 · pgqueuer
-      1.3.2 (moved from the record's 1.2.0 — evidence-date honesty).
-      BOTH C1-atomic (enqueue → ROLLBACK → count 0, proven): procrastinate
-      via its VERSIONED SQL function (`procrastinate_defer_jobs_v1` — no
-      library in the write path); pgqueuer via its driver wrapping our
-      conn. Workers both consumed live; C2/C4/C5 surfaces recorded.
-      **PICK: procrastinate** (versioned SQL contract for same-tx defer ·
-      boring deps psycopg/croniter vs uvloop/pydantic/typer stack · v3.x
-      maturity vs fast-moving 1.x · heartbeat+stalled-sweep recovery) =
-      §14 record **D-080** (DBOS→Temporal escalation trigger restated;
-      integration dockets: queue-plane schema placement + worker-role
-      grants at the first orchestrator slice; payloads are refs, never
-      person-content). Closes on the landing's door CONFIRMED.
-      [DOOR ROUND 1 — REFUSED on ONE blocking find, cured pre-push:
-      F1 P2 my "~6 weeks" span on pgqueuer's 1.2.0→1.3.2 move was FALSE
-      (PyPI live: a ~12-day move; the 41-day figure belongs to
-      procrastinate's 3.9.0 release — a transposition; decision-neutral,
-      direction-preserving, but a verified-false claim in a §14 record)
-      — CURED on the local commit's own new bytes: fortnight truth + the
-      ~6-weeks span reseated on procrastinate + F3's offered tighten
-      (~7-year track record, 3.x since 2025-01). Checker verified
-      everything else CLEAN: pure EOF append 4415+69 · anchors
-      byte-identical · spike log REPRODUCED byte-identical on the
-      checker's own re-run · every C1/C3/C4 claim matched to the log ·
-      defer SQL verified verbatim in the shipped queries.sql ·
-      heartbeat/stalled machinery + events trail + SKIP LOCKED verified
-      in shipped source · D-004 quotes verbatim, trigger restated
-      without drift · P4 residues banked: dependency lists abridged
-      (boring omissions, neutral) · RLS law-lint scope note (lint
-      parses db/migrations/*.sql only; queue DDL as a migration would
-      trip L2/F-3 — anticipated by the schema-placement docket) ·
-      "sequestration law" is a loose citation, nearest seats ARCH §5.0
-      + person-content-by-reference (strictest direction, no new
-      ruling).]
-- [ ] **G-7 · Demo-as-reference practice** (2–4h; D-009 item 3 — `npm run
-      dev` + `src/fixtures/*` + guard scripts; reference, never alibi).
+- [ ] **G-7 · Demo-as-reference practice** [OPENED 2026-07-31 — in
+      flight]. D-009 item 3, 2–4h: `npm run dev` in `~/Work/Libration
+      Continuity AI Demo` + walk the running PULSE surfaces + read
+      `src/fixtures/*` whole + the three guard scripts (soul-check ·
+      pulse-brand-check · pii-lint) as the behavioral reference for the
+      platform's own surfaces — reference, NEVER alibi (demo-inherited
+      behavior needs independent justification, crucible law). Outcome =
+      practice notes banked here (what the demo's shapes teach the
+      walking skeleton: presumed≠confirmed surfaces vs our 5.6a
+      projections · fixtures vs our 0003–0007 tables · guard patterns vs
+      the oracle); no repo code.
 - [ ] **G-8 · §8c item 3**: AC-1..16 as a table in §6 (ID · property ·
       negative test · source cure); then §8c items 4–12 as later goals.
 
