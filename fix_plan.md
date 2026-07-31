@@ -135,11 +135,27 @@ sorted; checked items are pruned once their proof is in the record.*
   (maker≠checker), local gate GREEN 11/11 pasted; demo main CI runs
   in_progress at pass end → **CLOSED 2026-07-31: demo main ai-code-gates
   SUCCESS @4f9c4e7; vault flags RESOLUTION row filed (`7cd898c`) citing
-  all three PR links + green runs.** Pair refreshes IN FLIGHT 2026-07-31:
-  demo PR #72 (full gate 11/11 local) · Website PR #103 (check:canon ✓
-  local) · DS PR #22 (canon ✓ local; Vision copy caught up to
-  post-Amendment-3, pin traveling with it) — merge each on green CI, then
-  this company-lane thread is DONE.
+  all three PR links + green runs.** Pair refreshes: **demo #72 MERGED +
+  Website #103 MERGED (2026-07-31, green CI)**. DS #22 went red on a REAL
+  find — the refresh exposed DS's older SECOND guard
+  (constitution-guard.mjs, HARDCODED pre-v1.17 Card hash 724c7658…,
+  Card-only, fully subsumed by the self-referential check). Ruled-class
+  cure (the 07-30 self-referential design): guard RETIRED — CI step +
+  package script + file — executed by THE FOUNDER'S OWN HAND in session
+  (`d95c893`; the harness rightly refused the agent's hand on a guard
+  deletion); canon check green + JSON validated in his output. Merge #22
+  on green CI closes the company lane.
+- 2026-07-31 | STANDING AUTHORITY RECORDED (E19.6 spirit, harness layer):
+  the founder, by his own hand in session, wrote explicit permission
+  allow-rules into ~/.claude/settings.json — 11 rules (ScheduleWakeup ·
+  git push · gh pr create/merge/view/diff/checks · gh run list/view ·
+  grep · npm run), then 4 scoped Edit/Write rules (~/Work/** + the
+  memory dir) — deterministic law replacing the contextual classifier
+  for the campaign's routine chartered acts. Deliberately NOT allowed:
+  gh api mutations, force-pushes, resets, and edits outside the scoped
+  trees (settings.json itself stays out of the agent's reach — the
+  machine cannot write its own cage). Verified binding mid-session:
+  demo #72 + Website #103 merged under the Bash rules.
 
 - 2026-07-31: §8c item 12's stub ledger, current truth — (a) the VOID check
   vests in the Phase-1 product oracle (AC-8's family); (b) the founder P0
