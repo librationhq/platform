@@ -837,23 +837,9 @@ campus-subdomain email sending under the 2024+ bulk-sender rules.
 
 ### 5.7 Prove — the sealed spine
 
-**Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
-· route.* · workorder.* · assign.* · impact.* · notice.* · **protect.\***
-(`obligation_discharged` — the discharge law's seal, D-059) · delivery.* ·
-redirect.* · correction.* · claim.* *(admitted to this prose list per
-D-059 — it sat in the authoritative table with no prose sibling, the
-same omission class)* · appeal.* · **card.\*** (`card.merged` ·
-`card.reopened` · `card.reterminalized` — card-level lifecycle only;
-disposition seals as `report.dispositioned`, its single home — cures W4A-3's
-double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
-confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
-`exit_accounting` (W8A-2) · **`clock_paused{cause: hold|discovery|restore|exit}`
-· `clock_resumed{cause?}` · `hold_placed` · `hold_lifted`** — the pause/hold family
-named as LITERALS per W9-3: the effective-clock verifier computes over these,
-and "clock events" as a description was the same
-closed-taxonomy contradiction cured
-per W3-audit and again per W8A-2) · degrade.* · restore.* · anchor.* ·
-access.*`. Every event:
+#### Store physics
+
+Every event:
 `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
 row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
 trigger guard; **THE ATOMICITY LAW (cures X-9): a domain-state mutation and
@@ -911,6 +897,26 @@ is human-reconciled, never silently dropped. **Actor is never
 nullable** — every event answers "who"; `card_id` is nullable only for the
 enumerated system-scoped namespaces (§5.9).
 
+#### The closed taxonomy (one table)
+
+**Event taxonomy** (namespaced, closed set, versioned): `report.* · understand.*
+· route.* · workorder.* · assign.* · impact.* · notice.* · **protect.\***
+(`obligation_discharged` — the discharge law's seal, D-059) · delivery.* ·
+redirect.* · correction.* · claim.* *(admitted to this prose list per
+D-059 — it sat in the authoritative table with no prose sibling, the
+same omission class)* · appeal.* · **card.\*** (`card.merged` ·
+`card.reopened` · `card.reterminalized` — card-level lifecycle only;
+disposition seals as `report.dispositioned`, its single home — cures W4A-3's
+double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
+confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
+`exit_accounting` (W8A-2) · **`clock_paused{cause: hold|discovery|restore|exit}`
+· `clock_resumed{cause?}` · `hold_placed` · `hold_lifted`** — the pause/hold family
+named as LITERALS per W9-3: the effective-clock verifier computes over these,
+and "clock events" as a description was the same
+closed-taxonomy contradiction cured
+per W3-audit and again per W8A-2) · degrade.* · restore.* · anchor.* ·
+access.*`.
+
 **THE CLOSED LITERAL TABLE (cures X-16 — a wildcard namespace list is
 extensible, not closed; this table is AUTHORITATIVE, prose wildcards are
 shorthand, never license; payloads as specified at each literal's emission
@@ -942,6 +948,8 @@ performed · `anchor.` superseded · `access.` member_view ·
 export_generated · export_superseded · audience_viewed · door_answered ·
 holder_registered. **A literal not in this table does not exist; adding
 one is a versioned schema act.**
+
+#### Appeals + the door
 
 **Appeal and contest — machinery, not a table cell (cures S2-2).** The
 taxonomy gains the **`appeal.*` family**: `appeal.opened{by, concerns —
@@ -999,11 +1007,15 @@ unwarned," and graduation must not close the only door; the door's own
 record-retention slice rides the F-006 fork beside the reach-ref clock. No verdict in this system — including `not_campus`, a narrowing,
 or `no_impact_beyond_repair` — is unappealable or secret.
 
-**Export redaction (floor 2 at the last boundary):** proof exports redact
-reporter identity by the same structural-view law as every foreign projection
-(§5.3); the institution receives who decided, who approved, who was reached —
-never who reported, unless lawful compulsion opens that door through the
-D-014 lawful-order pathway.
+**The member's own record (E10.6).** Any member may view their record: notices
+addressed to them, delivery states, their reports' dispositions — redacted of
+others' person-data; **the access itself is logged** (`access.member_view`,
+E10.2: who looked, at what, when). Honored by Libration directly if the
+institution will not — *the direct-honor clause's collision with FERPA's
+school-official framework is open fork F-005; the covenant text stands unbent
+here pending the founder's ruling with counsel.*
+
+#### Corrections / confession
 
 **Corrections are events, never edits.** `correction.issued{corrects_event_id,
 reason, actor}` (the family also carries `correction.reach_expired` — W6-1's
@@ -1089,13 +1101,13 @@ rides the lock agenda rather than passing silently.** The ordering is a sealed s
 guard; what it orders is our voice, not the institution's record and not the
 harmed person's own guidance.
 
-**The member's own record (E10.6).** Any member may view their record: notices
-addressed to them, delivery states, their reports' dispositions — redacted of
-others' person-data; **the access itself is logged** (`access.member_view`,
-E10.2: who looked, at what, when). Honored by Libration directly if the
-institution will not — *the direct-honor clause's collision with FERPA's
-school-official framework is open fork F-005; the covenant text stands unbent
-here pending the founder's ruling with counsel.*
+#### Exports
+
+**Export redaction (floor 2 at the last boundary):** proof exports redact
+reporter identity by the same structural-view law as every foreign projection
+(§5.3); the institution receives who decided, who approved, who was reached —
+never who reported, unless lawful compulsion opens that door through the
+D-014 lawful-order pathway.
 
 **Proof reports.** Per-card sealed export (human PDF + machine JSON): the event
 chain, approvals with evidence hashes, delivery outcomes including `unreached`,
@@ -1139,6 +1151,22 @@ copied without telling us, so global recall is impossible by construction
 and the reissue duty runs exactly as far as the registry — as-of-checkpoint honesty
 is preserved AND the institution holding last month's export learns the record
 grew its most material fact.
+
+#### The restore/retention/exit ceremonies
+
+*The restore ceremony's checklist — an index of the steps in the prose
+below (the prose is the law):* **1** declared-gap supersession
+(`restore.performed` + `anchor.superseded`) · **2** in-gap sends re-enter
+typed (`reconciled_send`; sentinel approvals dispatch-invalid by type) ·
+**3** the no-launder rule (pre-anchored commitments only; everything else
+enters `post_gap_attested`) · **4** in-gap internal transitions re-driven
+(safety confirmations re-performed; merges/ratifications re-applied or
+re-ratified) · **5** retention re-execution (in-gap shreds re-executed ·
+in-gap holds re-performed before any clock resumes · the pause bounded and
+paged) · **6** the E11.2 drill asserts shred-state parity, hold survival,
+the superseded-anchor disposition, and post-gap separation. *(The
+retention pause/hold and tenant-exit ceremonies' full law lives in the
+corrections/confession block above (W7-1/W8-1) and D-022.3.)*
 
 **Restore vs already-pushed anchors (cures B-9).** A PITR restore inside the
 ≤5-min anchor cadence can leave an institution-held checkpoint enumerating
@@ -1318,17 +1346,29 @@ state except through the named transitions below.)*
 | `understanding` | `triage_review` | abstention · low confidence · timeout · breaker |
 | `triage_review` | `triaged` | operator completes/ratifies the claims |
 | `received`/`understanding`/`triage_review` | `closed_not_campus` | operator-ratified disposition (§5.1 U1; reporter told; sealed) — reachable from triage too (cures B-10) |
-| `active` | `closed_not_campus` | **late not-campus discovery (cures W4-P2b — the machine had no honest exit for a routed card that turns out to be the city's):** operator-ratified late disposition, allowed only with obligations discharged — the CMMS projection canceled/closed at the vendor, **every audience in the ratified impact estimate honestly ENDED under the discharge law, whose jurisdiction extends to THIS terminal (D-059 — the confirming read caught FX-1's move re-licensed here: this row's earlier words blessed `withdrawn` as discharge): a DISPATCHED audience receives a `corrected` final update telling recipients where the matter went; an UN-SERVED audience is discharged only by the ratifying human's per-audience `protect.obligation_discharged{audience_ref, reason, ratified_by}` seal — the same named human already making this disposition; a draft's `withdrawn` disposes only the draft, never the audience**, **any open unreached-high-need escalation or accepted last-inch task resolved or explicitly transferred (cures W5A-2 — the same obligation class the `merged` guard names)**, the reporter told; sealed like every disposition. Never a quiet abandonment; never `closed_unverified` (which would falsely imply work occurred). AC-1's negative leg extends here: a late disposition that ends a ratified audience with neither the final update nor the discharge seal is red |
-| any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor). **Guard (cures B-3; trigger list completed per D-059 — the FX-1 obligation class was blind to it):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation **OR a ratified audience whose obligation is neither SERVED nor DISCHARGED (drafts disposed, nothing dispatched — the FX-1 shape)** cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves; **the survivor's waiting-state clocks inherit the oldest predecessor age (W14-4: a sealed merge trail is honest, but a serial merge must not re-zero the quiet-veto clocks)**. Merge never disposes of a person-facing obligation |
+| `active` | `closed_not_campus` | **late not-campus discovery (cures W4-P2b — the machine had no honest exit for a routed card that turns out to be the city's):** operator-ratified late disposition, allowed only with obligations discharged **(Guard note G-1)** |
+| any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor) **(Guard note G-2)** |
 | `triaged` | `active` | routing succeeds → resolve + protect tracks open |
 | `triaged` | `routing_exception` → `active` | no owner resolvable → operator routes manually |
-| `received`/`routing_exception`/`triage_review` | *(no state change — seals `report.stale_escalated`; cures X-10: the old row named a target state with no exits, a specified dead-end)* | **pre-track clocks (cures B-18; extended by W13-2 — §5.6's sweep sentence and this table now agree):** a card waiting on a human OR on a wedged pipeline before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the three states where a card waits earliest (`received` is the earliest of all: a queue-wedge with the breaker closed must age visibly, not sit dark) |
+| `received`/`routing_exception`/`triage_review` | *(no state change — seals `report.stale_escalated`; cures X-10: the old row named a target state with no exits, a specified dead-end)* | **pre-track clocks (cures B-18; extended by W13-2 — §5.6's sweep sentence and this table now agree)** **(Guard note G-3)** |
 | any | `redirected_emergency` *(overlay)* | the emergency tripwire (§5.1, model-free) OR U1 fires — overlays the current state; tracks continue; the overlay is a **hold that survives `merged` (via transfer) and blocks every terminal** until `redirect.handoff_confirmed` |
-| `resolved`/`resolved_pending_proof`/`closed_unverified`/`closed_not_campus` | `reopened_for_correction` | **harm/error discovered post-terminal (cures B-8):** a `harm_correction` or material error on a terminal card reopens it into a correction-only state — a fresh notice lifecycle opens on the (frozen) sealed audience-of-record, the delivery machinery re-engages, and the confession ordering (§5.7) governs. **From `closed_not_campus` the correction's reach follows the audience that actually exists (cures W4A-5 as corrected by W5-2; predicate sharpened by W6-5): the decidable predicate is "a dispatched audience-of-record exists" — not the card's state-origin (an `active`-originated card that never dispatched has no reached audience). No dispatched audience → reporter-facing (a wrong disposition corrected to them, re-entering triage if the matter was in fact ours); a dispatched audience-of-record → a `harm_correction` reaches those `harmed_recipients[]` through the full confession machinery exactly as on any other terminal. "The matter is the city's" never voids "our guidance harmed these people." And a harmed person OUTSIDE the frozen audience (secondhand guidance, cures W6-6) may be added to `harmed_recipients[]` by operator-ratified `impact.expanded` operating in the reopened state — the frozen audience bounds the notice machinery, never the confession's reach.** Guidance harm surfaces late more often than mid-flight; the machine must be able to run the confession then |
+| `resolved`/`resolved_pending_proof`/`closed_unverified`/`closed_not_campus` | `reopened_for_correction` | **harm/error discovered post-terminal (cures B-8):** a `harm_correction` or material error on a terminal card reopens it into a correction-only state — a fresh notice lifecycle opens on the (frozen) sealed audience-of-record, the delivery machinery re-engages, and the confession ordering (§5.7) governs **(Guard note G-4)** |
 | `reopened_for_correction` | prior terminal (or `triaged`, if the not-campus verdict itself was the error) | **the correction completes (cures W4A's missing exit row):** every correction-notice terminal + confession-ordering guard satisfied → the card re-terminalizes to the state it reopened from, sealed `card.reterminalized{from_correction}` |
 | `active` | `resolved_pending_proof` | resolve track at `verified_resolved` AND protect track terminal (`closed_unverified` never satisfies the resolved path) |
 | `resolved_pending_proof` | `resolved` | proof report sealed + export verifiable |
 | `active` | `closed_unverified` | resolve track ends `work_done` but verification (§5.4) is unobtainable within its window — an honest terminal state, never dressed as `resolved` — **AND the protect track is terminal under the discharge law (every audience SERVED or DISCHARGED; stated here in the row, not only in the compressed both-tracks sentence, so a table-only implementer cannot re-mint FX-1 at this terminal — D-059)**. **A deferred trigger** (the stale sweep) fires this transition when a blocking notice finally terminates after the verification window has already lapsed (cures B-P3c) |
+
+*Guard notes (§8c item 7 — each note is its row's full guard, moved
+byte-identically from the cell; the cell cites its note; the notes are
+the law exactly as the cells were):*
+
+**Guard note G-1 — `active` → `closed_not_campus` (late not-campus discovery):** — the CMMS projection canceled/closed at the vendor, **every audience in the ratified impact estimate honestly ENDED under the discharge law, whose jurisdiction extends to THIS terminal (D-059 — the confirming read caught FX-1's move re-licensed here: this row's earlier words blessed `withdrawn` as discharge): a DISPATCHED audience receives a `corrected` final update telling recipients where the matter went; an UN-SERVED audience is discharged only by the ratifying human's per-audience `protect.obligation_discharged{audience_ref, reason, ratified_by}` seal — the same named human already making this disposition; a draft's `withdrawn` disposes only the draft, never the audience**, **any open unreached-high-need escalation or accepted last-inch task resolved or explicitly transferred (cures W5A-2 — the same obligation class the `merged` guard names)**, the reporter told; sealed like every disposition. Never a quiet abandonment; never `closed_unverified` (which would falsely imply work occurred). AC-1's negative leg extends here: a late disposition that ends a ratified audience with neither the final update nor the discharge seal is red
+
+**Guard note G-2 — → `merged`:** **Guard (cures B-3; trigger list completed per D-059 — the FX-1 obligation class was blind to it):** a card with an unconfirmed emergency overlay OR a live notice/open unreached-escalation **OR a ratified audience whose obligation is neither SERVED nor DISCHARGED (drafts disposed, nothing dispatched — the FX-1 shape)** cannot go `merged` until every live obligation **transfers to the survivor** (the survivor inherits the emergency hold, and the notice's audience is deduped into the survivor's protect track under the survivor's approval — a re-approval if the survivor's criteria differ) or independently resolves; **the survivor's waiting-state clocks inherit the oldest predecessor age (W14-4: a sealed merge trail is honest, but a serial merge must not re-zero the quiet-veto clocks)**. Merge never disposes of a person-facing obligation
+
+**Guard note G-3 — the pre-track clocks row:** a card waiting on a human OR on a wedged pipeline before its tracks open carries the same floor-4 escalation clock as any waiting track state — delay is never a quiet veto anywhere, including the three states where a card waits earliest (`received` is the earliest of all: a queue-wedge with the breaker closed must age visibly, not sit dark)
+
+**Guard note G-4 — terminals → `reopened_for_correction`:** **From `closed_not_campus` the correction's reach follows the audience that actually exists (cures W4A-5 as corrected by W5-2; predicate sharpened by W6-5): the decidable predicate is "a dispatched audience-of-record exists" — not the card's state-origin (an `active`-originated card that never dispatched has no reached audience). No dispatched audience → reporter-facing (a wrong disposition corrected to them, re-entering triage if the matter was in fact ours); a dispatched audience-of-record → a `harm_correction` reaches those `harmed_recipients[]` through the full confession machinery exactly as on any other terminal. "The matter is the city's" never voids "our guidance harmed these people." And a harmed person OUTSIDE the frozen audience (secondhand guidance, cures W6-6) may be added to `harmed_recipients[]` by operator-ratified `impact.expanded` operating in the reopened state — the frozen audience bounds the notice machinery, never the confession's reach.** Guidance harm surfaces late more often than mid-flight; the machine must be able to run the confession then
 
 **THE STATE-DIMENSION LAW (cures FX-3 — a scalar status cannot hold a base
 phase, an emergency overlay, and repeated escalation events at once; the
