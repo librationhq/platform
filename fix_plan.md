@@ -71,7 +71,13 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Failures / discoveries (structured, newest first)
 
-- (none yet)
+- 2026-07-31 | failed: G-2 first launch — the harness background task was
+  KILLED ~2 min in (task lifecycle, not the office; log showed it mid-
+  exploration) | state verified clean: no partial report in audits/, vault
+  tree clean, no orphan process | follow-up: RELAUNCHED DETACHED (nohup +
+  pid file, pid 59439, log in session scratchpad; heartbeat polls each
+  pass) — durable lesson: long foreign-office runs launch detached, never
+  as harness background tasks.
 
 ## Notes (durable observations; prune when shipped)
 
