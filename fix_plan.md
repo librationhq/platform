@@ -16,57 +16,21 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-8 is IN FLIGHT.**
+> reminder). **G-9 is IN FLIGHT.**
 
-- [x] **G-5 · MIGRATION ZERO — CLOSED 2026-07-31 on slice 7's round-2
-      CONFIRMED (`50c9791` pushed; origin/main carries the whole).**
-      Seven migrations 0001–0007, EVERY slice through the governed door
-      (fresh maker≠checker; REFUSED→cured-in-place→fresh-checker where
-      refused): 0001+0002 (F-1 empty-FK witness · F-2 replica-mode
-      bypass → ENABLE ALWAYS) · 0003 `3c289fe` · 0004 `06a05c7`
-      (report_media single-col FK cured as a class; 33-FK census zero
-      cross-tenant-capable) · 0005 `a16f441` (serves/supplies
-      transcription drift caught against the ratified record) · 0006
-      `94c75fc` (immutable-at-rest five sealed; the triad whole) · 0007
-      `50c9791` (S7-1 DEK NULL-slice NULLS NOT DISTINCT · S7-2
-      pause→clock composite FK · S7-3 expansion ratifies · S7-4 row-real
-      snapshot witness). THE GATE IS LIVE: db-apply applies all seven on
-      real PostgreSQL every oracle run — 47 tables catalog-proven
-      FORCE-RLS'd (8 schema-qualified globals), 12+ INSERT-only surfaces
-      refused even superuser-replica, every refusal asserted BY NAME
-      (N-2), NOSUPERUSER witnesses, two-tenant cross-checks. Oracle = 3
-      real gates GREEN (canon-pins · spine-statespec 27/27 · db-apply).
-      RESIDUAL DOCKETS with landing homes: N-1 replica-INSERT-vs-FK +
-      card_merkle.event_id single-column shape → the D-014
-      chain-verifier slice · R2 LTV re-stamp → the anchoring slice · R3
-      target_ref-content → the graph-ingest slice · R4 column-level
-      GRANTs → when the grant story leaves the harness · G5S6-5a/b
-      (snapshot_digest app-layer set-binding; artifact shape CHECK) →
-      the composer slice · census counts grow at any v1 release ·
-      slice-7 round-2 fresh-eyes P3 pair: assignment_states needs
-      UNIQUE(tenant_id,card_id) + an assigned⇒assignee_ref honesty
-      CHECK → next spine ALTER slice · P4 observation banked:
-      dek_envelope_unique covering shredded rows = D-022.3's intent
-      (re-issue post-shred refuses; restore re-destroys). Prune next
-      pass.
-- [x] **G-6 · CLOSED 2026-07-31 on the door's round-2 CONFIRMED
-      (`91cc9f1` pushed).** The one-day spike ran LIVE on PG 18.4:
-      procrastinate 3.9.0 and pgqueuer 1.3.2 BOTH proven C1-atomic
-      (enqueue → ROLLBACK → count 0 on our own transaction); workers
-      both consumed; C2/C4/C5 surfaces + shipped SQL verified. **PICK =
-      procrastinate, §14 record D-080** (versioned SQL defer contract —
-      no library in the write path · boring deps · ~7-year track record
-      · heartbeat+stalled-sweep recovery; pgqueuer honestly credited;
-      DBOS→Temporal trigger restated without drift). THE DOOR WORKED
-      TWICE OVER: round 1 REFUSED on a verified-false "~6 weeks" span in
-      the record (a transposition, caught via live PyPI dates before
-      push) → cured on the local commit's own bytes → round 2 graded
-      every cure TRUE against primary evidence, append purity 4415+70
-      EOF-pure, anchors byte-identical, the spike log reproduced
-      byte-identical on the checker's own re-run. Integration dockets
-      live in D-080 (queue-plane schema placement + worker-role grants
-      at the first orchestrator slice; payloads are refs, never
-      person-content). Prune next pass.
+- [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
+      CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
+      executed to its own words: AC-1..16 as a 16-row table in §6 (ID ·
+      property proven · negative test · source cure) + the normativity
+      line (the table indexes; the statements stay the law) + narrative
+      demoted to footnotes. ZERO-LOSS proven twice (maker + checker
+      independently): the 96 statement lines byte-identical under the
+      declared 16-prefix transform, empty diff. Door round 1 CONFIRMED
+      with 1 P2 + 3 P3 cell-tightens (the AC-15 confession-ordering red
+      was missing from the index cell — the law itself never forked);
+      all four discharged same-hour in the rider, re-read CONFIRMED
+      with zero new findings. Oracle GREEN throughout. §8c items 1–3
+      now done; 4–12 open as G-9+. Prune next pass.
 
 
 ## Next
@@ -76,21 +40,19 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [x] **G-7 · CLOSED 2026-07-31 on the practice evidence** (D-009 item
-      3): dev server run live · BOTH deep doors walked end-to-end via
-      /browse (the INC-4471 thread report→understanding→routing→
-      assignment→stale-clock re-route→audience shaping→approval→send→
-      close→20-event sealed proof + tamper demo; the INC-4820 correction
-      door with its 34-event chain and full escalation ladder) · ALL 11
-      fixture files read whole (2,443 lines) · the three guards read
-      (pii-lint whole; soul-check's 20+ rule inventory + brand-check's
-      doctrine structurally). PRACTICE NOTES banked in Notes below;
-      no repo code, nothing inherited as alibi.
-- [ ] **G-8 · §8c item 3** [OPENED 2026-07-31 — in flight]: AC-1..16 as
-      a table in §6 (ID · property · negative test · source cure) —
-      GROUNDWORK.md is a canonical file: the edit is additive-structural,
-      zero-loss on the existing AC prose, and goes through the door
-      before push; then §8c items 4–12 as later goals.
+- [ ] **G-9 · §8c items 4+5** [OPENED 2026-07-31 — in flight]:
+      ARCHITECTURE §5.6 sub-headed (composition · the three locks +
+      set-binding · envelope/caps/coherence · freeze & corrections incl.
+      the witness-fallback · dispatch lifecycle + provider boundary ·
+      5.6a table) **+** §5.1's U1 emergency floor extracted into its own
+      block §5.1a with the table cell citing it. BATCHING JUDGMENT
+      (recorded here at opening): items 4+5 pair as one goal — both are
+      ARCHITECTURE section-structure moves in disjoint sections, two
+      cleanly separable hunks under one door with per-hunk zero-loss
+      proofs; items 6+7 (§5.7 sub-head + §5.9 guard-note extraction)
+      pair the same way as G-10; items 8–12 read + judged when reached.
+      Same discipline as G-8: zero-loss on the prose (declared
+      transforms only), oracle green, door before push.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
@@ -204,6 +166,18 @@ sorted; checked items are pruned once their proof is in the record.*
   push channel VESTED 2026-07-30 (§18); (c) ✅ DONE 2026-07-31 — the
   standing stall runner seated via launchd (Q-3 rec 1, independent of any
   session) and the §18 confession retired in the same act.
+- 2026-07-31 | G-5 RESIDUAL DOCKETS with landing homes (carried at the
+  closed record's pruning): N-1 replica-INSERT-vs-FK + card_merkle.event_id
+  single-column shape → the D-014 chain-verifier slice · R2 LTV re-stamp →
+  the anchoring slice · R3 target_ref-content → the graph-ingest slice ·
+  R4 column-level GRANTs → when the grant story leaves the harness ·
+  G5S6-5a/b (snapshot_digest app-layer set-binding; artifact shape CHECK)
+  → the composer slice · census counts grow at any v1 release · slice-7
+  fresh-eyes P3 pair: assignment_states needs UNIQUE(tenant_id,card_id)
+  + an assigned⇒assignee_ref honesty CHECK → next spine ALTER slice ·
+  P4 banked: dek_envelope_unique covering shredded rows = D-022.3's
+  intent (re-issue post-shred refuses; restore re-destroys). G-6's
+  integration dockets live in D-080 itself.
 - 2026-07-31 | CARRIED DOCKETS (survive their closed goals' pruning): fold
   the MODEL BOUND label into impact_estimated's source string at the next
   statespec touch (G-4 checker residue 2) · v1.20 review F-2 — the
