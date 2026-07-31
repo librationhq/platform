@@ -4413,3 +4413,73 @@ be decoration).
 2:14 AM report gets its lawful shape proven before its first table exists.
 
 **Confidence.** High on the class; the tripwire guards the scale unknown.
+
+## D-080 · Queue library: procrastinate — the one-day spike ran live; pgqueuer honestly weighed — 2026-07-31
+
+**Context.** D-004.1 ruled the pattern (orchestration truth in Postgres;
+"retries/timers/crash-recovery via a boring maintained Postgres queue
+library") and named the finalists: procrastinate / pgqueuer, "final pick at
+build with a one-day spike." G-6 is that spike. Both candidates ran LIVE on
+real PostgreSQL 18.4 (the harness's own Docker protocol, pgvector/pgvector:
+pg18 image, Python 3.14 venv) against five criteria drawn from the store
+already built: C1 transactional enqueue beside the 0002 outbox (the
+atomicity law — a stage transition and its job must commit together) · C2
+retry/backoff + timer semantics · C3 worker model for boring idempotent
+stage workers · C4 schema footprint under the FORCE-RLS law · C5
+crash-recovery shape. Spike code is throwaway evidence (session scratchpad);
+nothing of it enters the repo.
+
+**Evidence, live (2026-07-31).** *Versions:* procrastinate **3.9.0**
+(unchanged since RESEARCH §S2's 2026-07-18 reading; the release itself is
+~6 weeks old, 2026-06-20) · pgqueuer **1.3.2** (moved from the record's
+1.2.0 within a fortnight — active, and younger). *C1 —
+both ATOMIC, differently shaped:* procrastinate defers through a stable
+VERSIONED in-database SQL function — `SELECT unnest(
+procrastinate_defer_jobs_v1(...))` is the library's own documented query
+text — so the enqueue rides OUR psycopg transaction with no library import
+in the write path at all (probe: defer → ROLLBACK → jobs count 0). pgqueuer
+enqueues atomically too, via its Python driver wrapping OUR asyncpg
+connection inside our transaction (probe: enqueue → ROLLBACK → count 0) —
+atomic, but the write path must hold its driver object. *C2:*
+procrastinate `RetryStrategy` (max_attempts + wait/linear/exponential) +
+built-in `@app.periodic(cron=…)`; pgqueuer `RetryRequested` +
+`DatabaseRetryEntrypointExecutor` + `SchedulerManager`. *C3:* both workers
+are asyncio underneath; procrastinate runs sync task bodies first-class
+(job consumed → `succeeded` in the probe; its sync connector is defer-only
+— a documented seam, not a defect); pgqueuer consumed the payload via its
+entrypoint model. *C4:* both install 4 tables in `public`
+(queue-plane infrastructure, outside `spine.` — no collision with the RLS
+law-lint; schema placement is an integration-slice decision, docketed).
+procrastinate's `procrastinate_events` is a per-job state-transition
+audit trail — congruent with the record posture (the spine stays the
+record of record). *C5:* procrastinate carries a worker-heartbeat table +
+indexed stalled-job sweep (`select_stalled_jobs_by_heartbeat`, retry of
+`doing` rows on worker death) — first-class recovery; pgqueuer's claims
+ride SKIP LOCKED with drain-shutdown + log/statistics tables.
+*Dependencies:* procrastinate = psycopg, croniter, attrs, asgiref (boring);
+pgqueuer = uvloop, anyio, pydantic, pydantic-settings, typer, tabulate (an
+opinionated async+CLI stack).
+
+**Decision. procrastinate (3.9.x, pinned at integration).** Decisive, in
+order: (1) C1 as a versioned SQL CONTRACT — the enqueue is callable from
+any client in the same transaction as spine writes, keeping the library
+entirely at the worker edge; that is exactly "orchestration truth lives in
+Postgres" (D-004.1). (2) "Boring maintained": leaner dependencies, a ~7-year
+track record (first release 2019; the 3.x line since 2025-01), sync+async
+both first-class, against a fast-moving 1.x. (3) The heartbeat/stalled-sweep recovery story is
+structural, not convention. pgqueuer recorded honestly as capable — its C1
+also proved atomic — not chosen on youth, asyncio-only posture, and the
+heavier opinionated stack.
+
+**Unchanged from D-004.1 (restated, a recorded trigger, not drift):** if
+choreography outgrows explicit queues (Perception-era fan-outs), evaluate
+DBOS first, Temporal second. Integration dockets: schema placement for the
+queue-plane tables + the worker role's grants land at the first orchestrator
+slice; the queue never carries person-content (payloads are refs — the
+sequestration law reaches job args).
+
+**Prime Directive trace.** The retry that re-runs a frightened person's
+2:14 AM report never loses the report and never runs it half-committed —
+the job and the stage transition are one transaction, provably.
+
+**Confidence.** High; both candidates were run, not read about.
