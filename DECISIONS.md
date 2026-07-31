@@ -4352,3 +4352,64 @@ run).
 one door honest work needed — and walls it.
 
 **Confidence.** High; adversarially reviewed in the same breath.
+
+---
+
+## D-079 · H-5 tool pick: a stdlib explicit-state model + bespoke bounded checker; TLA+-family named as the escalation path — 2026-07-31
+
+**Context.** G-4 (the build's ruled order): H-5 demands "before schema code,
+the canonical state/obligation machine exists as ONE machine-checkable
+transition model (TLA+-class) with a refinement map from transactions/events
+to spec actions; AC-15 gains it as a co-gate; prose defers to the model"
+(ARCHITECTURE §5.10). The machine's shape: §5.9's five-axis TUPLE (base ×
+resolve × protect × overlay × waiting/escalation) + the notice sub-object +
+the discharge law + the overlay's terminal-block + commutation obligations.
+Environment truth, verified: no uv, no pytest, no hypothesis on the build
+machine; CI runs bare python (the workflow's install step is `true`).
+
+**Options honestly weighed.** *TLA+/TLC:* the canonical model checker;
+foreign toolchain (Java), spec language apart from the spine, refinement
+maps native — strongest formal pedigree, weakest integration (the spec
+drifts from the code it governs; CI gains a JVM). *Quint/Apalache:* modern
+TLA-family, better DX, same foreignness. *Runtime FSM libraries:* not
+checkers — rejected outright. *CHOSEN — a pure-stdlib explicit-state model
+in `packages/spine/statespec/`:* the tuple as a frozen dataclass, every
+§5.9 row as a guarded action, a bespoke bounded BFS explorer asserting the
+invariants over EVERY reachable state (explicit-state exhaustive search is
+TLC's own method; at this model's finite bounds it is the same class of
+proof), commutation obligations checked exhaustively, the authoritative
+transition enumeration GENERATED from the model (prose defers to it), and
+the refinement map carried as a first-class mapping from each action to its
+§5.7 event names. Zero dependencies; the spec IS spine code the orchestrator
+will import; CI runs it with no toolchain change; every case is a visible,
+countable stdlib test.
+
+**The "TLA+-class" reading + the escalation tripwire.** The seam names a
+CLASS (machine-checkable, exhaustive, invariant-proving), not a vendor. A
+bounded explicit-state BFS with asserted invariants satisfies the class at
+v1 scale, and the checker itself is ~a page of auditable code. TRIPWIRE,
+recorded: if the state space outgrows explicit search or AC-15's co-gate
+needs liveness/temporal properties the bespoke checker cannot close, adopt
+Quint (first) or TLA+ (second) AT THAT GATE — the model is already explicit
+transitions, so the port is mechanical. Until then, no foreign toolchain.
+
+**GATES wiring (disclosed loudly — anchor-branch).** The new test suite
+wires into §22's GATES as `("spine-statespec", "python3 -m unittest
+discover -s packages/spine/tests")` — a byte change to the canon's embedded
+oracle block + re-materialized `run_evals.py`. Under v1.20 + F-3's line this
+is ANCHOR-BRANCH: it rides the founder's written completion command of this
+same hour ("take this entire work to completion... do not stop") as its
+authorizing amendment, is recorded here, lands with the oracle green and the
+drift guard re-verified, and touches no pin constant (check_pins.py and the
+contract are byte-untouched). The office's next report sees this paragraph.
+
+**Gate check.** H-5 (model before schema — G-5 stays blocked on G-4) ·
+E19.7 v1.20 (new tests through the governed door: fresh maker≠checker
+review on the diff before the goal closes; the GATES row rides the founder
+branch) · E3.2/E3.3 (the suite joins the ONE oracle; an unwired model would
+be decoration).
+
+**Prime Directive trace.** The machine that will hold a frightened person's
+2:14 AM report gets its lawful shape proven before its first table exists.
+
+**Confidence.** High on the class; the tripwire guards the scale unknown.

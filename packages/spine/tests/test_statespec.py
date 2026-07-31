@@ -1,0 +1,245 @@
+"""The H-5 state-spec suite — every law a named, failing-first case (G-4).
+
+Landed through v1.20's governed test-growth door: append-only, maker≠checker
+reviewed, each addition disclosed in its commit. stdlib unittest by design
+(D-079): CI runs this with bare python via §22's GATES.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine.statespec.explore import INVARIANTS, explore  # noqa: E402
+from packages.spine.statespec.model import (  # noqa: E402
+    INITIAL,
+    REFINEMENT,
+    TERMINALS,
+    Aud,
+    Base,
+    CardState,
+    Notice,
+    NoticeObj,
+    Overlay,
+    Protect,
+    Resolve,
+    actions,
+)
+
+
+def _act(acts, name):
+    for a in acts:
+        if a.name == name:
+            return a
+    raise KeyError(name)
+
+
+def _walk(s, acts, *names):
+    for n in names:
+        a = _act(acts, n)
+        assert a.guard(s), f"{n} not enabled at {s}"
+        s = a.effect(s)
+    return s
+
+
+class TestExhaustiveModelCheck(unittest.TestCase):
+    """The model checker IS the test: every reachable state lawful, every
+    overlay/base diamond commutes, no dead law (AC-15's co-gate seed)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.result = explore()
+
+    def test_no_invariant_violations(self):
+        self.assertEqual(self.result.invariant_violations, [])
+
+    def test_no_commutation_violations(self):
+        self.assertEqual(self.result.commutation_violations, [])
+
+    def test_no_dead_law(self):
+        dead = sorted(n for n, k in self.result.fired.items() if k == 0)
+        self.assertEqual(dead, [], "actions that never fire are decoration (E17.2)")
+
+    def test_space_is_nontrivial(self):
+        self.assertGreater(self.result.states, 1000)
+        self.assertGreater(self.result.edges, self.result.states)
+
+
+class TestWalkingSkeletonPath(unittest.TestCase):
+    """AC-1's spine at model level: one report walks every step to sealed
+    resolved — through the U pipeline, both tracks, a real dispatched notice."""
+
+    def test_happy_path(self):
+        acts = actions()
+        s = _walk(
+            INITIAL, acts,
+            "u_pipeline_start", "pipeline_complete", "routing_success",
+            "resolve_ack", "resolve_start", "resolve_work_done",
+            "impact_estimated_1aud", "guide", "notice_draft_aud0",
+            "notice_submit_0", "notice_approve_0", "notice_dispatch_0",
+            "notice_active_0", "notice_resolved_0", "protect_complete",
+            "resolve_verified", "resolve_pending_proof", "seal_proof",
+        )
+        self.assertIs(s.base, Base.RESOLVED)
+        self.assertIs(s.resolve, Resolve.VERIFIED_RESOLVED)
+        self.assertIs(s.protect, Protect.PROTECT_COMPLETE)
+        self.assertEqual(s.audiences, (Aud.SERVED,))
+
+
+class TestDischargeLaw(unittest.TestCase):
+    """FX-1's cure, pinned: draft disposal never discharges an obligation."""
+
+    def setUp(self):
+        self.acts = actions()
+        self.guiding = _walk(
+            INITIAL, self.acts,
+            "u_pipeline_start", "pipeline_complete", "routing_success",
+            "impact_estimated_1aud", "guide", "notice_draft_aud0",
+        )
+
+    def test_withdraw_never_completes_protect(self):
+        s = _walk(self.guiding, self.acts, "notice_withdraw_0")
+        self.assertFalse(_act(self.acts, "protect_complete").guard(s),
+                         "AC-1 negative leg: draft disposal must not complete protect")
+
+    def test_reject_never_completes_protect(self):
+        s = _walk(self.guiding, self.acts, "notice_submit_0", "notice_reject_0")
+        self.assertFalse(_act(self.acts, "protect_complete").guard(s))
+
+    def test_discharge_seal_completes(self):
+        s = _walk(self.guiding, self.acts, "notice_withdraw_0",
+                  "discharge_audience_0")
+        self.assertTrue(_act(self.acts, "protect_complete").guard(s),
+                        "the named-human per-audience seal IS the lawful discharge")
+
+    def test_completion_requires_verified_never_unverified_resolve(self):
+        s = _walk(self.guiding, self.acts, "discharge_audience_0",
+                  "protect_complete", "resolve_ack", "resolve_start",
+                  "resolve_work_done")
+        self.assertFalse(_act(self.acts, "resolve_pending_proof").guard(s),
+                         "work_done alone never reaches the resolved path")
+
+
+class TestOverlayHold(unittest.TestCase):
+    """§5.9: the emergency overlay blocks EVERY terminal until confirmed."""
+
+    def setUp(self):
+        self.acts = actions()
+
+    def test_every_terminal_blocked_under_live_overlay(self):
+        r = explore()
+        # structural re-check at every reachable state with a live overlay:
+        # no enabled action may commit a terminal.  (The explorer's C2a covers
+        # the diamond form; this covers the direct form.)
+        from packages.spine.statespec.model import OVERLAY_LIVE
+        seen = set()
+        stack = [INITIAL]
+        acts = self.acts
+        while stack:
+            s = stack.pop()
+            if s in seen:
+                continue
+            seen.add(s)
+            for a in acts:
+                if a.guard(s):
+                    t = a.effect(s)
+                    if s.overlay in OVERLAY_LIVE:
+                        self.assertNotIn(
+                            t.base, TERMINALS - {s.base},
+                            f"{a.name} committed a terminal under a live overlay")
+                    if t not in seen:
+                        stack.append(t)
+
+    def test_handoff_confirm_releases(self):
+        s = _walk(INITIAL, self.acts, "u_pipeline_start", "overlay_engage",
+                  "overlay_contact_attempted", "overlay_handoff_confirmed")
+        self.assertIs(s.overlay, Overlay.HANDOFF_CONFIRMED)
+        # after confirmation the terminal gate no longer sees the overlay:
+        s2 = _walk(s, self.acts, "pipeline_complete")
+        self.assertTrue(_act(self.acts, "early_not_campus").guard(s2))
+
+
+class TestLateNotCampusGuard(unittest.TestCase):
+    """D-059's jurisdiction: a late not-campus disposition never abandons a
+    ratified audience or a live notice."""
+
+    def test_unserved_audience_blocks(self):
+        acts = actions()
+        s = _walk(INITIAL, acts, "u_pipeline_start", "pipeline_complete",
+                  "routing_success", "impact_estimated_1aud", "guide")
+        self.assertFalse(_act(acts, "late_not_campus").guard(s))
+        self.assertFalse(_act(acts, "merge").guard(s), "B-3: merge equally blocked")
+        s = _walk(s, acts, "discharge_audience_0")
+        self.assertTrue(_act(acts, "late_not_campus").guard(s))
+
+
+class TestCorrectionCycle(unittest.TestCase):
+    """B-8/W4A: reopen on a terminal, run a correction notice on the frozen
+    audience, re-terminalize to the origin."""
+
+    def test_reopen_correct_reterminalize(self):
+        acts = actions()
+        s = _walk(
+            INITIAL, acts,
+            "u_pipeline_start", "pipeline_complete", "routing_success",
+            "resolve_ack", "resolve_start", "resolve_work_done",
+            "impact_estimated_1aud", "guide", "notice_draft_aud0",
+            "notice_submit_0", "notice_approve_0", "notice_dispatch_0",
+            "notice_active_0", "notice_resolved_0", "protect_complete",
+            "resolve_verified", "resolve_pending_proof", "seal_proof",
+        )
+        self.assertIs(s.base, Base.RESOLVED)
+        s = _walk(s, acts, "reopen_for_correction")
+        self.assertIs(s.prior_terminal, Base.RESOLVED)
+        # the correction lifecycle drafts on the FROZEN (served) audience
+        # (clear the finished notice to stay within the 1-notice bound):
+        from dataclasses import replace
+        s = replace(s, notices=())
+        s = _walk(s, acts, "notice_draft_aud0", "notice_submit_0",
+                  "notice_approve_0", "notice_dispatch_0", "notice_active_0",
+                  "notice_resolved_0", "reterminalize")
+        self.assertIs(s.base, Base.RESOLVED)
+        self.assertIsNone(s.prior_terminal)
+
+
+class TestEscalationAxis(unittest.TestCase):
+    """X-10/B-18: stale escalation is an event on its own axis — no other
+    axis moves, and an open task holds every terminal."""
+
+    def test_stale_moves_nothing_else(self):
+        acts = actions()
+        s = _walk(INITIAL, acts, "stale_escalate")
+        self.assertTrue(s.stale_pending)
+        self.assertIs(s.base, Base.RECEIVED)
+        self.assertFalse(_act(acts, "early_not_campus").guard(s),
+                         "an open escalation task blocks the terminal gate")
+        s = _walk(s, acts, "stale_resolved")
+        self.assertTrue(_act(acts, "early_not_campus").guard(s))
+
+
+class TestRefinementMap(unittest.TestCase):
+    """H-5: the map from spec actions to §5.7 events is total."""
+
+    def test_every_action_mapped(self):
+        for a in actions(max_audiences=2, max_notices=2):
+            hit = a.name in REFINEMENT or any(
+                p.endswith("_") and a.name.startswith(p) for p in REFINEMENT)
+            self.assertTrue(hit, f"no refinement mapping for {a.name}")
+
+
+class TestGeneratedTable(unittest.TestCase):
+    """The authoritative enumeration never drifts from the model."""
+
+    def test_table_current(self):
+        from packages.spine.statespec.table import generate
+        committed = pathlib.Path(__file__).resolve().parents[1] / (
+            "statespec/TRANSITIONS.generated.md")
+        self.assertEqual(committed.read_text(), generate(),
+                         "regenerate: python3 -m packages.spine.statespec.table "
+                         "> packages/spine/statespec/TRANSITIONS.generated.md")
+
+
+if __name__ == "__main__":
+    unittest.main()

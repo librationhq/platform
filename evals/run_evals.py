@@ -44,6 +44,11 @@ GATES: list[tuple[str, str]] = [
     # pin + canonical-set check. Workspace rows (tests, typecheck, lint,
     # build) land as D-009 items 2–4 create the surfaces they run against.
     ("canon-pins", "python3 evals/check_pins.py"),
+    # Wired 2026-07-31 (G-4 / D-079 — anchor-branch riding the founder's
+    # written completion command as its amendment, disclosed there): the H-5
+    # state-spec suite — the explicit-state model checker + every law-pinned
+    # case, stdlib-only; the spine's first real test gate.
+    ("spine-statespec", "python3 -m unittest discover -s packages/spine/tests -t ."),
 ]
 
 # ── Layer 1.5: covenant gate checks (§E3.4) ─────────────────────

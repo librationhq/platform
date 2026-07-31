@@ -958,6 +958,11 @@ GATES: list[tuple[str, str]] = [
     # pin + canonical-set check. Workspace rows (tests, typecheck, lint,
     # build) land as D-009 items 2–4 create the surfaces they run against.
     ("canon-pins", "python3 evals/check_pins.py"),
+    # Wired 2026-07-31 (G-4 / D-079 — anchor-branch riding the founder's
+    # written completion command as its amendment, disclosed there): the H-5
+    # state-spec suite — the explicit-state model checker + every law-pinned
+    # case, stdlib-only; the spine's first real test gate.
+    ("spine-statespec", "python3 -m unittest discover -s packages/spine/tests -t ."),
 ]
 
 # ── Layer 1.5: covenant gate checks (§E3.4) ─────────────────────
@@ -1240,7 +1245,7 @@ Separation order on hiring (E16.3): 1. decision-graph editor ≠ notice approver
 Protections, not seeds: these change only through the Amendment Record.
 
 - T3 self-approval control (E16.2): **REVIEW-GATED — the adversarial convergence loop's clean verdict PRECEDES every self-approval; effect follows approval; no timers** (v1.12, the founder's written P0 resolution, 2026-07-29). Strongest available model, maximum reasoning effort, fresh instance per round, diff-hash brief; approval without its linked clean verdict = VOID; a stalled loop escalates to the founder. Irreversible classes (external sends beyond caps · bulk export · crypto-shred · external grants): clean verdict, or founder ratification citing the loop record by hash or the explicit null, only. Scope (ruled 2026-07-08, unchanged): agent self-approvals only; founder-ratified-in-session is not a self-approval. History: 24h cooling-off (v1.3) → same-breath post-hoc review (v1.11) → review-gated (v1.12, the v1.11 review's own P0, resolved by the founder within the hour).
-- Convergence-loop stall (E16.2): escalate to the founder at **5 rounds or 24 hours open, whichever first** — amendment-only, like every lock in this list (the clock guards the founder's own awareness — ⚠ no standing runner: until one is seated, enforced by the trail's open convergence chain + the next witness run; runner vesting tripwire: seated at or before the first §19 campaign or first unattended run — a trigger passed unvested is a witness P0). Liveness only, never effect.
+- Convergence-loop stall (E16.2): escalate to the founder at **5 rounds or 24 hours open, whichever first** — amendment-only, like every lock in this list (the clock guards the founder's own awareness — runner SEATED 2026-07-31: `1_Truth/hooks/stall-check.sh` standing via launchd `ai.libration.stall-check`, 6h cadence + at-load, session-independent, reading `audits/convergence-loops.md`; loaded and TEST-fired on the vested channel the same day, per the founder's written CX-01 resolution — the confession and the cure are one record in the trail. History: "⚠ no standing runner" from the v1.17 vesting tripwire until 2026-07-31; the tripwire's unvested passing at the campaign's opening is CX-01's permanent record). Liveness only, never effect.
 - Break-glass review window (E12.4): 48 hours.
 - Covenant-derived change (E17.1): **effect on recording, same-breath adversarial review — the 7-day time-lock REPEALED by Vision Amendment 2** (2026-07-29; declarations: `1_Truth/decisions/2026-07-29-vision-amendment-2.md`). The 48h break-glass window stands. Founder hands: the same-breath review is the control; agent hands: the clean verdict is (E16.2, v1.12/v1.13).
 
