@@ -168,6 +168,51 @@ class IntakeSliceTest(unittest.TestCase):
                          "BS-26: the 2:14 AM reporter is disproportionately "
                          "LEP — the floor is multilingual")
 
+    def test_tripwire_recall_bias_door_f1(self):
+        # The pass-1 door's F1 (P2): the lexicon had narrowed the law's own
+        # seed "gas" and missed the mobile keyboard's curly apostrophe —
+        # the precision direction on a recall-biased floor. These lines pin
+        # the cure (lexicon v1.1).
+        from packages.spine.intake.tripwire import tripwire_hit
+        self.assertTrue(tripwire_hit("I smell gas in the basement"))
+        self.assertTrue(tripwire_hit("hay gas en el pasillo"))
+        self.assertTrue(tripwire_hit("she can’t breathe"))  # curly '
+        self.assertTrue(tripwire_hit("se está desangrando"))
+        self.assertFalse(tripwire_hit("the gasket on the door is worn"),
+                         "word boundaries still hold — 'gasket' is not "
+                         "'gas'")
+        # The re-read's catch (v1.1 → v1.2): both-boundary on EVERY word
+        # killed plural/inflected recall — only 'gas' had the proven
+        # collision. The six regression lines, pinned:
+        self.assertTrue(tripwire_hit("he has weapons in the car"))
+        self.assertTrue(tripwire_hit("two explosions were heard"))
+        self.assertTrue(tripwire_hit("small fires burning on the roof"))
+        self.assertTrue(tripwire_hit("dos personas inconscientes"))
+        self.assertTrue(tripwire_hit("tiene armas"))
+        self.assertTrue(tripwire_hit("hay fuegos en el techo"))
+
+    def test_fold_actor_mapping_door_f7(self):
+        # The pass-1 door's F7 (P3): the suite owns what the checker's
+        # probes proved — _actor never leaks into the sealed payload and
+        # lands in the NOT NULL actor columns.
+        out = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-ren@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Loose handrail on the mezzanine stair.",
+            provenance={"source": "member_web"})
+        fold_staging(self.conn, tenant_id=T)
+        row = self._q(
+            "SELECT actor_type, actor_ref, payload FROM spine.events "
+            "WHERE card_id = %s AND literal = 'report.received'",
+            out["card_id"])[0]
+        actor_type, actor_ref, payload = row
+        self.assertEqual((actor_type, actor_ref),
+                         ("human", "member-ren@example.edu"))
+        self.assertNotIn("_actor", payload,
+                         "the transport-only _actor key must never enter "
+                         "the sealed payload")
+
     def test_unverified_report_still_enters(self):
         out = intake_report(
             self.conn, tenant_id=T, source_channel="member_web",

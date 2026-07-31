@@ -23,8 +23,11 @@ def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
 
 def start_db() -> None:
     _run("docker", "rm", "-f", CONTAINER)
+    # timeout 600: a cold CI runner's first image pull rides this call
+    # (the pass-1 door's F6).
     r = _run("docker", "run", "-d", "--name", CONTAINER,
-             "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE)
+             "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
+             timeout=600)
     if r.returncode != 0:
         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
     for _ in range(60):

@@ -127,6 +127,39 @@ sorted; checked items are pruned once their proof is in the record.*
       (v1.20: append-only test growth, fresh maker≠checker) → door →
       push on CONFIRMED. The charter's own trigger: a deep redundancy
       pass after each vertical slice lands.
+      [PASS 1 LANDED + PUSHED on the door's CONFIRMED (`18205ae`):
+      D-081 (+85 append) · the atomic intake core red-first (6 tests →
+      33/33) · fold proven under two-thread contention by the checker
+      (dense seq, zero forks, UNIQUE backstop bites) · tripwire regex
+      proven live · THE DRIFT GATE'S OWN CATCH on my direct CI edit,
+      cured lawfully through the canon's embedded block (§22 wiring
+      class, D-079 precedent, disclosed). Door F1 P2 cured same-hour
+      (lexicon v1.1: bare "gas" restored per §5.1a's own seed with
+      whole-word boundaries — my own negative control caught the first
+      cure matching "gasket"; curly-apostrophe normalized; sangr/desangr
+      stems; pinned tests) + F6 timeout + F7 actor-mapping assert
+      (35/35). RE-READ REFUSED v1.1 — my both-boundaries-on-every-word
+      over-correction silently killed plural/inflected recall on SIX
+      archetypal phrasings both languages (weapons · explosions · fires
+      · inconscientes · armas · fuegos) while the suite stayed green —
+      CURED as v1.2: trailing boundary ONLY on the proven-collision
+      "gas"; all other terms open-prefix as v1; the six lines pinned as
+      tests red-first; v1.1 stays sealed in the payloads it judged (the
+      versioned-lexicon design's own point). Shared v1/v1.1 gap noted
+      for the adversarial corpus: "smoking" (the outlet is smoking). DOCKETS BANKED from the door: **F2 P2 — the sealed
+      `report.received.content_sha256` is an UNSALTED hash; the D-022
+      salted-commitment cure (salt in the DEK envelope) binds at the
+      D-014/D-022 slice and BEFORE any non-fixture content enters a
+      chain — pass 2's surface is the deadline** · F3 P3 — the B-19a
+      poison-quarantine fold increment (staging_quarantine sits ready)
+      due before any second staging writer or non-intake literal · F4
+      P3 — recorded_at/event_id sit outside the hashed envelope +
+      the genesis NULL≡b"" convention needs a prose line — both at the
+      D-014 verifier slice · F5 P3 — pyproject.toml with PINNED deps
+      materializes at pass 2 when fastapi/uvicorn enter (D-081.4's
+      declaration made true). NEXT: pass 2 — the FastAPI typed API +
+      the Vite member surface (911 line · affirmative control ·
+      queued-banner honesty · deflection seal at render · axe floor).]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
