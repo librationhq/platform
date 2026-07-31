@@ -161,7 +161,23 @@ sorted; checked items are pruned once their proof is in the record.*
       (same F-2 class, one tooth over; conceded in 0002's own comment;
       closes at the D-014 chain-verifier slice) · N-2 probes assert the
       refusing constraint's NAME at runtime (one-line hardening, rides
-      0003's test slice).**]
+      0003's test slice).**] [SLICE 3 LANDED + PUSHED on its door's
+      CONFIRMED (`3c289fe`): 0003 — tuple CHECKs enum-synced to the
+      model (27/27) · row-local invariants named · discharge seal · F-3
+      scope law proven both directions · F-4 decided · N-2 named
+      witnesses, which caught my own vacuous INSERT…SELECT probe.
+      **SLICE-4 DOCKET (its checker's residues):** G5S3-1 (P2, proven
+      live) cross-tenant FK floor — UNIQUE(tenant_id,card_id) on cards +
+      composite FKs on audiences/escalation_tasks via 0004 ALTERs ·
+      G5S3-2 (P2) the row-local in-flight⇒approval_id-NOT-NULL CHECK
+      lands at 0004 (only the FK leg waits for 0006's approvals) ·
+      G5S3-3 reconcile the appeal scope leg with an ARCH note at the
+      0004 appeal container (the container rides 0004; corrects the 0007
+      parking in the plan above) · G5S3-4 harness witnesses for I2/I4/
+      carded-system-literal/appeal-legs/audiences-FK · G5S3-5 the enum
+      test also asserts TERMINALS+OVERLAY_LIVE sets · G5S3-6 phrasing
+      nits recorded (globals-in-count; set-equality not byte; the
+      vacuous-probe catch was the pre-existing success-form trap).]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria
