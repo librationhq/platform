@@ -33,7 +33,9 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
-GLOBALS = {"schema_migrations", "event_literals"}
+GLOBALS = {"schema_migrations", "event_literals", "releases",
+           "taxonomy_leaves", "taxonomy_vocab", "ontology_types",
+           "verification_map", "verification_params"}
 CONTAINER = "spine-scratch-pg"
 TENANT = "00000000-0000-4000-8000-000000000001"
 #: stack-true image (D-002: pgvector rides the spine); already local from the
@@ -293,6 +295,51 @@ def main() -> int:
               "composite audience FK refused BY NAME · approval_before_flight "
               "refused BY NAME · draft notice, report, un-anchored appeal all "
               "land · unsealed answer refused BY NAME")
+
+        # 8 · the release contracts (0005) — the CROSS-ARTIFACT SCHEMA
+        # ASSERTION (MERGED_DRAFTS: a taxonomy member is not buildable until
+        # its verification row exists in the same ratified release) + seed
+        # census + unknown-is-non-routing.
+        assert psql("SELECT count(*) FROM spine.taxonomy_leaves"
+                    " WHERE routing;") == "36"
+        assert psql("SELECT count(*) FROM spine.taxonomy_leaves"
+                    " WHERE leaf='unknown' AND NOT routing;") == "1"
+        assert psql("SELECT count(*) FROM spine.taxonomy_leaves l"
+                    " LEFT JOIN spine.verification_map v"
+                    " ON v.release_id=l.release_id AND v.leaf=l.leaf"
+                    " WHERE l.routing AND v.leaf IS NULL;") == "0", \
+            "cross-artifact: a routing leaf without a verification row"
+        assert psql("SELECT count(*) FROM spine.verification_map v"
+                    " LEFT JOIN spine.taxonomy_leaves l"
+                    " ON l.release_id=v.release_id AND l.leaf=v.leaf"
+                    " WHERE l.leaf IS NULL;") == "0", \
+            "cross-artifact: a verification row without its leaf"
+        counts = psql("SELECT default_class, count(*) FROM spine.verification_map"
+                      " GROUP BY 1 ORDER BY 1;")
+        assert counts == ("affected_sample|18\noperator_attestation|6\n"
+                          "reporter_ride_back|12"), counts
+        assert psql("SELECT count(*) FROM spine.ontology_types"
+                    " WHERE kind='entity';") == "24"
+        assert psql("SELECT count(*) FROM spine.ontology_types"
+                    " WHERE kind='edge';") == "24"
+        assert psql("SELECT count(*) FROM spine.taxonomy_vocab"
+                    " WHERE kind='condition';") == "11"
+        assert psql("SELECT count(*) FROM spine.taxonomy_vocab"
+                    " WHERE kind='facet';") == "12"
+        assert psql("SELECT count(*) FROM spine.taxonomy_vocab"
+                    " WHERE kind='impact';") == "12"
+        assert psql("SELECT count(*) FROM spine.verification_params"
+                    " WHERE kind='reason';") == "6"
+        # F1's direction law + F4's immutability, probed:
+        assert psql("SELECT meta->>'expands' FROM spine.ontology_types"
+                    " WHERE kind='edge' AND name='serves';") == "fwd"
+        psql("UPDATE spine.taxonomy_leaves SET routing=false"
+             " WHERE leaf='access.entrance';", expect_fail=True,
+             named="INSERT-only")
+        print("• releases (0005): 36 routing leaves + non-routing unknown · "
+              "cross-artifact assertion holds BOTH directions · 12/18/6 "
+              "verification defaults · 24 entities · 24 edges · 11 conditions "
+              "· 6 attestation reasons — the ratified contracts are data")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

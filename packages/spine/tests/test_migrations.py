@@ -32,7 +32,15 @@ MIGRATIONS = sorted(
 #: GLOBAL control tables — no tenant rows, no person data, ever. Additions to
 #: this list are law changes: reviewed, never convenient.
 #: event_literals added at 0002 (the closed vocabulary is schema-global data).
-GLOBAL_TABLES = {"spine.schema_migrations", "spine.event_literals"}
+#: The six release tables added at 0005 — PLATFORM VOCABULARY per the
+#: in-file tenancy decision (ratified v0 contracts; tenant release-PINNING
+#: is tenant-scoped later, the vocabulary itself is not).
+GLOBAL_TABLES = {
+    "spine.schema_migrations", "spine.event_literals",
+    "spine.releases", "spine.taxonomy_leaves", "spine.taxonomy_vocab",
+    "spine.ontology_types", "spine.verification_map",
+    "spine.verification_params",
+}
 
 _CREATE = re.compile(
     r"CREATE TABLE\s+(?P<name>[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\((?P<body>.*?)\);",
