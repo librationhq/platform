@@ -7,17 +7,18 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⛔ THE BUILD IS PAUSED — WITNESS P0 ×2 (2026-07-31).** The Codex
-> inaugural exam filed **FAILS AT THE CAMPAIGN BOUNDARY** (report sha
-> `eb98dbcd…`, vault `4dbef27`): **CX-01** the stall-runner tripwire
-> passed unvested at campaign open · **CX-02** G-1 byte-changed the
-> pin-gate oracle test against E19.7's unwritable-anchors law. The
-> founder is PAGED (urgent, sent). NO build-lane goal opens and NO
-> oracle-surface byte changes until his written resolutions (Q-3/Q-4)
-> land; no campaign restart until the stall runner and the immutable
-> enforcement root are real and independently tested and the P1 controls
-> (Q-1/Q-2) carry written dispositions. Company machinery continues:
-> the 2026-08-03 first-office run (G-3) stands.
+> **⚖ THE PAUSE IS AT ITS RESTART GATE (2026-07-31).** Both P0s are
+> RESOLVED by the founder's written word, verbatim: **"Q-3: rec 1.
+> Q-4: rec 1. Go."** (vault `876d44e` — resolutions filed, quoted in
+> full for the office's next report). The (d) restart gate, all three
+> legs: **①** the stall runner LOADED + TESTED (artifacts seated:
+> `stall-check.sh` + launchd plist + `convergence-loops.md`; first clean
+> run green; awaiting the founder's one `launchctl` command + labeled
+> TEST page receipt) · **②** the v1.20 amendment LANDED (the
+> immutable-start-manifest / governed-test-growth split; arc DECLARED
+> OPEN; ceremony = the campaign's next pass, E17.1 same-breath review) ·
+> **③** Q-1/Q-2 written one-line dispositions. When ①②③ hold, the
+> build lane reopens at G-4. Company machinery continues throughout.
 
 - [x] **G-1 · §8c items 1–2 — the GROUNDWORK doc restructure** — CLOSED
       2026-07-31 on pasted proof: moved body (1,288 lines, §8–§10)
@@ -66,7 +67,9 @@ sorted; checked items are pruned once their proof is in the record.*
   `launchctl` load; test = a synthetic stale-loop fixture fires a page);
   rec 2: a scheduled CI check on the vault's private mirror that fails
   red on any open loop older than the limits (no paging — visible red
-  only), local pager as layer 2. | status: open
+  only), local pager as layer 2. | status: **RESOLVED 2026-07-31 — "Q-3:
+  rec 1" (his words verbatim, vault 876d44e); runner seated same hour;
+  his load+test = restart-gate leg ①**
 - 2026-07-31 | **Q-4 · P0 RESOLUTION OWED — CX-02, the immutable root vs
   TDD** (written word required; G-1's edit adjudicated under it). | rec 1:
   amend E19.7 + the contract to split (1) the IMMUTABLE START MANIFEST —
@@ -77,7 +80,10 @@ sorted; checked items are pruned once their proof is in the record.*
   adjudicate G-1's additive edit under the new law (ratify retroactively
   or void + re-land). rec 2: strict freeze — every oracle-surface byte
   change requires your written pre-approval (safest; costs a signature on
-  every TDD red-test addition, stated honestly). | status: open
+  every TDD red-test addition, stated honestly). | status: **RESOLVED
+  2026-07-31 — "Q-4: rec 1" (his words verbatim, vault 876d44e); the
+  v1.20 amendment arc DECLARED OPEN — ceremony next pass; G-1 adjudicated
+  RATIFIED-RETROACTIVELY effective at landing = restart-gate leg ②**
 
 - 2026-07-31 | **Q-1 · TOKEN BUDGET** — E19.1's one open contract field (no
   ruled number exists anywhere in the record) | rec 1: a weekly
