@@ -29,8 +29,11 @@ jobs:
       - name: Install toolchain
         run: |
           # D-081.4: runtime deps enter by declared install; a missing dep
-          # FAILS the suite, never skips.
-          python -m pip install --quiet "psycopg[binary]"
+          # FAILS the suite, never skips. Pins mirror
+          # packages/spine/pyproject.toml (the human-readable declaration).
+          python -m pip install --quiet "psycopg[binary]==3.3.4" \
+            "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+            "httpx==0.28.1"
 
       # The SAME command loop.sh uses. One source of truth for "done".
       - name: Run the oracle

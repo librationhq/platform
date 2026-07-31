@@ -4,10 +4,10 @@
 # Only content HASHES enter the proof payload (§5.0 step 2's law); the
 # content itself lives in the domain row (per-column person-content
 # handling hardens at its own slices).
-import hashlib
 from typing import Any
 
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
+from packages.spine.store.envelope import content_commitment, ensure_envelope
 
 _ALLOWED_CHANNELS = {
     "member_web", "operator_console", "coordinator_relay", "campus_email",
@@ -30,12 +30,9 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
 
     hit = tripwire_hit(content_text) if content_text else False
     overlay = "engaged" if hit else "none"
-    content_hash = (hashlib.sha256(content_text.encode()).hexdigest()
-                    if content_text else None)
     payload = {
         "channel": source_channel,
         "tier": verification_tier,
-        "content_sha256": content_hash,
         "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit},
         # The fold pops _actor into the event envelope's NOT NULL actor
         # columns ("actor is never nullable" — §5.7 store physics).
@@ -50,6 +47,16 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                 "VALUES (%s, %s) RETURNING card_id",
                 (tenant_id, overlay))
             card_id = cur.fetchone()[0]
+        if content_text:
+            # D-022: the sealed payload carries H(salt‖content), the salt
+            # in the DEK envelope — born in THIS transaction with the card.
+            dek_id, salt = ensure_envelope(
+                conn, tenant_id=tenant_id,
+                person_ref=reporter_ref or "anonymous",
+                data_class="report_content", card_id=card_id)
+            payload["content_commitment"] = {
+                **content_commitment(salt, content_text), "dek_ref": dek_id}
+        with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, "
                 "source_channel, reporter_ref, verification_tier, "

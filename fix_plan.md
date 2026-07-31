@@ -160,6 +160,29 @@ sorted; checked items are pruned once their proof is in the record.*
       declaration made true). NEXT: pass 2 — the FastAPI typed API +
       the Vite member surface (911 line · affirmative control ·
       queued-banner honesty · deflection seal at render · axe floor).]
+      [PASS 2 LEGS 1+2 (at the door): **F2 DISCHARGED AT ITS DEADLINE**
+      — red-first: the sealed payload now carries content_commitment
+      {alg sha256-salted-v1, hex H(salt‖content), dek_ref}, the salt
+      born in the SAME transaction inside the per-(person×class×card)
+      DEK envelope (spine.dek_registry; salt_commitment = H(salt) binds
+      which salt); the shred primitive destroys the material and the
+      test proves content-gone-proof-intact both directions (E10.3).
+      WRAP MODE = DEV-IDENTITY, LOUDLY: wrapped_dek stores the salt
+      unwrapped until the AWS/KMS slice + the week-12 ceremony (the
+      chain is honestly pre-ceremony — recorded in envelope.py's header
+      and here). F5 DISCHARGED: pyproject.toml with PINNED deps
+      (psycopg 3.3.4 · fastapi 0.141.1 · uvicorn 0.52.0 · procrastinate
+      3.9.0 · httpx 0.28.1 test-extra); the canon's CI install line
+      updated to the same pins THROUGH the embedded block + bootstrap
+      (pin duplication canon↔pyproject named as a tradeoff — the canon
+      block is the materialized truth, pyproject the human-readable
+      declaration). The typed API edge: POST /api/reports from the
+      pydantic ReportIn (Literal enums mirror the DDL CHECKs; 422 at
+      the schema before any store write), emergency_redirect returned
+      so the surface can render the §5.8 deflection (the seal stages at
+      RENDER, pass 3), /openapi.json emits the D-003 seam. 42/42 +
+      oracle GREEN. Stale v1.1 comment fixed (re-read cosmetic).
+      LEG 3 NEXT: the Vite member surface per D-008.]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own

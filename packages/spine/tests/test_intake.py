@@ -172,7 +172,7 @@ class IntakeSliceTest(unittest.TestCase):
         # The pass-1 door's F1 (P2): the lexicon had narrowed the law's own
         # seed "gas" and missed the mobile keyboard's curly apostrophe —
         # the precision direction on a recall-biased floor. These lines pin
-        # the cure (lexicon v1.1).
+        # the cure (lexicon v1.2 — see the version history in tripwire.py).
         from packages.spine.intake.tripwire import tripwire_hit
         self.assertTrue(tripwire_hit("I smell gas in the basement"))
         self.assertTrue(tripwire_hit("hay gas en el pasillo"))
@@ -225,6 +225,76 @@ class IntakeSliceTest(unittest.TestCase):
             "WHERE report_id = %s", out["report_id"])
         self.assertEqual(rep, [("unverified",)],
                          "a tier is provenance, never a verdict (Goal §4.1)")
+
+    def test_content_commitment_is_salted_door_f2(self):
+        # The pass-1 door's F2 (P2), cured at its own deadline: the sealed
+        # payload carries H(salt‖content) with the salt in the per-
+        # (person×class×card) DEK envelope (D-022) — never a bare
+        # dictionary-attackable hash.
+        text = "Exposed wiring near the loading dock door."
+        out = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-kai@example.edu",
+            verification_tier="authenticated_member",
+            content_text=text,
+            provenance={"source": "member_web"})
+        payload = self._q(
+            "SELECT payload FROM spine.event_staging WHERE card_id = %s",
+            out["card_id"])[0][0]
+        self.assertNotIn("content_sha256", payload,
+                         "the bare hash must be gone from the sealed shape")
+        com = payload["content_commitment"]
+        self.assertEqual(com["alg"], "sha256-salted-v1")
+        self.assertNotEqual(com["hex"],
+                            hashlib.sha256(text.encode()).hexdigest(),
+                            "salted means NOT the bare content hash")
+        env = self._q(
+            "SELECT dek_id, wrapped_dek, salt_commitment, data_class "
+            "FROM spine.dek_registry WHERE tenant_id = %s AND card_id = %s "
+            "AND person_ref = %s", T, out["card_id"],
+            "member-kai@example.edu")
+        self.assertEqual(len(env), 1, "one envelope per person×class×card")
+        dek_id, wrapped, salt_com, data_class = env[0]
+        self.assertEqual(str(dek_id), com["dek_ref"])
+        self.assertEqual(data_class, "report_content")
+        salt = bytes(wrapped)
+        self.assertGreaterEqual(len(salt), 16)
+        self.assertEqual(
+            com["hex"], hashlib.sha256(salt + text.encode()).hexdigest(),
+            "the commitment must recompute from the envelope's salt")
+        self.assertEqual(bytes(salt_com),
+                         hashlib.sha256(salt).digest(),
+                         "salt_commitment binds which salt was used")
+
+    def test_shred_kills_the_commitment_door_f2(self):
+        # E10.3 both directions: after crypto-shred the chain keeps the
+        # commitment (proof intact) but the salt is destroyed — the sealed
+        # hash is no longer recomputable or dictionary-attackable.
+        from packages.spine.store.envelope import shred_envelope
+        text = "Handrail loose on the north stair, second floor."
+        out = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-svea@example.edu",
+            verification_tier="authenticated_member",
+            content_text=text,
+            provenance={"source": "member_web"})
+        fold_staging(self.conn, tenant_id=T)
+        env = self._q(
+            "SELECT dek_id FROM spine.dek_registry WHERE tenant_id = %s "
+            "AND card_id = %s", T, out["card_id"])
+        shred_envelope(self.conn, tenant_id=T, dek_id=env[0][0])
+        after = self._q(
+            "SELECT wrapped_dek, shredded_at FROM spine.dek_registry "
+            "WHERE dek_id = %s", env[0][0])[0]
+        self.assertEqual(bytes(after[0]), b"",
+                         "the shred destroys the salt material")
+        self.assertIsNotNone(after[1], "the shred is dated")
+        sealed = self._q(
+            "SELECT payload FROM spine.events WHERE card_id = %s "
+            "AND literal = 'report.received'", out["card_id"])[0][0]
+        self.assertIn("content_commitment", sealed,
+                      "content gone, proof intact — the sealed record "
+                      "keeps the commitment")
 
 
 if __name__ == "__main__":
