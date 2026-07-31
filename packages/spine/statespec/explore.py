@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from .model import (
     INITIAL,
     OVERLAY_LIVE,
+    REOPENABLE,
     TERMINALS,
     Action,
     Base,
@@ -64,11 +65,20 @@ def inv_terminals_clean(s: CardState) -> bool:
     return True
 
 
+def inv_guiding_holds(s: CardState) -> bool:
+    """I6 (§5.9, door F-3): "guiding holds while any notice is live" — a live
+    notice and a completed protect track cannot coexist in ACTIVE."""
+    if s.base is Base.ACTIVE and s.protect is Protect.PROTECT_COMPLETE:
+        return not live_notice(s)
+    return True
+
+
 def inv_prior_terminal_discipline(s: CardState) -> bool:
-    """I7 (§5.9 B-8/W4A): reopened_for_correction always knows its origin;
-    nothing else carries one."""
+    """I7 (§5.9 B-8/W4A + the row's own From-column, door F-1):
+    reopened_for_correction always knows its origin — one of the four
+    REOPENABLE states; nothing else carries one."""
     if s.base is Base.REOPENED_FOR_CORRECTION:
-        return s.prior_terminal in TERMINALS
+        return s.prior_terminal in REOPENABLE
     return s.prior_terminal is None
 
 
@@ -78,6 +88,7 @@ INVARIANTS = [
     inv_resolved_requires_verified,
     inv_closed_unverified_honest,
     inv_terminals_clean,
+    inv_guiding_holds,
     inv_prior_terminal_discipline,
 ]
 

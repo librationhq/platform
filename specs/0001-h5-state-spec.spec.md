@@ -21,7 +21,20 @@ as events at their named §5.9 transitions; their full sub-machines model at
 their build slices with §5.6/§5.3 read deep); timers/clocks as real time
 (the escalation axis models task-pending, not durations); persistence
 (G-5); liveness/temporal properties (the D-079 tripwire names the
-TLA-family escalation path if AC-15's gate needs them).
+TLA-family escalation path if AC-15's gate needs them); the audience-delta
+machinery (§5.5's ratified removals with restore-reach tasks,
+`impact.reassessed{delta}`, the reopened-state `impact.expanded`) — until
+modeled, a MODEL BOUND keeps every notice's audience ref valid (door F-6);
+multi-card machinery (merge-transfer to a survivor, clock inheritance) —
+merge is modeled as terminal-with-clean-obligations, and reopening a merged
+card happens through its survivor (§5.9's From-column, door F-1).
+
+Declared interpretations (disclosed, not §5.9 letter — door F-5): an OPEN
+escalation task (`stale_pending`) holds the terminal gate and the
+pending-proof edge — stronger than X-10's "no state change" row alone; the
+reading is that a card must not close while its liveness clock is being
+answered. Ruled here as the model's law; an ARCH note conforms the prose at
+the next canon touch or the founder rules otherwise.
 
 Acceptance criteria (each maps 1:1 to an oracle check in
 `packages/spine/tests/test_statespec.py`, wired into §22 GATES as

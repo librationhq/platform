@@ -47,6 +47,18 @@ TERMINALS = frozenset(
     {Base.RESOLVED, Base.CLOSED_UNVERIFIED, Base.CLOSED_NOT_CAMPUS, Base.MERGED}
 )
 
+#: §5.9's reopen row, From-column AS WRITTEN (door review F-1): resolved ·
+#: resolved_pending_proof · closed_unverified · closed_not_campus. MERGED is
+#: deliberately absent — a merged card's obligations transferred to the
+#: survivor, and harm-correction reopens THROUGH the survivor, never the
+#: husk. resolved_pending_proof is the row's one non-terminal member (harm
+#: discovered while the proof is still sealing), encoded exactly as the row
+#: writes it.
+REOPENABLE = frozenset(
+    {Base.RESOLVED, Base.RESOLVED_PENDING_PROOF, Base.CLOSED_UNVERIFIED,
+     Base.CLOSED_NOT_CAMPUS}
+)
+
 
 class Resolve(enum.Enum):
     NONE = "none"  # track not yet open (§5.9: opens at owner_assigned)
@@ -281,17 +293,23 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
     ))
     add(Action(
         "reopen_for_correction",
-        "§5.9 (cures B-8): harm/error on a terminal → reopened_for_correction; "
-        "a fresh notice lifecycle opens on the frozen audience-of-record",
-        lambda s: s.base in TERMINALS,
+        "§5.9 (cures B-8; From-column as written — door F-1): "
+        "resolved/resolved_pending_proof/closed_unverified/closed_not_campus → "
+        "reopened_for_correction; merged reopens through its survivor, never "
+        "here; a fresh notice lifecycle opens on the frozen audience-of-record",
+        lambda s: s.base in REOPENABLE,
         lambda s: _set(s, base=Base.REOPENED_FOR_CORRECTION, prior_terminal=s.base),
     ))
     add(Action(
         "reterminalize",
         "§5.9 (cures W4A's missing exit): the correction completes → the card "
-        "re-terminalizes to the state it reopened from (card.reterminalized)",
+        "re-terminalizes to the state it reopened from (card.reterminalized); "
+        "the overlay hold bites ONLY when the return target is a terminal — a "
+        "return to the pending-proof antechamber rides beneath a live overlay "
+        "exactly as its first entry did (door F-1's ripple)",
         lambda s: s.base is Base.REOPENED_FOR_CORRECTION and s.prior_terminal is not None
-        and terminals_unblocked(s),
+        and obligations_met(s) and not live_notice(s) and not s.stale_pending
+        and (s.prior_terminal not in TERMINALS or s.overlay not in OVERLAY_LIVE),
         lambda s: _set(s, base=s.prior_terminal, prior_terminal=None),
     ))
     add(Action(
@@ -344,6 +362,16 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         lambda s: _set(s, overlay=Overlay.HANDOFF_CONFIRMED),
         overlay_axis=True,
     ))
+    add(Action(
+        "overlay_reengage",
+        "§5.9's 'any' row has no once-only bound (door F-4): a SECOND "
+        "tripwire/U1/danger-dependency hit on the same card re-opens the "
+        "overlay after a confirmed handoff — each engagement seals its own "
+        "deflection",
+        lambda s: s.overlay is Overlay.HANDOFF_CONFIRMED and s.base not in TERMINALS,
+        lambda s: _set(s, overlay=Overlay.ENGAGED),
+        overlay_axis=True,
+    ))
 
     # ── the resolve track (sub-machine inside active; §5.9 canonical) ──────────
     for name, src, frm, to in [
@@ -371,6 +399,11 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
             f"impact estimate names {k} audience(s) (impact.assessed/reassessed "
             "snapshot; a re-estimate NEVER shrinks audiences below one a notice "
             "already references — refs never die silently)",
+            # MODEL BOUND, not a §5.9 citation (door F-6): the real audience-
+            # delta law (§5.5's ratified removals with restore-reach tasks,
+            # impact.reassessed{delta}, impact.expanded) is out of scope for
+            # this slice; the bound keeps every notice's audience ref valid
+            # inside the model until that machinery is modeled.
             (lambda k: lambda s: s.base is Base.ACTIVE
              and s.protect is Protect.IMPACT_ASSESSING
              and all(n.audience < k for n in s.notices))(k),
@@ -405,8 +438,11 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
             "§5.9: the named-human per-audience seal protect.obligation_discharged"
             "{audience_ref, reason, ratified_by} — notification no longer owed, and "
             "the record says why",
+            # ACTIVE only (door F-7a): in reopened_for_correction every
+            # audience already ended served|discharged at the terminal's
+            # cleanliness gate, so the old REOPENED disjunct was dead law.
             (lambda i: lambda s: i < len(s.audiences) and s.audiences[i] is Aud.UNSERVED
-             and s.base in {Base.ACTIVE, Base.REOPENED_FOR_CORRECTION})(i),
+             and s.base is Base.ACTIVE)(i),
             (lambda i: lambda s: _set(
                 s, audiences=tuple(Aud.DISCHARGED if j == i else a
                                    for j, a in enumerate(s.audiences))))(i),
@@ -438,12 +474,23 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
                 s.base in {Base.ACTIVE, Base.REOPENED_FOR_CORRECTION}
                 and j < len(s.notices) and s.notices[j].state in states)
 
-        add(Action(f"notice_submit_{j}", "§5.6: draft → pending_approval",
-                   _has(j, Notice.DRAFT),
+        def _prog(j: int, *states: Notice) -> Callable[[CardState], bool]:
+            # PROGRESSION guard (door F-3): "guiding holds while any notice is
+            # live" — once protect is complete in ACTIVE, a resting draft may
+            # be disposed but never advanced toward dispatch; the correction
+            # lifecycle in reopened_for_correction advances freely.
+            base = _has(j, *states)
+            return lambda s: base(s) and not (
+                s.base is Base.ACTIVE and s.protect is Protect.PROTECT_COMPLETE)
+
+        add(Action(f"notice_submit_{j}", "§5.6: draft → pending_approval "
+                   "(blocked once protect completed — door F-3)",
+                   _prog(j, Notice.DRAFT),
                    (lambda j: lambda s: _notice_set(s, j, Notice.PENDING_APPROVAL))(j)))
         add(Action(f"notice_approve_{j}",
-                   "§5.6: pending_approval → approved (the three-lock invariant)",
-                   _has(j, Notice.PENDING_APPROVAL),
+                   "§5.6: pending_approval → approved (the three-lock invariant; "
+                   "blocked once protect completed — door F-3)",
+                   _prog(j, Notice.PENDING_APPROVAL),
                    (lambda j: lambda s: _notice_set(s, j, Notice.APPROVED))(j)))
         add(Action(f"notice_withdraw_{j}",
                    "§5.9 (B-4): drafter abandons pre-approval — a DRAFT-side terminal; "
@@ -479,50 +526,106 @@ def enabled(s: CardState, acts: list[Action]) -> Iterator[Action]:
             yield a
 
 
-#: H-5's refinement map — each spec action → the §5.7 proof-log event names the
-#: runtime transaction seals. Migration zero (G-5) implements these names; the
-#: map is the binding surface ("a refinement map from transactions/events to
-#: spec actions").
+#: §5.7's CLOSED LITERAL TABLE (cures X-16), the card-machine-relevant slice
+#: embedded verbatim so the refinement map is CHECKED against it (door F-2:
+#: "A literal not in this table does not exist; adding one is a versioned
+#: schema act"). Versioned with the export format; source: ARCHITECTURE §5.7.
+CLOSED_LITERALS = frozenset({
+    "report.received", "report.media_stored", "report.dispositioned",
+    "report.stale_escalated",
+    "understand.step_completed", "understand.abstained",
+    "understand.pipeline_completed", "understand.pipeline_degraded",
+    "route.resolved", "route.exception",
+    "workorder.drafted", "workorder.pushed", "workorder.linked",
+    "workorder.status_changed", "workorder.closed", "workorder.sync_degraded",
+    "workorder.conflict_detected",
+    "assign.stale_escalated",
+    "impact.assessed", "impact.reassessed", "impact.expanded",
+    "impact.danger_flagged",
+    "notice.drafted", "notice.approved", "notice.withdrawn", "notice.rejected",
+    "notice.dispatched", "notice.updated", "notice.corrected", "notice.expired",
+    "notice.resolved", "notice.clarify_sent", "notice.stale_escalated",
+    "notice.addition_dispatched",
+    "delivery.state_changed", "delivery.suppressed_shadow",
+    "delivery.reconciled_send", "delivery.post_gap_attested",
+    "delivery.resent_on_ambiguity", "delivery.endpoint_suppressed",
+    "redirect.deflection_sealed", "redirect.contact_attempted",
+    "redirect.handoff_confirmed",
+    "protect.obligation_discharged",
+    "correction.issued", "correction.reach_expired",
+    "claim.ratified",
+    "appeal.opened", "appeal.routed", "appeal.answered",
+    "card.merged", "card.reopened", "card.reterminalized",
+    "verification.class_selected", "verification.ride_back_sent",
+    "verification.sample_sent", "verification.confirmed",
+    "verification.unobtainable",
+    "retention.shredded", "retention.exit_accounting", "retention.clock_paused",
+    "retention.clock_resumed", "retention.hold_placed", "retention.hold_lifted",
+    "degrade.entered", "degrade.exited", "restore.performed",
+    "anchor.superseded",
+    "access.member_view", "access.export_generated", "access.export_superseded",
+    "access.audience_viewed", "access.door_answered", "access.holder_registered",
+})
+
+#: Literals the model NEEDS that the closed table lacks — each is a DISCLOSED
+#: versioned-schema-act proposal (X-16's own path), never used as if real
+#: (door F-2). The proposal lands with migration zero's schema act or is
+#: withdrawn there.
+PROPOSED_LITERALS: dict[str, tuple[str, ...]] = {
+    # X-11's universal terminal-proof law seals every terminal's finalized
+    # export; the table carries access.export_generated (the member-door
+    # export) but no card-scoped terminal-finalization seal.
+    "seal_proof": ("card.proof_finalized",),
+}
+
+#: Actions that seal NOTHING themselves — orchestration-internal moves whose
+#: surrounding acts carry the seals (e.g. the projections seal workorder.* /
+#: delivery.*; intake sealed report.received before this model's INITIAL).
+#: Explicit so totality is a checked claim, not an assumption.
+INTERNAL_ACTIONS = frozenset({
+    "u_pipeline_start",        # intake already sealed report.received
+    "resolve_pending_proof",   # the gate predicate; seals ride the tracks
+    "stale_resolved",          # the waiting-task closes; no table literal
+    "resolve_ack", "resolve_start", "resolve_work_done",  # workorder.*/assign.*
+                               # seals ride the CMMS projection (out of scope)
+    "guide",                   # guidance begins; each notice seals itself
+    "protect_complete",        # the predicate; serve/discharge seals landed
+    "notice_submit_",          # internal workflow step; approved/rejected seal
+    "notice_active_",          # delivery.state_changed rides the delivery projection
+})
+
+#: H-5's refinement map — each spec action → the REAL §5.7 closed-table
+#: literals its runtime transaction seals (door F-2: checked ⊆ CLOSED_LITERALS
+#: by test). Prefix keys (trailing "_") cover parameterized families.
 REFINEMENT: dict[str, tuple[str, ...]] = {
-    "u_pipeline_start": ("report.understanding_started",),
-    "pipeline_complete": ("report.triaged",),
-    "pipeline_abstain": ("report.triage_review_entered",),
-    "operator_ratify": ("triage.ratified",),
-    "routing_success": ("routing.resolved", "resolve.owner_assigned", "impact.assessing"),
-    "routing_exception": ("routing.exception",),
-    "manual_route": ("routing.manual", "resolve.owner_assigned", "impact.assessing"),
-    "early_not_campus": ("card.closed_not_campus", "card.proof_finalized"),
-    "late_not_campus": ("card.closed_not_campus", "protect.obligation_discharged",
-                        "card.proof_finalized"),
-    "merge": ("card.merged", "card.proof_finalized"),
-    "resolve_pending_proof": ("card.resolved_pending_proof",),
-    "seal_proof": ("card.resolved", "card.proof_finalized"),
-    "close_unverified": ("card.closed_unverified", "card.proof_finalized"),
-    "reopen_for_correction": ("card.reopened_for_correction",),
+    "pipeline_complete": ("understand.pipeline_completed",),
+    "pipeline_abstain": ("understand.abstained",),
+    "operator_ratify": ("claim.ratified",),
+    "routing_success": ("route.resolved",),
+    "routing_exception": ("route.exception",),
+    "manual_route": ("route.resolved",),
+    "early_not_campus": ("report.dispositioned",),
+    "late_not_campus": ("report.dispositioned",),
+    "merge": ("card.merged",),
+    "close_unverified": ("verification.unobtainable",),
+    "reopen_for_correction": ("card.reopened",),
     "reterminalize": ("card.reterminalized",),
-    "reopen_verdict_error": ("card.reterminalized", "triage.reentered"),
+    "reopen_verdict_error": ("card.reterminalized",),
     "stale_escalate": ("report.stale_escalated",),
-    "stale_resolved": ("report.stale_resolved",),
     "overlay_engage": ("redirect.deflection_sealed",),
     "overlay_contact_attempted": ("redirect.contact_attempted",),
     "overlay_handoff_confirmed": ("redirect.handoff_confirmed",),
-    "resolve_ack": ("resolve.acknowledged",),
-    "resolve_start": ("resolve.in_progress",),
-    "resolve_work_done": ("resolve.work_done",),
-    "resolve_verified": ("verification.confirmed", "resolve.verified_resolved"),
-    "guide": ("impact.guiding",),
-    "no_impact_determination": ("impact.no_impact_beyond_repair", "protect.complete"),
-    "protect_complete": ("protect.complete",),
-    # parameterized families (prefix-matched by tests):
+    "overlay_reengage": ("redirect.deflection_sealed",),
+    "resolve_verified": ("verification.confirmed",),
+    "no_impact_determination": ("impact.assessed",),
+    # parameterized families (prefix-matched):
     "impact_estimated_": ("impact.assessed",),
     "discharge_audience_": ("protect.obligation_discharged",),
     "notice_draft_": ("notice.drafted",),
-    "notice_submit_": ("notice.submitted",),
     "notice_approve_": ("notice.approved",),
     "notice_withdraw_": ("notice.withdrawn",),
     "notice_reject_": ("notice.rejected",),
-    "notice_dispatch_": ("notice.dispatching",),
-    "notice_active_": ("notice.active",),
+    "notice_dispatch_": ("notice.dispatched",),
     "notice_resolved_": ("notice.resolved",),
     "notice_expired_": ("notice.expired",),
 }

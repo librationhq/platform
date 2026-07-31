@@ -10,16 +10,27 @@ its own drift guard.
 from __future__ import annotations
 
 from .explore import explore
-from .model import REFINEMENT, actions
+from .model import INTERNAL_ACTIONS, PROPOSED_LITERALS, REFINEMENT, actions
 
 
 def refinement_for(name: str) -> str:
+    parts: list[str] = []
     if name in REFINEMENT:
-        return " · ".join(REFINEMENT[name])
-    for prefix, events in REFINEMENT.items():
-        if prefix.endswith("_") and name.startswith(prefix):
-            return " · ".join(events)
-    return "—"
+        parts += REFINEMENT[name]
+    else:
+        for prefix, events in REFINEMENT.items():
+            if prefix.endswith("_") and name.startswith(prefix):
+                parts += events
+                break
+    if name in PROPOSED_LITERALS:
+        parts += [f"{e} *(PROPOSED — versioned schema act pending)*"
+                  for e in PROPOSED_LITERALS[name]]
+    if not parts:
+        if name in INTERNAL_ACTIONS or any(
+                p.endswith("_") and name.startswith(p) for p in INTERNAL_ACTIONS):
+            return "*(internal — seals ride the surrounding acts)*"
+        return "—"
+    return " · ".join(parts)
 
 
 def generate(max_audiences: int = 1, max_notices: int = 1) -> str:

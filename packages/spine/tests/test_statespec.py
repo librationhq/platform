@@ -147,7 +147,7 @@ class TestOverlayHold(unittest.TestCase):
                     t = a.effect(s)
                     if s.overlay in OVERLAY_LIVE:
                         self.assertNotIn(
-                            t.base, TERMINALS - {s.base},
+                            t.base, TERMINALS,
                             f"{a.name} committed a terminal under a live overlay")
                     if t not in seen:
                         stack.append(t)
@@ -159,6 +159,30 @@ class TestOverlayHold(unittest.TestCase):
         # after confirmation the terminal gate no longer sees the overlay:
         s2 = _walk(s, self.acts, "pipeline_complete")
         self.assertTrue(_act(self.acts, "early_not_campus").guard(s2))
+
+    def test_reengagement_after_confirmation(self):
+        """Door F-4: a second emergency hit re-opens the overlay and the
+        terminal block re-arms."""
+        s = _walk(INITIAL, self.acts, "u_pipeline_start", "overlay_engage",
+                  "overlay_contact_attempted", "overlay_handoff_confirmed",
+                  "overlay_reengage")
+        self.assertIs(s.overlay, Overlay.ENGAGED)
+        s2 = _walk(s, self.acts, "pipeline_complete")
+        self.assertFalse(_act(self.acts, "early_not_campus").guard(s2),
+                         "the re-engaged hold blocks terminals again")
+
+    def test_progression_blocked_after_protect_complete(self):
+        """Door F-3: a resting draft may be disposed but never advanced once
+        protect completed in ACTIVE."""
+        acts = actions()
+        s = _walk(INITIAL, acts, "u_pipeline_start", "pipeline_complete",
+                  "routing_success", "impact_estimated_1aud", "guide",
+                  "notice_draft_aud0", "discharge_audience_0",
+                  "protect_complete")
+        self.assertFalse(_act(acts, "notice_submit_0").guard(s),
+                         "F-3: no advance toward dispatch after completion")
+        self.assertTrue(_act(acts, "notice_withdraw_0").guard(s),
+                        "disposal of the resting draft stays lawful")
 
 
 class TestLateNotCampusGuard(unittest.TestCase):
@@ -193,15 +217,32 @@ class TestCorrectionCycle(unittest.TestCase):
         self.assertIs(s.base, Base.RESOLVED)
         s = _walk(s, acts, "reopen_for_correction")
         self.assertIs(s.prior_terminal, Base.RESOLVED)
-        # the correction lifecycle drafts on the FROZEN (served) audience
-        # (clear the finished notice to stay within the 1-notice bound):
-        from dataclasses import replace
-        s = replace(s, notices=())
-        s = _walk(s, acts, "notice_draft_aud0", "notice_submit_0",
-                  "notice_approve_0", "notice_dispatch_0", "notice_active_0",
-                  "notice_resolved_0", "reterminalize")
+        # the correction lifecycle drafts on the FROZEN (served) audience —
+        # a PURE reachable walk at the 2-notice bound (door F-7e): the
+        # correction notice is the card's second notice, no teleport.
+        acts2 = actions(max_audiences=1, max_notices=2)
+        s = _walk(s, acts2, "notice_draft_aud0", "notice_submit_1",
+                  "notice_approve_1", "notice_dispatch_1", "notice_active_1",
+                  "notice_resolved_1", "reterminalize")
         self.assertIs(s.base, Base.RESOLVED)
         self.assertIsNone(s.prior_terminal)
+
+    def test_pending_proof_reopens_merged_does_not(self):
+        """Door F-1, the row's From-column as written."""
+        acts = actions()
+        s = _walk(INITIAL, acts, "u_pipeline_start", "pipeline_complete",
+                  "routing_success", "resolve_ack", "resolve_start",
+                  "resolve_work_done", "impact_estimated_0aud",
+                  "no_impact_determination", "resolve_verified",
+                  "resolve_pending_proof")
+        self.assertTrue(_act(acts, "reopen_for_correction").guard(s),
+                        "resolved_pending_proof is in the row's From-column")
+        s2 = _walk(s, acts, "reopen_for_correction", "reterminalize")
+        self.assertIs(s2.base, Base.RESOLVED_PENDING_PROOF,
+                      "re-terminalization returns to the reopened-from state")
+        merged = _walk(INITIAL, acts, "merge")
+        self.assertFalse(_act(acts, "reopen_for_correction").guard(merged),
+                         "merged reopens through its survivor, never the husk")
 
 
 class TestEscalationAxis(unittest.TestCase):
@@ -220,13 +261,35 @@ class TestEscalationAxis(unittest.TestCase):
 
 
 class TestRefinementMap(unittest.TestCase):
-    """H-5: the map from spec actions to §5.7 events is total."""
+    """H-5 + door F-2: the map is total AND every real target is a §5.7
+    closed-table literal; proposals are disjoint from the table."""
 
-    def test_every_action_mapped(self):
+    def test_every_action_mapped_or_declared(self):
+        from packages.spine.statespec.model import (
+            INTERNAL_ACTIONS, PROPOSED_LITERALS)
         for a in actions(max_audiences=2, max_notices=2):
-            hit = a.name in REFINEMENT or any(
-                p.endswith("_") and a.name.startswith(p) for p in REFINEMENT)
-            self.assertTrue(hit, f"no refinement mapping for {a.name}")
+            def hits(coll):
+                return a.name in coll or any(
+                    p.endswith("_") and a.name.startswith(p) for p in coll)
+            self.assertTrue(
+                hits(REFINEMENT) or hits(INTERNAL_ACTIONS) or hits(PROPOSED_LITERALS),
+                f"{a.name} is neither mapped, internal, nor a declared proposal")
+
+    def test_real_targets_are_closed_table_literals(self):
+        from packages.spine.statespec.model import CLOSED_LITERALS
+        for key, events in REFINEMENT.items():
+            for e in events:
+                self.assertIn(e, CLOSED_LITERALS,
+                              f"{key} → {e} is not in §5.7's closed table "
+                              "(X-16: a literal not in the table does not exist)")
+
+    def test_proposals_disjoint_from_table(self):
+        from packages.spine.statespec.model import (
+            CLOSED_LITERALS, PROPOSED_LITERALS)
+        for key, events in PROPOSED_LITERALS.items():
+            for e in events:
+                self.assertNotIn(e, CLOSED_LITERALS,
+                                 f"{key} proposes {e} which already exists")
 
 
 class TestGeneratedTable(unittest.TestCase):
