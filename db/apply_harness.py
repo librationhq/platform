@@ -33,9 +33,12 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
-GLOBALS = {"schema_migrations", "event_literals", "releases",
-           "taxonomy_leaves", "taxonomy_vocab", "ontology_types",
-           "verification_map", "verification_params"}
+#: schema-qualified (slice-4 door O-4): a same-named table in another schema
+#: can never ride the exemption.
+GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
+           "spine.taxonomy_leaves", "spine.taxonomy_vocab",
+           "spine.ontology_types", "spine.verification_map",
+           "spine.verification_params"}
 CONTAINER = "spine-scratch-pg"
 TENANT = "00000000-0000-4000-8000-000000000001"
 #: stack-true image (D-002: pgvector rides the spine); already local from the
@@ -123,7 +126,8 @@ def main() -> int:
 
         # 3 · catalog-level RLS law
         rows = psql(
-            "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,"
+            "SELECT n.nspname || '.' || c.relname, c.relrowsecurity,"
+            " c.relforcerowsecurity,"
             " (SELECT count(*) FROM pg_policies p"
             "   WHERE p.schemaname=n.nspname AND p.tablename=c.relname)"
             " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
@@ -146,7 +150,11 @@ def main() -> int:
         # app role is the only honest witness — the first live run taught it).
         psql("CREATE ROLE spine_app LOGIN PASSWORD 'app' NOSUPERUSER;"
              "GRANT USAGE ON SCHEMA spine TO spine_app;"
-             "GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA spine TO spine_app;")
+             # UPDATE included: domain transitions (a notice approving, a card
+             # advancing) are UPDATEs — the INSERT-only surfaces stay sealed
+             # by their ENABLE ALWAYS triggers, not by privilege absence
+             # (belt = trigger, proven by the probes even for superuser).
+             "GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA spine TO spine_app;")
         assert psql("SELECT count(*) FROM spine.tenants;", tenant=TENANT,
                     user="spine_app") == "1", "app role with context must see its row"
         assert psql("SELECT count(*) FROM spine.tenants;",
@@ -340,6 +348,85 @@ def main() -> int:
               "cross-artifact assertion holds BOTH directions · 12/18/6 "
               "verification defaults · 24 entities · 24 edges · 11 conditions "
               "· 6 attestation reasons — the ratified contracts are data")
+
+        # 9 · slice 6: the approval machinery + projections, plus the docketed
+        # permanent witnesses — TWO-TENANT cross-attach in the gate (O-1) and
+        # the release tables' replica-mode immutability (slice-5 residue a).
+        T2 = "00000000-0000-4000-8000-000000000002"
+        psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)"
+             f" VALUES ('{T2}', 'ridge-annex', 'Ridge Annex College (synthetic)', true);")
+        t2card = psql(f"INSERT INTO spine.cards (tenant_id) VALUES ('{T2}')"
+                      " RETURNING card_id;")
+        psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)"
+             f" VALUES ('{TENANT}', '{t2card}', 1);", tenant=TENANT,
+             user="spine_app", expect_fail=True,
+             named="audiences_tenant_card_fkey")
+        psql("SET session_replication_role=replica;"
+             "UPDATE spine.taxonomy_leaves SET routing=false"
+             " WHERE leaf='access.route';", expect_fail=True,
+             named="INSERT-only")
+        approval = psql(
+            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref,"
+            " reason, rendering_hash, artifact) VALUES"
+            f" ('{TENANT}', '{card}', 'named-human-op-1', 'audience verified',"
+            " '\\x01', '{\"count\": 1, \"sample_refs\": []}') RETURNING approval_id;",
+            tenant=TENANT, user="spine_app")
+        psql(f"UPDATE spine.notices SET state='approved', approval_id='{approval}'"
+             f" WHERE card_id='{card}' AND state='draft';",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.approval_tokens (tenant_id, approval_id, kind,"
+             f" digest) VALUES ('{TENANT}', '{approval}', 'addition_policy',"
+             " '\\x02');", tenant=TENANT, user="spine_app", expect_fail=True,
+             named="policy_shape")
+        notice = psql(f"SELECT notice_id FROM spine.notices"
+                      f" WHERE approval_id='{approval}';",
+                      tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.delivery_projections (tenant_id, notice_id,"
+             f" recipient_ref, channel, state) VALUES ('{TENANT}', '{notice}',"
+             " 'member-fictional-3', 'email', 'confirmed_read');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="delivery_honesty_ceiling")
+        psql("INSERT INTO spine.delivery_projections (tenant_id, notice_id,"
+             f" recipient_ref, channel, state) VALUES ('{TENANT}', '{notice}',"
+             " 'member-fictional-3', 'in_app', 'confirmed_read');",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.workorder_create_leases (tenant_id, card_id,"
+             f" claimed_by, expires_at) VALUES ('{TENANT}', '{card}', 'w-1',"
+             " now() + interval '5 minutes');", tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.workorder_create_leases (tenant_id, card_id,"
+             f" claimed_by, expires_at) VALUES ('{TENANT}', '{card}', 'w-2',"
+             " now() + interval '5 minutes');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="workorder_create_leases_pkey")
+        # G5S6-1/2/3's witnesses: the immutable-at-rest class sealed even for
+        # the granted app role; the triad's expiry leg; the target domain.
+        psql("UPDATE spine.approvals SET reason='rewritten';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="INSERT-only")
+        psql("UPDATE spine.impact_snapshots SET recipient_count=0;",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="INSERT-only")
+        psql("UPDATE spine.event_literals SET namespace='evil'"
+             " WHERE literal='card.merged';", user="spine_app",
+             expect_fail=True, named="INSERT-only")
+        psql("INSERT INTO spine.notices (tenant_id, card_id, audience_idx,"
+             f" state, owner_ref, approval_id) VALUES ('{TENANT}', '{card}',"
+             f" 0, 'notice_active', 'op-1', '{approval}');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="expiry_in_flight")
+        psql("INSERT INTO spine.declared_dependencies (tenant_id, member_ref,"
+             " target_ref, target_kind, relation) VALUES"
+             f" ('{TENANT}', 'member-fictional-4', 'person:someone', 'person',"
+             " 'depends');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="target_kind")
+        print("• slice 6: TWO-TENANT cross-attach refused BY NAME in the gate "
+              "(O-1) · release replica-mode UPDATE refused (slice-5a) · "
+              "approval row + notice approved with its FK leg · malformed "
+              "token shape refused BY NAME · email confirmed_read refused BY "
+              "NAME (the honesty ceiling) · in_app confirmed_read lands · the "
+              "create LEASE excludes a second writer BY NAME · approval/"
+              "snapshot/literal rewrites refused BY NAME (immutable-at-rest, "
+              "even granted) · notice_active without expiry refused BY NAME "
+              "(the triad's third leg) · person-target refused BY NAME")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
