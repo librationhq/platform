@@ -7,22 +7,31 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⛔ THE BUILD IS PAUSED — WITNESS P0 ×2 (2026-07-31).** The Codex
+> inaugural exam filed **FAILS AT THE CAMPAIGN BOUNDARY** (report sha
+> `eb98dbcd…`, vault `4dbef27`): **CX-01** the stall-runner tripwire
+> passed unvested at campaign open · **CX-02** G-1 byte-changed the
+> pin-gate oracle test against E19.7's unwritable-anchors law. The
+> founder is PAGED (urgent, sent). NO build-lane goal opens and NO
+> oracle-surface byte changes until his written resolutions (Q-3/Q-4)
+> land; no campaign restart until the stall runner and the immutable
+> enforcement root are real and independently tested and the P1 controls
+> (Q-1/Q-2) carry written dispositions. Company machinery continues:
+> the 2026-08-03 first-office run (G-3) stands.
+
 - [x] **G-1 · §8c items 1–2 — the GROUNDWORK doc restructure** — CLOSED
       2026-07-31 on pasted proof: moved body (1,288 lines, §8–§10)
       byte-identical by diff against `git show HEAD`; kept head (1–846)
       identical; digest + §0 reading map seated; README + AGENTS +
       CANONICAL updated same-change; oracle green. Prune next pass.
-- [ ] **G-2 · LAUNCHED 2026-07-31, running** — Witness-Codex inaugural
-      governance foreign exam in flight (gpt-5.6-sol, xhigh reasoning;
-      brief = launch preamble + charter byte-verbatim, sha `67f6d5c2…`;
-      sandbox write confined to `audits/`; the hand-launch wall stated in
-      the brief; model-id probed MODEL-OK before launch). The office runs
-      BESIDE the campaign (E19.8 rides along): the BUILD lane's
-      one-in-flight discipline continues — next pass takes G-4. On
-      completion: verify the report landed append-only as
-      `2026-07-31_codex-inaugural.md` + nothing else written, archive the
-      launch brief to `audits/briefs/`, trail row, commit; P0s page the
-      founder immediately per the charter.
+- [x] **G-2 · CLOSED 2026-07-31 on pasted proof** — the inaugural exam ran
+      to completion detached (12,577-line log); exactly ONE file written
+      (`2026-07-31_codex-inaugural.md`, 427 lines, sha `eb98dbcd…` — the
+      write-wall held, vault tree otherwise clean); brief archived
+      byte-exact (extraction sha `67f6d5c2…` pasted); flags + trail rows
+      filed; vault `4dbef27` pushed, guard green. Verdict: FAILS AT THE
+      CAMPAIGN BOUNDARY — dispositions in the banner above. Prune next
+      pass.
 
 ## Next
 
@@ -48,13 +57,38 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- 2026-07-31 | **Q-3 · P0 RESOLUTION OWED — CX-01, the stall runner**
+  (written word required; the office's items a–d). Hand's attestation for
+  (c) is in the trail: no loop was open in the uninstrumented interval.
+  | rec 1: seat a LOCAL standing runner — a launchd job on your Mac (the
+  topic never leaves the machine; independent of agent sessions; I draft
+  the plist + stall-check script reading the vault trail, you run one
+  `launchctl` load; test = a synthetic stale-loop fixture fires a page);
+  rec 2: a scheduled CI check on the vault's private mirror that fails
+  red on any open loop older than the limits (no paging — visible red
+  only), local pager as layer 2. | status: open
+- 2026-07-31 | **Q-4 · P0 RESOLUTION OWED — CX-02, the immutable root vs
+  TDD** (written word required; G-1's edit adjudicated under it). | rec 1:
+  amend E19.7 + the contract to split (1) the IMMUTABLE START MANIFEST —
+  contract + Card/Vision/contract pins + the acceptance-oracle core —
+  hash-manifested, changed only by your written amendment, from (2)
+  GOVERNED TEST GROWTH — new tests land append-only under maker≠checker
+  review; weakening or deleting any existing check stays P0; then
+  adjudicate G-1's additive edit under the new law (ratify retroactively
+  or void + re-land). rec 2: strict freeze — every oracle-surface byte
+  change requires your written pre-approval (safest; costs a signature on
+  every TDD red-test addition, stated honestly). | status: open
+
 - 2026-07-31 | **Q-1 · TOKEN BUDGET** — E19.1's one open contract field (no
   ruled number exists anywhere in the record) | rec 1: a weekly
   (calibration-cycle) all-in envelope of ~25M tokens, renewable per E19.3
   health, honest approximate accounting in every digest; rec 2: no numeric
   cap — E19.3 health as the sole governor, spend still reported per digest.
   Until ruled, rec-2's posture operates de facto WITH the digest accounting
-  (the contract says so honestly). | status: open
+  (the contract says so honestly). | status: open — **SHARPENED to P1 by
+  CX-03: written response due ≤2026-08-07; restart-blocking per the
+  office's required disposition (numeric token + wall-clock budgets, caps,
+  accounting source, renewal/exhaustion behavior)**
 - 2026-07-31 | **Q-2 · REQUIRED STATUS CHECK on `main`** — §22's instruction;
   his ~1-minute settings act | state read 2026-07-31 (pasted in session):
   classic protection EXISTS (enforce_admins · linear history · no
@@ -63,7 +97,11 @@ sorted; checked items are pruned once their proof is in the record.*
   oracle)` still needs selecting under Settings → Branches → the `main`
   rule → "Require status checks to pass". If GitHub asks for the Team plan
   (private repo), that fork is his: upgrade (~$4/mo) or defer to
-  first-agent-PR flow. | status: open
+  first-agent-PR flow. | status: open — **SHARPENED to P1 by CX-04:
+  written response due ≤2026-08-07; the office's point: the mutable test
+  can bless itself and land before the external runner speaks — make the
+  oracle a required check or force the PR path, and paste an external
+  read-back proving the effective rule**
 
 ## Flags (Card/Gate conflicts and cliff stops — escalate to the owner; never delete)
 
@@ -71,6 +109,15 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Failures / discoveries (structured, newest first)
 
+- 2026-07-31 | failed: THE CAMPAIGN'S OWN CAGE — the inaugural foreign
+  exam returned FAILS AT THE CAMPAIGN BOUNDARY (2 P0 / 2 P1 / 4 P2 /
+  1 P3) | the hand's two conceded misses: the stall-runner tripwire
+  missed in the D-077 vesting inventory (CX-01) and the G-1 CANONICAL
+  edit made to a declared-unwritable oracle test (CX-02 — additive in
+  direction, unlawful in class) | follow-up: founder paged; build paused;
+  Q-3/Q-4 opened; durable lesson — a vesting inventory enumerates EVERY
+  tripwire row in §18, and no oracle-surface byte changes mid-campaign
+  without the written law that governs test growth.
 - 2026-07-31 | failed: G-2 first launch — the harness background task was
   KILLED ~2 min in (task lifecycle, not the office; log showed it mid-
   exploration) | state verified clean: no partial report in audits/, vault
