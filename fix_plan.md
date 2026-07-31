@@ -203,6 +203,27 @@ sorted; checked items are pruned once their proof is in the record.*
       disclosed. 0006 docket GROWS: (a) the gate carries the release-
       tables replica-mode witness permanently · (b) census counts pinned
       to v0 — grow at any v1 release.]
+      [SLICE 6 LANDED + PUSHED on round-2 CONFIRMED (`94c75fc`): 0006 —
+      approvals as lock 2 · the TRIAD enforced whole (owner NOT NULL ·
+      approval FK'd+gated · expiry at the reached state) · X-3 tokens ·
+      the create LEASE · 5.6a honesty ceiling · pinned snapshots ·
+      no-diagnosis dependencies; round-1's two P1s CURED AS A CLASS (the
+      immutable-at-rest five sealed with ENABLE ALWAYS triggers, breaches
+      replayed refused even superuser-replica, the mutation test proving
+      ALWAYS is the tooth; the expiry leg landed). **0007 DOCKET (final
+      slice):** the 0006-line residue tables — assignment sub-machine ·
+      impact-delta rows (reassessed/expanded + endpoint suppressions +
+      restore-reach tasks) · assertion-ratifications (claim.ratified
+      refs) · coherence/witness-ack task rows · retention/DEK envelope
+      registry + clocks/pauses/holds (D-022/W7-1/W4-2) · plus the
+      checker residues: R1 generic immutable-at-rest trigger message ·
+      R2 LTV re-stamp landing path note · R3 target_ref-content note for
+      graph-ingest · R4 next sweep candidates (ai_runs, routing_records,
+      card_merkle, pipeline_claims) + column-level GRANTs when the grant
+      story leaves the harness · R5 row-real snapshot witness · G5S6-5
+      a/b (snapshot_digest nullable → app-layer set-binding docket;
+      artifact shape CHECK at the composer slice) · N-1's verifier-slice
+      note in-file.]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria
