@@ -224,6 +224,27 @@ sorted; checked items are pruned once their proof is in the record.*
       a/b (snapshot_digest nullable → app-layer set-binding docket;
       artifact shape CHECK at the composer slice) · N-1's verifier-slice
       note in-file.]
+      [SLICE 7 ROUND 1 — DOOR REFUSED (on local 429f637); cures applied
+      in-place, house round-1→round-2 pattern. S7-1 P1: dek_envelope_unique
+      NULL-card hole (PG treats NULLs distinct; two envelopes for one
+      person×class×NULL landed live) — CURED: UNIQUE NULLS NOT DISTINCT +
+      NULL-slice witness BY NAME. S7-2 P1: pauses→clocks single-column FK
+      let a tenant pause another tenant's clock (the O-1/F-1 class,
+      recurred on a safety-bearing edge) — CURED: composite (tenant_id,
+      clock_id) FK + cross-tenant refusal witness BY NAME. S7-3 P2:
+      unratified 'expanded' delta representable (§5.5: expansion is a
+      ratified claim) — CURED: CHECK widened + witness. S7-4 P2: R5
+      row-real snapshot witness undelivered — CURED: real snapshot row
+      INSERTed, rewrite refused BY NAME. S7-5 P3 RE-BANKED so the docket's
+      pruning cannot kill them: **R2** LTV re-stamp landing path lands at
+      the anchoring slice · **R3** target_ref-content note lands at the
+      graph-ingest slice · checker's note: card_merkle.event_id (0002) is
+      the same single-column shape — its cure home is the D-014
+      chain-verifier slice with N-1. Checker also verified: R1 message
+      diff is string-only · R4 seal matrix full (16 probes + 4 controls) ·
+      anchors byte-untouched · my S7-4 cure's first run hit my own
+      f-string escaping slip ('{{}}' in a non-f continuation line reached
+      PG as literal braces) — harness failed loudly, fixed, all green.]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria

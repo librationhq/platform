@@ -428,6 +428,77 @@ def main() -> int:
               "even granted) · notice_active without expiry refused BY NAME "
               "(the triad's third leg) · person-target refused BY NAME")
 
+        # 10 · the closing slice (0007): residue + retention machinery.
+        psql("INSERT INTO spine.impact_deltas (tenant_id, card_id, kind,"
+             " direction, delta, cause) VALUES"
+             f" ('{TENANT}', '{card}', 'reassessed', 'removal',"
+             " '{\"member\": \"x\"}', 'batch departure');", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="removal_is_ratified")
+        psql("INSERT INTO spine.dek_registry (tenant_id, person_ref, data_class,"
+             f" card_id, wrapped_dek, salt_commitment) VALUES ('{TENANT}',"
+             f" 'member-fictional-5', 'report_content', '{card}', '\\x01', '\\x02');",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.dek_registry (tenant_id, person_ref, data_class,"
+             f" card_id, wrapped_dek, salt_commitment) VALUES ('{TENANT}',"
+             f" 'member-fictional-5', 'report_content', '{card}', '\\x03', '\\x04');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="dek_envelope_unique")
+        clock = psql("INSERT INTO spine.retention_clocks (tenant_id, subject_ref,"
+                     f" data_class, policy_ref, expires_at) VALUES ('{TENANT}',"
+                     " 'member-fictional-5', 'report_content', 'policy-v0',"
+                     " now() + interval '30 days') RETURNING clock_id;",
+                     tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.retention_pauses (tenant_id, clock_id, cause)"
+             f" VALUES ('{TENANT}', '{clock}', 'sunshine');", tenant=TENANT,
+             user="spine_app", expect_fail=True,
+             named="retention_pauses_cause_check")
+        psql("INSERT INTO spine.retention_pauses (tenant_id, clock_id, cause)"
+             f" VALUES ('{TENANT}', '{clock}', 'discovery');", tenant=TENANT,
+             user="spine_app")
+        psql("UPDATE spine.ai_runs SET model_id='tampered';", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="INSERT-only")
+        # S7-1: the NULL-card DEK slice is one envelope too (NULLS NOT DISTINCT):
+        psql("INSERT INTO spine.dek_registry (tenant_id, person_ref, data_class,"
+             f" wrapped_dek, salt_commitment) VALUES ('{TENANT}',"
+             " 'member-fictional-6', 'appeal_content', '\\x05', '\\x06');",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.dek_registry (tenant_id, person_ref, data_class,"
+             f" wrapped_dek, salt_commitment) VALUES ('{TENANT}',"
+             " 'member-fictional-6', 'appeal_content', '\\x07', '\\x08');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="dek_envelope_unique")
+        # S7-2: a pause can never attach to another tenant's clock:
+        t2clock = psql("INSERT INTO spine.retention_clocks (tenant_id,"
+                       f" subject_ref, data_class, policy_ref, expires_at)"
+                       f" VALUES ('{T2}', 'member-fictional-7', 'x', 'p',"
+                       " now() + interval '1 day') RETURNING clock_id;")
+        psql("INSERT INTO spine.retention_pauses (tenant_id, clock_id, cause)"
+             f" VALUES ('{TENANT}', '{t2clock}', 'hold');", tenant=TENANT,
+             user="spine_app", expect_fail=True,
+             named="pauses_tenant_clock_fkey")
+        # S7-3: an unratified expansion is refused:
+        psql("INSERT INTO spine.impact_deltas (tenant_id, card_id, kind,"
+             " direction, delta, cause) VALUES"
+             f" ('{TENANT}', '{card}', 'expanded', 'addition', '{{}}', 'ai');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="removal_is_ratified")
+        # S7-4: the snapshot rewrite witness goes ROW-REAL:
+        psql("INSERT INTO spine.impact_snapshots (tenant_id, card_id,"
+             " criteria_version, graph_release_ref, memberships_digest,"
+             " threshold_versions, recipient_count) VALUES"
+             f" ('{TENANT}', '{card}', 'v0', 'synthetic-campus-ontology/v0',"
+             " '\\x09', '{}', 1);", tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.impact_snapshots SET recipient_count=0;",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="INSERT-only")
+        print("• closing slice (0007): unratified removal AND unratified "
+              "expansion refused BY NAME · DEK envelope unique per "
+              "person×class×card INCLUDING the NULL-card slice BY NAME "
+              "(NULLS NOT DISTINCT) · cross-tenant pause→clock refused BY "
+              "NAME (coherence in the key) · pause cause domain BY NAME · "
+              "lawful DEK + clock + discovery-pause land · R4's ai_runs "
+              "sealed · snapshot rewrite refused BY NAME on a REAL row")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:
