@@ -16,7 +16,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-9 is IN FLIGHT.**
+> reminder). **G-10 is IN FLIGHT.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -31,6 +31,24 @@ sorted; checked items are pruned once their proof is in the record.*
       all four discharged same-hour in the rider, re-read CONFIRMED
       with zero new findings. Oracle GREEN throughout. §8c items 1–3
       now done; 4–12 open as G-9+. Prune next pass.
+- [x] **G-9 · CLOSED 2026-07-31 on the door's CONFIRMED (`2f01917`
+      pushed).** §8c items 4+5 to their own words: §5.6 sub-headed into
+      the six demanded blocks IN THE DEMANDED ORDER (two byte-identical
+      paragraph moves — dispatch+provider 2540B, audience-restraint
+      658B — were necessary, not gratuitous) · §5.1a extracted whole
+      (the 1634B D-026 floor span, all four legs, byte-identical; the
+      U1 cell cites it and still reads). ZERO-LOSS proven FOUR ways
+      (maker script + checker's frame-corrected rerun + line-multiset
+      accounting + span-identity/splice); both placement judgment calls
+      graded FAITHFUL (restraint→envelope/caps/coherence; after-hours→
+      freeze&corrections, S3-8 being W3-1's own composition partner);
+      semantic-fork sweep clean ("below"/"here"/"this stage" all still
+      true; §5.6a refs repo-wide all resolve). Door residues banked:
+      F1 P2 → proof scripts pin their old-ref to an explicit sha from
+      G-10 on (house sha-pinning) · P3s: §5.1a's one-line body may
+      rewrap later under its own word-level proof · compliance-posture
+      nesting noted defensible · the quiet-hours/X-4 weld → item 8's
+      normalization pass. Prune next pass.
 
 
 ## Next
@@ -40,19 +58,19 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [ ] **G-9 · §8c items 4+5** [OPENED 2026-07-31 — in flight]:
-      ARCHITECTURE §5.6 sub-headed (composition · the three locks +
-      set-binding · envelope/caps/coherence · freeze & corrections incl.
-      the witness-fallback · dispatch lifecycle + provider boundary ·
-      5.6a table) **+** §5.1's U1 emergency floor extracted into its own
-      block §5.1a with the table cell citing it. BATCHING JUDGMENT
-      (recorded here at opening): items 4+5 pair as one goal — both are
-      ARCHITECTURE section-structure moves in disjoint sections, two
-      cleanly separable hunks under one door with per-hunk zero-loss
-      proofs; items 6+7 (§5.7 sub-head + §5.9 guard-note extraction)
-      pair the same way as G-10; items 8–12 read + judged when reached.
-      Same discipline as G-8: zero-loss on the prose (declared
-      transforms only), oracle green, door before push.
+- [ ] **G-10 · §8c items 6+7** [OPENED 2026-07-31 — in flight, per the
+      G-9-recorded batching judgment]: (6) ARCHITECTURE §5.7 sub-headed
+      — store physics · the closed taxonomy (one table) · appeals + the
+      door · corrections/confession · exports · the restore/retention/
+      exit ceremonies as numbered checklists; (7) §5.9's long guard
+      paragraphs extracted into named guard notes (G-1, G-2…) beneath
+      the table, cells citing them. Same discipline: declared transforms
+      only · zero-loss proofs with the old-ref PINNED to an explicit sha
+      (G-9 door F1) · oracle green · door before push. NOTE the §5.9
+      guard-note labels G-1/G-2… collide textually with campaign goal
+      names — the notes are §5.9-scoped labels per item 7's own words;
+      write them as "Guard note G-1" in-file. Items 8–12 read + judged
+      at G-11.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
