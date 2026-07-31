@@ -128,6 +128,18 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Notes (durable observations; prune when shipped)
 
+- 2026-07-31 (company lane, pause-lawful — the 07-21 FIX-REALITY close-out):
+  Website PR #102 MERGED on green (main Deploy run success 04:42Z) · DS #21
+  was already merged (main run success) · demo PR #71 MERGED 05:09Z — the
+  dead delegate's work recovered staged-uncommitted, checker-reviewed
+  (maker≠checker), local gate GREEN 11/11 pasted; demo main CI runs
+  in_progress at pass end. STRICT CLOSE PENDING: when demo's main
+  ai-code-gates run is SUCCESS, file the vault flags RESOLUTION row citing
+  all three PR links (#71 · #102 · DS #21) + the three main-green runs;
+  THEN queue the v1.19 traveling-pair refreshes (demo · Website · DS —
+  their canon checks are self-referential and pass any faithful copy;
+  refresh = installer re-stamp, company lane).
+
 - 2026-07-31: §8c item 12's stub ledger, current truth — (a) the VOID check
   vests in the Phase-1 product oracle (AC-8's family); (b) the founder P0
   push channel VESTED 2026-07-30 (§18); (c) the convergence-stall runner
