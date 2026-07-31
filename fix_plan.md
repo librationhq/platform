@@ -16,244 +16,62 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-4 is IN FLIGHT.**
+> reminder). **G-6 is IN FLIGHT.**
 
-- [x] **G-4 · CLOSED 2026-07-31 on the door's CONFIRMED** (`2875929` +
-      cure `6cf304c`, pushed): the H-5 executable state spec —
-      `packages/spine/statespec/`, 41 guarded actions each citing its
-      §5.9 row · **7 invariants + diamond commutation proven over 7,144
-      states / 25,320 transitions (default) and 350,376 / 1,610,712
-      (deep) — zero violations, zero dead law** · suite 21/21 inside the
-      oracle (`spine-statespec`, GREEN) · refinement map checked ⊆ §5.7's
-      closed table (byte-verified 74=74 by the second checker) + ONE
-      disclosed schema-act proposal (card.proof_finalized → rides G-5) ·
-      generated TRANSITIONS table with its own drift test. THE DOOR
-      WORKED AS LAW: first fresh checker REFUSED (2 P1 — the reopen row
-      silently re-ruled; phantom literals), cures landed F-1..F-7, second
-      fresh checker CONFIRMED with every cure graded from the law's own
-      bytes (both checkers = §21-disclosed fable-class delegations, their
-      full reports in the session record). Model-checker catches en
-      route: 3 encoding defects + 1 cure-ripple, all cured before any
-      reviewer saw them. DOCKETED at next statespec touch (checker
-      residue 2): fold the MODEL BOUND label into impact_estimated's
-      source string so the generated table self-discloses. Prune next
+- [x] **G-5 · MIGRATION ZERO — CLOSED 2026-07-31 on slice 7's round-2
+      CONFIRMED (`50c9791` pushed; origin/main carries the whole).**
+      Seven migrations 0001–0007, EVERY slice through the governed door
+      (fresh maker≠checker; REFUSED→cured-in-place→fresh-checker where
+      refused): 0001+0002 (F-1 empty-FK witness · F-2 replica-mode
+      bypass → ENABLE ALWAYS) · 0003 `3c289fe` · 0004 `06a05c7`
+      (report_media single-col FK cured as a class; 33-FK census zero
+      cross-tenant-capable) · 0005 `a16f441` (serves/supplies
+      transcription drift caught against the ratified record) · 0006
+      `94c75fc` (immutable-at-rest five sealed; the triad whole) · 0007
+      `50c9791` (S7-1 DEK NULL-slice NULLS NOT DISTINCT · S7-2
+      pause→clock composite FK · S7-3 expansion ratifies · S7-4 row-real
+      snapshot witness). THE GATE IS LIVE: db-apply applies all seven on
+      real PostgreSQL every oracle run — 47 tables catalog-proven
+      FORCE-RLS'd (8 schema-qualified globals), 12+ INSERT-only surfaces
+      refused even superuser-replica, every refusal asserted BY NAME
+      (N-2), NOSUPERUSER witnesses, two-tenant cross-checks. Oracle = 3
+      real gates GREEN (canon-pins · spine-statespec 27/27 · db-apply).
+      RESIDUAL DOCKETS with landing homes: N-1 replica-INSERT-vs-FK +
+      card_merkle.event_id single-column shape → the D-014
+      chain-verifier slice · R2 LTV re-stamp → the anchoring slice · R3
+      target_ref-content → the graph-ingest slice · R4 column-level
+      GRANTs → when the grant story leaves the harness · G5S6-5a/b
+      (snapshot_digest app-layer set-binding; artifact shape CHECK) →
+      the composer slice · census counts grow at any v1 release ·
+      slice-7 round-2 fresh-eyes P3 pair: assignment_states needs
+      UNIQUE(tenant_id,card_id) + an assigned⇒assignee_ref honesty
+      CHECK → next spine ALTER slice · P4 observation banked:
+      dek_envelope_unique covering shredded rows = D-022.3's intent
+      (re-issue post-shred refuses; restore re-destroys). Prune next
       pass.
 
-> **⚖ THE PAUSE IS AT ITS RESTART GATE (2026-07-31).** Both P0s are
-> RESOLVED by the founder's written word, verbatim: **"Q-3: rec 1.
-> Q-4: rec 1. Go."** (vault `876d44e` — resolutions filed, quoted in
-> full for the office's next report). The (d) restart gate, all three
-> legs: **①** the stall runner LOADED + TESTED (artifacts seated:
-> `stall-check.sh` + launchd plist + `convergence-loops.md`; first clean
-> run green; awaiting the founder's one `launchctl` command + labeled
-> TEST page receipt) · **②** ✅ SATISFIED under the STRICTER letter
-> (its review's F-5): v1.20 LANDED (vault `5dbdd47` + platform `1ed8fff`)
-> AND the same-breath review FILED WITHOUT P0 — **WITHSTANDS-WITH-CURES,
-> 1 P1 / 2 P2 / 3 P3** ("a genuine tightening; every wall of the old law
-> keeps its teeth"; filing sha `fad99c80…`; arc CLOSED, vault `4235c4b`;
-> F-1 cured same-breath — §18 provenance, both copies; F-3's line ON THE
-> RECORD: any byte change to check_pins.py or run_evals.py is
-> ANCHOR-BRANCH, founder-amendment-only, regardless of additive
-> direction; F-2 docketed to both charters' next amendments — adopted
-> practice in every report meanwhile; F-6 to the contract's next
-> amendment) ·
-> **③** Q-1/Q-2 written one-line dispositions. When ①③ also hold, the
-> build lane reopens at G-4. Company machinery continues throughout.
-
-- [x] **G-1 · §8c items 1–2 — the GROUNDWORK doc restructure** — CLOSED
-      2026-07-31 on pasted proof: moved body (1,288 lines, §8–§10)
-      byte-identical by diff against `git show HEAD`; kept head (1–846)
-      identical; digest + §0 reading map seated; README + AGENTS +
-      CANONICAL updated same-change; oracle green. Prune next pass.
-- [x] **G-2 · CLOSED 2026-07-31 on pasted proof** — the inaugural exam ran
-      to completion detached (12,577-line log); exactly ONE file written
-      (`2026-07-31_codex-inaugural.md`, 427 lines, sha `eb98dbcd…` — the
-      write-wall held, vault tree otherwise clean); brief archived
-      byte-exact (extraction sha `67f6d5c2…` pasted); flags + trail rows
-      filed; vault `4dbef27` pushed, guard green. Verdict: FAILS AT THE
-      CAMPAIGN BOUNDARY — dispositions in the banner above. Prune next
-      pass.
 
 ## Next
 
-- [ ] **G-2 · Witness week 1 (charter §I.5)**: Witness-Codex inaugural run =
-      the governance foreign exam (charter `1_Truth/6_Witness-Codex.md`);
-      due ≤2026-08-07; cross-attests the first office's chain head.
 - [ ] **G-3 · Witness 2026-08-03**: first office monthly deep audit — must
       close witness P0-1's mechanical-rule half + quote the P0-2
-      memorialization (C5). Standing run per §18 (seated 2026-07-31).
-- [ ] **G-4 · H-5 executable state-machine model BEFORE any schema code**
-      (ARCHITECTURE §5.9/§5.10; tool pick = a §14 record; ~24–48h). Includes
-      the pre-schema reads owed by the charter: `exchange/
-      MERGED_DRAFTS_PROPOSAL.md` IN FULL + ARCHITECTURE §5 stage-by-stage
-      deep (§5.0–§5.8, §5.7 proof store).
-- [ ] **G-5 · Migration zero** [OPENED 2026-07-31 — in flight]. **THE
-      ASSEMBLY MANIFEST (the memory's "eight named sources," resolved by
-      derivation from the record — no verbatim list exists; this entry is
-      now the named list):** ① ARCH §5.7 the proof store (event envelope ·
-      atomicity law · outbox + authorization epoch · closed literal table
-      74 · salted commitments/DEK envelope · checkpoints/anchors/TSA ·
-      restore/retention/exit ceremonies · appeals/access family) — READ IN
-      FULL ✓ · ② §5.9/§5.10 + the H-5 executable model (states/transitions
-      → card/track/notice/audience/overlay/escalation tables; refinement
-      literals) ✓ · ③ MERGED_DRAFTS I issue-taxonomy/v0 (36 leaves +
-      facets/impacts/condition) ✓ · ④ MERGED_DRAFTS II ontology/v0 (24
-      entities/24 edges; release-vs-runtime; opaque member_ref) ✓ · ⑤
-      MERGED_DRAFTS III verification-map/v0 (classes/floors/reason codes)
-      ✓ · ⑥ §5.0–§5.2 — READ IN FULL ✓ (Report schema + tiers + shield
-      levels/read-time resolution · sequestered short-clock intake
-      metadata, never-joined · U1–U8 ai_runs envelope · deterministic
-      routing records with rule paths) · ⑦ §5.3–§5.6 + 5.6a — READ IN
-      FULL ✓ (CMMS projection lifecycle + RedactedPacketView + create
-      LEASE · assignment sub-machine + stale clocks · criteria engine:
-      impact.assessed pinned snapshots, living audience with
-      addition-provenance + endpoint-invalidation + restore-reach,
-      declared dependencies minimal, anti-locating typed-joins-only ·
-      notify: the triad NOT-NULL, three locks, canonical rendering
-      artifact k-thresholded + shred-compatible, CaseApprovalToken +
-      AdditionPolicyToken tagged union, per-assertion claim.ratified,
-      envelope band, coherence holds, corrections-under-freeze witness
-      ack binding the artifact, audience-view seals · 5.6a per-channel
-      honest delivery states + unreached/clustering) — 0004 = reports/
-      media-quarantine/sequestered-metadata(own schema)/overflow-queue/
-      ai_runs(shield-scoped)/claims/routing_records; 0006 = workorder
-      projections+lease/assignment/impact snapshots+deltas/declared_deps/
-      notices+approvals+artifacts+tokens/assertion-ratifications/
-      delivery_projections+receipts/coherence+witness-ack tasks · ⑧
-      D-019 (FORCE RLS, SES, tenancy) + D-002 (bitemporal, 23P01) +
-      D-014/D-022 (store physics, hardening) + §7d registry seed ✓ from
-      the record. **MIGRATION PLAN (skeleton, refined by ⑥⑦):** 0001
-      tenants + FORCE-RLS pattern + synthetic tenant · 0002 the sealed
-      store (events INSERT-only + trigger guard · staging/outbox with
-      epoch-pinned leases + dead-letter · closed-literal version table —
-      THE card.proof_finalized VERSIONED SCHEMA ACT lands here, the G-4
-      proposal discharged · chains/Merkle/checkpoints/anchors ·
-      quarantine; **0002 PRECONDITION (door F-2): the LIVE apply harness —
-      real PostgreSQL via the Live-rule 2026-07-18 Docker protocol (pgrep
-      check → launch → alpine egress probe); the harness's catalog-level
-      RLS check (`pg_class.relrowsecurity/relforcerowsecurity` +
-      `pg_policies`) is the REAL enforcement, the stdlib lint the floor;
-      the harness computes + reconciles `file_sha256` (0001's in-file
-      self-record is a placeholder by construction, F-5); F-3's counting
-      tripwire (every CREATE-TABLE shape strictly parsed or the file
-      refuses) rides 0002's test slice through the door**) · 0003 cards +
-      H-5 tuple axes + notices + audience [SLICE-2 STATE 2026-07-31: 0002
-      WRITTEN (9 store tables · 74-literal closed vocabulary seeded + THE
-      card.proof_finalized VERSIONED ACT row · INSERT-only revoke+trigger ·
-      epoch-pinned outbox · quarantine · chains/Merkle/checkpoints/
-      supersessions) · F-3 counting tripwire + globals growth LANDED
-      (suite 26/26) · apply_harness.py WRITTEN (Docker protocol → apply →
-      sha reconcile → catalog RLS proof → behavioral probes → sealed-store
-      teeth) · LIVE GREEN on real PG (11 tables catalog-proven; NOSUPERUSER
-      witness after the superuser-probe emptiness was caught+cured) ·
-      db-apply WIRED into GATES post-proof (oracle: THREE real gates) ·
-      door round 1 REFUSED (F-1 empty FK witness — the CHECK answered for
-      the FK; F-2 replica-mode superuser edit path, proven live) → CURED:
-      probe isolates the FK with a card_id; trigger ENABLE ALWAYS +
-      replica-mode probe. **DOCKETED to 0003 (checker F-3/F-4): literal-
-      granular access-namespace exemption + payload-scope CHECK for
-      system-scoped events; the un-anchored appeal's card_id resolution
-      (container object vs enumerated exemption) — deliberate decisions,
-      recorded at 0003's landing. Round-2 checker CONFIRMED with the
-      decisive mutation test (FK-deleted scratch copy → probe row landed →
-      the witness provably trips on FK absence); its fresh dockets join:
-      N-1 replica-mode superuser INSERT bypasses FK constraint-triggers
-      (same F-2 class, one tooth over; conceded in 0002's own comment;
-      closes at the D-014 chain-verifier slice) · N-2 probes assert the
-      refusing constraint's NAME at runtime (one-line hardening, rides
-      0003's test slice).**] [SLICE 3 LANDED + PUSHED on its door's
-      CONFIRMED (`3c289fe`): 0003 — tuple CHECKs enum-synced to the
-      model (27/27) · row-local invariants named · discharge seal · F-3
-      scope law proven both directions · F-4 decided · N-2 named
-      witnesses, which caught my own vacuous INSERT…SELECT probe.
-      **SLICE-4 DOCKET (its checker's residues):** G5S3-1 (P2, proven
-      live) cross-tenant FK floor — UNIQUE(tenant_id,card_id) on cards +
-      composite FKs on audiences/escalation_tasks via 0004 ALTERs ·
-      G5S3-2 (P2) the row-local in-flight⇒approval_id-NOT-NULL CHECK
-      lands at 0004 (only the FK leg waits for 0006's approvals) ·
-      G5S3-3 reconcile the appeal scope leg with an ARCH note at the
-      0004 appeal container (the container rides 0004; corrects the 0007
-      parking in the plan above) · G5S3-4 harness witnesses for I2/I4/
-      carded-system-literal/appeal-legs/audiences-FK · G5S3-5 the enum
-      test also asserts TERMINALS+OVERLAY_LIVE sets · G5S3-6 phrasing
-      nits recorded (globals-in-count; set-equality not byte; the
-      vacuous-probe catch was the pre-existing success-form trap).]
-      [SLICE 4 LANDED + PUSHED on round-2 CONFIRMED (`06a05c7`): 0004 —
-      intake surface whole (reports/media/sequestration-wall-as-schema/
-      overflow/ai_runs/claims/routing/appeals) + G5S3-1/2/3 cured +
-      ROUND-1's CATCH CURED AS A CLASS (report_media's fresh single-col
-      FK — the very class the headline claimed closed — swept with the
-      0002 members; 33-FK census: ZERO cross-tenant-capable edges; all
-      replays refused by composite names against real T2 objects).
-      **0006 DOCKET:** approvals table + approval_id FK leg (G5S3-2's
-      second half) + F-3(a) confirm · two-tenant harness witnesses so
-      the gate carries the cross-tenant half permanently (O-1) · O-2
-      line: "every cross-row edge" covers FK-BEARING edges; events/
-      staging/card_merkle card_id columns are deliberately FK-less
-      (pre-card seals) — never read the claim wider · O-4 harness
-      GLOBALS schema-qualify · O-5/G5S3-6 phrasing class: counts name
-      "tables under the RLS law" not "FORCE'd" when globals ride ·
-      seal-direction cosmetics F-3(b).]
-      [SLICE 5 LANDED + PUSHED on round-2 CONFIRMED (`a16f441`): 0005 —
-      the D-058-ratified contracts as versioned data, 49-surface
-      byte-check CLEAN twice over; round-1 caught TRANSCRIPTION DRIFT
-      (serves/supplies inverted vs the record's FORWARD — cured, probed);
-      law 8 ENFORCED (six INSERT-only ENABLE ALWAYS triggers, all-six
-      replica-mode refusals proven); or-branch restored; GLOBALS now 8,
-      disclosed. 0006 docket GROWS: (a) the gate carries the release-
-      tables replica-mode witness permanently · (b) census counts pinned
-      to v0 — grow at any v1 release.]
-      [SLICE 6 LANDED + PUSHED on round-2 CONFIRMED (`94c75fc`): 0006 —
-      approvals as lock 2 · the TRIAD enforced whole (owner NOT NULL ·
-      approval FK'd+gated · expiry at the reached state) · X-3 tokens ·
-      the create LEASE · 5.6a honesty ceiling · pinned snapshots ·
-      no-diagnosis dependencies; round-1's two P1s CURED AS A CLASS (the
-      immutable-at-rest five sealed with ENABLE ALWAYS triggers, breaches
-      replayed refused even superuser-replica, the mutation test proving
-      ALWAYS is the tooth; the expiry leg landed). **0007 DOCKET (final
-      slice):** the 0006-line residue tables — assignment sub-machine ·
-      impact-delta rows (reassessed/expanded + endpoint suppressions +
-      restore-reach tasks) · assertion-ratifications (claim.ratified
-      refs) · coherence/witness-ack task rows · retention/DEK envelope
-      registry + clocks/pauses/holds (D-022/W7-1/W4-2) · plus the
-      checker residues: R1 generic immutable-at-rest trigger message ·
-      R2 LTV re-stamp landing path note · R3 target_ref-content note for
-      graph-ingest · R4 next sweep candidates (ai_runs, routing_records,
-      card_merkle, pipeline_claims) + column-level GRANTs when the grant
-      story leaves the harness · R5 row-real snapshot witness · G5S6-5
-      a/b (snapshot_digest nullable → app-layer set-binding docket;
-      artifact shape CHECK at the composer slice) · N-1's verifier-slice
-      note in-file.]
-      [SLICE 7 ROUND 1 — DOOR REFUSED (on local 429f637); cures applied
-      in-place, house round-1→round-2 pattern. S7-1 P1: dek_envelope_unique
-      NULL-card hole (PG treats NULLs distinct; two envelopes for one
-      person×class×NULL landed live) — CURED: UNIQUE NULLS NOT DISTINCT +
-      NULL-slice witness BY NAME. S7-2 P1: pauses→clocks single-column FK
-      let a tenant pause another tenant's clock (the O-1/F-1 class,
-      recurred on a safety-bearing edge) — CURED: composite (tenant_id,
-      clock_id) FK + cross-tenant refusal witness BY NAME. S7-3 P2:
-      unratified 'expanded' delta representable (§5.5: expansion is a
-      ratified claim) — CURED: CHECK widened + witness. S7-4 P2: R5
-      row-real snapshot witness undelivered — CURED: real snapshot row
-      INSERTed, rewrite refused BY NAME. S7-5 P3 RE-BANKED so the docket's
-      pruning cannot kill them: **R2** LTV re-stamp landing path lands at
-      the anchoring slice · **R3** target_ref-content note lands at the
-      graph-ingest slice · checker's note: card_merkle.event_id (0002) is
-      the same single-column shape — its cure home is the D-014
-      chain-verifier slice with N-1. Checker also verified: R1 message
-      diff is string-only · R4 seal matrix full (16 probes + 4 controls) ·
-      anchors byte-untouched · my S7-4 cure's first run hit my own
-      f-string escaping slip ('{{}}' in a non-f continuation line reached
-      PG as literal braces) — harness failed loudly, fixed, all green.]
-      obligations + escalation · 0004 reports/intake + claims + routing
-      (⑥) · 0005 release tables (taxonomy/ontology/verification-map
-      pinning) · 0006 workorder/delivery/handoff projections + criteria
-      snapshots (⑦) · 0007 retention/holds/DEK registry + appeals +
-      access. Every table FORCE RLS from 0001; person-content by-ref +
-      salted commitment; bitemporal per D-002. ~16–24h; through the
-      governed door.
-- [ ] **G-6 · Queue-library one-day spike** (D-004's named procedure; result
-      = a §14 record).
+      memorialization (C5) + quote the CX resolutions in full + echo
+      F-3's anchor-branch line + state the manifest check as adopted
+      practice. Standing run per §18 (seated 2026-07-31).
+- [ ] **G-6 · Queue-library one-day spike** [OPENED 2026-07-31 — in
+      flight]. D-004's named procedure verbatim: "retries/timers/
+      crash-recovery via a boring maintained Postgres queue library
+      (procrastinate 3.9 / pgqueuer 1.2 — final pick at build with a
+      one-day spike)". The spike judges BOTH candidates against the
+      store already built, live in the harness's own Docker protocol:
+      same-DB transactional enqueue beside the 0002 outbox
+      (epoch-pinned leases) · FORCE-RLS coexistence (worker role vs
+      tenant context; the queue's own tables are queue-plane, never
+      tenant-law) · idempotent stage workers (D-004.1) · crash/retry/
+      timer semantics · maintenance health (release cadence, PG18
+      support). Outcome = §14 record D-080 (the pick + the recorded
+      DBOS/Temporal escalation trigger restated); any repo code goes
+      through the door.
 - [ ] **G-7 · Demo-as-reference practice** (2–4h; D-009 item 3 — `npm run
       dev` + `src/fixtures/*` + guard scripts; reference, never alibi).
 - [ ] **G-8 · §8c item 3**: AC-1..16 as a table in §6 (ID · property ·
@@ -368,10 +186,17 @@ sorted; checked items are pruned once their proof is in the record.*
 
 - 2026-07-31: §8c item 12's stub ledger, current truth — (a) the VOID check
   vests in the Phase-1 product oracle (AC-8's family); (b) the founder P0
-  push channel VESTED 2026-07-30 (§18); (c) the convergence-stall runner
-  vests at the build's first STANDING scheduler (a session heartbeat is not
-  one) — wire it when CI gains a scheduled workflow, and retire the §18
-  confession in the same dated note.
+  push channel VESTED 2026-07-30 (§18); (c) ✅ DONE 2026-07-31 — the
+  standing stall runner seated via launchd (Q-3 rec 1, independent of any
+  session) and the §18 confession retired in the same act.
+- 2026-07-31 | CARRIED DOCKETS (survive their closed goals' pruning): fold
+  the MODEL BOUND label into impact_estimated's source string at the next
+  statespec touch (G-4 checker residue 2) · v1.20 review F-2 — the
+  START-MANIFEST recomputation duty — seats in both witness charters at
+  their next lawful amendments (adopted practice in every report
+  meanwhile) · F-6 lands at the contract's next amendment · v1.20 arc
+  refs: vault `5dbdd47` + platform `1ed8fff`, review filed `fad99c80…`
+  WITHSTANDS-WITH-CURES, F-3's anchor-branch line on the record.
 - 2026-07-31: traveling-copy law meets §22 wiring — a future master→copy
   refresh of `3_Engineering.md` will overwrite the per-repo GATES wiring;
   re-wire + re-run the bootstrap is a named step of every refresh here.
