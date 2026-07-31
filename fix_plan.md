@@ -16,7 +16,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-10 is IN FLIGHT.**
+> reminder). **G-11 is IN FLIGHT.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -49,6 +49,33 @@ sorted; checked items are pruned once their proof is in the record.*
       rewrap later under its own word-level proof · compliance-posture
       nesting noted defensible · the quiet-hours/X-4 weld → item 8's
       normalization pass. Prune next pass.
+- [x] **G-10 · CLOSED 2026-07-31 on the door's CONFIRMED (`418f1f2`
+      pushed).** §8c items 6+7: §5.7 sub-headed into the six demanded
+      blocks (weld split at its sentence boundary · three byte-identical
+      moves 1137/331/505B · six headings · an ADDITIVE six-step restore
+      ceremony index — the prose stays the law) · §5.9's four long
+      guards (1150/845/342/1083B) moved byte-identically to Guard notes
+      G-1..G-4 beneath the table, cells citing them, four consumed
+      joiner bytes enumerated. ZERO-LOSS proven twice in OPPOSITE
+      directions (maker forward + checker reverse reconstruction),
+      old-ref pinned 2796f54 per G-9's F1. THE D-059 EXEMPTION graded
+      CORRECT: the closed_unverified row's guard stays in-row because
+      its own text ("stated here in the row…") forbids extraction —
+      specific in-row law beats the item's blanket instruction. **The
+      checker's F1 P2, presented for the founder per its required
+      response: item 6 says "ceremonies as numbered checklistS" —
+      what landed is ONE numbered checklist (restore, 6 steps, each
+      verified against the prose) + a TRUE pointer to the
+      retention-pause/hold + tenant-exit ceremonies, whose law lives
+      interwoven in the confession block (W7-1/W8-1) and could not be
+      checklist-ified without a lossy rewrite this phase does not
+      license. PARKED: a follow-up ADDITIVE index for the exit/
+      retention-hold ceremonies (same discipline, purely additive) —
+      rides any later §5.7 touch or the founder's word.** P3 polish
+      candidates banked: a bridging header phrase for G-1's mid-sentence
+      note body · one-clause notes-intro precision — both later
+      declared passes. Statespec verified unaffected (cites cure-IDs,
+      never cell positions; 27/27). Prune next pass.
 
 
 ## Next
@@ -58,19 +85,25 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [ ] **G-10 · §8c items 6+7** [OPENED 2026-07-31 — in flight, per the
-      G-9-recorded batching judgment]: (6) ARCHITECTURE §5.7 sub-headed
-      — store physics · the closed taxonomy (one table) · appeals + the
-      door · corrections/confession · exports · the restore/retention/
-      exit ceremonies as numbered checklists; (7) §5.9's long guard
-      paragraphs extracted into named guard notes (G-1, G-2…) beneath
-      the table, cells citing them. Same discipline: declared transforms
-      only · zero-loss proofs with the old-ref PINNED to an explicit sha
-      (G-9 door F1) · oracle green · door before push. NOTE the §5.9
-      guard-note labels G-1/G-2… collide textually with campaign goal
-      names — the notes are §5.9-scoped labels per item 7's own words;
-      write them as "Guard note G-1" in-file. Items 8–12 read + judged
-      at G-11.
+- [ ] **G-11 · §8c's small tail — items 10+11+12-verify** [OPENED
+      2026-07-31 — in flight; batching judgment recorded at G-10's
+      close]: (10) CSP bake-off criteria consolidation — D-019's five
+      criteria + D-037.6's sixth become ONE list where the Phase-2
+      bake-off will read it (locate both, consolidate additively with a
+      pointer from the non-binding site) · (11) verify the wave-5
+      archive note exists as the binding-form statement (likely already
+      in place — confirm, no edit if so) · (12) verify the vesting
+      stubs' state and record it: (b) founder P0 channel VESTED
+      2026-07-30 ✓ and (c) stall runner SEATED via launchd ✓ (both
+      already retired with dated notes — confirm the notes exist);
+      (a) the VOID check explicitly re-docketed to the Phase-1 product
+      oracle slice (AC-8's family — a BUILD item, not a restructure).
+      Items 8 (cure-attribution normalization, wholesale — HEAVY, and
+      NOT purely zero-loss: parentheticals are woven into sentence
+      grammar; needs its own declared-transform design) and 9
+      (generative counts — code+doc tooling) open later as G-12/G-13,
+      each its own goal. Same discipline: declared transforms · pinned
+      zero-loss where prose moves · oracle green · door before push.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
