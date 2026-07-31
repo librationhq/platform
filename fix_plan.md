@@ -154,7 +154,14 @@ sorted; checked items are pruned once their proof is in the record.*
       granular access-namespace exemption + payload-scope CHECK for
       system-scoped events; the un-anchored appeal's card_id resolution
       (container object vs enumerated exemption) — deliberate decisions,
-      recorded at 0003's landing.**]
+      recorded at 0003's landing. Round-2 checker CONFIRMED with the
+      decisive mutation test (FK-deleted scratch copy → probe row landed →
+      the witness provably trips on FK absence); its fresh dockets join:
+      N-1 replica-mode superuser INSERT bypasses FK constraint-triggers
+      (same F-2 class, one tooth over; conceded in 0002's own comment;
+      closes at the D-014 chain-verifier slice) · N-2 probes assert the
+      refusing constraint's NAME at runtime (one-line hardening, rides
+      0003's test slice).**]
       obligations + escalation · 0004 reports/intake + claims + routing
       (⑥) · 0005 release tables (taxonomy/ontology/verification-map
       pinning) · 0006 workorder/delivery/handoff projections + criteria
