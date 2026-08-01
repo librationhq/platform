@@ -17,8 +17,21 @@ def _canonical(envelope: dict) -> bytes:
                       separators=(",", ":"), ensure_ascii=True).encode()
 
 
-def fold_staging(conn, *, tenant_id: str) -> int:
+def fold_staging(conn, *, tenant_id: str) -> dict:
+    """Fold this tenant's staged rows; return {'sealed', 'quarantined'}.
+
+    POISON ISOLATION (§5.7's B-19a cure, due once a second staging writer
+    existed — the deflection seal made it so): an unfoldable row cannot
+    stall the tenant's whole chain across all namespaces. Each row folds
+    inside its own SAVEPOINT; a row that throws is rolled back, PRESERVED
+    whole in `staging_quarantine` for human reconciliation, marked folded
+    so it blocks nothing, and COUNTED in the return — never silently
+    dropped. `paged_at` stays NULL because no pager is wired to this
+    process yet; the count is how the caller learns it must page (the
+    pager wire is docketed).
+    """
     folded = 0
+    quarantined = 0
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
@@ -36,31 +49,52 @@ def fold_staging(conn, *, tenant_id: str) -> int:
                 (tenant_id,))
             rows = cur.fetchall()
             for staging_id, card_id, literal, payload in rows:
-                actor = payload.pop("_actor", None) or {
-                    "type": "system_job", "ref": "unattributed"}
-                head_seq += 1
-                envelope = {
-                    "tenant_id": str(tenant_id), "seq": head_seq,
-                    "card_id": str(card_id) if card_id else None,
-                    "literal": literal, "actor": actor, "payload": payload,
-                }
-                canonical = _canonical(envelope)
-                row_hash = hashlib.sha256(prev + canonical).digest()
-                cur.execute(
-                    "INSERT INTO spine.events (tenant_id, seq, card_id, "
-                    "literal, actor_type, actor_ref, payload, "
-                    "canonical_bytes, prev_hash, row_hash) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    (tenant_id, head_seq, card_id, literal, actor["type"],
-                     actor["ref"], json.dumps(payload), canonical,
-                     prev if prev else None, row_hash))
-                cur.execute(
-                    "UPDATE spine.event_staging SET folded = true "
-                    "WHERE staging_id = %s", (staging_id,))
+                try:
+                    with conn.transaction():  # savepoint per row
+                        actor = payload.pop("_actor", None) or {
+                            "type": "system_job", "ref": "unattributed"}
+                        seq = head_seq + 1
+                        envelope = {
+                            "tenant_id": str(tenant_id), "seq": seq,
+                            "card_id": str(card_id) if card_id else None,
+                            "literal": literal, "actor": actor,
+                            "payload": payload,
+                        }
+                        canonical = _canonical(envelope)
+                        row_hash = hashlib.sha256(prev + canonical).digest()
+                        cur.execute(
+                            "INSERT INTO spine.events (tenant_id, seq, "
+                            "card_id, literal, actor_type, actor_ref, "
+                            "payload, canonical_bytes, prev_hash, row_hash) "
+                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            (tenant_id, seq, card_id, literal,
+                             actor["type"], actor["ref"], json.dumps(payload),
+                             canonical, prev if prev else None, row_hash))
+                        cur.execute(
+                            "UPDATE spine.event_staging SET folded = true "
+                            "WHERE staging_id = %s", (staging_id,))
+                except Exception as exc:  # the row is poison, not the chain
+                    with conn.transaction():
+                        cur.execute(
+                            "INSERT INTO spine.staging_quarantine "
+                            "(tenant_id, staging_row, reason) "
+                            "VALUES (%s, %s, %s)",
+                            (tenant_id, json.dumps({
+                                "staging_id": str(staging_id),
+                                "card_id": str(card_id) if card_id else None,
+                                "literal": literal, "payload": payload}),
+                             f"unfoldable staging row: "
+                             f"{type(exc).__name__}"))
+                        cur.execute(
+                            "UPDATE spine.event_staging SET folded = true "
+                            "WHERE staging_id = %s", (staging_id,))
+                    quarantined += 1
+                    continue
+                head_seq = seq
                 prev = row_hash
                 folded += 1
             cur.execute(
                 "UPDATE spine.chain_state SET head_seq = %s, head_hash = %s "
                 "WHERE tenant_id = %s",
                 (head_seq, prev if prev else None, tenant_id))
-    return folded
+    return {"sealed": folded, "quarantined": quarantined}

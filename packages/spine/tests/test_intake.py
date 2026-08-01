@@ -60,8 +60,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-maya@example.edu",
             verification_tier="authenticated_member",
             content_text="The elevator by the east entrance is not working.",
-            provenance={"source": "member_web", "chain": "direct",
-                        "time": "reported"})
+            provenance={"source": "member_web", "chain": "direct"})
         card = self._q(
             "SELECT base, overlay FROM spine.cards WHERE card_id = %s",
             out["card_id"])
@@ -90,7 +89,7 @@ class IntakeSliceTest(unittest.TestCase):
                 reporter_ref="member-theo@example.edu",
                 verification_tier="authenticated_member",
                 content_text=None,  # violates reports.content_text NOT NULL
-                provenance={"source": "member_web"})
+                provenance={"source": "member_web", "chain": "direct"})
         after = self._q("SELECT count(*) FROM spine.cards")[0][0]
         self.assertEqual(before, after,
                          "a failed intake must leave NO card behind — "
@@ -102,9 +101,9 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-ida@example.edu",
             verification_tier="authenticated_member",
             content_text="Water fountain leaking on floor 2.",
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         n1 = fold_staging(self.conn, tenant_id=T)
-        self.assertGreaterEqual(n1, 1)
+        self.assertGreaterEqual(n1["sealed"], 1)
         ev = self._q(
             "SELECT seq, prev_hash, row_hash, canonical_bytes "
             "FROM spine.events WHERE card_id = %s "
@@ -122,7 +121,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-omar@example.edu",
             verification_tier="authenticated_member",
             content_text="Door closer slams in the west stairwell.",
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         fold_staging(self.conn, tenant_id=T)
         ev_b = self._q(
             "SELECT seq, prev_hash FROM spine.events WHERE card_id = %s "
@@ -142,7 +141,7 @@ class IntakeSliceTest(unittest.TestCase):
             verification_tier="authenticated_member",
             content_text="There is smoke in the hallway and someone is "
                          "trapped in the elevator.",
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         card = self._q("SELECT overlay FROM spine.cards WHERE card_id = %s",
                        out["card_id"])
         self.assertEqual(card, [("engaged",)],
@@ -161,7 +160,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-luz@example.edu",
             verification_tier="unverified",
             content_text="Hay humo en el pasillo, una persona atrapada.",
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         card = self._q("SELECT overlay FROM spine.cards WHERE card_id = %s",
                        out["card_id"])
         self.assertEqual(card, [("engaged",)],
@@ -200,7 +199,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-ren@example.edu",
             verification_tier="authenticated_member",
             content_text="Loose handrail on the mezzanine stair.",
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         fold_staging(self.conn, tenant_id=T)
         row = self._q(
             "SELECT actor_type, actor_ref, payload FROM spine.events "
@@ -219,12 +218,108 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref=None,
             verification_tier="unverified",
             content_text="The bike rack by the library is bent.",
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         rep = self._q(
             "SELECT verification_tier FROM spine.reports "
             "WHERE report_id = %s", out["report_id"])
         self.assertEqual(rep, [("unverified",)],
                          "a tier is provenance, never a verdict (Goal §4.1)")
+
+    def test_provenance_seals_with_its_law_shape(self):
+        # REDUNDANCY-PASS P2: §5.0's proof-event line reads
+        # "report.received (PROVENANCE, tier, content hashes)" — the
+        # sealed payload carried no provenance at all, and the
+        # {source, chain, time} shape went unenforced everywhere.
+        out = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-yuki@example.edu",
+            verification_tier="unverified",
+            content_text="Ceiling tile sagging in the study room.",
+            provenance={"source": "member_web", "chain": "direct"})
+        payload = self._q(
+            "SELECT payload FROM spine.event_staging WHERE card_id = %s",
+            out["card_id"])[0][0]
+        self.assertEqual(payload["provenance"]["source"], "member_web")
+        self.assertEqual(payload["provenance"]["chain"], "direct")
+        self.assertIn("time", payload["provenance"],
+                      "the law names three legs; the server fills the "
+                      "received moment when the channel gives none")
+        with self.assertRaises(ValueError):
+            intake_report(
+                self.conn, tenant_id=T, source_channel="member_web",
+                reporter_ref="member-yuki@example.edu",
+                verification_tier="unverified",
+                content_text="Shapeless provenance must not seal.",
+                provenance={"lol": 1})
+
+    def test_fold_quarantines_poison_and_keeps_going(self):
+        # REDUNDANCY-PASS P1 (live-proven stall): §5.7 — "the sequencer
+        # isolates poison… quarantined to a dead-letter table and paged —
+        # never stalling the tenant's whole chain… the fold continues,
+        # the quarantined event is human-reconciled, never silently
+        # dropped." The docket's own trigger (a second staging writer)
+        # fired at leg 3, so the increment is due.
+        import json
+        good = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-pia@example.edu",
+            verification_tier="unverified",
+            content_text="Vending machine leaking by the gym doors.",
+            provenance={"source": "member_web", "chain": "direct"})
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'report.received', %s)",
+                (T, good["card_id"], json.dumps(["poison-not-an-object"])))
+        before_q = self._q(
+            "SELECT count(*) FROM spine.staging_quarantine")[0][0]
+        result = fold_staging(self.conn, tenant_id=T)
+        self.assertIsInstance(result, dict,
+                              "the fold reports what it sealed AND what "
+                              "it quarantined — silence is not an option")
+        self.assertGreaterEqual(result["sealed"], 1)
+        self.assertEqual(result["quarantined"], 1)
+        after_q = self._q(
+            "SELECT count(*) FROM spine.staging_quarantine")[0][0]
+        self.assertEqual(after_q, before_q + 1)
+        row = self._q(
+            "SELECT staging_row, reason FROM spine.staging_quarantine "
+            "ORDER BY created_at DESC LIMIT 1")[0]
+        self.assertIn("poison-not-an-object", json.dumps(row[0]),
+                      "the poisoned row is PRESERVED for human "
+                      "reconciliation, never dropped")
+        self.assertTrue(row[1])
+        stuck = self._q(
+            "SELECT count(*) FROM spine.event_staging WHERE folded = false")
+        self.assertEqual(stuck[0][0], 0,
+                         "the chain must not stall behind poison")
+        sealed = self._q(
+            "SELECT count(*) FROM spine.events WHERE card_id = %s",
+            good["card_id"])
+        self.assertGreaterEqual(sealed[0][0], 1,
+                                "the good report still sealed")
+
+    def test_tripwire_reaches_the_gravest_english(self):
+        # REDUNDANCY-PASS finding: the lexicon missed the gravest
+        # phrasings INSIDE the primary supported language — cardiac and
+        # weapon events. v1.3's seed additions (the corpus grows from
+        # missed-emergency cases; this IS such a case, arriving from a
+        # red-team rather than from a person's bad night).
+        from packages.spine.intake.tripwire import tripwire_hit
+        for phrase in ("he is not breathing",
+                       "there is an active shooter in the union",
+                       "a gunman is in the parking garage",
+                       "she collapsed and is unresponsive",
+                       "possible overdose in the third-floor restroom",
+                       "someone is choking in the dining hall",
+                       "he is having a seizure",
+                       "I think she is having a stroke",
+                       "no respira, llamen a alguien",
+                       "hay un tirador en el edificio"):
+            self.assertTrue(tripwire_hit(phrase), f"missed: {phrase!r}")
+        self.assertFalse(tripwire_hit("the stroke of midnight bell is "
+                                      "out of tune"),
+                         "boundaries still hold on the benign homograph")
 
     def test_content_commitment_is_salted_door_f2(self):
         # The pass-1 door's F2 (P2), cured at its own deadline: the sealed
@@ -237,7 +332,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-kai@example.edu",
             verification_tier="authenticated_member",
             content_text=text,
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         payload = self._q(
             "SELECT payload FROM spine.event_staging WHERE card_id = %s",
             out["card_id"])[0][0]
@@ -277,7 +372,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-svea@example.edu",
             verification_tier="authenticated_member",
             content_text=text,
-            provenance={"source": "member_web"})
+            provenance={"source": "member_web", "chain": "direct"})
         fold_staging(self.conn, tenant_id=T)
         env = self._q(
             "SELECT dek_id FROM spine.dek_registry WHERE tenant_id = %s "
@@ -293,8 +388,20 @@ class IntakeSliceTest(unittest.TestCase):
             "SELECT payload FROM spine.events WHERE card_id = %s "
             "AND literal = 'report.received'", out["card_id"])[0][0]
         self.assertIn("content_commitment", sealed,
-                      "content gone, proof intact — the sealed record "
-                      "keeps the commitment")
+                      "proof intact — the sealed record keeps the "
+                      "commitment")
+        # REDUNDANCY-PASS P1 (the over-claim): the shred's own docstring
+        # and this test's words said "content gone" while the plaintext
+        # sat untouched in spine.reports.content_text. The claim is now
+        # made TRUE — the domain content the envelope covers is erased
+        # with the salt.
+        left = self._q(
+            "SELECT content_text FROM spine.reports WHERE card_id = %s",
+            out["card_id"])
+        self.assertEqual(left, [("",)],
+                         "content GONE — the erasure the docstring "
+                         "promises must actually happen")
+        self.assertNotIn(text, str(left))
 
 
 if __name__ == "__main__":

@@ -15,19 +15,39 @@ import unicodedata
 # so ONLY "gas" carries the trailing boundary; every other term matches
 # open-prefix as v1 did. v1.1 stays sealed in the payloads it judged —
 # the version bump is the record.
-TRIPWIRE_VERSION = "v1.2"
+# v1.3 — the slice-close redundancy pass's finding: the lexicon missed
+# the gravest phrasings INSIDE the primary supported language — cardiac
+# ("not breathing"), weapon-event ("active shooter", "gunman"), and the
+# collapse/overdose/choking/seizure family. This IS the adversarial
+# corpus growing, arriving from a red-team instead of from a person's
+# bad night, which is the cheaper way to learn it.
+TRIPWIRE_VERSION = "v1.3"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
 # STEMS ("weapon" fires on weapons; "atrapad" on atrapada/atrapado), and
 # multi-word phrases (open tail like stems). Case- and accent-fold.
+# "gas" needs the trailing boundary ("gasket"); "stroke" is genuinely
+# ambiguous in English (of midnight, of luck, of a pen), so the medical
+# sense enters by phrase below instead of as a bare word — precision
+# where the word itself is ambiguous, recall everywhere else.
 _EXACT = ["gas"]
 _STEMS = [
     "fire", "smoke", "trapped", "unconscious", "weapon", "bleeding",
     "explosion", "can't breathe", "cannot breathe",
+    # v1.3 · the gravest English the seed had missed:
+    "not breathing", "isn't breathing", "is not breathing",
+    "active shooter", "gunman", "gunmen", "gunshot", "shooting",
+    "collapsed", "unresponsive", "overdose", "choking", "choked",
+    "seizure", "drowning", "cardiac", "heart attack", "not moving",
+    "having a stroke", "had a stroke", "suffering a stroke",
     "fuego", "incendio", "humo", "inconsciente", "arma",
     "no puede respirar", "no puedo respirar",
     "atrapad", "sangr", "desangr",
+    # v1.3 · their Spanish counterparts:
+    "no respira", "tirador", "disparo", "balaz", "sobredosis",
+    "atragant", "convulsion", "desmayad", "ahogand", "infarto",
+    "no reacciona", "no se mueve",
 ]
 
 

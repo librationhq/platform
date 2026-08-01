@@ -4,6 +4,7 @@
 # Only content HASHES enter the proof payload (§5.0 step 2's law); the
 # content itself lives in the domain row (per-column person-content
 # handling hardens at its own slices).
+from datetime import datetime, timezone
 from typing import Any
 
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
@@ -27,12 +28,27 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
         raise ValueError(f"unknown verification_tier {verification_tier!r}")
+    # §5.0's Report schema names provenance{source, chain, time}. The
+    # shape is enforced HERE, at the seal boundary, because every caller
+    # is a channel adapter and the sealed record must carry the law's
+    # own shape. `time` is the channel's own timing where it has one
+    # (a relay, a forwarded mail); when the channel gives none, the
+    # received moment IS the time and the server fills it.
+    for leg in ("source", "chain"):
+        if not isinstance(provenance, dict) or leg not in provenance:
+            raise ValueError(
+                f"provenance must carry {{source, chain, time}} — "
+                f"missing {leg!r} (§5.0)")
+    provenance = dict(provenance)
+    provenance.setdefault("time", datetime.now(timezone.utc).isoformat())
 
     hit = tripwire_hit(content_text) if content_text else False
     overlay = "engaged" if hit else "none"
     payload = {
         "channel": source_channel,
         "tier": verification_tier,
+        # §5.0: "report.received (PROVENANCE, tier, content hashes)".
+        "provenance": provenance,
         "tripwire": {"version": TRIPWIRE_VERSION, "hit": hit},
         # The fold pops _actor into the event envelope's NOT NULL actor
         # columns ("actor is never nullable" — §5.7 store physics).

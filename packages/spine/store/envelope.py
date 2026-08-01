@@ -44,15 +44,49 @@ def content_commitment(salt: bytes, content_text: str) -> dict:
             "hex": hashlib.sha256(salt + content_text.encode()).hexdigest()}
 
 
-def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
-    """Destroy the envelope's key material (crypto-shred primitive).
+# Which domain content each data class covers — the shred must erase
+# what its envelope claims to cover, or "content gone" is a lie (the
+# slice-close redundancy pass caught exactly that over-claim: the salt
+# died while the plaintext sat in spine.reports.content_text).
+# Per-column encryption under the DEK is the deeper cure and lands with
+# the KMS slice; until then the shred ERASES the column outright, which
+# delivers the same promise to the person.
+_CONTENT_OF_CLASS = {
+    "report_content": (
+        "UPDATE spine.reports SET content_text = '' "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "AND reporter_ref IS NOT DISTINCT FROM %s"),
+}
 
-    The sealed chain keeps its commitments — content gone, proof intact
-    (E10.3). The retention.shredded SEAL and the clock lawfulness checks
-    land at the retention slice; this is the destruction primitive only.
+
+def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
+    """Destroy the envelope's key material AND the content it covers.
+
+    Content gone, proof intact (E10.3): the sealed chain keeps its
+    salted commitments — verifiable forever — while the salt and the
+    plaintext both cease to exist. The `retention.shredded` SEAL and the
+    effective-clock lawfulness checks land at the retention slice; this
+    is the destruction primitive only.
     """
     with conn.transaction():
         with conn.cursor() as cur:
+            cur.execute(
+                "SELECT person_ref, data_class, card_id "
+                "FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND dek_id = %s FOR UPDATE",
+                (tenant_id, dek_id))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"no envelope {dek_id!r} in this tenant")
+            person_ref, data_class, card_id = row
+            scrub = _CONTENT_OF_CLASS.get(data_class)
+            if scrub is None:
+                raise ValueError(
+                    f"data class {data_class!r} has no registered content "
+                    "location — refusing to claim a shred it cannot make")
+            cur.execute(scrub, (
+                tenant_id, card_id,
+                None if person_ref == "anonymous" else person_ref))
             cur.execute(
                 "UPDATE spine.dek_registry SET wrapped_dek = %s, "
                 "shredded_at = now() WHERE tenant_id = %s AND dek_id = %s",

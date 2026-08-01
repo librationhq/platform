@@ -9,9 +9,10 @@ import { SafetyLine } from './SafetyLine'
 // that render (Deflection's effect) · fictional registers only (the dev
 // session member is @example.edu).
 
-// Phase-1 local auth stub: the dev session's fictional member. The real
-// local-auth session layer replaces this constant — the tier stays
-// honest provenance either way.
+// Phase-1: no session layer exists yet, so this is a SELF-ASSERTED
+// contact, not an authenticated identity — the server records the
+// report at the `unverified` tier and says so. The local-auth session
+// layer replaces this constant and raises the tier honestly.
 const DEV_MEMBER = 'member-demo@example.edu'
 
 type Result = { card_id: string; report_id: string; emergency_redirect: boolean }
@@ -31,10 +32,10 @@ export function ReportPage() {
       const r = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        // The channel and the tier are the SERVER's facts, never ours to
+        // assert — the edge refuses a body that claims either.
         body: JSON.stringify({
-          source_channel: 'member_web',
           reporter_ref: DEV_MEMBER,
-          verification_tier: 'authenticated_member',
           content_text: text,
           provenance: { source: 'member_web', chain: 'direct' },
         }),

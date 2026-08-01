@@ -16,15 +16,33 @@ import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 import psycopg
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from packages.spine.intake.intake import intake_report
 
 app = FastAPI(title="Libration spine", version="0.1.0")
+
+# This route IS the member web channel — the channel is the server's own
+# fact, never the client's claim.
+MEMBER_WEB_CHANNEL = "member_web"
+
+
+def _witnessed_tier() -> str:
+    """The tier the SERVER can witness for this reporter.
+
+    Phase-1 local: no session layer exists yet (§6's non-goals put SSO
+    in Phase 2), so the honest answer is `unverified` — the reporter_ref
+    is a self-asserted contact and the tier says exactly that. §5.0:
+    "unverified reports still enter, as low-reliability signals." When
+    the local session layer lands, an authenticated session raises this
+    to `authenticated_member` and the caller≡reporter binding docket
+    closes with it.
+    """
+    return "unverified"
 
 
 def _dsn() -> str:
@@ -40,17 +58,34 @@ def _conn():
         conn.close()
 
 
+class Provenance(BaseModel):
+    """§5.0's Report schema: provenance{source, chain, time}."""
+
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(min_length=1)
+    chain: str = Field(min_length=1)
+    time: str | None = None
+
+
 class ReportIn(BaseModel):
-    source_channel: Literal[
-        "member_web", "operator_console", "coordinator_relay",
-        "campus_email", "outage_page", "perception_self_report"]
+    """The member web channel's body — the TRUST BOUNDARY.
+
+    `source_channel` and `verification_tier` are NOT accepted from the
+    client and a body that asserts either is refused outright: the route
+    IS the channel, and the tier is only what the server can witness.
+    The slice-close redundancy pass proved the old shape let an
+    anonymous caller seal `tier: operator` into the INSERT-only chain —
+    §5.0's "a tier is provenance, never a verdict" requires the
+    provenance to be TRUE.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    # A self-asserted contact so a named human can reach back. Its
+    # trustworthiness is stated by the tier, never assumed.
     reporter_ref: str | None = None
-    verification_tier: Literal[
-        "authenticated_member", "operator", "coordinator_relay",
-        "email_domain_verified", "unverified"]
     content_text: str = Field(min_length=1, max_length=20_000)
     occurred_at: datetime | None = None
-    provenance: dict[str, Any]
+    provenance: Provenance
 
 
 class ReportOut(BaseModel):
@@ -129,12 +164,12 @@ def create_report(body: ReportIn) -> ReportOut:
                         (tenant_id,))
         out = intake_report(
             conn, tenant_id=tenant_id,
-            source_channel=body.source_channel,
+            source_channel=MEMBER_WEB_CHANNEL,
             reporter_ref=body.reporter_ref,
-            verification_tier=body.verification_tier,
+            verification_tier=_witnessed_tier(),
             content_text=body.content_text,
             occurred_at=body.occurred_at,
-            provenance=body.provenance)
+            provenance=body.provenance.model_dump(exclude_none=True))
         with conn.cursor() as cur:
             cur.execute("SELECT overlay FROM spine.cards WHERE card_id = %s",
                         (out["card_id"],))
