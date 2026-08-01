@@ -71,7 +71,8 @@ class PipelineTest(unittest.TestCase):
         return P.run_pipeline(
             self.conn, tenant_id=T, card_id=self.card, call=call,
             prompts={s: f"prompt for {s}" for s in C.STEPS},
-            input_refs=["report:1"], health=health)
+            input_refs=["report:1"], health=health,
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
     # ── the DAG ───────────────────────────────────────────────────────
     def test_all_eight_steps_run_and_are_sealed(self):
@@ -162,11 +163,123 @@ class PipelineTest(unittest.TestCase):
     def test_the_breaker_reopens_the_circuit_after_its_window(self):
         clock = [1000.0]
         health = P.ProviderHealth(clock=lambda: clock[0])
-        health.record(False); health.record(False)
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
         self.assertTrue(health.is_open)
         clock[0] += P.BREAKER["open_seconds"] + 1
         self.assertFalse(health.is_open, "a permanently open circuit is an "
                                          "outage the system inflicts on itself")
+
+    def test_a_SUCCESS_may_never_open_the_circuit(self):
+        # At a sample floor of two, one error was exactly 50%, so the
+        # SECOND call opened the circuit whatever it said — a healthy
+        # response opened it. One transient 503 then cost a card its
+        # work-order packet, its clarify draft and its impact hypothesis.
+        health = P.ProviderHealth()
+        health.record(False)
+        health.record(True)
+        self.assertFalse(health.is_open,
+                         "a healthy call opened the circuit")
+
+    def test_RECOVERY_closes_the_circuit(self):
+        # `record` only ever SET `opened_at`, so twenty consecutive
+        # successes left it open and only the wall clock could clear it
+        # — with a shared health state, the next card's eight steps
+        # skipped against a provider that was fine.
+        health = P.ProviderHealth()
+        for _ in range(4):
+            health.record(False)
+        self.assertTrue(health.is_open)
+        for _ in range(10):
+            health.record(True)
+        self.assertFalse(health.is_open,
+                         "a circuit only the wall clock can close is an "
+                         "outage the system inflicts on itself")
+
+    def test_an_open_circuit_skips_the_NEXT_ROUND_immediately(self):
+        # §5.1's word is "immediately". The first version's rounds ran
+        # SERIALLY, so a circuit that opened partway through round 2 let
+        # three more steps be CALLED anyway, burning their full budgets
+        # — 12 of a measured 16 seconds. With the round submitted as a
+        # unit the boundary is what this witnesses, and it is the
+        # boundary that carries the cost.
+        called = []
+        health = P.ProviderHealth()
+        def call(step, prompt, on_progress):
+            called.append(step)
+            on_progress()
+            if step == "u1":
+                return _claim(step)
+            raise RuntimeError("provider down")
+        self._run(call, health=health)
+        after_open = [s for s in called if s in ("u6", "u7", "u8")]
+        self.assertEqual(after_open, [],
+                         f"steps {after_open} were called after the "
+                         "circuit had already opened")
+
+    def test_the_u1_gate_is_NOT_bypassed_when_round_one_is_skipped(self):
+        # The gate check sat after a `continue`, so a breaker-skipped
+        # round 1 jumped past it: seven model calls and seven UNERASABLE
+        # ai_runs rows — including a drafted work-order packet — on a
+        # report U1 exists to stop.
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        called = []
+        def call(step, prompt, on_progress):
+            called.append(step)
+            on_progress()
+            return _claim(step)
+        out = self._run(call, health=health)
+        self.assertEqual(called, [], "the circuit was open — nothing may "
+                                     "have been called at all")
+        self.assertEqual(len(out["claims"]), 1,
+                         "U1 gates even when it was SKIPPED, not answered")
+
+    def test_the_degraded_cause_is_the_real_cause(self):
+        # §5.1 created `{cause}` to carry the cause. A constant
+        # "abstention" is a tautology — and §5.1a(iv) changes the
+        # REPORTER-FACING intake surface when the breaker is open, so a
+        # reader that cannot tell a breaker from bad JSON cannot act.
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                return _claim(step)
+            return {"nonsense": True}
+        out = self._run(call)
+        self.assertIn("invalid_output", out["causes"])
+        payload = self._q("SELECT payload FROM spine.event_staging "
+                          "WHERE card_id = %s AND literal = "
+                          "'understand.pipeline_degraded'", self.card)[0][0]
+        self.assertIn("invalid_output", payload["cause"])
+        self.assertNotEqual(payload["cause"], "abstention")
+
+    # ── §5.1's OTHER routing rules, which abstention does not cover ───
+    def test_unknown_no_match_and_low_confidence_reach_an_operator(self):
+        # §5.1's table: "`unknown` or low confidence → triage_review";
+        # "Ambiguity above threshold → operator disambiguation task;
+        # never a guessed entity." These are schema MEMBERS, not
+        # Registry thresholds — routing only on abstention returned them
+        # as `continue`, reaching no operator at all.
+        for label, mutate in (
+                ("u2 unknown", lambda s, c: c.update(leaf="unknown")
+                    if s == "u2" else None),
+                ("u3 no_match", lambda s, c: c.update(no_match=True)
+                    if s == "u3" else None),
+                ("low confidence", lambda s, c: c.update(confidence=0.01))):
+            with self.subTest(label):
+                with self.conn.cursor() as cur:
+                    cur.execute("INSERT INTO spine.cards (tenant_id) VALUES "
+                                "(%s) RETURNING card_id", (T,))
+                    self.card = str(cur.fetchone()[0])
+                def call(step, prompt, on_progress, _m=mutate):
+                    on_progress()
+                    c = _claim(step)
+                    _m(step, c)
+                    return c
+                self.assertEqual(self._run(call)["route"], "triage_review",
+                                 f"{label} reached no operator")
 
     # ── nothing is ever lost ──────────────────────────────────────────
     def test_a_degraded_run_still_reaches_the_operator_with_its_claims(self):
@@ -184,6 +297,67 @@ class PipelineTest(unittest.TestCase):
         # …and everything gathered so far is still there, as claims.
         self.assertIsInstance(out["claims"]["u2"], C.U2Classification)
         self.assertEqual(len(out["claims"]), 8)
+
+    def test_the_rounds_are_actually_PARALLEL(self):
+        # Claimed in three places and true in none: the first version
+        # blocked on each future before returning, so peak concurrency
+        # was 1 and eight serial steps blew both of §8.1's numbers.
+        live, peak, lock = [0], [0], threading.Lock()
+        def call(step, prompt, on_progress):
+            with lock:
+                live[0] += 1
+                peak[0] = max(peak[0], live[0])
+            on_progress()
+            time.sleep(0.15)
+            with lock:
+                live[0] -= 1
+            return _claim(step)
+        self._run(call)
+        self.assertGreater(peak[0], 1,
+                           "round 2 ran its four steps one after another "
+                           "— the DAG the law sizes its budget on is not "
+                           "the DAG that was built")
+
+    def test_a_degraded_LATER_round_still_frees_the_card_in_time(self):
+        # THE PROMISE, measured where it actually lives. The first
+        # timing test hung EVERY step, so U1 abstained, the gate broke,
+        # and it timed exactly one budget — never reaching the rounds
+        # where the breach was.
+        P.BUDGETS["first_progress_seconds"] = 0.4
+        try:
+            def call(step, prompt, on_progress):
+                if step == "u1":
+                    on_progress()
+                    return _claim(step)
+                time.sleep(30)            # rounds 2 and 3 hang
+                return _claim(step)
+            started = time.monotonic()
+            out = self._run(call)
+            elapsed = time.monotonic() - started
+        finally:
+            P.BUDGETS["first_progress_seconds"] = 4.0
+        self.assertLess(elapsed, 3.0,
+                        f"the card waited {elapsed:.1f}s — a whole round "
+                        "must share ONE first-progress deadline, not "
+                        "serialise four of them")
+        self.assertEqual(len(out["claims"]), 8, "nothing may be lost")
+
+    def test_a_missing_model_pin_or_prompt_is_REFUSED_not_defaulted(self):
+        # Silent defaults wrote ("fake-model","v0") and sha256(b"") into
+        # a table that is immutable-at-rest, so a caller who forgot
+        # sealed a permanent falsehood into the row §6.6 and AC-9 make
+        # the answer to "what did the system know at time T?".
+        def call(step, prompt, on_progress):
+            on_progress()
+            return _claim(step)
+        with self.assertRaises(TypeError):
+            P.run_pipeline(self.conn, tenant_id=T, card_id=self.card,
+                           call=call, prompts={"u1": "p"},
+                           input_refs=["report:1"])
+        with self.assertRaises(ValueError):
+            P.run_pipeline(self.conn, tenant_id=T, card_id=self.card,
+                           call=call, prompts={}, input_refs=["report:1"],
+                           model_for=lambda s: ("m", "v"))
 
     def test_the_pipeline_seals_its_own_verdict(self):
         def call(step, prompt, on_progress):

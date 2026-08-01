@@ -103,7 +103,7 @@ def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
     return kept, sorted(set(withheld))
 
 
-def _parse(step: str, response: Any):
+def parse_response(step: str, response: Any):
     """Raw response → a contract instance, or an honest abstention."""
     if isinstance(response, Abstained):
         return response
@@ -151,7 +151,7 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
             "source_refs (X-2 shield ancestry) may not be empty — this row "
             "can never be repaired")
 
-    output = _parse(step, response)
+    output = parse_response(step, response)
     abstained = isinstance(output, Abstained)
     body, withheld = _withhold_prose(output.model_dump(mode="json"))
     if withheld:
