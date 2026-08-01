@@ -1089,6 +1089,30 @@ sorted; checked items are pruned once their proof is in the record.*
       the scenario) and **nothing machine-checks that file**, because
       `pii-lint` is one of the six gate-check placeholders that warn and
       never pass.
+- [ ] **DOCKET · the EIGHTH door (2 P1s, 3 P2s, 1 P3 — all cured).**
+      **It CONFIRMED the protocol cure against the real contract**
+      (`platform.claude.com/docs/.../streaming.md`): the fixture's frame
+      sequence is exactly the documented flow, `message_stop` is final
+      with nothing after it, and `[DONE]` appears nowhere in Anthropic's
+      contract. `anthropic_is_terminal` survived 17 adversarial inputs
+      (65 536-deep nesting → False in 2.86ms, no RecursionError). And it
+      proved the rebuilt outage witness works: reverting the trigger set
+      now fails **6 tests** where it previously left all 230 green.
+      **Its measured verdict on the new outage gate: floored 8/8 before,
+      4/8 now, and no realistic outage slips under — for a reason the
+      commit never stated: THE BREAKER CASCADES.** Any ≥3-step round-2
+      outage opens the circuit, turning round 3 into `breaker_open`,
+      which bypasses the size test entirely. The four that no longer
+      floor each answered 5–7 of 8 steps INCLUDING U1 — precisely "has
+      signals to sort by". **Caveat it also named: `health` is per-call
+      and there is NO production caller of `run_pipeline` yet, so the
+      cross-card breaker this analysis leans on does not exist until
+      the standing worker is wired.** Residues: `CallAborted.cause` is
+      still `str` with three files stating three different allowed sets
+      (2 · 3 · 8) · `replay_client` remains public and reachable
+      un-preflighted from tests · the fixture still has no `event:`
+      lines (correctly skipped, measured) and no `error` event beyond
+      the truncation case.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`

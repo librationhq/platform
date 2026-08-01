@@ -120,7 +120,18 @@ class ProviderHTTPError(RuntimeError):
 
 
 class StreamTruncated(RuntimeError):
-    """The stream ended before the provider said it was done."""
+    """The stream ended before the provider said it was done.
+
+    Carries the frames it did receive: a documented mid-stream `error`
+    event (`overloaded_error`, a 529) arrives IN BAND and ends the
+    stream without a terminal frame, and discarding the payload threw
+    away the one thing that said which failure it was — the exact
+    flattening `ProviderHTTPError` exists to refuse out of band.
+    """
+
+    def __init__(self, message: str, events: list[str] | None = None):
+        super().__init__(message)
+        self.events = events or []
 
 
 class _Watchdog:
@@ -188,6 +199,28 @@ class _Watchdog:
         self._stop.set()
 
 
+def anthropic_is_progress(data: str) -> bool:
+    """Is this frame the MODEL answering, or the API keeping warm?
+
+    **A `ping` is not progress**, and the Anthropic contract documents
+    it appearing "any number of" times — including while a slow first
+    token is still coming, which is precisely the case §5.1's 4.0s
+    budget exists to catch. A door measured a provider producing ZERO
+    model output riding **30.00s** on keep-alives against **4.01s**
+    without them: 7.5x the law-quoted budget, and the immutable
+    degradation row then names `hard_timeout` when the truth was that
+    the first token never arrived.
+
+    An unparseable frame counts AS progress: bytes arrived and it is not
+    a documented keep-alive, so the provider is streaming something. The
+    firewall for what those bytes MEAN is the typed contract, not this.
+    """
+    try:
+        return json.loads(data).get("type") != "ping"
+    except (ValueError, AttributeError):
+        return True
+
+
 def anthropic_is_terminal(data: str) -> bool:
     """The Anthropic Messages API's own terminal frame.
 
@@ -202,7 +235,7 @@ def anthropic_is_terminal(data: str) -> bool:
 
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
-                hard_timeout_seconds: float, is_terminal,
+                hard_timeout_seconds: float, is_terminal, is_progress,
                 tls: bool = False) -> dict:
     """POST a streaming request; return the assembled JSON payload.
 
@@ -252,7 +285,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         while True:
             # BOUNDED. `http.client` caps HEADER lines at 65 536 and the
             # body at none: a door fed one unterminated line and measured
-            # RSS go from 25 MB to 449 MB inside a 2.0s budget. At §5.1's
+            # RSS go from 20.9 MB to 4063.8 MB inside a 4.2s budget. At §5.1's
             # 30s backstop that is multi-gigabyte, and an OOM takes every
             # concurrent card with it.
             line = resp.readline(65536)
@@ -261,12 +294,19 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             line = line.strip()
             if not line.startswith(b"data:"):
                 continue
-            if first:
+            data = line[5:].strip().decode("utf-8", "replace")
+            chunks.append(data)
+            # THE PROVIDER SAYS WHAT COUNTS AS PROGRESS, TOO. This fired
+            # on the first `data:` line whatever it was — the same guess
+            # the sentinel was, one field over. `is_terminal` moved to
+            # the adapter in the commit that found it; `on_progress` did
+            # not, and a documented keep-alive then bought a stalled
+            # provider 7.5x §5.1's budget while the row named the wrong
+            # one.
+            if first and is_progress(data):
                 first = False
                 dog.progressed()
                 on_progress()
-            data = line[5:].strip().decode("utf-8", "replace")
-            chunks.append(data)
             # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
             # not get to guess, and guessing is exactly what `[DONE]`
             # was.
@@ -292,7 +332,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             raise StreamTruncated(
                 f"stream ended after {len(chunks)} event(s) without the "
                 "provider's terminal frame — a truncated answer is not a "
-                "short one")
+                "short one", events=chunks)
         return {"events": chunks}
     except OSError as exc:
         # The watchdog's shutdown surfaces here. Its cause is OURS and

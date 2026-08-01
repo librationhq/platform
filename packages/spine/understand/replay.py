@@ -102,10 +102,18 @@ def verify_transcript(transcript: dict, prompts: dict) -> None:
         # preflight waved it through, `call` raised `KeyError`, and
         # `run_pipeline` converted that into `Abstained(transport_error)`
         # — our own broken transcript sealed as a claim about the model,
-        # which is the exact dishonest kindness this module refuses. A
-        # non-dict entry leaked a raw `TypeError`, so the caller could
-        # not tell "your transcript is broken" from "the harness is".
-        if not isinstance(entry, dict) or "response" not in entry \
+        # which is the exact dishonest kindness this module refuses.
+        #
+        # **AND THE FIRST FIX TESTED KEY PRESENCE, NOT VALUE**, which
+        # sealed something WORSE than what it cured: `"response": null`
+        # (or a string, a list, a number) passed, and the pipeline then
+        # sealed `invalid_output` — a positive claim that THE MODEL
+        # emitted non-conforming output. Worse than `transport_error`
+        # twice over, because `invalid_output` is excluded BY NAME from
+        # §5.1a(iv)'s outage set ("the model answered, just badly"), so
+        # our broken transcript also silently reordered triage.
+        if not isinstance(entry, dict) \
+                or not isinstance(entry.get("response"), dict) \
                 or "prompt_sha256" not in entry:
             raise RecordingMissing(
                 f"step {step!r}: the transcript entry is not a recording "
@@ -118,14 +126,20 @@ def verify_transcript(transcript: dict, prompts: dict) -> None:
                 "any more.")
 
 
-def replay_pipeline(run_pipeline, conn, *, transcript: dict,
-                    prompts: dict, **kwargs):
-    """Preflight, THEN run. The only entry point that cannot skip it.
+def replay_pipeline(conn, *, transcript: dict, prompts: dict, **kwargs):
+    """Preflight, THEN run THE pipeline. The only entry that cannot skip
+    either.
 
     `verify_transcript` was opt-in, so "staleness is settled before a
     single step runs" was a property of one test's helper rather than of
-    this module. Deleting the possibility beats documenting it.
+    this module. And the first version took `run_pipeline` as an
+    ARGUMENT — so the module that names "a harness that replays through
+    a COPY of the pipeline rather than the pipeline" as its third
+    dishonest kindness made the pipeline caller-supplied. No cycle
+    forced it: `pipeline.py` does not import this module. Imported
+    directly now; deleting the possibility beats documenting it.
     """
+    from packages.spine.understand.pipeline import run_pipeline
     verify_transcript(transcript, prompts)
     return run_pipeline(conn, call=replay_client(transcript),
                         prompts=prompts, **kwargs)

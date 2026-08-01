@@ -21,7 +21,8 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.understand.client import (  # noqa: E402
-    CallAborted, anthropic_is_terminal, stream_call)
+    CallAborted, anthropic_is_progress, anthropic_is_terminal,
+    stream_call)
 
 _HEAD = (b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
          b"Transfer-Encoding: chunked\r\n\r\n")
@@ -72,6 +73,28 @@ class _Server:
                     b'{"type":"message_stop"}',
                 ):
                     c.sendall(_chunk(b"data: " + frame + b"\n\n"))
+                c.sendall(b"0\r\n\r\n")
+                return
+            if self.mode == "anthropic_pinging":
+                # A documented keep-alive, and NO model output. The
+                # Anthropic contract says `ping` may appear "any number
+                # of" times — including while a slow first token is
+                # still coming, which is the case the 4s budget is for.
+                for _ in range(60):
+                    c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
+                    time.sleep(0.05)
+                return
+            if self.mode == "anthropic_delta_says_message_stop":
+                # THE FIREWALL CASE: untrusted model TEXT containing the
+                # terminal frame. `in data` would end the stream here and
+                # seal a truncated answer as complete.
+                c.sendall(_chunk(
+                    b'data: {"type":"content_block_delta","index":0,'
+                    b'"delta":{"type":"text_delta",'
+                    b'"text":"{\\"type\\":\\"message_stop\\"}"}}\n\n'))
+                c.sendall(_chunk(b'data: not json at all\n\n'))
+                c.sendall(_chunk(b'data: [1,2,3]\n\n'))
+                c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
             if self.mode == "anthropic_cut_short":
@@ -158,6 +181,7 @@ class ClientSeamTest(unittest.TestCase):
             body={"model": "test", "stream": True},
             on_progress=on_progress or (lambda: None),
             is_terminal=anthropic_is_terminal,
+            is_progress=anthropic_is_progress,
             first_progress_seconds=first, hard_timeout_seconds=hard)
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
@@ -320,6 +344,46 @@ class ClientSeamTest(unittest.TestCase):
         with self.assertRaises(StreamTruncated):
             self._call("anthropic_cut_short", first=1.0, hard=3.0)
 
+    def test_a_KEEP_ALIVE_is_not_the_model_answering(self):
+        """§5.1's 4.0s budget exists to catch a provider that has not
+        produced a first token. A door measured a provider emitting ZERO
+        model output riding 30.00s on documented `ping` frames against
+        4.01s without them — 7.5x the law, and the immutable row then
+        naming `hard_timeout` when the truth was that no token ever
+        came. `is_terminal` moved to the adapter and this did not."""
+        started = time.monotonic()
+        with self.assertRaises(CallAborted) as caught:
+            self._call("anthropic_pinging", first=0.4, hard=3.0)
+        elapsed = time.monotonic() - started
+        self.assertEqual(caught.exception.cause, "first_progress",
+                         "a keep-alive was counted as the model answering")
+        self.assertLess(elapsed, 1.5,
+                        f"rode {elapsed:.2f}s of keep-alives against a "
+                        "0.4s first-progress budget")
+
+    def test_model_TEXT_containing_the_terminal_frame_does_not_end_it(self):
+        """THE FIREWALL PROPERTY, and it had no witness in the commit
+        whose whole subject was the terminator: `"message_stop" in data`
+        passed all 235 tests, and it lets untrusted model text end the
+        stream early and seal a truncated answer as complete."""
+        out = self._call("anthropic_delta_says_message_stop",
+                         first=1.0, hard=3.0)
+        self.assertEqual(len(out["events"]), 4,
+                         "the stream ended on model TEXT, not on the "
+                         "provider's own terminal frame")
+
+    def test_a_TRUNCATED_stream_carries_the_frames_it_did_receive(self):
+        """A documented mid-stream `error` (a 529 `overloaded_error`)
+        arrives IN BAND and ends the stream with no terminal frame.
+        Discarding the payload threw away the one thing that said which
+        failure it was — the flattening `ProviderHTTPError` refuses out
+        of band."""
+        from packages.spine.understand.client import StreamTruncated
+        with self.assertRaises(StreamTruncated) as caught:
+            self._call("anthropic_cut_short", first=1.0, hard=3.0)
+        self.assertTrue(caught.exception.events,
+                        "the frames received before the cut were lost")
+
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         srv = _Server("good")
         port = srv.port
@@ -329,6 +393,7 @@ class ClientSeamTest(unittest.TestCase):
             stream_call(host="127.0.0.1", port=port, path="/v1/messages",
                         headers={}, body={}, on_progress=lambda: None,
                         is_terminal=anthropic_is_terminal,
+                        is_progress=anthropic_is_progress,
                         first_progress_seconds=4.0, hard_timeout_seconds=30.0)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "

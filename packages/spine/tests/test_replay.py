@@ -123,7 +123,7 @@ class GoldenSetTest(unittest.TestCase):
         # preflight. Calling `verify_transcript` by hand here made the
         # guarantee a property of this helper, not of the module.
         return replay_pipeline(
-            run_pipeline, self.conn,
+            self.conn,
             transcript=transcript or self.case["transcript"],
             prompts=prompts or self.case["prompts"],
             tenant_id=T, card_id=self.card,
@@ -164,13 +164,30 @@ class GoldenSetTest(unittest.TestCase):
         """Digest-correct but no `response`: the preflight waved it
         through, `call` raised `KeyError`, and the runner converted that
         into a claim about the MODEL."""
-        bad = dict(self.case["transcript"])
-        bad["u3"] = {"prompt_sha256": bad["u3"]["prompt_sha256"]}
-        with self.assertRaises(RecordingMissing):
-            self._run(transcript=bad)
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
-                    self.card)[0][0], 0)
+        sha = self.case["transcript"]["u3"]["prompt_sha256"]
+        # KEY-PRESENCE IS NOT ENOUGH, and the first fix only tested
+        # that. `"response": null` — and a string, a list, a number —
+        # sailed through, and the pipeline then sealed `invalid_output`:
+        # a positive claim that THE MODEL emitted non-conforming output.
+        # Worse than the `transport_error` it cured, twice over, because
+        # `invalid_output` is excluded BY NAME from §5.1a(iv)'s outage
+        # set, so a broken transcript silently reordered triage too.
+        for broken in ({"prompt_sha256": sha},
+                       {"prompt_sha256": sha, "response": None},
+                       {"prompt_sha256": sha, "response": "garbage"},
+                       {"prompt_sha256": sha, "response": []},
+                       {"prompt_sha256": sha, "response": 12345}):
+            with self.subTest(response=broken.get("response", "<absent>")):
+                self.setUp()
+                bad = dict(self.case["transcript"])
+                bad["u3"] = broken
+                with self.assertRaises(RecordingMissing):
+                    self._run(transcript=bad)
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.ai_runs "
+                            "WHERE card_id = %s", self.card)[0][0], 0,
+                    "the preflight must fail BEFORE a single step is "
+                    "sealed")
 
     def test_a_MISSING_step_fails_the_golden_case_BEFORE_it_runs(self):
         """The preflight's own witness. Sabotaging the preflight while
