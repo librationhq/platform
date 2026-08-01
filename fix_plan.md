@@ -840,28 +840,33 @@ sorted; checked items are pruned once their proof is in the record.*
       placeholder that warns and never counts as a pass — it rides the
       oracle-honesty docket. · `fold_staging` is TENANT-scoped, so any
       future test that folds sweeps its siblings' staged rows.
-- [ ] **DOCKET · G-14 piece 2's residues** (the scheduler/breaker door;
-      each recorded rather than cured in-flight). **A skipped step seals
-      `latency_ms` NULL**, so §8.1's p95 must exclude nulls or an outage
-      reads as an improvement — the metric query does not exist yet and
-      inherits this. · **The shared `_POOL` (8 workers) is a global
-      ceiling**: several cards in flight share it, so one provider stall
-      can make a slow round wait for a slot. Bounded orphan threads was
-      the trade against the per-call pool's unbounded ones; it wants a
-      measurement once a standing worker runs more than one card. · **The
-      per-step circuit read cannot fire within a round** under the
-      parallel design (no result arrives mid-submit) — kept as the guard
-      for a future sequential path and LABELLED as unwitnessed rather
-      than claimed. · **`min_confidence` 0.4 is invented**, not
-      Registry-seeded; it routes to an operator, which fails safe, but it
-      is a threshold wearing a seed's clothes until §5.1's Registry
-      exists. · **No pipeline event is sealed if the DB fails
-      mid-pipeline** — the per-step rows are individually atomic (§5.7),
-      but the run has no envelope of its own. · A gated run still seals
-      `pipeline_completed`; whether a gate is a completion or its own
-      literal is a §5.2 question. · `BUDGETS`/`BREAKER` are module dicts
-      the tests mutate and restore by hand — one raising test would leak
-      a budget into every later test in the process.
+- [ ] **DOCKET · G-14 piece 2's residues, AFTER the second door.**
+      **TWO ENTRIES HERE WERE WRONG AND ARE CORRECTED RATHER THAN
+      QUIETLY DROPPED** (they landed in `94b5668`): I docketed "the
+      per-step circuit read cannot fire within a round" as a fact — it
+      is FALSE, `admit()` mutates, so reading the circuit for one step
+      changes the answer for its siblings and a door witnessed exactly
+      that skip single-threaded; and I called the shared pool's cost "a
+      slow round waits for a slot" when the measurement was a
+      queue-wide outage that also sealed unerasable rows blaming the
+      provider. Both are now cured, not docketed.
+      **What genuinely remains:** a skipped or never-dispatched step
+      seals `latency_ms` NULL, so §8.1's p95 must exclude nulls or an
+      outage reads as an improvement (the metric query does not exist
+      yet and inherits this) · the ceiling on CONCURRENT CARDS is now
+      unbounded again — the per-card pool cures head-of-line blocking
+      and hands the orphan-thread bound to the standing worker that
+      dispatches cards, which is the only layer that can size it
+      honestly · `min_confidence` 0.4 and `min_candidate_gap` 0.15 and
+      all four `BREAKER` values are INVENTED, now labelled as such in
+      the code beside the two that are genuinely law-quoted (4s/30s) ·
+      **no pipeline event is sealed if the DB fails mid-pipeline** — the
+      per-step rows are individually atomic (§5.7) but the run has no
+      envelope of its own · a gated run still seals `pipeline_completed`
+      (§5.2 question) · `BUDGETS`/`BREAKER` are module dicts the tests
+      mutate and restore by hand, so one raising test leaks a budget
+      into every later test in the process · a backwards clock pins the
+      circuit open for `open_seconds` + the drift.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`

@@ -23,22 +23,31 @@ from packages.spine.understand import pipeline as P  # noqa: E402
 T = db_util.TENANT
 
 
-def _claim(step):
+def _claim(step, **over):
     """A lawful response for each step, as a plain dict — the shape a
     model actually returns, so the parse is exercised end to end."""
     base = {"rationale": "because", "confidence": 0.8}
-    return {
+    return {**{
         "u1": {**base, "campus_relevant": True, "emergency_like": False,
                "person_implicating": False},
         "u2": {**base, "leaf": "access.entrance"},
-        "u3": {**base, "graph_release_ref": "synthetic-campus-ontology/v0"},
+        # A LAWFUL U3 resolves or declares `no_match`; the first version
+        # of this fixture did neither, which is the "guessed entity"
+        # §5.1 forbids, read from the other side. A clear winner keeps
+        # these tests about what they name.
+        "u3": {**base, "graph_release_ref": "synthetic-campus-ontology/v0",
+               "candidates": [
+                   {"entity_ref": "building:aspen-hall", "rank": 1,
+                    "score": 0.92},
+                   {"entity_ref": "building:aspen-annex", "rank": 2,
+                    "score": 0.31}]},
         "u4": {**base, "urgency": "routine", "safety_adjacent": False,
                "person_implicating": False},
         "u5": {**base},
         "u6": {**base},
         "u7": {**base, "issue_description": "a door"},
         "u8": {**base},
-    }[step]
+    }[step], **over}
 
 
 class PipelineTest(unittest.TestCase):
@@ -166,20 +175,44 @@ class PipelineTest(unittest.TestCase):
         for _ in range(P.BREAKER["min_samples"]):
             health.record(False)
         self.assertTrue(health.is_open)
+        self.assertFalse(health.admit(), "inside the window, nothing goes")
         clock[0] += P.BREAKER["open_seconds"] + 1
-        self.assertFalse(health.is_open, "a permanently open circuit is an "
-                                         "outage the system inflicts on itself")
+        # `admit`, not `is_open`: the two were one MUTATING property and
+        # splitting them is the P0 cure. The circuit is still open — a
+        # probe is simply let through it.
+        self.assertTrue(health.admit(), "a permanently closed door is an "
+                                        "outage the system inflicts on itself")
 
-    def test_a_SUCCESS_may_never_open_the_circuit(self):
-        # At a sample floor of two, one error was exactly 50%, so the
-        # SECOND call opened the circuit whatever it said — a healthy
-        # response opened it. One transient 503 then cost a card its
-        # work-order packet, its clarify draft and its impact hypothesis.
+    def test_the_SAMPLE_FLOOR_stops_one_error_from_opening_it(self):
+        # RENAMED FROM `test_a_SUCCESS_may_never_open_the_circuit`, which
+        # named a property this system does not have and should not:
+        # three errors then one success is a window 75% bad, and a
+        # breaker that stayed shut because the newest call happened to
+        # succeed would be reading noise instead of a rate. The test was
+        # vacuous too — two samples under a floor of four, so `record`
+        # returned before evaluating anything. What it ACTUALLY
+        # witnesses is the floor, which is the real protection: at the
+        # old floor of two, one error was already 50% and the next call
+        # opened the circuit whatever it said.
         health = P.ProviderHealth()
         health.record(False)
         health.record(True)
-        self.assertFalse(health.is_open,
-                         "a healthy call opened the circuit")
+        self.assertFalse(health.is_open, "one error opened the circuit")
+
+    def test_the_window_is_evaluated_on_EVERY_record_including_a_success(self):
+        # The true semantics, asserted rather than the comfortable
+        # falsehood that replaced it in the docstring and the commit
+        # message. Three errors sit under the floor unevaluated; the
+        # fourth record — a SUCCESS — completes a 75%-bad window.
+        health = P.ProviderHealth()
+        for _ in range(P.BREAKER["min_samples"] - 1):
+            health.record(False)
+        self.assertFalse(health.is_open, "the floor is not reached yet")
+        health.record(True)
+        self.assertTrue(health.is_open,
+                        "a 75%-bad window must open whatever the last "
+                        "call said — the rate is the signal, not the "
+                        "most recent outcome")
 
     def test_RECOVERY_closes_the_circuit(self):
         # `record` only ever SET `opened_at`, so twenty consecutive
@@ -195,6 +228,135 @@ class PipelineTest(unittest.TestCase):
         self.assertFalse(health.is_open,
                          "a circuit only the wall clock can close is an "
                          "outage the system inflicts on itself")
+
+    def test_reading_is_open_NEVER_latches_the_circuit(self):
+        # THE P0. `is_open` set `probing=True` and only `record` cleared
+        # it, so one read by a caller that records nothing latched the
+        # circuit forever: every step then skipped, so `record` was
+        # never reached again. §5.1a(iv) NAMES such a reader — the
+        # intake surface that "elevates the 911 line to a prominent
+        # interstitial" under an open breaker. It would have got the
+        # wrong answer AND killed Understand permanently.
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        clock[0] += P.BREAKER["open_seconds"] + 1
+        for _ in range(50):                      # the 911 reader, looping
+            self.assertTrue(health.is_open,
+                            "the interstitial reader must see the outage")
+        self.assertFalse(health.probing, "a pure read spent a probe token")
+        self.assertTrue(health.admit(), "reads latched the circuit shut")
+
+    def test_the_open_window_RE_ARMS_on_a_failed_probe(self):
+        # `opened_at` was set once per outage, so after the first window
+        # elapsed EVERY card paid a full first-progress budget against a
+        # provider already known dead, and probes went through in a
+        # stream. §5.1's "skipped immediately" died 30s into any outage.
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        clock[0] += P.BREAKER["open_seconds"] + 1
+        self.assertTrue(health.admit(), "the one probe")
+        health.record(False)                      # the probe fails
+        self.assertFalse(health.admit(),
+                         "a failed probe must re-arm the window, not leave "
+                         "the circuit standing open for every later card")
+
+    def test_a_sample_floor_ABOVE_the_window_still_opens(self):
+        # Both are ratifiable seeds, and 11-against-10 measured 500
+        # consecutive failures with the circuit still shut: the trim
+        # caps the list at the window, so the floor was unreachable.
+        health = P.ProviderHealth()
+        old = dict(P.BREAKER)
+        P.BREAKER.update(window=10, min_samples=11)
+        try:
+            for _ in range(500):
+                health.record(False)
+            self.assertTrue(health.is_open,
+                            "an unreachable floor silently voids the breaker")
+        finally:
+            P.BREAKER.clear()
+            P.BREAKER.update(old)
+
+    def test_a_never_dispatched_step_is_NOT_blamed_on_the_provider(self):
+        # THE SECOND P0, and the seam that matters: every other cause is
+        # a claim about the WIRE. When the runner's own pool was
+        # saturated, a step that never left the process sealed
+        # `first_progress` with latency 4003 and a real pinned model id
+        # — in a table where UPDATE raises.
+        def call(step, prompt, on_progress):
+            if step == "u2":
+                time.sleep(30)                    # pins the only worker
+            on_progress()
+            return _claim(step)
+        old_workers, old_budget = P.POOL_WORKERS, P.BUDGETS["first_progress_seconds"]
+        P.POOL_WORKERS = 1                        # force the saturation
+        P.BUDGETS["first_progress_seconds"] = 0.4
+        try:
+            self._run(call)
+        finally:
+            P.POOL_WORKERS = old_workers
+            P.BUDGETS["first_progress_seconds"] = old_budget
+        causes = dict(self._q(
+            "SELECT payload->>'step', payload->>'cause' FROM "
+            "spine.event_staging WHERE card_id = %s AND payload ? 'cause'",
+            self.card))
+        self.assertIn("not_dispatched", causes.values(),
+                      "a step that never left the queue was blamed on the "
+                      "provider")
+        for step, cause in causes.items():
+            if cause == "not_dispatched":
+                self.assertIsNone(
+                    self._q("SELECT latency_ms FROM spine.ai_runs WHERE "
+                            "card_id = %s AND step = %s",
+                            self.card, step)[0][0],
+                    "a call that never happened has no latency")
+
+    def test_the_half_open_probe_is_spent_by_ONE_step_within_a_round(self):
+        # THE NOTE I GOT WRONG. The code said a per-step circuit read
+        # "cannot fire within a round" because health only changes when
+        # a result arrives — but READING it changed it, and now
+        # `admit()` changes it by design. One step of a half-open round
+        # goes; its siblings are skipped in the same round.
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        clock[0] += P.BREAKER["open_seconds"] + 1
+        calls = []
+        def call(step, prompt, on_progress):
+            calls.append(step)
+            on_progress()
+            return _claim(step)
+        self._run(call, health=health)
+        self.assertEqual(calls, ["u1"],
+                         "exactly one probe may cross a half-open circuit")
+
+    def test_an_AMBIGUOUS_u3_reaches_an_operator_but_a_hedged_u5_does_not(self):
+        # §5.1 gives the low-confidence gate to U2 ALONE, and names ONE
+        # U3 gate — "ambiguity above threshold → operator disambiguation;
+        # never a guessed entity" — which was not implemented at all.
+        # The sweep over every claim did the opposite of both.
+        def near_tie(step, prompt, on_progress):
+            on_progress()
+            if step == "u3":
+                return _claim(step, candidates=[
+                    {"entity_ref": "a", "rank": 1, "score": 0.51},
+                    {"entity_ref": "b", "rank": 2, "score": 0.50}])
+            return _claim(step)
+        self.assertEqual(self._run(near_tie)["route"], "triage_review",
+                         "0.51 against 0.50 is a guessed entity")
+        self.setUp()
+        def hedged_u5(step, prompt, on_progress):
+            on_progress()
+            return _claim(step, confidence=0.1) if step == "u5" else _claim(step)
+        self.assertEqual(self._run(hedged_u5)["route"], "continue",
+                         "a cautious duplicate guess must not pull an "
+                         "operator onto a card nothing is wrong with — an "
+                         "inbox that cries wolf is how the real card is "
+                         "missed")
 
     def test_an_open_circuit_skips_the_NEXT_ROUND_immediately(self):
         # §5.1's word is "immediately". The first version's rounds ran
@@ -336,7 +498,14 @@ class PipelineTest(unittest.TestCase):
             elapsed = time.monotonic() - started
         finally:
             P.BUDGETS["first_progress_seconds"] = 4.0
-        self.assertLess(elapsed, 3.0,
+        # TIGHTENED FROM 3.0, which witnessed nothing: a door mutated
+        # the shared deadline back to per-step deadlines and all 19
+        # tests still passed — shipped 0.441s, reverted 1.671s, ceiling
+        # 3.0, both green. The headline cure of this whole commit had no
+        # witness. One hung round at a 0.4s budget is ~0.44s (the
+        # breaker then skips round 3); four serialised deadlines are
+        # ~1.67s. The ceiling now sits between them.
+        self.assertLess(elapsed, 1.0,
                         f"the card waited {elapsed:.1f}s — a whole round "
                         "must share ONE first-progress deadline, not "
                         "serialise four of them")

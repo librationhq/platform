@@ -59,13 +59,26 @@ class Abstained(BaseModel):
     was aborted to keep the ≤5s promise; `hard_timeout` is the 30s
     backstop, which §5.1 says is "never the detection mechanism" — if it
     is ever the common cause, the breaker is not doing its job.
+
+    **`not_dispatched` EXISTS BECAUSE A DOOR CAUGHT THIS ROW LYING.**
+    The causes above are all claims about the WIRE — the provider was
+    asked and did not answer well enough. When the runner's own thread
+    pool was saturated, a step that never left the process was sealed as
+    `first_progress` with a latency of 4003ms and a real pinned model
+    id, in a table where UPDATE raises. Four cards against a provider
+    answering in 50ms produced eight such rows. So the local failure has
+    its own cause, it never feeds the breaker (a provider cannot be
+    blamed for a queue it never saw), and the seam is now explicit: the
+    causes above are about something that happened on the wire, this one
+    is about us.
     """
 
     model_config = _STRICT
 
     abstained: Literal[True] = True
     cause: Literal["refusal", "first_progress", "hard_timeout",
-                   "breaker_open", "invalid_output", "low_confidence"]
+                   "breaker_open", "invalid_output", "low_confidence",
+                   "not_dispatched"]
     detail: str | None = None
 
 
