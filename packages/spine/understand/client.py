@@ -52,6 +52,28 @@ headers and body are arguments. Every law here is witnessed against a
 local server that refuses, stalls, dribbles, half-answers or lies. The
 credentialed half (which endpoint, which key, which pinned model) rides
 Q-8 and Q-9 and is a thin factory over this.
+
+**AND "PURE TRANSPORT" IS A CLAIM THIS MODULE ONCE BROKE IN ITS OWN
+FIRST DRAFT.** It terminated a stream on `data: [DONE]` — which is the
+**OpenAI** Chat Completions sentinel. The Anthropic Messages API never
+emits it: its stream runs `message_start → content_block_start →
+content_block_delta* → content_block_stop → message_delta →
+message_stop`. A door measured what that would have cost the moment a
+real provider was wired in: **every successful stream discarded as
+truncated.** Through the real runner, a provider answering perfectly
+gave 1 of 8 steps dispatched, U1 abstaining as `transport_error`, the
+gate closing on the other seven — every card reaching a human with
+NOTHING understood, the immutable row blaming the wire for our own
+sentinel, and the breaker never opening because one sample per card
+never signals a fault. Worse, this same slice had promoted
+`transport_error` into §5.1a(iv)'s outage set, so every card in the
+system would have been floored and the protected lane's scarcity would
+have collapsed.
+
+The lesson is the layering, not the token: a transport that asserts a
+provider's protocol GUARANTEES this bug class. `is_terminal` is required
+and has no default, so the question "how does this provider say it is
+finished" must be answered by whoever knows.
 """
 from __future__ import annotations
 
@@ -166,9 +188,22 @@ class _Watchdog:
         self._stop.set()
 
 
+def anthropic_is_terminal(data: str) -> bool:
+    """The Anthropic Messages API's own terminal frame.
+
+    `message_stop` — not `[DONE]`, which belongs to a different vendor's
+    protocol and was in this file until a door caught it.
+    """
+    try:
+        return json.loads(data).get("type") == "message_stop"
+    except (ValueError, AttributeError):
+        return False
+
+
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
-                hard_timeout_seconds: float, tls: bool = False) -> dict:
+                hard_timeout_seconds: float, is_terminal,
+                tls: bool = False) -> dict:
     """POST a streaming request; return the assembled JSON payload.
 
     `on_progress` is called ONCE, on the first streamed event — which is
@@ -195,7 +230,10 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         # (above, where nothing else can) and the watchdog bounds
         # everything after it (where it can act on elapsed time whatever
         # the stream is dribbling).
-        conn.sock.settimeout(hard_timeout_seconds + 5.0)
+        # CLAMPED, like its sibling. `hard = -5.0` gave
+        # `settimeout(0.0)` — a NON-BLOCKING socket, every recv raising
+        # `BlockingIOError` — and anything lower raised `ValueError`.
+        conn.sock.settimeout(max(0.05, hard_timeout_seconds) + 5.0)
         dog = _Watchdog(conn.sock, first_progress_seconds,
                         hard_timeout_seconds, started=started)
         dog.start()
@@ -227,11 +265,14 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 first = False
                 dog.progressed()
                 on_progress()
-            data = line[5:].strip()
-            if data == b"[DONE]":
+            data = line[5:].strip().decode("utf-8", "replace")
+            chunks.append(data)
+            # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
+            # not get to guess, and guessing is exactly what `[DONE]`
+            # was.
+            if is_terminal(data):
                 done = True
                 break
-            chunks.append(data.decode("utf-8", "replace"))
         # DID WE END THIS? `shutdown(SHUT_RDWR)` makes the pending recv
         # return EOF — b"" — rather than raise, so the read loop above
         # exits NORMALLY on an abort and a truncated stream would be
@@ -249,8 +290,9 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         # reaches an operator: degraded to a good inbox, never silence.
         if not done:
             raise StreamTruncated(
-                f"stream ended after {len(chunks)} event(s) without "
-                "[DONE] — a truncated answer is not a short one")
+                f"stream ended after {len(chunks)} event(s) without the "
+                "provider's terminal frame — a truncated answer is not a "
+                "short one")
         return {"events": chunks}
     except OSError as exc:
         # The watchdog's shutdown surfaces here. Its cause is OURS and

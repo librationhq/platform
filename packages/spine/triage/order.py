@@ -102,10 +102,29 @@ WITH q AS (
                    -- `low_confidence` are excluded BY NAME — the model
                    -- answered, just badly, which is not an outage.
                    AND (s.payload->'cause' @> '"breaker_open"'
-                        OR s.payload->'cause' @> '"transport_error"'
-                        OR s.payload->'cause' @> '"first_progress"'
-                        OR s.payload->'cause' @> '"hard_timeout"'
-                        OR s.payload->'cause' @> '"not_dispatched"')) AS degraded,
+                        OR ((s.payload->'cause' @> '"transport_error"'
+                             OR s.payload->'cause' @> '"first_progress"'
+                             OR s.payload->'cause' @> '"hard_timeout"'
+                             OR s.payload->'cause' @> '"not_dispatched"')
+                            -- AN OUTAGE, NOT A HICCUP. `pipeline_degraded`
+                            -- is sealed if ANY of eight steps abstains,
+                            -- with `cause` the union over all of them —
+                            -- so one transient slow step, ordinary
+                            -- against a 4s budget on eight concurrent
+                            -- calls, floored the whole card. A door
+                            -- measured it hoisting an LEP card past a
+                            -- clean English one that arrived first,
+                            -- which is precisely the invention the
+                            -- paragraph above refuses. The harm §5.1a(iv)
+                            -- names is a card left WITHOUT SIGNALS TO
+                            -- SORT BY, so the floor asks for that: U1
+                            -- gated (nothing ran at all) or half the DAG
+                            -- gone. `breaker_open` needs no such test —
+                            -- an open circuit IS the outage.
+                            AND (s.payload->>'gated_at_u1' = 'true'
+                                 OR jsonb_array_length(
+                                        s.payload->'steps_degraded') >= 4))
+                       )) AS degraded,
          EXISTS (SELECT 1 FROM spine.event_staging s2
                  WHERE s2.tenant_id = c.tenant_id AND s2.card_id = c.card_id
                    AND s2.literal = 'understand.pipeline_degraded'

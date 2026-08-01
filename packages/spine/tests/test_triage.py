@@ -68,7 +68,8 @@ class TriageFloorTest(unittest.TestCase):
             content_text=text,
             provenance={"source": "member_web", "chain": "direct"})
 
-    def _to_triage(self, card_id, *, degraded_cause=None):
+    def _to_triage(self, card_id, *, degraded_cause=None, steps=4,
+                   gated=False):
         """Park a card in `triage_review`, optionally with a sealed
         degradation carrying a specific cause."""
         with self.conn.cursor() as cur:
@@ -81,8 +82,9 @@ class TriageFloorTest(unittest.TestCase):
                     "'understand.pipeline_degraded', %s)",
                     (T, card_id,
                      json.dumps({"cause": [degraded_cause],
-                                 "steps_degraded": ["u2"],
-                                 "gated_at_u1": False,
+                                 "steps_degraded":
+                                     [f"u{i}" for i in range(1, steps + 1)],
+                                 "gated_at_u1": gated,
                                  "_actor": {"type": "system_job",
                                             "ref": "understand.pipeline"}})))
 
@@ -291,23 +293,64 @@ class TriageFloorTest(unittest.TestCase):
                          "behind the LEP lane, which is tripwire-ADJACENT "
                          "where §5.1a(iii) says tripwire-FIRST")
 
-    def test_a_TRANSPORT_error_does_NOT_floor_the_queue(self):
-        """THE P0. `refusal` carried every connection error, and the
-        floor took them all: a door measured six routine
-        `ConnectionRefusedError`s pushing an understood GAS-LEAK card
-        from first in the queue to LAST OF SEVEN. A dead provider says
-        nothing about what a report contains."""
-        emergency = self._submit("There is a gas leak in the basement "
-                                 "of the science building",
-                                 ref="g1@example.edu")["card_id"]
-        noisy = self._submit(LEP, ref="g2@example.edu")["card_id"]
-        self._to_triage(emergency)
-        self._to_triage(noisy, degraded_cause="transport_error")
+    def test_EVERY_outage_cause_floors_the_queue(self):
+        """RENAMED AND REBUILT. This was
+        `test_a_TRANSPORT_error_does_NOT_floor_the_queue`, and by the
+        time a door read it the name asserted the OPPOSITE of the code —
+        `transport_error` floors now, because excluding it had left the
+        first four LEP cards of every outage unfloored. A green test
+        whose stated law is false is a record defect, not just a
+        coverage gap.
+
+        It was also BLIND: its non-LEP card was a TRIPWIRE (rank 1), so
+        the assertion held whether the floored card was rank 2 or rank
+        3. The discriminating shape is a clean NORMAL card arriving
+        FIRST — exactly the shape the sibling `invalid_output` test
+        already used, three tests away. Reverting the trigger set to
+        `breaker_open` alone left the whole suite green."""
+        for cause in ("transport_error", "first_progress", "hard_timeout",
+                      "not_dispatched"):
+            with self.subTest(cause=cause):
+                self.setUp()
+                plain = self._submit(EN, ref=f"o1{cause}@example.edu")["card_id"]
+                lep = self._submit(LEP, ref=f"o2{cause}@example.edu")["card_id"]
+                self._to_triage(plain)             # clean, arrived FIRST
+                self._to_triage(lep, degraded_cause=cause)
+                got = [c["card_id"] for c in self._order()
+                       if c["card_id"] in {plain, lep}]
+                self.assertEqual(
+                    got, [lep, plain],
+                    f"{cause} did not floor — the earliest victims of an "
+                    "outage sort behind the later ones")
+
+    def test_ONE_slow_step_is_a_hiccup_not_an_outage(self):
+        """`pipeline_degraded` is sealed if ANY of eight steps abstains,
+        so one transient `first_progress` — ordinary against a 4s budget
+        on eight concurrent calls — floored the whole card and hoisted
+        an LEP report past a clean English one that arrived first. That
+        is exactly the invention `order.py`'s own paragraph refuses. The
+        floor asks for a card left WITHOUT SIGNALS: U1 gated, or half
+        the DAG gone."""
+        plain = self._submit(EN, ref="h1@example.edu")["card_id"]
+        lep = self._submit(LEP, ref="h2@example.edu")["card_id"]
+        self._to_triage(plain)
+        self._to_triage(lep, degraded_cause="first_progress", steps=1)
         got = [c["card_id"] for c in self._order()
-               if c["card_id"] in {emergency, noisy}]
-        self.assertEqual(got, [emergency, noisy],
-                         "a connection error floored an unrelated card "
-                         "ahead of an understood emergency")
+               if c["card_id"] in {plain, lep}]
+        self.assertEqual(got, [plain, lep],
+                         "one slow step out of eight floored the card")
+        # …and U1 GATED is an outage even at one step: nothing ran.
+        self.setUp()
+        plain2 = self._submit(EN, ref="h3@example.edu")["card_id"]
+        lep2 = self._submit(LEP, ref="h4@example.edu")["card_id"]
+        self._to_triage(plain2)
+        self._to_triage(lep2, degraded_cause="first_progress", steps=1,
+                        gated=True)
+        got2 = [c["card_id"] for c in self._order()
+                if c["card_id"] in {plain2, lep2}]
+        self.assertEqual(got2, [lep2, plain2],
+                         "a card whose U1 never answered has no signals "
+                         "at all — that is the outage the floor is for")
 
     def test_a_TRIPWIRE_card_sorts_first_even_when_NOTHING_degraded(self):
         """The amplifier the door found. The sort read `CASE WHEN

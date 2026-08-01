@@ -20,7 +20,8 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.pipeline import run_pipeline  # noqa: E402
 from packages.spine.understand.replay import (  # noqa: E402
     RecordingMissing, RecordingStale, load_transcript,
-    prompt_fingerprint, replay_client, verify_transcript)
+    prompt_fingerprint, replay_client, replay_pipeline,
+    verify_transcript)
 
 T = db_util.TENANT
 
@@ -118,14 +119,14 @@ class GoldenSetTest(unittest.TestCase):
             self.card = str(cur.fetchone()[0])
 
     def _run(self, transcript=None, prompts=None):
-        transcript = transcript or self.case["transcript"]
-        prompts = prompts or self.case["prompts"]
-        # PREFLIGHT, because the runner would otherwise convert our own
-        # stale transcript into a claim about the model.
-        verify_transcript(transcript, prompts)
-        return run_pipeline(
-            self.conn, tenant_id=T, card_id=self.card,
-            call=replay_client(transcript), prompts=prompts,
+        # `replay_pipeline` — the entry point that CANNOT skip the
+        # preflight. Calling `verify_transcript` by hand here made the
+        # guarantee a property of this helper, not of the module.
+        return replay_pipeline(
+            run_pipeline, self.conn,
+            transcript=transcript or self.case["transcript"],
+            prompts=prompts or self.case["prompts"],
+            tenant_id=T, card_id=self.card,
             input_refs=["report:golden"],
             taxonomy_release="issue-taxonomy/v0",
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
@@ -158,6 +159,18 @@ class GoldenSetTest(unittest.TestCase):
         prompts["u2"] = prompts["u2"] + " (reworded)"
         with self.assertRaises(RecordingStale):
             self._run(prompts=prompts)
+
+    def test_a_SHAPELESS_transcript_entry_is_caught_by_the_preflight(self):
+        """Digest-correct but no `response`: the preflight waved it
+        through, `call` raised `KeyError`, and the runner converted that
+        into a claim about the MODEL."""
+        bad = dict(self.case["transcript"])
+        bad["u3"] = {"prompt_sha256": bad["u3"]["prompt_sha256"]}
+        with self.assertRaises(RecordingMissing):
+            self._run(transcript=bad)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
+                    self.card)[0][0], 0)
 
     def test_a_MISSING_step_fails_the_golden_case_BEFORE_it_runs(self):
         """The preflight's own witness. Sabotaging the preflight while

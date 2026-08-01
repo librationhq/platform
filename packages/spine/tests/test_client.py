@@ -21,7 +21,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.understand.client import (  # noqa: E402
-    CallAborted, stream_call)
+    CallAborted, anthropic_is_terminal, stream_call)
 
 _HEAD = (b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
          b"Transfer-Encoding: chunked\r\n\r\n")
@@ -55,6 +55,35 @@ class _Server:
                 time.sleep(30)                      # accepted, never answers
                 return
             c.sendall(_HEAD)
+            if self.mode == "anthropic_complete":
+                # THE DOCUMENTED ANTHROPIC FRAME SET. The fixtures used
+                # to emit `data: [DONE]` — OpenAI's sentinel — so the
+                # whole suite was green against a protocol this system
+                # will never speak, and no witness in it could have
+                # caught the P0.
+                for frame in (
+                    b'{"type":"message_start","message":{"id":"msg_1"}}',
+                    b'{"type":"content_block_start","index":0}',
+                    b'{"type":"content_block_delta","index":0,'
+                    b'"delta":{"type":"text_delta","text":"{"}}',
+                    b'{"type":"content_block_stop","index":0}',
+                    b'{"type":"message_delta","delta":'
+                    b'{"stop_reason":"end_turn"}}',
+                    b'{"type":"message_stop"}',
+                ):
+                    c.sendall(_chunk(b"data: " + frame + b"\n\n"))
+                c.sendall(b"0\r\n\r\n")
+                return
+            if self.mode == "anthropic_cut_short":
+                # Everything but the terminal frame — the truncation a
+                # real provider produces when it hangs up mid-answer.
+                for frame in (
+                    b'{"type":"message_start","message":{"id":"msg_1"}}',
+                    b'{"type":"content_block_delta","index":0,'
+                    b'"delta":{"type":"text_delta","text":"hi"}}',
+                ):
+                    c.sendall(_chunk(b"data: " + frame + b"\n\n"))
+                return
             if self.mode == "dribble":
                 # A first token ARRIVES — so first-progress is satisfied
                 # and the budget under test is the HARD one — and then
@@ -78,13 +107,13 @@ class _Server:
                 c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
                 time.sleep(0.5)
                 c.sendall(_chunk(b"data: {\"t\":2}\n\n"))
-                c.sendall(_chunk(b"data: [DONE]\n\n"))
+                c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
             if self.mode == "good":
                 c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
                 c.sendall(_chunk(b"data: {\"t\":2}\n\n"))
-                c.sendall(_chunk(b"data: [DONE]\n\n"))
+                c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
         except OSError:
             pass                                    # we hung up on it
@@ -128,6 +157,7 @@ class ClientSeamTest(unittest.TestCase):
             headers={"content-type": "application/json"},
             body={"model": "test", "stream": True},
             on_progress=on_progress or (lambda: None),
+            is_terminal=anthropic_is_terminal,
             first_progress_seconds=first, hard_timeout_seconds=hard)
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
@@ -211,7 +241,12 @@ class ClientSeamTest(unittest.TestCase):
         never switched would kill every answer longer than 4s — which is
         most real ones."""
         out = self._call("slow_but_healthy", first=0.2, hard=3.0)
-        self.assertEqual(len(out["events"]), 2,
+        # THREE frames now, not two: transport returns everything that
+        # came over the wire, terminal frame included. It does not get to
+        # decide which frames are "content" — that judgment belongs to
+        # the provider adapter, and making it here is the same layering
+        # mistake that put `[DONE]` in a transport.
+        self.assertEqual(len(out["events"]), 3,
                          "a healthy answer was killed by a budget that "
                          "stopped applying the moment it began")
 
@@ -243,8 +278,47 @@ class ClientSeamTest(unittest.TestCase):
         was 5.0s against a 4.0s law, its own comment claiming it was
         "never so large that it masks the watchdog"."""
         from packages.spine.understand.client import _socket_timeout
-        self.assertLessEqual(_socket_timeout(4.0, 30.0), 4.0)
-        self.assertLessEqual(_socket_timeout(0.2, 0.8), 0.2)
+        self.assertEqual(_socket_timeout(4.0, 30.0), 4.0)
+        self.assertEqual(_socket_timeout(0.2, 0.8), 0.2)
+        # THE HARD CLAMP, which was unwitnessed: both assertions used to
+        # be `<=`-shaped and no case had `hard < first`, so a mutation
+        # dropping `min` entirely survived.
+        self.assertEqual(_socket_timeout(30.0, 4.0), 4.0,
+                         "a hard timeout below the first-progress budget "
+                         "must bound the connect")
+        self.assertGreater(_socket_timeout(0.0, 0.0), 0.0,
+                           "a zero budget must not make a non-blocking "
+                           "socket out of the connect")
+
+    def test_the_watchdog_takes_the_EARLIER_of_the_two_deadlines(self):
+        """Also unwitnessed: no test had `first > hard`, so a mutation
+        dropping that `min` survived too."""
+        from packages.spine.understand.client import _Watchdog
+        clock = [100.0]
+        dog = _Watchdog(None, first_progress=30.0, hard_timeout=1.0,
+                        clock=lambda: clock[0], started=100.0)
+        deadline, cause = dog._deadline()
+        self.assertEqual(deadline, 101.0,
+                         "a hard timeout earlier than the first-progress "
+                         "budget must still bound the call")
+
+    def test_a_REAL_ANTHROPIC_stream_is_not_discarded_as_truncated(self):
+        """THE P0. `[DONE]` is OpenAI's sentinel; the Anthropic Messages
+        API terminates on `message_stop`. A door measured the cost
+        through the real runner: a provider answering perfectly gave 1
+        of 8 steps dispatched, U1 abstaining as `transport_error`, the
+        gate closing on the rest — every card reaching a human with
+        nothing understood, and the breaker never opening to say so."""
+        out = self._call("anthropic_complete", first=1.0, hard=3.0)
+        self.assertEqual(len(out["events"]), 6,
+                         "a complete Anthropic stream was discarded")
+
+    def test_a_stream_cut_short_of_message_stop_is_still_truncated(self):
+        """The converse: moving the terminator must not make truncation
+        invisible."""
+        from packages.spine.understand.client import StreamTruncated
+        with self.assertRaises(StreamTruncated):
+            self._call("anthropic_cut_short", first=1.0, hard=3.0)
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         srv = _Server("good")
@@ -254,6 +328,7 @@ class ClientSeamTest(unittest.TestCase):
         with self.assertRaises(OSError) as caught:
             stream_call(host="127.0.0.1", port=port, path="/v1/messages",
                         headers={}, body={}, on_progress=lambda: None,
+                        is_terminal=anthropic_is_terminal,
                         first_progress_seconds=4.0, hard_timeout_seconds=30.0)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "
@@ -262,7 +337,7 @@ class ClientSeamTest(unittest.TestCase):
 
     def test_a_WELL_BEHAVED_stream_returns_its_events(self):
         out = self._call("good", first=1.0, hard=3.0)
-        self.assertEqual(len(out["events"]), 2)
+        self.assertEqual(len(out["events"]), 3)
 
 
 if __name__ == "__main__":

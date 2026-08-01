@@ -97,12 +97,38 @@ def verify_transcript(transcript: dict, prompts: dict) -> None:
             raise RecordingMissing(
                 f"no recording for step {step!r} — a golden set with a "
                 "missing transcript is not a passing run (AC-8)")
+        # SHAPE, not just digest. A door passed
+        # `{"prompt_sha256": <correct>}` with no `response`: the
+        # preflight waved it through, `call` raised `KeyError`, and
+        # `run_pipeline` converted that into `Abstained(transport_error)`
+        # — our own broken transcript sealed as a claim about the model,
+        # which is the exact dishonest kindness this module refuses. A
+        # non-dict entry leaked a raw `TypeError`, so the caller could
+        # not tell "your transcript is broken" from "the harness is".
+        if not isinstance(entry, dict) or "response" not in entry \
+                or "prompt_sha256" not in entry:
+            raise RecordingMissing(
+                f"step {step!r}: the transcript entry is not a recording "
+                "(needs `prompt_sha256` and `response`)")
         if entry["prompt_sha256"] != prompt_fingerprint(prompt):
             raise RecordingStale(
                 f"step {step!r}: the prompt changed since this transcript "
                 "was recorded. Re-record against a live model; replaying "
                 "the old answer would test a question nobody is asking "
                 "any more.")
+
+
+def replay_pipeline(run_pipeline, conn, *, transcript: dict,
+                    prompts: dict, **kwargs):
+    """Preflight, THEN run. The only entry point that cannot skip it.
+
+    `verify_transcript` was opt-in, so "staleness is settled before a
+    single step runs" was a property of one test's helper rather than of
+    this module. Deleting the possibility beats documenting it.
+    """
+    verify_transcript(transcript, prompts)
+    return run_pipeline(conn, call=replay_client(transcript),
+                        prompts=prompts, **kwargs)
 
 
 def replay_client(transcript: dict):

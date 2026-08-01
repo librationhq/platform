@@ -1059,6 +1059,36 @@ sorted; checked items are pruned once their proof is in the record.*
       twice-wrong thread witness · `tls=` is untested in-repo (the door
       exercised it by hand and it works) · `decode(..., "replace")` and
       the 4xx raise both survive mutation.
+- [ ] **DOCKET · the SEVENTH door (1 P0, 1 P1, 3 P2, 7 P3 — all cured).**
+      **THE P0 WAS A PROTOCOL I NEVER CHECKED:** `client.py` terminated
+      on `data: [DONE]`, which is **OpenAI's** sentinel — the Anthropic
+      Messages API ends on `message_stop`. Measured through the real
+      runner, a provider answering PERFECTLY gave 1 of 8 steps
+      dispatched, U1 abstaining as `transport_error`, the gate closing
+      on the rest: every card reaching a human with NOTHING understood,
+      the immutable row blaming the wire for our own sentinel, and the
+      breaker never opening (one sample per card) so nothing signalled
+      the fault — while this same slice's outage floor would have
+      floored EVERY card and collapsed the protected lane's scarcity.
+      **The fixtures encoded the wrong protocol too, so no witness in
+      the suite could have caught it.** Cured by moving the terminator
+      out of transport into a required `is_terminal` adapter.
+      **What it CONFIRMED:** the flake cure is real (**0 failures in 38
+      runs** against 14.3% before) · the 4-of-8 outage measurement
+      reproduces EXACTLY · RSS on one unterminated line was UNDERSTATED
+      (20.9 → **4063.8 MB**, not 449) · "a buffered reader cannot be
+      resumed after a timeout" TRUE · v1.20 clean, +401/−8.
+      **Residues:** `CallAborted.cause` is still `str` and three files
+      state three different allowed sets (2 · 3 · 8) — the constraint
+      belongs at the raise site · the drain loop can block (bounded in
+      practice by `finally: conn.close()`; `c.settimeout(2.0)` would
+      make it structural) · the golden prompts are synthetic because
+      **there is no prompt builder in the repo yet** — the digest
+      machinery is witnessed, no real prompt's stability is · the golden
+      report discloses a disability (fictional, unattached, inherent to
+      the scenario) and **nothing machine-checks that file**, because
+      `pii-lint` is one of the six gate-check placeholders that warn and
+      never pass.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
