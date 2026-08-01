@@ -51,6 +51,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from packages.spine.understand.client import CallAborted
 from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
@@ -340,6 +341,16 @@ def _await_round(pending: dict, health: ProviderHealth,
             out[step] = (Abstained(cause="hard_timeout"), _ms(slot.started))
             continue
         latency = int((slot.done_at - slot.started) * 1000)
+        if isinstance(slot.exc, CallAborted):
+            # THE CLIENT ENDED IT, and it knows which budget ran out.
+            # Flattening this to `transport_error` would blame the wire
+            # for a deadline WE set — the same lie, one layer down, that
+            # `not_dispatched` and `transport_error` exist to stop. The
+            # runner's own deadlines are the belt; the client's are the
+            # only ones that can actually end a call.
+            health.record(False, latency)
+            out[step] = (Abstained(cause=slot.exc.cause), latency)
+            continue
         if slot.exc is not None:
             health.record(False, latency)
             # THE WIRE'S FAILURE, not the model's. This sealed

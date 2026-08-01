@@ -394,6 +394,23 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(out["route"], "continue",
                          "a completed call inside the budget IS progress")
 
+    def test_the_CLIENTS_own_abort_cause_survives_into_the_row(self):
+        """The client is the only layer that can actually END a call, so
+        it is the only one that knows which budget ran out. Flattening
+        its `CallAborted` into `transport_error` would blame the wire
+        for a deadline we set — the same lie one layer down."""
+        from packages.spine.understand.client import CallAborted
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                return _claim(step)
+            raise CallAborted("hard_timeout")
+        out = self._run(call)
+        self.assertEqual(out["claims"]["u2"].cause, "hard_timeout",
+                         "the client said WHICH budget ended the call and "
+                         "the row blamed the wire instead")
+
     def test_a_hung_provider_does_NOT_own_the_process_exit(self):
         # `shutdown(wait=False, cancel_futures=True)` cancels QUEUED
         # futures only, and pool workers are non-daemon, so

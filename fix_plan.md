@@ -200,7 +200,30 @@ sorted; checked items are pruned once their proof is in the record.*
             indexes (15.7x on the triage read, 106x on the fold's own
             hot query — the second is §5.7's, not this piece's, but it
             is in the proof path on a table that never deletes).
-      - [ ] **piece 5 · the replay harness** — Q-8 rec 1's CI half.
+      - [x] **piece 5 · THE CLIENT SEAM** (`client.py` + 7 witnesses).
+            §5.1 says a call that shows no first progress "ABORTS" — and
+            a runner can only stop WAITING. **A socket timeout is per
+            RECV, not a call deadline** (measured: `http.client` at
+            `timeout=1.0` let a 3.07s dribbling call COMPLETE), so a
+            watchdog enforces elapsed time and `shutdown(SHUT_RDWR)`
+            ends the call for real. Removing the watchdog makes the call
+            NEVER TERMINATE — the strongest sabotage result this
+            campaign has produced. And `shutdown` unblocks a recv by
+            returning EOF, NOT by raising, so without the explicit
+            post-loop check an aborted call returned PARTIAL events as a
+            COMPLETE answer. The client's `CallAborted` carries WHICH
+            budget ended the call and the runner now seals that cause
+            rather than flattening it to `transport_error`. Credential-
+            free: witnessed against a local server that refuses, stalls,
+            dribbles, half-answers and answers.
+      - [ ] **piece 6 · the replay harness** — Q-8 rec 1's CI half.
+      - [ ] **WATCH · an unreproduced flake.** `test_client` +
+            `test_pipeline` run together errored ONCE (a
+            `ConnectionResetError` surfaced near
+            `test_an_ABORTED_call_ENDS_ITS_THREAD`); three immediate
+            re-runs and the full 216-test suite are clean. Recorded
+            rather than declared fixed — a witness that fails once and
+            cannot be reproduced is a residue, not a pass.
 
 - [ ] **G-3 · Witness 2026-08-03**: first office monthly deep audit — must
       close witness P0-1's mechanical-rule half + quote the P0-2
