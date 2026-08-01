@@ -35,11 +35,18 @@ def strip_comments(sql: str) -> str:
     i, n = 0, len(sql)
     while i < n:
         c = sql[i]
-        if c == "'":
-            j = i + 1
+        # Strings AND double-quoted IDENTIFIERS. The identifier branch is
+        # not pedantry: `CREATE INDEX "audit--note" ON …; CREATE OR
+        # REPLACE FUNCTION …` hides the whole function replacement from
+        # a scanner that only knows `'`, because the `--` inside the
+        # identifier reads as a line comment and eats the rest of the
+        # line. `U&"…"` needs no special case — the prefix is ordinary
+        # characters and the quote branch takes it from there.
+        if c in "'\"":
+            q, j = c, i + 1
             while j < n:
-                if sql[j] == "'":
-                    if j + 1 < n and sql[j + 1] == "'":
+                if sql[j] == q:
+                    if j + 1 < n and sql[j + 1] == q:
                         j += 2
                         continue
                     break

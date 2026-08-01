@@ -561,6 +561,43 @@ sorted; checked items are pruned once their proof is in the record.*
       written into both tests and the query's clause is pinned as TEXT,
       declared a tripwire rather than a proof. 93/93 · oracle GREEN ·
       db-apply GREEN.]
+      [**FIFTH DOOR — REFUSED, and it is the one that mattered: it
+      stopped finding instances and found the REASON.** It confirmed the
+      anchor cure's good half (both door-4 hijacks dead; `pg_temp` and a
+      redefined `public.=` both fail against the schema-qualified body),
+      confirmed no test got weaker, and confirmed the record's claims —
+      then defeated the cure a fifth time IN THE SAME SHAPE. **P1-A:**
+      pinning `spine.current_tenant`'s body does not encode the IDENTITY
+      of `pg_catalog.current_setting` — a superuser `CREATE OR REPLACE`
+      of the builtin keeps its OID, so all three pinned columns stay
+      byte-identical while the anchor answers to a different function; a
+      DORMANT variant (leaks only when a session sets an override) is
+      invisible to every honest-session probe the harness makes. **P1-B:**
+      my own words were "SECURITY DEFINER ANYWHERE is a wholesale
+      bypass" and the code enforced it in TWO schemas — the same attack
+      in `public` printed GREEN, and step 12 cannot see it because **a
+      function is not a relation**. **P2-A:** the comment scanner does
+      not encode what a QUOTED IDENTIFIER is, so `CREATE INDEX
+      "audit--note" ON …; CREATE OR REPLACE FUNCTION …` hides the
+      replacement from L6 — which is what made P1-A unreviewable.
+      **ALL THREE CURED AND SABOTAGE-VERIFIED** (identity-pin via
+      `prolang='internal'` · the DEFINER filter mirrored to every
+      non-system schema · double-quoted and `U&"…"` identifiers as a
+      fourth quoting context).
+      **AND THE FINDING BENEATH ALL FIVE DOORS, now Q-7:** migrations
+      run as a SUPERUSER, and no guard on the product schema can fence
+      one. The harm is not the hole, it is the LABEL — guards that look
+      like they fence a hostile migration manufacture false confidence.
+      The honest scope is now written into `db/apply_harness.py`'s own
+      header: these checks catch MISTAKES and enumerated shapes; a green
+      run is NOT a defence against an adversarial migration author.
+      **P3 — and it corrected ME:** I had declared oldest-first "not
+      behaviourally witnessable". Wrong. TRUNCATE first and the dead
+      tuples that made my attempt flaky are gone; the witness now
+      discriminates 3/3 clean and 3/3 sabotaged. An "impossible" test
+      was a test with an uncontrolled variable in it, and my honest
+      boundary was honest about my ATTEMPT, not about the world.
+      93/93 · oracle GREEN · db-apply GREEN.]
       [**LEG 4 · PARKED as Q-6** with three findings that sharpen his
       choice — it is probably three seeds not one (the tripwire lane is
       where a real emergency waits) · "sustained" is a SECOND
@@ -630,13 +667,17 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Cost (running — the charter §VIII discipline)
 
-- **~2.22M subagent output tokens** across this campaign's door reviews
+- **~2.41M subagent output tokens** across this campaign's door reviews
   and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
   FINAL reported token count (resumed agents report cumulatively).
   **Main-loop spend is not visible to me and is EXCLUDED** — so this is
   a floor, labelled an estimate, never a guess dressed as a number.
-- G-13's 0008 leg alone: **~675k** across FOUR doors (152k + 198k +
-  157k + 168k). What it bought, stated so the price can be judged — each door
+- G-13's 0008 leg alone: **~862k** across FIVE doors (152k + 198k +
+  157k + 168k + 187k). **CLOSED HERE by the stopping rule I set before
+  the fifth door reported: cure, push, docket the tail, move on.** The
+  fifth's marginal value was the highest of all — it stopped finding
+  instances and found the REASON (Q-7), which no further door of the
+  same kind would have produced. What it bought, stated so the price can be judged — each door
   found something the previous one could not have, and every finding was
   MINE: (1) an unnecessary schema rewrite whose justification did not
   survive one experiment; (2) a law I had written that let a total
@@ -656,6 +697,47 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- 2026-08-01 | **Q-7 · THE MIGRATION ROLE — do we defend against a
+  hostile migration, or say plainly that we do not?** [P1-shaped; found
+  by 0008's FIFTH door, which is the only one that asked WHY the
+  previous four kept being defeated.] **Migrations run as a SUPERUSER,
+  and no guard on the product schema can fence a hostile superuser.**
+  Proven live, twice, with the whole gate GREEN: a superuser can
+  `CREATE OR REPLACE` a `pg_catalog` builtin **in place** — the OID
+  survives, so every pin on the calling function stays byte-identical
+  while the tenancy anchor quietly answers to a different function; and
+  a superuser-OWNED `SECURITY DEFINER` function is exempt from RLS by
+  construction. Both were demonstrated returning another campus's rows.
+  I have taken the three one-line tripwires (identity-pin the anchor's
+  resolution target · widen the DEFINER refusal to every schema · teach
+  the comment scanner double-quoted identifiers, all sabotage-verified)
+  **but they are tripwires, and the door is right that they cannot stop
+  the class — only the three instances it happened to find.**
+  THE REAL HARM IS NOT THE HOLE, IT IS THE LABEL: guards that look like
+  they fence a hostile migration, sitting one schema or one quoted
+  identifier away from bypass, MANUFACTURE FALSE CONFIDENCE — the next
+  reviewer reads the label, sees green, and stops looking. I have
+  therefore written the honest scope into `db/apply_harness.py`'s own
+  header as an interim act: these checks catch MISTAKES and enumerated
+  shapes, and a green run is NOT a defence against an adversarial
+  migration author. | rec 1 (**recommended**): **run migrations as a
+  non-superuser, non-BYPASSRLS role that does not own the tenant
+  tables** — under the FORCE ROW LEVEL SECURITY already in place, such
+  an owner is ITSELF bound by policy, and the door verified the leak
+  survives only because the function was superuser-owned. One posture
+  change neutralises the whole class rather than three instances. Costs:
+  the migration role's grants must be worked out (CREATE SCHEMA, table
+  ownership, extensions), and the harness's own superuser probes
+  (`session_replication_role=replica`) must stay superuser. · rec 2:
+  **scope the threat model explicitly to EXCLUDE hostile migrations** —
+  trust the authoring pipeline, delete the guards that pretend
+  otherwise, keep only the mistake-catchers, and stop paying doors to
+  rediscover that they are bypassable. Honest, cheaper, and strictly
+  weaker. · rec 3: both — rec 2 now as the written posture, rec 1 when
+  the deploy story lands (D-007). | status: **open — NOT blocking; the
+  interim honest label is in the harness header, and G-13's remaining
+  legs proceed**
 
 - 2026-08-01 | **Q-6 · THE QUEUE-AGE ALARM: the seed, and whether it is
   ONE number or THREE** (§5.0 step 4 leg 4 / W14-2). The law: "a

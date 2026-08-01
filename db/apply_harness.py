@@ -22,6 +22,36 @@ What one run proves, in order:
      F-1: the witness isolates the constraint it names); a card-scoped
      literal without a card is refused by the card_scope CHECK.
 Zero dependencies; docker + the container's own psql do the SQL work.
+
+WHAT THESE GUARDS DEFEND AGAINST, AND WHAT THEY DO NOT — read this
+before trusting a green run. Five doors on migration 0008 each defeated
+the previous one's guard, and the fifth found the reason underneath all
+of them:
+
+    **MIGRATIONS RUN AS A SUPERUSER, AND NO GUARD ON THE PRODUCT SCHEMA
+    CAN FENCE A HOSTILE SUPERUSER.** A superuser can replace a
+    `pg_catalog` builtin in place (same OID, so every pin on the calling
+    function stays byte-identical), own a SECURITY DEFINER function that
+    is exempt from RLS by construction, `ALTER ROLE`, or set
+    `session_replication_role`. Each of those defeats these checks, and
+    two of them were demonstrated defeating them while the whole gate
+    printed GREEN.
+
+So the honest scope: **these checks catch MISTAKES, and the narrow class
+of weakenings that happen to wear a shape they enumerate.** They are
+tripwires with real value — they have caught a wide-open policy, a
+missing write rule, a re-aimed anchor, and a leaky view. They are NOT a
+defence against an adversarial migration author, and a green run must
+never be read as one. Guards that look like they fence a hostile
+migration, while sitting one schema or one quoted identifier away from
+bypass, manufacture false confidence — which is worse than no guard,
+because the next reviewer reads the label and stops looking.
+
+Closing that gap is a POSTURE change, not another check: run migrations
+as a non-superuser, non-BYPASSRLS role that does not own the tenant
+tables, so `FORCE ROW LEVEL SECURITY` binds the migration author too.
+Parked for the founder as Q-7 with its evidence; the tripwires below are
+worth keeping either way.
 """
 from __future__ import annotations
 
@@ -206,6 +236,25 @@ def main() -> int:
             " coalesce(proconfig::text,'<no config>') || ' | ' || prosecdef"
             " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
             " WHERE n.nspname='spine' AND p.proname='current_tenant';")
+        # …and the identity of what the anchor RESOLVES TO. Pinning the
+        # body was not enough a second time: `CREATE OR REPLACE
+        # FUNCTION pg_catalog.current_setting(text, boolean)` keeps the
+        # builtin's OID, so all three pinned columns above stay
+        # byte-identical while the anchor quietly answers to a different
+        # function. A replacement cannot stay `LANGUAGE internal`, so
+        # that is the thing to check.
+        lang = psql(
+            "SELECT l.lanname FROM pg_proc p"
+            " JOIN pg_language l ON l.oid = p.prolang"
+            " JOIN pg_namespace n ON n.oid = p.pronamespace"
+            " WHERE n.nspname='pg_catalog' AND p.proname='current_setting'"
+            "   AND p.pronargs = 2;")
+        if lang.strip() != "internal":
+            print("db-apply: ✗ pg_catalog.current_setting(text,boolean) is "
+                  f"no longer the builtin (language={lang!r}) — the anchor "
+                  "resolves through it and every policy resolves through "
+                  "the anchor")
+            return 1
         expected = f"{ANCHOR_BODY} | {ANCHOR_CONFIG} | false"
         if " ".join(anchor.split()) != expected:
             print("db-apply: ✗ spine.current_tenant() has been redefined, "
@@ -218,10 +267,18 @@ def main() -> int:
         # `spine.overflow_dashboard()` that returned every tenant's
         # queue and printed GREEN — EXECUTE is granted to PUBLIC by
         # default, so nothing else in this file even looked at it.
+        # EVERY non-system schema, mirroring the policy filter above. The
+        # first version of this said "SECURITY DEFINER anywhere is a
+        # wholesale bypass" and then enforced it in exactly two schemas;
+        # the fifth door moved the same attack into `public` and it
+        # printed GREEN. A function is also not a relation, so step 12's
+        # row-scan cannot see it either — the enumeration WAS the guard.
         definers = psql(
             "SELECT n.nspname || '.' || p.proname FROM pg_proc p"
             " JOIN pg_namespace n ON n.oid = p.pronamespace"
-            " WHERE p.prosecdef AND n.nspname IN ('spine','intake_meta');")
+            " WHERE p.prosecdef"
+            "   AND n.nspname NOT IN ('pg_catalog','information_schema')"
+            "   AND n.nspname NOT LIKE 'pg\\_%';")
         if definers:
             print("db-apply: ✗ SECURITY DEFINER function(s) in a "
                   "tenant-scoped schema — these run as their owner and "

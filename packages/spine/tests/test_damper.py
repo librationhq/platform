@@ -159,27 +159,34 @@ class DamperTest(unittest.TestCase):
         # it a same-priority emergency can starve behind newer arrivals
         # indefinitely — the exact starvation W5-P2 exists to prevent,
         # one level down.
-        # WHAT THIS PROVES, AND WHAT NO TEST HERE CAN. It proves the
-        # SHIPPED STACK serves oldest-first. It does NOT prove the QUERY
-        # asks for it — deleting `enqueued_at` from `_CLAIM_SQL`'s ORDER
-        # BY leaves this green, because `intake_overflow_claim` is
-        # (tenant_id, <law order>, enqueued_at) and an index scan hands
-        # rows back in that order whether the query asks or not.
+        # AND IT TOOK THREE TRIES TO MAKE THIS WITNESS REAL, which is the
+        # part worth reading. Version 1 asserted the shipped behaviour —
+        # and passed with `enqueued_at` DELETED from `_CLAIM_SQL`'s ORDER
+        # BY, because `intake_overflow_claim` is (tenant_id, <law order>,
+        # enqueued_at) and an index scan hands rows back in that order
+        # whether the query asks or not. Version 2 forced the planner off
+        # every index so the ORDER BY had to supply the order itself, and
+        # ALSO passed: this class's earlier tests leave the queue full of
+        # DEAD TUPLES, so a sequential scan's tie order follows a
+        # physical layout the test never controlled. I concluded the
+        # property was not behaviourally witnessable and wrote that
+        # boundary down. **That conclusion was wrong**, and a door proved
+        # it: TRUNCATE first and the dead tuples — the whole reason
+        # version 2 was flaky — are gone, after which the discrimination
+        # is clean and repeatable.
         #
-        # I tried to close that by forcing the planner off every index
-        # so the ORDER BY had to supply the order itself. It discriminates
-        # on a FRESH table and does not here: after this class's earlier
-        # tests the queue is full of dead tuples, so a sequential scan's
-        # tie order depends on physical layout the suite cannot control,
-        # and the "right" answer comes back by accident either way. A
-        # test that passes for a reason I cannot state is worth less
-        # than an honest boundary, so the boundary is stated instead —
-        # and the query's own clause is pinned as TEXT in
-        # test_claim_order_matches_the_law, which is a tripwire, not a
-        # proof of behaviour.
+        # The lesson is not about queues. An "impossible" test is
+        # sometimes just a test with an uncontrolled variable in it, and
+        # the honest boundary I wrote was honest about my attempt rather
+        # than about the world.
         cap = ADMISSION["unverified_per_window"]
         for i in range(cap):
             self._submit(f"Report {i}")
+        with self.conn.cursor() as cur:
+            cur.execute("TRUNCATE spine.intake_overflow")
+        # LATER first, so it is also PHYSICALLY first: a seq scan that
+        # ignores `enqueued_at` then returns the WRONG row, which is
+        # exactly what makes this a witness rather than a formality.
         self._submit("The LATER queued report.")
         self._submit("The EARLIER queued report.")
         with self.conn.cursor() as cur:
@@ -187,7 +194,16 @@ class DamperTest(unittest.TestCase):
                 "UPDATE spine.intake_overflow SET enqueued_at = "
                 "enqueued_at - interval '1 hour' "
                 "WHERE payload->>'content_text' LIKE %s", ("%EARLIER%",))
-        drained = drain_overflow(self.conn, tenant_id=T, limit=1)
+            cur.execute("SET enable_indexscan = off; "
+                        "SET enable_bitmapscan = off; "
+                        "SET enable_indexonlyscan = off")
+        try:
+            drained = drain_overflow(self.conn, tenant_id=T, limit=1)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SET enable_indexscan = on; "
+                            "SET enable_bitmapscan = on; "
+                            "SET enable_indexonlyscan = on")
         first = self._q("SELECT content_text FROM spine.reports "
                         "WHERE report_id = %s", drained[0]["report_id"])[0][0]
         self.assertIn(
