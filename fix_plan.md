@@ -311,6 +311,48 @@ sorted; checked items are pruned once their proof is in the record.*
       arriving member · the world/poison cut correct in BOTH
       directions. **SEC-5 remains honestly OPEN** — damped and
       re-pointed, not closed — in both the module and here.]
+      [**MIGRATION 0008 · the read paths — `3ff914a`, AT THE DOOR.**
+      F12 taken first, on the door's own advice: the one open item that
+      got worse with every report accepted. RED FIRST, and the red
+      proved BOTH halves — the two new tests EXPLAIN the module's OWN
+      statement constants (never a copy) at flood scale and report
+      `Seq Scan on reports` + `Sort → Seq Scan on intake_overflow` for
+      ONE claimed row; the pre-existing ordering test went red at the
+      same moment with `['lep_low_confidence','normal',
+      'tripwire_lexicon']` — alphabetical order puts the EMERGENCY
+      LAST, which is the proof the enum is load-bearing for
+      CORRECTNESS and not merely speed. The enum rides the index
+      commit because the index does not work without it: no btree can
+      serve `ORDER BY array_position(<bound param>, priority)`, so the
+      index alone would have been an ornament. The dropped CHECK is
+      probed in db-apply exactly as it was probed before (an
+      out-of-domain priority refused BY NAME) — **moved, never
+      weakened** (v1.20). 87/87 · oracle GREEN · db-apply GREEN.
+      NAMED, not fixed: the backlog-pressure read stays O(queue)
+      however indexed; a counter table would be a second source of
+      truth the module's own NO NEW STATE rule forbids.]
+      [**LEG 4 · PARKED as Q-6** with three findings that sharpen his
+      choice — it is probably three seeds not one (the tripwire lane is
+      where a real emergency waits) · "sustained" is a SECOND
+      parameter · a self-tuning threshold must be REJECTED because it
+      moves with the very failure it exists to detect. Leg 4 stays
+      OPEN with its reading observable; §5.8's pager is the other
+      blocker and there is nothing to page today.]
+      [**DOCKETED — the latent channel conflation** (found while
+      designing leg 2; latent, NOT live). The limiter's axis is tenant
+      × channel × tier × window, but `intake_overflow` carries
+      `source_channel` only INSIDE its JSON payload, so the drain
+      claims rows of ANY channel against the ARRIVING channel's
+      headroom — and conversely a channel at cap blocks the drain of a
+      channel that has budget. It cannot manifest today:
+      `submit_report` has exactly ONE caller (the member web API), so
+      every queued row is `member_web`. CURE, docketed to the slice
+      that lands a SECOND intake channel: promote `source_channel` to
+      a real column, extend the claim index to (tenant, channel,
+      priority, enqueued_at), and make both the arrival drain and the
+      worker claim channel-scoped. Deliberately NOT done now — a
+      payload-expression filter over today's index would reintroduce
+      the exact pathological scan 0008 just removed.]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
@@ -336,6 +378,45 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- 2026-08-01 | **Q-6 · THE QUEUE-AGE ALARM: the seed, and whether it is
+  ONE number or THREE** (§5.0 step 4 leg 4 / W14-2). The law: "a
+  Registry-seeded queue-age alarm — the quiet-veto clock regime starts
+  at CARD BIRTH, so the pre-card queue needs its own age floor;
+  sustained age past the seed is a paged incident." `overflow_age_seconds`
+  already lands the READING and is tested; what is missing is (a) your number
+  and (b) a product pager to page — **§5.8's handoff is unbuilt, so
+  there is nothing to page today.** Leg 4 is therefore OPEN, not
+  deferred, and the module says so in its own header rather than
+  shipping a detector that alarms to nobody. What is being asked of
+  you is the SEED; the wire follows §5.8.
+  **Three findings that should shape the answer, none of which I can
+  settle for you:**
+  (i) *It is probably not one number.* The queue holds three lanes and
+  a queued `tripwire_lexicon` item is the gravest thing this queue can
+  ever hold — §5.1a's floor is deliberately recall-biased, so that lane
+  is where a real emergency waits. A single flat threshold either
+  under-protects that lane or pages constantly on ordinary backlog.
+  (ii) *"Sustained" is a SECOND parameter,* not a detail: age > T
+  momentarily is a spike; age > T continuously for D is an incident.
+  Naming only T leaves D to be invented by whoever builds the wire.
+  (iii) *A self-tuning threshold must be REJECTED,* and this is the
+  finding I most want on the record: deriving the alarm from the
+  observed drain rate makes it move with the very failure it exists to
+  detect — if the drain breaks, the derived threshold relaxes and the
+  alarm never fires. An alarm may not depend on the health of the thing
+  it watches. | rec 1 (**recommended**): three seeds + one sustain
+  window — `tripwire_lexicon` 60s · `lep_low_confidence` 5min ·
+  `normal` 15min, sustained 60s. Rationale: the emergency lane's floor
+  is the same order as a human noticing, and the member surface already
+  tells a queued emergency reporter "do not wait for it" (door F10) —
+  which is honest to the REPORTER but tells the DESK nothing, and the
+  desk is who can act. · rec 2: one flat seed of 5 min + 60s sustain —
+  simpler to reason about and to explain to a campus, at the cost of
+  the emergency lane. · rec 3: name the seeds only when §5.8's pager
+  lands, so the number and its consumer are ratified together. |
+  status: **open — NOT blocking; G-13 closes with leg 4 declared open
+  and its reading observable, exactly as the module header states**
 
 - 2026-08-01 | **Q-5 · RATIFY THE CAMPAIGN'S TERMINAL CONDITION into
   `CAMPAIGN_CONTRACT.md`** | Verified 2026-08-01: **the pinned contract
