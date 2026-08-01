@@ -849,6 +849,40 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- 2026-08-01 | **Q-8 · DOES CI CALL A LIVE MODEL? (G-14's first-pass
+  question, raised before a line of it is written.)** The model STRATEGY
+  is already ruled and I am not reopening it — D-015: Anthropic primary,
+  per-stage pinned model IDs, Opus-class escalation on operator-flagged
+  work; `spine.ai_runs` already carries `model_id`, `model_version`,
+  `prompt_hash` and the token columns. What is NOT ruled is two things
+  only you can settle: **(a) the API credential** (a repo secret, the
+  same shape as the CLOUDFLARE one still owed on Q-2), and **(b) whether
+  the golden set runs against a LIVE model in CI.**
+  **Why it cannot be quietly assumed: AC-6 requires "the eval harness
+  runs a first golden set in CI" and AC-8 requires "all six GATE_CHECKS
+  proven EXECUTED — a not-found gate command is a FAILURE, never a
+  warning, absent a founder-dated per-check waiver."** The moment CI has
+  no key those two collide, and the tempting resolution — let the check
+  skip quietly — is precisely the shape AC-8 was written to forbid.
+  | rec 1 (**recommended**): **recorded-transcript REPLAY in CI, live
+  runs local and nightly.** The gate command always exists and always
+  executes, so AC-8 is satisfied honestly; AC-6's golden set runs on
+  every PR, deterministically and free; the live run rides the same
+  clean-skip-on-missing-secret pattern `deploy.yml` already uses, so
+  `main` stays green until you add the key. Cost: a recorded transcript
+  is a fixture that can go stale against a model that has moved — so the
+  nightly live run is the thing that catches drift, and it must PAGE,
+  not merely go red unread. · rec 2: **live calls in CI on every PR** —
+  highest fidelity, real money per run, and an external dependency
+  inside the merge gate (a provider outage becomes a red build on work
+  that is fine). · rec 3: **a founder-dated waiver on AC-6's CI leg**
+  until the credential exists — AC-8 names that escape explicitly, and
+  it is the honest way to defer rather than to skip.
+  | status: **open — NOT blocking; G-14 opens on the stages that need no
+  credential (the envelope, the flow record, the typed contracts, the
+  replay harness) and I will say plainly in the ledger which acceptance
+  criteria remain unproven until you rule.**
+
 - 2026-08-01 | **Q-7 · THE MIGRATION ROLE — do we defend against a
   hostile migration, or say plainly that we do not?** [P1-shaped; found
   by 0008's FIFTH door, which is the only one that asked WHY the
