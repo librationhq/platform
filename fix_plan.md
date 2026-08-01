@@ -25,7 +25,8 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-13 is IN FLIGHT.**
+> reminder). **G-13 CLOSED 2026-08-01 (`24db990`); G-14 is IN
+> FLIGHT.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -123,7 +124,46 @@ sorted; checked items are pruned once their proof is in the record.*
       LIVE model in CI are HIS — **AC-6 requires the eval harness to run
       a first golden set in CI and AC-8 makes a not-found gate command a
       FAILURE, so the two collide the moment CI has no key.** That goes
-      to the Queue on the first pass.
+      to the Queue on the first pass. **RAISED THERE AS Q-8 BEFORE THE
+      FIRST LINE OF CODE** — rec 1 is recorded-transcript replay in CI
+      with live runs local + nightly, riding `deploy.yml`'s
+      clean-skip-on-missing-secret pattern. Not blocking: every piece
+      below needs NO credential.
+      - [x] **piece 1 · the typed stage contracts + the `ai_runs`
+            envelope** (`aab2f4a`, `1d6ee46`). §5.1's eight steps as
+            pydantic types with `extra="forbid"` — E5.2's injection
+            firewall made of types, not prompt instructions — plus the
+            atomicity-sealed run/event pair. Two doors REFUSED; both
+            cured red-first. The P0s worth naming: `person_implicating`
+            returned `bool`, so an ALL-ABSTAINED pipeline (breaker open)
+            was indistinguishable from "every step said no" — the
+            reporter shield silently stopped elevating in the window
+            §5.1a calls most dangerous, **and my own test pinned that bug
+            as law**; and `record_step` took a pre-parsed `output` whose
+            docstring merely asserted it was never raw, so a door sealed
+            an injection payload and a DUCK-TYPED abstention straight
+            into the INSERT-only table. The parse moved inside.
+      - [x] **piece 2 · the DAG runner + the fast-fail breaker**
+            (`b89bf1b` → cured in `55ae265`). §5.1's U1-gates /
+            U2–U5-parallel / U6–U8-after shape against §8.1's budgets.
+            **The door measured what I had claimed in three places and
+            built in none: the rounds were SERIAL** (peak concurrency 1 —
+            16.06s to a raw card against a ≤5s promise, 85s against a 60s
+            ceiling); **the breaker opened on a SUCCESS and no recovery
+            could close it**; and U1's gate sat after a `continue`, so a
+            breaker-skipped round 1 wrote seven UNERASABLE `ai_runs` rows
+            on a report the gate exists to stop. Cured red-first, each
+            sabotage-verified. Two of my own sabotages failed to
+            discriminate — the second proved my per-step circuit read is
+            UNREACHABLE within a round, and the code now says so rather
+            than claiming a property no test can witness.
+      - [ ] **piece 3 · U2's binding to the RATIFIED taxonomy release** —
+            0005 seeds 36 routing leaves + a non-routing `unknown`;
+            validate at the boundary, never against a list frozen into a
+            type file.
+      - [ ] **piece 4 · §5.1's LEP TRIAGE FLOOR** (post-intake,
+            model-fed; G-13's W5-P2 claim order feeds it).
+      - [ ] **piece 5 · the replay harness** — Q-8 rec 1's CI half.
 
 - [ ] **G-3 · Witness 2026-08-03**: first office monthly deep audit — must
       close witness P0-1's mechanical-rule half + quote the P0-2
@@ -800,6 +840,28 @@ sorted; checked items are pruned once their proof is in the record.*
       placeholder that warns and never counts as a pass — it rides the
       oracle-honesty docket. · `fold_staging` is TENANT-scoped, so any
       future test that folds sweeps its siblings' staged rows.
+- [ ] **DOCKET · G-14 piece 2's residues** (the scheduler/breaker door;
+      each recorded rather than cured in-flight). **A skipped step seals
+      `latency_ms` NULL**, so §8.1's p95 must exclude nulls or an outage
+      reads as an improvement — the metric query does not exist yet and
+      inherits this. · **The shared `_POOL` (8 workers) is a global
+      ceiling**: several cards in flight share it, so one provider stall
+      can make a slow round wait for a slot. Bounded orphan threads was
+      the trade against the per-call pool's unbounded ones; it wants a
+      measurement once a standing worker runs more than one card. · **The
+      per-step circuit read cannot fire within a round** under the
+      parallel design (no result arrives mid-submit) — kept as the guard
+      for a future sequential path and LABELLED as unwitnessed rather
+      than claimed. · **`min_confidence` 0.4 is invented**, not
+      Registry-seeded; it routes to an operator, which fails safe, but it
+      is a threshold wearing a seed's clothes until §5.1's Registry
+      exists. · **No pipeline event is sealed if the DB fails
+      mid-pipeline** — the per-step rows are individually atomic (§5.7),
+      but the run has no envelope of its own. · A gated run still seals
+      `pipeline_completed`; whether a gate is a completion or its own
+      literal is a §5.2 question. · `BUDGETS`/`BREAKER` are module dicts
+      the tests mutate and restore by hand — one raising test would leak
+      a budget into every later test in the process.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
