@@ -28,6 +28,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.damper import (  # noqa: E402
     ADMISSION, drain_overflow, submit_report,
@@ -149,6 +150,51 @@ class DamperTest(unittest.TestCase):
                          "the emergency and the LEP report are drained "
                          "BEFORE the ordinary one, whatever the order "
                          "they arrived in")
+
+    def test_same_priority_drains_oldest_first(self):
+        # 0008's header states the claim order as "tenant → the LAW's
+        # order → OLDEST FIRST", and the fourth door found the second
+        # half witnessed by NOTHING: deleting `enqueued_at` from
+        # `_CLAIM_SQL`'s ORDER BY left the entire suite green. Without
+        # it a same-priority emergency can starve behind newer arrivals
+        # indefinitely — the exact starvation W5-P2 exists to prevent,
+        # one level down.
+        # WHAT THIS PROVES, AND WHAT NO TEST HERE CAN. It proves the
+        # SHIPPED STACK serves oldest-first. It does NOT prove the QUERY
+        # asks for it — deleting `enqueued_at` from `_CLAIM_SQL`'s ORDER
+        # BY leaves this green, because `intake_overflow_claim` is
+        # (tenant_id, <law order>, enqueued_at) and an index scan hands
+        # rows back in that order whether the query asks or not.
+        #
+        # I tried to close that by forcing the planner off every index
+        # so the ORDER BY had to supply the order itself. It discriminates
+        # on a FRESH table and does not here: after this class's earlier
+        # tests the queue is full of dead tuples, so a sequential scan's
+        # tie order depends on physical layout the suite cannot control,
+        # and the "right" answer comes back by accident either way. A
+        # test that passes for a reason I cannot state is worth less
+        # than an honest boundary, so the boundary is stated instead —
+        # and the query's own clause is pinned as TEXT in
+        # test_claim_order_matches_the_law, which is a tripwire, not a
+        # proof of behaviour.
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap):
+            self._submit(f"Report {i}")
+        self._submit("The LATER queued report.")
+        self._submit("The EARLIER queued report.")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.intake_overflow SET enqueued_at = "
+                "enqueued_at - interval '1 hour' "
+                "WHERE payload->>'content_text' LIKE %s", ("%EARLIER%",))
+        drained = drain_overflow(self.conn, tenant_id=T, limit=1)
+        first = self._q("SELECT content_text FROM spine.reports "
+                        "WHERE report_id = %s", drained[0]["report_id"])[0][0]
+        self.assertIn(
+            "EARLIER", first,
+            "the older queued report must be claimed first — otherwise "
+            "the queue is a stack, and the person who has waited longest "
+            "is served last")
 
     def test_drained_overflow_becomes_a_real_report(self):
         cap = ADMISSION["unverified_per_window"]
@@ -805,21 +851,31 @@ class DamperTest(unittest.TestCase):
         def literal_list(sql, what):
             """The ARRAY literal as an ORDERED list — never a substring.
 
-            This witness has now been empty THREE times, each time
+            This witness has now been empty FOUR times, each time
             because it read a PROXY for the law rather than the law:
               1. it searched the whole migration FILE, so the order
                  appearing in prose passed while the index put the
                  EMERGENCY LAST;
               2. anchored to the CREATE INDEX statement, a `--` comment
                  INSIDE the statement satisfied it just as well;
-              3. stripping `--`, a `/* … */` decoy did the same.
-            Each fix was correct and each left a proxy standing. So this
-            strips BOTH comment forms and then refuses AMBIGUITY: if the
-            statement carries more than one ARRAY literal there is no
-            single "the list", and guessing which one is law is how a
-            decoy wins. Exactly one, or fail.
+              3. stripping `--` with a regex, a `/* … */` decoy did the
+                 same — and that regex could not tell a comment from a
+                 `--` inside a string (see sqltext.strip_comments);
+              4. even with exactly ONE literal in the law's order, the
+                 ORDER BY can be built by something else entirely
+                 (`string_to_array('normal,…', ',')`) and this passes.
+
+            **SO SAY WHAT THIS DOES AND DOES NOT PROVE.** It proves the
+            ARRAY literal present is the law's list, in the law's order.
+            It does NOT prove that literal is what the ORDER BY reads —
+            no text scan can, because the ordering is a property of the
+            RUNNING QUERY. That property is witnessed where it lives:
+            `test_overflow_orders_tripwire_and_lep_first` drains real
+            rows and checks the order they come back in, and it is the
+            only test that catches a consistent both-halves sabotage.
+            This one is the cheap tripwire in front of it, not the guard.
             """
-            clean = re.sub(r"--[^\n]*|/\*.*?\*/", "", sql, flags=re.S)
+            clean = strip_comments(sql)
             lits = re.findall(r"ARRAY\[([^\]]+)\]", clean)
             self.assertEqual(
                 len(lits), 1,
@@ -830,6 +886,20 @@ class DamperTest(unittest.TestCase):
         law = list(damper._PRIORITIES)
         self.assertEqual(literal_list(damper._CLAIM_SQL, "_CLAIM_SQL"), law,
                          "_CLAIM_SQL's inline list is not the law's order")
+        # The claim order's SECOND half, which the fourth door found
+        # witnessed by nothing: "tenant → the LAW's order → OLDEST
+        # FIRST". Deleting `enqueued_at` from the ORDER BY leaves the
+        # whole suite green because the index supplies the order anyway
+        # (see test_same_priority_drains_oldest_first for why no
+        # behavioural test here can separate the two). A TRIPWIRE, then
+        # — stated as one.
+        self.assertRegex(
+            strip_comments(damper._CLAIM_SQL),
+            r"ORDER BY .*,\s*enqueued_at\s+LIMIT",
+            "the claim no longer asks for OLDEST FIRST — today the "
+            "index still supplies it, so nothing else in this suite "
+            "would notice, and a same-priority emergency could starve "
+            "behind newer arrivals the moment a plan changed")
         migrations = pathlib.Path(
             damper.__file__).resolve().parents[3] / "db/migrations"
         idx = (migrations / "0008_intake_read_paths.sql").read_text()

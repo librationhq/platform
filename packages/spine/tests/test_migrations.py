@@ -30,6 +30,8 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.tests.sqltext import strip_comments  # noqa: E402
+
 MIGRATIONS = sorted(
     (pathlib.Path(__file__).resolve().parents[3] / "db/migrations").glob("*.sql"))
 
@@ -86,7 +88,18 @@ _SELECT_INTO = re.compile(r"\bSELECT\b[^;]*\bINTO\s+[a-z_\"]", re.IGNORECASE)
 #: reviewer's bar for an entry: the weakened law is re-witnessed in
 #: db/apply_harness.py by the mechanism that replaces it, `named=`.
 MIGRATION_ZERO = {"0001", "0002", "0003", "0004", "0005", "0006", "0007"}
-ALLOWED_WEAKENINGS: dict[str, list[str]] = {}
+#: version → the shapes it carries, each one a REVIEWED law change. The
+#: entries here are STRENGTHENINGS that happen to wear a flagged shape,
+#: which is the tripwire working: it flags, a human rules, the reason is
+#: written down. It does not judge intent, and it must not.
+ALLOWED_WEAKENINGS: dict[str, list[str]] = {
+    # 0009 re-defines spine.current_tenant() to be resolution-proof
+    # (schema-qualified body + pinned search_path) after the fourth door
+    # hijacked the old one without touching a byte of its source. The
+    # anchor's new body and its proconfig are pinned in
+    # db/apply_harness.py, which is the re-witness this list demands.
+    "0009": ["CREATE OR REPLACE FUNCTION", "ALTER FUNCTION"],
+}
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
 #: and the reported shape would silently become a fragment.
@@ -95,6 +108,10 @@ _WEAKENING = re.compile(
     r"|DISABLE\s+ROW\s+LEVEL\s+SECURITY|NO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY"
     r"|DROP\s+NOT\s+NULL|DROP\s+INDEX|DROP\s+TABLE|DROP\s+COLUMN"
     r"|ALTER\s+POLICY|CREATE\s+OR\s+REPLACE\s+FUNCTION|GRANT\s|SET\s+UNLOGGED"
+    # `ALTER FUNCTION … SET search_path` re-aimed the tenancy anchor
+    # without changing a byte of its body (fourth door); `CREATE ROLE`
+    # can carry BYPASSRLS or SUPERUSER, which no other law here sees.
+    r"|ALTER\s+FUNCTION|CREATE\s+ROLE"
     r"|ALTER\s+(?:COLUMN\s+)?\"?\w+\"?\s+(?:SET\s+DATA\s+)?TYPE",
     re.IGNORECASE)
 
@@ -117,9 +134,17 @@ class TestMigrationCorpus(unittest.TestCase):
 
     def test_counting_tripwire_no_invisible_shapes(self):
         """F-3: a table-creating shape the strict parser cannot classify is a
-        refusal, never a silent pass."""
+        refusal, never a silent pass.
+
+        Comments stripped for the same reason L6 strips them, and it is
+        the same class-incompleteness the fourth door named: this one
+        was left on raw text and a prose comment reading "no CREATE
+        TABLE" tripped it — the identical no-lawful-cure trap. A law
+        about SQL shapes reads SQL. (The PII laws below deliberately do
+        NOT strip: no real person-data may hide in a comment either.)
+        """
         for p in MIGRATIONS:
-            text = p.read_text()
+            text = strip_comments(p.read_text())
             raw = len(_ANY_CREATE.findall(text))
             strict = len(_CREATE.findall(text))
             self.assertEqual(
@@ -144,14 +169,17 @@ class TestMigrationCorpus(unittest.TestCase):
             version = p.name.split("_")[0]
             if version in MIGRATION_ZERO:
                 continue
-            # COMMENTS STRIPPED FIRST. These files carry 70-line prose
-            # headers, and a sentence like "this migration does not DROP
-            # TABLE anything" would trip the tripwire with no lawful
-            # cure available — the documented escape hatch asks for a
-            # `named=` re-witness in the harness, which cannot be
-            # written for an English sentence. A comment weakens nothing.
-            sql = re.sub(r"--[^\n]*|/\*.*?\*/", "", p.read_text(),
-                         flags=re.S)
+            # COMMENTS STRIPPED FIRST — by a SCANNER, never a pattern.
+            # These files carry 70-line prose headers, and a sentence
+            # like "this migration does not DROP TABLE anything" would
+            # trip the tripwire with no lawful cure available (the
+            # escape hatch asks for a `named=` re-witness in the
+            # harness, unwritable for an English sentence). A comment
+            # weakens nothing — but the regex that first did this could
+            # not tell a comment from a `--` inside a STRING LITERAL,
+            # and hid a real `DROP NOT NULL` on the same line. See
+            # sqltext.strip_comments.
+            sql = strip_comments(p.read_text())
             found = [" ".join(m.split()).upper()
                      for m in _WEAKENING.findall(sql)]
             allowed = [" ".join(a.split()).upper()
@@ -167,7 +195,7 @@ class TestMigrationCorpus(unittest.TestCase):
 
     def test_rls_law_every_table(self):
         for p in MIGRATIONS:
-            text = p.read_text()
+            text = strip_comments(p.read_text())
             for m in _CREATE.finditer(text):
                 name, body = m.group("name"), m.group("body")
                 if name in GLOBAL_TABLES:

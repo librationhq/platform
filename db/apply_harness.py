@@ -44,11 +44,21 @@ CONTAINER = "spine-scratch-pg"
 #: as an expression rather than counted (step 3b). Changing this string is
 #: a law change: reviewed, never convenient.
 TENANT_QUAL = "(tenant_id = spine.current_tenant())"
-#: and the ONE function all of those resolve through (0001). Pinned
-#: because a redefinition leaves every policy's text intact and changes
-#: what all of them mean.
-ANCHOR_BODY = "SELECT nullif(current_setting('app.tenant_id', true), '')::uuid"
+#: and the ONE function all of those resolve through (0001, hardened by
+#: 0009). Pinned because a redefinition leaves every policy's text
+#: intact and changes what all of them mean — and pinned across THREE
+#: columns, because the fourth door hijacked the anchor while leaving
+#: `prosrc` byte-identical, by re-aiming its search_path (`proconfig`).
+#: `prosecdef` joins them so the anchor can never quietly become
+#: SECURITY DEFINER.
+ANCHOR_BODY = ("SELECT nullif(pg_catalog.current_setting('app.tenant_id', "
+               "true), '')::pg_catalog.uuid")
+ANCHOR_CONFIG = "{search_path=pg_catalog}"
 TENANT = "00000000-0000-4000-8000-000000000001"
+#: the anti-witness's marker, planted in the SECOND tenant's data and
+#: hunted for everywhere. Distinctive on purpose: it must not collide
+#: with anything a migration seeds.
+CANARY = "CAMPUS-TWO-CANARY-b7f31c94"
 #: stack-true image (D-002: pgvector rides the spine); already local from the
 #: RESEARCH §S11 PG18 spike, so no network pull on the build machine.
 IMAGE = "pgvector/pgvector:pg18"
@@ -192,18 +202,48 @@ def main() -> int:
         # bypass none of this would see. Docketed; only ordinary tables
         # exist today.
         anchor = psql(
-            "SELECT prosrc FROM pg_proc p JOIN pg_namespace n"
-            " ON n.oid = p.pronamespace"
+            "SELECT coalesce(prosrc,'<no body>') || ' | ' ||"
+            " coalesce(proconfig::text,'<no config>') || ' | ' || prosecdef"
+            " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
             " WHERE n.nspname='spine' AND p.proname='current_tenant';")
-        if " ".join(anchor.split()) != ANCHOR_BODY:
-            print("db-apply: ✗ spine.current_tenant() has been redefined — "
-                  f"every policy resolves through it:\n  {anchor!r}")
+        expected = f"{ANCHOR_BODY} | {ANCHOR_CONFIG} | false"
+        if " ".join(anchor.split()) != expected:
+            print("db-apply: ✗ spine.current_tenant() has been redefined, "
+                  "re-aimed, or made SECURITY DEFINER — every policy "
+                  f"resolves through it:\n  {anchor!r}")
             return 1
+        # SECURITY DEFINER anywhere in spine is a wholesale RLS bypass:
+        # the function runs as its OWNER, and a superuser owner is not
+        # subject to any policy. The fourth door landed a five-line
+        # `spine.overflow_dashboard()` that returned every tenant's
+        # queue and printed GREEN — EXECUTE is granted to PUBLIC by
+        # default, so nothing else in this file even looked at it.
+        definers = psql(
+            "SELECT n.nspname || '.' || p.proname FROM pg_proc p"
+            " JOIN pg_namespace n ON n.oid = p.pronamespace"
+            " WHERE p.prosecdef AND n.nspname IN ('spine','intake_meta');")
+        if definers:
+            print("db-apply: ✗ SECURITY DEFINER function(s) in a "
+                  "tenant-scoped schema — these run as their owner and "
+                  "bypass every policy:", definers.splitlines())
+            return 1
+        # EVERY schema, not the two we happened to think of. The fourth
+        # door landed a `reporting.report_index` carrying
+        # `USING (true)` and every check here passed, because they all
+        # looked only where they were told. Inverting the filter costs
+        # nothing and has no false positives: a table with NO policy
+        # never appears in `pg_policies`, so this can only ever judge
+        # policies that exist. The two halves are complementary — this
+        # catches a wide-open policy on an EMPTY table, which no
+        # row-probe can; the anti-witness at step 12 catches a leak
+        # through a mechanism that has no policy at all, like a view.
         quals = psql(
             "SELECT schemaname || '.' || tablename, policyname, cmd,"
             " coalesce(qual, '<no USING clause>'),"
             " coalesce(with_check, qual, '<no rule at all>')"
-            " FROM pg_policies WHERE schemaname IN ('spine','intake_meta');")
+            " FROM pg_policies"
+            " WHERE schemaname NOT IN ('pg_catalog','information_schema')"
+            "   AND schemaname NOT LIKE 'pg\\_%';")
         wrong, checked = [], 0
         for line in quals.splitlines():
             name, policy, cmd, qual, with_check = line.split("|")
@@ -605,7 +645,7 @@ def main() -> int:
         psql("INSERT INTO spine.reports (tenant_id, card_id, source_channel,"
              " verification_tier, content_text, provenance) VALUES"
              f" ('{T2}', '{t2card}', 'member_web', 'unverified',"
-             " 'A second campus, reporting its own weather.', '{}');",
+             f" '{CANARY}', '{{}}');",
              tenant=T2, user="spine_app")
         # BOTH rows must really exist first — otherwise "sees 1" is an
         # empty witness that a failed INSERT would satisfy just as well.
@@ -623,6 +663,66 @@ def main() -> int:
               "present (claim · queue-age · admission window) · REPORTS "
               "isolation proven on real rows: 2 exist, each tenant sees 1, "
               "no-context sees 0")
+
+        # 12 · THE ANTI-WITNESS — what a tenant CANNOT see, read from
+        # ROWS, over EVERY relation in EVERY non-system schema.
+        #
+        # Four doors taught one lesson, and this is it: every guard in
+        # this leg was a textual pin on a catalog artifact, and each was
+        # defeated by something the artifact does not encode. A policy
+        # COUNT did not encode the predicate. `qual` did not encode the
+        # write rule. `prosrc` did not encode name resolution. And every
+        # check above shares one blind spot by construction — they all
+        # ask the schema to describe itself, and read only the two
+        # schemas they were told to look in.
+        #
+        # So this asks nothing. It plants ONE canary string in campus
+        # TWO's data and then, as the app role holding campus ONE's
+        # context, looks for it in every table, partitioned parent, view
+        # and materialized view that exists — whatever schema it lives
+        # in, whatever mechanism was supposed to protect it. A wide-open
+        # policy in a new schema, a view without `security_invoker`, a
+        # partitioned parent with RLS never enabled: all of them are the
+        # same failure here, and none of them can hide behind a catalog
+        # that says the right thing.
+        #
+        # The vacuity guard comes FIRST: campus TWO must actually SEE
+        # its own canary, or "campus ONE cannot see it" proves only that
+        # nothing was written.
+        assert psql(f"SELECT count(*) FROM spine.reports WHERE content_text"
+                    f" = '{CANARY}';", tenant=T2, user="spine_app") == "1", \
+            "the canary must be visible to its OWN tenant, or this probe " \
+            "proves only that the INSERT failed"
+        rels = psql(
+            "SELECT n.nspname || '.' || quote_ident(c.relname)"
+            " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE c.relkind IN ('r','p','v','m','f')"
+            "   AND n.nspname NOT IN ('pg_catalog','information_schema')"
+            "   AND n.nspname NOT LIKE 'pg\\_%';")
+        leaks, unreadable = [], 0
+        for rel in rels.splitlines():
+            probe = (f"SELECT count(*) FROM {rel} t"
+                     f" WHERE t::text LIKE '%{CANARY}%';")
+            for label, ctx in (("campus ONE", TENANT), ("no context", None)):
+                p = run("docker", "exec", "-i", CONTAINER, "psql", "-U",
+                        "spine_app", "-d", "spine", "-v", "ON_ERROR_STOP=1",
+                        "-qtA", "-f", "-", check=False,
+                        stdin=((f"SET app.tenant_id = '{ctx}';\n" if ctx
+                                else "") + probe).encode())
+                if p.returncode != 0:
+                    unreadable += 1          # cannot read ⇒ cannot leak
+                elif p.stdout.decode().strip() not in ("0", ""):
+                    leaks.append(f"{rel} → {label}")
+        if leaks:
+            print("db-apply: ✗ ANTI-WITNESS: one tenant's data is readable "
+                  "by another (or with no context at all):", leaks)
+            return 1
+        print(f"• anti-witness: campus TWO's canary is invisible from campus "
+              f"ONE and from no-context across ALL {len(rels.splitlines())} "
+              f"relations in every non-system schema "
+              f"({unreadable} ungranted to the app role, so unreadable by "
+              f"it) — read from ROWS, not from the schema's own account "
+              f"of itself")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

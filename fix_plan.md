@@ -491,6 +491,76 @@ sorted; checked items are pruned once their proof is in the record.*
       longer includes globals · the neighbour tenant's dead
       `ON CONFLICT` removed so a real slug clash is loud. 92/92 ·
       oracle GREEN · db-apply GREEN.]
+      [**FOURTH DOOR — REFUSED (2 P1s), and it named THE PATTERN, which
+      is worth more than the findings: "every cure in this leg has been
+      a TEXTUAL PIN ON A CATALOG ARTIFACT, and each was defeated by
+      something the artifact does not encode" — a policy COUNT did not
+      encode the predicate, `qual` did not encode the write rule,
+      `prosrc` does not encode NAME RESOLUTION, and a comment-stripping
+      regex does not encode what a comment IS.**
+      **P1-1 — the anchor pin defeated without touching the anchor.**
+      `spine.current_tenant()` resolves `current_setting` through a
+      SEARCH PATH, which is not in the body. Two attacks, both measured
+      live: (a) define `public.current_setting(text,boolean)` + `ALTER
+      FUNCTION … SET search_path`; (b) the same shim and a COOPERATING
+      SESSION doing `SET search_path` — **no catalog change at all, so
+      no pin could ever see it.** Both printed db-apply GREEN, including
+      my own line "the anchor is unredefined", while campus ONE read
+      campus TWO's words. CURED IN THE BODY, not in a guard —
+      **migration 0009** (forward; ratified migration zero is never
+      edited) re-defines it schema-qualified: `pg_catalog.current_setting`
+      + `::pg_catalog.uuid`, plus a pinned `search_path`. Verified BOTH
+      ways: (a) now trips the pin (grown to `prosrc | proconfig |
+      prosecdef`), and (b) — the one no pin can catch — is DEFEATED
+      BEHAVIOURALLY: shim installed, session search_path hijacked,
+      `current_tenant()` still returns campus ONE. L6 flagged 0009's own
+      `CREATE OR REPLACE FUNCTION` and it is recorded in
+      `ALLOWED_WEAKENINGS` with its reason — the tripwire working as
+      designed: it flags a SHAPE, a human rules.
+      **P1-2 — I WEAKENED A TEST, in the commit that explained why I
+      hadn't.** My comment-strip regex could not tell a comment from a
+      `--` INSIDE A STRING LITERAL, so one line —
+      `VALUES ('0009', 'pending -- computed by the harness'); ALTER
+      TABLE spine.reports ALTER COLUMN provenance DROP NOT NULL;` —
+      went from VISIBLE to L6 to INVISIBLE. That is the v1.20
+      campaign-P0 shape and it was mine. Cured by a real SCANNER
+      (`packages/spine/tests/sqltext.py`: strings, dollar-quotes, line
+      and NESTED block comments), applied to L6, to the counting
+      tripwire (same class-incompleteness, one function over) and to the
+      claim-order check — but deliberately NOT to the PII laws, because
+      no real person-data may hide in a comment either. Sabotage-verified.
+      **P2-1/P2-2 cured**: a `SECURITY DEFINER` function in a
+      tenant-scoped schema is now refused (the door's five-line
+      `spine.overflow_dashboard()` returned every tenant's queue and
+      printed GREEN); the policy-expression law now covers EVERY schema
+      rather than the two I thought of (`reporting.report_index USING
+      (true)` passed everything). Both sabotage-verified.
+      **THE ANTI-WITNESS — the door's own prescription, and the real
+      answer to the pattern.** A canary planted in campus TWO's data,
+      hunted as the app role holding campus ONE's context AND with no
+      context, across **ALL 47 relations in every non-system schema** —
+      tables, partitioned parents, views, matviews. It asks the schema
+      NOTHING; it reads ROWS. Vacuity guard first: campus TWO must SEE
+      its own canary, or "campus ONE cannot" proves only that the INSERT
+      failed. It caught the `security_invoker`-less view immediately.
+      **Its honest limit, found by my own sabotage:** it cannot see a
+      table POPULATED BEFORE the canary existed — which is exactly why
+      the policy law was extended to all schemas as the complementary
+      half. Structural catches the wide-open EMPTY table; behavioural
+      catches the leak that has no policy at all.
+      **M7 — and the door's OWN prescribed cure did not work.** It asked
+      for a behavioural oldest-first test; I wrote one and it passed with
+      `enqueued_at` DELETED from the ORDER BY, because
+      `intake_overflow_claim` is (tenant, law-order, enqueued_at) and an
+      index scan supplies the order whether or not the query asks. I
+      then forced the planner off every index — which discriminates on a
+      FRESH table and does NOT here, because this class's dead tuples
+      make a seq scan's tie order depend on physical layout the suite
+      cannot control. **A test that passes for a reason I cannot state
+      is worth less than an honest boundary**, so the boundary is
+      written into both tests and the query's clause is pinned as TEXT,
+      declared a tripwire rather than a proof. 93/93 · oracle GREEN ·
+      db-apply GREEN.]
       [**LEG 4 · PARKED as Q-6** with three findings that sharpen his
       choice — it is probably three seeds not one (the tripwire lane is
       where a real emergency waits) · "sustained" is a SECOND
@@ -560,13 +630,13 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Cost (running — the charter §VIII discipline)
 
-- **~2.05M subagent output tokens** across this campaign's door reviews
+- **~2.22M subagent output tokens** across this campaign's door reviews
   and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
   FINAL reported token count (resumed agents report cumulatively).
   **Main-loop spend is not visible to me and is EXCLUDED** — so this is
   a floor, labelled an estimate, never a guess dressed as a number.
-- G-13's 0008 leg alone: **~507k** across three doors (152k + 198k +
-  157k). What it bought, stated so the price can be judged — each door
+- G-13's 0008 leg alone: **~675k** across FOUR doors (152k + 198k +
+  157k + 168k). What it bought, stated so the price can be judged — each door
   found something the previous one could not have, and every finding was
   MINE: (1) an unnecessary schema rewrite whose justification did not
   survive one experiment; (2) a law I had written that let a total
