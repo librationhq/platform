@@ -118,8 +118,14 @@ def _queued_channels(conn, *, tenant_id: str) -> list[str]:
 def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
     with conn.cursor() as cur:
         cur.execute(
+            # `not_before` matters here too: without it a channel
+            # holding only DEFERRED rows looked "still queued", so the
+            # tick retried its full budget — taking the arrival lock
+            # each time — and drained nothing.
             "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
-            "AND source_channel = %s LIMIT 1", (tenant_id, channel))
+            "AND source_channel = %s "
+            "AND (not_before IS NULL OR not_before <= now()) LIMIT 1",
+            (tenant_id, channel))
         return cur.fetchone() is not None
 
 
@@ -224,10 +230,12 @@ def run_forever(dsn: str, *, tenant_id: str,
             if conn is None:
                 conn = _connect(dsn, tenant_id)
             out = drain_tick(conn, tenant_id=tenant_id)
-            if out["drained"] or out["swept"] or out["age_seconds"] is not None:
+            if (out["drained"] or out["swept"] or out["expired_keys"]
+                    or out["age_seconds"] is not None):
                 age = out["age_seconds"]
                 print(f"drain: {out['drained']} landed, {out['swept']} "
-                      f"dead-lettered, queue "
+                      f"dead-lettered, {out['expired_keys']} keys expired, "
+                      f"queue "
                       + (f"oldest {age:.0f}s" if age is not None
                          else "empty"), flush=True)
             time.sleep(interval)

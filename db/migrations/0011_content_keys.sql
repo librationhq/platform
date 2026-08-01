@@ -34,8 +34,13 @@
 -- key-management surface for no gain against the threat that exists.
 -- Stated precisely rather than grandly: that is true of TODAY'S grants,
 -- not by construction — the wall exists so the two reader sets CAN
--- differ, and `spine_app` is granted `spine` and nothing on
--- `intake_meta`. If they ever do differ, revisit this.
+-- differ. **And narrower still than that: `spine_app` is the APPLY
+-- HARNESS's verification role. No migration creates any role or issues
+-- any GRANT; the product has no application role yet, and the only
+-- database role is the superuser that reads both schemas.** That is a
+-- fixture's fact, and stating it as the product's was the same move
+-- this paragraph was corrected for. Revisit when the product grows a
+-- role of its own.
 --   The one place that reasoning fails is AFTER a crypto-shred, where
 --   the plaintext is destroyed and a surviving digest would be a
 --   residue of shredded content.
@@ -48,10 +53,13 @@
 --   tenant whose traffic was all emergency-worded, which is a campus
 --   IN AN EMERGENCY, when digests matter most. 300 expired digests of
 --   members' words, still stored. The carve-out had silently disabled
---   the clock and nobody had named the coupling. What is true now: the
---   write path clears THE KEY IT TOUCHES (scoped to a PK seek, because
---   tenant-wide it locked every channel and blocked an unrelated
---   arrival 1.71s), and the STANDING WORKER sweeps the tenant. **So
+--   the clock and nobody had named the coupling. What is true now,
+--   corrected AGAIN at the next door: the write path DELETES NOTHING.
+--   Scoping that DELETE to the key it was about to re-insert made it
+--   enforce the clock for ZERO keys — "partial enforcement" was still
+--   too generous a word — so it is gone, and an expired count is reset
+--   by the upsert's own CASE instead. **Only the STANDING WORKER
+--   deletes**, via `sweep_expired_keys`. **So
 --   the clock is exactly as real as the worker — and nothing runs the
 --   worker yet. That is docketed, and it is what this promise honestly
 --   amounts to today.**

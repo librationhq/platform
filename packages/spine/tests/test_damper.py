@@ -361,8 +361,7 @@ class DamperTest(unittest.TestCase):
         queued = self._q("SELECT count(*) FROM spine.intake_overflow")[0][0]
         self.assertEqual(landed + queued, n, "nothing may be lost")
         self.assertLessEqual(
-            landed, ADMISSION["identical_tolerance"]
-            if "identical_tolerance" in ADMISSION else 3,
+            landed, damper.BURST["identical_tolerance"],
             f"{landed} of {n} identical reports reached the desk — the "
             "throttle sheds nothing")
 
@@ -417,6 +416,51 @@ class DamperTest(unittest.TestCase):
             self._submit("A genuinely different report.")["disposition"],
             "admitted", "different words are not a burst")
 
+    def test_marks_are_the_word_in_scripts_that_use_them(self):
+        # THE DOOR'S P1. Stripping every nonspacing mark left English
+        # and Spanish untouched — NFKC composes their accents — so the
+        # damage fell ENTIRELY on scripts where marks are LEXICAL. Thai
+        # "there is a TIGER in the building" and "there is a SHIRT in
+        # the building" became one key, as did a Thai sentence and its
+        # own NEGATION. And three mechanisms aimed at the same people:
+        # the tripwire lexicon is EN+ES only, so a non-English emergency
+        # is not carved out; the strip made false collapse likely for
+        # exactly those bodies; and a collapsed row lands in the LEP
+        # lane W5-P2 built against starvation.
+        cases = [("มีเสือในอาคาร", "มีเสื้อในอาคาร", "Thai tiger/shirt"),
+                 ("ประตูไม่ล็อค", "ประตูไมล็อค", "Thai negation"),
+                 ("कर्म", "करम", "Devanagari virama"),
+                 ("שֶׁמֶן", "שָׁמָן", "Hebrew niqqud")]
+        for a, b, label in cases:
+            with self.subTest(label):
+                self.assertNotEqual(
+                    damper.content_key(a), damper.content_key(b),
+                    f"{label}: two different reports share one key — a "
+                    "real second report would be throttled as a repeat")
+        # …while the meaningless characters still fold.
+        self.assertEqual(
+            damper.content_key("the\u200bgate is stuck"),
+            damper.content_key("the gate is stuck"),
+            "format characters must still be ignored")
+
+    def test_a_collapsed_LEP_report_keeps_its_lane(self):
+        # W5-P2 built the LEP lane because "an unverified LEP report
+        # could starve at the intake layer beneath the floor built for
+        # it". Deferral pushes a row behind every claimable one, so
+        # deferring an LEP row reinstates that starvation — measured, an
+        # LEP row queued FIRST lost to five later `normal` rows.
+        for _ in range(4):
+            self._submit("El grifo del baño del segundo piso gotea mucho.")
+        rows = self._q(
+            "SELECT priority, not_before FROM spine.intake_overflow")
+        self.assertTrue(rows, "the LEP burst must queue")
+        for priority, not_before in rows:
+            self.assertEqual(priority, "lep_low_confidence")
+            self.assertIsNone(
+                not_before,
+                "a protected lane must never be deferred behind the "
+                "ordinary queue")
+
     def test_symbol_only_bodies_are_not_all_one_key(self):
         # The edge-strip ate an all-symbol body whole and every one of
         # them hashed the EMPTY string, so '!!!', '???' and '🔥🔥🔥'
@@ -453,6 +497,31 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(DISTINCT source_channel) "
                     "FROM intake_meta.content_keys")[0][0], 2)
+        # …and the TENANT leg, which was a comment claiming a witness
+        # that the body never wrote.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name,"
+                " synthetic) VALUES (%s, 'burst-neighbour',"
+                " 'Burst Neighbour College (synthetic)', true)"
+                " ON CONFLICT DO NOTHING",
+                ("00000000-0000-4000-8000-0000000000c3",))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        ("00000000-0000-4000-8000-0000000000c3",))
+        try:
+            other_tenant = submit_report(
+                self.conn, tenant_id="00000000-0000-4000-8000-0000000000c3",
+                source_channel="member_web",
+                reporter_ref="member-a@example.edu",
+                verification_tier="unverified",
+                content_text="Shared words across two channels.",
+                provenance={"source": "member_web", "chain": "direct"})
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+        self.assertEqual(other_tenant["disposition"], "admitted",
+                         "one tenant's burst throttled another's intake")
 
     def test_drained_overflow_becomes_a_real_report(self):
         cap = ADMISSION["unverified_per_window"]

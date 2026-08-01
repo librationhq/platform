@@ -109,6 +109,15 @@ BURST = {
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
 
+
+def _ignorable(c: str) -> bool:
+    """Carries no meaning a reader could see: format chars and the
+    variation selectors. NEVER a nonspacing mark — in Thai, Devanagari,
+    Hebrew and Arabic those ARE the word."""
+    o = ord(c)
+    return (unicodedata.category(c) == "Cf"
+            or 0xFE00 <= o <= 0xFE0F or 0xE0100 <= o <= 0xE01EF)
+
 # How many queued submissions a single arrival may carry forward.
 _DRAIN_BATCH = 3
 
@@ -356,29 +365,36 @@ def content_key(text: str) -> bytes:
     precisely why the structural rate limit exists alongside it. This
     clause is the cheap first line; the cap is the backstop.
     """
-    t = unicodedata.normalize("NFKC", text)
-    # Invisibles first: `\s` matches none of ZWSP, ZWJ, soft hyphen,
-    # VARIATION SELECTOR-16 or WORD JOINER, and NFKC removes none of
-    # them — so 200 zero-width-padded copies of ONE visually identical
-    # message produced 200 DISTINCT keys. The law names varied CONTENT
-    # as the evasion; this was identical content walking through.
-    t = "".join(c for c in t
-                if unicodedata.category(c) not in ("Cf", "Mn"))
-    # WHITESPACE REMOVED ENTIRELY, not merely collapsed. Stripping the
-    # invisibles alone is not enough: a zero-width space BETWEEN words
-    # becomes no space at all, so `the<ZWSP>gate` normalised to
-    # "thegate" while the original stayed "the gate" — different keys,
-    # evasion intact. For a de-dup key spacing carries no meaning: two
-    # reports that differ only in whitespace ARE the same report.
-    t = "".join(t.casefold().split())
+    # CASEFOLD FIRST. `"İ".casefold()` is `i` + U+0307, a COMBINING
+    # mark — so a strip that ran before casefold left casefold's own
+    # output untouched and `İstanbul` never matched `istanbul`.
+    t = unicodedata.normalize("NFKC", text).casefold()
+    # DROP ONLY WHAT CARRIES NO MEANING. The first version dropped every
+    # `Mn` (nonspacing mark), and a door showed what that costs: NFKC
+    # composes Latin accents, so English and Spanish were unharmed and
+    # the damage fell ENTIRELY on scripts where marks are LEXICAL.
+    # Thai มีเสือในอาคาร ("there is a TIGER in the building") and
+    # มีเสื้อในอาคาร ("there is a SHIRT in the building") collapsed to one
+    # key. So did ประตูไม่ล็อค and ประตูไมล็อค — the NEGATION. So did
+    # Devanagari कर्म/करम, Hebrew niqqud and Arabic harakat.
+    #
+    # Three mechanisms aimed at one population at once: the tripwire
+    # lexicon is EN+ES only, so a non-English emergency is not carved
+    # out of the throttle; the mark-strip made false collapse likely for
+    # exactly those bodies; and a collapsed row is `lep_low_confidence`,
+    # the lane W5-P2 built so that "an unverified LEP report could
+    # starve at the intake layer" would not happen. Format characters
+    # and variation selectors carry no meaning; marks do.
+    t = "".join(c for c in t if not _ignorable(c))
+    # Whitespace REMOVED, not collapsed: a zero-width space between
+    # words leaves no space at all once dropped, so `the<ZWSP>gate` must
+    # normalise the same as `the gate`.
+    t = "".join(t.split())
     stripped = _PUNCT_EDGE.sub("", t)
-    # …but an all-symbol body is eaten WHOLE by the edge-strip, and
-    # every one of them then hashed the empty string: `!!!`, `???`,
-    # `🔥🔥🔥` and `💀` shared one key, so a fire-emoji report collapsed
-    # into a burst of two punctuation reports — and 🔥 is not in the
-    # lexicon, so the emergency carve-out did not save it. When
-    # stripping leaves nothing, the body IS the symbols.
-    return hashlib.sha256((stripped or t).encode("utf-8")).digest()
+    # …and when normalising leaves NOTHING, the body is its own key: an
+    # all-symbol body (`!!!`, `🔥🔥🔥`) or an all-invisible one otherwise
+    # hashed the empty string and every such report shared one key.
+    return hashlib.sha256((stripped or t or text).encode("utf-8")).digest()
 
 
 def record_content_key(conn, *, tenant_id: str, source_channel: str,
@@ -413,11 +429,6 @@ def record_content_key(conn, *, tenant_id: str, source_channel: str,
     """
     secs = BURST["window_seconds"]
     with conn.cursor() as cur:
-        cur.execute(
-            "DELETE FROM intake_meta.content_keys "
-            "WHERE tenant_id = %s AND source_channel = %s "
-            "AND content_key = %s AND expires_at < now()",
-            (tenant_id, source_channel, key))
         cur.execute(
             "INSERT INTO intake_meta.content_keys "
             "(tenant_id, source_channel, content_key, expires_at) "
@@ -580,7 +591,15 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # expires (0012); a row the CAP queued is claimable at once.
         # Without this the throttle shed exactly one report ever,
         # because the next arrival's opportunistic drain re-landed it.
-        deferred = burst > BURST["identical_tolerance"]
+        # …and NEVER for a lane the law protects. Deferral pushes a row
+        # behind every claimable one, so deferring an
+        # `lep_low_confidence` row reinstates exactly the starvation
+        # W5-P2 exists to prevent — measured: an LEP row queued FIRST
+        # lost to five later `normal` rows. A tripwire row is already
+        # carved out of the burst count entirely; this carves out the
+        # other protected lane from the DEFERRAL.
+        deferred = (burst > BURST["identical_tolerance"]
+                    and _priority_of(content_text) == "normal")
         with conn.cursor() as cur:
             cur.execute(
                 # `source_channel` is GENERATED from the payload (0010)

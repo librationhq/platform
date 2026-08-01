@@ -701,6 +701,24 @@ sorted; checked items are pruned once their proof is in the record.*
       slice runs a standing worker, a tenant that goes quiet keeps its
       expired digests. This is the same docket as "nothing RUNS the
       worker" above, and it is what the no-salt decision now leans on.
+- [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
+      changes what the code does to a report, all measured). **A
+      burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
+      removes it from the only drainer that runs, while the API tells
+      the member "queued… it will land"; after the window it needs
+      another arrival on that channel, or the standing worker nothing
+      runs yet. · **Homoglyphs still evade**: Cyrillic/Greek lookalikes
+      are not folded, so 200 pixel-identical permutations make 200 keys
+      — the law itself names varied content as the evasion and the cap
+      as the backstop, and the cap measurably holds. · **`İstanbul` ≠
+      `Istanbul`**: `casefold` emits a combining dot, and keeping marks
+      (which Thai/Devanagari/Hebrew require) means it cannot be folded
+      away. The BENIGN direction — a false non-collapse admits a real
+      report. · `test_drain_claim_is_indexed_at_flood_scale` seeds no
+      `not_before`, so it is blind to the filter it now guards. ·
+      `overflow_age_seconds` counts DEFERRED rows, so leg 4's future
+      alarm will read an age inflated by deliberate deferrals — fold
+      this into Q-6 when he rules the seed.
 - [ ] **DOCKET · the quarantine keeps what a shred destroys** (raised by
       0008's second door as out-of-scope-but-noted; PRE-EXISTING, not
       introduced by G-13). `spine.staging_quarantine` receives the FULL
