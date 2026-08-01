@@ -417,8 +417,7 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "source_channel, priority) "
-                "VALUES (%s, %s, 'member_web', 'normal')",
+                "priority) VALUES (%s, %s, 'normal')",
                 (T, json.dumps({"source_channel": "bogus_channel",
                                 "verification_tier": "unverified",
                                 "content_text": "poison",
@@ -479,8 +478,7 @@ class DamperTest(unittest.TestCase):
                     cur.execute("DELETE FROM spine.staging_quarantine")
                     cur.execute(
                         "INSERT INTO spine.intake_overflow (tenant_id, "
-                        "payload, source_channel, priority) "
-                        "VALUES (%s, %s, 'member_web', 'normal')",
+                        "payload, priority) VALUES (%s, %s, 'normal')",
                         (T, json.dumps(payload)))
                 text = f"A member arriving beside {label} poison."
                 out = self._submit(text)
@@ -628,8 +626,7 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "source_channel, priority) "
-                "VALUES (%s, %s, 'member_web', 'normal')",
+                "priority) VALUES (%s, %s, 'normal')",
                 (T, json.dumps({"source_channel": "member_web",
                                 "verification_tier": "unverified",
                                 "content_text": "x", "provenance": {}})))
@@ -746,8 +743,8 @@ class DamperTest(unittest.TestCase):
             # different property, proven by
             # test_overflow_orders_tripwire_and_lep_first.
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "source_channel) SELECT %s, '{}', 'member_web' "
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "SELECT %s, '{\"source_channel\": \"member_web\"}' "
                 "FROM generate_series(1, %s)", (T, self.FLOOD))
             cur.execute("ANALYZE spine.reports")
             cur.execute("ANALYZE spine.intake_overflow")
@@ -831,12 +828,12 @@ class DamperTest(unittest.TestCase):
                 " synthetic) VALUES (%s, 'neighbour-college',"
                 " 'Neighbour College (synthetic)', true)", (self.NEIGHBOUR,))
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "source_channel) SELECT %s, '{}', 'member_web' "
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "SELECT %s, '{\"source_channel\": \"member_web\"}' "
                 "FROM generate_series(1, %s)", (self.NEIGHBOUR, self.FLOOD))
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "source_channel) SELECT %s, '{}', 'member_web' "
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "SELECT %s, '{\"source_channel\": \"member_web\"}' "
                 "FROM generate_series(1, 3)", (T,))
             cur.execute("ANALYZE spine.intake_overflow")
         plan = self._plan(
@@ -940,12 +937,13 @@ class DamperTest(unittest.TestCase):
             "behind newer arrivals the moment a plan changed")
         migrations = pathlib.Path(
             damper.__file__).resolve().parents[3] / "db/migrations"
-        idx = (migrations / "0008_intake_read_paths.sql").read_text()
-        stmt = re.search(r"CREATE INDEX intake_overflow_claim.*?;", idx, re.S)
-        self.assertIsNotNone(stmt, "0008's claim index statement vanished")
+        idx = (migrations / "0010_overflow_channel.sql").read_text()
+        stmt = re.search(
+            r"CREATE INDEX intake_overflow_claim_by_channel.*?;", idx, re.S)
+        self.assertIsNotNone(stmt, "0010's claim index statement vanished")
         self.assertEqual(
-            literal_list(stmt.group(0), "0008's claim index"), law,
-            "0008's index expression is not the law's order — the claim "
+            literal_list(stmt.group(0), "0010's claim index"), law,
+            "0010's index expression is not the law's order — the claim "
             "would silently fall back to a full scan and a sort")
         # …and the vocabulary itself is still the schema's closed set.
         check = (migrations / "0004_intake_and_cures.sql").read_text()

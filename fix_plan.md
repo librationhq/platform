@@ -618,6 +618,26 @@ sorted; checked items are pruned once their proof is in the record.*
       channel did not have to arrive; the worker built it. A deferral is
       only honest while its premise holds, and nobody re-checks a
       premise unless the deferral names one.**]
+- [ ] **DOCKET · leg 2's residues** (0010's door; each judged
+      not-worth-a-door, recorded so none is lost). **Nothing RUNS the
+      worker** — no Procfile, no CI, no deploy manifest; the module's own
+      premise ("nobody left to drain it") stays literally true in the
+      repo until the orchestrator slice wires it. · `spine_app` holds
+      SELECT/INSERT/UPDATE and **no DELETE**, so `drain_tick` under that
+      role raises `InsufficientPrivilege` — non-WORLD, so the worker
+      dies; pre-existing and already docketed to the orchestrator
+      slice's grants, but `sweep_unchanneled` is now the FIRST statement
+      to hit it. · `_queued_channels` is an Index Only Scan at 20 buffers
+      **after VACUUM** and a 265-buffer Bitmap Heap Scan when the
+      visibility map is stale, which is this queue's normal churn — the
+      old `ponytail:` note naming that ceiling and its upgrade path was
+      deleted rather than updated. · `_still_queued` is the one new
+      statement with no plan test. · Channels are visited
+      alphabetically, so priority ordering is per-channel rather than
+      tenant-global within a tick (worst case measured 0.72s against a
+      5s tick — immaterial, but a real change from the previous law
+      order). · `run_forever` is still unwitnessed by any test (the
+      reconnect was proven by hand, twice, not by the suite).
 - [ ] **DOCKET · CONCURRENT index creation, from the first live-traffic
       migration** (0008's door P2-6, drainable here rather than archived
       inside a closed item — the next author writes 0009 and reads

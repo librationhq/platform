@@ -31,29 +31,47 @@
 -- channel did not have to arrive — the worker built it.** Deferring a
 -- structural fix is only honest while its premise holds.
 --
--- The column is NULLABLE on purpose. A payload with no usable channel
--- is not a channel — it is poison that `intake_report` will refuse, and
--- it must be swept to the dead-letter WITHOUT consuming any channel's
--- headroom. Forcing NOT NULL here would have made a malformed row
--- unstorable and pushed that failure back onto the arriving member.
+-- ── THE COLUMN IS DERIVED, NEVER COPIED, AND THAT IS THE WHOLE POINT ──
+--
+-- The first version of this file ADDED a plain column, backfilled it
+-- from the payload, and had `submit_report` write both. The tenth door
+-- destroyed it in one repro: that makes the channel **two sources of
+-- truth**, and the two readers disagree. `sweep_unchanneled` decides
+-- "this row can never land" from the COLUMN; `_drain_locked` lands the
+-- row from the PAYLOAD. Any writer that fills one and not the other
+-- puts a lawful report in front of a sweep that deletes it.
+--
+-- That is not hypothetical and it is not exotic — it is the ORDINARY
+-- DEPLOY ORDER. Schema first, code second: for the minutes between,
+-- every still-running old process enqueues rows with a good payload and
+-- a NULL column, and the new worker dead-letters them. Measured: ten
+-- real member reports — content, contact, provenance all lawful —
+-- quarantined and deleted, under the recorded reason "queue row names
+-- no usable source_channel", which was a LIE about a row whose payload
+-- said `member_web`. The old file's own backfill `UPDATE` proved the
+-- premise wrong ninety lines before the sweep relied on it.
+--
+-- 0008's header made expand-contract its central argument and this file
+-- did not mention it once. New-code-on-old-schema was loud (an
+-- `UndefinedColumn` outside `damper.WORLD`, so the process dies);
+-- OLD-code-on-new-schema was SILENT AND DESTRUCTIVE. That asymmetry is
+-- the one that matters, and it is the one I did not check.
+--
+-- GENERATED ALWAYS closes the class rather than the instance: the
+-- column cannot disagree with the payload because it IS the payload,
+-- and no writer — old, new, or hand-rolled — can put them out of step.
+-- The backfill, the CHECK, and `submit_report`'s explicit write all
+-- DELETE. A cure that is smaller than what it replaces is usually the
+-- right one.
 
 BEGIN;
 
-ALTER TABLE spine.intake_overflow ADD COLUMN source_channel text;
-
--- Backfill from the payload that has been carrying it all along, so the
--- column and the JSON agree from the first instant rather than from the
--- first new row.
-UPDATE spine.intake_overflow
-   SET source_channel = payload->>'source_channel'
- WHERE payload->>'source_channel' IN (
-       'member_web','operator_console','coordinator_relay','campus_email',
-       'outage_page','perception_self_report');
-
-ALTER TABLE spine.intake_overflow ADD CONSTRAINT intake_overflow_channel_check
-    CHECK (source_channel IS NULL OR source_channel IN (
-        'member_web','operator_console','coordinator_relay','campus_email',
-        'outage_page','perception_self_report'));
+ALTER TABLE spine.intake_overflow ADD COLUMN source_channel text
+    GENERATED ALWAYS AS (
+        CASE WHEN payload->>'source_channel' IN (
+                 'member_web','operator_console','coordinator_relay',
+                 'campus_email','outage_page','perception_self_report')
+             THEN payload->>'source_channel' END) STORED;
 
 -- ── the claim, now AIMED: tenant → channel → the law's order → oldest ──
 CREATE INDEX intake_overflow_claim_by_channel ON spine.intake_overflow (
@@ -64,8 +82,11 @@ CREATE INDEX intake_overflow_claim_by_channel ON spine.intake_overflow (
         priority),
     enqueued_at);
 
--- …and the sweep that carries an unrecognised row to the dead-letter
--- without ever touching a channel's budget.
+-- …and the sweep that carries a row naming NO LAWFUL CHANNEL to the
+-- dead-letter without ever touching a channel's budget. With the column
+-- generated, NULL here now means exactly what the sweep assumes it
+-- means: the payload itself names no channel `intake_report` would
+-- accept, so the row genuinely cannot land.
 CREATE INDEX intake_overflow_unchanneled
     ON spine.intake_overflow (tenant_id, enqueued_at)
     WHERE source_channel IS NULL;

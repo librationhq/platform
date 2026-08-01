@@ -135,14 +135,25 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
         for _ in range(MAX_ROWS_PER_CHANNEL):
             got = None
             with conn.transaction():
-                # ONE lock: the arrival path's own key for THIS channel.
-                # The previous version took every queued channel's lock
-                # per row, which turned one stuck session into a
-                # cross-channel intake hang.
+                # ONE lock: the arrival path's own key for THIS
+                # channel. The version before took every queued
+                # channel's lock per row, which turned one stuck session
+                # into a cross-channel intake hang.
                 with conn.cursor() as cur:
+                    # TRY, never WAIT. `pg_advisory_xact_lock` has no
+                    # timeout, so a client that died mid-submit holding
+                    # this key froze every LATER channel in the tick —
+                    # measured at twelve seconds and unbounded, with a
+                    # `tripwire_lexicon` report waiting behind it and
+                    # the worker printing nothing. That is the same harm
+                    # the headroom horn caused, wearing the lock axis.
+                    # Skipping is free: the loop is idempotent and the
+                    # next tick retries.
                     cur.execute(
-                        "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        "SELECT pg_try_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{channel}",))
+                    if not cur.fetchone()[0]:
+                        break
                 if damper.headroom(conn, tenant_id=tenant_id,
                                    source_channel=channel) > 0:
                     got = damper.drain_overflow(
@@ -166,9 +177,15 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
 
 def _connect(dsn: str, tenant_id: str):
     conn = psycopg.connect(dsn, autocommit=True)
-    with conn.cursor() as cur:
-        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                    (tenant_id,))
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+    except Exception:
+        # A connection that never got its tenant context is worse than
+        # none: it would come back RLS-blind and report an empty queue.
+        conn.close()
+        raise
     return conn
 
 
@@ -201,9 +218,11 @@ def run_forever(dsn: str, *, tenant_id: str,
                 conn = _connect(dsn, tenant_id)
             out = drain_tick(conn, tenant_id=tenant_id)
             if out["drained"] or out["swept"] or out["age_seconds"] is not None:
+                age = out["age_seconds"]
                 print(f"drain: {out['drained']} landed, {out['swept']} "
-                      f"dead-lettered, oldest queued {out['age_seconds']}s",
-                      flush=True)
+                      f"dead-lettered, queue "
+                      + (f"oldest {age:.0f}s" if age is not None
+                         else "empty"), flush=True)
             time.sleep(interval)
         except damper.WORLD as exc:
             # The CONNECT is inside the try on purpose: it was in this

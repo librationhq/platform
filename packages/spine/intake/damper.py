@@ -426,10 +426,14 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         }
         with conn.cursor() as cur:
             cur.execute(
+                # `source_channel` is GENERATED from the payload (0010)
+                # and must NOT be written here: ONE source of truth, so
+                # the sweep and the drain can never disagree about what
+                # channel a row belongs to.
                 "INSERT INTO spine.intake_overflow "
-                "(tenant_id, source_channel, payload, priority) "
-                "VALUES (%s, %s, %s, %s) RETURNING overflow_id",
-                (tenant_id, source_channel, json.dumps(payload),
+                "(tenant_id, payload, priority) VALUES (%s, %s, %s) "
+                "RETURNING overflow_id",
+                (tenant_id, json.dumps(payload),
                  _priority_of(content_text)))
             overflow_id = cur.fetchone()[0]
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
@@ -437,7 +441,11 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
 
 def drain_overflow(conn, *, tenant_id: str, source_channel: str,
                    limit: int = 20) -> list[dict]:
-    """Drain in the law's own order — atomically, one row at a time.
+    """Drain ONE CHANNEL in the law's own order — atomically, row by row.
+
+    `source_channel` is REQUIRED (0010): the cap is per channel, so a
+    claim that could not be aimed at one forced every caller to guess a
+    budget, and both possible guesses were defects.
 
     EACH row is CLAIMED and LANDED and REMOVED inside ONE transaction
     (door F3): `FOR UPDATE SKIP LOCKED` so two drainers can never take
@@ -535,7 +543,14 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 
     Such a row can never land — `intake_report` refuses an unknown
     channel — so it consumes no desk capacity and must never be charged
-    against any channel's headroom. Before this it was invisible to a
+    against any channel's headroom. That premise is TRUE BY
+    CONSTRUCTION only because the column is GENERATED from the payload
+    (0010): when it was merely COPIED, a lawful `member_web` payload
+    with a NULL column reached this function and was deleted as poison,
+    under a recorded reason that was a lie about it — ten real member
+    reports, measured, in the ordinary deploy window. Never let this
+    predicate read a column some other writer is responsible for
+    filling. Before this it was invisible to a
     channel-scoped claim and sat forever with its age climbing; the
     first attempt at a cure instead widened the worker's lock and
     headroom set to ALL SIX channels for one such row, which let a

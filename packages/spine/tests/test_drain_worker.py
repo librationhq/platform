@@ -156,13 +156,35 @@ class DrainWorkerTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "source_channel, priority) "
-                "VALUES (%s, %s, 'member_web', 'normal')",
+                "priority) VALUES (%s, %s, 'normal')",
                 (T, '{"source_channel": "member_web"}'))  # no content
         self._roll_the_window()
         out = worker.drain_tick(self.conn, tenant_id=T)
         self.assertGreater(out["drained"], 0,
                            "one bad row stopped the whole standing drain")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
+
+    def test_poison_at_the_HEAD_of_the_queue_costs_only_itself(self):
+        # `test_poison_in_the_queue_never_stops_the_tick` inserts its bad
+        # row at `normal` priority, so it sorts LAST and cannot witness
+        # this at all: deleting the retry branch left the whole suite
+        # green. Poison at `tripwire_lexicon` sorts FIRST — and without
+        # the retry the tick returns 0 drained with the window wide
+        # open, because "queue empty", "window closed" and "that row was
+        # poison" were one condition.
+        self._flood(CAP + 5)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'tripwire_lexicon')",
+                (T, '{"source_channel": "member_web"}'))   # no content
+        self._roll_the_window()
+        out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertGreater(
+            out["drained"], 0,
+            "one poison row at the HEAD of the queue cost the tick its "
+            "entire drain while the window stood open")
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
 
@@ -251,9 +273,13 @@ class DrainWorkerTest(unittest.TestCase):
         # RATE, and four unlocked ticks each read a headroom of 20 and
         # each drained 20.
         import threading
+        # TWELVE, not four. At four this caught a removed lock only
+        # 3 times in 8 runs after the per-row rewrite — a witness that
+        # fires a third of the time is a coin flip wearing an
+        # assertion. At twelve it caught it 5/5.
         self._flood(CAP * 6)
         self._roll_the_window()
-        barrier = threading.Barrier(4)
+        barrier = threading.Barrier(12)
 
         def tick():
             conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -264,15 +290,16 @@ class DrainWorkerTest(unittest.TestCase):
             worker.drain_tick(conn, tenant_id=T)
             conn.close()
 
-        threads = [threading.Thread(target=tick) for _ in range(4)]
+        threads = [threading.Thread(target=tick) for _ in range(12)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
         self.assertLessEqual(
             self._in_window(), CAP,
-            "four concurrent ticks each landed a full window's worth — "
-            "the worker takes no lock and the cap is not a cap")
+            "concurrent ticks landed past the cap — the worker's lock "
+            "is not holding, and SKIP LOCKED stops double-LANDING, "
+            "never double-RATE")
 
     def test_a_tick_racing_arriving_members_cannot_exceed_the_cap(self):
         # The realistic shape: one standing worker, members still
@@ -355,6 +382,50 @@ class DrainWorkerTest(unittest.TestCase):
         self.assertLess(
             self._q("SELECT count(*) FROM spine.intake_overflow "
                     "WHERE source_channel = 'member_web'"), before)
+
+    def test_a_row_written_without_the_column_is_landed_never_swept(self):
+        # THE TENTH DOOR'S P0, and the reason `source_channel` is
+        # GENERATED rather than copied. When it was a plain column that
+        # `submit_report` filled, ANY writer that set the payload and not
+        # the column produced rows the sweep deleted as "naming no usable
+        # source_channel" — while the payload said `member_web`. That is
+        # not exotic: it is the ordinary deploy order, schema first and
+        # code second, for every still-running old process in between.
+        # Ten real member reports were measured destroyed, with a
+        # recorded reason that was a lie about them.
+        #
+        # This row is written exactly as a pre-0010 process wrote one:
+        # payload only, no column. It must LAND, and the sweep must not
+        # see it at all.
+        import json
+        self._flood(CAP + 2)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'normal')",
+                (T, json.dumps({
+                    "source_channel": "member_web",
+                    "reporter_ref": "member-old@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": "OLD-CODE report: the east stairwell "
+                                    "door is jammed shut",
+                    "provenance": {"source": "member_web",
+                                   "chain": "direct"}})))
+            cur.execute(
+                "SELECT source_channel FROM spine.intake_overflow "
+                "WHERE payload->>'reporter_ref' = 'member-old@example.edu'")
+            self.assertEqual(
+                cur.fetchone()[0], "member_web",
+                "the generated column must derive the channel the payload "
+                "names — a copied column is what let the sweep eat this row")
+        self._roll_the_window()
+        out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertEqual(out["swept"], 0,
+                         "a lawful member report was dead-lettered")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.reports WHERE content_text "
+                    "LIKE 'OLD-CODE report%%'"), 1,
+            "the report a pre-0010 process queued never landed")
 
     def test_a_row_with_no_source_channel_does_not_freeze_the_queue(self):
         # Such a row can never land — `intake_report` refuses an unknown

@@ -706,13 +706,28 @@ def main() -> int:
             "0008's tenant-wide claim index was REPLACED, not joined — a "
             "redundant index on the queue's write path is cost with no "
             "reader")
-        # the queue's channel vocabulary is closed, exactly as the
-        # reports table's is — NULL only, for a row that names no usable
-        # channel and is swept to the dead-letter rather than claimed.
+        # ONE SOURCE OF TRUTH, witnessed two ways. The queue's channel
+        # is GENERATED from the payload (0010), so (a) no writer can set
+        # it independently — which is what let a copied column disagree
+        # with the payload and hand a lawful member report to a sweep
+        # that deleted it — and (b) a payload naming a channel outside
+        # the law's vocabulary yields NULL, so the row is swept to the
+        # dead-letter instead of being claimed against some channel's
+        # budget.
         psql("INSERT INTO spine.intake_overflow (tenant_id, payload,"
-             f" source_channel) VALUES ('{TENANT}', '{{}}', 'smoke_signal');",
+             f" source_channel) VALUES ('{TENANT}', '{{}}', 'member_web');",
              tenant=TENANT, user="spine_app", expect_fail=True,
-             named="intake_overflow_channel_check")
+             named="generated column")
+        psql("INSERT INTO spine.intake_overflow (tenant_id, payload) VALUES"
+             f" ('{TENANT}', '{{\"source_channel\": \"smoke_signal\"}}');",
+             tenant=TENANT, user="spine_app")
+        assert psql(
+            "SELECT count(*) FROM spine.intake_overflow WHERE"
+            " payload->>'source_channel' = 'smoke_signal'"
+            "   AND source_channel IS NULL;", tenant=TENANT,
+            user="spine_app") == "1", (
+            "an out-of-vocabulary channel must derive to NULL, so the row "
+            "is swept rather than charged to a channel")
         # …and the isolation law read from ROWS, not from the schema's own
         # account of itself (door F1). Steps 3/3b both interrogate the
         # catalog; this interrogates the data, on the table that actually
@@ -735,8 +750,10 @@ def main() -> int:
                     user="spine_app") == "0", "no context sees NOTHING"
         print("• 0008: an out-of-domain priority refused BY NAME (the closed "
               "vocabulary, witnessed for the first time — a net addition, "
-              "not a parity claim) · all three damper read-path indexes "
-              "present (claim · queue-age · admission window) · REPORTS "
+              "not a parity claim) · all four damper read-path indexes "
+              "present (channel-scoped claim · unchanneled sweep · "
+              "queue-age · admission window), 0008's tenant-wide claim "
+              "index PROVEN GONE · REPORTS "
               "isolation proven on real rows: 2 exist, each tenant sees 1, "
               "no-context sees 0")
 
