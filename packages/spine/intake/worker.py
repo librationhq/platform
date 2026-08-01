@@ -130,6 +130,12 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
     # channel's headroom, and charging them against one is what let a
     # single malformed row freeze a tenant's whole queue.
     swept = damper.sweep_unchanneled(conn, tenant_id=tenant_id)
+    # The content-key clock. The write path can only enforce the key it
+    # touches, so a tenant that goes quiet — or one whose whole traffic
+    # is emergency-worded and therefore carve-out exempt — kept expired
+    # digests forever. This is where "expires with the burst" becomes
+    # true of the STORE and not just of the counter.
+    expired = damper.sweep_expired_keys(conn, tenant_id=tenant_id)
     drained = []
     for channel in _queued_channels(conn, tenant_id=tenant_id):
         for _ in range(MAX_ROWS_PER_CHANNEL):
@@ -171,6 +177,7 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
                 break
             drained += got
     return {"drained": len(drained), "swept": swept,
+            "expired_keys": expired,
             "age_seconds": damper.overflow_age_seconds(
                 conn, tenant_id=tenant_id)}
 

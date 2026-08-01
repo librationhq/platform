@@ -305,20 +305,154 @@ class DamperTest(unittest.TestCase):
             "admitted",
             "an expired burst must not still be counting")
 
-    def test_the_short_clock_is_a_real_deletion(self):
-        # A digest that outlives a crypto-shred is a residue of shredded
-        # content. The clock is only a promise if something enforces it,
-        # and nothing sweeps this table but this path.
+    def test_the_short_clock_clears_the_key_the_write_path_touches(self):
+        # HONEST SCOPE, corrected at the door. 0011 claimed the short
+        # clock was "a REAL DELETION and not a column nobody enforces".
+        # It was not: the only DELETE lived inside `record_content_key`,
+        # which runs solely for `unverified` NON-tripwire arrivals — so
+        # the sweep stopped for a quiet tenant, a verified-tier tenant,
+        # and a tenant whose traffic was all emergency-worded, which is
+        # a campus IN AN EMERGENCY. 300 expired digests of members'
+        # words, still stored. The carve-out had silently disabled the
+        # clock. What the WRITE PATH can honestly promise is this and
+        # only this: the key it touches does not carry a stale count.
         self._submit("An old burst, long finished.")
         with self.conn.cursor() as cur:
             cur.execute("UPDATE intake_meta.content_keys SET expires_at = "
                         "now() - interval '1 hour'")
-        self._submit("Something else entirely, later.")
+        self._submit("An old burst, long finished.")
         self.assertEqual(
-            self._q("SELECT count(*) FROM intake_meta.content_keys "
-                    "WHERE expires_at < now()")[0][0], 0,
-            "expired keys were left in the store — the short clock is a "
-            "column, not a deletion")
+            self._q("SELECT seen_count FROM intake_meta.content_keys")[0][0],
+            1, "an expired burst was still counting")
+
+    def test_the_worker_is_what_makes_the_clock_real(self):
+        # …and the STORE-wide promise belongs to something that runs
+        # whether or not anyone reports. A digest that outlives a
+        # crypto-shred is a residue of shredded content, and the
+        # no-salt decision rests on that not happening.
+        from packages.spine.intake import worker
+        for i in range(3):
+            self._submit(f"A burst that ended, number {i}.")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE intake_meta.content_keys SET expires_at = "
+                        "now() - interval '1 hour'")
+        stale = self._q("SELECT count(*) FROM intake_meta.content_keys")[0][0]
+        self.assertGreater(stale, 0, "the fixture must actually stage keys")
+        out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertEqual(out["expired_keys"], stale)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM intake_meta.content_keys")[0][0], 0,
+            "expired digests survived a standing tick — nothing else in "
+            "the system will ever remove them")
+
+    def test_the_throttle_actually_sheds_load(self):
+        # THE TEST THIS LEG NEEDED FIRST. Its predecessor asserted only
+        # that the THIRD identical report was queued — which was true
+        # while the mechanism shed, in total, ONE report ever. The
+        # arrival path opportunistically drains up to `_DRAIN_BATCH` (3)
+        # rows per arrival, so a throttle that queues at most 1 per
+        # arrival cannot reduce load; the collapsed row was re-landed
+        # synchronously by the very next submission. Assert the PROPERTY
+        # the leg exists for, not the symptom.
+        n = 12
+        for _ in range(n):
+            self._submit("The same identical report, verbatim.")
+        landed = self._q("SELECT count(*) FROM spine.reports")[0][0]
+        queued = self._q("SELECT count(*) FROM spine.intake_overflow")[0][0]
+        self.assertEqual(landed + queued, n, "nothing may be lost")
+        self.assertLessEqual(
+            landed, ADMISSION["identical_tolerance"]
+            if "identical_tolerance" in ADMISSION else 3,
+            f"{landed} of {n} identical reports reached the desk — the "
+            "throttle sheds nothing")
+
+    def test_a_collapsed_row_is_deferred_not_dropped(self):
+        # "Collapsed" must never mean discarded: the row is VISIBLY
+        # queued with its own deadline, and becomes claimable the moment
+        # its burst expires.
+        for _ in range(5):
+            self._submit("A burst that must wait its turn.")
+        rows = self._q("SELECT not_before FROM spine.intake_overflow")
+        self.assertTrue(rows, "the burst must actually queue")
+        self.assertTrue(all(r[0] is not None for r in rows),
+                        "a burst-collapsed row carries its deadline")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.intake_overflow SET not_before = "
+                        "now() - interval '1 hour'")
+        drained = drain_overflow(self.conn, tenant_id=T,
+                                 source_channel="member_web", limit=10)
+        self.assertGreater(len(drained), 0,
+                           "once the burst expires the report must land")
+
+    def test_the_key_expiry_is_EXTENDED_by_each_hit(self):
+        # §18's own words — "content-keyed, EXPIRES WITH THE BURST".
+        # The predecessor only witnessed that an ALREADY-expired key
+        # stops counting; dropping the `expires_at = now() + …` from the
+        # upsert left the suite green, so the extension — the property
+        # 0011's header calls the one that shapes the whole table — had
+        # no witness at all.
+        self._submit("A burst that keeps being fed.")
+        first = self._q("SELECT expires_at FROM intake_meta.content_keys")[0][0]
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE intake_meta.content_keys SET expires_at = "
+                        "expires_at - interval '30 seconds'")
+        self._submit("A burst that keeps being fed.")
+        second = self._q("SELECT expires_at FROM intake_meta.content_keys")[0][0]
+        self.assertGreater(second, first,
+                           "each hit must push the deadline out, or the "
+                           "key does not expire WITH the burst")
+
+    def test_near_duplicates_collapse_and_different_reports_do_not(self):
+        # "NEAR-duplicate", which had no witness: only byte-identical
+        # texts were tested, so deleting the whole normalisation left
+        # the suite green.
+        self._submit("The Gate On Ash Walk Is Stuck.")
+        self._submit("  the gate on ash walk is stuck!!  ")
+        out = self._submit("the\u200bgate on ASH  walk is stuck…")
+        self.assertEqual(out["disposition"], "overflowed",
+                         "case, spacing, edge punctuation and INVISIBLE "
+                         "codepoints must not buy a fresh burst — 200 "
+                         "zero-width-padded copies once made 200 keys")
+        self.assertEqual(
+            self._submit("A genuinely different report.")["disposition"],
+            "admitted", "different words are not a burst")
+
+    def test_symbol_only_bodies_are_not_all_one_key(self):
+        # The edge-strip ate an all-symbol body whole and every one of
+        # them hashed the EMPTY string, so '!!!', '???' and '🔥🔥🔥'
+        # shared one key — and a fire-emoji report collapsed into a
+        # burst of two punctuation reports, with 🔥 outside the lexicon
+        # so the emergency carve-out did not save it.
+        self._submit("!!!")
+        self._submit("???")
+        self.assertEqual(self._submit("🔥🔥🔥")["disposition"], "admitted",
+                         "distinct symbol-only reports share one key")
+
+    def test_the_burst_window_is_short(self):
+        # The clock's SHORTNESS is the entire no-salt argument, and it
+        # had no witness: setting it to a century left the suite green.
+        self.assertLessEqual(
+            damper.BURST["window_seconds"], 300,
+            "a long burst window turns a de-dup cache into a durable "
+            "store of digests of members' words, which is precisely "
+            "what the no-salt reasoning assumes it is not")
+
+    def test_the_key_is_scoped_to_tenant_and_channel(self):
+        # Two unwitnessed scopes: one tenant's burst must not throttle
+        # another's, and one channel's must not throttle another's.
+        self._submit("Shared words across two channels.")
+        self._submit("Shared words across two channels.")
+        other = submit_report(
+            self.conn, tenant_id=T, source_channel="campus_email",
+            reporter_ref="member-a@example.edu",
+            verification_tier="unverified",
+            content_text="Shared words across two channels.",
+            provenance={"source": "campus_email", "chain": "direct"})
+        self.assertEqual(other["disposition"], "admitted",
+                         "one channel's burst throttled another's")
+        self.assertEqual(
+            self._q("SELECT count(DISTINCT source_channel) "
+                    "FROM intake_meta.content_keys")[0][0], 2)
 
     def test_drained_overflow_becomes_a_real_report(self):
         cap = ADMISSION["unverified_per_window"]

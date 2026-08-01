@@ -284,6 +284,7 @@ _CLAIM_SQL = (
     "SELECT overflow_id, payload, priority, enqueued_at "
     "FROM spine.intake_overflow "
     "WHERE tenant_id = %s AND source_channel = %s "
+    "AND (not_before IS NULL OR not_before <= now()) "
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
     "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
@@ -355,45 +356,76 @@ def content_key(text: str) -> bytes:
     precisely why the structural rate limit exists alongside it. This
     clause is the cheap first line; the cap is the backstop.
     """
-    t = unicodedata.normalize("NFKC", text).casefold()
-    t = _SPACE.sub(" ", t).strip()
-    t = _PUNCT_EDGE.sub("", t)
-    return hashlib.sha256(t.encode("utf-8")).digest()
+    t = unicodedata.normalize("NFKC", text)
+    # Invisibles first: `\s` matches none of ZWSP, ZWJ, soft hyphen,
+    # VARIATION SELECTOR-16 or WORD JOINER, and NFKC removes none of
+    # them — so 200 zero-width-padded copies of ONE visually identical
+    # message produced 200 DISTINCT keys. The law names varied CONTENT
+    # as the evasion; this was identical content walking through.
+    t = "".join(c for c in t
+                if unicodedata.category(c) not in ("Cf", "Mn"))
+    # WHITESPACE REMOVED ENTIRELY, not merely collapsed. Stripping the
+    # invisibles alone is not enough: a zero-width space BETWEEN words
+    # becomes no space at all, so `the<ZWSP>gate` normalised to
+    # "thegate" while the original stayed "the gate" — different keys,
+    # evasion intact. For a de-dup key spacing carries no meaning: two
+    # reports that differ only in whitespace ARE the same report.
+    t = "".join(t.casefold().split())
+    stripped = _PUNCT_EDGE.sub("", t)
+    # …but an all-symbol body is eaten WHOLE by the edge-strip, and
+    # every one of them then hashed the empty string: `!!!`, `???`,
+    # `🔥🔥🔥` and `💀` shared one key, so a fire-emoji report collapsed
+    # into a burst of two punctuation reports — and 🔥 is not in the
+    # lexicon, so the emergency carve-out did not save it. When
+    # stripping leaves nothing, the body IS the symbols.
+    return hashlib.sha256((stripped or t).encode("utf-8")).digest()
 
 
 def record_content_key(conn, *, tenant_id: str, source_channel: str,
                        key: bytes) -> int:
     """Count this content within its burst; return how many times seen.
 
-    The expired-row DELETE is what makes "short clock" a DELETION rather
-    than a column nobody enforces — there is no sweeper process, and a
-    promise that depends on one nobody built is not a promise. It is a
-    seek on `content_keys_expiry` and it rides a transaction that was
-    happening anyway.
+    **THE CALLER MUST HOLD the arrival path's advisory lock for this
+    tenant × channel.** Not a style note: a door built the schedule that
+    proves it. Without the lock, transaction B's expiry DELETE cannot
+    see transaction A's uncommitted row, so B's `ON CONFLICT` lands on a
+    row already expired at B's `now()` and returns 2 where 1 is correct
+    — an expired burst still counting. This function is public and
+    `worker.py` is the obvious next caller, so the requirement is stated
+    here rather than left in the caller's shape.
 
-    THE DELETE IS THE CORRECTNESS PATH, not merely hygiene — and I only
-    know that because I sabotaged the alternative. This first shipped
-    with a `CASE WHEN expires_at < now() THEN 1` in the upsert and a
-    comment saying "correctness lives in the CASE". Removing that CASE
-    changed nothing: the DELETE has already removed every expired row
-    for this tenant, `now()` is fixed within the transaction, so the
-    conflict can only ever hit a LIVE row and the branch was
-    unreachable. An unreachable branch carrying a comment that claims it
-    is load-bearing is worse than no branch — so it is gone, and the
-    expiry behaviour is witnessed by
-    `test_the_key_expires_with_the_burst` instead of asserted here.
+    The CASE restores that safety belt. I deleted it once, having
+    reasoned that the DELETE above removes every expired row so the
+    conflict can only hit a live one. That reasoning was right about the
+    LOCKED path and wrong in general — a DELETE only removes what its
+    own snapshot can see. Recording the correction rather than the
+    conclusion: the branch is reachable, and "I sabotaged it and nothing
+    failed" proved only that the suite runs serially.
+
+    THE EXPIRY DELETE IS SCOPED TO THIS ROW, and that is a retreat made
+    on purpose. Tenant-wide it took row locks across EVERY channel and
+    held them for the rest of `submit_report`'s transaction — measured
+    blocking an `outage_page` arrival 1.71s behind a `member_web` one —
+    which is the exact cross-channel coupling 0010 and the worker exist
+    to abolish. A PK seek cannot do that. What the retreat costs is
+    honest and named in `sweep_expired_keys`: the write path can only
+    ever enforce the clock for the key it touches.
     """
     secs = BURST["window_seconds"]
     with conn.cursor() as cur:
         cur.execute(
             "DELETE FROM intake_meta.content_keys "
-            "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
+            "WHERE tenant_id = %s AND source_channel = %s "
+            "AND content_key = %s AND expires_at < now()",
+            (tenant_id, source_channel, key))
         cur.execute(
             "INSERT INTO intake_meta.content_keys "
             "(tenant_id, source_channel, content_key, expires_at) "
             "VALUES (%s, %s, %s, now() + make_interval(secs => %s)) "
             "ON CONFLICT (tenant_id, source_channel, content_key) "
-            "DO UPDATE SET seen_count = content_keys.seen_count + 1, "
+            "DO UPDATE SET seen_count = CASE "
+            "  WHEN content_keys.expires_at < now() THEN 1 "
+            "  ELSE content_keys.seen_count + 1 END, "
             "expires_at = now() + make_interval(secs => %s) "
             "RETURNING seen_count",
             (tenant_id, source_channel, key, secs, secs))
@@ -514,8 +546,14 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # window and the desk's load is unchanged. What it buys is that
         # the SECOND genuine witness to a fire is not treated as noise.
         # What it costs is nothing the cap was not already paying for.
+        # …and NOT once the cap has already decided (door P3-10): under
+        # the varied-content flood the law says evades this throttle,
+        # the only measurable output was hundreds of digests of members'
+        # words written into the sequestered store for content that will
+        # never repeat. Write nothing the decision cannot use.
         burst = 0
-        if verification_tier == "unverified" and not tripwire_hit(content_text):
+        if (verification_tier == "unverified" and landed + queued < cap
+                and not tripwire_hit(content_text)):
             burst = record_content_key(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 key=content_key(content_text))
@@ -538,6 +576,11 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             "occurred_at": occurred_at.isoformat() if hasattr(
                 occurred_at, "isoformat") else occurred_at,
         }
+        # A row the BURST collapsed is not claimable until that burst
+        # expires (0012); a row the CAP queued is claimable at once.
+        # Without this the throttle shed exactly one report ever,
+        # because the next arrival's opportunistic drain re-landed it.
+        deferred = burst > BURST["identical_tolerance"]
         with conn.cursor() as cur:
             cur.execute(
                 # `source_channel` is GENERATED from the payload (0010)
@@ -545,10 +588,13 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 # the sweep and the drain can never disagree about what
                 # channel a row belongs to.
                 "INSERT INTO spine.intake_overflow "
-                "(tenant_id, payload, priority) VALUES (%s, %s, %s) "
+                "(tenant_id, payload, priority, not_before) "
+                "VALUES (%s, %s, %s, CASE WHEN %s THEN "
+                "now() + make_interval(secs => %s) END) "
                 "RETURNING overflow_id",
                 (tenant_id, json.dumps(payload),
-                 _priority_of(content_text)))
+                 _priority_of(content_text), deferred,
+                 BURST["window_seconds"]))
             overflow_id = cur.fetchone()[0]
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
@@ -650,6 +696,27 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
         if claimed.get("empty"):
             break
     return drained
+
+
+def sweep_expired_keys(conn, *, tenant_id: str) -> int:
+    """Delete every expired content key for this tenant. Returns count.
+
+    THE CLOCK IS ONLY AS REAL AS WHATEVER CALLS THIS. 0011 claimed the
+    short clock was "a REAL DELETION and not a column nobody enforces",
+    and a door measured that claim false: the only DELETE lived inside
+    `record_content_key`, which is called only for `unverified`
+    non-tripwire arrivals. So the sweep stopped for a tenant that went
+    quiet, a tenant whose traffic was verified-tier, and — worst — a
+    tenant whose traffic was all emergency-worded, which is a campus IN
+    AN EMERGENCY, when digests matter most. 300 expired digests of
+    members' words, still stored. The carve-out had silently disabled
+    the clock, and nobody had named the coupling.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM intake_meta.content_keys "
+            "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
+        return cur.rowcount
 
 
 def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:

@@ -684,6 +684,23 @@ sorted; checked items are pruned once their proof is in the record.*
       the gap in `received_at` is still open and still docketed here.** CURE when the retention or
       §5.2 slice opens: a distinct `landed_at` for the limiter, leaving
       `received_at` to mean what its name says.
+- [ ] **DOCKET · `intake_meta.report_meta`'s short clock is a COLUMN,
+      not a deletion** (named in 0004 and 0011, and — as the leg-1 door
+      proved — **never actually docketed anywhere until now**; both
+      files said "docketed" and `grep -rn report_meta` returned only the
+      migrations. An over-claim in the record is a defect in this repo,
+      and this is the correction.) Nothing sweeps `expires_at` on that
+      table: the sequestered device/IP metadata the law puts on a short
+      clock has no enforcement at all. Cure with the retention slice —
+      or by extending `worker.sweep_expired_keys`'s pattern, which is
+      the same shape one table over.
+- [ ] **DOCKET · the content-key clock is only as real as the worker,
+      and nothing runs the worker.** `sweep_expired_keys` makes the
+      store-wide promise true whenever a tick happens; the write path
+      can only ever clear the key it touches. Until the orchestrator
+      slice runs a standing worker, a tenant that goes quiet keeps its
+      expired digests. This is the same docket as "nothing RUNS the
+      worker" above, and it is what the no-salt decision now leans on.
 - [ ] **DOCKET · the quarantine keeps what a shred destroys** (raised by
       0008's second door as out-of-scope-but-noted; PRE-EXISTING, not
       introduced by G-13). `spine.staging_quarantine` receives the FULL
