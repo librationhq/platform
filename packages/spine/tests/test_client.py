@@ -21,8 +21,8 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine.understand.client import (  # noqa: E402
-    CallAborted, anthropic_is_progress, anthropic_is_terminal,
-    stream_call)
+    ANTHROPIC, CallAborted, anthropic_is_progress,
+    anthropic_is_terminal, stream_call)
 
 _HEAD = (b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
          b"Transfer-Encoding: chunked\r\n\r\n")
@@ -76,10 +76,28 @@ class _Server:
                 c.sendall(b"0\r\n\r\n")
                 return
             if self.mode == "anthropic_pinging":
-                # A documented keep-alive, and NO model output. The
-                # Anthropic contract says `ping` may appear "any number
-                # of" times — including while a slow first token is
-                # still coming, which is the case the 4s budget is for.
+                # **THE DOCUMENTED PRELUDE, IN ORDER, AND NO MODEL
+                # TEXT.** The first version sent pings and nothing else —
+                # a shape the API never emits — so the witness passed
+                # against a stream that does not exist while the REAL
+                # contract rode 30.01s. `message_start` and
+                # `content_block_start` both precede any ping and both
+                # carry zero text (`"text":""`).
+                c.sendall(_chunk(
+                    b'data: {"type":"message_start",'
+                    b'"message":{"id":"msg_1"}}\n\n'))
+                c.sendall(_chunk(
+                    b'data: {"type":"content_block_start","index":0,'
+                    b'"content_block":{"type":"text","text":""}}\n\n'))
+                for _ in range(60):
+                    c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
+                    time.sleep(0.05)
+                return
+            if self.mode == "anthropic_garbage_then_pings":
+                # An unparseable frame is not the model answering
+                # either: the denylist counted it as progress, so a
+                # garbage-spraying provider bought the same 30s.
+                c.sendall(_chunk(b"data: not json at all\n\n"))
                 for _ in range(60):
                     c.sendall(_chunk(b'data: {"type":"ping"}\n\n'))
                     time.sleep(0.05)
@@ -98,12 +116,17 @@ class _Server:
                 c.sendall(b"0\r\n\r\n")
                 return
             if self.mode == "anthropic_cut_short":
-                # Everything but the terminal frame — the truncation a
-                # real provider produces when it hangs up mid-answer.
+                # Everything but the terminal frame, ENDING ON THE
+                # DOCUMENTED MID-STREAM `error` — a 529
+                # `overloaded_error`. The first version named that frame
+                # as its justification and did not contain one, so the
+                # test could not reach the case it named.
                 for frame in (
                     b'{"type":"message_start","message":{"id":"msg_1"}}',
                     b'{"type":"content_block_delta","index":0,'
                     b'"delta":{"type":"text_delta","text":"hi"}}',
+                    b'{"type":"error","error":{"type":"overloaded_error",'
+                    b'"message":"Overloaded"}}',
                 ):
                     c.sendall(_chunk(b"data: " + frame + b"\n\n"))
                 return
@@ -113,29 +136,36 @@ class _Server:
                 # the stream degrades to keepalive noise forever. This is
                 # what a degraded streaming endpoint actually looks like,
                 # and it satisfies any per-recv socket timeout.
-                c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
                 while True:
                     time.sleep(0.1)
                     c.sendall(_chunk(b": keepalive\n"))
             if self.mode == "token_then_close":
-                c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
                 return                              # hangs up mid-stream
             if self.mode == "token_then_hang":
-                c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
                 time.sleep(30)
                 return
             if self.mode == "slow_but_healthy":
                 # Progresses INSIDE the first-progress budget and then
                 # keeps working past it — a long, legitimate answer.
-                c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
                 time.sleep(0.5)
-                c.sendall(_chunk(b"data: {\"t\":2}\n\n"))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"b"}}\n\n'))
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
             if self.mode == "good":
-                c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
-                c.sendall(_chunk(b"data: {\"t\":2}\n\n"))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"a"}}\n\n'))
+                c.sendall(_chunk(b'data: {"type":"content_block_delta","index":0,'
+                                b'"delta":{"type":"text_delta","text":"b"}}\n\n'))
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
         except OSError:
@@ -180,8 +210,7 @@ class ClientSeamTest(unittest.TestCase):
             headers={"content-type": "application/json"},
             body={"model": "test", "stream": True},
             on_progress=on_progress or (lambda: None),
-            is_terminal=anthropic_is_terminal,
-            is_progress=anthropic_is_progress,
+            adapter=ANTHROPIC,
             first_progress_seconds=first, hard_timeout_seconds=hard)
 
     def test_a_SILENT_provider_is_aborted_at_the_first_progress_budget(self):
@@ -286,7 +315,7 @@ class ClientSeamTest(unittest.TestCase):
     def test_ONE_LINE_cannot_exhaust_memory(self):
         """`http.client` caps HEADER lines at 65 536 and the body at
         none: a door fed one unterminated line and measured RSS go from
-        25 MB to 449 MB inside a 2.0s budget. At the 30s backstop that
+        20.9 MB to 4063.8 MB in 4.2s. At the 30s backstop that
         is multi-gigabyte, and an OOM takes every concurrent card."""
         import re as _re
         src = pathlib.Path(
@@ -344,6 +373,28 @@ class ClientSeamTest(unittest.TestCase):
         with self.assertRaises(StreamTruncated):
             self._call("anthropic_cut_short", first=1.0, hard=3.0)
 
+    def test_the_DOCUMENTED_PRELUDE_is_not_the_model_answering(self):
+        """`message_start` and `content_block_start` both precede any
+        ping and both carry zero text, so filtering `ping` alone left
+        the REAL contract riding 30.01s against a 4.0s budget. Third
+        commit running that a protocol cure was witnessed against a
+        stream the provider never sends."""
+        started = time.monotonic()
+        with self.assertRaises(CallAborted) as caught:
+            self._call("anthropic_pinging", first=0.4, hard=3.0)
+        self.assertEqual(caught.exception.cause, "first_progress")
+        self.assertLess(time.monotonic() - started, 1.5)
+
+    def test_UNPARSEABLE_frames_are_not_the_model_answering_either(self):
+        """The denylist counted them as progress, so a garbage-spraying
+        provider bought the same 7.5x budget — including `[DONE]`, the
+        sentinel a whole commit removed from the transport."""
+        started = time.monotonic()
+        with self.assertRaises(CallAborted) as caught:
+            self._call("anthropic_garbage_then_pings", first=0.4, hard=3.0)
+        self.assertEqual(caught.exception.cause, "first_progress")
+        self.assertLess(time.monotonic() - started, 1.5)
+
     def test_a_KEEP_ALIVE_is_not_the_model_answering(self):
         """§5.1's 4.0s budget exists to catch a provider that has not
         produced a first token. A door measured a provider emitting ZERO
@@ -381,8 +432,14 @@ class ClientSeamTest(unittest.TestCase):
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated) as caught:
             self._call("anthropic_cut_short", first=1.0, hard=3.0)
-        self.assertTrue(caught.exception.events,
-                        "the frames received before the cut were lost")
+        # WHICH frames, not merely that some exist: a mutation setting
+        # `events` to a constant satisfied `assertTrue` and survived.
+        events = caught.exception.events
+        self.assertEqual(len(events), 3)
+        self.assertIn("message_start", events[0])
+        self.assertIn("overloaded_error", events[-1],
+                      "the 529 payload — the one thing that says WHICH "
+                      "failure it was — did not survive the truncation")
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         srv = _Server("good")
@@ -392,8 +449,7 @@ class ClientSeamTest(unittest.TestCase):
         with self.assertRaises(OSError) as caught:
             stream_call(host="127.0.0.1", port=port, path="/v1/messages",
                         headers={}, body={}, on_progress=lambda: None,
-                        is_terminal=anthropic_is_terminal,
-                        is_progress=anthropic_is_progress,
+                        adapter=ANTHROPIC,
                         first_progress_seconds=4.0, hard_timeout_seconds=30.0)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "

@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import http.client
 import json
+from collections import namedtuple
 import socket
 import threading
 import time
@@ -102,6 +103,11 @@ def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
     return max(0.05, min(first_progress, hard_timeout))
 
 
+#: What a client may hand back. ONE definition; `pipeline.py` imports
+#: it rather than restating it.
+ABORT_CAUSES = frozenset({"first_progress", "hard_timeout", "refusal"})
+
+
 class CallAborted(Exception):
     """We ended the call. Carries WHICH budget ran out.
 
@@ -112,7 +118,17 @@ class CallAborted(Exception):
 
     def __init__(self, cause: str):
         super().__init__(cause)
-        self.cause = cause          # "first_progress" | "hard_timeout"
+        # THE SET LIVES IN ONE PLACE. Three files stated three
+        # different allowed sets (this comment: 2 · `_ABORT_CAUSES`: 3 ·
+        # `contracts.Abstained`: 8), and a door measured what the
+        # runner's clamp then did with the difference: `invalid_output`
+        # and `low_confidence` — excluded BY NAME from §5.1a(iv)'s
+        # outage set because "the model answered, just badly" — were
+        # silently converted to `transport_error` and FLOORED into the
+        # protected lane.
+        if cause not in ABORT_CAUSES:
+            raise ValueError(f"unmodelled abort cause {cause!r}")
+        self.cause = cause
 
 
 class ProviderHTTPError(RuntimeError):
@@ -211,14 +227,34 @@ def anthropic_is_progress(data: str) -> bool:
     degradation row then names `hard_timeout` when the truth was that
     the first token never arrived.
 
-    An unparseable frame counts AS progress: bytes arrived and it is not
-    a documented keep-alive, so the provider is streaming something. The
-    firewall for what those bytes MEAN is the typed contract, not this.
+    **AN ALLOWLIST, BECAUSE THE DENYLIST WAS INERT AGAINST THE REAL
+    STREAM.** The first version filtered `ping` alone — but the
+    documented sequence this module's own docstring quotes runs
+    `message_start → content_block_start → content_block_delta*`, and
+    the first two BOTH precede any ping and BOTH carry zero model text
+    (`content_block_start` ships `"text":""`). A door measured the real
+    contract riding **30.01s** against §5.1's 4.0s budget: 7.5x the law,
+    the ≤5s raw-card promise blown six times over, and the immutable row
+    naming `hard_timeout` when no token ever arrived — the exact harm
+    the denylist was written to cure, reachable through the documented
+    frame ORDER. My fixture had sent pings and nothing else: a stream
+    shape the API never emits.
+
+    Every one of the 17 adversarial inputs that `anthropic_is_terminal`
+    refuses correctly ALSO returned True from the denylist twin —
+    including `[DONE]`, the sentinel a whole commit removed from the
+    transport. The adversarial suite was run against one twin and not
+    the other, in the commit whose subject was the twin.
+
+    Only a `content_block_delta` is the model answering. An empty answer
+    is still safe: a stream that terminates with no delta returns
+    normally, and `_await_round` already counts completion inside the
+    budget as progress.
     """
     try:
-        return json.loads(data).get("type") != "ping"
+        return json.loads(data).get("type") == "content_block_delta"
     except (ValueError, AttributeError):
-        return True
+        return False
 
 
 def anthropic_is_terminal(data: str) -> bool:
@@ -233,9 +269,19 @@ def anthropic_is_terminal(data: str) -> bool:
         return False
 
 
+#: ONE adapter, because two callables can be handed over inconsistently
+#: — and the shipped pair ALREADY disagreed, giving opposite answers on
+#: all 17 adversarial inputs with nothing comparing them. Not the
+#: sentinel bug again (transport no longer asserts protocol) but its
+#: successor in the same class: one provider's protocol answered in two
+#: places.
+Adapter = namedtuple("Adapter", "is_terminal is_progress")
+ANTHROPIC = Adapter(anthropic_is_terminal, anthropic_is_progress)
+
+
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
-                hard_timeout_seconds: float, is_terminal, is_progress,
+                hard_timeout_seconds: float, adapter: Adapter,
                 tls: bool = False) -> dict:
     """POST a streaming request; return the assembled JSON payload.
 
@@ -303,14 +349,14 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # not, and a documented keep-alive then bought a stalled
             # provider 7.5x §5.1's budget while the row named the wrong
             # one.
-            if first and is_progress(data):
+            if first and adapter.is_progress(data):
                 first = False
                 dog.progressed()
                 on_progress()
             # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
             # not get to guess, and guessing is exactly what `[DONE]`
             # was.
-            if is_terminal(data):
+            if adapter.is_terminal(data):
                 done = True
                 break
         # DID WE END THIS? `shutdown(SHUT_RDWR)` makes the pending recv

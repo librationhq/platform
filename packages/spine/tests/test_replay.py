@@ -20,7 +20,7 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.pipeline import run_pipeline  # noqa: E402
 from packages.spine.understand.replay import (  # noqa: E402
     RecordingMissing, RecordingStale, load_transcript,
-    prompt_fingerprint, replay_client, replay_pipeline,
+    _replay_client, prompt_fingerprint, replay_pipeline,
     verify_transcript)
 
 T = db_util.TENANT
@@ -41,7 +41,7 @@ def _transcript(**over):
 class ReplayTest(unittest.TestCase):
     def test_a_recorded_step_replays_its_answer(self):
         seen = []
-        call = replay_client(_transcript())
+        call = _replay_client(_transcript())
         out = call("u1", PROMPT, lambda: seen.append(1))
         self.assertTrue(out["campus_relevant"])
         self.assertEqual(seen, [1],
@@ -52,7 +52,7 @@ class ReplayTest(unittest.TestCase):
     def test_a_MISSING_recording_FAILS_it_never_skips(self):
         """AC-8: a gate command that is not found is a FAILURE. A golden
         set with a missing transcript is the same thing one layer in."""
-        call = replay_client(_transcript())
+        call = _replay_client(_transcript())
         with self.assertRaises(RecordingMissing):
             call("u2", PROMPT, lambda: None)
 
@@ -60,7 +60,7 @@ class ReplayTest(unittest.TestCase):
         """THE ONE. §5.1 seals `prompt_hash` into `ai_runs` because the
         prompt is part of what was asked. Replaying an old answer to a
         new question is worse than untested — it LOOKS tested."""
-        call = replay_client(_transcript())
+        call = _replay_client(_transcript())
         with self.assertRaises(RecordingStale):
             call("u1", "a completely different prompt", lambda: None)
 

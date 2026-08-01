@@ -141,12 +141,21 @@ def replay_pipeline(conn, *, transcript: dict, prompts: dict, **kwargs):
     """
     from packages.spine.understand.pipeline import run_pipeline
     verify_transcript(transcript, prompts)
-    return run_pipeline(conn, call=replay_client(transcript),
+    return run_pipeline(conn, call=_replay_client(transcript),
                         prompts=prompts, **kwargs)
 
 
-def replay_client(transcript: dict):
+def _replay_client(transcript: dict):
     """A `call(step, prompt, on_progress)` over a recorded transcript.
+
+    **PRIVATE, because public was the possibility this module claimed to
+    delete and only documented.** A door reached it directly and drove a
+    STALE transcript through the real pipeline with no exception at all:
+    route `triage_review`, `causes=['transport_error']` — our bug sealed
+    as the model's. Worse than the docstring admitted: `transport_error`
+    is in §5.1a(iv)'s outage trigger set, so a stale transcript of ours
+    also floored LEP cards into the protected lane. `replay_pipeline` is
+    the entry point; the underscore is the honest signal.
 
     Reports progress before returning, because the real contract does —
     a replay that skipped `on_progress` would exercise a path the live

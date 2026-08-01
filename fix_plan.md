@@ -1111,6 +1111,33 @@ sorted; checked items are pruned once their proof is in the record.*
       un-preflighted from tests · the fixture still has no `event:`
       lines (correctly skipped, measured) and no `error` event beyond
       the truncation case.
+- [ ] **DOCKET · the NINTH door (1 P0, 2 P1s, 4 P2s, 2 P3s — cured).**
+      **It refuted a judgment I had asked it to test, and it was right
+      to.** I claimed the `ProviderHealth` lock could not be witnessed
+      behaviourally (CPython's GIL). False: `record()` clears `probing`
+      and sets `opened_at` many bytecodes later, and `admit()` reads
+      both — the window grants a SECOND half-open probe. Measured
+      200/200 unlocked vs 0/200 locked with the real clock. My tripwire
+      was also weaker than the test it replaced: a mutant keeping `with
+      self._lock:` and moving it below the read-modify-write passed it.
+      **And the P0: my progress cure was INERT against the real stream**
+      — I filtered `ping` alone, while `message_start` and
+      `content_block_start` both precede any ping and both carry zero
+      text, so the DOCUMENTED contract rode 30.01s against a 4.0s
+      budget. My fixture sent pings and nothing else: a shape the API
+      never emits. **Third commit running that a provider-protocol cure
+      was witnessed against a stream the provider does not send.**
+      Residues: `StreamTruncated.events` still has NO READER in
+      `understand/`, `triage/`, `api/` or `store/` — a cure with no
+      consumer, so a 529 payload is still flattened to
+      `detail="StreamTruncated"` one layer up · the door did NOT run
+      `evals/run_evals.py` (its gates bind and `docker rm -f`
+      `spine-intake-test-pg` and `spine-scratch-pg`, which container
+      discipline forbade) — **so future door prompts must either grant
+      the oracle explicitly or say it is out of scope** · the
+      broken-shape witness calls `self.setUp()` inside its `subTest`
+      loop, so its `count(*) == 0` assertion is trivially true per
+      iteration and `assertRaises` carries the discrimination alone.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`

@@ -51,7 +51,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from packages.spine.understand.client import CallAborted
+from packages.spine.understand.client import ABORT_CAUSES, CallAborted
 from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
@@ -96,10 +96,6 @@ BREAKER = {
     "min_samples": 4,
     "open_seconds": 30.0,
 }
-
-#: The causes a client may legitimately hand back. Anything else is a
-#: programming error in the client, and a card must not die of one.
-_ABORT_CAUSES = frozenset({"first_progress", "hard_timeout", "refusal"})
 
 #: §5.1's DAG, as data.
 ROUNDS: tuple[tuple[str, ...], ...] = (
@@ -363,7 +359,12 @@ def _await_round(pending: dict, health: ProviderHealth,
             # label, so an unknown cause degrades to the honest generic
             # rather than taking the card down with it.
             cause = slot.exc.cause
-            if cause not in _ABORT_CAUSES:
+            # BELT AND BRACES, and unreachable through the constructor
+            # now that `CallAborted` refuses an unmodelled cause at the
+            # raise site. Kept because `.cause` is a plain attribute a
+            # caller could still assign after construction — and said
+            # plainly rather than left to read as a live guard.
+            if cause not in ABORT_CAUSES:
                 out[step] = (Abstained(cause="transport_error",
                                        detail=f"unmodelled:{cause}"[:200]),
                              latency)

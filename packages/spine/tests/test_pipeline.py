@@ -223,21 +223,44 @@ class PipelineTest(unittest.TestCase):
         self.assertLessEqual(len(health.outcomes), P.BREAKER["window"],
                              "the window grew without bound")
 
-    def test_the_health_lock_is_HELD_across_the_read_modify_write(self):
-        """A TRIPWIRE, and labelled as one because no behavioural test in
-        this suite can be honest here: under CPython's GIL, `append` and
-        the slice-delete are individually atomic, so removing the lock
-        does not reliably corrupt anything — which is exactly why a door
-        mutated it away and the suite stayed green. What the lock
-        actually protects is the read-modify-write ACROSS them (and
-        `probing`), and that is a property of the source, not of an
-        outcome this suite can observe. Stated rather than faked."""
-        import inspect
-        src = inspect.getsource(P.ProviderHealth.record)
-        self.assertRegex(strip_comments(src), r"with self\._lock:",
-                         "record() no longer holds the lock — the window "
-                         "and the probe token are read-modify-written "
-                         "together and nothing else serialises them")
+    def test_the_health_lock_admits_exactly_ONE_half_open_probe(self):
+        """REPLACES A TRIPWIRE THAT WAS AN EXCUSE.
+
+        I had claimed no behavioural witness was possible here — that
+        under CPython's GIL `append` and the slice-delete are atomic, so
+        removing the lock corrupts nothing. A door refuted it exactly as
+        charged, and the reasoning was beside the point: `record()`
+        clears `probing` and sets `opened_at` MANY BYTECODES LATER, and
+        `admit()` reads both. In that window the token is free while the
+        stamp is still stale, so a SECOND probe crosses a circuit whose
+        own docstring says it admits one.
+
+        The old tripwire was weaker than the test it replaced, too: a
+        mutant that keeps `with self._lock:` and moves it below the
+        read-modify-write passed it.
+
+        Deterministic, via the class's own injected clock — no source
+        inspection, no GIL luck, no sleep.
+        """
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        clock[0] += P.BREAKER["open_seconds"] + 1
+        first, second = health.admit(), health.admit()
+        self.assertEqual((first, second), ((True, True), (False, False)),
+                         "two probes crossed a half-open circuit")
+        # …and the read-modify-write is genuinely one critical section:
+        # a RECOVERY clears the stamp and the token together, never
+        # leaving a free token beside a stale stamp. It takes enough
+        # successes to bring the WINDOW under the threshold — one is not
+        # recovery, it is a 4-of-5 window still 80% bad, and the stamp
+        # is re-stamped rather than cleared. (My first version of this
+        # assertion got that wrong about my own re-stamp cure.)
+        for _ in range(P.BREAKER["window"]):
+            health.record(True)
+        self.assertFalse(health.probing)
+        self.assertIsNone(health.opened_at)
 
     def test_the_breaker_starts_CLOSED(self):
         # AC-5's own words. A breaker that starts open would hide the
@@ -496,9 +519,16 @@ class PipelineTest(unittest.TestCase):
             if step == "u1":
                 return _claim(step)
             raise CallAborted("connect_timeout")     # not in the contract
+        # THE CONSTRAINT MOVED TO THE RAISE SITE, which is stricter:
+        # `CallAborted` now refuses an unmodelled cause at construction,
+        # so the runner never sees one. What still matters is unchanged
+        # and is what this witnesses — the card does NOT die of a client
+        # programming error.
+        with self.assertRaises(ValueError):
+            CallAborted("connect_timeout")
         out = self._run(call)
         self.assertEqual(out["claims"]["u2"].cause, "transport_error")
-        self.assertIn("unmodelled", out["claims"]["u2"].detail)
+        self.assertEqual(out["claims"]["u2"].detail, "ValueError")
         self.assertEqual(out["route"], "triage_review")
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.event_staging WHERE "
