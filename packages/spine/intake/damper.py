@@ -79,7 +79,10 @@ ADMISSION = {
     "window_seconds": 60,
 }
 
-_PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
+# The priority vocabulary and ITS ORDER live in one place only —
+# `spine.intake_priority` (0008). A Python copy that no longer drives
+# anything is a lie waiting to drift; `_priority_of`'s literals are
+# validated by the enum itself, loudly, at INSERT.
 
 # How many queued submissions a single arrival may carry forward.
 _DRAIN_BATCH = 3
@@ -209,6 +212,35 @@ def _validate(*, source_channel: str, verification_tier: str,
             raise ValueError("occurred_at must be a timestamp or None")
 
 
+# THE TWO HOT STATEMENTS, as constants — because a plan test that
+# explains a COPY of the query proves nothing about the query. These are
+# the statements the damper issues on the arrival path, and
+# `test_admission_count_is_indexed_at_flood_scale` /
+# `test_drain_claim_is_indexed_at_flood_scale` EXPLAIN these exact
+# strings. Change one and the plan test moves with it by construction.
+_ADMISSION_COUNT_SQL = (
+    "SELECT count(*) FROM spine.reports "
+    "WHERE tenant_id = %s AND source_channel = %s "
+    "AND verification_tier = 'unverified' "
+    "AND received_at > now() - make_interval(secs => %s)")
+
+# The claim reads the queue in the LAW's order — tripwire-lexicon, then
+# LEP/low-confidence, then normal (W5-P2). That order is not the text
+# collation's, so it began life as `array_position(<list>, priority)` —
+# and no btree can serve an ORDER BY on a function of a bound parameter,
+# so the index alone would have been an ornament: still a full scan and
+# a sort of the tenant's whole queue, per row claimed, on the arrival
+# path. Migration 0008 put the law's order IN THE DOMAIN (an ENUM
+# declared in that order, where the CHECK already lived); the ORDER BY
+# is now two plain columns, one ordinary btree serves it, and
+# `array_position` left the code. The index and the ordering are ONE
+# change — neither works without the other.
+_CLAIM_SQL = (
+    "SELECT overflow_id, payload, priority "
+    "FROM spine.intake_overflow WHERE tenant_id = %s "
+    "ORDER BY priority, enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+
+
 def _window_counts(conn, *, tenant_id: str,
                    source_channel: str) -> tuple[int, int]:
     """(landed_in_window, queued_backlog) — derived from the record.
@@ -220,12 +252,7 @@ def _window_counts(conn, *, tenant_id: str,
     """
     secs = ADMISSION["window_seconds"]
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT count(*) FROM spine.reports "
-            "WHERE tenant_id = %s AND source_channel = %s "
-            "AND verification_tier = 'unverified' "
-            "AND received_at > now() - make_interval(secs => %s)",
-            (tenant_id, source_channel, secs))
+        cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
         landed = cur.fetchone()[0]
         # NO age filter (door F1): an old backlog is still load. With
         # a window filter here, an unbounded queue stopped registering
@@ -362,12 +389,7 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute(
-                        "SELECT overflow_id, payload, priority "
-                        "FROM spine.intake_overflow WHERE tenant_id = %s "
-                        "ORDER BY array_position(%s::text[], priority), "
-                        "enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
-                        (tenant_id, list(_PRIORITIES)))
+                    cur.execute(_CLAIM_SQL, (tenant_id,))
                     row = cur.fetchone()
                 if row is None:
                     claimed["empty"] = True

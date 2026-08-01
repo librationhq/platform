@@ -499,6 +499,30 @@ def main() -> int:
               "lawful DEK + clock + discovery-pause land · R4's ai_runs "
               "sealed · snapshot rewrite refused BY NAME on a REAL row")
 
+        # 11 · 0008 (the first FORWARD migration) — the damper's read paths,
+        # and the closed vocabulary that moved from a CHECK into a TYPE.
+        # Dropping a constraint is lawful ONLY if what replaces it refuses
+        # everything the old one refused (v1.20: a check is never weakened,
+        # only moved), so the type is probed here exactly as the CHECK was.
+        assert psql(
+            "SELECT string_agg(enumlabel, ',' ORDER BY enumsortorder)"
+            " FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid"
+            " JOIN pg_namespace n ON n.oid = t.typnamespace"
+            " WHERE n.nspname='spine' AND t.typname='intake_priority';"
+        ) == "tripwire_lexicon,lep_low_confidence,normal", \
+            "the queue's claim order IS the type's own order (W5-P2)"
+        psql("INSERT INTO spine.intake_overflow (tenant_id, payload, priority)"
+             f" VALUES ('{TENANT}', '{{}}', 'urgent');", tenant=TENANT,
+             user="spine_app", expect_fail=True, named="intake_priority")
+        assert psql(
+            "SELECT count(*) FROM pg_indexes WHERE schemaname='spine'"
+            " AND indexname IN ('intake_overflow_claim',"
+            " 'reports_admission_window');") == "2", \
+            "the damper's own reads are indexed (round-1 door's F12)"
+        print("• 0008: the claim order IS the type's order · an out-of-domain "
+              "priority refused BY NAME (the CHECK became a type — moved, "
+              "never weakened) · both damper read-path indexes present")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

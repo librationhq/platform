@@ -28,6 +28,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.damper import (  # noqa: E402
     ADMISSION, drain_overflow, submit_report,
 )
@@ -624,6 +625,73 @@ class DamperTest(unittest.TestCase):
         age = overflow_age_seconds(self.conn, tenant_id=T)
         self.assertIsNotNone(age)
         self.assertGreaterEqual(age, 0)
+
+    # ── the damper's OWN read paths, at flood scale (door F12 → 0008) ──
+    #
+    # A denial-of-service defence whose own cost grows with the attack is
+    # not a defence. Before migration 0008 the admission check read EVERY
+    # report the tenant had ever written — on the arrival path, twice per
+    # submission — and the claim sorted the tenant's whole queue to take
+    # one row. Both tests EXPLAIN the module's OWN statement constants,
+    # never a copy, so a change to either statement moves its plan test
+    # with it by construction.
+    FLOOD = 2000
+
+    def _seed_flood(self):
+        """A tenant with a long history and a deep queue."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (T,))
+            card = cur.fetchone()[0]
+            # Old on purpose: at flood scale nearly every report is
+            # OUTSIDE the 60s window, which is exactly the shape that
+            # makes a sequential scan ruinous and an index decisive.
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, content_text, "
+                "provenance, received_at) SELECT %s, %s, 'member_web', "
+                "'unverified', 'seed', '{}', now() - interval '1 day' "
+                "FROM generate_series(1, %s)", (T, card, self.FLOOD))
+            # The priority is left to its DEFAULT: the plan under test
+            # does not turn on the distribution, and naming no priority
+            # keeps this seed readable by BOTH the text column and the
+            # enum that replaced it — so these two tests run, and fail
+            # honestly, on the commit before 0008. That the law's ORDER
+            # holds is a different property, proven by
+            # test_overflow_orders_tripwire_and_lep_first.
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "SELECT %s, '{}' FROM generate_series(1, %s)",
+                (T, self.FLOOD))
+            cur.execute("ANALYZE spine.reports")
+            cur.execute("ANALYZE spine.intake_overflow")
+
+    def _plan(self, sql, params):
+        with self.conn.cursor() as cur:
+            cur.execute("EXPLAIN " + sql, params)
+            return "\n".join(row[0] for row in cur.fetchall())
+
+    def test_admission_count_is_indexed_at_flood_scale(self):
+        self._seed_flood()
+        plan = self._plan(
+            damper._ADMISSION_COUNT_SQL,
+            (T, "member_web", ADMISSION["window_seconds"]))
+        self.assertNotIn(
+            "Seq Scan on reports", plan,
+            "the admission check reads every report ever written — the "
+            f"DoS defence's own cost grows with the flood:\n{plan}")
+        self.assertIn("Index", plan, plan)
+
+    def test_drain_claim_is_indexed_at_flood_scale(self):
+        self._seed_flood()
+        plan = self._plan(damper._CLAIM_SQL, (T,))
+        self.assertNotIn(
+            "Seq Scan on intake_overflow", plan,
+            f"claiming ONE row reads the whole queue:\n{plan}")
+        self.assertNotIn(
+            "Sort", plan,
+            "the queue is re-sorted to claim one row, per row, on the "
+            f"arrival path — the order belongs in the index:\n{plan}")
 
 
 if __name__ == "__main__":
