@@ -509,6 +509,83 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
 
+    def test_world_shaped_failures_never_delete_a_good_row_door_r5a(self):
+        # DOOR R5-A (P2): the world/poison tuple was missing three
+        # members. psycopg's OWN definition of InterfaceError is "an
+        # error related to the database INTERFACE rather than the
+        # database itself" — that is the world, by the library's words,
+        # and it was being filed as poison with a sealed reason blaming
+        # the data. MemoryError and OSError/TimeoutError likewise, and
+        # those two do NOT self-mitigate: on a healthy connection they
+        # destroy a good member's report.
+        from unittest import mock
+        import psycopg as pg
+        world = [pg.InterfaceError("connection closed"),
+                 MemoryError("out of memory"),
+                 TimeoutError("socket timed out"),
+                 OSError("network unreachable")]
+        for exc in world:
+            with self.subTest(type(exc).__name__):
+                with self.conn.cursor() as cur:
+                    cur.execute("DELETE FROM spine.intake_overflow")
+                    cur.execute("DELETE FROM spine.staging_quarantine")
+                    cur.execute("DELETE FROM spine.reports")
+                cap = ADMISSION["unverified_per_window"]
+                for i in range(cap):
+                    self._submit(f"Report {i}")
+                self._submit("A good report the world must not eat.")
+                with mock.patch(
+                        "packages.spine.intake.damper.intake_report",
+                        side_effect=exc):
+                    with self.assertRaises(type(exc)):
+                        drain_overflow(self.conn, tenant_id=T, limit=5)
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.intake_overflow"
+                            )[0][0], 1,
+                    "a world-shaped failure leaves the row CLAIMABLE")
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.staging_quarantine"
+                            )[0][0], 0,
+                    "and never seals a reason blaming data that was fine")
+
+    def test_data_failures_are_still_poison_door_r5a(self):
+        # The other side of the same cut: widening the world set must
+        # not reopen R3-A. A row-shaped failure stays dead-lettered.
+        import json
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'normal')",
+                (T, json.dumps({"source_channel": "member_web",
+                                "verification_tier": "unverified",
+                                "content_text": "x", "provenance": {}})))
+        drain_overflow(self.conn, tenant_id=T, limit=5)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
+            1, "poison is still poison")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
+
+    def test_bad_occurred_at_refused_at_entry_door_r5b(self):
+        # DOOR R5-B (P3): R4-B named TWO fields; I moved provenance to
+        # entry and left occurred_at behind, so the reporter was still
+        # told "queued — it will be picked up" and silently received a
+        # human-reconciliation item instead.
+        for bad in ("not-a-timestamp", {"y": 1}, [], 42):
+            with self.subTest(repr(bad)):
+                with self.assertRaises(ValueError):
+                    submit_report(
+                        self.conn, tenant_id=T,
+                        source_channel="member_web",
+                        reporter_ref="member-a@example.edu",
+                        verification_tier="unverified",
+                        content_text="A report with a bad occurred_at.",
+                        provenance={"source": "member_web",
+                                    "chain": "direct"},
+                        occurred_at=bad)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
+
     def test_queue_age_is_observable(self):
         # W14-2: the quiet-veto clock regime starts at card birth, so the
         # PRE-CARD queue needs its own age floor. Sustained age past the

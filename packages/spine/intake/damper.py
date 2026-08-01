@@ -65,6 +65,7 @@
 # the ledger, not silently deferred.
 import json
 import unicodedata
+from datetime import datetime
 
 import psycopg
 
@@ -82,6 +83,19 @@ _PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
 
 # How many queued submissions a single arrival may carry forward.
 _DRAIN_BATCH = 3
+
+# THE WORLD, not the row. A failure of this class says nothing about the
+# submission, so the row stays queued and claimable and drains when the
+# world recovers. psycopg's own definition of InterfaceError is "an
+# error related to the database INTERFACE rather than the database
+# itself"; OSError subsumes TimeoutError and ConnectionError.
+# SystemExit and KeyboardInterrupt are BaseException and slip past
+# `except Exception` by construction, which is the behaviour we want.
+# Everything OUTSIDE this set — DataError, IntegrityError,
+# ProgrammingError, ValueError, KeyError, TypeError — is row-shaped, and
+# stays poison. Widening here must never narrow that.
+_WORLD = (psycopg.OperationalError, psycopg.InternalError,
+          psycopg.InterfaceError, OSError, MemoryError)
 
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
 # handling is post-intake and model-fed; this only decides QUEUE ORDER.
@@ -160,7 +174,7 @@ _ALLOWED_TIERS = {
 
 
 def _validate(*, source_channel: str, verification_tier: str,
-              content_text, provenance) -> None:
+              content_text, provenance, occurred_at=None) -> None:
     if source_channel not in _ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
@@ -181,6 +195,18 @@ def _validate(*, source_channel: str, verification_tier: str,
             raise ValueError(
                 f"provenance must carry {{source, chain, time}} — "
                 f"missing {leg!r} (§5.0)")
+    # Door R5-B: R4-B named provenance AND occurred_at; I moved only
+    # one, so a bad timestamp still enqueued and the reporter was told
+    # "queued" for something that would only ever dead-letter.
+    if occurred_at is not None:
+        if isinstance(occurred_at, str):
+            try:
+                datetime.fromisoformat(occurred_at)
+            except ValueError:
+                raise ValueError(
+                    "occurred_at must be an ISO-8601 timestamp") from None
+        elif not isinstance(occurred_at, datetime):
+            raise ValueError("occurred_at must be a timestamp or None")
 
 
 def _window_counts(conn, *, tenant_id: str,
@@ -230,7 +256,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # on whichever member happened to arrive next.
     _validate(source_channel=source_channel,
               verification_tier=verification_tier,
-              content_text=content_text, provenance=provenance)
+              content_text=content_text, provenance=provenance,
+              occurred_at=occurred_at)
 
     # ponytail: the advisory lock serialises admission per
     # tenant × channel — measured ~7ms per queued submission, so ~7s at
@@ -368,8 +395,7 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
             # and asserts something about the data the code has no
             # basis for. Leave it queued and claimable; it will drain
             # when the world recovers.
-            if "id" not in claimed or isinstance(
-                    exc, (psycopg.OperationalError, psycopg.InternalError)):
+            if "id" not in claimed or isinstance(exc, _WORLD):
                 raise
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.
