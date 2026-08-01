@@ -688,11 +688,16 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Cost (running — the charter §VIII discipline)
 
-- **~2.41M subagent output tokens** across this campaign's door reviews
+- **~2.74M subagent output tokens** across this campaign's door reviews
   and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
   FINAL reported token count (resumed agents report cumulatively).
   **Main-loop spend is not visible to me and is EXCLUDED** — so this is
   a floor, labelled an estimate, never a guess dressed as a number.
+- G-13's LEG 2 (the standing drain): **~328k** across two doors, and
+  the second earned it — a P0 regression (my own cap-cure froze a fire
+  report for 100 seconds while twenty slots stood idle) plus the
+  structural reason nine cures had oscillated. Its prescription became
+  migration 0010.
 - G-13's 0008 leg alone: **~862k** across FIVE doors (152k + 198k +
   157k + 168k + 187k). **CLOSED HERE by the stopping rule I set before
   the fifth door reported: cure, push, docket the tail, move on.** The
