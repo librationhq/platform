@@ -397,8 +397,12 @@ sorted; checked items are pruned once their proof is in the record.*
       `EXPLAIN (GENERIC_PLAN)`, plus a live drain of 20 002 rows with
       the tripwire enqueued LAST returning the law's order · P1-3's
       mutation table reproduced · P2-1's decision-identity proven ·
-      v1.20 append-only clean: `git diff … -- tests | grep '^-[^-]'`
-      returns NOTHING). It also found a property I had not claimed: a
+      v1.20 append-only clean — **stated correctly at the THIRD door,
+      which caught me over-claiming this in the very commit that
+      corrected an over-claim: the grep is NOT empty (13 lines), and
+      what is true is that NO TEST METHOD was removed and every removed
+      line was replaced IN PLACE by a strictly stronger assertion**).
+      It also found a property I had not claimed: a
       DRIFTED index expression cannot produce a WRONG ORDER, because
       Postgres only matches an expression index when the expressions are
       identical — a drifted index falls back to a Sort. Slow, never
@@ -449,6 +453,44 @@ sorted; checked items are pruned once their proof is in the record.*
       `\b`-anchored so `…_window_v2` cannot satisfy a prefix match · the
       CONCURRENTLY trigger docketed below where it is drainable).
       92/92 · oracle GREEN · db-apply GREEN.]
+      [**THIRD DOOR — REFUSED on 2 P1s, `CONVERGENCE: NO` but narrowly;
+      it confirmed C2 mutation-proven, the door-2 attack genuinely dead,
+      the GRANT-drop attack failing SAFE (no vacuous "0"), no test
+      weakened, and the cost figures reconciling exactly. Both P1s had
+      one-line cures and both are closed, each SABOTAGE-VERIFIED:**
+      **P1-1 — I asserted the READ rule and never the WRITE rule.** Step
+      3b read `qual` and stopped; `with_check` sat unread in the same
+      row. An ordinary-looking new table with
+      `USING (tenant_id = spine.current_tenant()) WITH CHECK (true)`
+      passed the lint AND printed db-apply GREEN — *"all 40 non-global
+      policies carry the tenant predicate ITSELF"* — while one campus
+      INSERTED a row into another campus's table. My gate for "the
+      catalog said yes to the wrong question" had asked only half the
+      question. Now `coalesce(with_check, qual)` must ALSO equal the
+      predicate; sabotage prints `✗ … on READ and WRITE`.
+      **P1-2 — the same witness was empty a THIRD time.** Stripping
+      `--` left `/* … */`, and the door's decoy passed. Worse, it proved
+      the exact case the test exists for — `_CLAIM_SQL` and the index
+      sabotaged CONSISTENTLY, both agreeing with each other and both
+      disagreeing with the law — is caught only by the BEHAVIOURAL
+      ordering test, not by either structural one. Cured by stripping
+      both comment forms AND refusing ambiguity: exactly ONE `ARRAY`
+      literal in the statement or fail, because guessing which of two is
+      the law is how a decoy wins. Block-comment sabotage now FAILS.
+      **P2-1 — and my "what this does NOT cover" comment was false in
+      BOTH halves.** It named one uncovered case and pointed at the
+      behavioural probes as its cover; the door proved a redefined
+      `spine.current_tenant()` leaves every policy's text intact, keeps
+      steps 4 and 11 printing green, and widens for any session that
+      cooperates. So the ANCHOR's own body is now pinned in the harness
+      (sabotage prints `✗ spine.current_tenant() has been redefined`),
+      and the comment states what is genuinely uncovered instead.
+      **P3s cured**: comments stripped before the L6 scan (a prose
+      header saying "DROP TABLE" in English would have gone red with no
+      lawful cure) · the module docstring lists L6 · the policy count no
+      longer includes globals · the neighbour tenant's dead
+      `ON CONFLICT` removed so a real slug clash is loud. 92/92 ·
+      oracle GREEN · db-apply GREEN.]
       [**LEG 4 · PARKED as Q-6** with three findings that sharpen his
       choice — it is probably three seeds not one (the tripwire lane is
       where a real emergency waits) · "sustained" is a SECOND
@@ -482,6 +524,18 @@ sorted; checked items are pruned once their proof is in the record.*
       traffic.** Then index creation goes CONCURRENTLY in its own
       non-transactional file, accepting that such a file is not atomic
       and can leave an INVALID index to be reaped.
+- [ ] **DOCKET · a VIEW is outside every RLS check this repo has**
+      (0008's third door, latent residue; PRE-EXISTING). The harness's
+      catalog sweep filters `relkind='r'`, so a partitioned table or a
+      VIEW is invisible to steps 3, 3b and 11 alike — and a view over
+      `spine.reports` created WITHOUT `security_invoker` runs with its
+      owner's rights and is a **full row-level-security bypass** that
+      the lint, the catalog law, the policy-expression law and the
+      two-tenant probe would all pass green. Only ordinary tables exist
+      today (relkinds `i,r`), which is why it is a docket and not a
+      finding. Cure when the first view or partition lands: widen the
+      relkind filter to `('r','p','v','m')` and require
+      `security_invoker=on` for every view over a tenant-scoped table.
 - [ ] **DOCKET · the quarantine keeps what a shred destroys** (raised by
       0008's second door as out-of-scope-but-noted; PRE-EXISTING, not
       introduced by G-13). `spine.staging_quarantine` receives the FULL
@@ -506,18 +560,23 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Cost (running — the charter §VIII discipline)
 
-- **~1.89M subagent output tokens** across this campaign's door reviews
+- **~2.05M subagent output tokens** across this campaign's door reviews
   and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
   FINAL reported token count (resumed agents report cumulatively).
   **Main-loop spend is not visible to me and is EXCLUDED** — so this is
   a floor, labelled an estimate, never a guess dressed as a number.
-- G-13's 0008 leg alone: **~350k** across two doors (152k + 198k). What
-  it bought, stated so the price can be judged: the first door killed an
-  unnecessary schema rewrite whose justification did not survive one
-  experiment, and the second caught a law I had written that let a total
-  tenant-isolation bypass pass the complete gate GREEN. Both were mine,
-  and neither was findable by re-reading my own work — which is the
-  argument for the door in one line.
+- G-13's 0008 leg alone: **~507k** across three doors (152k + 198k +
+  157k). What it bought, stated so the price can be judged — each door
+  found something the previous one could not have, and every finding was
+  MINE: (1) an unnecessary schema rewrite whose justification did not
+  survive one experiment; (2) a law I had written that let a total
+  tenant-isolation READ bypass pass the complete gate GREEN; (3) the
+  cure for (2) asserting only the READ rule, so a cross-tenant WRITE
+  still passed GREEN — plus the same test witness proving empty for the
+  third consecutive time. **The third door's marginal value was the
+  highest of the three**, which is the argument against stopping at
+  "the engineering is confirmed". Its own convergence verdict was NO,
+  narrowly, with both P1s carrying one-line cures.
 - The single most expensive class — the slice-close adversarial passes —
   is also what caught the forged-provenance seal entering an append-only
   chain after five cheaper reviews passed it. Recorded so the cost is

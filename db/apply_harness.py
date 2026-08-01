@@ -44,6 +44,10 @@ CONTAINER = "spine-scratch-pg"
 #: as an expression rather than counted (step 3b). Changing this string is
 #: a law change: reviewed, never convenient.
 TENANT_QUAL = "(tenant_id = spine.current_tenant())"
+#: and the ONE function all of those resolve through (0001). Pinned
+#: because a redefinition leaves every policy's text intact and changes
+#: what all of them mean.
+ANCHOR_BODY = "SELECT nullif(current_setting('app.tenant_id', true), '')::uuid"
 TENANT = "00000000-0000-4000-8000-000000000001"
 #: stack-true image (D-002: pgvector rides the spine); already local from the
 #: RESEARCH §S11 PG18 spike, so no network pull on the build machine.
@@ -163,29 +167,61 @@ def main() -> int:
         # and for EVERY policy on it (a second permissive `USING (true)`
         # policy is an OR, and would otherwise pass unseen). One query,
         # no seeding, and nothing for a migration to re-spell around.
-        # What this does NOT cover, stated plainly: a policy whose text is
-        # still the expected one but whose MEANING changed because
-        # `spine.current_tenant()` was redefined. That is the shared
-        # anchor every policy resolves through, and it is caught
-        # behaviourally by step 4 below and step 11's two-tenant probe.
+        # BOTH DIRECTIONS. `qual` governs what a session may READ;
+        # `with_check` governs what it may WRITE, and a policy reading
+        #   USING (tenant_id = spine.current_tenant()) WITH CHECK (true)
+        # is an ordinary-looking new table that lets one campus INSERT
+        # rows into another campus's data — measured, and it passed the
+        # first version of this very check. `with_check` defaults to
+        # `qual` when omitted (all 39 policies today), so `coalesce` is
+        # the honest read of the effective write rule.
+        #
+        # And the ANCHOR ITSELF, because every policy above resolves
+        # through one function: `CREATE OR REPLACE FUNCTION
+        # spine.current_tenant()` can leave every policy's text intact
+        # while changing what all 39 of them MEAN. The behavioural probes
+        # do not catch it — a redefinition that only widens when the
+        # session cooperates (`SET app.override_tenant = …`) leaves
+        # steps 4 and 11 printing green, which was measured, not
+        # imagined. So the anchor's body is pinned here too.
+        #
+        # What this still does NOT cover, stated so nobody rests on it:
+        # step 3 only sees `relkind='r'`, so a partitioned table or a
+        # VIEW is outside every check in this harness — and a view over
+        # `spine.reports` without `security_invoker` would be a full RLS
+        # bypass none of this would see. Docketed; only ordinary tables
+        # exist today.
+        anchor = psql(
+            "SELECT prosrc FROM pg_proc p JOIN pg_namespace n"
+            " ON n.oid = p.pronamespace"
+            " WHERE n.nspname='spine' AND p.proname='current_tenant';")
+        if " ".join(anchor.split()) != ANCHOR_BODY:
+            print("db-apply: ✗ spine.current_tenant() has been redefined — "
+                  f"every policy resolves through it:\n  {anchor!r}")
+            return 1
         quals = psql(
             "SELECT schemaname || '.' || tablename, policyname, cmd,"
-            " coalesce(qual, '<no USING clause>')"
+            " coalesce(qual, '<no USING clause>'),"
+            " coalesce(with_check, qual, '<no rule at all>')"
             " FROM pg_policies WHERE schemaname IN ('spine','intake_meta');")
-        wrong = []
+        wrong, checked = [], 0
         for line in quals.splitlines():
-            name, policy, cmd, qual = line.split("|")
+            name, policy, cmd, qual, with_check = line.split("|")
             if name in GLOBALS:
                 continue
+            checked += 1
             if (policy != "tenant_isolation" or cmd != "ALL"
-                    or " ".join(qual.split()) != TENANT_QUAL):
+                    or " ".join(qual.split()) != TENANT_QUAL
+                    or " ".join(with_check.split()) != TENANT_QUAL):
                 wrong.append(line)
         if wrong:
             print("db-apply: ✗ a policy EXISTS but does not isolate by "
-                  f"tenant (expected qual {TENANT_QUAL!r}):", wrong)
+                  f"tenant on READ and WRITE (expected {TENANT_QUAL!r} for "
+                  "both qual and with_check):", wrong)
             return 1
-        print(f"• policies: all {len(quals.splitlines())} non-global policies "
-              f"carry the tenant predicate ITSELF, not merely a policy count")
+        print(f"• policies: the anchor is unredefined and all {checked} "
+              "non-global policies carry the tenant predicate ITSELF on "
+              "BOTH read and write — not merely a policy count")
 
         # 4 · behavioral probes — AS A NON-SUPERUSER APP ROLE (a superuser
         # bypasses RLS entirely, so superuser RLS probes prove nothing; the

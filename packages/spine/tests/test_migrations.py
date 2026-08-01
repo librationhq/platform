@@ -15,7 +15,11 @@ The laws it holds today:
   L4  seeds are fictional-only (@example.edu / 555-01xx registers; the
       demo's PII law carried per D-009) — no real-looking person-data;
   L5  no INSERT carries an inline email/phone outside the fictional
-      registers.
+      registers;
+  L6  from 0008 forward, the ENUMERATED weakening spellings cannot land
+      unreviewed — a tripwire over known shapes, NOT a proof that
+      nothing was weakened (see the note above `_WEAKENING`; the
+      isolation law's real proof is behavioural, in the apply harness).
 """
 from __future__ import annotations
 
@@ -140,8 +144,16 @@ class TestMigrationCorpus(unittest.TestCase):
             version = p.name.split("_")[0]
             if version in MIGRATION_ZERO:
                 continue
+            # COMMENTS STRIPPED FIRST. These files carry 70-line prose
+            # headers, and a sentence like "this migration does not DROP
+            # TABLE anything" would trip the tripwire with no lawful
+            # cure available — the documented escape hatch asks for a
+            # `named=` re-witness in the harness, which cannot be
+            # written for an English sentence. A comment weakens nothing.
+            sql = re.sub(r"--[^\n]*|/\*.*?\*/", "", p.read_text(),
+                         flags=re.S)
             found = [" ".join(m.split()).upper()
-                     for m in _WEAKENING.findall(p.read_text())]
+                     for m in _WEAKENING.findall(sql)]
             allowed = [" ".join(a.split()).upper()
                        for a in ALLOWED_WEAKENINGS.get(version, [])]
             self.assertEqual(

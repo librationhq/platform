@@ -749,10 +749,12 @@ class DamperTest(unittest.TestCase):
         # per-tenant limiter must never permit.
         with self.conn.cursor() as cur:
             cur.execute(
+                # No ON CONFLICT: the container is rebuilt per class, so
+                # a conflict here would mean a real slug/uuid mistake and
+                # should be loud rather than swallowed.
                 "INSERT INTO spine.tenants (tenant_id, slug, display_name,"
                 " synthetic) VALUES (%s, 'neighbour-college',"
-                " 'Neighbour College (synthetic)', true)"
-                " ON CONFLICT DO NOTHING", (self.NEIGHBOUR,))
+                " 'Neighbour College (synthetic)', true)", (self.NEIGHBOUR,))
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload) "
                 "SELECT %s, '{}' FROM generate_series(1, %s)",
@@ -803,19 +805,27 @@ class DamperTest(unittest.TestCase):
         def literal_list(sql, what):
             """The ARRAY literal as an ORDERED list — never a substring.
 
-            Twice now a substring check here has been an empty witness.
-            First it searched the whole migration FILE, so the law's
-            order appearing in prose passed while the index put the
-            EMERGENCY LAST. Anchoring to the CREATE INDEX statement did
-            not fix it: a comment INSIDE the statement satisfied the
-            substring just as well (proven by sabotage — the test still
-            passed). A substring cannot express "these values, in this
-            order, and nothing else", so it is the wrong instrument.
-            Strip the comments, take the actual literal, compare it.
+            This witness has now been empty THREE times, each time
+            because it read a PROXY for the law rather than the law:
+              1. it searched the whole migration FILE, so the order
+                 appearing in prose passed while the index put the
+                 EMERGENCY LAST;
+              2. anchored to the CREATE INDEX statement, a `--` comment
+                 INSIDE the statement satisfied it just as well;
+              3. stripping `--`, a `/* … */` decoy did the same.
+            Each fix was correct and each left a proxy standing. So this
+            strips BOTH comment forms and then refuses AMBIGUITY: if the
+            statement carries more than one ARRAY literal there is no
+            single "the list", and guessing which one is law is how a
+            decoy wins. Exactly one, or fail.
             """
-            m = re.search(r"ARRAY\[([^\]]+)\]", re.sub(r"--[^\n]*", "", sql))
-            self.assertIsNotNone(m, f"{what}: no ARRAY literal at all")
-            return [v.strip().strip("'") for v in m.group(1).split(",")]
+            clean = re.sub(r"--[^\n]*|/\*.*?\*/", "", sql, flags=re.S)
+            lits = re.findall(r"ARRAY\[([^\]]+)\]", clean)
+            self.assertEqual(
+                len(lits), 1,
+                f"{what}: expected exactly ONE ARRAY literal, found "
+                f"{len(lits)} — an ambiguous statement cannot be checked")
+            return [v.strip().strip("'") for v in lits[0].split(",")]
 
         law = list(damper._PRIORITIES)
         self.assertEqual(literal_list(damper._CLAIM_SQL, "_CLAIM_SQL"), law,
