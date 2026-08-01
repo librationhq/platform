@@ -165,6 +165,155 @@ class DamperTest(unittest.TestCase):
             self._q("SELECT count(*) FROM spine.intake_overflow "
                     "WHERE drained_at IS NULL")[0][0], 0)
 
+    def test_two_drainers_never_double_land_door_f3(self):
+        # DOOR F3 (P1, live-proven twice — crash schedule AND plain
+        # concurrency): the drainer SELECTed without a lock and stamped
+        # `drained_at` OUTSIDE intake_report's transaction, so one
+        # submission landed TWICE in the INSERT-only sealed chain, where
+        # a duplicate can never be removed. The repo cured this exact
+        # class one file over with FOR UPDATE; the damper had not.
+        import threading
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap):
+            self._submit(f"Report {i}")
+        for i in range(6):
+            self._submit(f"Queued submission {i}")
+        barrier = threading.Barrier(2)
+        counts = []
+
+        def drain():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+            barrier.wait()
+            counts.append(len(drain_overflow(conn, tenant_id=T, limit=10)))
+            conn.close()
+
+        threads = [threading.Thread(target=drain) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sum(counts), 6,
+                         "six queued rows must drain exactly six times "
+                         "in total, however many drainers race")
+        dupes = self._q(
+            "SELECT content_text, count(*) FROM spine.reports "
+            "GROUP BY content_text HAVING count(*) > 1")
+        self.assertEqual(dupes, [],
+                         "a duplicate in the INSERT-only chain can never "
+                         "be removed — it must never be written")
+
+    def test_drain_preserves_occurred_at_door_f5(self):
+        # DOOR F5 (P2): occurred_at was carried into the queue correctly
+        # and then dropped on the floor by the drain — in the very step
+        # whose law is "never dropped".
+        from datetime import datetime, timezone
+        when = datetime(2026, 7, 31, 2, 14, tzinfo=timezone.utc)
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap):
+            self._submit(f"Report {i}")
+        submit_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-b@example.edu",
+            verification_tier="unverified",
+            content_text="It started during the night shift.",
+            provenance={"source": "member_web", "chain": "direct"},
+            occurred_at=when)
+        drain_overflow(self.conn, tenant_id=T, limit=5)
+        got = self._q(
+            "SELECT occurred_at FROM spine.reports "
+            "WHERE content_text = %s",
+            "It started during the night shift.")
+        self.assertEqual(got[0][0], when,
+                         "the reporter's own 'when' must survive the queue")
+
+    def test_drained_row_leaves_no_plaintext_behind_door_f4(self):
+        # DOOR F4 (P1): the queue held raw content AND the reporter's
+        # contact in `intake_overflow.payload` with no envelope, and the
+        # row was only STAMPED on drain — so a crypto-shred reported
+        # success while the plaintext and the contact sat in the queue
+        # table. The same over-claim class the envelope cure already
+        # caught once, recreated one table over, on person-implicating
+        # content the shield law exists for.
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap):
+            self._submit(f"Report {i}")
+        secret = "A sensitive account naming a supervisor."
+        self._submit(secret, ref="night-custodian@example.edu")
+        drain_overflow(self.conn, tenant_id=T, limit=5)
+        left = self._q("SELECT count(*) FROM spine.intake_overflow "
+                       "WHERE payload::text LIKE %s", f"%{secret}%")
+        self.assertEqual(left[0][0], 0,
+                         "the queue row must be GONE once its report "
+                         "exists — the landed Report and its sealed "
+                         "event are the record")
+        refs = self._q("SELECT count(*) FROM spine.intake_overflow "
+                       "WHERE payload::text LIKE %s",
+                       "%night-custodian@example.edu%")
+        self.assertEqual(refs[0][0], 0, "and the contact with it")
+
+    def test_backlog_keeps_the_door_damped_door_f1(self):
+        # DOOR F1 (P1): the window counted only overflow enqueued in the
+        # last 60s, so an unbounded backlog stopped registering as load
+        # and the door reopened to full rate while the queue grew
+        # forever. Backlog is pressure, whatever its age.
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap * 2):
+            self._submit(f"Report {i}")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.intake_overflow "
+                "SET enqueued_at = now() - interval '2 hours'")
+            cur.execute(
+                "UPDATE spine.reports "
+                "SET received_at = now() - interval '2 hours'")
+        out = self._submit("Arriving while a stale backlog waits.")
+        self.assertEqual(out["disposition"], "overflowed",
+                         "an old backlog still damps the door — "
+                         "otherwise the queue grows without bound")
+
+    def test_cap_holds_under_concurrency_door_f6(self):
+        # DOOR F6 (P2): check-then-act. 40 simultaneous submissions all
+        # read a load below the cap and all admitted — the cap was
+        # really cap + in-flight-workers. Every test submitted
+        # sequentially, so the suite could not see it. Same TOCTOU class
+        # the repo already cured for the deflection seal.
+        import threading
+        cap = ADMISSION["unverified_per_window"]
+        n = cap + 20
+        barrier = threading.Barrier(n)
+        results = []
+        lock = threading.Lock()
+
+        def one(i):
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+            barrier.wait()
+            out = submit_report(
+                conn, tenant_id=T, source_channel="member_web",
+                reporter_ref=f"member-c{i}@example.edu",
+                verification_tier="unverified",
+                content_text=f"Simultaneous submission {i}.",
+                provenance={"source": "member_web", "chain": "direct"})
+            with lock:
+                results.append(out["disposition"])
+            conn.close()
+
+        threads = [threading.Thread(target=one, args=(i,)) for i in range(n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        admitted = results.count("admitted")
+        self.assertEqual(len(results), n, "nothing is lost under load")
+        self.assertLessEqual(admitted, cap,
+                             f"the cap must be a CAP: {admitted} admitted "
+                             f"against a cap of {cap}")
+
     def test_queue_age_is_observable(self):
         # W14-2: the quiet-veto clock regime starts at card birth, so the
         # PRE-CARD queue needs its own age floor. Sustained age past the

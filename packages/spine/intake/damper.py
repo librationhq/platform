@@ -28,7 +28,20 @@
 # history (reports + still-queued overflow). A counter table would be a
 # second source of truth that could disagree with the record.
 #
-# SCOPE, DECLARED HONESTLY (this is legs 2, 3 and 5 of the law's four):
+# SCOPE, DECLARED HONESTLY — the law has FIVE legs, and one of them is
+# NOT closed here:
+#
+#   **SEC-5 REMAINS OPEN.** The law's rate-limit clause names two
+#   targets: `unverified` intake AND **safety-desk handoff issuance**.
+#   Only the first is damped here. The §5.8 handoff is unbuilt, so it
+#   cannot be limited yet — but SEC-5's actual mechanism is
+#   *per-tripwire handoff-with-human-confirmation*, and leg 5's priority
+#   ordering CONCENTRATES that attack: a flood seeded with emergency
+#   words drains first and becomes handoffs first. So this commit damps
+#   the volume and re-points the residue; it does not close SEC-5.
+#   Closing it is the §5.8 slice's obligation, recorded in the ledger.
+#
+# The remaining out-of-scope legs (this lands legs 2a, 3 and 5):
 # the content-keyed near-duplicate throttle (leg 1) needs a short-clock
 # key store keyed BEFORE a report exists — `intake_meta.report_meta` is
 # keyed by report_id and cannot serve it — so it needs migration 0008
@@ -52,10 +65,22 @@ ADMISSION = {
 
 _PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
 
+# How many queued submissions a single arrival may carry forward.
+_DRAIN_BATCH = 3
+
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
-# handling is post-intake and model-fed; this only decides QUEUE ORDER,
-# and it errs toward flagging (the cheap direction: a mis-flagged English
-# report is merely drained earlier).
+# handling is post-intake and model-fed; this only decides QUEUE ORDER.
+# BOTH its error directions are named honestly, because the earlier
+# comment claimed only one (door F7):
+#   · terse English ("Broken window third floor east wing") trips the
+#     ratio and is drained EARLY — harmless to that reporter, but it
+#     dilutes the lane, so the ratio stays deliberately low;
+#   · a SHORT unaccented non-English report ("La puerta no cierra")
+#     falls under the word floor and is drained as `normal` — a real
+#     miss, in the starvation class this leg exists to prevent. The
+#     floor is 6 words because below that a stopword ratio is noise,
+#     not signal. Closing that gap needs the content-key store (leg 1)
+#     or the model (§5.1), and it is docketed, not pretended away.
 _COMMON_EN = {
     "the", "a", "an", "is", "in", "on", "and", "to", "of", "it",
     "there", "not", "at", "my", "we", "for", "with", "this", "that",
@@ -65,10 +90,28 @@ _COMMON_EN = {
 }
 
 
+# Door F7: an iOS smart apostrophe, an em dash or an emoji is NOT
+# language evidence, and flooding the LEP lane with ordinary
+# mobile-typed English dilutes the very floor W5-P2 built. Normalise
+# those away first — but NEVER fold accents (tripwire._fold does, which
+# is why it cannot be reused here): the accent IS the signal.
+_TYPOGRAPHIC = str.maketrans({
+    "\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"',
+    "\u2014": "-", "\u2013": "-", "\u2026": "...",
+})
+
+
+def _script_evidence(text: str) -> bool:
+    t = text.translate(_TYPOGRAPHIC)
+    t = "".join(c for c in t
+                if not unicodedata.category(c).startswith("S"))
+    return any(unicodedata.combining(c) or ord(c) > 0x24F
+               for c in unicodedata.normalize("NFD", t))
+
+
 def _looks_lep_or_low_confidence(text: str) -> bool:
-    if any(unicodedata.combining(c) or ord(c) > 0x24F
-           for c in unicodedata.normalize("NFD", text)):
-        return True  # non-Latin-1 script or accented text
+    if _script_evidence(text):
+        return True  # non-Latin-1 script or genuinely accented text
     words = [w.strip(".,;:!?¿¡\"'").lower() for w in text.split()]
     if not words:
         return True
@@ -77,7 +120,7 @@ def _looks_lep_or_low_confidence(text: str) -> bool:
     # the floor, only script evidence decides — guessing from ratio here
     # would mis-order the queue on sentence length, which is not a
     # language signal at all.
-    if len(words) < 8:
+    if len(words) < 6:
         return False
     hits = sum(1 for w in words if w in _COMMON_EN)
     return (hits / len(words)) < 0.15
@@ -106,11 +149,13 @@ def _window_load(conn, *, tenant_id: str, source_channel: str) -> int:
             "AND received_at > now() - make_interval(secs => %s)",
             (tenant_id, source_channel, secs))
         landed = cur.fetchone()[0]
+        # NO age filter (door F1): an old backlog is still load. With
+        # a window filter here, an unbounded queue stopped registering
+        # after 60s and the door reopened at full rate while the queue
+        # grew forever.
         cur.execute(
             "SELECT count(*) FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND drained_at IS NULL "
-            "AND enqueued_at > now() - make_interval(secs => %s)",
-            (tenant_id, secs))
+            "WHERE tenant_id = %s", (tenant_id,))
         queued = cur.fetchone()[0]
     return landed + queued
 
@@ -127,25 +172,52 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter is owed an honest "received, not yet
                   processed" — which the surface must say.
     """
-    damped = (verification_tier == "unverified"
-              and _window_load(conn, tenant_id=tenant_id,
-                               source_channel=source_channel)
-              >= ADMISSION["unverified_per_window"])
-    if not damped:
-        out = intake_report(
-            conn, tenant_id=tenant_id, source_channel=source_channel,
-            reporter_ref=reporter_ref, verification_tier=verification_tier,
-            content_text=content_text, provenance=provenance,
-            occurred_at=occurred_at)
-        return {"disposition": "admitted", **out}
-
-    payload = {
-        "source_channel": source_channel, "reporter_ref": reporter_ref,
-        "verification_tier": verification_tier,
-        "content_text": content_text, "provenance": provenance,
-        "occurred_at": occurred_at.isoformat() if occurred_at else None,
-    }
+    # ONE DECISION, ONE LOCK (door F6): the read-then-write was a
+    # check-then-act race — 40 simultaneous submissions each read a load
+    # below the cap and all admitted, so the real cap was cap + workers.
+    # A transaction-scoped advisory lock keyed on the SAME structural
+    # axis as the limiter itself (tenant × channel — never a person)
+    # makes the decision serial without a lock table.
+    cap = ADMISSION["unverified_per_window"]
     with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{tenant_id}:{source_channel}",))
+
+        # OPPORTUNISTIC DRAIN (door F1): the surface promises a queued
+        # report "will be picked up", and until this, nothing picked it
+        # up — a queue with no drainer is a dropped intake wearing a
+        # receipt. There is no standing worker yet (the procrastinate
+        # runner is a declared dependency, not a running process —
+        # docketed), so the door carries a little of the queue forward
+        # whenever the flood leaves headroom. The queue therefore flows
+        # as soon as the surge eases, and the backlog itself keeps the
+        # door damped until it does.
+        headroom = cap - _window_load(conn, tenant_id=tenant_id,
+                                      source_channel=source_channel)
+        if headroom > 0:
+            _drain_locked(conn, tenant_id=tenant_id,
+                          limit=min(_DRAIN_BATCH, headroom))
+
+        damped = (verification_tier == "unverified"
+                  and _window_load(conn, tenant_id=tenant_id,
+                                   source_channel=source_channel) >= cap)
+        if not damped:
+            out = intake_report(
+                conn, tenant_id=tenant_id, source_channel=source_channel,
+                reporter_ref=reporter_ref,
+                verification_tier=verification_tier,
+                content_text=content_text, provenance=provenance,
+                occurred_at=occurred_at)
+            return {"disposition": "admitted", **out}
+
+        payload = {
+            "source_channel": source_channel, "reporter_ref": reporter_ref,
+            "verification_tier": verification_tier,
+            "content_text": content_text, "provenance": provenance,
+            "occurred_at": occurred_at.isoformat() if hasattr(
+                occurred_at, "isoformat") else occurred_at,
+        }
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow "
@@ -158,34 +230,55 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
 
 
 def drain_overflow(conn, *, tenant_id: str, limit: int = 20) -> list[dict]:
-    """Drain the queue in the law's own order, oldest first within each.
+    """Drain in the law's own order — atomically, one row at a time.
 
-    A drained submission becomes a REAL typed Report on the sealed path
-    — the queue defers intake, it never replaces it.
+    EACH row is CLAIMED and LANDED and REMOVED inside ONE transaction
+    (door F3): `FOR UPDATE SKIP LOCKED` so two drainers can never take
+    the same row, and the landing + the removal commit together so no
+    crash schedule can land a report twice. A duplicate in the
+    INSERT-only chain can never be removed, so it must never be written.
+
+    The row is DELETED rather than stamped (door F4): once the typed
+    Report and its sealed event exist, THEY are the record — leaving the
+    payload behind would keep the reporter's words and contact in a
+    table no crypto-shred touches.
     """
+    return _drain_locked(conn, tenant_id=tenant_id, limit=limit)
+
+
+def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
     drained = []
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT overflow_id, payload, priority FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND drained_at IS NULL "
-            "ORDER BY array_position(%s::text[], priority), enqueued_at "
-            "LIMIT %s",
-            (tenant_id, list(_PRIORITIES), limit))
-        rows = cur.fetchall()
-    for overflow_id, payload, priority in rows:
-        out = intake_report(
-            conn, tenant_id=tenant_id,
-            source_channel=payload["source_channel"],
-            reporter_ref=payload.get("reporter_ref"),
-            verification_tier=payload["verification_tier"],
-            content_text=payload["content_text"],
-            provenance=payload["provenance"])
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.intake_overflow SET drained_at = now() "
-                "WHERE overflow_id = %s", (overflow_id,))
-        drained.append({"priority": priority, "overflow_id": str(overflow_id),
-                        **out})
+    for _ in range(limit):
+        landed = None
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT overflow_id, payload, priority "
+                    "FROM spine.intake_overflow WHERE tenant_id = %s "
+                    "ORDER BY array_position(%s::text[], priority), "
+                    "enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+                    (tenant_id, list(_PRIORITIES)))
+                row = cur.fetchone()
+            if row is None:
+                break
+            overflow_id, payload, priority = row
+            out = intake_report(
+                conn, tenant_id=tenant_id,
+                source_channel=payload["source_channel"],
+                reporter_ref=payload.get("reporter_ref"),
+                verification_tier=payload["verification_tier"],
+                content_text=payload["content_text"],
+                provenance=payload["provenance"],
+                # door F5: the reporter's own "when" survives the queue.
+                occurred_at=payload.get("occurred_at"))
+            with conn.cursor() as cur:
+                cur.execute(
+                    "DELETE FROM spine.intake_overflow "
+                    "WHERE overflow_id = %s", (overflow_id,))
+            landed = {"priority": priority,
+                      "overflow_id": str(overflow_id), **out}
+        if landed is not None:
+            drained.append(landed)
     return drained
 
 
@@ -202,6 +295,6 @@ def overflow_age_seconds(conn, *, tenant_id: str):
         cur.execute(
             "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
             "FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND drained_at IS NULL", (tenant_id,))
+            "WHERE tenant_id = %s", (tenant_id,))
         val = cur.fetchone()[0]
     return float(val) if val is not None else None

@@ -62,7 +62,12 @@ export function ReportPage() {
     // seal needs a report to attach to, so it seals only when there is
     // one. Claiming a seal for a record that does not exist would be
     // the false event the whole seal-at-render rule exists to prevent.
-    return <Deflection reportId={result.report_id} />
+    return (
+      <Deflection
+        reportId={result.report_id}
+        queued={result.disposition === 'queued'}
+      />
+    )
   }
 
   return (
@@ -135,7 +140,13 @@ export function ReportPage() {
   )
 }
 
-function Deflection({ reportId }: { reportId: string | null }) {
+function Deflection({
+  reportId,
+  queued,
+}: {
+  reportId: string | null
+  queued: boolean
+}) {
   // §5.8: the deflection RENDERED — seal it now, exactly once. The seal
   // fires from the render effect, never from the submit path: a seal for
   // an unshown surface would be a false event.
@@ -160,11 +171,20 @@ function Deflection({ reportId }: { reportId: string | null }) {
         or Campus Safety at <strong>555-0199 (demo)</strong> — a person
         answers, immediately.
       </p>
-      <p>
-        Your report was <strong>not discarded</strong> — it continues on
-        the normal path too, and the campus team will see it. Redirecting
-        you to people is a step we record, not an exit.
-      </p>
+      {queued ? (
+        <p>
+          Your report is <strong>saved but still waiting in line</strong> —
+          campus is receiving an unusual number of reports right now, so
+          it has not been opened yet and has no reference number.{' '}
+          <strong>Do not wait for it.</strong> Call the numbers above.
+        </p>
+      ) : (
+        <p>
+          Your report was <strong>not discarded</strong> — it continues on
+          the normal path too, and the campus team will see it.
+          Redirecting you to people is a step we record, not an exit.
+        </p>
+      )}
       <p className="dim">
         This screen is shown by a fixed rule, before any AI reads your
         report. It errs toward showing you this — a false alarm here is

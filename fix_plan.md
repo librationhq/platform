@@ -216,6 +216,63 @@ sorted; checked items are pruned once their proof is in the record.*
       CHECK and has ZERO code references. Red-first, door before push;
       the "no person-attached limit exists in v1 by structure" law binds
       the design (any such limit is a judgment).
+      [**DOOR ROUND 1 — REFUSED on FOUR P1s, all cured red-first.**
+      The door read the law clause by clause and found my scope claim
+      inexact: "legs 2, 3 and 5 land" was really 2a and half of 3.
+      **F1:** the queue had NO DRAINER — `drain_overflow` had zero
+      callers while the surface promised "it will be picked up". "A
+      queue with no drainer is a dropped intake wearing a receipt."
+      Worse, `_window_load` counted only overflow enqueued in the last
+      60s, so an unbounded backlog stopped registering as load and the
+      door reopened at full rate. CURED: backlog counts as pressure
+      whatever its age, and the door DRAINS opportunistically whenever
+      the flood leaves headroom (a standing worker is docketed — the
+      procrastinate dep is declared, not running).
+      **F2:** the law's rate-limit clause names TWO targets —
+      unverified intake AND **safety-desk handoff issuance** — and only
+      the first is damped. The §5.8 send is unbuilt so it cannot be
+      limited yet, but leg 5's priority ordering CONCENTRATES the
+      attack (a flood seeded with emergency words drains first and
+      becomes handoffs first). **SEC-5 IS THEREFORE NOT CLOSED — it is
+      damped and re-pointed.** Declared in the module header and here;
+      closing it is the §5.8 slice's obligation.
+      **F3:** `drain_overflow` DOUBLE-LANDED into the INSERT-only chain
+      — proven twice, on a crash schedule AND with two concurrent
+      drainers (6 queued rows → 12 reports). The stamp sat outside
+      `intake_report`'s transaction and the SELECT took no lock. CURED:
+      each row is CLAIMED (`FOR UPDATE SKIP LOCKED`), landed, and
+      REMOVED inside ONE transaction. The repo had cured this exact
+      class one file over for the deflection seal; the damper had not.
+      **F4:** the queue held raw content AND the reporter's contact with
+      no envelope, and the row was only stamped — so a crypto-shred
+      reported success while the plaintext sat in `intake_overflow`.
+      The same over-claim class the envelope cure already caught once,
+      recreated one table over, on person-implicating content the
+      SHIELD law exists for. CURED by DELETE-on-drain: once the typed
+      Report and its sealed event exist, THEY are the record.
+      **F5** occurred_at was silently dropped by the drain — in the
+      step whose law is "never dropped"; one keyword argument + a
+      round-trip test. **F6** the cap was not a cap under concurrency
+      (40 simultaneous → 40 admitted); CURED with a transaction-scoped
+      advisory lock keyed on the same structural axis as the limiter
+      itself, never a person. **F7** the LEP heuristic tripped on iOS
+      smart apostrophes, em dashes and emoji (diluting the very lane
+      W5-P2 built) and its 8-word floor hid SHORT non-English reports;
+      CURED — typographic/emoji normalisation that deliberately does
+      NOT fold accents (the accent IS the signal, which is why
+      tripwire._fold cannot be reused), floor lowered to 6, and BOTH
+      error directions now stated where the old comment claimed only
+      the flattering one. **F10** the surface told a QUEUED emergency
+      reporter their report "continues on the normal path" — false, and
+      false on the gravest path; it now says saved-but-waiting and
+      "do not wait for it". **DOCKETED:** F11 the deflection fact is
+      destroyed rather than deferred for a queued emergency (one
+      boolean in the payload, at the §5.8 slice) · F12 neither
+      `reports` nor `intake_overflow` carries ANY index, so the DoS
+      damper's own admission check seq-scans every report ever written
+      — migration 0008, with leg 1's key store · the standing drain
+      worker · leg 4's Registry-seeded alarm threshold (parked for the
+      founder below).]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
