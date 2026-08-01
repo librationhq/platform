@@ -48,7 +48,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -101,33 +100,81 @@ BREAKER = {
 ROUNDS: tuple[tuple[str, ...], ...] = (
     ("u1",), ("u2", "u3", "u4", "u5"), ("u6", "u7", "u8"))
 
-#: ONE POOL PER CARD, sized to the DAG's widest round.
+#: ONE DAEMON THREAD PER STEP. **NO POOL — and the pool is what two
+#: doors kept finding harm in.**
 #:
-#: **THIS WAS A SHARED PROCESS-WIDE POOL OF 8, AND A DOOR MEASURED THAT
-#: CURE DOING WORSE HARM THAN THE ONE IT FIXED.** Rounds of four mean
-#: exactly two concurrent cards saturate eight workers. Four cards
-#: against a provider answering in **50 ms** got **zero of eight calls
-#: through** — 4.05s each, every card to `triage_review` with only `u1`
-#: — and the shared circuit then opened against a provider that was
-#: perfectly healthy: the very P0 the shared pool was introduced to
-#: cure, re-entered through the queue. The same scenario on a per-card
-#: pool: 0.53s per card, 8/8 calls through, circuit closed.
+#: It was a shared process-wide executor of 8: rounds of four meant two
+#: concurrent cards saturated it, and four cards against a provider
+#: answering in 50ms got ZERO of eight calls through while the shared
+#: circuit opened against a provider that was fine. Cured to one
+#: executor per card — and a door then measured the cure's own claim
+#: false at the exact numbers the commit cited: `shutdown(wait=False,
+#: cancel_futures=True)` cancels QUEUED futures only, and
+#: `ThreadPoolExecutor`'s workers are non-daemon, so
+#: `threading._register_atexit` joins them at interpreter shutdown. A
+#: card freed in 0.53s still held the PROCESS for 20.27s — a restart
+#: that hangs during exactly the outage the breaker exists to survive.
 #:
-#: What the shared pool bought was a bound on orphan threads (a door
-#: counted 49 live after twelve cards during an outage). That is real,
-#: and it is a P2 against a P0 — head-of-line blocking silently
-#: converted one provider stall into a queue-wide outage AND sealed
-#: unerasable rows blaming the provider for it. So the bound comes back
-#: to where it can be enforced without starving anyone: this pool is
-#: per-card and shut down without waiting, and the ceiling on
-#: CONCURRENT CARDS belongs to the standing worker that dispatches them
-#: — docketed, and it is the only place that can size it honestly.
-POOL_WORKERS = max(len(r) for r in ROUNDS)
+#: A pool was never the right primitive here. Its queue is what
+#: manufactures head-of-line blocking, and its non-daemon threads are
+#: what own the exit. A daemon thread per step has neither: nothing is
+#: ever queued behind anything, and the interpreter never waits. This is
+#: also less code than the pool it replaces.
+#:
+#: WHAT IT COSTS, named rather than hidden: a hung call leaks its thread
+#: for the life of the process. The 30s backstop bounds OUR WAIT, never
+#: the thread — only a socket deadline inside the client can do that,
+#: and that belongs to the client seam. Docketed.
 
 
-def _pool() -> ThreadPoolExecutor:
-    return ThreadPoolExecutor(max_workers=POOL_WORKERS,
-                              thread_name_prefix="u-step")
+@dataclass
+class _Slot:
+    """One step's in-flight state. Timestamps, not just flags.
+
+    `progress_at` is a MOMENT because a door proved a flag cannot carry
+    this law: `Event.wait()` returns True instantly for an event already
+    set, so asking "is it set now" measures nothing about WHEN the first
+    token arrived. Five steps whose first token came at 20s against a 4s
+    budget were accepted, and §8.1's 60s ceiling was measured breached
+    at 75.1s with a spotless record — no degradation, no cause, eight
+    clean claims.
+    """
+
+    started: float
+    dispatched: threading.Event = field(default_factory=threading.Event)
+    done: threading.Event = field(default_factory=threading.Event)
+    progress_at: float | None = None
+    done_at: float | None = None
+    result: Any = None
+    exc: BaseException | None = None
+
+
+def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
+    """Start the step. **DAEMON — the interpreter never joins it.**
+
+    Its own function so the daemon flag has a seam a test can reach: a
+    witness that constructs its own thread proves a property of Python,
+    not of this file, and a door's mutation of the flag escaped exactly
+    that way.
+    """
+    threading.Thread(target=_run_step, args=(call, step, prompt, slot),
+                     name=f"u-step-{step}", daemon=True).start()
+
+
+def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
+    slot.dispatched.set()
+
+    def on_progress() -> None:
+        if slot.progress_at is None:
+            slot.progress_at = time.monotonic()
+
+    try:
+        slot.result = call(step, prompt, on_progress)
+    except BaseException as exc:            # noqa: BLE001 — recorded, not swallowed
+        slot.exc = exc
+    finally:
+        slot.done_at = time.monotonic()
+        slot.done.set()
 
 
 @dataclass
@@ -172,18 +219,21 @@ class ProviderHealth:
     def record(self, ok: bool, latency_ms: int | None = None) -> None:
         with self._lock:
             self.outcomes.append((ok, latency_ms))
-            if BREAKER["window"] > 0:
-                del self.outcomes[:-BREAKER["window"]]
-            self.probing = False
             # A floor ABOVE the window can never be reached, because the
-            # trim above caps the list at the window — 11 against 10
-            # measured 500 consecutive failures with the circuit still
-            # shut. Both are ratifiable seeds, so the pair has to be
-            # safe for any values the Registry hands down.
-            floor = BREAKER["min_samples"]
-            if BREAKER["window"] > 0:
-                floor = min(floor, BREAKER["window"])
-            if len(self.outcomes) < floor:
+            # trim caps the list at the window — 11 against 10 measured
+            # 500 consecutive failures with the circuit still shut. Both
+            # are ratifiable seeds, so the pair has to be safe for any
+            # values the Registry hands down — INCLUDING zero. `window =
+            # 0` used to skip the trim AND the clamp, so `outcomes` grew
+            # without bound in a long-lived process and the "rolling"
+            # rate quietly became an all-time one, which a provider that
+            # started badly could never recover from. A window of zero
+            # is not a rolling window; it is a missing one, so it reads
+            # as one sample.
+            window = max(1, BREAKER["window"])
+            del self.outcomes[:-window]
+            self.probing = False
+            if len(self.outcomes) < min(BREAKER["min_samples"], window):
                 return
             rate = (sum(1 for o, _ in self.outcomes if not o)
                     / len(self.outcomes))
@@ -206,29 +256,34 @@ class ProviderHealth:
         with self._lock:
             return self.opened_at is not None
 
-    def admit(self) -> bool:
-        """May a step go through? **MUTATES** — it spends the half-open
-        probe token, which is why it is a verb and not a property."""
+    def admit(self) -> tuple[bool, bool]:
+        """`(may this step go, did it spend the half-open probe)`.
+
+        **MUTATES** — which is why it is a verb, not a property, and why
+        it reports whether it spent the token: only the step that TOOK a
+        probe may give it back. A door showed an unowned
+        `release_probe()` handing a second card's token away, so two
+        probes crossed a circuit that admits exactly one.
+        """
         with self._lock:
             if self.opened_at is None:
-                return True
+                return True, False
             if self.clock() - self.opened_at < BREAKER["open_seconds"]:
-                return False
+                return False, False
             # HALF-OPEN: exactly ONE probe goes through. Letting a whole
             # round through would stampede a provider that is probably
             # still dead.
             if self.probing:
-                return False
+                return False, False
             self.probing = True
-            return True
+            return True, True
 
     def release_probe(self) -> None:
         """Give back a token that was never spent ON THE WIRE.
 
         A `not_dispatched` step must not feed the breaker, so it never
-        calls `record` — and `record` is what clears `probing`. Without
-        this the half-open token would latch on exactly the path the
-        pool-saturation cure introduced.
+        calls `record` — and `record` is what clears `probing`. Call it
+        ONLY from the step whose `admit()` reported spending the probe.
         """
         with self._lock:
             self.probing = False
@@ -238,64 +293,64 @@ def _ms(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
 
 
-def _dispatch(call, step, prompt, on_progress, dispatched):
-    """Mark the moment the work actually left the queue, then do it.
-
-    `Future.running()` cannot answer this without a race, and the answer
-    is what separates our failure from the provider's.
-    """
-    dispatched.set()
-    return call(step, prompt, on_progress)
-
-
 def _await_round(pending: dict, health: ProviderHealth,
                  round_started: float, leaves: dict[str, bool]) -> dict:
-    """Await a whole round against ONE shared deadline. Never per-step."""
+    """Await a whole round against ONE shared deadline. Never per-step.
+
+    **THE BUDGET IS JUDGED ON A TIMESTAMP, NOT ON A FLAG.** This asked
+    `progressed.wait(deadline - now)`, and an `Event` already set
+    returns True instantly — so lateness was never measured, only
+    "is it set by the time the collect loop reaches this step". An
+    earlier step holding the loop granted its siblings unlimited slack:
+    a door measured five of eight steps whose first token arrived at 20s
+    against a 4s budget all ACCEPTED, the card taking 75.1s against
+    §8.1's 60s ceiling, and the sealed record showing a clean eight-step
+    completion with no degradation and no cause. §5.1 says the 30s
+    backstop is "never the detection mechanism"; it had become the only
+    one.
+
+    **AND A CALL THAT ANSWERED IS AN ANSWER.** Waiting only on progress
+    sealed `first_progress` with a fabricated ~4000ms latency for a
+    client that raised `ConnectionRefusedError` at 0ms — the exception
+    destroyed unread — and for a non-streaming client that returned a
+    lawful claim in 10ms. Every ordinary provider failure (refused, 401,
+    429, 500, DNS) took that path, so `refusal` was reachable only if
+    the provider emitted a token and THEN failed. Completion inside the
+    budget counts as progress, which is what makes the row true.
+    """
     first_deadline = round_started + BUDGETS["first_progress_seconds"]
     hard_deadline = round_started + BUDGETS["hard_timeout_seconds"]
     out: dict[str, tuple[Any, int | None]] = {}
-    for step, (future, dispatched, progressed, started) in pending.items():
-        # DID THIS EVER LEAVE THE PROCESS? Every other cause below is a
-        # claim about the wire. A step still queued in our own pool was
-        # never asked of anybody, and sealing that as `first_progress`
-        # with a latency and a pinned model id put a lie in a row that
-        # can never be corrected.
-        if not dispatched.wait(max(0.0, first_deadline - time.monotonic())):
-            future.cancel()
-            health.release_probe()
-            out[step] = (Abstained(cause="not_dispatched"), None)
+    for step, slot in pending.items():
+        slot.done.wait(max(0.0, first_deadline - time.monotonic()))
+        in_time = ((slot.progress_at is not None
+                    and slot.progress_at <= first_deadline)
+                   or (slot.done_at is not None
+                       and slot.done_at <= first_deadline))
+        if not in_time:
+            # The latency is what WE waited, not what the call went on
+            # to take: the law aborts at the budget, and a row claiming
+            # 25s for a wait we ended at 4s is the same class of lie as
+            # blaming the provider for our own queue.
+            health.record(False, _ms(slot.started))
+            out[step] = (Abstained(cause="first_progress"), _ms(slot.started))
             continue
-        if not progressed.wait(max(0.0, first_deadline - time.monotonic())):
-            health.record(False, _ms(started))
-            out[step] = (Abstained(cause="first_progress"), _ms(started))
+        if not slot.done.wait(max(0.0, hard_deadline - time.monotonic())):
+            health.record(False, _ms(slot.started))
+            out[step] = (Abstained(cause="hard_timeout"), _ms(slot.started))
             continue
-        try:
-            response = future.result(
-                timeout=max(0.0, hard_deadline - time.monotonic()))
-        except TimeoutError:
-            # `concurrent.futures.TimeoutError IS TimeoutError`, and so
-            # is `socket.timeout` — so a provider raising one in 0ms was
-            # reported as "the 30s backstop fired", which this file's
-            # own docstring calls a bug report. Only OUR deadline may
-            # claim the backstop.
-            cause = ("hard_timeout" if time.monotonic() >= hard_deadline
-                     else "refusal")
-            health.record(False, _ms(started))
-            out[step] = (Abstained(cause=cause,
-                                   detail=None if cause == "hard_timeout"
-                                   else "TimeoutError"), _ms(started))
-            continue
-        except Exception as exc:
-            health.record(False, _ms(started))
+        latency = int((slot.done_at - slot.started) * 1000)
+        if slot.exc is not None:
+            health.record(False, latency)
             out[step] = (Abstained(cause="refusal",
-                                   detail=type(exc).__name__), _ms(started))
+                                   detail=type(slot.exc).__name__), latency)
             continue
         # PARSE BEFORE RECORDING HEALTH: a provider that is up but
         # returning garbage is not healthy, and counting it a success
         # made a broken provider invisible to the circuit.
-        parsed = parse_response(step, response, leaves)
-        health.record(not isinstance(parsed, Abstained), _ms(started))
-        out[step] = (parsed, _ms(started))
+        parsed = parse_response(step, slot.result, leaves)
+        health.record(not isinstance(parsed, Abstained), latency)
+        out[step] = (parsed, latency)
     return out
 
 
@@ -386,55 +441,60 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     # BEFORE ANY MODEL CALL. A release nobody ratified must fail while
     # the card is still untouched, not after seven unerasable rows exist.
     leaves = load_release(conn, taxonomy_release)
-    pool = _pool()
-    try:
-        for round_ in ROUNDS:
-            round_started = time.monotonic()
-            pending: dict[str, tuple] = {}
-            skipped: dict[str, Abstained] = {}
-            for step in round_:
-                # THE CIRCUIT IS ASKED PER STEP, and it genuinely fires
-                # within a round: `admit` spends the half-open probe
-                # token, so the first step of a half-open round goes and
-                # its siblings are skipped. The previous version of this
-                # comment claimed the opposite — that no test could
-                # witness a per-step skip because health only changes
-                # when a result arrives. A door disproved it in a
-                # single-threaded run: reading the circuit changed it.
-                if not health.admit():
-                    skipped[step] = Abstained(cause="breaker_open")
-                    continue
-                dispatched, progressed = threading.Event(), threading.Event()
-                pending[step] = (pool.submit(_dispatch, call, step,
-                                             prompts[step], progressed.set,
-                                             dispatched),
-                                 dispatched, progressed, time.monotonic())
-            results = (_await_round(pending, health, round_started, leaves)
-                       if pending else {})
-            for step in round_:
-                # A SKIPPED step never reached the provider, so it seals
-                # NO latency — recording 0 made an outage look like an
-                # improvement in §8.1's time-to-understand.
-                output, latency = results.get(step) or (skipped[step], None)
-                claims[step] = _seal(conn, tenant_id, card_id, step, output,
-                                     prompts, input_refs, model_for, latency,
-                                     leaves, taxonomy_release)
-                if isinstance(claims[step], Abstained):
-                    degraded.append(step)
-            # U1 GATES EVERYTHING — hoisted OUT of the healthy path. It
-            # used to sit after a `continue`, so a breaker-skipped round
-            # 1 jumped past it and seven steps ran on a report U1 exists
-            # to stop, manufacturing seven unerasable rows including a
-            # work-order packet.
-            if round_ is ROUNDS[0] and _gated(claims):
-                break
-    finally:
-        # NEVER WAIT. A hung provider must not hold the interpreter
-        # open: the shared pool was never shut down at all, and a door
-        # measured a card freed in 0.55s while the PROCESS took 20.25s
-        # to exit — a restart that hangs during exactly the outage the
-        # breaker exists to survive.
-        pool.shutdown(wait=False, cancel_futures=True)
+
+    for round_ in ROUNDS:
+        round_started = time.monotonic()
+        pending: dict[str, _Slot] = {}
+        skipped: dict[str, Abstained] = {}
+        probe_holder = None
+        for step in round_:
+            # THE CIRCUIT IS ASKED PER STEP, and it genuinely fires
+            # within a round: `admit` spends the half-open probe token,
+            # so the first step of a half-open round goes and its
+            # siblings are skipped. An earlier version of this comment
+            # claimed the opposite — that no test could witness a
+            # per-step skip because health only changes when a result
+            # arrives. A door disproved it single-threaded: READING the
+            # circuit changed it.
+            allowed, probe = health.admit()
+            if not allowed:
+                skipped[step] = Abstained(cause="breaker_open")
+                continue
+            if probe:
+                probe_holder = step
+            slot = _Slot(started=time.monotonic())
+            try:
+                _spawn(call, step, prompts[step], slot)
+            except RuntimeError:
+                # The ONLY way a step is never dispatched now that there
+                # is no queue: the OS refused the thread. Still ours,
+                # never the provider's — so it does not feed the breaker
+                # and it hands back any probe it took.
+                if probe_holder == step:
+                    health.release_probe()
+                    probe_holder = None
+                skipped[step] = Abstained(cause="not_dispatched")
+                continue
+            pending[step] = slot
+        results = (_await_round(pending, health, round_started, leaves)
+                   if pending else {})
+        for step in round_:
+            # A SKIPPED step never reached the provider, so it seals NO
+            # latency — recording 0 made an outage look like an
+            # improvement in §8.1's time-to-understand.
+            output, latency = results.get(step) or (skipped[step], None)
+            claims[step] = _seal(conn, tenant_id, card_id, step, output,
+                                 prompts, input_refs, model_for, latency,
+                                 leaves, taxonomy_release)
+            if isinstance(claims[step], Abstained):
+                degraded.append(step)
+        # U1 GATES EVERYTHING — hoisted OUT of the healthy path. It used
+        # to sit after a `continue`, so a breaker-skipped round 1 jumped
+        # past it and seven steps ran on a report U1 exists to stop,
+        # manufacturing seven unerasable rows including a work-order
+        # packet.
+        if round_ is ROUNDS[0] and _gated(claims):
+            break
 
     causes = sorted({c.cause for c in claims.values()
                      if isinstance(c, Abstained)})

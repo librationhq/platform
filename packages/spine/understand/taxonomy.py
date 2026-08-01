@@ -16,10 +16,16 @@ the difference between reading data and quoting it.
 
 **WHY `routing` IS THE RIGHT COLUMN TO ASK**, from the ratified source
 rather than from the single `unknown` row that happens to carry it
-today: taxonomy law 3 is "Owner is downstream — no team/vendor/contract
-name in the enum; **the graph routes the class**". A leaf marked
-non-routing is therefore one the graph cannot route to anybody, and
-§5.1's own gate for that case is an operator. The atomic seams name
+today — and cited correctly this time. The first version leaned on
+taxonomy law 3 ("owner is downstream — the graph routes the class"),
+which a door was right to call a stretch: law 3 governs where OWNER
+lives, and its own parenthetical moves routing *capability* into the
+graph's vocabulary. It says nothing about a boolean in this table. The
+proposition this module actually needs is the taxonomy's Unknown row,
+verbatim: "`unknown` — **routes to `triage_review`**; never aliases to a
+broad bucket; **no automatic route**, no automatic verification class".
+A leaf the release marks non-routing is one with no automatic route, and
+§5.1's gate for that case is an operator. The atomic seams then name
 "`unknown` non-routing" as part of what ratifies together.
 
 **WHY THE CHECK RUNS BEFORE THE SEAL.** `spine.ai_runs` is immutable at
@@ -56,16 +62,30 @@ def load_release(conn, release_id: str) -> dict[str, bool]:
     hot path of every step.
     """
     with conn.cursor() as cur:
+        # THE RELEASE ROW, not merely "some rows carry this string". The
+        # first version raised "no RATIFIED taxonomy release" while
+        # checking only that at least one leaf existed — it never read
+        # `spine.releases` at all, so any INSERT into `taxonomy_leaves`
+        # minted a vocabulary that called itself ratified. What is
+        # enforced now is that the release EXISTS and is a taxonomy;
+        # `ratified_by` is a recorded attribution, not a credential this
+        # function can verify, and it is not treated as one.
+        cur.execute("SELECT 1 FROM spine.releases "
+                    "WHERE release_id = %s AND kind = 'taxonomy'",
+                    (release_id,))
+        if cur.fetchone() is None:
+            raise ValueError(
+                f"no taxonomy release {release_id!r} in spine.releases — "
+                "releases are seeded by migration and ratified by the "
+                "founder (D-058)")
         cur.execute("SELECT leaf, routing FROM spine.taxonomy_leaves "
                     "WHERE release_id = %s", (release_id,))
         leaves = {leaf: routes for leaf, routes in cur.fetchall()}
     if not leaves:
-        # NOT an empty dict. An unknown release must not read as "no leaf
-        # is valid" — that abstains every card in the system while
-        # looking exactly like a quiet day.
-        raise ValueError(
-            f"no ratified taxonomy release {release_id!r} — releases are "
-            "seeded by migration and ratified by the founder (D-058)")
+        # NOT an empty dict. A release with no leaves must not read as
+        # "no leaf is valid" — that abstains every card in the system
+        # while looking exactly like a quiet day.
+        raise ValueError(f"taxonomy release {release_id!r} carries no leaves")
     return leaves
 
 

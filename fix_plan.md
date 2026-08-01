@@ -153,10 +153,18 @@ sorted; checked items are pruned once their proof is in the record.*
             could close it**; and U1's gate sat after a `continue`, so a
             breaker-skipped round 1 wrote seven UNERASABLE `ai_runs` rows
             on a report the gate exists to stop. Cured red-first, each
-            sabotage-verified. Two of my own sabotages failed to
-            discriminate — the second proved my per-step circuit read is
-            UNREACHABLE within a round, and the code now says so rather
-            than claiming a property no test can witness.
+            sabotage-verified. **TWO SENTENCES OF THIS ENTRY WERE FALSE
+            AND ARE CORRECTED IN PLACE (a door found the retraction had
+            landed in only ONE of the two places the falsehood lived in
+            this file — and this is the entry a reader consults for
+            "what did piece 2 establish"):** the breaker never "opened
+            on a SUCCESS" as a defect — there is no such guard and there
+            should not be, since three errors then one success is a
+            window 75% bad; the real defect was a sample floor of two,
+            at which ONE error was already 50%. And my per-step circuit
+            read is NOT "unreachable within a round" — `admit()` mutates,
+            so reading the circuit for one step changes the answer for
+            its siblings, and a door witnessed that skip single-threaded.
       - [x] **piece 3 · U2's binding to the RATIFIED taxonomy release**
             (`2be3cb6`). `_needs_an_operator` decided whether a card
             reaches a person by testing `leaf == "unknown"` — a
@@ -895,6 +903,34 @@ sorted; checked items are pruned once their proof is in the record.*
       mutate and restore by hand, so one raising test leaks a budget
       into every later test in the process · a backwards clock pins the
       circuit open for `open_seconds` + the drift.
+- [ ] **DOCKET · G-14 piece 2's THIRD door.** It refused with 0 P0s
+      (severity falling) and 6 P1s; all six cured. **THE CLIENT SEAM IS
+      THE NEXT REAL PIECE, and the door named it exactly:** every
+      finding in the runner traces to one root — the pipeline awaits a
+      call it cannot cancel and infers the provider's state from a
+      callback it cannot verify. Until first-progress is a deadline the
+      CLIENT enforces on its own socket, a hung call leaks its thread
+      for the life of the process (the 30s backstop bounds our WAIT,
+      never the thread) and the runner can only ever measure lateness
+      after the fact. **What remains open:** `input_refs` and
+      `source_refs` are kept apart by CONVENTION, not a wall — a caller
+      that puts a `taxonomy:` ref in `input_refs` still poisons every
+      step's shield ancestry, which is the same "a caller's habit, not a
+      wall" `runs.py` warns about · the `>= 0.5` rate boundary is
+      undecided by any test, and a provider alternating fail/succeed
+      holds the circuit open forever (one call per 30s), while a FULLY
+      RECOVERED provider waits 6 probe windows ≈ 3 minutes — the
+      measured price of the re-stamp cure, now named · the apply
+      harness's cross-artifact assertions (`count(*) … WHERE routing =
+      36` and both joins) are GLOBAL, not per-release, so law 8's first
+      real v1 release breaks them · four cures from `55ae265` are STILL
+      unwitnessed (skipped-step NULL latency · parse-before-health · the
+      `ProviderHealth` lock · the rolling-window trim at non-zero
+      windows) — the `TimeoutError` mis-blame is cured by deletion, the
+      `future.result(timeout=)` path no longer exists · a gated run
+      still seals `pipeline_completed` (§5.2) · `BUDGETS`/`BREAKER` are
+      module dicts tests mutate by hand · a backwards clock pins the
+      circuit open · no pipeline envelope on a mid-pipeline DB failure.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`

@@ -7,6 +7,7 @@
 # breaker was still closed, so a system whose only defence is a timeout
 # blows its ≤5s promise on the very first failure.
 import pathlib
+import subprocess
 import sys
 import threading
 import time
@@ -176,12 +177,12 @@ class PipelineTest(unittest.TestCase):
         for _ in range(P.BREAKER["min_samples"]):
             health.record(False)
         self.assertTrue(health.is_open)
-        self.assertFalse(health.admit(), "inside the window, nothing goes")
+        self.assertFalse(health.admit()[0], "inside the window, nothing goes")
         clock[0] += P.BREAKER["open_seconds"] + 1
         # `admit`, not `is_open`: the two were one MUTATING property and
         # splitting them is the P0 cure. The circuit is still open — a
         # probe is simply let through it.
-        self.assertTrue(health.admit(), "a permanently closed door is an "
+        self.assertTrue(health.admit()[0], "a permanently closed door is an "
                                         "outage the system inflicts on itself")
 
     def test_the_SAMPLE_FLOOR_stops_one_error_from_opening_it(self):
@@ -247,7 +248,7 @@ class PipelineTest(unittest.TestCase):
             self.assertTrue(health.is_open,
                             "the interstitial reader must see the outage")
         self.assertFalse(health.probing, "a pure read spent a probe token")
-        self.assertTrue(health.admit(), "reads latched the circuit shut")
+        self.assertTrue(health.admit()[0], "reads latched the circuit shut")
 
     def test_the_open_window_RE_ARMS_on_a_failed_probe(self):
         # `opened_at` was set once per outage, so after the first window
@@ -259,9 +260,9 @@ class PipelineTest(unittest.TestCase):
         for _ in range(P.BREAKER["min_samples"]):
             health.record(False)
         clock[0] += P.BREAKER["open_seconds"] + 1
-        self.assertTrue(health.admit(), "the one probe")
+        self.assertTrue(health.admit()[0], "the one probe")
         health.record(False)                      # the probe fails
-        self.assertFalse(health.admit(),
+        self.assertFalse(health.admit()[0],
                          "a failed probe must re-arm the window, not leave "
                          "the circuit standing open for every later card")
 
@@ -287,19 +288,28 @@ class PipelineTest(unittest.TestCase):
         # saturated, a step that never left the process sealed
         # `first_progress` with latency 4003 and a real pinned model id
         # — in a table where UPDATE raises.
+        #
+        # RE-AIMED, not weakened: the PROPERTY is unchanged, but the
+        # mechanism that can produce it is. There is no pool and no
+        # queue any more — a door measured the per-card pool still
+        # owning the process's exit for 20.27s — so a step now fails to
+        # dispatch only when the OS refuses the thread. That is the
+        # schedule this witnesses.
+        real_thread = threading.Thread
+
+        def refuse_u3(*args, **kwargs):
+            if kwargs.get("name") == "u-step-u3":
+                raise RuntimeError("can't start new thread")
+            return real_thread(*args, **kwargs)
+
         def call(step, prompt, on_progress):
-            if step == "u2":
-                time.sleep(30)                    # pins the only worker
             on_progress()
             return _claim(step)
-        old_workers, old_budget = P.POOL_WORKERS, P.BUDGETS["first_progress_seconds"]
-        P.POOL_WORKERS = 1                        # force the saturation
-        P.BUDGETS["first_progress_seconds"] = 0.4
+        threading.Thread = refuse_u3
         try:
             self._run(call)
         finally:
-            P.POOL_WORKERS = old_workers
-            P.BUDGETS["first_progress_seconds"] = old_budget
+            threading.Thread = real_thread
         causes = dict(self._q(
             "SELECT payload->>'step', payload->>'cause' FROM "
             "spine.event_staging WHERE card_id = %s AND payload ? 'cause'",
@@ -314,6 +324,171 @@ class PipelineTest(unittest.TestCase):
                             "card_id = %s AND step = %s",
                             self.card, step)[0][0],
                     "a call that never happened has no latency")
+
+    def test_the_first_progress_budget_binds_EVERY_step_not_just_the_first(self):
+        # `Event.wait()` returns True INSTANTLY for an event already
+        # set, so the old check measured nothing about WHEN the first
+        # token arrived — only whether it had arrived by the time the
+        # collect loop reached that step. An earlier sibling holding the
+        # loop granted the rest unlimited slack: at law values a door
+        # measured five of eight steps first-tokening at 20s against a
+        # 4s budget ALL ACCEPTED, 75.1s against §8.1's 60s ceiling, and
+        # a sealed record showing a clean eight-step completion.
+        P.BUDGETS["first_progress_seconds"] = 0.4
+        try:
+            def call(step, prompt, on_progress):
+                if step in ("u1", "u2"):
+                    on_progress()               # in time
+                    if step == "u2":
+                        time.sleep(1.2)         # holds the collect loop
+                    return _claim(step)
+                time.sleep(0.9)                 # first token LATE (0.9 > 0.4)
+                on_progress()
+                return _claim(step)
+            out = self._run(call)
+        finally:
+            P.BUDGETS["first_progress_seconds"] = 4.0
+        for step in ("u3", "u4", "u5"):
+            self.assertIsInstance(
+                out["claims"][step], C.Abstained,
+                f"{step} first-tokened at 0.9s against a 0.4s budget and "
+                "was accepted — the budget bound only the first step")
+            self.assertEqual(out["claims"][step].cause, "first_progress")
+
+    def test_an_INSTANT_failure_is_a_refusal_not_a_fabricated_timeout(self):
+        # A client raising before its first token was sealed
+        # `first_progress` with a latency of ~4000ms and the exception
+        # destroyed unread — so EVERY ordinary provider failure
+        # (refused, 401, 429, 500, DNS) claimed the provider took four
+        # seconds to not answer. `refusal` was reachable only if the
+        # provider emitted a token and THEN failed.
+        def call(step, prompt, on_progress):
+            if step == "u1":
+                on_progress()
+                return _claim(step)
+            raise ConnectionRefusedError("nothing listening")
+        out = self._run(call)
+        u2 = out["claims"]["u2"]
+        self.assertEqual(u2.cause, "refusal")
+        self.assertEqual(u2.detail, "ConnectionRefusedError")
+        latency = self._q("SELECT latency_ms FROM spine.ai_runs WHERE "
+                          "card_id = %s AND step = 'u2'", self.card)[0][0]
+        self.assertLess(latency, 1000,
+                        f"sealed {latency}ms for a connection refused at 0ms")
+
+    def test_a_NON_STREAMING_client_that_answers_in_time_is_HONOURED(self):
+        # A lawful claim returned in 10ms without ever calling
+        # `on_progress` was thrown away as `first_progress` and blamed
+        # on the provider. Any client that does not stream would have
+        # degraded every card, permanently, while writing rows saying
+        # the provider never answered.
+        def call(step, prompt, on_progress):
+            return _claim(step)                 # never reports progress
+        out = self._run(call)
+        self.assertEqual(len(out["claims"]), 8)
+        self.assertEqual(out["route"], "continue",
+                         "a completed call inside the budget IS progress")
+
+    def test_a_hung_provider_does_NOT_own_the_process_exit(self):
+        # `shutdown(wait=False, cancel_futures=True)` cancels QUEUED
+        # futures only, and pool workers are non-daemon, so
+        # `threading._register_atexit` joined them: a door measured a
+        # card freed in 0.53s while the PROCESS took 20.27s to exit —
+        # bit-for-bit the symptom the commit claimed to have cured.
+        script = (
+            "import sys, time, threading;"
+            "sys.path.insert(0, %r);"
+            "from packages.spine.understand import pipeline as P;"
+            "s = P._Slot(started=time.monotonic());"
+            "P._spawn(lambda *a: time.sleep(20), 'u1', 'p', s);"
+            "print('spawned', flush=True)"
+            % str(pathlib.Path(__file__).resolve().parents[3]))
+        started = time.monotonic()
+        subprocess.run([sys.executable, "-c", script], check=True, timeout=30)
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 5.0,
+                        f"the process took {elapsed:.1f}s to exit with a 20s "
+                        "call in flight — a restart that hangs during "
+                        "exactly the outage the breaker exists to survive")
+
+    def test_only_the_step_that_TOOK_the_probe_can_give_it_back(self):
+        # An unowned `release_probe()` handed a second card's token
+        # away, so two probes crossed a circuit that admits exactly one.
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        clock[0] += P.BREAKER["open_seconds"] + 1
+        self.assertEqual(health.admit(), (True, True), "the one probe")
+        self.assertEqual(health.admit(), (False, False),
+                         "a second step must not cross a half-open circuit")
+
+    def test_a_window_of_ZERO_neither_grows_forever_nor_stops_rolling(self):
+        # The comment claimed the pair was "safe for any values the
+        # Registry hands down". At `window = 0` the trim was skipped, so
+        # `outcomes` grew without bound in a long-lived process and the
+        # rolling rate quietly became an all-time one — which a provider
+        # that started badly could never recover from.
+        old = dict(P.BREAKER)
+        P.BREAKER.update(window=0)
+        try:
+            health = P.ProviderHealth()
+            for _ in range(500):
+                health.record(False)
+            self.assertLessEqual(len(health.outcomes), 1,
+                                 "a window of zero grew without bound")
+            health.record(True)
+            self.assertFalse(health.is_open,
+                             "an all-time rate can never recover")
+        finally:
+            P.BREAKER.clear()
+            P.BREAKER.update(old)
+
+    def test_an_unresolved_u3_that_will_not_say_no_match_reaches_an_operator(self):
+        # The "guessed entity" §5.1 forbids, read from the other side: a
+        # step that resolved nothing and would not declare `no_match`.
+        # The old u3 fixture WAS this input; giving it a clear winner
+        # was necessary and left the branch unwitnessed.
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u3":
+                return _claim(step, candidates=[], no_match=False)
+            return _claim(step)
+        self.assertEqual(self._run(call)["route"], "triage_review")
+
+    def test_a_LONE_candidate_is_not_ambiguous_but_a_MIS_RANKED_pair_is(self):
+        # Two escapes in one: the lone-candidate branch was untested,
+        # and `_ambiguous` sorted by rank for a reason — judging the
+        # first two LIST entries compares the wrong pair whenever a
+        # model returns its candidates out of order.
+        def lone(step, prompt, on_progress):
+            on_progress()
+            if step == "u3":
+                return _claim(step, candidates=[
+                    {"entity_ref": "a", "rank": 1, "score": 0.9}])
+            return _claim(step)
+        self.assertEqual(self._run(lone)["route"], "continue")
+        self.setUp()
+        def misranked(step, prompt, on_progress):
+            on_progress()
+            if step == "u3":
+                return _claim(step, candidates=[
+                    {"entity_ref": "b", "rank": 2, "score": 0.10},
+                    {"entity_ref": "a", "rank": 1, "score": 0.90}])
+            return _claim(step)
+        self.assertEqual(self._run(misranked)["route"], "continue",
+                         "0.90 against 0.10 is a clear winner whatever "
+                         "order the model listed them in — judging the "
+                         "first two LIST entries compares the wrong pair")
+
+    def test_a_leaf_the_release_does_not_carry_FAILS_SAFE_to_an_operator(self):
+        # `routes_to_a_team`'s documented default. It is unreachable
+        # through the normal path — an off-release leaf abstains before
+        # it — so it is witnessed directly, which is the honest way to
+        # witness a fail-safe.
+        from packages.spine.understand.taxonomy import routes_to_a_team
+        self.assertFalse(routes_to_a_team({"access.entrance": True}, "nope"),
+                         "an unroutable classification must reach a person")
 
     def test_the_half_open_probe_is_spent_by_ONE_step_within_a_round(self):
         # THE NOTE I GOT WRONG. The code said a per-step circuit read
