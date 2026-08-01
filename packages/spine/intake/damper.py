@@ -93,7 +93,10 @@ _PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
 # How many queued submissions a single arrival may carry forward.
 _DRAIN_BATCH = 3
 
-# THE WORLD, not the row. A failure of this class says nothing about the
+# THE WORLD, not the row. PUBLIC: the standing worker must classify
+# failures by the same rule the drain does, and one definition is the
+# only way that stays true.
+# A failure of this class says nothing about the
 # submission, so the row stays queued and claimable and drains when the
 # world recovers. psycopg's own definition of InterfaceError is "an
 # error related to the database INTERFACE rather than the database
@@ -103,7 +106,7 @@ _DRAIN_BATCH = 3
 # Everything OUTSIDE this set — DataError, IntegrityError,
 # ProgrammingError, ValueError, KeyError, TypeError — is row-shaped, and
 # stays poison. Widening here must never narrow that.
-_WORLD = (psycopg.OperationalError, psycopg.InternalError,
+WORLD = (psycopg.OperationalError, psycopg.InternalError,
           psycopg.InterfaceError, OSError, MemoryError)
 
 # A model-free floor heuristic — NOT language identification. §5.1's LEP
@@ -172,7 +175,7 @@ def _priority_of(content_text: str) -> str:
     return "normal"
 
 
-_ALLOWED_CHANNELS = {
+ALLOWED_CHANNELS = {
     "member_web", "operator_console", "coordinator_relay", "campus_email",
     "outage_page", "perception_self_report",
 }
@@ -184,7 +187,7 @@ _ALLOWED_TIERS = {
 
 def _validate(*, source_channel: str, verification_tier: str,
               content_text, provenance, occurred_at=None) -> None:
-    if source_channel not in _ALLOWED_CHANNELS:
+    if source_channel not in ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
         raise ValueError(f"unknown verification_tier {verification_tier!r}")
@@ -250,7 +253,7 @@ _ADMISSION_COUNT_SQL = (
 # order in the STATEMENT, a schema skew can only make this claim SLOW.
 # Never trade a loud failure for a quiet one to buy a prettier query.
 _CLAIM_SQL = (
-    "SELECT overflow_id, payload, priority "
+    "SELECT overflow_id, payload, priority, enqueued_at "
     "FROM spine.intake_overflow WHERE tenant_id = %s "
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
@@ -306,6 +309,19 @@ def window_counts(conn, *, tenant_id: str,
         cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
         queued = cur.fetchone()[0]
     return landed, queued
+
+
+def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
+    """How many more `unverified` reports this window admits.
+
+    ONE definition, because there were briefly two: the standing worker
+    recomputed `cap - landed` for itself, so a change to the admission
+    rule would have moved the arrival path and left the worker damping
+    to the old law. The law's arithmetic lives here and both callers ask.
+    """
+    landed, _queued = window_counts(conn, tenant_id=tenant_id,
+                                    source_channel=source_channel)
+    return ADMISSION["unverified_per_window"] - landed
 
 
 def submit_report(conn, *, tenant_id: str, source_channel: str,
@@ -437,7 +453,7 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
                 if row is None:
                     claimed["empty"] = True
                 else:
-                    overflow_id, payload, priority = row
+                    overflow_id, payload, priority, queued_at = row
                     claimed["id"] = overflow_id
                     claimed["payload"] = payload
                     out = intake_report(
@@ -448,7 +464,13 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
                         content_text=payload["content_text"],
                         provenance=payload["provenance"],
                         # door F5: the reporter's own "when" survives.
-                        occurred_at=payload.get("occurred_at"))
+                        occurred_at=payload.get("occurred_at"),
+                        # …and so does the moment WE first received it:
+                        # the queue row's own enqueued_at, sealed into
+                        # provenance.time. The row is deleted moments
+                        # later (door F4), so this is the last chance to
+                        # keep it anywhere at all.
+                        arrived_at=queued_at)
                     with conn.cursor() as cur:
                         cur.execute(
                             "DELETE FROM spine.intake_overflow "
@@ -468,7 +490,7 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
             # and asserts something about the data the code has no
             # basis for. Leave it queued and claimable; it will drain
             # when the world recovers.
-            if "id" not in claimed or isinstance(exc, _WORLD):
+            if "id" not in claimed or isinstance(exc, WORLD):
                 raise
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.

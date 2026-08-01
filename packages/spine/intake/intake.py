@@ -23,7 +23,7 @@ _ALLOWED_TIERS = {
 def intake_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref: str | None, verification_tier: str,
                   content_text: str | None, provenance: dict[str, Any],
-                  occurred_at=None) -> dict[str, str]:
+                  occurred_at=None, arrived_at=None) -> dict[str, str]:
     if source_channel not in _ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
@@ -40,7 +40,24 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                 f"provenance must carry {{source, chain, time}} — "
                 f"missing {leg!r} (§5.0)")
     provenance = dict(provenance)
-    provenance.setdefault("time", datetime.now(timezone.utc).isoformat())
+    # `arrived_at` is WHEN THE SYSTEM FIRST RECEIVED IT — for a report
+    # that waited in the overflow queue, the moment the MEMBER SUBMITTED,
+    # not the moment a drainer reached it. §5.0's own words: "`time` is
+    # the channel's own timing where it has one; when the channel gives
+    # none, THE RECEIVED MOMENT IS THE TIME and the server fills it."
+    # For a queued report that received moment is the enqueue, so this
+    # is the law's fill, done correctly.
+    #
+    # It deliberately does NOT set the `received_at` COLUMN, and the
+    # reason is worth the paragraph: that column is what §5.0 step 4's
+    # rate limiter counts to measure DESK LOAD. Backdating it removed
+    # drained reports from the window, which reopened the door at full
+    # rate — caught by door F1's own test within minutes. **Two
+    # different facts (when a person reported / when work reached the
+    # desk) cannot share one column**, and giving them one is docketed
+    # rather than smuggled in here.
+    provenance.setdefault(
+        "time", (arrived_at or datetime.now(timezone.utc)).isoformat())
 
     hit = tripwire_hit(content_text) if content_text else False
     overlay = "engaged" if hit else "none"

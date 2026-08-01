@@ -68,6 +68,13 @@ class DrainWorkerTest(unittest.TestCase):
             self._submit(f"Flood {i}")
         return self._q("SELECT count(*) FROM spine.intake_overflow")
 
+    def _in_window(self) -> int:
+        """Unverified reports inside the live window, all channels."""
+        return self._q(
+            "SELECT count(*) FROM spine.reports WHERE verification_tier = "
+            "'unverified' AND received_at > now() - make_interval(secs => %s)",
+            ADMISSION["window_seconds"])
+
     def _roll_the_window(self):
         """Age every landed report out of the window.
 
@@ -159,9 +166,168 @@ class DrainWorkerTest(unittest.TestCase):
             self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
 
     def test_a_tick_on_an_empty_queue_is_a_noop(self):
+        # Asserts the FIELDS, not an exact dict: this is the only
+        # witness of the return shape, and an exact-dict assertion made
+        # it fail for the wrong reason the moment a key was renamed —
+        # noise that teaches a reader to edit the test rather than read
+        # it.
         out = worker.drain_tick(self.conn, tenant_id=T)
-        self.assertEqual(out, {"drained": 0, "budget": 0,
-                               "age_seconds": None})
+        self.assertEqual(out["drained"], 0)
+        self.assertIsNone(out["age_seconds"])
+        self.assertIn("channels", out)
+
+    # ── the three the FIRST version passed while breaking the cap ─────
+    #
+    # Everything above was green while a tick landed 120 reports against
+    # a cap of 20 (six queued channels), and 80 against 20 (four
+    # concurrent ticks). Both bugs were invisible because every test
+    # here ran ONE channel, ONE thread, and a window that was either
+    # completely full or completely empty. These are the witnesses that
+    # would have caught them.
+
+    def test_no_channel_exceeds_its_cap_when_several_are_queued(self):
+        # The claim is channel-AGNOSTIC, so a per-channel budget summed
+        # across channels is spent on whichever rows come first: the cap
+        # multiplied by the number of queued channels.
+        #
+        # THE SEEDING IS THE TEST. The first version queued only CAP+3
+        # per channel, so after the window rolled there were fewer rows
+        # waiting than a single channel's budget — nothing could exceed
+        # anything and the sum-vs-min sabotage passed. Each channel needs
+        # MORE THAN A FULL CAP still queued, or this witnesses nothing.
+        # …and the seeding must be INTERLEAVED, which the precondition
+        # below discovered by refusing to run: filling one channel and
+        # then the other let the SECOND channel's arrivals drain the
+        # FIRST channel's queue to nothing, because the arrival path's
+        # opportunistic drain is channel-agnostic too. That is the
+        # conflation `fix_plan` records as latent — and it is live the
+        # moment a second channel exists. Interleaving fills both
+        # windows before either queue starts, so no arrival has headroom
+        # left to spend on its neighbour.
+        channels = ["member_web", "campus_email"]
+
+        def submit(ch, text):
+            submit_report(
+                self.conn, tenant_id=T, source_channel=ch,
+                reporter_ref="member-a@example.edu",
+                verification_tier="unverified", content_text=text,
+                provenance={"source": ch, "chain": "direct"})
+
+        for i in range(CAP):                     # both windows fill
+            for ch in channels:
+                submit(ch, f"{ch} filling {i}")
+        # DELIBERATELY LOPSIDED. With balanced queues a summed budget
+        # over-drains by at most a row or two and can land on the
+        # harmless side of the cap — the sabotage escaped exactly that
+        # way. Give ONE channel a queue deeper than the SUM of both
+        # budgets and the difference is unmistakable: min stops at that
+        # channel's own cap, sum walks straight past it.
+        for i in range(CAP * 2):
+            submit("member_web", f"member_web flood {i}")
+        for i in range(2):
+            submit("campus_email", f"campus_email flood {i}")
+        self.assertGreater(
+            self._q("SELECT count(*) FROM spine.intake_overflow WHERE "
+                    "payload->>'source_channel' = 'member_web'"), CAP,
+            "member_web must have MORE than a full cap queued, or this "
+            "test cannot detect an over-drain at all")
+        self._roll_the_window()
+        worker.drain_tick(self.conn, tenant_id=T)
+        for ch in channels:
+            landed = self._q(
+                "SELECT count(*) FROM spine.reports WHERE source_channel = %s"
+                " AND verification_tier = 'unverified' AND received_at >"
+                " now() - make_interval(secs => %s)",
+                ch, ADMISSION["window_seconds"])
+            self.assertLessEqual(
+                landed, CAP,
+                f"{landed} landed on {ch} inside one window of cap {CAP} — "
+                "one channel's budget was spent on another's rows")
+
+    def test_concurrent_ticks_cannot_exceed_the_cap(self):
+        # Door F6's race, one caller over. `FOR UPDATE SKIP LOCKED`
+        # stops two drainers taking the SAME row; it says nothing about
+        # RATE, and four unlocked ticks each read a headroom of 20 and
+        # each drained 20.
+        import threading
+        self._flood(CAP * 6)
+        self._roll_the_window()
+        barrier = threading.Barrier(4)
+
+        def tick():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+            barrier.wait()
+            worker.drain_tick(conn, tenant_id=T)
+            conn.close()
+
+        threads = [threading.Thread(target=tick) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertLessEqual(
+            self._in_window(), CAP,
+            "four concurrent ticks each landed a full window's worth — "
+            "the worker takes no lock and the cap is not a cap")
+
+    def test_a_tick_racing_arriving_members_cannot_exceed_the_cap(self):
+        # The realistic shape: one standing worker, members still
+        # arriving. Both paths must draw on ONE budget.
+        import threading
+        self._flood(CAP * 3)
+        self._roll_the_window()
+        barrier = threading.Barrier(9)
+
+        def arrive(i):
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+            barrier.wait()
+            submit_report(
+                conn, tenant_id=T, source_channel="member_web",
+                reporter_ref=f"member-{i}@example.edu",
+                verification_tier="unverified",
+                content_text=f"Arriving during a drain {i}",
+                provenance={"source": "member_web", "chain": "direct"})
+            conn.close()
+
+        def tick():
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+            barrier.wait()
+            worker.drain_tick(conn, tenant_id=T)
+            conn.close()
+
+        threads = ([threading.Thread(target=arrive, args=(i,))
+                    for i in range(8)] + [threading.Thread(target=tick)])
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertLessEqual(
+            self._in_window(), CAP,
+            "the worker and the arrival path spent the same budget twice")
+
+    def test_a_partly_full_window_admits_exactly_its_remainder(self):
+        # The production steady state, and the one every other test
+        # skips: headroom strictly between 0 and cap. A tick that
+        # ignored the current load entirely still passed all of them.
+        self._flood(CAP * 3)
+        self._roll_the_window()
+        for i in range(5):                      # 5 land, 15 of room left
+            self._submit(f"A fresh arrival {i}")
+        before = self._in_window()
+        worker.drain_tick(self.conn, tenant_id=T)
+        self.assertEqual(
+            self._in_window(), CAP,
+            f"a window holding {before} of {CAP} must fill to exactly the "
+            "cap — no more, and no less than the room it had")
 
 
 if __name__ == "__main__":

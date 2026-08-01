@@ -643,6 +643,25 @@ sorted; checked items are pruned once their proof is in the record.*
       finding. Cure when the first view or partition lands: widen the
       relkind filter to `('r','p','v','m')` and require
       `security_invoker=on` for every view over a tenant-scoped table.
+- [ ] **DOCKET · `received_at` carries TWO different facts and cannot**
+      (found while curing leg 2's door; the door raised the honesty half,
+      the rate law raised the other). For a report that waited in the
+      overflow queue, `spine.reports.received_at` records WHEN A DRAINER
+      REACHED IT — so the sealed record says a 2 a.m. report arrived at
+      6 a.m. because that is when the queue cleared, and once the queue
+      row is deleted (door F4) nothing remembered the true moment.
+      **I fixed that by backdating the column and it BROKE THE DoS RATE
+      LAW inside minutes** — §5.0 step 4's limiter counts `received_at`
+      to measure DESK LOAD, so backdated arrivals stopped counting and
+      the door reopened at full rate; door F1's own test caught it.
+      The two facts are genuinely different — *when a person reported*
+      vs *when work reached the desk* — and one column cannot hold both.
+      INTERIM (landed): the member's true moment is sealed into
+      `provenance.time`, which is exactly §5.0's own instruction ("when
+      the channel gives none, the received moment IS the time"), and the
+      column keeps its operational meaning. CURE when the retention or
+      §5.2 slice opens: a distinct `landed_at` for the limiter, leaving
+      `received_at` to mean what its name says.
 - [ ] **DOCKET · the quarantine keeps what a shred destroys** (raised by
       0008's second door as out-of-scope-but-noted; PRE-EXISTING, not
       introduced by G-13). `spine.staging_quarantine` receives the FULL
