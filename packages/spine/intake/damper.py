@@ -66,6 +66,8 @@
 import json
 import unicodedata
 
+import psycopg
+
 from packages.spine.intake.intake import intake_report
 from packages.spine.intake.tripwire import tripwire_hit
 
@@ -158,7 +160,7 @@ _ALLOWED_TIERS = {
 
 
 def _validate(*, source_channel: str, verification_tier: str,
-              content_text) -> None:
+              content_text, provenance) -> None:
     if source_channel not in _ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
@@ -168,6 +170,17 @@ def _validate(*, source_channel: str, verification_tier: str,
     # computation, after the lock and after the drain.
     if not isinstance(content_text, str) or not content_text.strip():
         raise ValueError("content_text must be a non-empty string")
+    # Door R4-B: entry validated 3 of the 5 fields it persists, so a bad
+    # provenance was accepted and the reporter was told "queued — it
+    # will be picked up" when it silently never would be. Refuse it
+    # while the reporter is still there to be told.
+    if not isinstance(provenance, dict):
+        raise ValueError("provenance must be an object (§5.0)")
+    for leg in ("source", "chain"):
+        if leg not in provenance:
+            raise ValueError(
+                f"provenance must carry {{source, chain, time}} — "
+                f"missing {leg!r} (§5.0)")
 
 
 def _window_counts(conn, *, tenant_id: str,
@@ -217,7 +230,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # on whichever member happened to arrive next.
     _validate(source_channel=source_channel,
               verification_tier=verification_tier,
-              content_text=content_text)
+              content_text=content_text, provenance=provenance)
 
     # ponytail: the advisory lock serialises admission per
     # tenant × channel — measured ~7ms per queued submission, so ~7s at
@@ -344,8 +357,20 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
                                     "overflow_id": str(overflow_id),
                                     **out})
         except Exception as exc:  # the row is poison, not the queue
-            if "id" not in claimed:
-                raise  # a failure that is not about any one row
+            # TWO axes, and they narrow in OPPOSITE directions (doors
+            # R3-A and R4-A). Over data SHAPES the catch must be WIDE:
+            # any payload the store rejects is poison. Over failure
+            # CLASS it must be NARROW: an OperationalError/InternalError
+            # is the WORLD failing, not the row — a lock wait (what
+            # ALTER TABLE, CREATE INDEX and VACUUM FULL all take), a
+            # deadlock, a serialisation failure, a shutdown. Filing one
+            # of those as "undrainable" DELETES a good member's report
+            # and asserts something about the data the code has no
+            # basis for. Leave it queued and claimable; it will drain
+            # when the world recovers.
+            if "id" not in claimed or isinstance(
+                    exc, (psycopg.OperationalError, psycopg.InternalError)):
+                raise
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.
             with conn.transaction():

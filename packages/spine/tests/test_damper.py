@@ -52,6 +52,7 @@ class DamperTest(unittest.TestCase):
         # each test owns a clean window
         with self.conn.cursor() as cur:
             cur.execute("DELETE FROM spine.intake_overflow")
+            cur.execute("DELETE FROM spine.staging_quarantine")
             cur.execute("DELETE FROM spine.event_staging")
             cur.execute("DELETE FROM spine.reports")
             cur.execute("DELETE FROM spine.dek_registry")
@@ -439,6 +440,74 @@ class DamperTest(unittest.TestCase):
                         verification_tier="unverified", content_text=bad,
                         provenance={"source": "member_web",
                                     "chain": "direct"})
+
+    def test_infrastructure_failure_never_files_a_good_row_as_poison(self):
+        # DOOR R4-A (P1): `except Exception` distinguished poison from
+        # infrastructure only by WHETHER THE CONNECTION STILL WORKED —
+        # so the worse the breakage, the safer the outcome, which is an
+        # accident rather than a decision. A plain lock wait (what
+        # ALTER TABLE / CREATE INDEX / VACUUM FULL take) deleted a
+        # perfectly good member report, filed it as "undrainable", and
+        # returned SUCCESS. The sealed reason asserted something about
+        # the DATA that the code had no basis for.
+        #
+        # The axis matters: R3-A widened the catch over data SHAPES —
+        # correct. This narrows it over failure CLASS — also correct,
+        # and the opposite direction. Poison is about the row; a lock
+        # timeout is about the world.
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap):
+            self._submit(f"Report {i}")
+        good = "A perfectly good report, waiting in line."
+        self._submit(good)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 1)
+
+        blocker = psycopg.connect(db_util.DSN, autocommit=False)
+        drainer = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with blocker.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+                cur.execute("LOCK TABLE spine.reports "
+                            "IN ACCESS EXCLUSIVE MODE")
+            with drainer.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T,))
+                cur.execute("SET statement_timeout = 500")
+            with self.assertRaises(Exception):
+                drain_overflow(drainer, tenant_id=T, limit=5)
+        finally:
+            blocker.rollback()
+            blocker.close()
+            drainer.close()
+
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE payload::text LIKE %s", f"%{good}%")[0][0], 1,
+            "a good row must survive a lock timeout, still claimable")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
+            0, "and must NEVER be filed as poison — the code has no "
+               "basis for that claim about the data")
+
+    def test_bad_provenance_refused_at_entry_door_r4b(self):
+        # DOOR R4-B (P3): entry validated 3 of the 5 fields it persists,
+        # so a bad provenance was accepted, the reporter was told
+        # "queued — it will be picked up", and it silently never would
+        # be. Refuse it where the reporter can still be told.
+        for bad in ([], {}, None, {"source": "x"}):
+            with self.subTest(repr(bad)):
+                with self.assertRaises(ValueError):
+                    submit_report(
+                        self.conn, tenant_id=T,
+                        source_channel="member_web",
+                        reporter_ref="member-a@example.edu",
+                        verification_tier="unverified",
+                        content_text="A report with bad provenance.",
+                        provenance=bad)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
 
     def test_queue_age_is_observable(self):
         # W14-2: the quiet-veto clock regime starts at card birth, so the
