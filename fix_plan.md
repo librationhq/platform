@@ -110,6 +110,21 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Next
 
+- [ ] **G-14 · VERTICAL SLICE 2 — the U-pipeline (U1–U8) on pinned
+      models** [OPENED 2026-08-01 on G-13's close]. §6 step 2, next in
+      the ruled order: step 1 closed as G-12 and G-13 hardened it. Build
+      U1–U8 over the `spine.ai_runs` envelope 0004 already carries,
+      shield-scoped per §5.1, with D-015's flow record. **§5.1's LEP
+      TRIAGE FLOOR lands here** — it is post-intake and model-fed, and
+      G-13's W5-P2 claim order exists precisely to feed it.
+      **SURFACE THE CREDENTIAL/COST QUESTION IN THE FIRST PASS, NOT THE
+      FIFTH:** this is the first slice needing real model calls. Pinned
+      model IDs, credentials, and whether the golden set runs against a
+      LIVE model in CI are HIS — **AC-6 requires the eval harness to run
+      a first golden set in CI and AC-8 makes a not-found gate command a
+      FAILURE, so the two collide the moment CI has no key.** That goes
+      to the Queue on the first pass.
+
 - [ ] **G-3 · Witness 2026-08-03**: first office monthly deep audit — must
       close witness P0-1's mechanical-rule half + quote the P0-2
       memorialization (C5) + quote the CX resolutions in full + echo
@@ -196,7 +211,42 @@ sorted; checked items are pruned once their proof is in the record.*
       the OpenAPI enum VALUES at the next `test_api` touch.
       Prune next pass — **and when pruning, diff the docket list before
       and after; that is now the rule, twice earned.**
-- [ ] **G-13 · §5.0 STEP 4 — the flood damper** [OPENED 2026-08-01 by
+- [x] **G-13 · CLOSED 2026-08-01 — §5.0 STEP 4 IS BUILT, on twelve
+      doors and twelve real findings, every one cured red-first.**
+      LANDED: legs 2a (the structural non-person rate limit) · 3
+      (overflow visibly queued, never dropped) · 5 (tripwire/LEP claim
+      order) in the damper core · **leg 2** the standing drain worker ·
+      **leg 1** the content-keyed near-duplicate throttle · and four
+      forward migrations the legs demanded — **0008** the read paths
+      (the DoS defence had been seq-scanning its own history), **0009**
+      the tenancy anchor made resolution-proof, **0010**
+      `source_channel` GENERATED so the claim is AIMED at the cap's own
+      axis, **0012** burst deferral, plus **0011** the sequestered key
+      store. 123/123 · oracle GREEN · db-apply GREEN · pushed
+      (`36df271`), CI green on the pushed head and verified in the RUN
+      LOG, not the badge.
+      **NOT CLOSED, DECLARED RATHER THAN IMPLIED:** leg 4's queue-age
+      alarm (**Q-6** — the seed is a promise to a person and §5.8's
+      pager does not exist) · **SEC-5's second half**, safety-desk
+      handoff issuance, which the §5.8 slice owns and the module header
+      states · **F11** (docketed above with its judgment).
+      **THE TWO STRUCTURAL FINDINGS — worth more than the instances:**
+      **Q-7**, migrations run as a SUPERUSER and no guard on the product
+      schema can fence one, so `db/apply_harness.py`'s header now states
+      its honest scope instead of manufacturing confidence · **the AXIS
+      MISMATCH**, the cap keyed on tenant × channel × tier × window
+      while the claim keyed on tenant alone, which left every caller two
+      moves and both defects (guess high → the cap MULTIPLIES, 120
+      against 20; guess low → a fire report frozen 100 seconds beside
+      twenty idle slots). Cured in 0010 by aiming the claim.
+      **THE PATTERN, for the record: almost every one of the twelve
+      findings was in MY OWN CURE for the door before it** — and the
+      three that mattered most were mine reversing myself (a `CASE` I
+      deleted as unreachable was reachable without the caller's lock; a
+      "REAL DELETION" clock that stopped for a campus in an emergency; a
+      mark-strip that mutilated exactly the scripts the LEP lane
+      protects). Charter §IX.9–§IX.11 carry what generalises.
+- [ ] ~~**G-13 · §5.0 STEP 4 — the flood damper**~~ [OPENED 2026-08-01 by
       the slice-close redundancy pass; the sharpest finding class: the
       law's WHOLE step was absent from the code AND from every docket].
       §5.0 step (4) verbatim: content-keyed throttles (burst of
@@ -701,6 +751,22 @@ sorted; checked items are pruned once their proof is in the record.*
       slice runs a standing worker, a tenant that goes quiet keeps its
       expired digests. This is the same docket as "nothing RUNS the
       worker" above, and it is what the no-salt decision now leans on.
+- [ ] **DOCKET · F11 — the deflection fact for a QUEUED emergency**
+      [JUDGED 2026-08-01, deliberately NOT built in G-13]. A queued
+      report has no `report_id`, so the surface cannot call
+      `/deflection-rendered` and the proof that we SHOWED the person the
+      911 guidance is never sealed. **This is a proof-chain
+      completeness gap, not a lie:** door F10 already made the surface
+      honest — `web/src/ReportPage.tsx` tells that reporter "saved but
+      still waiting in line… **if this is urgent, do not wait for us**"
+      — so the record claims nothing false; it loses the PROOF that we
+      did the right thing. The cure (a confirmation keyed by
+      `overflow_id` setting a boolean on the queued payload; the seal
+      staging when the row drains, in the SAME transaction) requires the
+      deflection seal to accept a subject that has no report yet, which
+      is §5.8/§5.2 machinery — so it opens THERE, not here. **NEVER set
+      the boolean at submit time: that is presumed-as-confirmed, the
+      exact soul law.**
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
@@ -743,12 +809,16 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Cost (running — the charter §VIII discipline)
 
-- **~2.74M subagent output tokens** across this campaign's door reviews
+- **~3.35M subagent output tokens** across this campaign's door reviews
   and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
   FINAL reported token count (resumed agents report cumulatively).
   **Main-loop spend is not visible to me and is EXCLUDED** — so this is
   a floor, labelled an estimate, never a guess dressed as a number.
-- G-13's LEG 2 (the standing drain): **~328k** across two doors, and
+- G-13's LEG 1 (the content throttle): **~387k** across two doors. The
+  first proved the mechanism INERT — it shed one report, ever — and the
+  second found the cure mutilating Thai, Devanagari, Hebrew and Arabic.
+  Neither was findable by reading; both took a live server.
+- G-13's LEG 2 (the standing drain): **~328k** across three doors, and
   the second earned it — a P0 regression (my own cap-cure froze a fire
   report for 100 seconds while twenty slots stood idle) plus the
   structural reason nine cures had oscillated. Its prescription became
