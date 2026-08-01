@@ -56,6 +56,32 @@ _ANY_CREATE = re.compile(
     re.IGNORECASE)
 _SELECT_INTO = re.compile(r"\bSELECT\b[^;]*\bINTO\s+[a-z_\"]", re.IGNORECASE)
 
+#: L6 — THE WEAKENING TRIPWIRE (0008's door, P2-3). v1.20 makes weakening
+#: or deleting an existing check a campaign P0 — but until this law the
+#: GATE COULD NOT SEE ONE. Every law above keys off CREATE TABLE, so a
+#: forward migration that DISABLEs row-level security, DROPs a policy, a
+#: trigger or three constraints passed every check in this file (proven:
+#: the door ran these regexes against exactly such a synthetic file and
+#: all laws passed). The live harness's catalog sweep covers the RLS
+#: half; NOTHING covered a dropped CHECK.
+#:
+#: Migration zero (0001–0007) is the ratified baseline — it re-keys
+#: constraints by design — and is exempt BY NAME, never by pattern. From
+#: 0008 FORWARD every weakening shape must be enumerated here, which
+#: makes landing one an explicit, reviewed edit to this test rather than
+#: a line nobody sees in a migration. Same discipline GLOBAL_TABLES
+#: already carries: additions are law changes, reviewed, never convenient.
+#: The reviewer's bar for an entry: the weakened law is re-witnessed in
+#: db/apply_harness.py by the mechanism that replaces it, `named=`.
+MIGRATION_ZERO = {"0001", "0002", "0003", "0004", "0005", "0006", "0007"}
+ALLOWED_WEAKENINGS: dict[str, list[str]] = {}
+
+_WEAKENING = re.compile(
+    r"DROP\s+CONSTRAINT|DROP\s+POLICY|DROP\s+TRIGGER|DISABLE\s+TRIGGER"
+    r"|DISABLE\s+ROW\s+LEVEL\s+SECURITY|NO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY"
+    r"|DROP\s+NOT\s+NULL|ALTER\s+COLUMN\s+\w+\s+TYPE",
+    re.IGNORECASE)
+
 
 class TestMigrationCorpus(unittest.TestCase):
     def test_migrations_exist_and_gapless(self):
@@ -90,6 +116,25 @@ class TestMigrationCorpus(unittest.TestCase):
                 text, _SELECT_INTO,
                 f"{p.name}: SELECT ... INTO creates a table invisibly — "
                 "forbidden shape")
+
+    def test_no_silent_weakening_after_migration_zero(self):
+        """L6: a forward migration may not weaken a law invisibly."""
+        for p in MIGRATIONS:
+            version = p.name.split("_")[0]
+            if version in MIGRATION_ZERO:
+                continue
+            found = [" ".join(m.split()).upper()
+                     for m in _WEAKENING.findall(p.read_text())]
+            allowed = [" ".join(a.split()).upper()
+                       for a in ALLOWED_WEAKENINGS.get(version, [])]
+            self.assertEqual(
+                found, allowed,
+                f"{p.name}: L6 — weakening shape(s) not enumerated in "
+                f"ALLOWED_WEAKENINGS: {found} vs {allowed}. Under v1.20 a "
+                "weakening is a campaign P0 unless it is a REVIEWED law "
+                "change: add it here with its reason, and re-witness the "
+                "law it weakens in db/apply_harness.py with a named= "
+                "probe, or do not land it.")
 
     def test_rls_law_every_table(self):
         for p in MIGRATIONS:

@@ -11,52 +11,70 @@
 -- damps is not a defence; it is a second target. This is the one open
 -- item that got worse with every report the system accepted.
 --
--- WHY THE ENUM RIDES THE SAME FILE — the index does not work without
--- it. The queue is claimed in the LAW's order (W5-P2: tripwire-lexicon,
--- then LEP/low-confidence, then normal), which is NOT the text
--- collation's order — alphabetically 'lep_low_confidence' sorts FIRST
--- and 'tripwire_lexicon' LAST, so an emergency would be claimed last of
--- the three. The order was therefore carried in the query as
--- `array_position(<list>, priority)`, and no btree can serve an ORDER BY
--- on a function of a bound parameter: with the index alone the plan
--- stayed a full scan and a sort of the whole queue, per row claimed.
--- Declaring the domain as an ENUM puts the law's order IN THE TYPE —
--- where the CHECK that enumerated the same three values already lived —
--- so the ORDER BY becomes two plain columns, one ordinary btree serves
--- it, and the ordering law is stated once, in the schema, instead of
--- being re-supplied by every caller. The type IS the constraint: the
--- CHECK it replaces is dropped rather than left as a second statement
--- of the same closed set.
+-- THIS FILE ADDS INDEXES AND NOTHING ELSE. It creates no table, alters
+-- no type, drops no constraint, and changes no domain. That is a
+-- deliberate correction: the first version of 0008 converted `priority`
+-- into an ENUM so the law's claim order would live in the type, and the
+-- door refused it on two grounds worth recording here, because the next
+-- forward migration will face the same temptation.
 --
--- THE CEILING THIS DOES **NOT** CLOSE, named rather than implied: the
--- backlog-pressure read is `count(*)` over the tenant's queue, so it is
--- O(queue) however it is indexed. The index makes it a scan of narrow
--- index tuples instead of the heap — an honest improvement, not a fix.
--- A counter table would be a second source of truth that could disagree
--- with the record (the damper's own NO NEW STATE rule), so the O(queue)
--- read stands, and leg 4's queue-age alarm is what tells a human the
--- queue has reached a size worth revisiting it for.
+--   (1) The stated justification was false. It claimed "no btree can
+--       serve an ORDER BY on a function of a bound parameter, so the
+--       index alone would be an ornament." Literally true, materially
+--       false — the priority list was a bound PARAMETER only by an
+--       earlier arbitrary choice. It is a CONSTANT OF THE LAW, not
+--       caller input. `array_position` is IMMUTABLE, so writing the
+--       law's list where it belongs (inline, in the statement) makes
+--       the ordering indexable by an ordinary expression index, with
+--       the column left alone.
+--   (2) A type change is not expand-contract (E12.3, E5.6). New code
+--       against the old schema sorted `priority` ALPHABETICALLY —
+--       which puts `tripwire_lexicon` LAST, behind every ordinary
+--       report — and did so SILENTLY, returning success while the
+--       queue drained emergencies last. Keeping the law in the
+--       STATEMENT means a schema skew can only ever make the claim
+--       SLOW, never WRONG. That asymmetry is the whole argument.
+--
+-- THREE READS, THREE INDEXES — the queue has three, and all three are
+-- named, because the first version named one ceiling as unfixable while
+-- leaving a second unnamed:
+--   · the CLAIM     — tenant → the law's order → oldest first;
+--   · the AGE       — min(enqueued_at), which is leg 4's queue-age
+--     alarm reading. It cannot use the claim index (`enqueued_at` sits
+--     third, behind an unconstrained `priority`, so no MIN optimization
+--     is possible), and an alarm that slows down as the queue it
+--     watches grows is an alarm that fails when it is needed;
+--   · the ADMISSION window count on `spine.reports`.
+-- The backlog-pressure count is NOT in this list because it needed no
+-- index at all — it needed a LIMIT, and got one in `damper.py`.
+--
+-- DEFERRED, WITH ITS TRIGGER NAMED (door P2-6): `CREATE INDEX` without
+-- CONCURRENTLY takes a ShareLock and blocks writes for its duration —
+-- on the very tables a DoS defence protects. That costs nothing today
+-- (T0, no live traffic, no rows) and the atomicity of one transactional
+-- file is worth more than a lock nobody is waiting on. **From the first
+-- migration applied to a database carrying live traffic, index creation
+-- goes CONCURRENTLY in its own non-transactional file** — accepting
+-- that such a file is not atomic and can leave an INVALID index to be
+-- reaped. Written here because this is where the next author looks.
 
 BEGIN;
 
--- ── the claim order IS the domain (W5-P2) ──────────────────────────────────
-CREATE TYPE spine.intake_priority AS ENUM (
-    'tripwire_lexicon',    -- §5.1a's deterministic emergency floor fired
-    'lep_low_confidence',  -- the LEP/low-confidence-language floor (§5.1)
-    'normal'
-);
+-- ── the drain's claim: tenant → the LAW's order → oldest first.
+--    The expression matches `damper._CLAIM_SQL` exactly; if they ever
+--    drift the index is silently not used, which is why
+--    `test_drain_claim_is_indexed_at_flood_scale` asserts this index BY
+--    NAME and `test_claim_order_matches_the_law` pins the list itself. ──
+CREATE INDEX intake_overflow_claim ON spine.intake_overflow (
+    tenant_id,
+    array_position(
+        ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[],
+        priority),
+    enqueued_at);
 
-ALTER TABLE spine.intake_overflow ALTER COLUMN priority DROP DEFAULT;
-ALTER TABLE spine.intake_overflow
-    DROP CONSTRAINT intake_overflow_priority_check;
-ALTER TABLE spine.intake_overflow ALTER COLUMN priority
-    TYPE spine.intake_priority USING priority::spine.intake_priority;
-ALTER TABLE spine.intake_overflow ALTER COLUMN priority
-    SET DEFAULT 'normal';
-
--- ── the drain's claim: tenant → law order → oldest first ───────────────────
-CREATE INDEX intake_overflow_claim
-    ON spine.intake_overflow (tenant_id, priority, enqueued_at);
+-- ── leg 4's queue-age reading (W14-2) ──────────────────────────────────────
+CREATE INDEX intake_overflow_age
+    ON spine.intake_overflow (tenant_id, enqueued_at);
 
 -- ── the admission window count (tenant × channel × tier × window — the
 --    limiter's own structural axis, and never a person) ──────────────────────

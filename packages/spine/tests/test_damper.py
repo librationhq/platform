@@ -632,9 +632,19 @@ class DamperTest(unittest.TestCase):
     # not a defence. Before migration 0008 the admission check read EVERY
     # report the tenant had ever written — on the arrival path, twice per
     # submission — and the claim sorted the tenant's whole queue to take
-    # one row. Both tests EXPLAIN the module's OWN statement constants,
-    # never a copy, so a change to either statement moves its plan test
-    # with it by construction.
+    # one row.
+    #
+    # Every plan test below EXPLAINs the module's OWN statement constant,
+    # never a copy, and asserts the SERVING INDEX BY NAME. The name is
+    # not decoration: the first version asserted only "no Seq Scan" plus
+    # "some Index", and the 0008 door mutation-tested it — with
+    # `reports_admission_window` DROPPED and a realistic multi-tenant
+    # table, the planner fell back to the pre-existing
+    # `reports_tenant_report_unique`, produced a Bitmap Heap Scan that
+    # read every report the tenant ever wrote, and the assertions PASSED.
+    # A green that survives deleting the thing under test is decoration
+    # with a passing grade. Name the index, exactly as this repo's own
+    # harness names the constraint it expects a refusal from.
     FLOOD = 2000
 
     def _seed_flood(self):
@@ -643,21 +653,22 @@ class DamperTest(unittest.TestCase):
             cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
                         "RETURNING card_id", (T,))
             card = cur.fetchone()[0]
-            # Old on purpose: at flood scale nearly every report is
-            # OUTSIDE the 60s window, which is exactly the shape that
-            # makes a sequential scan ruinous and an index decisive.
+            # Old on purpose, and this is the production shape rather
+            # than a convenience: the cap bounds in-window reports to
+            # ~20, so at any real scale nearly every report is OUTSIDE
+            # the 60s window. That is what gives the predicate its
+            # SELECTIVITY — which is why the planner chooses the index
+            # at all. (Table size alone is what makes the seq scan
+            # expensive; selectivity is what makes the index win.)
             cur.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, "
                 "source_channel, verification_tier, content_text, "
                 "provenance, received_at) SELECT %s, %s, 'member_web', "
                 "'unverified', 'seed', '{}', now() - interval '1 day' "
                 "FROM generate_series(1, %s)", (T, card, self.FLOOD))
-            # The priority is left to its DEFAULT: the plan under test
-            # does not turn on the distribution, and naming no priority
-            # keeps this seed readable by BOTH the text column and the
-            # enum that replaced it — so these two tests run, and fail
-            # honestly, on the commit before 0008. That the law's ORDER
-            # holds is a different property, proven by
+            # The priority is left to its DEFAULT: no plan under test
+            # turns on the distribution. That the law's ORDER holds is a
+            # different property, proven by
             # test_overflow_orders_tripwire_and_lep_first.
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload) "
@@ -680,7 +691,10 @@ class DamperTest(unittest.TestCase):
             "Seq Scan on reports", plan,
             "the admission check reads every report ever written — the "
             f"DoS defence's own cost grows with the flood:\n{plan}")
-        self.assertIn("Index", plan, plan)
+        self.assertIn(
+            "using reports_admission_window", plan,
+            "served by SOME index is not the claim — it must be the one "
+            f"0008 built for this predicate:\n{plan}")
 
     def test_drain_claim_is_indexed_at_flood_scale(self):
         self._seed_flood()
@@ -692,6 +706,71 @@ class DamperTest(unittest.TestCase):
             "Sort", plan,
             "the queue is re-sorted to claim one row, per row, on the "
             f"arrival path — the order belongs in the index:\n{plan}")
+        self.assertIn(
+            "using intake_overflow_claim", plan,
+            "the claim must ride the expression index whose expression "
+            f"MATCHES _CLAIM_SQL's — bind the list and it silently "
+            f"stops being used:\n{plan}")
+
+    def test_queue_age_read_is_indexed_at_flood_scale(self):
+        # The alarm must not slow down as the queue it watches grows.
+        # `enqueued_at` sits THIRD in the claim index, behind an
+        # unconstrained `priority`, so no MIN optimisation is possible
+        # there — leg 4's own reading needs its own index (door P2-2).
+        self._seed_flood()
+        plan = self._plan(
+            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
+            "FROM spine.intake_overflow WHERE tenant_id = %s", (T,))
+        self.assertIn(
+            "using intake_overflow_age", plan,
+            "leg 4's queue-age alarm scans the whole queue — an alarm "
+            f"that degrades with its subject fails when needed:\n{plan}")
+
+    def test_backlog_read_saturates_at_the_cap(self):
+        # Door P2-1. The damper never needs the COUNT, only the
+        # predicate `landed + queued >= cap`, so counting past the cap
+        # buys nothing and costs Θ(queue) — twice per submission, which
+        # made the defence's own work quadratic in the flood.
+        self._seed_flood()
+        cap = ADMISSION["unverified_per_window"]
+        landed, queued = damper._window_counts(
+            self.conn, tenant_id=T, source_channel="member_web")
+        self.assertEqual(
+            queued, cap,
+            f"the backlog read counted past the cap ({queued} of "
+            f"{self.FLOOD} queued) — it is a pressure signal, not a "
+            "census")
+        # And the saturation is DECISION-IDENTICAL: still damped.
+        self.assertGreaterEqual(landed + queued, cap)
+        self.assertEqual(self._submit("Arriving into a deep queue.")
+                         ["disposition"], "overflowed")
+
+    def test_claim_order_matches_the_law(self):
+        # The repo already learned this one migration over: 0003's CHECK
+        # lists are pinned to the statespec enums because "hand-verified
+        # once is free to drift silently; this is not." The claim order
+        # now lives in THREE places that must agree — the declaration
+        # here, the inline list in _CLAIM_SQL, and 0008's index
+        # expression. Drift between the last two is SILENT (the index
+        # simply stops being used), so it is pinned at the source too.
+        import pathlib
+        import re
+        vocab = ",".join(f"'{p}'" for p in damper._PRIORITIES)
+        self.assertIn(vocab, damper._CLAIM_SQL,
+                      "_CLAIM_SQL's inline list is not the law's order")
+        migrations = pathlib.Path(
+            damper.__file__).resolve().parents[3] / "db/migrations"
+        idx = (migrations / "0008_intake_read_paths.sql").read_text()
+        self.assertIn(
+            vocab, re.sub(r"\s+", "", idx),
+            "0008's index expression is not the law's order — the claim "
+            "would silently fall back to a full scan and a sort")
+        # …and the vocabulary itself is still the schema's closed set.
+        check = (migrations / "0004_intake_and_cures.sql").read_text()
+        m = re.search(r"CHECK \(priority IN \(([^)]+)\)\)", check)
+        self.assertIsNotNone(m, "0004's priority CHECK vanished")
+        self.assertEqual(set(re.findall(r"'([a-z_]+)'", m.group(1))),
+                         set(damper._PRIORITIES))
 
 
 if __name__ == "__main__":

@@ -57,12 +57,14 @@
 # The remaining out-of-scope legs (this lands legs 2a, 3 and 5):
 # the content-keyed near-duplicate throttle (leg 1) needs a short-clock
 # key store keyed BEFORE a report exists — `intake_meta.report_meta` is
-# keyed by report_id and cannot serve it — so it needs migration 0008
-# and lands as its own door-sized commit inside G-13. The queue-age
-# ALARM (leg 4) needs a founder-ratified Registry seed and the pager
-# wire; `overflow_age_seconds` here makes the age observable, which is
-# the half that can be honest without his number. Both are recorded in
-# the ledger, not silently deferred.
+# keyed by report_id and cannot serve it — so it needs **migration
+# 0009** (0008 is the read-path indexes) and lands as its own
+# door-sized commit inside G-13. The queue-age ALARM (leg 4) needs a
+# founder-ratified Registry seed and the pager wire; §5.8's handoff is
+# unbuilt, so there is nothing to page yet — the seed is parked as Q-6
+# with ranked recommendations, and `overflow_age_seconds` here makes
+# the age observable, which is the half that can be honest without his
+# number. Both are recorded in the ledger, not silently deferred.
 import json
 import unicodedata
 from datetime import datetime
@@ -79,10 +81,14 @@ ADMISSION = {
     "window_seconds": 60,
 }
 
-# The priority vocabulary and ITS ORDER live in one place only —
-# `spine.intake_priority` (0008). A Python copy that no longer drives
-# anything is a lie waiting to drift; `_priority_of`'s literals are
-# validated by the enum itself, loudly, at INSERT.
+# The law's claim order (W5-P2), DECLARED — never passed as a query
+# parameter again. It appears in three places that must agree: here,
+# inline in `_CLAIM_SQL` below, and in 0008's index expression. All
+# three are pinned together by `test_claim_order_matches_the_law`,
+# because the repo already learned this lesson one migration over —
+# 0003's CHECK lists are pinned to the statespec enums with the comment
+# "hand-verified once is free to drift silently; this is not."
+_PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
 
 # How many queued submissions a single arrival may carry forward.
 _DRAIN_BATCH = 3
@@ -226,31 +232,66 @@ _ADMISSION_COUNT_SQL = (
 
 # The claim reads the queue in the LAW's order — tripwire-lexicon, then
 # LEP/low-confidence, then normal (W5-P2). That order is not the text
-# collation's, so it began life as `array_position(<list>, priority)` —
-# and no btree can serve an ORDER BY on a function of a bound parameter,
-# so the index alone would have been an ornament: still a full scan and
-# a sort of the tenant's whole queue, per row claimed, on the arrival
-# path. Migration 0008 put the law's order IN THE DOMAIN (an ENUM
-# declared in that order, where the CHECK already lived); the ORDER BY
-# is now two plain columns, one ordinary btree serves it, and
-# `array_position` left the code. The index and the ordering are ONE
-# change — neither works without the other.
+# collation's, so it is carried by `array_position`.
+#
+# THE LIST IS WRITTEN HERE, INLINE, AND NOT BOUND AS A PARAMETER — and
+# that is the whole design, not a formatting choice. It is a constant of
+# the LAW, never caller input, so nothing is gained by binding it and
+# one large thing is lost: no index can serve an ORDER BY on a function
+# of a bound parameter, and the plan stayed a full scan plus a sort of
+# the tenant's entire queue, per row claimed, on the arrival path. Bound
+# it and 0008's `intake_overflow_claim` silently stops being used.
+#
+# The alternative — moving the order into an ENUM so the ORDER BY could
+# be two plain columns — was written and REFUSED at the door, on the
+# ground that matters more than the plan: with the order in the TYPE, an
+# old schema under new code sorts alphabetically, which puts the
+# EMERGENCY LAST, silently, while every call returns success. With the
+# order in the STATEMENT, a schema skew can only make this claim SLOW.
+# Never trade a loud failure for a quiet one to buy a prettier query.
 _CLAIM_SQL = (
     "SELECT overflow_id, payload, priority "
     "FROM spine.intake_overflow WHERE tenant_id = %s "
-    "ORDER BY priority, enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+    "ORDER BY array_position("
+    "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+    "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+
+
+# The backlog read, BOUNDED (door P2-1). The first version of this
+# counted the tenant's whole queue and the migration excused it as an
+# unfixable O(queue) ceiling — "a counter table would be a second source
+# of truth". That was a false dichotomy: the damper never needs the
+# COUNT, only the predicate `landed + queued >= cap`, so counting past
+# `cap` buys nothing. Capping the count at `cap` is DECISION-IDENTICAL,
+# provably: if queued >= cap then landed + cap >= cap holds for every
+# landed >= 0, exactly as landed + queued >= cap does; and if
+# queued < cap the two are the same number. `queued` is used in that
+# comparison and nowhere else — `headroom` reads only `landed`.
+#
+# It mattered because `_window_counts` runs TWICE per submission, so
+# unbounded it made the defence's own work Θ(arrivals × queue) — growing
+# quadratically in the flood, which is the disqualifying property this
+# whole slice exists to remove.
+_BACKLOG_COUNT_SQL = (
+    "SELECT count(*) FROM ("
+    "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
 
 
 def _window_counts(conn, *, tenant_id: str,
                    source_channel: str) -> tuple[int, int]:
-    """(landed_in_window, queued_backlog) — derived from the record.
+    """(landed_in_window, queued_backlog_bounded_at_cap).
 
     Returned SEPARATELY, and that separation is load-bearing (door
     R2-1): the backlog is pressure for the ADMISSION decision, but it
     must never gate the DRAIN, or a queue at or past the cap can never
     empty and one flood bricks member intake forever.
+
+    The backlog reading SATURATES at `cap` — see `_BACKLOG_COUNT_SQL`.
+    It is a pressure signal, not a census; `overflow_age_seconds` is the
+    unbounded reading, and leg 4's alarm is what watches the real size.
     """
     secs = ADMISSION["window_seconds"]
+    cap = ADMISSION["unverified_per_window"]
     with conn.cursor() as cur:
         cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
         landed = cur.fetchone()[0]
@@ -258,9 +299,7 @@ def _window_counts(conn, *, tenant_id: str,
         # a window filter here, an unbounded queue stopped registering
         # after 60s and the door reopened at full rate while the queue
         # grew forever.
-        cur.execute(
-            "SELECT count(*) FROM spine.intake_overflow "
-            "WHERE tenant_id = %s", (tenant_id,))
+        cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
         queued = cur.fetchone()[0]
     return landed, queued
 

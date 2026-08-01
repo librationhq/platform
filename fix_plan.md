@@ -311,26 +311,82 @@ sorted; checked items are pruned once their proof is in the record.*
       arriving member · the world/poison cut correct in BOTH
       directions. **SEC-5 remains honestly OPEN** — damped and
       re-pointed, not closed — in both the module and here.]
-      [**MIGRATION 0008 · the read paths — `3ff914a`, AT THE DOOR.**
-      F12 taken first, on the door's own advice: the one open item that
-      got worse with every report accepted. RED FIRST, and the red
-      proved BOTH halves — the two new tests EXPLAIN the module's OWN
-      statement constants (never a copy) at flood scale and report
-      `Seq Scan on reports` + `Sort → Seq Scan on intake_overflow` for
-      ONE claimed row; the pre-existing ordering test went red at the
-      same moment with `['lep_low_confidence','normal',
-      'tripwire_lexicon']` — alphabetical order puts the EMERGENCY
-      LAST, which is the proof the enum is load-bearing for
-      CORRECTNESS and not merely speed. The enum rides the index
-      commit because the index does not work without it: no btree can
-      serve `ORDER BY array_position(<bound param>, priority)`, so the
-      index alone would have been an ornament. The dropped CHECK is
-      probed in db-apply exactly as it was probed before (an
-      out-of-domain priority refused BY NAME) — **moved, never
-      weakened** (v1.20). 87/87 · oracle GREEN · db-apply GREEN.
-      NAMED, not fixed: the backlog-pressure read stays O(queue)
-      however indexed; a counter table would be a second source of
-      truth the module's own NO NEW STATE rule forbids.]
+      [**MIGRATION 0008 · the read paths. FIRST VERSION `3ff914a`
+      REFUSED at the door on 3 P1s + 6 P2s; CURED — the record stands
+      uncorrected above it, per the house law that corrections never
+      silently rewrite.** F12 was taken first on the door's own advice.
+      What I built: an ENUM carrying the law's claim order, plus two
+      indexes. **The door destroyed the central justification with one
+      experiment.** My claim — "no btree can serve an ORDER BY on a
+      function of a bound parameter, so the index alone is an
+      ornament" — was literally true and materially false: *the list
+      was a bound parameter only by my own earlier choice.* It is a
+      CONSTANT OF THE LAW. `array_position` is IMMUTABLE, so writing
+      the list inline makes an ordinary EXPRESSION INDEX serve it with
+      the column untouched. I had considered exactly this and dismissed
+      it on a bad reason (that it would need SQL string-formatting — it
+      does not, the literal is simply written in the statement), and I
+      never verified `array_position`'s volatility though I had noted
+      I should. **A VERIFY-DON'T-ASSERT failure of my own, and the
+      whole blast radius rode on it.**
+      **P1-1, the one that matters most:** a type change is not
+      expand-contract (E12.3/E5.6). New code on the old schema sorts
+      `priority` ALPHABETICALLY — which puts `tripwire_lexicon` LAST,
+      behind every ordinary report — SILENTLY, every call returning
+      success. My own red output showed this and my commit message
+      called it a MERIT ("the proof the enum is load-bearing for
+      correctness"). With the order in the STATEMENT a schema skew can
+      only make the claim SLOW. **Never trade a loud failure for a
+      quiet one to buy a prettier query.**
+      **P1-3 — my plan test was an EMPTY WITNESS,** and I re-derived it
+      myself rather than take the door's word: at 101 tenants / 20 200
+      reports, with `reports_admission_window` DROPPED, the old
+      assertions (`no "Seq Scan"` + `some "Index"`) BOTH still passed —
+      the planner fell back to `reports_tenant_report_unique` and read
+      every report the tenant ever wrote. Cured by naming the index,
+      the same discipline the harness already uses for refusals.
+      Mutation table, my own run: admission OLD present=True
+      **dropped=True** (the empty witness) · all three NEW present=True
+      **dropped=False**.
+      **P2-1 — the "unfixable" ceiling was a false dichotomy.** I wrote
+      that the O(queue) backlog count could not be fixed without a
+      second source of truth. The damper never needs the COUNT, only
+      `landed + queued >= cap` — so a `LIMIT cap` is decision-identical
+      and bounds it. It ran TWICE per submission, making the defence's
+      own work Θ(arrivals × queue): quadratic in the attack, which is
+      the exact disqualifying property the same commit named.
+      **P2-2 — a THIRD O(queue) read, unnamed:** `overflow_age_seconds`
+      is leg 4's alarm reading and could not use the claim index
+      (`enqueued_at` sits third behind an unconstrained `priority`). An
+      alarm that degrades with its subject fails when needed. Now its
+      own index.
+      **P2-3 — the GATE COULD NOT SEE A WEAKENING.** Every migration
+      law keys off `CREATE TABLE`; the door ran the lint's own regexes
+      against a synthetic file that DISABLEs RLS and DROPs policies,
+      triggers and constraints — every law passed. New **L6 weakening
+      tripwire**: migration zero is the ratified baseline, exempt BY
+      NAME; from 0008 forward every weakening shape must be enumerated
+      in `ALLOWED_WEAKENINGS` (empty today), so landing one is a
+      reviewed edit to the test — the GLOBAL_TABLES discipline.
+      **P2-4 — I claimed a probe parity that never existed** ("probed
+      exactly as it was probed before"): `git show
+      d2823ea:db/apply_harness.py` has no `priority` probe at all. The
+      CHECK had NEVER been witnessed. The probe is now labelled what it
+      is — a net addition.
+      **P2-5** `_PRIORITIES` restored as a CHECKED declaration (never a
+      query parameter again), pinned to `_CLAIM_SQL`'s inline list, to
+      0008's index expression, and to 0004's CHECK — the H-5 precedent.
+      **P2-6 DEFERRED with its trigger named** (not dismissed):
+      non-CONCURRENT `CREATE INDEX` blocks writes; worth nothing today
+      (T0, no traffic, no rows) against the atomicity of one
+      transactional file. From the first migration applied to a
+      database carrying live traffic, index creation goes CONCURRENTLY
+      in its own non-transactional file. Written into 0008's header
+      where the next author looks. **P3-1/P3-2** cured (leg 1's store
+      is migration **0009**; the seed comment now says selectivity, not
+      table size). FINAL: three indexes, no type change, no dropped
+      constraint, CHECK intact — v1.20 never engages. 91/91 · oracle
+      GREEN · db-apply GREEN.]
       [**LEG 4 · PARKED as Q-6** with three findings that sharpen his
       choice — it is probably three seeds not one (the tripwire lane is
       where a real emergency waits) · "sustained" is a SECOND

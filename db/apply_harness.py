@@ -499,29 +499,30 @@ def main() -> int:
               "lawful DEK + clock + discovery-pause land · R4's ai_runs "
               "sealed · snapshot rewrite refused BY NAME on a REAL row")
 
-        # 11 · 0008 (the first FORWARD migration) — the damper's read paths,
-        # and the closed vocabulary that moved from a CHECK into a TYPE.
-        # Dropping a constraint is lawful ONLY if what replaces it refuses
-        # everything the old one refused (v1.20: a check is never weakened,
-        # only moved), so the type is probed here exactly as the CHECK was.
-        assert psql(
-            "SELECT string_agg(enumlabel, ',' ORDER BY enumsortorder)"
-            " FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid"
-            " JOIN pg_namespace n ON n.oid = t.typnamespace"
-            " WHERE n.nspname='spine' AND t.typname='intake_priority';"
-        ) == "tripwire_lexicon,lep_low_confidence,normal", \
-            "the queue's claim order IS the type's own order (W5-P2)"
+        # 11 · 0008, the first FORWARD migration — the damper's three read
+        # paths (door F12). 0008 creates no table, alters no type and drops
+        # no constraint, so there is no weakening here to witness.
+        #
+        # The queue's priority CHECK is probed anyway, and honestly labelled
+        # as what it is: a NET ADDITION. `git show d2823ea:db/apply_harness.py`
+        # carries no `priority` probe at all — the constraint was never
+        # witnessed before today, which is exactly why the first version of
+        # 0008 could propose replacing it and describe the swap as "probed
+        # as it was probed before". It had never been probed.
         psql("INSERT INTO spine.intake_overflow (tenant_id, payload, priority)"
              f" VALUES ('{TENANT}', '{{}}', 'urgent');", tenant=TENANT,
-             user="spine_app", expect_fail=True, named="intake_priority")
+             user="spine_app", expect_fail=True,
+             named="intake_overflow_priority_check")
         assert psql(
             "SELECT count(*) FROM pg_indexes WHERE schemaname='spine'"
             " AND indexname IN ('intake_overflow_claim',"
-            " 'reports_admission_window');") == "2", \
-            "the damper's own reads are indexed (round-1 door's F12)"
-        print("• 0008: the claim order IS the type's order · an out-of-domain "
-              "priority refused BY NAME (the CHECK became a type — moved, "
-              "never weakened) · both damper read-path indexes present")
+            " 'intake_overflow_age', 'reports_admission_window');") == "3", (
+            "all THREE damper read paths are indexed — the claim, the "
+            "queue-age alarm's reading, and the admission window")
+        print("• 0008: an out-of-domain priority refused BY NAME (the closed "
+              "vocabulary, witnessed for the first time — a net addition, "
+              "not a parity claim) · all three damper read-path indexes "
+              "present (claim · queue-age · admission window)")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
