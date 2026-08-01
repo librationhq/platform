@@ -156,7 +156,8 @@ class DrainWorkerTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "priority) VALUES (%s, %s, 'normal')",
+                "source_channel, priority) "
+                "VALUES (%s, %s, 'member_web', 'normal')",
                 (T, '{"source_channel": "member_web"}'))  # no content
         self._roll_the_window()
         out = worker.drain_tick(self.conn, tenant_id=T)
@@ -174,7 +175,7 @@ class DrainWorkerTest(unittest.TestCase):
         out = worker.drain_tick(self.conn, tenant_id=T)
         self.assertEqual(out["drained"], 0)
         self.assertIsNone(out["age_seconds"])
-        self.assertIn("channels", out)
+        self.assertIn("swept", out)
 
     # ── the three the FIRST version passed while breaking the cap ─────
     #
@@ -313,6 +314,69 @@ class DrainWorkerTest(unittest.TestCase):
         self.assertLessEqual(
             self._in_window(), CAP,
             "the worker and the arrival path spent the same budget twice")
+
+    def test_a_channel_at_cap_does_not_block_a_channel_with_room(self):
+        # THE OTHER HORN, and the reason the claim had to be aimed. The
+        # first cure for the multiplying cap took the MINIMUM headroom
+        # across queued channels, which turned the cap from a CEILING
+        # into a GATE: one channel at its cap froze every other
+        # channel's queue. Measured at the door — twenty member reports,
+        # twenty free slots, nothing draining for twenty consecutive
+        # ticks, with a `tripwire_lexicon` report ("a fire in the east
+        # stairwell, someone trapped") sitting in that frozen queue.
+        # A rate limit that stops an emergency reaching the desk while
+        # capacity stands idle is not a rate limit; it is an outage.
+        def submit(ch, text):
+            submit_report(
+                self.conn, tenant_id=T, source_channel=ch,
+                reporter_ref="member-a@example.edu",
+                verification_tier="unverified", content_text=text,
+                provenance={"source": ch, "chain": "direct"})
+
+        for i in range(CAP * 2):                 # member_web: CAP + CAP queued
+            submit("member_web", f"member_web {i}")
+        for i in range(CAP + 1):                 # campus_email: CAP + 1 queued
+            submit("campus_email", f"campus_email {i}")
+        # Only member_web's window rolls. campus_email stays at its cap,
+        # which is precisely the state that used to freeze everything.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.reports SET received_at = received_at - "
+                "make_interval(secs => %s) WHERE source_channel = "
+                "'member_web'", (ADMISSION["window_seconds"] * 5,))
+        before = self._q("SELECT count(*) FROM spine.intake_overflow "
+                         "WHERE source_channel = 'member_web'")
+        self.assertGreater(before, 0, "member_web must have a queue")
+        out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertGreater(
+            out["drained"], 0,
+            "a channel sitting at its cap froze a channel with twenty "
+            "free slots — the cap became a gate")
+        self.assertLess(
+            self._q("SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE source_channel = 'member_web'"), before)
+
+    def test_a_row_with_no_source_channel_does_not_freeze_the_queue(self):
+        # Such a row can never land — `intake_report` refuses an unknown
+        # channel — so it must never be charged against any channel's
+        # headroom. The first attempt at this cure widened the worker's
+        # lock and headroom set to ALL SIX channels for one such row,
+        # which let a single full channel stop the whole tenant. It
+        # belongs in the dead-letter, not in the rate path.
+        self._flood(CAP + 5)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "VALUES (%s, '{}')", (T,))       # no source_channel at all
+        self._roll_the_window()
+        out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertEqual(out["swept"], 1,
+                         "the unchanneled row was not dead-lettered")
+        self.assertGreater(out["drained"], 0,
+                           "one row that can never land stopped the queue")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow "
+                    "WHERE source_channel IS NULL"), 0)
 
     def test_a_partly_full_window_admits_exactly_its_remainder(self):
         # The production steady state, and the one every other test

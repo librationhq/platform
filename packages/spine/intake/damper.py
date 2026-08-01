@@ -243,7 +243,8 @@ _ADMISSION_COUNT_SQL = (
 # one large thing is lost: no index can serve an ORDER BY on a function
 # of a bound parameter, and the plan stayed a full scan plus a sort of
 # the tenant's entire queue, per row claimed, on the arrival path. Bound
-# it and 0008's `intake_overflow_claim` silently stops being used.
+# it and 0010's `intake_overflow_claim_by_channel` silently stops
+# being used.
 #
 # The alternative — moving the order into an ENUM so the ORDER BY could
 # be two plain columns — was written and REFUSED at the door, on the
@@ -252,9 +253,18 @@ _ADMISSION_COUNT_SQL = (
 # EMERGENCY LAST, silently, while every call returns success. With the
 # order in the STATEMENT, a schema skew can only make this claim SLOW.
 # Never trade a loud failure for a quiet one to buy a prettier query.
+#
+# AND IT IS SCOPED TO ONE CHANNEL (0010). The cap is
+# `tenant × channel × tier × window`; a claim scoped only to `tenant`
+# forced every caller to decide a PER-CHANNEL budget for rows it could
+# not aim, which admits exactly two moves and both are defects — guess
+# high and the cap multiplies, guess low and a channel at its cap
+# freezes every other channel's queue. Nine cures oscillated between
+# those horns before the axis was fixed here instead.
 _CLAIM_SQL = (
     "SELECT overflow_id, payload, priority, enqueued_at "
-    "FROM spine.intake_overflow WHERE tenant_id = %s "
+    "FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND source_channel = %s "
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
     "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
@@ -391,6 +401,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             # member's report (door R2-2): fold.py quarantines poison and
             # keeps going; so does this.
             _drain_locked(conn, tenant_id=tenant_id,
+                          source_channel=source_channel,
                           limit=min(_DRAIN_BATCH, headroom))
 
         landed, queued = window_counts(conn, tenant_id=tenant_id,
@@ -416,15 +427,16 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow "
-                "(tenant_id, payload, priority) VALUES (%s, %s, %s) "
-                "RETURNING overflow_id",
-                (tenant_id, json.dumps(payload),
+                "(tenant_id, source_channel, payload, priority) "
+                "VALUES (%s, %s, %s, %s) RETURNING overflow_id",
+                (tenant_id, source_channel, json.dumps(payload),
                  _priority_of(content_text)))
             overflow_id = cur.fetchone()[0]
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
 
-def drain_overflow(conn, *, tenant_id: str, limit: int = 20) -> list[dict]:
+def drain_overflow(conn, *, tenant_id: str, source_channel: str,
+                   limit: int = 20) -> list[dict]:
     """Drain in the law's own order — atomically, one row at a time.
 
     EACH row is CLAIMED and LANDED and REMOVED inside ONE transaction
@@ -438,17 +450,20 @@ def drain_overflow(conn, *, tenant_id: str, limit: int = 20) -> list[dict]:
     payload behind would keep the reporter's words and contact in a
     table no crypto-shred touches.
     """
-    return _drain_locked(conn, tenant_id=tenant_id, limit=limit)
+    return _drain_locked(conn, tenant_id=tenant_id,
+                         source_channel=source_channel, limit=limit)
 
 
-def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
+def _drain_locked(conn, *, tenant_id: str, source_channel: str,
+                  limit: int) -> list[dict]:
     drained = []
     for _ in range(limit):
         claimed: dict = {}
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute(_CLAIM_SQL, (tenant_id,))
+                    cur.execute(_CLAIM_SQL,
+                                (tenant_id, source_channel))
                     row = cur.fetchone()
                 if row is None:
                     claimed["empty"] = True
@@ -513,6 +528,47 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
         if claimed.get("empty"):
             break
     return drained
+
+
+def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
+    """Dead-letter queue rows that name no usable channel. Returns count.
+
+    Such a row can never land — `intake_report` refuses an unknown
+    channel — so it consumes no desk capacity and must never be charged
+    against any channel's headroom. Before this it was invisible to a
+    channel-scoped claim and sat forever with its age climbing; the
+    first attempt at a cure instead widened the worker's lock and
+    headroom set to ALL SIX channels for one such row, which let a
+    single full channel freeze the whole tenant's queue. A row that
+    cannot land does not belong in the rate path at all — it belongs in
+    the dead-letter, which is where this puts it.
+    """
+    swept = 0
+    for _ in range(limit):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT overflow_id, payload FROM spine.intake_overflow "
+                    "WHERE tenant_id = %s AND source_channel IS NULL "
+                    "ORDER BY enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+                    (tenant_id,))
+                row = cur.fetchone()
+                if row is None:
+                    return swept
+                overflow_id, payload = row
+                cur.execute(
+                    "INSERT INTO spine.staging_quarantine "
+                    "(tenant_id, staging_row, reason) VALUES (%s, %s, %s)",
+                    (tenant_id, json.dumps(
+                        {"source": "spine.intake_overflow",
+                         "overflow_id": str(overflow_id),
+                         "payload": payload}),
+                     "queue row names no usable source_channel"))
+                cur.execute(
+                    "DELETE FROM spine.intake_overflow "
+                    "WHERE overflow_id = %s", (overflow_id,))
+        swept += 1
+    return swept
 
 
 def overflow_age_seconds(conn, *, tenant_id: str):

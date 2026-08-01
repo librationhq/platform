@@ -99,6 +99,13 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # anchor's new body and its proconfig are pinned in
     # db/apply_harness.py, which is the re-witness this list demands.
     "0009": ["CREATE OR REPLACE FUNCTION", "ALTER FUNCTION"],
+    # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
+    # one. No statement orders by (tenant, priority, enqueued_at) any
+    # more, so the old index is a write-path cost with no reader. The
+    # claim's new plan is witnessed by name in
+    # test_drain_claim_is_indexed_at_flood_scale, which is the re-witness
+    # this list asks for.
+    "0010": ["DROP INDEX"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

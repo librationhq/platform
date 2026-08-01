@@ -20,25 +20,38 @@ one found by a door and MEASURED, so the shape below is the shape that
 survived:**
 
   · it computed a per-tick BUDGET as the SUM of each queued channel's
-    headroom, while `drain_overflow` claims channel-AGNOSTICALLY — so
-    channel B's budget was spent on channel A's rows and the cap
-    MULTIPLIED by the number of queued channels (six channels → 120
-    landed against a cap of 20);
+    headroom, while the claim was channel-AGNOSTIC — so channel B's
+    budget was spent on channel A's rows and the cap MULTIPLIED (six
+    channels → 120 landed against a cap of 20);
   · it took NO LOCK, re-opening the exact race door F6 closed on the
     arrival path — four concurrent ticks landed 80 against a cap of 20,
-    each individually reporting "drained 20, budget 20". `FOR UPDATE
-    SKIP LOCKED` prevents double-LANDING; it says nothing about RATE,
-    and the first version conflated the two;
+    each individually reporting "drained 20, budget 20";
   · it recomputed `cap - landed` for itself instead of asking the module
-    that owns the rule, so a change to the admission law would have
-    moved the arrival path and left the worker on the old one.
+    that owns the rule;
+  · and then the CURE for the first of those — take the MINIMUM headroom
+    across queued channels — turned the cap from a CEILING into a GATE.
+    One channel at its cap froze every other channel's queue: twenty
+    member reports, twenty free slots, nothing draining, and a
+    `tripwire_lexicon` report ("a fire in the east stairwell, someone
+    trapped") still queued after twenty consecutive ticks.
 
-The cure was to stop inventing a budget and instead be **exactly as
-disciplined as an arrival, once per row**: take the same advisory lock
-on the same key, re-read the headroom INSIDE that lock, drain a single
-row. Read-decide-act is then serial against arrivals and against other
-workers, which is what a cap means. The loop bound below is a courtesy
-to the tick's wall-clock, not the safety property.
+**THERE WAS NO THIRD MOVE, and that was the finding.** The cap is
+`tenant × channel × tier × window`; the claim was scoped to `tenant`
+alone. A caller deciding how many rows to drain was deciding a
+per-channel budget for rows it could not aim — guess high and the cap
+multiplies, guess low and the queue stalls. Migration 0010 fixed the
+axis instead: `source_channel` is a COLUMN, the claim is scoped to it,
+and this worker now drains ONE CHANNEL AT A TIME under THAT CHANNEL's
+own lock. Both horns disappear because the mismatch that created them
+is gone.
+
+What remains is to be **exactly as disciplined as an arrival, once per
+row**: take the same advisory lock on the same key — now ONE key, the
+channel being drained — re-read that channel's headroom INSIDE the lock,
+and drain a single row of that channel. Read-decide-act is serial
+against arrivals and against other workers, which is what a cap means.
+The loop bound below is a courtesy to the tick's wall-clock, not the
+safety property.
 
 THE TRIGGER IS NOT THE POINT. Today it is a plain sleep loop
 (`python -m packages.spine.intake.worker`). D-080 chose procrastinate and
@@ -81,74 +94,72 @@ TICK_SECONDS = 5
 BACKOFF_SECONDS = 30
 
 # Wall-clock courtesy, not the safety property: the cap is enforced per
-# row under the lock. This only stops one tick from running long.
-MAX_ROWS_PER_TICK = 50
+# row, per channel, under that channel's lock. This only stops one tick
+# from running long.
+MAX_ROWS_PER_CHANNEL = 50
 
 
 def _queued_channels(conn, *, tenant_id: str) -> list[str]:
     """The channels with something waiting.
 
-    A row whose payload carries NO usable `source_channel`, or one
-    outside the law's vocabulary, used to be invisible here — and since
-    the tick only considers channels it can see, such a row NEVER
-    DRAINED: it sat forever, age climbing, while the tick reported
-    `drained 0`. That is a stall the opportunistic drain does not have,
-    because it claims channel-agnostically, and leg 2 must not be weaker
-    than the path it supplements. So an unrecognised row widens the
-    lock/headroom set to EVERY allowed channel — the most restrictive
-    reading available — and the row is claimed and quarantined like any
-    other poison instead of haunting the queue.
-
-    ponytail: O(queue) per tick, because `source_channel` lives inside
-    the payload rather than in a column. Deliberate and docketed — the
-    cure is to promote it to a column when a SECOND intake channel
-    lands, at which point the claim itself can be channel-scoped and
-    this whole dance disappears. It runs on a background tick, never on
-    a member's arrival path.
+    Reads the COLUMN now (0010), not the payload, so this is an index
+    read rather than a scan — and rows with no usable channel simply do
+    not appear, because `sweep_unchanneled` has already carried them to
+    the dead-letter where they belong.
     """
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT DISTINCT payload->>'source_channel' "
-            "FROM spine.intake_overflow WHERE tenant_id = %s", (tenant_id,))
-        seen = {r[0] for r in cur.fetchall()}
-    if not seen:
-        return []
-    if seen - damper.ALLOWED_CHANNELS:
-        return sorted(damper.ALLOWED_CHANNELS)
-    return sorted(seen)
+            "SELECT DISTINCT source_channel FROM spine.intake_overflow "
+            "WHERE tenant_id = %s AND source_channel IS NOT NULL",
+            (tenant_id,))
+        return sorted(r[0] for r in cur.fetchall())
+
+
+def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
+            "AND source_channel = %s LIMIT 1", (tenant_id, channel))
+        return cur.fetchone() is not None
 
 
 def drain_tick(conn, *, tenant_id: str) -> dict:
-    """One standing pass. Never lands more than the window admits."""
-    channels = _queued_channels(conn, tenant_id=tenant_id)
+    """One standing pass. Never lands more than each window admits."""
+    # Rows that name no usable channel are dead-lettered FIRST and
+    # OUTSIDE the rate path: they cannot land, so they can consume no
+    # channel's headroom, and charging them against one is what let a
+    # single malformed row freeze a tenant's whole queue.
+    swept = damper.sweep_unchanneled(conn, tenant_id=tenant_id)
     drained = []
-    for _ in range(MAX_ROWS_PER_TICK):
-        if not channels:
-            break
-        got = None
-        with conn.transaction():
-            # The arrival path's own lock, same key, taken in sorted
-            # order so a worker holding several can never deadlock
-            # against another — an arrival only ever holds one, so no
-            # cycle exists.
-            with conn.cursor() as cur:
-                for channel in channels:
+    for channel in _queued_channels(conn, tenant_id=tenant_id):
+        for _ in range(MAX_ROWS_PER_CHANNEL):
+            got = None
+            with conn.transaction():
+                # ONE lock: the arrival path's own key for THIS channel.
+                # The previous version took every queued channel's lock
+                # per row, which turned one stuck session into a
+                # cross-channel intake hang.
+                with conn.cursor() as cur:
                     cur.execute(
                         "SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{channel}",))
-            # Re-read INSIDE the lock. This is the entire safety
-            # property: the claim is channel-agnostic, so the row about
-            # to be taken may belong to ANY queued channel, and only the
-            # MINIMUM headroom is safe for all of them.
-            room = min(damper.headroom(conn, tenant_id=tenant_id,
-                                       source_channel=c) for c in channels)
-            if room > 0:
-                got = damper.drain_overflow(conn, tenant_id=tenant_id,
-                                            limit=1)
-        if not got:
-            break
-        drained += got
-    return {"drained": len(drained), "channels": len(channels),
+                if damper.headroom(conn, tenant_id=tenant_id,
+                                   source_channel=channel) > 0:
+                    got = damper.drain_overflow(
+                        conn, tenant_id=tenant_id,
+                        source_channel=channel, limit=1)
+            if got is None:
+                break                       # this channel's window is full
+            if not got:
+                # EMPTY, or that row was poison and was dead-lettered, or
+                # another drainer holds it. Distinguish, because
+                # conflating them cost a whole tick's drain to one
+                # badly-sorted poison row while the window stood open.
+                if _still_queued(conn, tenant_id=tenant_id, channel=channel):
+                    continue
+                break
+            drained += got
+    return {"drained": len(drained), "swept": swept,
             "age_seconds": damper.overflow_age_seconds(
                 conn, tenant_id=tenant_id)}
 
@@ -183,24 +194,31 @@ def run_forever(dsn: str, *, tenant_id: str,
     process. A supervisor restarting a dead worker is recoverable; a
     worker that wedges quietly is not.
     """
-    conn = _connect(dsn, tenant_id)
+    conn = None
     while True:
         try:
+            if conn is None:
+                conn = _connect(dsn, tenant_id)
             out = drain_tick(conn, tenant_id=tenant_id)
-            if out["drained"] or out["age_seconds"]:
-                print(f"drain: {out['drained']} landed across "
-                      f"{out['channels']} channel(s), oldest queued "
-                      f"{out['age_seconds']}s", flush=True)
+            if out["drained"] or out["swept"] or out["age_seconds"] is not None:
+                print(f"drain: {out['drained']} landed, {out['swept']} "
+                      f"dead-lettered, oldest queued {out['age_seconds']}s",
+                      flush=True)
             time.sleep(interval)
         except damper.WORLD as exc:
+            # The CONNECT is inside the try on purpose: it was in this
+            # handler once, so an outage lasting longer than one backoff
+            # killed the process on the reconnect attempt — while the
+            # docstring claimed only non-WORLD errors could do that.
             print(f"drain: the world failed ({type(exc).__name__}) — "
                   f"reconnecting in {BACKOFF_SECONDS}s", flush=True)
-            time.sleep(BACKOFF_SECONDS)
             try:
-                conn.close()
+                if conn is not None:
+                    conn.close()
             except Exception:
                 pass
-            conn = _connect(dsn, tenant_id)
+            conn = None
+            time.sleep(BACKOFF_SECONDS)
 
 
 if __name__ == "__main__":  # pragma: no cover

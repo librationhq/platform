@@ -606,20 +606,18 @@ sorted; checked items are pruned once their proof is in the record.*
       OPEN with its reading observable; §5.8's pager is the other
       blocker and there is nothing to page today.]
       [**DOCKETED — the latent channel conflation** (found while
-      designing leg 2; latent, NOT live). The limiter's axis is tenant
-      × channel × tier × window, but `intake_overflow` carries
-      `source_channel` only INSIDE its JSON payload, so the drain
-      claims rows of ANY channel against the ARRIVING channel's
-      headroom — and conversely a channel at cap blocks the drain of a
-      channel that has budget. It cannot manifest today:
-      `submit_report` has exactly ONE caller (the member web API), so
-      every queued row is `member_web`. CURE, docketed to the slice
-      that lands a SECOND intake channel: promote `source_channel` to
-      a real column, extend the claim index to (tenant, channel,
-      priority, enqueued_at), and make both the arrival drain and the
-      worker claim channel-scoped. Deliberately NOT done now — a
-      payload-expression filter over today's index would reintroduce
-      the exact pathological scan 0008 just removed.]
+      designing leg 2). The limiter's axis is tenant × channel × tier ×
+      window, but `intake_overflow` carried `source_channel` only INSIDE
+      its JSON payload, so the claim could be scoped to tenant alone.
+      Deferred to "the slice that lands a SECOND intake channel".
+      **CLOSED 2026-08-01 in migration 0010 — and the deferral's premise
+      had been falsified BY MY OWN WORK, which is the lesson: leg 2's
+      worker synthesised a six-channel lock set from one unrecognised
+      row, its `min()` made cross-channel blocking structural, and its
+      own tests drove `campus_email` through `submit_report`. The second
+      channel did not have to arrive; the worker built it. A deferral is
+      only honest while its premise holds, and nobody re-checks a
+      premise unless the deferral names one.**]
 - [ ] **DOCKET · CONCURRENT index creation, from the first live-traffic
       migration** (0008's door P2-6, drainable here rather than archived
       inside a closed item — the next author writes 0009 and reads
@@ -656,10 +654,14 @@ sorted; checked items are pruned once their proof is in the record.*
       the door reopened at full rate; door F1's own test caught it.
       The two facts are genuinely different — *when a person reported*
       vs *when work reached the desk* — and one column cannot hold both.
-      INTERIM (landed): the member's true moment is sealed into
-      `provenance.time`, which is exactly §5.0's own instruction ("when
-      the channel gives none, the received moment IS the time"), and the
-      column keeps its operational meaning. CURE when the retention or
+      INTERIM (landed): `arrived_at` seals the member's true moment
+      into `provenance.time` when a caller supplies none — exactly
+      §5.0's instruction. **CORRECTED at the ninth door: on the ONE live
+      intake path this changes nothing, because `app.py`'s
+      `_server_provenance()` already sets `time` at submit and
+      `setdefault` therefore never fires. It is defence-in-depth for a
+      future adapter that omits it, not the remedy that closed the gap —
+      the gap in `received_at` is still open and still docketed here.** CURE when the retention or
       §5.2 slice opens: a distinct `landed_at` for the limiter, leaving
       `received_at` to mean what its name says.
 - [ ] **DOCKET · the quarantine keeps what a shred destroys** (raised by

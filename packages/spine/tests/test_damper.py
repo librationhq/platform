@@ -143,7 +143,8 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(sorted(r[0] for r in rows),
                          sorted(["normal", "lep_low_confidence",
                                  "tripwire_lexicon"]))
-        drained = drain_overflow(self.conn, tenant_id=T, limit=3)
+        drained = drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=3)
         self.assertEqual([d["priority"] for d in drained],
                          ["tripwire_lexicon", "lep_low_confidence",
                           "normal"],
@@ -198,7 +199,8 @@ class DamperTest(unittest.TestCase):
                         "SET enable_bitmapscan = off; "
                         "SET enable_indexonlyscan = off")
         try:
-            drained = drain_overflow(self.conn, tenant_id=T, limit=1)
+            drained = drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=1)
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SET enable_indexscan = on; "
@@ -218,7 +220,8 @@ class DamperTest(unittest.TestCase):
             self._submit(f"Report {i}")
         self._submit("The queued one about a broken railing.")
         before = self._q("SELECT count(*) FROM spine.reports")[0][0]
-        drained = drain_overflow(self.conn, tenant_id=T, limit=10)
+        drained = drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=10)
         self.assertEqual(len(drained), 1)
         after = self._q("SELECT count(*) FROM spine.reports")[0][0]
         self.assertEqual(after, before + 1,
@@ -251,7 +254,8 @@ class DamperTest(unittest.TestCase):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (T,))
             barrier.wait()
-            counts.append(len(drain_overflow(conn, tenant_id=T, limit=10)))
+            counts.append(len(drain_overflow(conn, tenant_id=T, source_channel="member_web",
+                                limit=10)))
             conn.close()
 
         threads = [threading.Thread(target=drain) for _ in range(2)]
@@ -285,7 +289,8 @@ class DamperTest(unittest.TestCase):
             content_text="It started during the night shift.",
             provenance={"source": "member_web", "chain": "direct"},
             occurred_at=when)
-        drain_overflow(self.conn, tenant_id=T, limit=5)
+        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=5)
         got = self._q(
             "SELECT occurred_at FROM spine.reports "
             "WHERE content_text = %s",
@@ -306,7 +311,8 @@ class DamperTest(unittest.TestCase):
             self._submit(f"Report {i}")
         secret = "A sensitive account naming a supervisor."
         self._submit(secret, ref="night-custodian@example.edu")
-        drain_overflow(self.conn, tenant_id=T, limit=5)
+        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=5)
         left = self._q("SELECT count(*) FROM spine.intake_overflow "
                        "WHERE payload::text LIKE %s", f"%{secret}%")
         self.assertEqual(left[0][0], 0,
@@ -411,7 +417,8 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "priority) VALUES (%s, %s, 'normal')",
+                "source_channel, priority) "
+                "VALUES (%s, %s, 'member_web', 'normal')",
                 (T, json.dumps({"source_channel": "bogus_channel",
                                 "verification_tier": "unverified",
                                 "content_text": "poison",
@@ -472,7 +479,8 @@ class DamperTest(unittest.TestCase):
                     cur.execute("DELETE FROM spine.staging_quarantine")
                     cur.execute(
                         "INSERT INTO spine.intake_overflow (tenant_id, "
-                        "payload, priority) VALUES (%s, %s, 'normal')",
+                        "payload, source_channel, priority) "
+                        "VALUES (%s, %s, 'member_web', 'normal')",
                         (T, json.dumps(payload)))
                 text = f"A member arriving beside {label} poison."
                 out = self._submit(text)
@@ -539,7 +547,8 @@ class DamperTest(unittest.TestCase):
                             (T,))
                 cur.execute("SET statement_timeout = 500")
             with self.assertRaises(Exception):
-                drain_overflow(drainer, tenant_id=T, limit=5)
+                drain_overflow(drainer, tenant_id=T, source_channel="member_web",
+                                limit=5)
         finally:
             blocker.rollback()
             blocker.close()
@@ -601,7 +610,8 @@ class DamperTest(unittest.TestCase):
                         "packages.spine.intake.damper.intake_report",
                         side_effect=exc):
                     with self.assertRaises(type(exc)):
-                        drain_overflow(self.conn, tenant_id=T, limit=5)
+                        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=5)
                 self.assertEqual(
                     self._q("SELECT count(*) FROM spine.intake_overflow"
                             )[0][0], 1,
@@ -618,11 +628,13 @@ class DamperTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "priority) VALUES (%s, %s, 'normal')",
+                "source_channel, priority) "
+                "VALUES (%s, %s, 'member_web', 'normal')",
                 (T, json.dumps({"source_channel": "member_web",
                                 "verification_tier": "unverified",
                                 "content_text": "x", "provenance": {}})))
-        drain_overflow(self.conn, tenant_id=T, limit=5)
+        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=5)
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
             1, "poison is still poison")
@@ -666,7 +678,8 @@ class DamperTest(unittest.TestCase):
             content_text="An ISO week date from some adapter.",
             provenance={"source": "member_web", "chain": "direct"},
             occurred_at="2026-W31-5")
-        drain_overflow(self.conn, tenant_id=T, limit=5)
+        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                                limit=5)
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
             0, "a shape entry ACCEPTED must not dead-letter at drain")
@@ -733,9 +746,9 @@ class DamperTest(unittest.TestCase):
             # different property, proven by
             # test_overflow_orders_tripwire_and_lep_first.
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
-                "SELECT %s, '{}' FROM generate_series(1, %s)",
-                (T, self.FLOOD))
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "source_channel) SELECT %s, '{}', 'member_web' "
+                "FROM generate_series(1, %s)", (T, self.FLOOD))
             cur.execute("ANALYZE spine.reports")
             cur.execute("ANALYZE spine.intake_overflow")
 
@@ -762,7 +775,7 @@ class DamperTest(unittest.TestCase):
 
     def test_drain_claim_is_indexed_at_flood_scale(self):
         self._seed_flood()
-        plan = self._plan(damper._CLAIM_SQL, (T,))
+        plan = self._plan(damper._CLAIM_SQL, (T, "member_web"))
         self.assertNotIn(
             "Seq Scan on intake_overflow", plan,
             f"claiming ONE row reads the whole queue:\n{plan}")
@@ -771,7 +784,7 @@ class DamperTest(unittest.TestCase):
             "the queue is re-sorted to claim one row, per row, on the "
             f"arrival path — the order belongs in the index:\n{plan}")
         self.assertRegex(
-            plan, r"using intake_overflow_claim\b",
+            plan, r"using intake_overflow_claim_by_channel\b",
             "the claim must ride the expression index whose expression "
             f"MATCHES _CLAIM_SQL's — bind the list and it silently "
             f"stops being used:\n{plan}")
@@ -818,12 +831,13 @@ class DamperTest(unittest.TestCase):
                 " synthetic) VALUES (%s, 'neighbour-college',"
                 " 'Neighbour College (synthetic)', true)", (self.NEIGHBOUR,))
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
-                "SELECT %s, '{}' FROM generate_series(1, %s)",
-                (self.NEIGHBOUR, self.FLOOD))
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "source_channel) SELECT %s, '{}', 'member_web' "
+                "FROM generate_series(1, %s)", (self.NEIGHBOUR, self.FLOOD))
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
-                "SELECT %s, '{}' FROM generate_series(1, 3)", (T,))
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "source_channel) SELECT %s, '{}', 'member_web' "
+                "FROM generate_series(1, 3)", (T,))
             cur.execute("ANALYZE spine.intake_overflow")
         plan = self._plan(
             damper._BACKLOG_COUNT_SQL,
@@ -832,7 +846,15 @@ class DamperTest(unittest.TestCase):
             "Seq Scan on intake_overflow", plan,
             "a quiet tenant's admission path reads past its neighbour's "
             f"whole flood — one campus taxing another:\n{plan}")
-        self.assertRegex(plan, r"using intake_overflow_age\b", plan)
+        # BOTH acceptable servers named, not one. The backlog read needs
+        # only a tenant-leading index, and since 0010 there are two of
+        # them — pinning whichever the planner happens to prefer would
+        # pin an accident, and a green test that breaks when the planner
+        # changes its mind teaches people to edit tests. If BOTH vanish
+        # the plan falls to a sequential scan and the assertion above
+        # fires, which is the property that actually matters.
+        self.assertRegex(
+            plan, r"using intake_overflow_(age|claim_by_channel)\b", plan)
 
     def test_backlog_read_saturates_at_the_cap(self):
         # Door P2-1. The damper never needs the COUNT, only the

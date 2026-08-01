@@ -688,12 +688,31 @@ def main() -> int:
              f" VALUES ('{TENANT}', '{{}}', 'urgent');", tenant=TENANT,
              user="spine_app", expect_fail=True,
              named="intake_overflow_priority_check")
+        # 0010 replaced the tenant-wide claim index with a CHANNEL-SCOPED
+        # one and added the unchanneled sweep's partial index — the claim
+        # is aimed at the same axis the cap uses, which is what stopped
+        # the worker oscillating between over-landing and stalling.
         assert psql(
             "SELECT count(*) FROM pg_indexes WHERE schemaname='spine'"
-            " AND indexname IN ('intake_overflow_claim',"
-            " 'intake_overflow_age', 'reports_admission_window');") == "3", (
-            "all THREE damper read paths are indexed — the claim, the "
-            "queue-age alarm's reading, and the admission window")
+            " AND indexname IN ('intake_overflow_claim_by_channel',"
+            " 'intake_overflow_unchanneled', 'intake_overflow_age',"
+            " 'reports_admission_window');") == "4", (
+            "all FOUR damper read paths are indexed — the channel-scoped "
+            "claim, the unchanneled sweep, the queue-age alarm's reading, "
+            "and the admission window")
+        assert psql(
+            "SELECT count(*) FROM pg_indexes WHERE schemaname='spine'"
+            " AND indexname = 'intake_overflow_claim';") == "0", (
+            "0008's tenant-wide claim index was REPLACED, not joined — a "
+            "redundant index on the queue's write path is cost with no "
+            "reader")
+        # the queue's channel vocabulary is closed, exactly as the
+        # reports table's is — NULL only, for a row that names no usable
+        # channel and is swept to the dead-letter rather than claimed.
+        psql("INSERT INTO spine.intake_overflow (tenant_id, payload,"
+             f" source_channel) VALUES ('{TENANT}', '{{}}', 'smoke_signal');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="intake_overflow_channel_check")
         # …and the isolation law read from ROWS, not from the schema's own
         # account of itself (door F1). Steps 3/3b both interrogate the
         # catalog; this interrogates the data, on the table that actually
