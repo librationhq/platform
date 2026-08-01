@@ -20,10 +20,29 @@ _ALLOWED_TIERS = {
 }
 
 
+#: The law order (§5.1a). It lives HERE, not in `damper`, because
+#: `damper` already imports this module — and because this is the
+#: module that owns the column whose CHECK must agree with it.
+#: `damper` and the §5.1a(iv) triage floor both read it from here,
+#: so one definition keeps every lane agreed about who it protects.
+PRIORITY_ORDER = ("tripwire_lexicon", "lep_low_confidence", "normal")
+
+
 def intake_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref: str | None, verification_tier: str,
                   content_text: str | None, provenance: dict[str, Any],
+                  intake_priority: str,
                   occurred_at=None, arrived_at=None) -> dict[str, str]:
+    # REQUIRED, with no default. §5.1a(iv)'s triage floor sorts by this
+    # tier, so a default would silently write `normal` for any caller
+    # that forgot — the same class of bug a door found in `model_for`'s
+    # silent ("fake-model","v0"), except this one lands in the lane a
+    # person's safety depends on. It is COMPUTED by `damper.submit_report`
+    # (which needs it before deciding to overflow, for the tripwire/LEP
+    # carve-outs) and never recomputed here: two call sites can disagree,
+    # and after a shred the text this is derived from is gone.
+    if intake_priority not in PRIORITY_ORDER:
+        raise ValueError(f"unknown intake_priority {intake_priority!r}")
     if source_channel not in _ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
@@ -93,12 +112,13 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
             cur.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, "
                 "source_channel, reporter_ref, verification_tier, "
-                "content_text, occurred_at, provenance) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "content_text, occurred_at, provenance, "
+                "intake_priority) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING report_id",
                 (tenant_id, card_id, source_channel, reporter_ref,
                  verification_tier, content_text, occurred_at,
-                 json.dumps(provenance)))
+                 json.dumps(provenance), intake_priority))
             report_id = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "

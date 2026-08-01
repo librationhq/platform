@@ -1229,7 +1229,7 @@ class DamperTest(unittest.TestCase):
                 f"{len(lits)} — an ambiguous statement cannot be checked")
             return [v.strip().strip("'") for v in lits[0].split(",")]
 
-        law = list(damper._PRIORITIES)
+        law = list(damper.PRIORITY_ORDER)
         self.assertEqual(literal_list(damper._CLAIM_SQL, "_CLAIM_SQL"), law,
                          "_CLAIM_SQL's inline list is not the law's order")
         # The claim order's SECOND half, which the fourth door found
@@ -1261,7 +1261,7 @@ class DamperTest(unittest.TestCase):
         m = re.search(r"CHECK \(priority IN \(([^)]+)\)\)", check)
         self.assertIsNotNone(m, "0004's priority CHECK vanished")
         self.assertEqual(set(re.findall(r"'([a-z_]+)'", m.group(1))),
-                         set(damper._PRIORITIES))
+                         set(damper.PRIORITY_ORDER))
 
 
 if __name__ == "__main__":

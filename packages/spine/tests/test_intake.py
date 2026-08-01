@@ -60,6 +60,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-maya@example.edu",
             verification_tier="authenticated_member",
             content_text="The elevator by the east entrance is not working.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         card = self._q(
             "SELECT base, overlay FROM spine.cards WHERE card_id = %s",
@@ -89,6 +90,7 @@ class IntakeSliceTest(unittest.TestCase):
                 reporter_ref="member-theo@example.edu",
                 verification_tier="authenticated_member",
                 content_text=None,  # violates reports.content_text NOT NULL
+                intake_priority="normal",
                 provenance={"source": "member_web", "chain": "direct"})
         after = self._q("SELECT count(*) FROM spine.cards")[0][0]
         self.assertEqual(before, after,
@@ -101,6 +103,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-ida@example.edu",
             verification_tier="authenticated_member",
             content_text="Water fountain leaking on floor 2.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         n1 = fold_staging(self.conn, tenant_id=T)
         self.assertGreaterEqual(n1["sealed"], 1)
@@ -121,6 +124,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-omar@example.edu",
             verification_tier="authenticated_member",
             content_text="Door closer slams in the west stairwell.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         fold_staging(self.conn, tenant_id=T)
         ev_b = self._q(
@@ -141,6 +145,7 @@ class IntakeSliceTest(unittest.TestCase):
             verification_tier="authenticated_member",
             content_text="There is smoke in the hallway and someone is "
                          "trapped in the elevator.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         card = self._q("SELECT overlay FROM spine.cards WHERE card_id = %s",
                        out["card_id"])
@@ -160,6 +165,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-luz@example.edu",
             verification_tier="unverified",
             content_text="Hay humo en el pasillo, una persona atrapada.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         card = self._q("SELECT overlay FROM spine.cards WHERE card_id = %s",
                        out["card_id"])
@@ -199,6 +205,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-ren@example.edu",
             verification_tier="authenticated_member",
             content_text="Loose handrail on the mezzanine stair.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         fold_staging(self.conn, tenant_id=T)
         row = self._q(
@@ -218,6 +225,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref=None,
             verification_tier="unverified",
             content_text="The bike rack by the library is bent.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         rep = self._q(
             "SELECT verification_tier FROM spine.reports "
@@ -235,6 +243,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-yuki@example.edu",
             verification_tier="unverified",
             content_text="Ceiling tile sagging in the study room.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         payload = self._q(
             "SELECT payload FROM spine.event_staging WHERE card_id = %s",
@@ -250,6 +259,7 @@ class IntakeSliceTest(unittest.TestCase):
                 reporter_ref="member-yuki@example.edu",
                 verification_tier="unverified",
                 content_text="Shapeless provenance must not seal.",
+                intake_priority="normal",
                 provenance={"lol": 1})
 
     def test_fold_quarantines_poison_and_keeps_going(self):
@@ -265,6 +275,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-pia@example.edu",
             verification_tier="unverified",
             content_text="Vending machine leaking by the gym doors.",
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         with self.conn.cursor() as cur:
             cur.execute(
@@ -411,6 +422,7 @@ class IntakeSliceTest(unittest.TestCase):
             self.conn, tenant_id=T, source_channel="member_web",
             reporter_ref="anonymous",  # the literal string, not NULL
             verification_tier="unverified", content_text=text,
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         dek = self._q(
             "SELECT dek_id FROM spine.dek_registry WHERE tenant_id = %s "
@@ -449,6 +461,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-kai@example.edu",
             verification_tier="authenticated_member",
             content_text=text,
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         payload = self._q(
             "SELECT payload FROM spine.event_staging WHERE card_id = %s",
@@ -489,6 +502,7 @@ class IntakeSliceTest(unittest.TestCase):
             reporter_ref="member-svea@example.edu",
             verification_tier="authenticated_member",
             content_text=text,
+            intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"})
         fold_staging(self.conn, tenant_id=T)
         env = self._q(

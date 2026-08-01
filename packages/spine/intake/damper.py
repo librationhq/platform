@@ -73,7 +73,7 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.intake.intake import intake_report
+from packages.spine.intake.intake import PRIORITY_ORDER, intake_report
 from packages.spine.intake.tripwire import tripwire_hit
 
 # Registry seeds — founder-ratifiable values, named here so his number
@@ -90,7 +90,6 @@ ADMISSION = {
 # because the repo already learned this lesson one migration over —
 # 0003's CHECK lists are pinned to the statespec enums with the comment
 # "hand-verified once is free to drift silently; this is not."
-_PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
 
 # Registry seeds for the CONTENT-KEYED throttle (§5.0 step 4's first
 # clause) — founder-ratifiable, named so his number replaces a constant
@@ -568,6 +567,12 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             burst = record_content_key(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 key=content_key(content_text))
+        # ONCE. `_priority_of` was evaluated only on the overflow
+        # branch (and twice on it), so a report ADMITTED on the fast
+        # path — the common case, and every case when there is no flood
+        # — carried no tier at all and §5.1a(iv)'s floor had nothing to
+        # sort by. Two call sites on two branches can also disagree.
+        priority = _priority_of(content_text)
         damped = (verification_tier == "unverified"
                   and (landed + queued >= cap
                        or burst > BURST["identical_tolerance"]))
@@ -577,7 +582,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 reporter_ref=reporter_ref,
                 verification_tier=verification_tier,
                 content_text=content_text, provenance=provenance,
-                occurred_at=occurred_at)
+                occurred_at=occurred_at, intake_priority=priority)
             return {"disposition": "admitted", **out}
 
         payload = {
@@ -599,7 +604,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # carved out of the burst count entirely; this carves out the
         # other protected lane from the DEFERRAL.
         deferred = (burst > BURST["identical_tolerance"]
-                    and _priority_of(content_text) == "normal")
+                    and priority == "normal")
         with conn.cursor() as cur:
             cur.execute(
                 # `source_channel` is GENERATED from the payload (0010)
@@ -611,8 +616,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 "VALUES (%s, %s, %s, CASE WHEN %s THEN "
                 "now() + make_interval(secs => %s) END) "
                 "RETURNING overflow_id",
-                (tenant_id, json.dumps(payload),
-                 _priority_of(content_text), deferred,
+                (tenant_id, json.dumps(payload), priority, deferred,
                  BURST["window_seconds"]))
             overflow_id = cur.fetchone()[0]
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
@@ -672,7 +676,13 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         # provenance.time. The row is deleted moments
                         # later (door F4), so this is the last chance to
                         # keep it anywhere at all.
-                        arrived_at=queued_at)
+                        arrived_at=queued_at,
+                        # THE ROW'S OWN TIER, not a recomputation. The
+                        # queue already judged this text once; judging
+                        # it again is a second call site that can
+                        # disagree, and after a shred it would judge
+                        # empty text.
+                        intake_priority=priority)
                     with conn.cursor() as cur:
                         cur.execute(
                             "DELETE FROM spine.intake_overflow "

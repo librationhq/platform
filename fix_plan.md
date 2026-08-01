@@ -183,8 +183,23 @@ sorted; checked items are pruned once their proof is in the record.*
             matters is that restoring the hardcode passes half the
             release test and inverting the routing read passes the
             other half.
-      - [ ] **piece 4 · §5.1's LEP TRIAGE FLOOR** (post-intake,
-            model-fed; G-13's W5-P2 claim order feeds it).
+      - [x] **piece 4 · §5.1a(iv)'s LEP TRIAGE FLOOR.** The tier the
+            floor sorts by was computed ONLY on the overflow INSERT, so
+            a report admitted on the fast path — the common case, and
+            every case when there is no flood — carried no tier and the
+            floor was inert. It is recorded at intake now, never
+            recomputed: `shred_envelope` blanks `content_text` and the
+            LEP heuristic reads empty text as LEP, so a read-time
+            derivation would move EVERY ERASED REPORT into the protected
+            lane and bury the report it exists to protect. `degraded` is
+            read from the sealed `pipeline_degraded{cause}`, never from
+            live health, because breaker state is transient and a live
+            floor evaporates at the one moment the queue still holds
+            every card the outage produced. Six witnesses, six
+            sabotages, all caught. 0013 also carries TWO MEASURED
+            indexes (15.7x on the triage read, 106x on the fold's own
+            hot query — the second is §5.7's, not this piece's, but it
+            is in the proof path on a table that never deletes).
       - [ ] **piece 5 · the replay harness** — Q-8 rec 1's CI half.
 
 - [ ] **G-3 · Witness 2026-08-03**: first office monthly deep audit — must
