@@ -976,9 +976,7 @@ sorted; checked items are pruned once their proof is in the record.*
       harness's cross-artifact assertions (`count(*) … WHERE routing =
       36` and both joins) are GLOBAL, not per-release, so law 8's first
       real v1 release breaks them · four cures from `55ae265` are STILL
-      unwitnessed (skipped-step NULL latency · parse-before-health · the
-      `ProviderHealth` lock · the rolling-window trim at non-zero
-      windows) — the `TimeoutError` mis-blame is cured by deletion, the
+      unwitnessed (now witnessed) — the `TimeoutError` mis-blame is cured by deletion, the
       `future.result(timeout=)` path no longer exists · a gated run
       still seals `pipeline_completed` (§5.2) · `BUDGETS`/`BREAKER` are
       module dicts tests mutate by hand · a backwards clock pins the

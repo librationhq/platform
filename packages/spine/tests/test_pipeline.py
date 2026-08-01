@@ -18,6 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 
@@ -165,6 +166,78 @@ class PipelineTest(unittest.TestCase):
             self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
                     self.card)[0][0], 8,
             "a SKIPPED step is still sealed — skipped is not silent")
+
+    # ── four cures from `55ae265` that had no witness for eight
+    #    commits. A door mutated each and the suite stayed green; my own
+    #    ledger had called that "a claim, not a proof" and then carried
+    #    the claim anyway.
+    def test_a_SKIPPED_step_seals_NO_latency(self):
+        """Recording 0 made an outage look like an IMPROVEMENT in
+        §8.1's time-to-understand: a step the breaker skipped never
+        reached the provider, so there is no latency to report."""
+        health = P.ProviderHealth()
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                return _claim(step)
+            raise RuntimeError("provider down")
+        self._run(call, health=health)
+        skipped = self._q(
+            "SELECT r.step, r.latency_ms FROM spine.ai_runs r "
+            "JOIN spine.event_staging e ON e.card_id = r.card_id "
+            "AND e.payload->>'step' = r.step "
+            "WHERE r.card_id = %s AND e.payload->>'cause' = 'breaker_open'",
+            self.card)
+        self.assertTrue(skipped, "no step was skipped — test is inert")
+        for step, latency in skipped:
+            self.assertIsNone(latency,
+                              f"{step} was skipped yet reports {latency}ms")
+
+    def test_GARBAGE_from_a_live_provider_still_feeds_the_breaker(self):
+        """Health was recorded BEFORE the parse, so a provider that was
+        up and returning nonsense counted as a success and stayed
+        invisible to the circuit — the one failure mode a health check
+        exists to see."""
+        health = P.ProviderHealth()
+        def call(step, prompt, on_progress):
+            on_progress()
+            # U1 must ANSWER, or its abstention gates the DAG and the
+            # breaker only ever sees one sample — below its floor, so
+            # the witness would be inert for a reason that has nothing
+            # to do with the property.
+            if step == "u1":
+                return _claim(step)
+            return {"not": "a claim", "at": "all"}     # parses to Abstained
+        self._run(call, health=health)
+        self.assertTrue(health.is_open,
+                        "a provider returning garbage never opened the "
+                        "circuit — it was counted healthy")
+
+    def test_the_rolling_window_STAYS_rolling(self):
+        """`del self.outcomes[:-window]` is the only thing keeping this
+        a rolling rate rather than an all-time one, in a process meant
+        to run for weeks."""
+        health = P.ProviderHealth()
+        for _ in range(P.BREAKER["window"] * 10):
+            health.record(True)
+        self.assertLessEqual(len(health.outcomes), P.BREAKER["window"],
+                             "the window grew without bound")
+
+    def test_the_health_lock_is_HELD_across_the_read_modify_write(self):
+        """A TRIPWIRE, and labelled as one because no behavioural test in
+        this suite can be honest here: under CPython's GIL, `append` and
+        the slice-delete are individually atomic, so removing the lock
+        does not reliably corrupt anything — which is exactly why a door
+        mutated it away and the suite stayed green. What the lock
+        actually protects is the read-modify-write ACROSS them (and
+        `probing`), and that is a property of the source, not of an
+        outcome this suite can observe. Stated rather than faked."""
+        import inspect
+        src = inspect.getsource(P.ProviderHealth.record)
+        self.assertRegex(strip_comments(src), r"with self\._lock:",
+                         "record() no longer holds the lock — the window "
+                         "and the probe token are read-modify-written "
+                         "together and nothing else serialises them")
 
     def test_the_breaker_starts_CLOSED(self):
         # AC-5's own words. A breaker that starts open would hide the
