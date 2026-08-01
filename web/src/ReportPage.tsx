@@ -32,12 +32,11 @@ export function ReportPage() {
       const r = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // The channel and the tier are the SERVER's facts, never ours to
-        // assert — the edge refuses a body that claims either.
+        // The channel, the tier, AND the provenance are the SERVER's
+        // facts — the edge refuses a body that claims any of them.
         body: JSON.stringify({
           reporter_ref: DEV_MEMBER,
           content_text: text,
-          provenance: { source: 'member_web', chain: 'direct' },
         }),
       })
       if (!r.ok) throw new Error(await r.text())

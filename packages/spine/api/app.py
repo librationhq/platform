@@ -10,13 +10,13 @@
 # deflection rendered (a seal for an unshown surface would be a false
 # event). Auth is Phase-1 local (no SSO — §6 non-goals); the member
 # identity ref arrives from the local session layer when it lands — until
-# then the API accepts an explicit reporter_ref and the tier law holds
-# (tier is provenance, never a verdict).
+# then the API accepts a SELF-ASSERTED reporter_ref and records the tier
+# it can actually witness — `unverified` — because §5.0's "a tier is
+# provenance, never a verdict" requires that provenance to be TRUE.
 import os
 import uuid
 from contextlib import contextmanager
-from datetime import datetime
-from typing import Literal
+from datetime import datetime, timezone
 
 import psycopg
 from fastapi import FastAPI
@@ -29,6 +29,17 @@ app = FastAPI(title="Libration spine", version="0.1.0")
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
 MEMBER_WEB_CHANNEL = "member_web"
+
+
+def _server_provenance() -> dict[str, str]:
+    """§5.0's provenance{source, chain, time} — the server's own facts.
+
+    `source` is this route, `chain` is direct (the member typed it here;
+    a relay channel's adapter records its own chain server-side), and
+    `time` is the received moment. None of it is the client's to assert.
+    """
+    return {"source": MEMBER_WEB_CHANNEL, "chain": "direct",
+            "time": datetime.now(timezone.utc).isoformat()}
 
 
 def _witnessed_tier() -> str:
@@ -58,15 +69,6 @@ def _conn():
         conn.close()
 
 
-class Provenance(BaseModel):
-    """§5.0's Report schema: provenance{source, chain, time}."""
-
-    model_config = ConfigDict(extra="forbid")
-    source: str = Field(min_length=1)
-    chain: str = Field(min_length=1)
-    time: str | None = None
-
-
 class ReportIn(BaseModel):
     """The member web channel's body — the TRUST BOUNDARY.
 
@@ -81,11 +83,17 @@ class ReportIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     # A self-asserted contact so a named human can reach back. Its
-    # trustworthiness is stated by the tier, never assumed.
-    reporter_ref: str | None = None
+    # trustworthiness is stated by the tier, never assumed. Bounded
+    # (door F3): an unbounded ref sealed 200KB straight past the
+    # content cap.
+    reporter_ref: str | None = Field(default=None, max_length=320)
     content_text: str = Field(min_length=1, max_length=20_000)
     occurred_at: datetime | None = None
-    provenance: Provenance
+    # NOTE: `provenance` is deliberately ABSENT — door F2. Cure 1 stopped
+    # the client asserting tier and channel; provenance{source, chain}
+    # was the same class one field over, and it was being SEALED. What
+    # this channel's provenance is, the server knows and the client does
+    # not get to claim.
 
 
 class ReportOut(BaseModel):
@@ -169,7 +177,7 @@ def create_report(body: ReportIn) -> ReportOut:
             verification_tier=_witnessed_tier(),
             content_text=body.content_text,
             occurred_at=body.occurred_at,
-            provenance=body.provenance.model_dump(exclude_none=True))
+            provenance=_server_provenance())
         with conn.cursor() as cur:
             cur.execute("SELECT overlay FROM spine.cards WHERE card_id = %s",
                         (out["card_id"],))

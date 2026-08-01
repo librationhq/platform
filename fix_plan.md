@@ -5,6 +5,15 @@ flight at a time; a goal opens here by name before work and closes only on
 pasted proof. Contract: `CAMPAIGN_CONTRACT.md` (pinned; D-077). Priority-
 sorted; checked items are pruned once their proof is in the record.*
 
+> **THIS FILE IS THE RESTORE POINT.** If you are a fresh or compacted
+> context: read `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` §I
+> (sixty-second re-entry), then resume the top open goal below. The
+> charter carries the halt inventory, the continuity layers, the per-turn
+> liturgy, ROUTE-DON'T-HALT, the DONE definition, and the cost
+> discipline. The constitution and the pinned contract outrank it; it
+> outranks nothing. **A turn never ends without either the next firing
+> armed or an explicit recorded stop.**
+
 ## Now (top unchecked item = next pass's work)
 
 > **✅ THE BUILD IS OPEN — the restart gate closed 2026-07-31 (vault
@@ -230,6 +239,14 @@ sorted; checked items are pruned once their proof is in the record.*
       the ruled render-seal timing gets its note when the orchestrator
       materializes the statespec runtime · F7 input-border non-text
       contrast rides the DS debt.
+      BANKED HONESTLY (named debts for the slice-close
+      redundancy pass): the axe floor + the web build as oracle gates =
+      the next §22/GATES growth moment (anchor-branch class, disclosed
+      when taken) · a JS-side test harness (vitest/playwright) not yet
+      wired — the surface's behavior is currently proven by the API
+      tests + the build + manual dev; the seal-fires-once-per-render
+      client behavior is code-reviewed, not machine-tested · the DS
+      integration proper.]
       [**THE SLICE-CLOSE DEEP REDUNDANCY PASS** (the charter's own
       trigger: "after each vertical slice lands"), 2026-08-01 — TWO
       fresh examiners, blind to authorship, max effort: a law-fidelity
@@ -303,14 +320,51 @@ sorted; checked items are pruned once their proof is in the record.*
       can go UNSEALED) rides the surface-retry slice beside the
       caller≡reporter binding · the tripwire's evasion surface (spaced
       letters, zero-width, other languages) — the affirmative control is
-      the standing cure; the corpus grows at each eval slice.] BANKED HONESTLY (named debts for the slice-close
-      redundancy pass): the axe floor + the web build as oracle gates =
-      the next §22/GATES growth moment (anchor-branch class, disclosed
-      when taken) · a JS-side test harness (vitest/playwright) not yet
-      wired — the surface's behavior is currently proven by the API
-      tests + the build + manual dev; the seal-fires-once-per-render
-      client behavior is code-reviewed, not machine-tested · the DS
-      integration proper.]
+      the standing cure; the corpus grows at each eval slice.]
+      [**THE CURES' OWN DOOR — ROUND 1 REFUSED, cured red-first.** The
+      checker reached all 8 duties. **Duty 2 (the v1.20 test-growth law)
+      PASSED with no P0**: zero tests deleted, zero assertions deleted,
+      zero skips; 46→52 tests, +23 assertion lines, and the one removed
+      assert was the mechanical `n1` → `n1["sealed"]` for the int→dict
+      return. It graded each named test: `invalid_tier` STRONGER
+      (enum-check → outright prohibition), `empty_content` HELD (never
+      vacuous), `shred` STRENGTHENED ("content gone" moved out of an
+      assertion MESSAGE into two real checks).
+      **F1 · P1 (BLOCKING, live-proven from HTTP): my own shred cure
+      shipped a NEW silent-erasure hole** — `person_ref == 'anonymous'`
+      was mapped back to SQL NULL, so a report whose reporter_ref is the
+      LITERAL string "anonymous" matched nothing, and with no rowcount
+      check the shred returned happily while the plaintext survived.
+      The exact class the cure existed to close, reintroduced BY the
+      cure. CURED red-first: an unambiguous two-branch predicate
+      (literal OR NULL-sentinel) + **RAISE on rowcount 0** — the cure's
+      own "refuse rather than claim a shred it cannot make", one step
+      further.
+      **F2 · P2: cure 1's class reopened one field over** — provenance
+      {source, chain} was still client-asserted AND SEALED (an anonymous
+      caller sealed `source: operator_console`). CURED: provenance is
+      the SERVER's fact for this channel, absent from the request model
+      entirely; the surface stopped sending it.
+      **F3 · P2:** `reporter_ref` was unbounded — 200KB sealed past the
+      20k content cap 50×. CURED (max_length 320).
+      **F4 · P2:** the quarantine copy lost `_actor` because
+      `payload.pop` mutates a dict no savepoint can roll back — on
+      exactly the row a human must reconcile. CURED: the fold seals a
+      COPY and never mutates the staged payload.
+      **F5 · P2 (record):** my G-13 insertion destroyed the `PARKED ·
+      §8c item 8` docket header — restored; a SECOND instance of the
+      same damage (my redundancy bracket had also stranded leg 3's tail)
+      found and repaired in the same pass, bracket balance verified.
+      **F6 · P3:** v1.3 fired on 20/20 benign campus sentences; the
+      worst (`shooting` on "shooting a video") dropped in favour of
+      `active shooter`/`gunshot`/`shots fired`, the rest docketed to the
+      adversarial corpus with the recall-bias reason recorded.
+      F7–F10 P3 banked: shape enforcement is key-presence only · the
+      caller-supplied-`time` path lost its fixture · dead import removed
+      AND **no lint gate exists to catch that class** (docketed to the
+      GATES growth moment) · this ledger now names that the cure
+      REVERSES the legs-1+2 door's disposition on client-supplied
+      provenance.]
 - [ ] **G-13 · §5.0 STEP 4 — the flood damper** [OPENED 2026-08-01 by
       the slice-close redundancy pass; the sharpest finding class: the
       law's WHOLE step was absent from the code AND from every docket].
@@ -331,6 +385,7 @@ sorted; checked items are pruned once their proof is in the record.*
       CHECK and has ZERO code references. Red-first, door before push;
       the "no person-attached limit exists in v1 by structure" law binds
       the design (any such limit is a judgment).
+- [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
       declared-transform design turn. Known feed-ins: the G-9 door's
@@ -339,7 +394,39 @@ sorted; checked items are pruned once their proof is in the record.*
       (counts/ranges become generative or self-updating; code+doc
       tooling). Opens later as its own goal.
 
+## Cost (running — the charter §VIII discipline)
+
+- **~1.54M subagent output tokens** across this campaign's door reviews
+  and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
+  FINAL reported token count (resumed agents report cumulatively).
+  **Main-loop spend is not visible to me and is EXCLUDED** — so this is
+  a floor, labelled an estimate, never a guess dressed as a number.
+- The single most expensive class — the slice-close adversarial passes —
+  is also what caught the forged-provenance seal entering an append-only
+  chain after five cheaper reviews passed it. Recorded so the cost is
+  judged against what it bought.
+- Q-1 (token budget) remains open on the founder's side; until he rules,
+  the de-facto posture is his own rec-2: no numeric cap, campaign health
+  as the governor, spend reported in every digest.
+
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- 2026-08-01 | **Q-5 · RATIFY THE CAMPAIGN'S TERMINAL CONDITION into
+  `CAMPAIGN_CONTRACT.md`** | Verified 2026-08-01: **the pinned contract
+  defines no DONE.** "Run to completion" was therefore uncheckable by
+  anyone but me — the first thing his continuity command said to fix.
+  The definition now in force (Continuity Charter §VII, mine to hold,
+  his to overrule): (1) the oracle green on `main` **in CI** with all
+  six GATE_CHECKS wired and proven EXECUTED (AC-8's own bar); (2) each
+  of §6's eight steps landed as a vertical slice, AC-1..16 each with a
+  passing negative test, one synthetic report walking to a
+  verifier-valid sealed export; (3) the ledger clean — no open goal, no
+  unbanked door finding, Queue holding only his items; (4) **he closes
+  it in his own words** (phase gates are sovereign). 1–3 are mechanically
+  checkable by a stranger; 4 is his alone. | rec 1: ratify as written at
+  his next contract amendment · rec 2: amend the wording first, then
+  ratify | status: **open — the charter's definition operates meanwhile;
+  the campaign is NOT blocked on this**
 
 - 2026-07-31 | **Q-3 · P0 RESOLUTION OWED — CX-01, the stall runner**
   (written word required; the office's items a–d). Hand's attestation for
@@ -463,6 +550,31 @@ sorted; checked items are pruned once their proof is in the record.*
   P4 banked: dek_envelope_unique covering shredded rows = D-022.3's
   intent (re-issue post-shred refuses; restore re-destroys). G-6's
   integration dockets live in D-080 itself.
+- 2026-08-01 | **ORACLE HONESTY DOCKET (found while verifying CI):** both
+  live-store gates genuinely execute on the CI runner (`✓ pass` for
+  `spine-statespec` and `db-apply`; the pinned-dep install works). BUT
+  the oracle reports `✓ pass` from a subprocess **exit code**, and
+  `python3 -m unittest discover` **exits 0 when it discovers ZERO
+  tests** — so a broken discovery path would read GREEN. Nothing is
+  wrong today; the gate simply cannot prove tests RAN. Cure home: the
+  gate command itself — **anchor-branch**, so it rides the canon's
+  embedded §22 block with disclosure, at the next GATES growth moment
+  (alongside the banked axe + web-build gates).
+- 2026-08-01 | **CONTINUITY MACHINERY (the founder's standing command,
+  made mechanical):** `1_Truth/CONTINUITY_CHARTER.md` written in the
+  vault (unnumbered — operational discipline, NOT an article of his
+  constitution; both the constitution and this contract outrank it) ·
+  the standing launchd runner extended ADDITIVELY with a
+  **campaign-liveness check** that derives everything from THIS ledger
+  (goal-in-flight) and the repo's last commit, authoring no state so it
+  cannot disagree with the record; all three paths run-proven with the
+  pager stubbed, his convergence path byte-untouched · an in-session
+  2-hourly heartbeat cron as the belt against a turn ending unarmed.
+  **Verified and recorded plainly: no durable cross-session scheduler
+  exists here** (`CronCreate` says durable persistence is unavailable;
+  no `/schedule` skill installed; `/goal` does not exist) — so nothing
+  can auto-restart a dead session, and the design is detect + page +
+  cheap restart rather than a promise of immortality.
 - 2026-07-31 | CARRIED DOCKETS (survive their closed goals' pruning): fold
   the MODEL BOUND label into impact_estimated's source string at the next
   statespec touch (G-4 checker residue 2) · v1.20 review F-2 — the

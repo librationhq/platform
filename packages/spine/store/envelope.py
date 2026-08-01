@@ -51,11 +51,18 @@ def content_commitment(salt: bytes, content_text: str) -> dict:
 # Per-column encryption under the DEK is the deeper cure and lands with
 # the KMS slice; until then the shred ERASES the column outright, which
 # delivers the same promise to the person.
+# The sentinel is matched UNAMBIGUOUSLY (door F1): intake stores
+# `person_ref = reporter_ref or "anonymous"` because the registry column
+# is NOT NULL, so 'anonymous' means EITHER a NULL reporter OR a reporter
+# whose ref is literally that string. Both must erase — the first branch
+# catches the literal, the second the NULL. The earlier
+# `IS NOT DISTINCT FROM NULL` form silently matched neither.
 _CONTENT_OF_CLASS = {
     "report_content": (
         "UPDATE spine.reports SET content_text = '' "
         "WHERE tenant_id = %s AND card_id = %s "
-        "AND reporter_ref IS NOT DISTINCT FROM %s"),
+        "AND (reporter_ref = %s "
+        "     OR (%s = 'anonymous' AND reporter_ref IS NULL))"),
 }
 
 
@@ -84,9 +91,15 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
                 raise ValueError(
                     f"data class {data_class!r} has no registered content "
                     "location — refusing to claim a shred it cannot make")
-            cur.execute(scrub, (
-                tenant_id, card_id,
-                None if person_ref == "anonymous" else person_ref))
+            cur.execute(scrub, (tenant_id, card_id, person_ref, person_ref))
+            if cur.rowcount == 0:
+                # The same rule one step further: refuse rather than
+                # report a shred that erased nothing. A silent no-op here
+                # is indistinguishable from erasure to every caller.
+                raise ValueError(
+                    f"shred erased no content for envelope {dek_id!r} "
+                    f"(class {data_class!r}) — refusing to report a shred "
+                    "that did not happen")
             cur.execute(
                 "UPDATE spine.dek_registry SET wrapped_dek = %s, "
                 "shredded_at = now() WHERE tenant_id = %s AND dek_id = %s",

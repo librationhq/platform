@@ -38,8 +38,7 @@ class ApiSliceTest(unittest.TestCase):
             "source_channel": "operator_console",
             "verification_tier": "operator",
             "reporter_ref": "dean@example.edu",
-            "content_text": "A forged-provenance attempt.",
-            "provenance": {"source": "member_web", "chain": "direct"}})
+            "content_text": "A forged-provenance attempt."})
         self.assertEqual(r.status_code, 422,
                          "the member edge must refuse client-asserted "
                          "tier/channel outright")
@@ -47,8 +46,7 @@ class ApiSliceTest(unittest.TestCase):
     def test_channel_and_tier_are_server_derived(self):
         r = self.client.post("/api/reports", json={
             "reporter_ref": "member-vik@example.edu",
-            "content_text": "The lecture-hall projector will not wake.",
-            "provenance": {"source": "member_web", "chain": "direct"}})
+            "content_text": "The lecture-hall projector will not wake."})
         self.assertEqual(r.status_code, 200, r.text)
         import psycopg
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
@@ -74,12 +72,51 @@ class ApiSliceTest(unittest.TestCase):
                          "§5.0's Report schema names provenance"
                          "{source, chain, time}")
 
+    def test_provenance_is_server_derived_door_f2(self):
+        # REDUNDANCY-CURE DOOR F2 (P2): cure 1 stopped the client
+        # asserting tier/channel — but provenance{source, chain} was
+        # still taken from the body and SEALED, so an anonymous caller
+        # could seal `source: operator_console`. The same class, one
+        # field over. Provenance for this channel is the SERVER's fact.
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "member-mika@example.edu",
+            "content_text": "Trying to assert my own provenance.",
+            "provenance": {"source": "operator_console",
+                           "chain": "relayed"}})
+        self.assertEqual(r.status_code, 422,
+                         "provenance is not the client's to assert")
+
+    def test_server_seals_its_own_provenance(self):
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "member-sol@example.edu",
+            "content_text": "The east stairwell light is out."})
+        self.assertEqual(r.status_code, 200, r.text)
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                cur.execute(
+                    "SELECT payload FROM spine.event_staging "
+                    "WHERE card_id = %s::uuid", (r.json()["card_id"],))
+                prov = cur.fetchone()[0]["provenance"]
+        self.assertEqual(prov["source"], "member_web")
+        self.assertEqual(prov["chain"], "direct")
+        self.assertIn("time", prov)
+
+    def test_oversize_reporter_ref_refused_door_f3(self):
+        # Door F3: content_text was capped at 20k but reporter_ref was
+        # unbounded — 200KB sealed straight past the cap.
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "x" * 200_000,
+            "content_text": "A normal report."})
+        self.assertEqual(r.status_code, 422)
+
     def test_typed_report_lands_through_the_api(self):
         r = self.client.post("/api/reports", json={
             "reporter_ref":"member-noor@example.edu",
             "content_text":"The accessible door button by the cafe "
-                            "does not respond.",
-            "provenance": {"source": "member_web", "chain": "direct"}})
+                            "does not respond."})
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
         self.assertIn("card_id", body)
@@ -89,9 +126,7 @@ class ApiSliceTest(unittest.TestCase):
         r = self.client.post("/api/reports", json={
             "reporter_ref":"member-ada@example.edu",
             "content_text":"Hay humo y una persona atrapada en el "
-                            "ascensor.",
-            "provenance": {"source": "member_web",
-                           "chain": "direct"}})
+                            "ascensor."})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(r.json()["emergency_redirect"],
                         "the surface must learn the tripwire fired so the "
@@ -104,8 +139,7 @@ class ApiSliceTest(unittest.TestCase):
         r = self.client.post("/api/reports", json={
             "source_channel": "member_web",
             "verification_tier": "definitely_not_a_tier",
-            "content_text": "x",
-            "provenance": {"source": "member_web", "chain": "direct"}})
+            "content_text": "x"})
         self.assertEqual(r.status_code, 422,
                          "the typed edge refuses client-asserted tiers at "
                          "the schema, before any store write")
@@ -115,8 +149,7 @@ class ApiSliceTest(unittest.TestCase):
         # content alone — never a vacuous pass.
         r = self.client.post("/api/reports", json={
             "reporter_ref": "member-quinn@example.edu",
-            "content_text": "",
-            "provenance": {"source": "member_web", "chain": "direct"}})
+            "content_text": ""})
         self.assertEqual(r.status_code, 422)
 
     def test_deflection_seal_stages_at_confirmed_render(self):
@@ -126,9 +159,7 @@ class ApiSliceTest(unittest.TestCase):
         r = self.client.post("/api/reports", json={
             "reporter_ref":"member-iris@example.edu",
             "content_text":"There is a fire in the trash can outside "
-                            "the west stairwell.",
-            "provenance": {"source": "member_web",
-                           "chain": "direct"}})
+                            "the west stairwell."})
         self.assertTrue(r.json()["emergency_redirect"])
         report_id = r.json()["report_id"]
         s = self.client.post(f"/api/reports/{report_id}/deflection-rendered")
@@ -171,9 +202,7 @@ class ApiSliceTest(unittest.TestCase):
         r = self.client.post("/api/reports", json={
             "reporter_ref":"member-lena@example.edu",
             "content_text":"Smoke is coming from the loading dock "
-                            "vents.",
-            "provenance": {"source": "member_web",
-                           "chain": "direct"}})
+                            "vents."})
         report_id = r.json()["report_id"]
         card_id = r.json()["card_id"]
         barrier = threading.Barrier(2)
@@ -216,9 +245,7 @@ class ApiSliceTest(unittest.TestCase):
     def test_deflection_seal_refused_without_live_deflection(self):
         r = self.client.post("/api/reports", json={
             "reporter_ref":"member-tomas@example.edu",
-            "content_text":"The corridor recycling bin is overflowing.",
-            "provenance": {"source": "member_web",
-                           "chain": "direct"}})
+            "content_text":"The corridor recycling bin is overflowing."})
         self.assertFalse(r.json()["emergency_redirect"])
         s = self.client.post(
             f"/api/reports/{r.json()['report_id']}/deflection-rendered")

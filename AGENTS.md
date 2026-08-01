@@ -5,6 +5,15 @@ mind's door. When the founder or an agent says **"initiate"**, execute
 the INITIATE section below, fully — then STOP and await the founder's
 manual command before any further task.)*
 
+> **Resuming an autonomous run rather than initiating?** Read
+> `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` §I — the
+> sixty-second re-entry — then `fix_plan.md`, which is the restore
+> point. The charter carries the halt inventory, the continuity layers,
+> the per-turn liturgy (**a turn never ends without either the next
+> firing armed or an explicit recorded stop**), ROUTE-DON'T-HALT, the
+> DONE definition, and the cost discipline. The constitution and the
+> pinned contract outrank it; it outranks nothing.
+
 ## INITIATE (the founder's definition, D-052)
 
 1. **Verify the pins (paste the output — never assert):**

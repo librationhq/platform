@@ -37,7 +37,7 @@ _STEMS = [
     "explosion", "can't breathe", "cannot breathe",
     # v1.3 · the gravest English the seed had missed:
     "not breathing", "isn't breathing", "is not breathing",
-    "active shooter", "gunman", "gunmen", "gunshot", "shooting",
+    "active shooter", "gunman", "gunmen", "gunshot", "shots fired",
     "collapsed", "unresponsive", "overdose", "choking", "choked",
     "seizure", "drowning", "cardiac", "heart attack", "not moving",
     "having a stroke", "had a stroke", "suffering a stroke",

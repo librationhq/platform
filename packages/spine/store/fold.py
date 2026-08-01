@@ -51,14 +51,21 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             for staging_id, card_id, literal, payload in rows:
                 try:
                     with conn.transaction():  # savepoint per row
-                        actor = payload.pop("_actor", None) or {
+                        # NEVER mutate the staged payload (door F4): a
+                        # savepoint rolls back the DATABASE, not this
+                        # dict, so popping here would strip the actor
+                        # from the quarantined copy of a row a human
+                        # then has to reconcile.
+                        actor = payload.get("_actor") or {
                             "type": "system_job", "ref": "unattributed"}
+                        sealed = {k: v for k, v in payload.items()
+                                  if k != "_actor"}
                         seq = head_seq + 1
                         envelope = {
                             "tenant_id": str(tenant_id), "seq": seq,
                             "card_id": str(card_id) if card_id else None,
                             "literal": literal, "actor": actor,
-                            "payload": payload,
+                            "payload": sealed,
                         }
                         canonical = _canonical(envelope)
                         row_hash = hashlib.sha256(prev + canonical).digest()
@@ -68,7 +75,7 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                             "payload, canonical_bytes, prev_hash, row_hash) "
                             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                             (tenant_id, seq, card_id, literal,
-                             actor["type"], actor["ref"], json.dumps(payload),
+                             actor["type"], actor["ref"], json.dumps(sealed),
                              canonical, prev if prev else None, row_hash))
                         cur.execute(
                             "UPDATE spine.event_staging SET folded = true "

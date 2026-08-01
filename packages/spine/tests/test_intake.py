@@ -299,6 +299,30 @@ class IntakeSliceTest(unittest.TestCase):
         self.assertGreaterEqual(sealed[0][0], 1,
                                 "the good report still sealed")
 
+    def test_quarantine_preserves_the_actor_door_f4(self):
+        # REDUNDANCY-CURE DOOR F4 (P2): `payload.pop("_actor")` mutated
+        # the dict BEFORE the savepoint unwound, so the quarantined copy
+        # lost the one field naming who caused the failure — on exactly
+        # the row a human must reconcile.
+        import json
+        with self.conn.cursor() as cur:
+            # card-scoped literal with NO card_id → the events CHECK
+            # (card_scope) fires at FOLD time, after the actor is read.
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, NULL, 'report.received', %s)",
+                (T, json.dumps({"channel": "member_web",
+                                "_actor": {"type": "human",
+                                           "ref": "member-zoe@example.edu"}})))
+        result = fold_staging(self.conn, tenant_id=T)
+        self.assertGreaterEqual(result["quarantined"], 1)
+        row = self._q(
+            "SELECT staging_row FROM spine.staging_quarantine "
+            "ORDER BY created_at DESC LIMIT 1")[0][0]
+        self.assertIn("_actor", json.dumps(row["payload"]),
+                      "the quarantined row must keep the actor that "
+                      "caused it — that is who reconciles it")
+
     def test_tripwire_reaches_the_gravest_english(self):
         # REDUNDANCY-PASS finding: the lexicon missed the gravest
         # phrasings INSIDE the primary supported language — cardiac and
@@ -320,6 +344,46 @@ class IntakeSliceTest(unittest.TestCase):
         self.assertFalse(tripwire_hit("the stroke of midnight bell is "
                                       "out of tune"),
                          "boundaries still hold on the benign homograph")
+
+    def test_shred_erases_when_reporter_is_literally_anonymous(self):
+        # REDUNDANCY-CURE DOOR F1 (P1, live-proven from HTTP): my own
+        # shred cure mapped person_ref 'anonymous' back to SQL NULL, so a
+        # report whose reporter_ref is the *literal string* "anonymous"
+        # matched nothing — and with no rowcount check the shred returned
+        # happily while the plaintext survived. The exact class the cure
+        # existed to close, reintroduced by the cure.
+        from packages.spine.store.envelope import shred_envelope
+        text = "Sensitive account of an incident, reported anonymously."
+        out = intake_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="anonymous",  # the literal string, not NULL
+            verification_tier="unverified", content_text=text,
+            provenance={"source": "member_web", "chain": "direct"})
+        dek = self._q(
+            "SELECT dek_id FROM spine.dek_registry WHERE tenant_id = %s "
+            "AND card_id = %s", T, out["card_id"])[0][0]
+        shred_envelope(self.conn, tenant_id=T, dek_id=dek)
+        self.assertEqual(
+            self._q("SELECT content_text FROM spine.reports "
+                    "WHERE card_id = %s", out["card_id"]),
+            [("",)],
+            "a shred that reports success must actually erase")
+
+    def test_shred_refuses_when_it_erases_nothing(self):
+        # The cure's own rule, made mechanical: refuse rather than claim
+        # a shred it cannot make. An envelope pointing at no content must
+        # RAISE, never return quietly.
+        from packages.spine.store.envelope import shred_envelope
+        card = self._q(
+            "INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+            "RETURNING card_id", T)[0][0]
+        dek = self._q(
+            "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+            "data_class, card_id, wrapped_dek, salt_commitment) VALUES "
+            "(%s, 'member-ghost@example.edu', 'report_content', %s, "
+            "'\\x01', '\\x02') RETURNING dek_id", T, card)[0][0]
+        with self.assertRaises(Exception):
+            shred_envelope(self.conn, tenant_id=T, dek_id=dek)
 
     def test_content_commitment_is_salted_door_f2(self):
         # The pass-1 door's F2 (P2), cured at its own deadline: the sealed
