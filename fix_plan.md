@@ -216,7 +216,21 @@ sorted; checked items are pruned once their proof is in the record.*
             rather than flattening it to `transport_error`. Credential-
             free: witnessed against a local server that refuses, stalls,
             dribbles, half-answers and answers.
-      - [ ] **piece 6 · the replay harness** — Q-8 rec 1's CI half.
+      - [x] **piece 6 · THE REPLAY HARNESS** — Q-8 rec 1's CI half.
+            A replay harness is the easiest thing in this repo to make
+            dishonest, and every dishonest version reads as a kindness:
+            skip what is missing, replay what is stale, test a COPY of
+            the pipeline. All three refused — and the golden half drives
+            the REAL `run_pipeline` against the real store, reading the
+            claims back out of `spine.ai_runs`. **A PREFLIGHT was forced
+            by red-first:** the runner catches whatever `call` raises and
+            turns it into an abstention, which is right for a provider
+            that failed and WRONG for our own stale transcript — swallowed
+            that way, a stale golden case surfaces as a routing surprise
+            instead of the one sentence that fixes it. The committed
+            digests are the point: edit a prompt and the case fails
+            loudly. It also STATES what it does not witness — timing —
+            so nobody reads a green replay as proof of §5.1's budgets.
       - [ ] **WATCH · an unreproduced flake.** `test_client` +
             `test_pipeline` run together errored ONCE (a
             `ConnectionResetError` surfaced near
@@ -1126,6 +1140,18 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- 2026-08-02 | **Q-10 · WIRING THE GATE IS NOT MINE.** Piece 6 delivers
+  the replay harness and its command, but `GATE_CHECKS` is a literal
+  inside `evals/run_evals.py` — **ANCHOR-BRANCH, founder-amendment-only**
+  — and that file's own header says the source of truth is the canon's
+  embedded §22 block, so editing the block to achieve the same effect
+  would be the same act by another route. **Six gate-check placeholders
+  still warn-not-pass**, including `action-plane-typed` — "no action
+  endpoint accepts unvalidated model output" — which is the covenant
+  check THIS slice exists to satisfy, and which the typed contracts +
+  the parse-inside-`record_step` firewall now arguably do satisfy.
+  | status: **open — NOT blocking; the harness runs today as a test.**
 
 - 2026-08-01 | **Q-9 · THE MODEL PINS MAY BE STALE, AND RE-PINNING IS
   HIS.** ARCHITECTURE §5.1 and D-015 pin the escalation tier as

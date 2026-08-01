@@ -1,0 +1,111 @@
+{
+  "note": "A GOLDEN CASE, fictional register throughout. The prompt digests are LITERAL and committed: change a prompt and this case fails loudly rather than replaying an answer to a question nobody is asking any more.",
+  "report": "The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+  "prompts": {
+    "u1": "U-step u1 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u2": "U-step u2 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u3": "U-step u3 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u4": "U-step u4 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u5": "U-step u5 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u6": "U-step u6 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u7": "U-step u7 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+    "u8": "U-step u8 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor."
+  },
+  "transcript": {
+    "u1": {
+      "prompt_sha256": "3e89937161cae267bf42e9a01d091a03e9190b9b4511928e08a908c7204f8cd6",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "campus_relevant": true,
+        "emergency_like": false,
+        "person_implicating": false
+      }
+    },
+    "u2": {
+      "prompt_sha256": "bf0cd4f314c0d1361a301d1f45f88ad45f92e15ebf99f9e12733cbb3902f1644",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "leaf": "access.vertical_transport"
+      }
+    },
+    "u3": {
+      "prompt_sha256": "245e655f6e8202920641c8a69673bb5b9477ef779f1b94ac19c5744e437d220f",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "graph_release_ref": "synthetic-campus-ontology/v0",
+        "candidates": [
+          {
+            "entity_ref": "asset:aspen-elevator-east",
+            "rank": 1,
+            "score": 0.94
+          },
+          {
+            "entity_ref": "asset:aspen-elevator-west",
+            "rank": 2,
+            "score": 0.18
+          }
+        ]
+      }
+    },
+    "u4": {
+      "prompt_sha256": "425aec658f53b1706bf9772b34b11819caca2feda5327c96430f15048ccd4fa0",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "urgency": "elevated",
+        "safety_adjacent": true,
+        "person_implicating": false
+      }
+    },
+    "u5": {
+      "prompt_sha256": "c7e228b18cb7540bf83864abd2ac650f5521f194e85bafa4d2b6c3d3d5949ae7",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "candidates": []
+      }
+    },
+    "u6": {
+      "prompt_sha256": "6deed3fbd0437581b54b9e07697285f60d9d956a41f74b15f3c4c0486aa0ec58",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "missing": [
+          "how long it has been stopped"
+        ],
+        "drafted_question": "How long has the elevator been out?"
+      }
+    },
+    "u7": {
+      "prompt_sha256": "f8d46c5fa0a0c43674d95e143ba58f7c615f777787a724b4b8a59b95dc36cfde",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "issue_description": "east elevator stopped",
+        "responsible_team": "facilities",
+        "priority": "elevated"
+      }
+    },
+    "u8": {
+      "prompt_sha256": "4fde8886115c662e1520bca6f53aa792df4697550a34f50f32020d780a9dc314",
+      "response": {
+        "rationale": "the report names a stopped elevator",
+        "confidence": 0.86,
+        "affected_entities": [
+          "building:aspen-hall"
+        ],
+        "suggested_recipient_groups": [
+          "aspen hall residents"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "route": "continue",
+    "u2_leaf": "access.vertical_transport",
+    "u4_urgency": "elevated"
+  }
+}

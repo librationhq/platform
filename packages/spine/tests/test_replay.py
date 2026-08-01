@@ -1,0 +1,183 @@
+# G-14 piece 6 · RECORDED-TRANSCRIPT REPLAY (Q-8's CI half). RED-FIRST.
+#
+# A replay harness is the easiest thing in this repo to make dishonest,
+# and every dishonest version reads as a kindness: skip what is missing,
+# replay what is stale, test a copy instead of the thing. The two
+# witnesses that matter are the ones that FAIL those kindnesses —
+# `..._MISSING_recording_FAILS` and `..._STALE_recording_FAILS` — because
+# a harness with either hole reports green for a golden set it never ran.
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.understand.pipeline import run_pipeline  # noqa: E402
+from packages.spine.understand.replay import (  # noqa: E402
+    RecordingMissing, RecordingStale, load_transcript,
+    prompt_fingerprint, replay_client, verify_transcript)
+
+T = db_util.TENANT
+
+PROMPT = "classify this report"
+
+
+def _transcript(**over):
+    base = {"u1": {"prompt_sha256": prompt_fingerprint(PROMPT),
+                   "response": {"rationale": "because", "confidence": 0.8,
+                                "campus_relevant": True,
+                                "emergency_like": False,
+                                "person_implicating": False}}}
+    base.update(over)
+    return base
+
+
+class ReplayTest(unittest.TestCase):
+    def test_a_recorded_step_replays_its_answer(self):
+        seen = []
+        call = replay_client(_transcript())
+        out = call("u1", PROMPT, lambda: seen.append(1))
+        self.assertTrue(out["campus_relevant"])
+        self.assertEqual(seen, [1],
+                         "replay must report progress like the real "
+                         "contract does — without it the runner judges "
+                         "every replayed step `first_progress`")
+
+    def test_a_MISSING_recording_FAILS_it_never_skips(self):
+        """AC-8: a gate command that is not found is a FAILURE. A golden
+        set with a missing transcript is the same thing one layer in."""
+        call = replay_client(_transcript())
+        with self.assertRaises(RecordingMissing):
+            call("u2", PROMPT, lambda: None)
+
+    def test_a_STALE_recording_FAILS_rather_than_answering_yesterday(self):
+        """THE ONE. §5.1 seals `prompt_hash` into `ai_runs` because the
+        prompt is part of what was asked. Replaying an old answer to a
+        new question is worse than untested — it LOOKS tested."""
+        call = replay_client(_transcript())
+        with self.assertRaises(RecordingStale):
+            call("u1", "a completely different prompt", lambda: None)
+
+    def test_the_fingerprint_is_the_SAME_digest_the_store_seals(self):
+        """A transcript keyed by a digest the store does not use could
+        drift from the sealed record without either side noticing."""
+        from packages.spine.understand.runs import prompt_hash
+        self.assertEqual(prompt_fingerprint(PROMPT), prompt_hash(PROMPT).hex())
+
+    def test_an_empty_or_malformed_transcript_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "t.json"
+            p.write_text("{}")
+            with self.assertRaises(ValueError):
+                load_transcript(p)
+            p.write_text("[]")
+            with self.assertRaises(ValueError):
+                load_transcript(p)
+
+    def test_a_round_trip_transcript_loads(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "t.json"
+            p.write_text(json.dumps(_transcript()))
+            self.assertIn("u1", load_transcript(p))
+
+
+class GoldenSetTest(unittest.TestCase):
+    """The golden set, driven through the REAL `run_pipeline`.
+
+    This is the half that makes replay worth having. A harness that
+    replayed through a reimplementation of the pipeline would prove the
+    reimplementation works — so the transcript feeds the actual runner,
+    against the actual store, and the claims are read back out of
+    `spine.ai_runs` rather than from the return value.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+        cls.case = json.loads(
+            (pathlib.Path(__file__).parent / "golden/aspen_elevator.json")
+            .read_text())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (T,))
+            self.card = str(cur.fetchone()[0])
+
+    def _run(self, transcript=None, prompts=None):
+        transcript = transcript or self.case["transcript"]
+        prompts = prompts or self.case["prompts"]
+        # PREFLIGHT, because the runner would otherwise convert our own
+        # stale transcript into a claim about the model.
+        verify_transcript(transcript, prompts)
+        return run_pipeline(
+            self.conn, tenant_id=T, card_id=self.card,
+            call=replay_client(transcript), prompts=prompts,
+            input_refs=["report:golden"],
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+
+    def test_the_golden_case_reaches_its_expected_claims(self):
+        out = self._run()
+        self.assertEqual(out["route"], self.case["expect"]["route"])
+        self.assertEqual(out["claims"]["u2"].leaf,
+                         self.case["expect"]["u2_leaf"])
+        self.assertEqual(out["claims"]["u4"].urgency,
+                         self.case["expect"]["u4_urgency"])
+        self.assertEqual(out["degraded"], [], "a replayed run degrades "
+                                              "nothing — there is no wire")
+
+    def test_the_golden_run_seals_the_PROMPT_it_actually_replayed(self):
+        """Closes the loop. The transcript is keyed by prompt digest and
+        `ai_runs` seals `prompt_hash`; if those two ever disagreed, the
+        sealed record would answer §6.6 with a prompt nobody sent."""
+        self._run()
+        rows = dict(self._q(
+            "SELECT step, encode(prompt_hash, 'hex') FROM spine.ai_runs "
+            "WHERE card_id = %s", self.card))
+        for step, entry in self.case["transcript"].items():
+            self.assertEqual(rows[step], entry["prompt_sha256"], step)
+
+    def test_a_CHANGED_PROMPT_fails_the_golden_case_loudly(self):
+        """The committed digests are the point: edit a prompt and the
+        case fails rather than replaying yesterday's answer."""
+        prompts = dict(self.case["prompts"])
+        prompts["u2"] = prompts["u2"] + " (reworded)"
+        with self.assertRaises(RecordingStale):
+            self._run(prompts=prompts)
+
+    def test_a_MISSING_step_fails_the_golden_case_BEFORE_it_runs(self):
+        """The preflight's own witness. Sabotaging the preflight while
+        aiming at `replay_client`'s per-call check escaped — the third
+        time in this slice that a sabotage pointed at the wrong guard.
+        Two checks, two witnesses."""
+        transcript = {k: v for k, v in self.case["transcript"].items()
+                      if k != "u5"}
+        with self.assertRaises(RecordingMissing):
+            self._run(transcript=transcript)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
+                    self.card)[0][0], 0,
+            "the preflight must fail BEFORE a single step is sealed")
+
+    def _q(self, sql, *params):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall()
+
+
+if __name__ == "__main__":
+    unittest.main()
