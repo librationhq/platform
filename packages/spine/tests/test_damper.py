@@ -841,7 +841,7 @@ class DamperTest(unittest.TestCase):
         # made the defence's own work quadratic in the flood.
         self._seed_flood()
         cap = ADMISSION["unverified_per_window"]
-        landed, queued = damper._window_counts(
+        landed, queued = damper.window_counts(
             self.conn, tenant_id=T, source_channel="member_web")
         self.assertEqual(
             queued, cap,

@@ -268,7 +268,7 @@ _CLAIM_SQL = (
 # queued < cap the two are the same number. `queued` is used in that
 # comparison and nowhere else — `headroom` reads only `landed`.
 #
-# It mattered because `_window_counts` runs TWICE per submission, so
+# It mattered because `window_counts` runs TWICE per submission, so
 # unbounded it made the defence's own work Θ(arrivals × queue) — growing
 # quadratically in the flood, which is the disqualifying property this
 # whole slice exists to remove.
@@ -277,7 +277,7 @@ _BACKLOG_COUNT_SQL = (
     "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s LIMIT %s) q")
 
 
-def _window_counts(conn, *, tenant_id: str,
+def window_counts(conn, *, tenant_id: str,
                    source_channel: str) -> tuple[int, int]:
     """(landed_in_window, queued_backlog_bounded_at_cap).
 
@@ -365,7 +365,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # whenever the flood leaves headroom. The queue therefore flows
         # as soon as the surge eases, and the backlog itself keeps the
         # door damped until it does.
-        landed, _queued = _window_counts(conn, tenant_id=tenant_id,
+        landed, _queued = window_counts(conn, tenant_id=tenant_id,
                                          source_channel=source_channel)
         # Gated on LANDED only (door R2-1) — the backlog must not block
         # the drain that empties it.
@@ -377,7 +377,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             _drain_locked(conn, tenant_id=tenant_id,
                           limit=min(_DRAIN_BATCH, headroom))
 
-        landed, queued = _window_counts(conn, tenant_id=tenant_id,
+        landed, queued = window_counts(conn, tenant_id=tenant_id,
                                         source_channel=source_channel)
         damped = (verification_tier == "unverified"
                   and landed + queued >= cap)
