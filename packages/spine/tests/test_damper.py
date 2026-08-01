@@ -1046,8 +1046,9 @@ class DamperTest(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, "
                 "source_channel, verification_tier, content_text, "
-                "provenance, received_at) SELECT %s, %s, 'member_web', "
-                "'unverified', 'seed', '{}', now() - interval '1 day' "
+                "provenance, received_at, intake_priority) SELECT %s, %s, "
+                "'member_web', 'unverified', 'seed', '{}', "
+                "now() - interval '1 day', 'normal' "
                 "FROM generate_series(1, %s)", (T, card, self.FLOOD))
             # The priority is left to its DEFAULT: no plan under test
             # turns on the distribution. That the law's ORDER holds is a
@@ -1261,6 +1262,23 @@ class DamperTest(unittest.TestCase):
         m = re.search(r"CHECK \(priority IN \(([^)]+)\)\)", check)
         self.assertIsNotNone(m, "0004's priority CHECK vanished")
         self.assertEqual(set(re.findall(r"'([a-z_]+)'", m.group(1))),
+                         set(damper.PRIORITY_ORDER))
+        # TWO MORE COPIES, added by §5.1a(iv)'s triage floor and caught
+        # by a door before they could drift. `order.py`'s `_LAW` is the
+        # ordering the operator's queue is sorted by, and 0013's CHECK
+        # is the vocabulary the column admits. A divergence between them
+        # makes `array_position` return NULL and the card falls back to
+        # `normal` — SILENTLY, which is the whole reason this test
+        # exists.
+        from packages.spine.triage import order as triage_order_mod
+        self.assertEqual(literal_list(triage_order_mod._LAW, "order.py _LAW"),
+                         law,
+                         "the triage floor sorts by a different order than "
+                         "the claim does")
+        floor = (migrations / "0013_triage_floor.sql").read_text()
+        m2 = re.search(r"CHECK \(intake_priority IN\s*\(([^)]+)\)\)", floor)
+        self.assertIsNotNone(m2, "0013's intake_priority CHECK vanished")
+        self.assertEqual(set(re.findall(r"'([a-z_]+)'", m2.group(1))),
                          set(damper.PRIORITY_ORDER))
 
 

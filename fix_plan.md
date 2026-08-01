@@ -946,6 +946,33 @@ sorted; checked items are pruned once their proof is in the record.*
       still seals `pipeline_completed` (§5.2) · `BUDGETS`/`BREAKER` are
       module dicts tests mutate by hand · a backwards clock pins the
       circuit open · no pipeline envelope on a mid-pipeline DB failure.
+- [ ] **DOCKET · G-14 piece 4's door** (0 P0s, 4 P1s — all cured in
+      `0014` + the tripwire floor). **THE COVENANT ONE, NOT MINE BUT THE
+      LOUDEST:** a poisoned overflow row's WHOLE PAYLOAD — the member's
+      verbatim `content_text` — is copied into `spine.staging_quarantine`
+      and the queue row deleted, where NO crypto-shred can reach it (no
+      card, no envelope). Door F4's stated reason for deleting the queue
+      row was precisely to stop the reporter's words living in a table
+      no shred touches, and the poison branch of that same function
+      defeats it. `sweep_unchanneled` too. **§5.1a(iii)'s OTHER half
+      is still unbuilt and now declared:** "under an open breaker the
+      intake surfaces elevate the 911 line to a prominent interstitial"
+      — `pipeline.py`'s pure `is_open` was hardened FOR that named
+      reader, so the repo knows it is owed; the piece-4 commit's `…`
+      elided exactly that clause while ticking the piece done. Also:
+      `refusal` currently conflates a MODEL's safety refusal (§5.1a(iii)
+      names it: "safety refusals correlate with exactly the most
+      alarming content") with any transport exception — the floor now
+      fires on both, which is the safe direction, and the client seam
+      (piece 5) is the layer that can split them · CTE inlining
+      evaluates both subqueries twice (`WITH q AS MATERIALIZED` halves
+      it; moot once `reports_by_card` lands) · `triage_order(tenant_id=X)`
+      on a session set to Y returns `[]` SILENTLY, the loud-stall/silent-
+      stall hazard `worker.py` already names · 0013's `106x` fold number
+      is the EMPTY-backlog case (a real 50k backlog gains ~2.7x) —
+      corrected in 0014's header · a QUARANTINED `pipeline_degraded`
+      still floors the queue: over-protection, therefore safe, but the
+      module never named the case.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
@@ -1027,6 +1054,21 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- 2026-08-01 | **Q-9 · THE MODEL PINS MAY BE STALE, AND RE-PINNING IS
+  HIS.** ARCHITECTURE §5.1 and D-015 pin the escalation tier as
+  **`claude-opus-4-8`** (2026-07-18) and name the workhorses only by
+  FAMILY — "Haiku 4.5 / Sonnet 5". Two things follow and neither is
+  mine: (1) `model_for` must return concrete `(model_id, model_version)`
+  pairs because they are sealed into IMMUTABLE `ai_runs` rows, so the
+  families have to resolve to exact ids — a decision that belongs in the
+  record; (2) **Opus 5 now exists**, postdating the pin, while D-015's
+  own cost ceiling ("≈ $0.50 with Opus escalation") is computed against
+  the pinned tier. Re-pinning changes COST and BEHAVIOUR, so it is the
+  founder's call exactly like Q-8's, and the decision is append-only (a
+  new record pointing back, never an edit).
+  | status: **open — NOT blocking; piece 5 (the client seam) is
+  buildable meanwhile, because deadlines and aborts need no model id.**
 
 - 2026-08-01 | **Q-8 · DOES CI CALL A LIVE MODEL? (G-14's first-pass
   question, raised before a line of it is written.)** The model STRATEGY

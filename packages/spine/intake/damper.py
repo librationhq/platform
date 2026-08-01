@@ -677,11 +677,22 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         # later (door F4), so this is the last chance to
                         # keep it anywhere at all.
                         arrived_at=queued_at,
-                        # THE ROW'S OWN TIER, not a recomputation. The
-                        # queue already judged this text once; judging
-                        # it again is a second call site that can
-                        # disagree, and after a shred it would judge
-                        # empty text.
+                        # The row's own tier — but NOT for the reason
+                        # this comment first gave. It said "after a
+                        # shred it would judge empty text", and at the
+                        # DRAIN that is false: there is no card and no
+                        # envelope yet, so no shred can have happened,
+                        # and the member's words are right here in
+                        # `payload["content_text"]`. A rule that is
+                        # right for a READ was imported into a WRITE
+                        # whose input is present.
+                        #
+                        # It stays because the queue's own judgment is
+                        # what the law's claim order already used, and
+                        # `intake_report` now FLOORS it upward against a
+                        # fresh tripwire check — which is what actually
+                        # protects a report the lexicon learned about
+                        # while it sat in the queue.
                         intake_priority=priority)
                     with conn.cursor() as cur:
                         cur.execute(

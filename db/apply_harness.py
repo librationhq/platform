@@ -454,9 +454,11 @@ def main() -> int:
              f" owner_ref) VALUES ('{TENANT}', '{card}', 0, 'op-1');",
              tenant=TENANT, user="spine_app")
         psql("INSERT INTO spine.reports (tenant_id, card_id, source_channel,"
-             " verification_tier, content_text, provenance) VALUES"
-             f" ('{TENANT}', '{card}', 'member_web', 'authenticated_member',"
-             " 'The east elevator in Harrow Hall is not moving.', '{}');",
+             " verification_tier, content_text, provenance, intake_priority)"
+             f" VALUES ('{TENANT}', '{card}', 'member_web',"
+             " 'authenticated_member',"
+             " 'The east elevator in Harrow Hall is not moving.', '{}',"
+             " 'normal');",
              tenant=TENANT, user="spine_app")
         psql("INSERT INTO spine.appeals (tenant_id, opened_by, concerns) VALUES"
              f" ('{TENANT}', 'member-fictional-1',"
@@ -734,9 +736,9 @@ def main() -> int:
         # holds a reporter's words. `spine.tenants` has carried a
         # behavioural witness since slice 1 — `spine.reports` never had one.
         psql("INSERT INTO spine.reports (tenant_id, card_id, source_channel,"
-             " verification_tier, content_text, provenance) VALUES"
-             f" ('{T2}', '{t2card}', 'member_web', 'unverified',"
-             f" '{CANARY}', '{{}}');",
+             " verification_tier, content_text, provenance, intake_priority)"
+             f" VALUES ('{T2}', '{t2card}', 'member_web', 'unverified',"
+             f" '{CANARY}', '{{}}', 'normal');",
              tenant=T2, user="spine_app")
         # BOTH rows must really exist first — otherwise "sees 1" is an
         # empty witness that a failed INSERT would satisfy just as well.

@@ -80,6 +80,21 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
 
     hit = tripwire_hit(content_text) if content_text else False
     overlay = "engaged" if hit else "none"
+    # THE TIER MAY NEVER CONTRADICT THE TRIPWIRE, and a door proved it
+    # could. The drain re-admits with the tier the queue row was given
+    # — computed under the lexicon of the moment it was QUEUED — and
+    # this repo has bumped that lexicon five times (v1.0 → v1.5). So a
+    # report the old lexicon missed came back with `overlay='engaged'`
+    # and a sealed `tripwire.hit=True` beside `intake_priority='normal'`,
+    # and §5.1a(iv)'s floor then sorted it LAST: measured at position
+    # 21 of 21, at exactly the hour the model is gone.
+    #
+    # FLOOR UPWARD, NEVER RAISE. Rejecting the contradiction would send
+    # a real member's emergency report down the poison branch; the
+    # lexicon only ever grows, so the newer answer is the safer one and
+    # the older tier was never a judgment about safety at all.
+    if hit and intake_priority != "tripwire_lexicon":
+        intake_priority = "tripwire_lexicon"
     payload = {
         "channel": source_channel,
         "tier": verification_tier,

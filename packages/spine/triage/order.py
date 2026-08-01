@@ -69,13 +69,25 @@ WITH q AS (
                    -- `@>` rather than `?`: the containment operator says
                    -- the same thing about a jsonb array and does not
                    -- collide with a driver's placeholder syntax.
-                   AND s.payload->'cause' @> '"breaker_open"') AS degraded
+                   --
+                   -- TWO TRIGGERS, TWO CLAUSES OF THE LAW. §5.1a(iv) is
+                   -- the open-breaker floor. §5.1a(iii) is separate and
+                   -- UNCONDITIONED: "a `stop_reason: refusal` … routes
+                   -- TOWARD the emergency screen (reporter-facing 911
+                   -- redirect + **tripwire-first triage priority**),
+                   -- never to a quiet inbox — safety refusals correlate
+                   -- with exactly the most alarming content." An
+                   -- arrival-ordered queue IS a quiet inbox. A door
+                   -- caught me declining that clause by way of a test
+                   -- docstring rather than by a decision.
+                   AND (s.payload->'cause' @> '"breaker_open"'
+                        OR s.payload->'cause' @> '"refusal"')) AS degraded
   FROM spine.cards c
   WHERE c.tenant_id = %s AND c.base = 'triage_review')
 SELECT card_id, tier_rank, degraded FROM q
 ORDER BY CASE WHEN degraded THEN tier_rank
               ELSE array_position({_LAW}, 'normal') END,
-         created_at
+         created_at, card_id
 LIMIT %s
 """
 

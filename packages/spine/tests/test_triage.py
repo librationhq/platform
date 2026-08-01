@@ -22,7 +22,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.intake.damper import submit_report  # noqa: E402
+from packages.spine.intake.damper import (  # noqa: E402
+    drain_overflow, submit_report)
+from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.tests.sqltext import strip_comments  # noqa: E402
+from packages.spine.triage import order as order_mod  # noqa: E402
 from packages.spine.triage.order import triage_order  # noqa: E402
 
 T = db_util.TENANT
@@ -155,12 +159,18 @@ class TriageFloorTest(unittest.TestCase):
         self.assertFalse(any(c["floored"] for c in self._order()
                              if c["card_id"] in {first, second}))
 
-    def test_only_a_BREAKER_degradation_floors_the_queue(self):
-        """§5.1a(iv) conditions the floor on an OPEN BREAKER. A pipeline
-        that degraded because one model emitted bad JSON is not the
-        outage this floor exists for — and `{cause}` was a constant
-        until a door made it carry the real list, so this distinction
-        was unreadable."""
+    def test_a_malformed_answer_is_NOT_the_outage_the_floor_is_for(self):
+        """`invalid_output` — bad JSON from one model — is not the
+        outage §5.1a(iv) exists for, and `{cause}` was a constant until
+        a door made it carry the real list, so the distinction was
+        unreadable.
+
+        NAMED PRECISELY, because the first version of this docstring
+        said "only a BREAKER degradation floors" and a door was right
+        that this silently ruled against §5.1a(iii), which floors on a
+        REFUSAL with no breaker required. Refusals now floor — see
+        `test_a_model_REFUSAL_floors_the_queue_too`. This witnesses that
+        a malformed answer does not."""
         early = self._submit(EN, ref="b1@example.edu")["card_id"]
         later = self._submit(LEP, ref="b2@example.edu")["card_id"]
         self._to_triage(early)
@@ -169,6 +179,126 @@ class TriageFloorTest(unittest.TestCase):
                if c["card_id"] in {early, later}]
         self.assertEqual(got, [early, later],
                          "a bad-JSON degradation is not a breaker outage")
+
+
+    # ── the DRAIN branch writes what the floor sorts by ───────────────
+    def _queue(self, text, priority, ref="q@example.edu"):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, %s) RETURNING overflow_id",
+                (T, json.dumps({
+                    "source_channel": "member_web", "reporter_ref": ref,
+                    "verification_tier": "unverified", "content_text": text,
+                    "provenance": {"source": "member_web", "chain": "direct"},
+                }), priority))
+            return cur.fetchone()[0]
+
+    def test_a_DRAINED_report_carries_its_tier_to_the_report_row(self):
+        """The flood branch. A mutation that made the drain write
+        `normal` survived all 196 tests — so §5.1a(iv) was inert on the
+        one branch that runs during a flood, and floods correlate with
+        the outages the floor exists for."""
+        self._queue(LEP, "lep_low_confidence")
+        drained = drain_overflow(self.conn, tenant_id=T,
+                                 source_channel="member_web", limit=1)
+        self.assertEqual(len(drained), 1)
+        tier = self._q("SELECT intake_priority FROM spine.reports "
+                       "WHERE card_id = %s", drained[0]["card_id"])[0][0]
+        self.assertEqual(tier, "lep_low_confidence",
+                         "the queue judged this text; the report row "
+                         "must carry that judgment")
+
+    def test_a_TRIPWIRE_hit_can_never_land_BELOW_its_own_lane(self):
+        """A door's repro. The lexicon only grows — this repo has bumped
+        it five times — so a report queued under an older version can
+        come back matching. It arrived with `overlay='engaged'` and a
+        sealed `tripwire.hit=True` beside `intake_priority='normal'`,
+        and the floor sorted it 21st of 21."""
+        self._queue("There is a fire in the east stairwell and someone "
+                    "is trapped", "normal")
+        drained = drain_overflow(self.conn, tenant_id=T,
+                                 source_channel="member_web", limit=1)
+        card = drained[0]["card_id"]
+        tier, = self._q("SELECT intake_priority FROM spine.reports "
+                        "WHERE card_id = %s", card)[0]
+        overlay, = self._q("SELECT overlay FROM spine.cards "
+                           "WHERE card_id = %s", card)[0]
+        self.assertEqual(overlay, "engaged")
+        self.assertEqual(tier, "tripwire_lexicon",
+                         "the card says the emergency overlay is engaged "
+                         "and the tier says ordinary — the floor would "
+                         "sort it last")
+
+    # ── the required-argument law, witnessed ──────────────────────────
+    def test_intake_REFUSES_a_tier_it_does_not_know(self):
+        with self.assertRaises(ValueError):
+            intake_report(self.conn, tenant_id=T, source_channel="member_web",
+                          reporter_ref="x@example.edu",
+                          verification_tier="unverified", content_text="hi",
+                          provenance={"source": "member_web", "chain": "d"},
+                          intake_priority="urgent-ish")
+
+    def test_intake_REFUSES_a_MISSING_tier_rather_than_defaulting(self):
+        """The commit spends a paragraph on why a silent default would
+        be the `model_for` bug class in the lane a person's safety
+        depends on — and a door showed that adding exactly that default
+        passed all 196 tests. A claim nothing witnesses is not a proof."""
+        with self.assertRaises(TypeError):
+            intake_report(self.conn, tenant_id=T, source_channel="member_web",
+                          reporter_ref="x@example.edu",
+                          verification_tier="unverified", content_text="hi",
+                          provenance={"source": "member_web", "chain": "d"})
+
+    # ── §5.1a(iii): a refusal is not a quiet inbox ─────────────────────
+    def test_a_model_REFUSAL_floors_the_queue_too(self):
+        """§5.1a(iii), unconditioned by any breaker: "a `stop_reason:
+        refusal` … routes TOWARD the emergency screen (… tripwire-first
+        triage priority), never to a quiet inbox — safety refusals
+        correlate with exactly the most alarming content." An
+        arrival-ordered queue IS a quiet inbox."""
+        early = self._submit(EN, ref="r1@example.edu")["card_id"]
+        later = self._submit(LEP, ref="r2@example.edu")["card_id"]
+        self._to_triage(early)
+        self._to_triage(later, degraded_cause="refusal")
+        got = [c["card_id"] for c in self._order()
+               if c["card_id"] in {early, later}]
+        self.assertEqual(got, [later, early],
+                         "a refusal sorted behind an ordinary card by "
+                         "arrival — which is the quiet inbox the law names")
+
+    # ── the queue must be deterministic and say why ───────────────────
+    def test_the_sort_ASKS_for_a_deterministic_tiebreak(self):
+        """A TRIPWIRE, and stated as one — the same shape `_CLAIM_SQL`'s
+        `enqueued_at` guard already uses in this repo.
+
+        Ties are reachable: one `submit_report` can create several cards
+        inside one transaction, so `created_at` repeats. But no
+        behavioural test here can separate "deterministic by design"
+        from "deterministic today" — at this table size PostgreSQL
+        returns rows in physical order and repeated reads agree whether
+        or not a tiebreak exists. Removing `card_id` therefore escapes
+        any assertion about observed order, which is exactly why this
+        reads the statement instead of the result and says so.
+        """
+        self.assertRegex(
+            strip_comments(order_mod._ORDER_SQL),
+            r"(?s)ORDER BY .*created_at,\s*card_id",
+            "the queue's sort has no final tiebreak — today the plan "
+            "happens to be stable, and a card could be starved behind "
+            "its own arrival-time twins the moment that changes")
+
+    def test_the_queue_says_WHY_a_card_sits_where_it_does(self):
+        # `floored` is the operator-facing reason the module promises.
+        # A mutation that always reported False survived the suite.
+        out = self._submit(LEP, ref="w@example.edu")["card_id"]
+        self._to_triage(out, degraded_cause="breaker_open")
+        row = [c for c in self._order() if c["card_id"] == out][0]
+        self.assertTrue(row["floored"])
+        plain = self._submit(EN, ref="w2@example.edu")["card_id"]
+        self._to_triage(plain)
+        row2 = [c for c in self._order() if c["card_id"] == plain][0]
+        self.assertFalse(row2["floored"])
 
 
 if __name__ == "__main__":
