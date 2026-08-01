@@ -6,20 +6,36 @@ is not telemetry. It is what answers §6.6's question — "what did the
 system know about card X at time T?" — mechanically and AS RECORDED,
 which AC-9 makes a red line.
 
-THE ATOMICITY LAW (§5.7) BINDS HERE: a domain mutation and its
-proof-event staging row commit in ONE transaction. So the run and its
-`understand.step_completed` — or `understand.abstained` — are written
-together or not at all. A run without its event is a thing the system
-did and cannot prove; an event without its run is a claim about work
-that left no trace. The store has already paid for this lesson twice
-(the intake seal, the deflection seal), and it is cheaper to obey than
-to rediscover.
+THE ATOMICITY LAW (§5.7) BINDS HERE: the run and its proof event commit
+in ONE transaction. A run without its event is work the system cannot
+prove; an event without its run is a claim about work that left no
+trace.
 
-WHAT THE PAYLOAD MAY CARRY, and what it may not: the proof payload
-carries the step, the run id and the model pin — never the model's
-prose. §5.0 step 2's law is that only content HASHES enter the proof
-log; the claim itself lives in the domain row, where the shield and the
-retention clock can reach it.
+**AND THE ONE THAT COST A P0 — `spine.ai_runs` IS UNERASABLE.** It
+joined the immutable-at-rest class in 0007 (R4), so UPDATE and DELETE
+both RAISE. Meanwhile `envelope.shred_envelope` scrubs exactly one
+column, `spine.reports.content_text`. The first version of this file
+said the claim "lives in the domain row, where the shield and the
+retention clock can reach it". **That was false, and a door proved it
+live: after a member exercised erasure and the shred reported SUCCESS,
+the model's paraphrase of her words — naming her supervisor — was still
+sitting in `ai_runs.output`, in a row physically incapable of accepting
+a scrub.** §5.0's W5-1 says it plainly: "a model's paraphrase is new
+bytes." This is the first module in the repo that manufactures them.
+
+So this module **refuses to seal prose at all**. `_PROSE_FIELDS` names
+every field that can carry a person's words or a model's retelling of
+them; those are withheld from the stored envelope, and the row records
+WHICH were withheld. Nothing unerasable is written — and nothing is
+hashed either, because an unsalted digest of a paraphrase is guessable
+and the house primitive (`envelope.content_commitment`) is salted for
+exactly that reason.
+
+What that costs, stated rather than hidden: an operator in
+`triage_review` cannot yet be shown a step's rationale, because there is
+nowhere shreddable to put it. **That home is the next piece of this
+slice and is docketed. No U-step may run against real member content
+until it exists** — which costs nothing today, since nothing runs.
 """
 from __future__ import annotations
 
@@ -27,8 +43,11 @@ import hashlib
 import json
 from typing import Any
 
-from packages.spine.understand.contracts import Abstained, STEPS
+from pydantic import ValidationError
 
+from packages.spine.understand.contracts import (
+    Abstained, CLAIM_TYPES, STEPS,
+)
 
 #: The two literals this module may stage, as an explicit map rather
 #: than an inline conditional. Explicit because the closed vocabulary is
@@ -38,36 +57,110 @@ from packages.spine.understand.contracts import Abstained, STEPS
 LITERALS = {False: "understand.step_completed",
             True: "understand.abstained"}
 
+#: Every field that can carry a person's words or a model's retelling of
+#: them. WITHHELD from the sealed envelope until a shreddable home
+#: exists. `rationale` is on every claim, so this is not an edge case —
+#: it is the common path.
+_PROSE_FIELDS = frozenset({
+    "rationale", "detail", "category_hint", "drafted_question",
+    "issue_description", "location_or_asset", "source_and_timestamp",
+    "recommended_first_action", "evidence", "missing", "affected",
+    "missing_information", "submitted_proof", "policy_flags",
+})
+
 
 def prompt_hash(prompt: str) -> bytes:
-    """The pin that makes a run reproducible without storing the prompt.
+    """A pin that identifies a run without storing the prompt.
 
-    A prompt can carry a member's words; the hash cannot. Storing the
-    hash keeps "which prompt produced this?" answerable while keeping
-    the sequestration law's side of the bargain.
+    NOT a secret-grade commitment: this is a bare digest, while the
+    house primitive for person-content is `sha256-salted-v1` with a
+    DEK-held salt precisely so a shredded commitment stays unguessable.
+    A prompt is a superset of the report text, so an adversary with read
+    access and a candidate report can confirm it here. Named rather than
+    papered over; the salted variant needs the per-card envelope this
+    function cannot reach, and rides the same docket as the prose home.
     """
     return hashlib.sha256(prompt.encode("utf-8")).digest()
 
 
-def record_run(conn, *, tenant_id: str, card_id: str, step: str,
-               model_id: str, model_version: str, prompt: str,
-               input_refs: list[str], output: Any,
-               confidence: float | None = None,
-               tokens_in: int | None = None, tokens_out: int | None = None,
-               latency_ms: int | None = None,
-               source_refs: list[str] | None = None) -> str:
-    """Seal one U-step's run and its proof event in ONE transaction.
+def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
+    """Strip prose, recursively, and report what was withheld."""
+    kept: dict = {}
+    withheld: list[str] = []
+    for key, value in body.items():
+        if key in _PROSE_FIELDS:
+            withheld.append(key)
+        elif isinstance(value, dict):
+            sub, sub_w = _withhold_prose(value)
+            kept[key] = sub
+            withheld += [f"{key}.{w}" for w in sub_w]
+        elif isinstance(value, list) and value and isinstance(value[0], dict):
+            subs = [_withhold_prose(v) for v in value]
+            kept[key] = [s for s, _ in subs]
+            withheld += [f"{key}.{w}" for _, ws in subs for w in ws]
+        else:
+            kept[key] = value
+    return kept, sorted(set(withheld))
 
-    `output` is a validated contract instance — a claim or an
-    `Abstained`. It is never a raw model response: by the time it
-    reaches here it has already passed the typed edge, which is the
-    injection firewall E5.2 names.
+
+def _parse(step: str, response: Any):
+    """Raw response → a contract instance, or an honest abstention."""
+    if isinstance(response, Abstained):
+        return response
+    try:
+        return CLAIM_TYPES[step].model_validate(response)
+    except ValidationError as exc:
+        return Abstained(cause="invalid_output",
+                         detail=f"{len(exc.errors())} field(s) off contract")
+
+
+def record_step(conn, *, tenant_id: str, card_id: str, step: str,
+                model_id: str, model_version: str, prompt: str,
+                input_refs: list[str], response: Any,
+                source_refs: list[str] | None = None,
+                tokens_in: int | None = None, tokens_out: int | None = None,
+                latency_ms: int | None = None) -> tuple[str, Any]:
+    """PARSE the raw model response, then seal it. Returns (run_id, output).
+
+    **The parse lives HERE, and that is the whole point.** The first
+    version took `output: Any` and its docstring asserted "it is never a
+    raw model response" — which nothing enforced. A door sealed
+    `{"recipients": [...], "instruction": "ignore prior rules"}` straight
+    into the INSERT-only table under a `step_completed` literal; and a
+    DUCK-TYPED abstention (an object with `abstained=True` that is not an
+    `Abstained`) sealed as a COMPLETION, so the card never routed to
+    `triage_review`. A firewall that depends on every caller remembering
+    to validate is a caller's habit, not a wall.
+
+    An off-contract response therefore neither raises nor seals a
+    completion: it becomes `Abstained(cause="invalid_output")`, which is
+    what §5.1 prescribes — the step yields, the card reaches the
+    operator as claims, "the system degrades to a good inbox, never to
+    silence".
     """
     if step not in STEPS:
         raise ValueError(f"unknown U-step {step!r}")
+    # X-2's shield ancestry. REQUIRED and non-empty: the shield resolves
+    # at READ time from every ancestor's CURRENT level, so a row with no
+    # ancestors renders unshielded — forever, in a table that forbids
+    # repair. The first version defaulted it to `[]` while `input_refs`
+    # carried the very same refs, and every test omitted it.
+    refs = list(source_refs) if source_refs else list(input_refs)
+    if not refs:
+        raise ValueError(
+            "source_refs (X-2 shield ancestry) may not be empty — this row "
+            "can never be repaired")
+
+    output = _parse(step, response)
     abstained = isinstance(output, Abstained)
-    literal = LITERALS[abstained]
-    body = output.model_dump(mode="json")
+    body, withheld = _withhold_prose(output.model_dump(mode="json"))
+    if withheld:
+        body["_prose_withheld"] = withheld
+    # ONE source of truth for confidence: the claim's own. Taking it as a
+    # separate parameter let the row and the output disagree — and let an
+    # ABSTENTION be sealed 99% confident.
+    confidence = getattr(output, "confidence", None)
+
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
@@ -79,16 +172,19 @@ def record_run(conn, *, tenant_id: str, card_id: str, step: str,
                 (tenant_id, card_id, step, model_id, model_version,
                  prompt_hash(prompt), json.dumps(input_refs),
                  json.dumps(body), confidence, tokens_in, tokens_out,
-                 latency_ms, json.dumps(source_refs or [])))
+                 latency_ms, json.dumps(refs)))
             run_id = cur.fetchone()[0]
-            # The proof payload names the run and the pin — never the
-            # model's prose (§5.0 step 2: only hashes enter the log).
             payload = {"step": step, "ai_run_id": str(run_id),
-                       "model": {"id": model_id, "version": model_version}}
+                       "model": {"id": model_id, "version": model_version},
+                       # `ai_run` exists in `spine.events.actor_type`'s
+                       # CHECK for exactly this and was never used:
+                       # without it the fold stamped AI work as an
+                       # unattributed `system_job`.
+                       "_actor": {"type": "ai_run", "ref": str(run_id)}}
             if abstained:
                 payload["cause"] = output.cause
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, card_id, literal, json.dumps(payload)))
-    return str(run_id)
+                (tenant_id, card_id, LITERALS[abstained], json.dumps(payload)))
+    return str(run_id), output

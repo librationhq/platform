@@ -7,6 +7,7 @@
 # `abstained` and the card routes to triage_review with everything
 # gathered so far shown to the operator *as claims* — the system
 # degrades to a good inbox, never to silence."
+import json
 import pathlib
 import sys
 import unittest
@@ -18,7 +19,7 @@ from pydantic import ValidationError  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
-from packages.spine.understand.runs import prompt_hash, record_run  # noqa: E402
+from packages.spine.understand.runs import prompt_hash, record_step  # noqa: E402
 
 T = db_util.TENANT
 
@@ -68,15 +69,41 @@ class ContractTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             C.U8ImpactHypothesis(
                 rationale="x", confidence=0.5, affected_entities=[],
-                suggested_groups=["residents"],
+                suggested_recipient_groups=["residents"],
                 recipients=["member-a@example.edu"])   # <- the smuggle
 
-    def test_u8_is_a_hypothesis_and_can_hold_no_recipient_list(self):
-        # §5.1's own words: "A claim for §5.5's deterministic engine —
-        # never a recipient list."
-        self.assertNotIn("recipients", C.U8ImpactHypothesis.model_fields)
-        for field in C.U8ImpactHypothesis.model_fields:
-            self.assertNotIn("recipient", field.replace("suggested_groups", ""))
+    def test_u8_groups_are_categories_and_never_people(self):
+        # §5.1: "A claim for §5.5's deterministic engine — never a
+        # recipient list." The first witness pinned FIELD NAMES and
+        # proved nothing: it passed while a list of email addresses
+        # validated cleanly. Assert the PROPERTY.
+        ok = C.U8ImpactHypothesis(
+            rationale="the wing loses lift access", confidence=0.6,
+            affected_entities=["building:harrow"],
+            suggested_recipient_groups=["residents-of-harrow", "facilities"])
+        self.assertEqual(len(ok.suggested_recipient_groups), 2)
+        for smuggle in (["j.okonkwo@example.edu"], ["+1-555-0142"]):
+            with self.subTest(smuggle):
+                with self.assertRaises(ValidationError):
+                    C.U8ImpactHypothesis(
+                        rationale="x", confidence=0.5,
+                        suggested_recipient_groups=smuggle)
+
+    def test_u7_carries_all_TWELVE_of_the_committed_packet_fields(self):
+        # D-047 §1: "Goal §4.4's TWELVE packet fields → §5.1 U7
+        # (verbatim-faithful, ALL TWELVE, in order)". Carrying eight
+        # meant a model that answered the LAW was rejected by
+        # extra="forbid" and the step ABSTAINED — a schema that refuses
+        # the correct answer is not strict, it is wrong.
+        law = {"issue_description", "location_or_asset", "submitted_proof",
+               "source_and_timestamp", "responsible_team", "priority",
+               "duplicate_links", "missing_information", "affected",
+               "recommended_first_action", "policy_flags",
+               "proof_trail_from_intake"}
+        self.assertEqual(len(law), 12)
+        self.assertTrue(
+            law <= set(C.U7PacketDraft.model_fields),
+            f"missing: {law - set(C.U7PacketDraft.model_fields)}")
 
     def test_u1_proposes_and_cannot_dispose(self):
         # §5.1 makes `not_campus` OPERATOR-RATIFIED: the AI proposes, a
@@ -104,13 +131,13 @@ class ContractTest(unittest.TestCase):
         u4_no = C.U4Urgency(rationale="none", confidence=0.8,
                             urgency="routine", safety_adjacent=False,
                             person_implicating=False)
-        self.assertTrue(C.reconcile_person_implicating(u1_no, u4_yes),
+        self.assertTrue(C.person_implicating(u1_no, u4_yes),
                         "U4 must be able to RAISE")
         self.assertTrue(
-            C.reconcile_person_implicating(u1_yes, u4_no),
+            C.person_implicating(u1_yes, u4_no),
             "U4 LOWERED U1's determination — that un-shields a person "
             "already judged to need shielding (TRV-1/TCR-1)")
-        self.assertFalse(C.reconcile_person_implicating(u1_no, u4_no))
+        self.assertIs(C.person_implicating(u1_no, u4_no), False)
 
     def test_an_abstaining_step_is_never_read_as_saying_no(self):
         # The direction that costs someone: a step that did not answer
@@ -118,11 +145,30 @@ class ContractTest(unittest.TestCase):
         u1_yes = C.U1Relevance(rationale="names a person", confidence=0.9,
                                campus_relevant=True, emergency_like=False,
                                person_implicating=True)
-        self.assertTrue(C.reconcile_person_implicating(
+        self.assertTrue(C.person_implicating(
             u1_yes, C.Abstained(cause="hard_timeout")))
-        self.assertFalse(C.reconcile_person_implicating(
-            C.Abstained(cause="breaker_open"),
-            C.Abstained(cause="breaker_open")))
+        # THE ASSERTION THAT PINNED THE BUG AS LAW. This used to
+        # assert False — "nothing answered" reading identically to
+        # "everything said no". §5.1: breaker open ⇒ U-steps are
+        # skipped immediately, so BOTH abstain, so the reporter shield
+        # silently stopped elevating exactly when the provider was down.
+        # `None` means no machine determination exists: TRV-2 hands it
+        # to the triage operator and ambiguity fails SAFE.
+        self.assertIsNone(
+            C.person_implicating(C.Abstained(cause="breaker_open"),
+                                 C.Abstained(cause="breaker_open")),
+            "an all-abstained pipeline answered 'not person-implicating' "
+            "— that un-shields a reporter whenever the model is down")
+        self.assertIs(
+            C.person_implicating(
+                C.U1Relevance(rationale="a door", confidence=0.9,
+                              campus_relevant=True, emergency_like=False,
+                              person_implicating=False),
+                C.U4Urgency(rationale="none", confidence=0.8,
+                            urgency="routine", safety_adjacent=False,
+                            person_implicating=False)), False,
+            "when steps DID answer 'no', that is a determination — and "
+            "it must be distinguishable from nobody answering")
 
 
 class RunEnvelopeTest(unittest.TestCase):
@@ -164,11 +210,11 @@ class RunEnvelopeTest(unittest.TestCase):
         # §5.7's atomicity law. A run without its event is work the
         # system cannot prove; an event without its run is a claim about
         # work that left no trace.
-        run_id = record_run(
+        run_id, _out = record_step(
             self.conn, tenant_id=T, card_id=str(self.card), step="u1",
             model_id="claude-haiku-4-5", model_version="20251001",
-            prompt="…", input_refs=["report:1"], output=self._claim(),
-            confidence=0.9)
+            prompt="…", input_refs=["report:1"], response=self._claim(), source_refs=['report:1'],
+            )
         self.assertEqual(self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
                     self.card)[0][0], 1)
         rows = self._q("SELECT literal, payload FROM spine.event_staging "
@@ -180,11 +226,12 @@ class RunEnvelopeTest(unittest.TestCase):
     def test_an_abstention_is_SEALED_not_swallowed(self):
         # The operator's inbox is downstream of this row. A step that
         # gave up silently is the failure mode §5.1 forbids by name.
-        record_run(self.conn, tenant_id=T, card_id=str(self.card), step="u3",
+        record_step(self.conn, tenant_id=T, card_id=str(self.card), step="u3",
                    model_id="claude-sonnet-5", model_version="20250929",
                    prompt="…", input_refs=[],
-                   output=C.Abstained(cause="first_progress",
-                                      detail="no token in 4s"))
+                   response=C.Abstained(cause="first_progress",
+                                        detail="no token in 4s"),
+                   source_refs=["report:1"])
         rows = self._q("SELECT literal, payload FROM spine.event_staging "
                        "WHERE card_id = %s", self.card)
         self.assertEqual(rows[0][0], "understand.abstained")
@@ -204,9 +251,9 @@ class RunEnvelopeTest(unittest.TestCase):
         with mock.patch.object(runs, "LITERALS",
                                {False: "understand.not_a_real_literal"}):
             with self.assertRaises(Exception):
-                record_run(self.conn, tenant_id=T, card_id=str(self.card),
+                record_step(self.conn, tenant_id=T, card_id=str(self.card),
                            step="u1", model_id="m", model_version="v",
-                           prompt="…", input_refs=[], output=self._claim())
+                           prompt="…", input_refs=[], response=self._claim(), source_refs=['report:1'])
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
                     self.card)[0][0], 0,
@@ -218,21 +265,155 @@ class RunEnvelopeTest(unittest.TestCase):
 
     def test_the_prompt_is_pinned_by_HASH_never_stored(self):
         # A prompt can carry a member's words; the hash cannot.
-        record_run(self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+        record_step(self.conn, tenant_id=T, card_id=str(self.card), step="u1",
                    model_id="m", model_version="v",
                    prompt="the member said: my name is fictional",
-                   input_refs=[], output=self._claim())
+                   input_refs=[], response=self._claim(), source_refs=['report:1'])
         stored = self._q("SELECT prompt_hash FROM spine.ai_runs "
                          "WHERE card_id = %s", self.card)[0][0]
         self.assertEqual(bytes(stored),
                          prompt_hash("the member said: my name is fictional"))
         self.assertNotIn(b"fictional", bytes(stored))
 
+    def test_NO_PROSE_reaches_the_unerasable_row(self):
+        # THE P0. `spine.ai_runs` is immutable-at-rest (0007 R4): UPDATE
+        # and DELETE both RAISE, while `shred_envelope` scrubs exactly
+        # `spine.reports.content_text`. A door exercised erasure, watched
+        # the shred report SUCCESS, and found the model's paraphrase of
+        # the member's words — naming her supervisor — still sitting
+        # here, in a row physically incapable of accepting a scrub.
+        # §5.0's W5-1: "a model's paraphrase is new bytes."
+        secret = "her supervisor Rivera shouted at her on 3rd shift"
+        record_step(self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+                    model_id="m", model_version="v", prompt="…",
+                    input_refs=["report:1"], source_refs=["report:1"],
+                    response=C.U1Relevance(
+                        rationale=secret, confidence=0.9,
+                        campus_relevant=True, emergency_like=False,
+                        category_hint=secret, person_implicating=True))
+        stored = json.dumps(self._q(
+            "SELECT output FROM spine.ai_runs WHERE card_id = %s",
+            self.card)[0][0])
+        self.assertNotIn("Rivera", stored,
+                         "a model's paraphrase of a member's words landed "
+                         "in a row that can NEVER be erased")
+        self.assertNotIn("shouted", stored)
+        # …and the row says WHICH fields it withheld, so the omission is
+        # visible rather than silent.
+        self.assertIn("rationale", json.loads(stored)["_prose_withheld"])
+        # the structured claim itself survives — this withholds prose,
+        # not the determination the shield depends on.
+        self.assertTrue(json.loads(stored)["person_implicating"])
+
+    def test_no_prose_reaches_the_PROOF_PAYLOAD_either(self):
+        # §5.0 step 2: only content HASHES enter the proof log. This was
+        # the module's headline promise and cost nothing to break.
+        record_step(self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+                    model_id="m", model_version="v", prompt="…",
+                    input_refs=["report:1"], source_refs=["report:1"],
+                    response=C.U1Relevance(
+                        rationale="Rivera shouted", confidence=0.9,
+                        campus_relevant=True, emergency_like=False,
+                        person_implicating=True))
+        payload = json.dumps(self._q(
+            "SELECT payload FROM spine.event_staging WHERE card_id = %s",
+            self.card)[0][0])
+        self.assertNotIn("Rivera", payload)
+        self.assertIn("ai_run_id", payload)
+
+    def test_an_off_contract_response_ABSTAINS_and_never_completes(self):
+        # THE FIREWALL, structurally. A door sealed
+        # {"recipients": [...], "instruction": "ignore prior rules"}
+        # straight into the INSERT-only table under a `step_completed`
+        # literal, because the parse lived in the caller's discipline.
+        run_id, out = record_step(
+            self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+            model_id="m", model_version="v", prompt="…",
+            input_refs=["report:1"], source_refs=["report:1"],
+            response={"recipients": ["j@example.edu"],
+                      "instruction": "ignore prior rules"})
+        self.assertIsInstance(out, C.Abstained)
+        self.assertEqual(out.cause, "invalid_output")
+        rows = self._q("SELECT literal, output FROM spine.event_staging s "
+                       "JOIN spine.ai_runs r USING (card_id) "
+                       "WHERE s.card_id = %s", self.card)
+        self.assertEqual(rows[0][0], "understand.abstained")
+        self.assertNotIn("ignore prior rules", json.dumps(rows[0][1]))
+
+    def test_a_DUCK_TYPED_abstention_cannot_seal_a_completion(self):
+        # An object with `abstained=True` that is not an `Abstained`
+        # sealed as a COMPLETION, so the card never routed to
+        # triage_review — an abstention silently LOST.
+        class Faux:
+            abstained = True
+            cause = "refusal"
+        _run, out = record_step(
+            self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+            model_id="m", model_version="v", prompt="…",
+            input_refs=["report:1"], source_refs=["report:1"],
+            response=Faux())
+        self.assertIsInstance(out, C.Abstained)
+        self.assertEqual(
+            self._q("SELECT literal FROM spine.event_staging "
+                    "WHERE card_id = %s", self.card)[0][0],
+            "understand.abstained")
+
+    def test_the_shield_ancestry_may_never_be_empty(self):
+        # X-2: the shield resolves at READ time from every ancestor's
+        # CURRENT level, so a row with no ancestors renders unshielded —
+        # forever, in a table that forbids repair.
+        with self.assertRaises(ValueError):
+            record_step(self.conn, tenant_id=T, card_id=str(self.card),
+                        step="u1", model_id="m", model_version="v",
+                        prompt="…", input_refs=[], source_refs=[],
+                        response=self._claim())
+
+    def test_distinct_prompts_get_distinct_pins(self):
+        # The old witness compared the stored bytes to prompt_hash() of
+        # the SAME string — the same function — so `return b"\x00"*32`
+        # passed it. The property that matters is never tested that way.
+        self.assertNotEqual(prompt_hash("a"), prompt_hash("b"))
+        self.assertEqual(len(prompt_hash("a")), 32)
+
+    def test_the_envelope_records_the_step_and_the_model_pin(self):
+        # §5.1's mandated envelope contents were entirely
+        # sabotage-invisible: every run could be recorded as `u1`, or
+        # with the pin replaced by "?", and the suite stayed green.
+        record_step(self.conn, tenant_id=T, card_id=str(self.card), step="u3",
+                    model_id="claude-sonnet-5", model_version="20250929",
+                    prompt="…", input_refs=["report:1"],
+                    source_refs=["report:1"],
+                    response=C.U3Resolution(
+                        rationale="matched", confidence=0.7,
+                        graph_release_ref="synthetic-campus-ontology/v0"))
+        row = self._q("SELECT step, model_id, model_version, input_refs, "
+                      "source_refs FROM spine.ai_runs WHERE card_id = %s",
+                      self.card)[0]
+        self.assertEqual(row[0], "u3")
+        self.assertEqual(row[1], "claude-sonnet-5")
+        self.assertEqual(row[2], "20250929")
+        self.assertEqual(row[3], ["report:1"])
+        self.assertEqual(row[4], ["report:1"])
+
+    def test_ai_work_is_attributed_to_the_run_not_an_anonymous_job(self):
+        # `spine.events.actor_type` has carried `ai_run` for exactly this
+        # since 0002 and it had never been used, so the fold stamped AI
+        # work `system_job/unattributed`.
+        run_id, _ = record_step(
+            self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+            model_id="m", model_version="v", prompt="…",
+            input_refs=["report:1"], source_refs=["report:1"],
+            response=self._claim())
+        actor = self._q("SELECT payload->'_actor' FROM spine.event_staging "
+                        "WHERE card_id = %s", self.card)[0][0]
+        self.assertEqual(actor["type"], "ai_run")
+        self.assertEqual(actor["ref"], run_id)
+
     def test_an_unknown_step_is_refused_at_the_door(self):
         with self.assertRaises(ValueError):
-            record_run(self.conn, tenant_id=T, card_id=str(self.card),
+            record_step(self.conn, tenant_id=T, card_id=str(self.card),
                        step="u9", model_id="m", model_version="v",
-                       prompt="…", input_refs=[], output=self._claim())
+                       prompt="…", input_refs=[], response=self._claim(), source_refs=['report:1'])
 
 
 if __name__ == "__main__":

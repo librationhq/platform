@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 #: every step's schema forbids extras — see law 3 above.
 _STRICT = ConfigDict(extra="forbid")
@@ -117,6 +117,16 @@ class U2Classification(_Claim):
     leaf: str = Field(min_length=1)
 
 
+class EntityCandidate(BaseModel):
+    """A ranked graph-entity candidate. NEVER a guess (§5.1)."""
+
+    model_config = _STRICT
+
+    entity_ref: str = Field(min_length=1)
+    rank: int = Field(ge=1)
+    score: float = Field(ge=0.0, le=1.0)
+
+
 class U3Resolution(_Claim):
     """Ranked candidate graph entities, or `no_match`. NEVER a guess.
 
@@ -126,7 +136,11 @@ class U3Resolution(_Claim):
     """
 
     graph_release_ref: str = Field(min_length=1)
-    candidates: list[str] = Field(default_factory=list)
+    #: RANKED, with a per-candidate score: §5.1's gate is "ambiguity
+    #: above threshold → operator disambiguation", which is a function
+    #: of the top-1/top-2 gap and cannot be computed from the claim's
+    #: single confidence. Bare strings made that gate uncomputable.
+    candidates: list[EntityCandidate] = Field(default_factory=list)
     no_match: bool = False
 
 
@@ -141,13 +155,30 @@ class U4Urgency(_Claim):
     person_implicating: bool
 
 
+class DuplicateCandidate(BaseModel):
+    """One candidate: its REFERENCE and its EVIDENCE, kept apart.
+
+    W6-3/W7-5 require the reference (id + hash) and the paraphrased
+    evidence to render to DIFFERENT roles. One list of bare strings
+    cannot carry that split, and whoever wired it would have had to
+    cram prose into the id — after which the non-cleared render could
+    not be produced without parsing a string back apart.
+    """
+
+    model_config = _STRICT
+
+    card_ref: str = Field(min_length=1)
+    rank: int = Field(ge=1)
+    evidence: str = Field(min_length=1)
+
+
 class U5Duplicates(_Claim):
     """Ranked duplicate candidates with per-candidate evidence.
 
     Merge is operator-ratified in v1 (§5.1), so nothing here merges.
     """
 
-    candidates: list[str] = Field(default_factory=list)
+    candidates: list[DuplicateCandidate] = Field(default_factory=list)
 
 
 class U6MissingInfo(_Claim):
@@ -163,16 +194,28 @@ class U6MissingInfo(_Claim):
 
 
 class U7PacketDraft(_Claim):
-    """The Work-Order Packet fields, drafted. Operator may edit."""
+    """The Work-Order Packet — **all TWELVE of D-047's fields**.
+
+    D-047 §1 committed "Goal §4.4's twelve packet fields → §5.1 U7
+    (verbatim-faithful, ALL TWELVE, in order)". The first version
+    carried eight, and the two encoded laws then collided: with
+    `extra="forbid"`, a model that answered the LAW was rejected and
+    the step ABSTAINED. A schema that refuses the correct answer is not
+    a strict schema, it is a wrong one.
+    """
 
     issue_description: str = Field(min_length=1)
     location_or_asset: str | None = None
+    submitted_proof: list[str] = Field(default_factory=list)
+    source_and_timestamp: str | None = None
     responsible_team: str | None = None
     priority: str | None = None
     duplicate_links: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=list)
+    affected: list[str] = Field(default_factory=list)
     recommended_first_action: str | None = None
     policy_flags: list[str] = Field(default_factory=list)
+    proof_trail_from_intake: list[str] = Field(default_factory=list)
 
 
 class U8ImpactHypothesis(_Claim):
@@ -185,7 +228,30 @@ class U8ImpactHypothesis(_Claim):
     """
 
     affected_entities: list[str] = Field(default_factory=list)
-    suggested_groups: list[str] = Field(default_factory=list)
+    #: NAMED AS THE LAW NAMES IT. The first version called this
+    #: `suggested_groups` — not for clarity, but because my own test
+    #: asserted no field name contained "recipient", so the law's own
+    #: wording would have failed it. Renaming the code to satisfy a weak
+    #: test is the tail wagging the dog twice over.
+    suggested_recipient_groups: list[str] = Field(default_factory=list)
+
+    @field_validator("suggested_recipient_groups")
+    @classmethod
+    def _groups_are_not_people(cls, v: list[str]) -> list[str]:
+        """§5.1: "never a recipient list" — enforced, not asserted.
+
+        A field-name check proved nothing: the old test passed while
+        `suggested_groups=["j.okonkwo@example.edu", "+1-555-0142"]`
+        validated cleanly. GROUPS are categories of people; a thing that
+        can be delivered to is a recipient, and §5.5's deterministic
+        engine — not this claim — decides who receives anything.
+        """
+        for g in v:
+            if "@" in g or any(c.isdigit() for c in g) and "-" in g:
+                raise ValueError(
+                    f"{g!r} addresses a person, not a group — §5.5 "
+                    "resolves recipients, never a U-step claim")
+        return v
 
 
 #: step → the claim type that step may produce. A step's output is
@@ -197,20 +263,33 @@ CLAIM_TYPES: dict[str, type[_Claim]] = {
 }
 
 
-def reconcile_person_implicating(u1: U1Relevance | Abstained,
-                                 u4: U4Urgency | Abstained) -> bool:
-    """TRV-1: **U4 may RAISE U1's determination, never LOWER it.**
+def person_implicating(*outputs) -> bool | None:
+    """TRV-1: **any step may RAISE; no step may LOWER.** `None` = nobody
+    answered.
 
-    Written as a function rather than trusted to callers because the
-    direction is the whole law. `person_implicating` decides whether
-    the reporter shield elevates (TCR-1), and a later step quietly
-    clearing an earlier step's flag would un-shield a person who had
-    already been judged to need it — the one direction that costs
-    someone something.
+    Written as a variadic reader of `person_implicating` rather than a
+    two-argument function, because the first version's signature
+    advertised an asymmetry its body did not have: `or` is symmetric, so
+    passing U4 where U1 was expected changed nothing about the logic and
+    everything about the annotation — while `isinstance` silently
+    reported "not person-implicating" for BOTH arguments swapped. An
+    order-free reader cannot be called wrongly.
 
-    An abstaining step contributes nothing rather than false: a step
-    that did not answer must never be read as having answered "no".
+    **THE `None` IS THE WHOLE P0.** The first version returned `bool`,
+    so an all-abstained pipeline — §5.1: breaker open ⇒ U-steps are
+    "skipped immediately" — returned exactly what "every step said no"
+    returns. Model provider down therefore meant the reporter shield
+    silently STOPPED ELEVATING, in the window §5.1a calls most
+    dangerous. Worse, my own test asserted that answer was correct:
+    the test pinned the bug as law.
+
+    `None` means NO MACHINE DETERMINATION EXISTS. TRV-2 supplies it
+    from the triage operator's ratified claims, and §5.0's rule for
+    genuine ambiguity is that elevation fails SAFE. A caller must
+    therefore treat `None` as "ask a human", never as "no".
     """
-    return bool(
-        (isinstance(u1, U1Relevance) and u1.person_implicating)
-        or (isinstance(u4, U4Urgency) and u4.person_implicating))
+    seen = [getattr(o, "person_implicating", None) for o in outputs]
+    answered = [v for v in seen if v is not None]
+    if not answered:
+        return None
+    return any(answered)

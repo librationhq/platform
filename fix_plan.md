@@ -767,6 +767,39 @@ sorted; checked items are pruned once their proof is in the record.*
       is §5.8/§5.2 machinery — so it opens THERE, not here. **NEVER set
       the boolean at submit time: that is presumed-as-confirmed, the
       exact soul law.**
+- [ ] **DOCKET · A SHREDDABLE HOME FOR AI PROSE — required BEFORE any
+      U-step runs against real member content.** [G-14's first door, a
+      P0.] `spine.ai_runs` is immutable-at-rest (0007 R4): UPDATE and
+      DELETE both RAISE. `shred_envelope` scrubs exactly
+      `spine.reports.content_text`. So a model's paraphrase — §5.0's
+      W5-1: **"a model's paraphrase is new bytes"** — landed in a row
+      physically incapable of accepting a scrub, and the door watched a
+      member's erasure report SUCCESS while the paraphrase naming her
+      supervisor sat there permanently. INTERIM (landed): `record_step`
+      **withholds prose entirely** and records which fields it withheld;
+      nothing unerasable is written, and nothing is hashed either
+      (an unsalted digest of a paraphrase is guessable, and the house
+      primitive is salted for exactly that reason). **What that costs,
+      stated: an operator in `triage_review` cannot yet be shown a
+      step's rationale.** The cure is a shreddable store for AI prose
+      with its own content class in `_CONTENT_OF_CLASS` — and it must
+      land before the pipeline meets real content, which costs nothing
+      today because nothing runs.
+- [ ] **DOCKET · G-14's first-door residues.** `spine.pipeline_claims`
+      and its `epistemic ∈ (claim, corroborated, ratified)` column
+      (X-4's cure: "the worker rejects guidance-bearing claims below
+      corroborated/ratified") is never written — claims-not-facts is
+      currently names and docstrings, not data. · `prompt_hash` is a
+      BARE sha256 while the house primitive is salted with a DEK-held
+      salt; a prompt is a superset of the report text, so a guessing
+      adversary with read access can confirm a candidate report. Named
+      in the docstring; the salted variant needs the per-card envelope
+      that function cannot reach. · The `action-plane-typed` GATE_CHECK
+      ("no action endpoint accepts unvalidated model output") is the
+      covenant check this slice exists to satisfy and is still the
+      placeholder that warns and never counts as a pass — it rides the
+      oracle-honesty docket. · `fold_staging` is TENANT-scoped, so any
+      future test that folds sweeps its siblings' staged rows.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
