@@ -176,7 +176,26 @@ sorted; checked items are pruned once their proof is in the record.*
       quarantine counts · the tripwire's evasion surface + four more
       phrase-gate inflections at its next touch · statespec's
       deflection-seal timing note at orchestrator materialization.
-      Prune next pass.
+      **RE-SEATED AT THE CONFIRMING DOOR'S INSISTENCE — three dockets my
+      own 268→63 prune had dropped, which is the same harm class as the
+      docket header I destroyed last round: a docket absent from a
+      CLOSED record is one the campaign has lost.** (a) **the seal
+      boundary's provenance SHAPE contract** → the next channel-adapter
+      slice: `intake_report` enforces only KEY PRESENCE of
+      `source`/`chain`, not shape, so a future `campus_email` /
+      `coordinator_relay` / `outage_page` adapter could seal nested
+      junk, empty strings, or an integer `time` into the INSERT-only
+      chain — the member edge is safe today only because provenance is
+      built server-side · (b) **the caller-supplied `time`
+      preserve-branch is UNTESTED** (`setdefault` correctly preserves a
+      channel's own time; zero tests touch it) — same slice, one line ·
+      (c) **§5.8's shown-copy line** — "exactly what the reporter was
+      told": the deflection seal's payload growing the verbatim copy +
+      its version + a classification ref, a law-fidelity debt, not a
+      nice-to-have. P4 pins also re-seated: the 20k content bound and
+      the OpenAPI enum VALUES at the next `test_api` touch.
+      Prune next pass — **and when pruning, diff the docket list before
+      and after; that is now the rule, twice earned.**
 - [ ] **G-13 · §5.0 STEP 4 — the flood damper** [OPENED 2026-08-01 by
       the slice-close redundancy pass; the sharpest finding class: the
       law's WHOLE step was absent from the code AND from every docket].
