@@ -287,8 +287,12 @@ def _window_counts(conn, *, tenant_id: str,
     empty and one flood bricks member intake forever.
 
     The backlog reading SATURATES at `cap` — see `_BACKLOG_COUNT_SQL`.
-    It is a pressure signal, not a census; `overflow_age_seconds` is the
-    unbounded reading, and leg 4's alarm is what watches the real size.
+    It is a pressure signal, not a census. Said exactly (door F5): after
+    the saturation NOTHING here reads the queue's true SIZE, and
+    `overflow_age_seconds` does not either — it reads the queue's AGE,
+    which is the quantity leg 4's alarm watches. That is defensible
+    (every row is visibly in the table; nothing is lost) but it is not
+    the same quantity, and the two must not be spoken of as one.
     """
     secs = ADMISSION["window_seconds"]
     cap = ADMISSION["unverified_per_window"]

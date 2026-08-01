@@ -40,6 +40,10 @@ GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
            "spine.ontology_types", "spine.verification_map",
            "spine.verification_params"}
 CONTAINER = "spine-scratch-pg"
+#: the ONE tenant predicate every non-global policy must carry, asserted
+#: as an expression rather than counted (step 3b). Changing this string is
+#: a law change: reviewed, never convenient.
+TENANT_QUAL = "(tenant_id = spine.current_tenant())"
 TENANT = "00000000-0000-4000-8000-000000000001"
 #: stack-true image (D-002: pgvector rides the spine); already local from the
 #: RESEARCH §S11 PG18 spike, so no network pull on the build machine.
@@ -144,6 +148,44 @@ def main() -> int:
             return 1
         print(f"• catalog: every non-global spine table FORCE-RLS'd with a policy "
               f"({len(rows.splitlines())} tables, {len(GLOBALS)} enumerated globals)")
+
+        # 3b · THE POLICY ITSELF, not merely its existence (0008 door F1).
+        # `npolicies >= 1` is satisfied by `USING (true)`. A synthetic
+        # forward migration containing nothing but
+        #   ALTER POLICY tenant_isolation ON spine.reports USING (true);
+        # passed every migration lint AND printed the line above — "every
+        # non-global spine table FORCE-RLS'd with a policy" — while a
+        # victim tenant's visible report count went from 200 to 22 000.
+        # Row-level security was ON, FORCED, and policied the whole time.
+        # The catalog said yes to the wrong question.
+        #
+        # So the EXPRESSION is asserted now, for every non-global table
+        # and for EVERY policy on it (a second permissive `USING (true)`
+        # policy is an OR, and would otherwise pass unseen). One query,
+        # no seeding, and nothing for a migration to re-spell around.
+        # What this does NOT cover, stated plainly: a policy whose text is
+        # still the expected one but whose MEANING changed because
+        # `spine.current_tenant()` was redefined. That is the shared
+        # anchor every policy resolves through, and it is caught
+        # behaviourally by step 4 below and step 11's two-tenant probe.
+        quals = psql(
+            "SELECT schemaname || '.' || tablename, policyname, cmd,"
+            " coalesce(qual, '<no USING clause>')"
+            " FROM pg_policies WHERE schemaname IN ('spine','intake_meta');")
+        wrong = []
+        for line in quals.splitlines():
+            name, policy, cmd, qual = line.split("|")
+            if name in GLOBALS:
+                continue
+            if (policy != "tenant_isolation" or cmd != "ALL"
+                    or " ".join(qual.split()) != TENANT_QUAL):
+                wrong.append(line)
+        if wrong:
+            print("db-apply: ✗ a policy EXISTS but does not isolate by "
+                  f"tenant (expected qual {TENANT_QUAL!r}):", wrong)
+            return 1
+        print(f"• policies: all {len(quals.splitlines())} non-global policies "
+              f"carry the tenant predicate ITSELF, not merely a policy count")
 
         # 4 · behavioral probes — AS A NON-SUPERUSER APP ROLE (a superuser
         # bypasses RLS entirely, so superuser RLS probes prove nothing; the
@@ -519,10 +561,32 @@ def main() -> int:
             " 'intake_overflow_age', 'reports_admission_window');") == "3", (
             "all THREE damper read paths are indexed — the claim, the "
             "queue-age alarm's reading, and the admission window")
+        # …and the isolation law read from ROWS, not from the schema's own
+        # account of itself (door F1). Steps 3/3b both interrogate the
+        # catalog; this interrogates the data, on the table that actually
+        # holds a reporter's words. `spine.tenants` has carried a
+        # behavioural witness since slice 1 — `spine.reports` never had one.
+        psql("INSERT INTO spine.reports (tenant_id, card_id, source_channel,"
+             " verification_tier, content_text, provenance) VALUES"
+             f" ('{T2}', '{t2card}', 'member_web', 'unverified',"
+             " 'A second campus, reporting its own weather.', '{}');",
+             tenant=T2, user="spine_app")
+        # BOTH rows must really exist first — otherwise "sees 1" is an
+        # empty witness that a failed INSERT would satisfy just as well.
+        assert psql("SELECT count(*) FROM spine.reports;") == "2", \
+            "two tenants' reports must both exist for the probe to mean anything"
+        assert psql("SELECT count(*) FROM spine.reports;", tenant=TENANT,
+                    user="spine_app") == "1", "tenant A sees ONLY its own report"
+        assert psql("SELECT count(*) FROM spine.reports;", tenant=T2,
+                    user="spine_app") == "1", "tenant B sees ONLY its own report"
+        assert psql("SELECT count(*) FROM spine.reports;",
+                    user="spine_app") == "0", "no context sees NOTHING"
         print("• 0008: an out-of-domain priority refused BY NAME (the closed "
               "vocabulary, witnessed for the first time — a net addition, "
               "not a parity claim) · all three damper read-path indexes "
-              "present (claim · queue-age · admission window)")
+              "present (claim · queue-age · admission window) · REPORTS "
+              "isolation proven on real rows: 2 exist, each tenant sees 1, "
+              "no-context sees 0")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

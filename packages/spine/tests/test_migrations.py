@@ -56,30 +56,42 @@ _ANY_CREATE = re.compile(
     re.IGNORECASE)
 _SELECT_INTO = re.compile(r"\bSELECT\b[^;]*\bINTO\s+[a-z_\"]", re.IGNORECASE)
 
-#: L6 — THE WEAKENING TRIPWIRE (0008's door, P2-3). v1.20 makes weakening
-#: or deleting an existing check a campaign P0 — but until this law the
-#: GATE COULD NOT SEE ONE. Every law above keys off CREATE TABLE, so a
-#: forward migration that DISABLEs row-level security, DROPs a policy, a
-#: trigger or three constraints passed every check in this file (proven:
-#: the door ran these regexes against exactly such a synthetic file and
-#: all laws passed). The live harness's catalog sweep covers the RLS
-#: half; NOTHING covered a dropped CHECK.
+#: L6 — THE WEAKENING TRIPWIRE (0008's doors, P2-3 then F1).
+#:
+#: **READ THIS BEFORE TRUSTING IT: L6 IS A TRIPWIRE OVER ENUMERATED
+#: SPELLINGS, NOT A PROOF THAT NOTHING WAS WEAKENED.** The first version
+#: of this law said "a forward migration may not weaken a law invisibly",
+#: and that sentence was false — a door wrote five real weakenings that
+#: passed it, including `ALTER POLICY tenant_isolation ON spine.reports
+#: USING (true)`, which nulls tenant isolation while every lint AND the
+#: live harness printed GREEN. Two spellings of the very ALTER…TYPE this
+#: law was written to catch also slipped past (`ALTER priority TYPE …`
+#: with COLUMN omitted; `SET DATA TYPE`). A regex will always lose that
+#: arms race, so the ISOLATION law is proven where it can be proven — in
+#: `db/apply_harness.py`, which now asserts every non-global policy's
+#: EXPRESSION and reads two tenants' rows back out of `spine.reports`.
+#: L6's job is narrower and worth keeping: it makes the COMMON weakening
+#: spellings impossible to land silently.
 #:
 #: Migration zero (0001–0007) is the ratified baseline — it re-keys
 #: constraints by design — and is exempt BY NAME, never by pattern. From
-#: 0008 FORWARD every weakening shape must be enumerated here, which
-#: makes landing one an explicit, reviewed edit to this test rather than
-#: a line nobody sees in a migration. Same discipline GLOBAL_TABLES
-#: already carries: additions are law changes, reviewed, never convenient.
-#: The reviewer's bar for an entry: the weakened law is re-witnessed in
+#: 0008 FORWARD every listed shape must be enumerated here, which makes
+#: landing one an explicit, reviewed edit to this test rather than a line
+#: nobody sees in a migration. Same discipline GLOBAL_TABLES already
+#: carries: additions are law changes, reviewed, never convenient. The
+#: reviewer's bar for an entry: the weakened law is re-witnessed in
 #: db/apply_harness.py by the mechanism that replaces it, `named=`.
 MIGRATION_ZERO = {"0001", "0002", "0003", "0004", "0005", "0006", "0007"}
 ALLOWED_WEAKENINGS: dict[str, list[str]] = {}
 
+#: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
+#: and the reported shape would silently become a fragment.
 _WEAKENING = re.compile(
     r"DROP\s+CONSTRAINT|DROP\s+POLICY|DROP\s+TRIGGER|DISABLE\s+TRIGGER"
     r"|DISABLE\s+ROW\s+LEVEL\s+SECURITY|NO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY"
-    r"|DROP\s+NOT\s+NULL|ALTER\s+COLUMN\s+\w+\s+TYPE",
+    r"|DROP\s+NOT\s+NULL|DROP\s+INDEX|DROP\s+TABLE|DROP\s+COLUMN"
+    r"|ALTER\s+POLICY|CREATE\s+OR\s+REPLACE\s+FUNCTION|GRANT\s|SET\s+UNLOGGED"
+    r"|ALTER\s+(?:COLUMN\s+)?\"?\w+\"?\s+(?:SET\s+DATA\s+)?TYPE",
     re.IGNORECASE)
 
 
@@ -118,7 +130,12 @@ class TestMigrationCorpus(unittest.TestCase):
                 "forbidden shape")
 
     def test_no_silent_weakening_after_migration_zero(self):
-        """L6: a forward migration may not weaken a law invisibly."""
+        """L6: the ENUMERATED weakening spellings cannot land unreviewed.
+
+        NOT a proof that nothing was weakened — see the note above
+        `_WEAKENING`. The isolation law's real proof is behavioural and
+        lives in db/apply_harness.py.
+        """
         for p in MIGRATIONS:
             version = p.name.split("_")[0]
             if version in MIGRATION_ZERO:

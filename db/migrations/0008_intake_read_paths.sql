@@ -35,18 +35,26 @@
 --       STATEMENT means a schema skew can only ever make the claim
 --       SLOW, never WRONG. That asymmetry is the whole argument.
 --
--- THREE READS, THREE INDEXES — the queue has three, and all three are
--- named, because the first version named one ceiling as unfixable while
--- leaving a second unnamed:
---   · the CLAIM     — tenant → the law's order → oldest first;
---   · the AGE       — min(enqueued_at), which is leg 4's queue-age
---     alarm reading. It cannot use the claim index (`enqueued_at` sits
---     third, behind an unconstrained `priority`, so no MIN optimization
---     is possible), and an alarm that slows down as the queue it
---     watches grows is an alarm that fails when it is needed;
+-- FOUR READS ON THE ARRIVAL PATH, THREE INDEXES. All four are named
+-- here, because the first version of this file named one ceiling as
+-- unfixable while leaving a second unnamed — three of the four live on
+-- `spine.intake_overflow`, one on `spine.reports`:
+--   · the CLAIM     (queue) — tenant → the law's order → oldest first;
+--   · the AGE       (queue) — min(enqueued_at), which is leg 4's
+--     queue-age alarm reading. It cannot ride the claim index
+--     (`enqueued_at` sits third there, behind an unconstrained
+--     `priority`, so no MIN optimization is possible), and an alarm that
+--     slows down as the queue it watches grows is an alarm that fails
+--     when it is needed;
+--   · the BACKLOG   (queue) — the pressure count. It gets no index OF
+--     ITS OWN because `intake_overflow_age`'s `(tenant_id, …)` prefix
+--     already serves it; the `LIMIT cap` added in `damper.py` then caps
+--     the rows RETURNED. Both halves are load-bearing and neither
+--     substitutes for the other: a LIMIT alone stops after `cap`
+--     MATCHING rows, so for a tenant that is sparse in a shared queue it
+--     still reads the whole table first (measured: 207 buffers vs 3).
+--     That dependency is witnessed by a plan test, not assumed;
 --   · the ADMISSION window count on `spine.reports`.
--- The backlog-pressure count is NOT in this list because it needed no
--- index at all — it needed a LIMIT, and got one in `damper.py`.
 --
 -- DEFERRED, WITH ITS TRIGGER NAMED (door P2-6): `CREATE INDEX` without
 -- CONCURRENTLY takes a ShareLock and blocks writes for its duration —

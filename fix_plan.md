@@ -365,9 +365,12 @@ sorted; checked items are pruned once their proof is in the record.*
       against a synthetic file that DISABLEs RLS and DROPs policies,
       triggers and constraints — every law passed. New **L6 weakening
       tripwire**: migration zero is the ratified baseline, exempt BY
-      NAME; from 0008 forward every weakening shape must be enumerated
-      in `ALLOWED_WEAKENINGS` (empty today), so landing one is a
-      reviewed edit to the test — the GLOBAL_TABLES discipline.
+      NAME; from 0008 forward every ENUMERATED weakening spelling must
+      be listed in `ALLOWED_WEAKENINGS` (empty today), so landing one is
+      a reviewed edit to the test — the GLOBAL_TABLES discipline.
+      **[CORRECTED at the SECOND door — see F1 below: L6 as first
+      written CLAIMED to catch "any weakening invisibly", and that
+      sentence was false.]**
       **P2-4 — I claimed a probe parity that never existed** ("probed
       exactly as it was probed before"): `git show
       d2823ea:db/apply_harness.py` has no `priority` probe at all. The
@@ -384,9 +387,68 @@ sorted; checked items are pruned once their proof is in the record.*
       in its own non-transactional file. Written into 0008's header
       where the next author looks. **P3-1/P3-2** cured (leg 1's store
       is migration **0009**; the seed comment now says selectivity, not
-      table size). FINAL: three indexes, no type change, no dropped
-      constraint, CHECK intact — v1.20 never engages. 91/91 · oracle
-      GREEN · db-apply GREEN.]
+      table size). Three indexes, no type change, no dropped constraint,
+      CHECK intact — v1.20 never engages.]
+      [**SECOND DOOR (fresh) — REFUSED again, but on what the commit
+      SAYS ABOUT ITSELF; every engineering point above it re-derived and
+      CONFIRMED CURED** (P1-1's asymmetry in both skew directions ·
+      P1-2's expression index verified at four shapes INCLUDING under
+      `spine_app` with RLS actually enforced and under
+      `EXPLAIN (GENERIC_PLAN)`, plus a live drain of 20 002 rows with
+      the tripwire enqueued LAST returning the law's order · P1-3's
+      mutation table reproduced · P2-1's decision-identity proven ·
+      v1.20 append-only clean: `git diff … -- tests | grep '^-[^-]'`
+      returns NOTHING). It also found a property I had not claimed: a
+      DRIFTED index expression cannot produce a WRONG ORDER, because
+      Postgres only matches an expression index when the expressions are
+      identical — a drifted index falls back to a Sort. Slow, never
+      wrong, by construction.
+      **F1 · P1 — MINE, and the worst kind: I wrote a law and
+      over-claimed its coverage in THREE records.** L6 sees eight
+      literal spellings; the door wrote five real weakenings that all
+      pass the complete gate. The killer: a forward migration containing
+      only `ALTER POLICY tenant_isolation ON spine.reports USING (true)`
+      passes every lint AND db-apply prints GREEN — *"every non-global
+      spine table FORCE-RLS'd with a policy"* — while a victim tenant's
+      visible report count goes 200 → 22 000. RLS was ON, FORCED and
+      policied throughout: **the catalog said yes to the wrong
+      question.** A false sense of coverage is worse than no law,
+      because the next door reads "L6 covers weakenings", sees green,
+      and confirms. CURED at the ROOT, not the regex: db-apply now
+      asserts every non-global policy's **EXPRESSION** (39 of them
+      carry `(tenant_id = spine.current_tenant())`; a second permissive
+      `USING (true)` policy would be caught too) and reads the
+      isolation law out of **REAL ROWS** on `spine.reports` — two
+      tenants' reports exist, each session sees exactly its own,
+      no-context sees zero, and the "both rows exist" assertion comes
+      FIRST so a failed INSERT cannot satisfy it. **Mutation-proven: the
+      door's exact attack now prints `✗ a policy EXISTS but does not
+      isolate by tenant`.** L6 itself is restated everywhere as an
+      enumerated-spelling tripwire, NOT a proof, and its regex widened.
+      **F2 · P2 — and my own cure for it caught something sharper.** The
+      migration said the backlog count "needed no index at all, it
+      needed a LIMIT". False: a LIMIT over a Seq Scan stops after `cap`
+      MATCHING rows. My first fix-test seeded ONE tenant — where the
+      LIMIT alone genuinely suffices and Postgres is RIGHT to seq-scan —
+      so it asserted a plan the planner was correct to refuse, and went
+      red. The shape that bites is the QUIET tenant beside a FLOODED
+      neighbour: sparse in the heap, 207 buffers against 3. That is
+      **CROSS-TENANT AMPLIFICATION** — one campus's flood taxing
+      another's arrivals — and a structural per-tenant limiter must
+      never permit it. Now a named test in exactly that shape.
+      **F3 · P3 — my empty-witness cure was STILL an empty witness.**
+      Anchoring the order check to the CREATE INDEX statement did not
+      help: a comment INSIDE the statement satisfied the substring, and
+      the sabotaged index (emergency LAST) still passed — I proved this
+      myself by sabotage. A substring cannot express "these values, in
+      this order, and nothing else". Now it strips comments, extracts
+      the ARRAY literal, and compares it as an ORDERED LIST; sabotage
+      fails, clean passes. **F4/F5/F6/F7 cured** (the read-count
+      arithmetic — four reads, three indexes, all four named · age is
+      not size and the docstring no longer says it is · index names
+      `\b`-anchored so `…_window_v2` cannot satisfy a prefix match · the
+      CONCURRENTLY trigger docketed below where it is drainable).
+      92/92 · oracle GREEN · db-apply GREEN.]
       [**LEG 4 · PARKED as Q-6** with three findings that sharpen his
       choice — it is probably three seeds not one (the tripwire lane is
       where a real emergency waits) · "sustained" is a SECOND
@@ -409,6 +471,30 @@ sorted; checked items are pruned once their proof is in the record.*
       worker claim channel-scoped. Deliberately NOT done now — a
       payload-expression filter over today's index would reintroduce
       the exact pathological scan 0008 just removed.]
+- [ ] **DOCKET · CONCURRENT index creation, from the first live-traffic
+      migration** (0008's door P2-6, drainable here rather than archived
+      inside a closed item — the next author writes 0009 and reads
+      0009's header, not 0008's). Non-CONCURRENT `CREATE INDEX` takes a
+      ShareLock and blocks writes for its duration, on the very tables a
+      DoS defence protects. Nil cost at T0 (no traffic, no rows) and one
+      transactional file is worth more than a lock nobody waits on.
+      **Trigger: the first migration applied to a database carrying live
+      traffic.** Then index creation goes CONCURRENTLY in its own
+      non-transactional file, accepting that such a file is not atomic
+      and can leave an INVALID index to be reaped.
+- [ ] **DOCKET · the quarantine keeps what a shred destroys** (raised by
+      0008's second door as out-of-scope-but-noted; PRE-EXISTING, not
+      introduced by G-13). `spine.staging_quarantine` receives the FULL
+      payload — `content_text` AND `reporter_ref` — and door F4
+      established that table is one "no crypto-shred touches".
+      `fold.py` does the same, so this is a repo-wide pattern rather
+      than one file's slip, which is precisely why F4's own comment
+      named this recurrence shape ("recreated one table over"). A
+      crypto-shred that reports success while a person's words sit in a
+      dead-letter table is the over-claim class the envelope exists to
+      prevent. Opens with the retention/shred slice; the cure is
+      probably a commitment + a ref rather than the payload, and the
+      test is the schema-wide sweep F4 already wrote.
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
@@ -420,11 +506,18 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Cost (running — the charter §VIII discipline)
 
-- **~1.54M subagent output tokens** across this campaign's door reviews
+- **~1.89M subagent output tokens** across this campaign's door reviews
   and adversarial passes, 2026-07-31 → 08-01. Method: sum each agent's
   FINAL reported token count (resumed agents report cumulatively).
   **Main-loop spend is not visible to me and is EXCLUDED** — so this is
   a floor, labelled an estimate, never a guess dressed as a number.
+- G-13's 0008 leg alone: **~350k** across two doors (152k + 198k). What
+  it bought, stated so the price can be judged: the first door killed an
+  unnecessary schema rewrite whose justification did not survive one
+  experiment, and the second caught a law I had written that let a total
+  tenant-isolation bypass pass the complete gate GREEN. Both were mine,
+  and neither was findable by re-reading my own work — which is the
+  argument for the door in one line.
 - The single most expensive class — the slice-close adversarial passes —
   is also what caught the forged-provenance seal entering an append-only
   chain after five cheaper reviews passed it. Recorded so the cost is

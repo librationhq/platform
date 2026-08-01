@@ -691,8 +691,10 @@ class DamperTest(unittest.TestCase):
             "Seq Scan on reports", plan,
             "the admission check reads every report ever written — the "
             f"DoS defence's own cost grows with the flood:\n{plan}")
-        self.assertIn(
-            "using reports_admission_window", plan,
+        # \b, not a bare substring: `using reports_admission_window_v2`
+        # would satisfy a prefix match and quietly mean a different index.
+        self.assertRegex(
+            plan, r"using reports_admission_window\b",
             "served by SOME index is not the claim — it must be the one "
             f"0008 built for this predicate:\n{plan}")
 
@@ -706,8 +708,8 @@ class DamperTest(unittest.TestCase):
             "Sort", plan,
             "the queue is re-sorted to claim one row, per row, on the "
             f"arrival path — the order belongs in the index:\n{plan}")
-        self.assertIn(
-            "using intake_overflow_claim", plan,
+        self.assertRegex(
+            plan, r"using intake_overflow_claim\b",
             "the claim must ride the expression index whose expression "
             f"MATCHES _CLAIM_SQL's — bind the list and it silently "
             f"stops being used:\n{plan}")
@@ -721,10 +723,52 @@ class DamperTest(unittest.TestCase):
         plan = self._plan(
             "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
             "FROM spine.intake_overflow WHERE tenant_id = %s", (T,))
-        self.assertIn(
-            "using intake_overflow_age", plan,
+        self.assertRegex(
+            plan, r"using intake_overflow_age\b",
             "leg 4's queue-age alarm scans the whole queue — an alarm "
             f"that degrades with its subject fails when needed:\n{plan}")
+
+    #: a second campus sharing the table — fictional, like every other
+    NEIGHBOUR = "00000000-0000-4000-8000-0000000000b2"
+
+    def test_a_neighbours_flood_does_not_slow_this_tenants_intake(self):
+        # Door F2, sharpened by its own first run. The `LIMIT cap` bounds
+        # the rows RETURNED, never the rows SCANNED: a LIMIT over a Seq
+        # Scan stops after `cap` MATCHING rows. For the FLOODING tenant
+        # its own rows are everywhere, so the LIMIT alone is enough and
+        # the planner rightly picks a seq scan — which is why a
+        # single-tenant seed proves nothing here and my first version of
+        # this test asserted a plan PostgreSQL was correct to refuse.
+        #
+        # The shape that bites is the QUIET tenant sharing a table with a
+        # flooded neighbour: sparse in the heap, so an unindexed read
+        # skips past every one of the neighbour's rows to find its own
+        # (the door measured 207 buffers against 3). That is a
+        # CROSS-TENANT amplification — one campus's flood taxing another
+        # campus's arrivals — and it is exactly what a structural,
+        # per-tenant limiter must never permit.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name,"
+                " synthetic) VALUES (%s, 'neighbour-college',"
+                " 'Neighbour College (synthetic)', true)"
+                " ON CONFLICT DO NOTHING", (self.NEIGHBOUR,))
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "SELECT %s, '{}' FROM generate_series(1, %s)",
+                (self.NEIGHBOUR, self.FLOOD))
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload) "
+                "SELECT %s, '{}' FROM generate_series(1, 3)", (T,))
+            cur.execute("ANALYZE spine.intake_overflow")
+        plan = self._plan(
+            damper._BACKLOG_COUNT_SQL,
+            (T, ADMISSION["unverified_per_window"]))
+        self.assertNotIn(
+            "Seq Scan on intake_overflow", plan,
+            "a quiet tenant's admission path reads past its neighbour's "
+            f"whole flood — one campus taxing another:\n{plan}")
+        self.assertRegex(plan, r"using intake_overflow_age\b", plan)
 
     def test_backlog_read_saturates_at_the_cap(self):
         # Door P2-1. The damper never needs the COUNT, only the
@@ -755,14 +799,34 @@ class DamperTest(unittest.TestCase):
         # simply stops being used), so it is pinned at the source too.
         import pathlib
         import re
-        vocab = ",".join(f"'{p}'" for p in damper._PRIORITIES)
-        self.assertIn(vocab, damper._CLAIM_SQL,
-                      "_CLAIM_SQL's inline list is not the law's order")
+
+        def literal_list(sql, what):
+            """The ARRAY literal as an ORDERED list — never a substring.
+
+            Twice now a substring check here has been an empty witness.
+            First it searched the whole migration FILE, so the law's
+            order appearing in prose passed while the index put the
+            EMERGENCY LAST. Anchoring to the CREATE INDEX statement did
+            not fix it: a comment INSIDE the statement satisfied the
+            substring just as well (proven by sabotage — the test still
+            passed). A substring cannot express "these values, in this
+            order, and nothing else", so it is the wrong instrument.
+            Strip the comments, take the actual literal, compare it.
+            """
+            m = re.search(r"ARRAY\[([^\]]+)\]", re.sub(r"--[^\n]*", "", sql))
+            self.assertIsNotNone(m, f"{what}: no ARRAY literal at all")
+            return [v.strip().strip("'") for v in m.group(1).split(",")]
+
+        law = list(damper._PRIORITIES)
+        self.assertEqual(literal_list(damper._CLAIM_SQL, "_CLAIM_SQL"), law,
+                         "_CLAIM_SQL's inline list is not the law's order")
         migrations = pathlib.Path(
             damper.__file__).resolve().parents[3] / "db/migrations"
         idx = (migrations / "0008_intake_read_paths.sql").read_text()
-        self.assertIn(
-            vocab, re.sub(r"\s+", "", idx),
+        stmt = re.search(r"CREATE INDEX intake_overflow_claim.*?;", idx, re.S)
+        self.assertIsNotNone(stmt, "0008's claim index statement vanished")
+        self.assertEqual(
+            literal_list(stmt.group(0), "0008's claim index"), law,
             "0008's index expression is not the law's order — the claim "
             "would silently fall back to a full scan and a sort")
         # …and the vocabulary itself is still the schema's closed set.
