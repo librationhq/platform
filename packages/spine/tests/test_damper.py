@@ -53,6 +53,14 @@ class DamperTest(unittest.TestCase):
     def setUp(self):
         # each test owns a clean window
         with self.conn.cursor() as cur:
+            # The content-key store MUST be cleared too: it is a
+            # 60-second burst memory, and a suite runs many tests
+            # inside one second. Without this, one test's "Report 3"
+            # makes the next test's identical text a third-in-burst and
+            # the throttle queues it — the same cross-test contamination
+            # that once let a prior test's dead-letter be counted as
+            # this one's.
+            cur.execute("DELETE FROM intake_meta.content_keys")
             cur.execute("DELETE FROM spine.intake_overflow")
             cur.execute("DELETE FROM spine.staging_quarantine")
             cur.execute("DELETE FROM spine.event_staging")
@@ -213,6 +221,104 @@ class DamperTest(unittest.TestCase):
             "the older queued report must be claimed first — otherwise "
             "the queue is a stack, and the person who has waited longest "
             "is served last")
+
+    # ── §5.0 step 4's FIRST clause: the content-keyed throttle ────────
+    #
+    # "content-keyed throttles apply (burst of near-duplicates →
+    # collapsed)". COLLAPSED cannot mean DISCARDED — the same step says
+    # "never dropped… a dropped intake is a P1 incident by definition" —
+    # so a near-duplicate past the tolerance is moved OFF THE FAST PATH
+    # into the queue, where it is visible and drains in the law's order.
+
+    def test_a_burst_of_identical_reports_collapses_to_the_queue(self):
+        # The window is EMPTY throughout: whatever damps the third
+        # report, it is not the cap.
+        first = self._submit("The gate on Ash Walk is stuck open again.")
+        second = self._submit("The gate on Ash Walk is stuck open again.")
+        third = self._submit("The gate on Ash Walk is stuck open again.")
+        self.assertEqual(first["disposition"], "admitted")
+        self.assertEqual(second["disposition"], "admitted",
+                         "the SECOND identical report is corroboration, "
+                         "not noise — it must not be collapsed")
+        self.assertEqual(third["disposition"], "overflowed",
+                         "a burst of near-duplicates must collapse off "
+                         "the fast path")
+        self.assertLess(
+            self._q("SELECT count(*) FROM spine.reports")[0][0],
+            ADMISSION["unverified_per_window"],
+            "the cap was never reached — the throttle did this, not the "
+            "rate limit")
+
+    def test_the_burst_throttle_never_drops_anything(self):
+        for _ in range(8):
+            out = self._submit("A door alarm sounding on the north side.")
+            self.assertIn(out["disposition"], ("admitted", "overflowed"))
+        total = (self._q("SELECT count(*) FROM spine.reports")[0][0]
+                 + self._q("SELECT count(*) FROM spine.intake_overflow")[0][0])
+        self.assertEqual(total, 8, "a collapsed report is QUEUED, never lost")
+
+    def test_an_emergency_is_never_content_throttled(self):
+        # THE SAFETY CARVE-OUT. Two people reporting "there is a fire in
+        # the west stairwell" inside one minute is CORROBORATION OF AN
+        # EMERGENCY; queueing the second because it resembles the first
+        # would be exactly backwards on the gravest path this system has.
+        # Safe because the structural cap still binds every one of them —
+        # only the burst term is skipped.
+        for i in range(6):
+            out = self._submit("There is a fire in the west stairwell.")
+            self.assertEqual(
+                out["disposition"], "admitted",
+                f"identical emergency report {i} was content-throttled — "
+                "the second witness to a fire is not noise")
+
+    def test_the_content_key_is_not_a_person_key(self):
+        # §5.0/§18: "no person-attached limit exists in v1 by structure."
+        # The throttle keys on CONTENT — so three DIFFERENT reporters
+        # saying the same words collapse, and one reporter saying three
+        # different things does not.
+        self._submit("Ice on the ramp by Kessler.", ref="a@example.edu")
+        self._submit("Ice on the ramp by Kessler.", ref="b@example.edu")
+        out = self._submit("Ice on the ramp by Kessler.", ref="c@example.edu")
+        self.assertEqual(out["disposition"], "overflowed",
+                         "a fresh identity must not buy a fresh burst")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM intake_meta.content_keys")[0][0], 1,
+            "one CONTENT, one key — the store never keys on who")
+        for i in range(3):
+            self.assertEqual(
+                self._submit(f"A distinct report number {i}.",
+                             ref="a@example.edu")["disposition"], "admitted",
+                "the same reporter saying different things is not a burst")
+
+    def test_the_key_expires_with_the_burst(self):
+        # §18's own words. Every hit pushes the expiry out, so the key
+        # lives exactly as long as the burst continues — and when it
+        # ends, the next identical report starts a NEW burst rather than
+        # inheriting an old total.
+        self._submit("A puddle under the west awning.")
+        self._submit("A puddle under the west awning.")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE intake_meta.content_keys SET expires_at = "
+                        "now() - interval '1 hour'")
+        self.assertEqual(
+            self._submit("A puddle under the west awning.")["disposition"],
+            "admitted",
+            "an expired burst must not still be counting")
+
+    def test_the_short_clock_is_a_real_deletion(self):
+        # A digest that outlives a crypto-shred is a residue of shredded
+        # content. The clock is only a promise if something enforces it,
+        # and nothing sweeps this table but this path.
+        self._submit("An old burst, long finished.")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE intake_meta.content_keys SET expires_at = "
+                        "now() - interval '1 hour'")
+        self._submit("Something else entirely, later.")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM intake_meta.content_keys "
+                    "WHERE expires_at < now()")[0][0], 0,
+            "expired keys were left in the store — the short clock is a "
+            "column, not a deletion")
 
     def test_drained_overflow_becomes_a_real_report(self):
         cap = ADMISSION["unverified_per_window"]
@@ -474,6 +580,7 @@ class DamperTest(unittest.TestCase):
         for label, payload in cases:
             with self.subTest(label):
                 with self.conn.cursor() as cur:
+                    cur.execute("DELETE FROM intake_meta.content_keys")
                     cur.execute("DELETE FROM spine.intake_overflow")
                     cur.execute("DELETE FROM spine.staging_quarantine")
                     cur.execute(
@@ -597,6 +704,7 @@ class DamperTest(unittest.TestCase):
         for exc in world:
             with self.subTest(type(exc).__name__):
                 with self.conn.cursor() as cur:
+                    cur.execute("DELETE FROM intake_meta.content_keys")
                     cur.execute("DELETE FROM spine.intake_overflow")
                     cur.execute("DELETE FROM spine.staging_quarantine")
                     cur.execute("DELETE FROM spine.reports")

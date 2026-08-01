@@ -45,7 +45,8 @@ class DrainWorkerTest(unittest.TestCase):
 
     def setUp(self):
         with self.conn.cursor() as cur:
-            for t in ("spine.intake_overflow", "spine.staging_quarantine",
+            for t in ("intake_meta.content_keys",
+                      "spine.intake_overflow", "spine.staging_quarantine",
                       "spine.event_staging", "spine.reports",
                       "spine.dek_registry", "spine.cards"):
                 cur.execute(f"DELETE FROM {t}")

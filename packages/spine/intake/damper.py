@@ -65,7 +65,9 @@
 # with ranked recommendations, and `overflow_age_seconds` here makes
 # the age observable, which is the half that can be honest without his
 # number. Both are recorded in the ledger, not silently deferred.
+import hashlib
 import json
+import re
 import unicodedata
 from datetime import datetime
 
@@ -89,6 +91,23 @@ ADMISSION = {
 # 0003's CHECK lists are pinned to the statespec enums with the comment
 # "hand-verified once is free to drift silently; this is not."
 _PRIORITIES = ("tripwire_lexicon", "lep_low_confidence", "normal")
+
+# Registry seeds for the CONTENT-KEYED throttle (§5.0 step 4's first
+# clause) — founder-ratifiable, named so his number replaces a constant
+# rather than a design, exactly as ADMISSION is.
+BURST = {
+    # The 1st report IS the report; the 2nd is CORROBORATION; the 3rd
+    # and beyond are a burst. Deliberately generous at the low end:
+    # collapsing a second independent witness is the expensive mistake,
+    # and queueing is cheap.
+    "identical_tolerance": 2,
+    # "expires with the burst" (§18) — every hit pushes this out, so the
+    # key lives exactly as long as the burst continues and no longer.
+    "window_seconds": 60,
+}
+
+_PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
+_SPACE = re.compile(r"\s+")
 
 # How many queued submissions a single arrival may carry forward.
 _DRAIN_BATCH = 3
@@ -321,6 +340,66 @@ def window_counts(conn, *, tenant_id: str,
     return landed, queued
 
 
+def content_key(text: str) -> bytes:
+    """A stable digest of the NORMALISED report body.
+
+    Not a person-key and not a re-identifier: derived from the words
+    alone, living behind the sequestration wall on a short clock. See
+    0011's header for why it carries no salt.
+
+    HOW NEAR IS "NEAR": not very, and the law knows it. This collapses
+    THE SAME REPORT arriving repeatedly — not two people describing one
+    event in their own words. That is not a gap being smuggled past;
+    §5.0 step 4 names the evasion and its answer in one breath —
+    "varied-content reports evade the content-keyed throttle" — which is
+    precisely why the structural rate limit exists alongside it. This
+    clause is the cheap first line; the cap is the backstop.
+    """
+    t = unicodedata.normalize("NFKC", text).casefold()
+    t = _SPACE.sub(" ", t).strip()
+    t = _PUNCT_EDGE.sub("", t)
+    return hashlib.sha256(t.encode("utf-8")).digest()
+
+
+def record_content_key(conn, *, tenant_id: str, source_channel: str,
+                       key: bytes) -> int:
+    """Count this content within its burst; return how many times seen.
+
+    The expired-row DELETE is what makes "short clock" a DELETION rather
+    than a column nobody enforces — there is no sweeper process, and a
+    promise that depends on one nobody built is not a promise. It is a
+    seek on `content_keys_expiry` and it rides a transaction that was
+    happening anyway.
+
+    THE DELETE IS THE CORRECTNESS PATH, not merely hygiene — and I only
+    know that because I sabotaged the alternative. This first shipped
+    with a `CASE WHEN expires_at < now() THEN 1` in the upsert and a
+    comment saying "correctness lives in the CASE". Removing that CASE
+    changed nothing: the DELETE has already removed every expired row
+    for this tenant, `now()` is fixed within the transaction, so the
+    conflict can only ever hit a LIVE row and the branch was
+    unreachable. An unreachable branch carrying a comment that claims it
+    is load-bearing is worse than no branch — so it is gone, and the
+    expiry behaviour is witnessed by
+    `test_the_key_expires_with_the_burst` instead of asserted here.
+    """
+    secs = BURST["window_seconds"]
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM intake_meta.content_keys "
+            "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
+        cur.execute(
+            "INSERT INTO intake_meta.content_keys "
+            "(tenant_id, source_channel, content_key, expires_at) "
+            "VALUES (%s, %s, %s, now() + make_interval(secs => %s)) "
+            "ON CONFLICT (tenant_id, source_channel, content_key) "
+            "DO UPDATE SET seen_count = content_keys.seen_count + 1, "
+            "expires_at = now() + make_interval(secs => %s) "
+            "RETURNING seen_count",
+            (tenant_id, source_channel, key, secs, secs))
+        return cur.fetchone()[0]
+
+
 def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     """How many more `unverified` reports this window admits.
 
@@ -406,8 +485,43 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
 
         landed, queued = window_counts(conn, tenant_id=tenant_id,
                                         source_channel=source_channel)
+
+        # §5.0 step 4's FIRST clause: a burst of near-duplicates is
+        # COLLAPSED. It cannot mean DISCARDED — the same step says
+        # "overflow visibly queued and never dropped… no report is ever
+        # silently lost; a dropped intake is a P1 incident by
+        # definition" — so a near-duplicate past the tolerance is moved
+        # OFF THE FAST PATH AND INTO THE QUEUE: visibly queued, drained
+        # in the law's order, never lost. That protects the fast path,
+        # and therefore the safety desk, from a same-content burst.
+        #
+        # The OTHER half of "collapsed" — many reports becoming ONE desk
+        # item carrying a corroboration count — needs §5.2's card merge,
+        # which is unbuilt. This lands the admission half and says so.
+        #
+        # **THE SAFETY CARVE-OUT, and the most important line in this
+        # leg: a tripwire-lexicon hit is NEVER content-throttled.** Two
+        # people reporting "there is a fire in the west stairwell"
+        # inside one minute is CORROBORATION OF AN EMERGENCY, and
+        # queueing the second because it resembles the first would be
+        # exactly backwards on the gravest path this system has.
+        #
+        # That carve-out is safe, and here is WHY rather than an
+        # assurance that it is: the structural cap still binds every one
+        # of those reports. The carve-out removes only the `burst` term
+        # below — `landed + queued >= cap` is untouched — so a flood of
+        # identical emergency-worded junk still lands at most `cap` per
+        # window and the desk's load is unchanged. What it buys is that
+        # the SECOND genuine witness to a fire is not treated as noise.
+        # What it costs is nothing the cap was not already paying for.
+        burst = 0
+        if verification_tier == "unverified" and not tripwire_hit(content_text):
+            burst = record_content_key(
+                conn, tenant_id=tenant_id, source_channel=source_channel,
+                key=content_key(content_text))
         damped = (verification_tier == "unverified"
-                  and landed + queued >= cap)
+                  and (landed + queued >= cap
+                       or burst > BURST["identical_tolerance"]))
         if not damped:
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
