@@ -157,10 +157,24 @@ sorted; checked items are pruned once their proof is in the record.*
             discriminate — the second proved my per-step circuit read is
             UNREACHABLE within a round, and the code now says so rather
             than claiming a property no test can witness.
-      - [ ] **piece 3 · U2's binding to the RATIFIED taxonomy release** —
-            0005 seeds 36 routing leaves + a non-routing `unknown`;
-            validate at the boundary, never against a list frozen into a
-            type file.
+      - [x] **piece 3 · U2's binding to the RATIFIED taxonomy release**
+            (`2be3cb6`). `_needs_an_operator` decided whether a card
+            reaches a person by testing `leaf == "unknown"` — a
+            vocabulary hardcoded into logic ONE FILE after
+            `contracts.py` had explicitly refused to hardcode it, and
+            nothing in the product code had ever read
+            `spine.taxonomy_leaves` at all, so a model could answer
+            `utility.plasma_conduit` and it sealed as a COMPLETION.
+            `routing` is the column to ask because taxonomy law 3 says
+            "owner is downstream — the graph routes the class"; the
+            release is recorded per run because law 8 says "historical
+            cards keep their version". It rides `input_refs` and NEVER
+            `source_refs` — `_seal` passed the SAME LIST to both, so
+            this would have poisoned X-2's shield ancestry on every u2
+            row. Eight witnesses, six sabotages caught; the pair that
+            matters is that restoring the hardcode passes half the
+            release test and inverting the routing read passes the
+            other half.
       - [ ] **piece 4 · §5.1's LEP TRIAGE FLOOR** (post-intake,
             model-fed; G-13's W5-P2 claim order feeds it).
       - [ ] **piece 5 · the replay harness** — Q-8 rec 1's CI half.
