@@ -15,7 +15,12 @@ import { SafetyLine } from './SafetyLine'
 // layer replaces this constant and raises the tier honestly.
 const DEV_MEMBER = 'member-demo@example.edu'
 
-type Result = { card_id: string; report_id: string; emergency_redirect: boolean }
+type Result = {
+  disposition: 'admitted' | 'queued'
+  card_id: string | null
+  report_id: string | null
+  emergency_redirect: boolean
+}
 
 export function ReportPage() {
   const [text, setText] = useState('')
@@ -52,6 +57,11 @@ export function ReportPage() {
   }, [state])
 
   if (state === 'done' && result?.emergency_redirect) {
+    // A queued submission has no report_id yet — the deflection still
+    // renders (guidance to a person never waits on a queue), but its
+    // seal needs a report to attach to, so it seals only when there is
+    // one. Claiming a seal for a record that does not exist would be
+    // the false event the whole seal-at-render rule exists to prevent.
     return <Deflection reportId={result.report_id} />
   }
 
@@ -98,7 +108,8 @@ export function ReportPage() {
             Facilities <strong>555-0100 (demo)</strong>.
           </div>
         )}
-        {state === 'done' && result && !result.emergency_redirect && (
+        {state === 'done' && result && !result.emergency_redirect &&
+          result.disposition === 'admitted' && result.card_id && (
           <div className="banner banner--ok">
             <strong>Received.</strong> Your report is on the record —
             reference <code>{result.card_id.slice(0, 8)}</code>. A named
@@ -106,18 +117,35 @@ export function ReportPage() {
             with that reference.
           </div>
         )}
+        {state === 'done' && result && !result.emergency_redirect &&
+          result.disposition === 'queued' && (
+          <div className="banner">
+            <strong>Received, and waiting in line.</strong> Campus is
+            getting an unusual number of reports right now, so yours is
+            queued rather than opened yet — it is saved, it is not lost,
+            and it will be picked up. It does not have a reference
+            number until then.{' '}
+            <strong>If this is urgent, do not wait for us</strong> — call
+            Campus Facilities <strong>555-0100 (demo)</strong>, or 911 if
+            anyone is in danger.
+          </div>
+        )}
       </div>
     </main>
   )
 }
 
-function Deflection({ reportId }: { reportId: string }) {
+function Deflection({ reportId }: { reportId: string | null }) {
   // §5.8: the deflection RENDERED — seal it now, exactly once. The seal
   // fires from the render effect, never from the submit path: a seal for
   // an unshown surface would be a false event.
   const sealed = useRef(false)
   useEffect(() => {
-    if (sealed.current) return
+    // No reportId means the submission is QUEUED: the guidance below is
+    // shown regardless (it is for the person, not the record), but there
+    // is no report to seal against yet. Sealing anyway would attest a
+    // deflection on a record that does not exist.
+    if (reportId === null || sealed.current) return
     sealed.current = true
     void fetch(`/api/reports/${reportId}/deflection-rendered`, {
       method: 'POST',

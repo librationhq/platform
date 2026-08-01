@@ -17,12 +17,14 @@ import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 import psycopg
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
-from packages.spine.intake.intake import intake_report
+from packages.spine.intake.damper import submit_report
+from packages.spine.intake.tripwire import tripwire_hit
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -97,8 +99,12 @@ class ReportIn(BaseModel):
 
 
 class ReportOut(BaseModel):
-    card_id: str
-    report_id: str
+    # "queued" is the honest word when §5.0's damper defers intake under
+    # flood: the submission is ON THE RECORD and will land, but it is
+    # NOT yet a card — and the surface must not tell the member it is.
+    disposition: Literal["admitted", "queued"]
+    card_id: str | None = None
+    report_id: str | None = None
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
@@ -170,7 +176,7 @@ def create_report(body: ReportIn) -> ReportOut:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-        out = intake_report(
+        out = submit_report(
             conn, tenant_id=tenant_id,
             source_channel=MEMBER_WEB_CHANNEL,
             reporter_ref=body.reporter_ref,
@@ -178,9 +184,17 @@ def create_report(body: ReportIn) -> ReportOut:
             content_text=body.content_text,
             occurred_at=body.occurred_at,
             provenance=_server_provenance())
+        if out["disposition"] == "overflowed":
+            # The §5.1a floor does NOT wait on the queue: an emergency
+            # phrasing still gets the deflection immediately, because the
+            # deflection is guidance to a person, not a record of work.
+            return ReportOut(disposition="queued",
+                             emergency_redirect=tripwire_hit(
+                                 body.content_text))
         with conn.cursor() as cur:
             cur.execute("SELECT overlay FROM spine.cards WHERE card_id = %s",
                         (out["card_id"],))
             overlay = cur.fetchone()[0]
-    return ReportOut(card_id=out["card_id"], report_id=out["report_id"],
+    return ReportOut(disposition="admitted", card_id=out["card_id"],
+                     report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"))

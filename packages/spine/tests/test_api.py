@@ -27,6 +27,20 @@ class ApiSliceTest(unittest.TestCase):
     def tearDownClass(cls):
         db_util.stop_db()
 
+    def setUp(self):
+        # G-13's damper makes the intake window SHARED STATE: a flood
+        # test would otherwise starve every test that runs after it.
+        # Each test owns a clean window — isolation the suite needed
+        # anyway, and the damper is what exposed the coupling.
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                for table in ("intake_overflow", "event_staging", "reports",
+                              "dek_registry", "cards"):
+                    cur.execute(f"DELETE FROM spine.{table}")
+
     def test_forged_tier_and_channel_refused_at_the_edge(self):
         # REDUNDANCY-PASS P1 (both examiners, live-proven): the edge took
         # verification_tier and source_channel from the untrusted body and
@@ -111,6 +125,40 @@ class ApiSliceTest(unittest.TestCase):
             "reporter_ref": "x" * 200_000,
             "content_text": "A normal report."})
         self.assertEqual(r.status_code, 422)
+
+    def test_flood_queues_at_the_edge_and_says_so_honestly(self):
+        # G-13 wired: under flood the edge returns disposition "queued",
+        # never a refusal and never a false "received". §5.0: overflow is
+        # visibly queued and never dropped.
+        from packages.spine.intake.damper import ADMISSION
+        seen = set()
+        for i in range(ADMISSION["unverified_per_window"] + 5):
+            r = self.client.post("/api/reports", json={
+                "reporter_ref": f"member-flood{i}@example.edu",
+                "content_text": f"Flood submission number {i}."})
+            self.assertEqual(r.status_code, 200, r.text)
+            seen.add(r.json()["disposition"])
+        self.assertIn("queued", seen,
+                      "past the structural cap the edge must say QUEUED")
+        self.assertIn("admitted", seen)
+
+    def test_emergency_deflection_does_not_wait_on_the_queue(self):
+        # The §5.1a floor is guidance to a PERSON, not a record of work:
+        # a queued submission with emergency phrasing must still get the
+        # deflection immediately.
+        from packages.spine.intake.damper import ADMISSION
+        for i in range(ADMISSION["unverified_per_window"] + 2):
+            self.client.post("/api/reports", json={
+                "reporter_ref": f"member-q{i}@example.edu",
+                "content_text": f"Ordinary queued submission {i}."})
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "member-urgent@example.edu",
+            "content_text": "There is a fire in the west stairwell."})
+        self.assertEqual(r.status_code, 200, r.text)
+        body = r.json()
+        self.assertEqual(body["disposition"], "queued")
+        self.assertTrue(body["emergency_redirect"],
+                        "the 911 deflection never waits behind a queue")
 
     def test_typed_report_lands_through_the_api(self):
         r = self.client.post("/api/reports", json={
