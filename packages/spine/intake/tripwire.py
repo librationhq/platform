@@ -27,7 +27,12 @@ import unicodedata
 # the student union" stopped firing. Phrase-gated instead. The rule this
 # leaves behind: on a life-safety floor, NEVER trade a false positive
 # away for a false negative; gate the phrase, or keep the noise.
-TRIPWIRE_VERSION = "v1.4"
+# v1.5 — the confirming door's P3 gap list taken rather than docketed
+# (school shooting · people ARE shooting · keeps shooting · shooting
+# on). Gating leaks BY CONSTRUCTION: it covers the inflections listed
+# and no others, so this list is never "done" — it widens at every
+# touch, and a cheap recall gain always beats carrying a known miss.
+TRIPWIRE_VERSION = "v1.5"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -52,6 +57,12 @@ _STEMS = [
     # trained terminology; this is what a frightened person types.
     "a shooting", "is shooting", "heard shooting", "shooting at",
     "shooting in", "been shooting", "shooting near",
+    # v1.5 · the confirming door's P3 gap list, taken rather than
+    # docketed. "people ARE shooting" is the plural of a gate I had
+    # written singular — the same inflection-gap class that burned this
+    # lexicon at v1.1→v1.2. Gating leaks by construction; on this floor
+    # the answer is to keep widening it, never to call the list done.
+    "are shooting", "school shooting", "shooting on", "keeps shooting",
     "collapsed", "unresponsive", "overdose", "choking", "choked",
     "seizure", "drowning", "cardiac", "heart attack", "not moving",
     "having a stroke", "had a stroke", "suffering a stroke",

@@ -25,7 +25,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-12 is IN FLIGHT.**
+> reminder). **G-13 is IN FLIGHT.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -115,273 +115,68 @@ sorted; checked items are pruned once their proof is in the record.*
       memorialization (C5) + quote the CX resolutions in full + echo
       F-3's anchor-branch line + state the manifest check as adopted
       practice. Standing run per §18 (seated 2026-07-31).
-- [ ] **G-12 · VERTICAL SLICE 1 — the walking skeleton's first step**
-      [OPENED 2026-07-31 — in flight, per the ruled-order judgment at
-      G-11's close]: §6 step 1, "member web report → typed intake" made
-      REAL — a member submits a report on the platform's own web
-      surface and it lands as a typed Report + `report.received` (+
-      `report.media_stored` where attached) in the LIVE migration-zero
-      store (0004's reports + 0002's sealed events, the atomicity law
-      honored: domain row + staged event in ONE transaction), with the
-      §5.1a deterministic emergency floor live AT INTAKE (the standing
-      911 line + the versioned multilingual tripwire + the affirmative
-      control — D-026; no model in this slice), §5.0's tiering/shield
-      posture respected at the boundary, fictional-register fixtures
-      only (pii-lint law). OPENING DUTIES next pass: read §5.0 whole +
-      §6 step 1's exact scope + D-007/D-008 (stack/a11y floors) → the
-      runtime-scaffold decisions this slice forces (web framework ·
-      app layout · how the harness's Docker protocol serves dev) land
-      as §14 record D-081 BEFORE code → red-first tests (SDD/TDD law)
-      → build → oracle grows a slice gate ONLY via the governed door
-      (v1.20: append-only test growth, fresh maker≠checker) → door →
-      push on CONFIRMED. The charter's own trigger: a deep redundancy
-      pass after each vertical slice lands.
-      [PASS 1 LANDED + PUSHED on the door's CONFIRMED (`18205ae`):
-      D-081 (+85 append) · the atomic intake core red-first (6 tests →
-      33/33) · fold proven under two-thread contention by the checker
-      (dense seq, zero forks, UNIQUE backstop bites) · tripwire regex
-      proven live · THE DRIFT GATE'S OWN CATCH on my direct CI edit,
-      cured lawfully through the canon's embedded block (§22 wiring
-      class, D-079 precedent, disclosed). Door F1 P2 cured same-hour
-      (lexicon v1.1: bare "gas" restored per §5.1a's own seed with
-      whole-word boundaries — my own negative control caught the first
-      cure matching "gasket"; curly-apostrophe normalized; sangr/desangr
-      stems; pinned tests) + F6 timeout + F7 actor-mapping assert
-      (35/35). RE-READ REFUSED v1.1 — my both-boundaries-on-every-word
-      over-correction silently killed plural/inflected recall on SIX
-      archetypal phrasings both languages (weapons · explosions · fires
-      · inconscientes · armas · fuegos) while the suite stayed green —
-      CURED as v1.2: trailing boundary ONLY on the proven-collision
-      "gas"; all other terms open-prefix as v1; the six lines pinned as
-      tests red-first; v1.1 stays sealed in the payloads it judged (the
-      versioned-lexicon design's own point). Shared v1/v1.1 gap noted
-      for the adversarial corpus: "smoking" (the outlet is smoking). DOCKETS BANKED from the door: **F2 P2 — the sealed
-      `report.received.content_sha256` is an UNSALTED hash; the D-022
-      salted-commitment cure (salt in the DEK envelope) binds at the
-      D-014/D-022 slice and BEFORE any non-fixture content enters a
-      chain — pass 2's surface is the deadline** · F3 P3 — the B-19a
-      poison-quarantine fold increment (staging_quarantine sits ready)
-      due before any second staging writer or non-intake literal · F4
-      P3 — recorded_at/event_id sit outside the hashed envelope +
-      the genesis NULL≡b"" convention needs a prose line — both at the
-      D-014 verifier slice · F5 P3 — pyproject.toml with PINNED deps
-      materializes at pass 2 when fastapi/uvicorn enter (D-081.4's
-      declaration made true). NEXT: pass 2 — the FastAPI typed API +
-      the Vite member surface (911 line · affirmative control ·
-      queued-banner honesty · deflection seal at render · axe floor).]
-      [PASS 2 LEGS 1+2 (at the door): **F2 DISCHARGED AT ITS DEADLINE**
-      — red-first: the sealed payload now carries content_commitment
-      {alg sha256-salted-v1, hex H(salt‖content), dek_ref}, the salt
-      born in the SAME transaction inside the per-(person×class×card)
-      DEK envelope (spine.dek_registry; salt_commitment = H(salt) binds
-      which salt); the shred primitive destroys the material and the
-      test proves content-gone-proof-intact both directions (E10.3).
-      WRAP MODE = DEV-IDENTITY, LOUDLY: wrapped_dek stores the salt
-      unwrapped until the AWS/KMS slice + the week-12 ceremony (the
-      chain is honestly pre-ceremony — recorded in envelope.py's header
-      and here). F5 DISCHARGED: pyproject.toml with PINNED deps
-      (psycopg 3.3.4 · fastapi 0.141.1 · uvicorn 0.52.0 · procrastinate
-      3.9.0 · httpx 0.28.1 test-extra); the canon's CI install line
-      updated to the same pins THROUGH the embedded block + bootstrap
-      (pin duplication canon↔pyproject named as a tradeoff — the canon
-      block is the materialized truth, pyproject the human-readable
-      declaration). The typed API edge: POST /api/reports from the
-      pydantic ReportIn (Literal enums mirror the DDL CHECKs; 422 at
-      the schema before any store write), emergency_redirect returned
-      so the surface can render the §5.8 deflection (the seal stages at
-      RENDER, pass 3), /openapi.json emits the D-003 seam. 42/42 +
-      oracle GREEN. Stale v1.1 comment fixed (re-read cosmetic).
-      LEG 3 NEXT: the Vite member surface per D-008.]
-      [LEGS 1+2 PUSHED on the door's CONFIRMED (`1439879`; 33/33 live
-      probes — transaction unity held under two-way forced failure with
-      zero envelope leak; the shredded-slice re-issue graded
-      refuse-by-design fail-closed). Door residues: **F1 honesty clause
-      (applied here, its required response): the shred destroys the
-      COMMITMENT'S SALT — domain-row content deletion
-      (spine.reports.content_text) is the retention slice's work, and
-      no surface claims otherwise** · F2 P3: a typed refusal for
-      shredded-slice re-issue lands at the slice that first makes
-      envelope reuse reachable (retention / multi-report-per-card) ·
-      P4s: pin the 20k content bound + the OpenAPI enum VALUES at next
-      test_api touch · procrastinate rides pinned-unimported until its
-      first import (D-080's declared runner).]
-      [LEG 3 (at the door, 2026-08-01): THE MEMBER SURFACE — web/ (Vite
-      8 + React 19 + TanStack Router per D-008; hand-written minimal
-      scaffold; tokens.css DERIVED from the DS lineage with the source
-      cited, not copied; tsc+vite build proven green, 87.8KB gz).
-      §5.1a leg (i): the standing 911/campus-safety line renders above
-      EVERYTHING on every route + the affirmative "Is this an
-      emergency?" control → /emergency-help (the §5.8 model-free
-      handoff surface). The form posts to the typed edge; the W2-A1
-      mortality banner shows verbatim-class text while unconfirmed +
-      on failure; the received state hands the member a card reference.
-      THE DEFLECTION renders on emergency_redirect and
-      redirect.deflection_sealed stages AT THAT RENDER — red-first: the
-      new POST /api/reports/{id}/deflection-rendered endpoint (seal
-      only when overlay is live, else 409 "a false event";
-      one-seal-per-card held UNDER CONTENTION — the door REPRODUCED the
-      unlocked check-then-insert race 15/15 with the duplicate landing
-      in the INSERT-only chain; cured with FOR UPDATE on the card row +
-      a red-first two-thread contention test; the door's F4 typed-uuid
-      422 cured in the same breath; system_job actor
-      member_web_surface). 46/46 + oracle GREEN. DOOR DOCKETS (leg-3
-      round 1): **F2** the seal payload grows the shown-copy verbatim/
-      version + classification ref at its next touch (§5.8's own
-      contract: "exactly what the reporter was told") · **F3** this
-      endpoint binds caller≡reporter BY NAME at the session-layer slice
-      (the false-positive direction the 409 cannot cover) · **F5** the
-      Deflection swap is silent to assistive tech (live region unmounts
-      pre-announce; no focus target; no SafetyLine) — NAMED as the
-      first test case of the axe/JS-harness debt · **F8** tokens seed is
-      grammar-divergent from the DS's current Earned-Light rules (azure
-      on controls) — the DS-integration debt lands consciously · **F9**
-      statespec binds deflection_sealed to overlay_engage's transaction;
-      the ruled render-seal timing gets its note when the orchestrator
-      materializes the statespec runtime · F7 input-border non-text
-      contrast rides the DS debt.
-      BANKED HONESTLY (named debts for the slice-close
-      redundancy pass): the axe floor + the web build as oracle gates =
-      the next §22/GATES growth moment (anchor-branch class, disclosed
-      when taken) · a JS-side test harness (vitest/playwright) not yet
-      wired — the surface's behavior is currently proven by the API
-      tests + the build + manual dev; the seal-fires-once-per-render
-      client behavior is code-reviewed, not machine-tested · the DS
-      integration proper.]
-      [**THE SLICE-CLOSE DEEP REDUNDANCY PASS** (the charter's own
-      trigger: "after each vertical slice lands"), 2026-08-01 — TWO
-      fresh examiners, blind to authorship, max effort: a law-fidelity
-      prosecutor (§5.0/§5.1a/§5.7/§5.8 + D-081 vs every submitted line)
-      and a security red-teamer (live probes in their own containers).
-      THEY FOUND WHAT FIVE DOORS DID NOT. All cured red-first, 52/52 +
-      web build + oracle GREEN:
-      · **P1 CONVERGENT (both, independently, live-proven): the member
-      edge took `verification_tier` + `source_channel` from the
-      UNTRUSTED BODY and the chain SEALED them as true provenance** — an
-      anonymous caller sealed `tier: operator` into the INSERT-only
-      chain, while app.py's own comment claimed "the tier law holds".
-      §5.0: "a tier is provenance, never a verdict" — provenance must be
-      TRUE. CURED: the edge refuses both fields outright (extra=forbid);
-      the channel is the ROUTE's own fact; the tier is what the server
-      can WITNESS — `unverified` until the session layer lands, with the
-      reporter_ref honestly recorded as a self-asserted contact. The
-      surface stopped asserting them too.
-      · **P1: the shred OVER-CLAIMED.** "content gone, proof intact"
-      while `spine.reports.content_text` sat in plaintext — and the test
-      asserted the claim while checking only the commitment (a green
-      test for a promise that did not hold; the erasure/FERPA class).
-      CURED: `shred_envelope` now erases the content its data_class
-      covers (a registered content-location map; it REFUSES to shred a
-      class whose location is unregistered rather than claim a shred it
-      cannot make) + the test asserts the plaintext is gone.
-      Per-column encryption under the DEK stays the deeper cure at the
-      KMS slice.
-      · **P1: the fold's poison quarantine (B-19a) was unimplemented AND
-      its own docket trigger had already fired** — leg 3's deflection
-      seal WAS the "second staging writer" the docket named. Live-proven
-      whole-chain stall (a malformed row froze a healthy report behind
-      it). CURED: per-row SAVEPOINT; a poisoned row is preserved WHOLE
-      in `staging_quarantine`, marked folded so it blocks nothing, and
-      COUNTED in the fold's return ({sealed, quarantined}) — never
-      silently dropped. `paged_at` stays NULL because no pager is wired
-      to this process; the count is how the caller learns it must page
-      (DOCKET: the pager wire).
-      · **P2: provenance was absent from the sealed `report.received`
-      payload** though §5.0's proof-event line names it, and the
-      {source, chain, time} shape was unenforced everywhere (their own
-      tests proved the miss). CURED: the shape is enforced AT THE SEAL
-      BOUNDARY (source+chain required; the server fills `time` with the
-      received moment when the channel gives none — the reading
-      recorded in-code), provenance seals into the payload, and a typed
-      Provenance model guards the edge.
-      · **the tripwire missed the gravest phrasings in the PRIMARY
-      language** — "not breathing", "active shooter", "gunman",
-      collapsed/unresponsive/overdose/choking/seizure/drowning/cardiac,
-      + their Spanish counterparts. CURED as **v1.3** — this is the
-      adversarial corpus growing from a red-team instead of from a
-      person's bad night, which is the cheaper way to learn it.
-      "stroke" enters by PHRASE only ("having a stroke") — my own
-      negative control caught bare "stroke" firing on "the stroke of
-      midnight".
-      **PROVEN CORE (both examiners, checked not presumed):** the
-      atomicity law · the fold's hash chain (canonical bytes stored) ·
-      the salted commitment + shred both directions · §5.1a legs i/ii
-      live and model-free · the sequestration wall uncrossed · the
-      shield birth posture · parameterized SQL throughout · tenant
-      isolation refusing cross-tenant SELECT/INSERT/UPDATE live.
-      **NEW DOCKETS from the pass:** `location_hints[]` — §5.0's Report
-      schema names it and it is absent from model, DDL, code AND ledger
-      (a silent omission, now named): lands with the U3
-      location-resolution slice's additive migration · the RLS POOLING
-      FOOTGUN — the API sets `app.tenant_id` session-scoped on
-      per-request connections (correct today); the moment a POOL lands
-      it MUST become transaction-local or reset-on-checkout, or a
-      pooled connection serves the prior tenant · the deflection seal's
-      client reliability (fire-and-forget `void fetch` — a real render
-      can go UNSEALED) rides the surface-retry slice beside the
-      caller≡reporter binding · the tripwire's evasion surface (spaced
-      letters, zero-width, other languages) — the affirmative control is
-      the standing cure; the corpus grows at each eval slice.]
-      [**THE CURES' OWN DOOR — ROUND 1 REFUSED, cured red-first.** The
-      checker reached all 8 duties. **Duty 2 (the v1.20 test-growth law)
-      PASSED with no P0**: zero tests deleted, zero assertions deleted,
-      zero skips; 46→52 tests, +23 assertion lines, and the one removed
-      assert was the mechanical `n1` → `n1["sealed"]` for the int→dict
-      return. It graded each named test: `invalid_tier` STRONGER
-      (enum-check → outright prohibition), `empty_content` HELD (never
-      vacuous), `shred` STRENGTHENED ("content gone" moved out of an
-      assertion MESSAGE into two real checks).
-      **F1 · P1 (BLOCKING, live-proven from HTTP): my own shred cure
-      shipped a NEW silent-erasure hole** — `person_ref == 'anonymous'`
-      was mapped back to SQL NULL, so a report whose reporter_ref is the
-      LITERAL string "anonymous" matched nothing, and with no rowcount
-      check the shred returned happily while the plaintext survived.
-      The exact class the cure existed to close, reintroduced BY the
-      cure. CURED red-first: an unambiguous two-branch predicate
-      (literal OR NULL-sentinel) + **RAISE on rowcount 0** — the cure's
-      own "refuse rather than claim a shred it cannot make", one step
-      further.
-      **F2 · P2: cure 1's class reopened one field over** — provenance
-      {source, chain} was still client-asserted AND SEALED (an anonymous
-      caller sealed `source: operator_console`). CURED: provenance is
-      the SERVER's fact for this channel, absent from the request model
-      entirely; the surface stopped sending it.
-      **F3 · P2:** `reporter_ref` was unbounded — 200KB sealed past the
-      20k content cap 50×. CURED (max_length 320).
-      **F4 · P2:** the quarantine copy lost `_actor` because
-      `payload.pop` mutates a dict no savepoint can roll back — on
-      exactly the row a human must reconcile. CURED: the fold seals a
-      COPY and never mutates the staged payload.
-      **F5 · P2 (record):** my G-13 insertion destroyed the `PARKED ·
-      §8c item 8` docket header — restored; a SECOND instance of the
-      same damage (my redundancy bracket had also stranded leg 3's tail)
-      found and repaired in the same pass, bracket balance verified.
-      **F6 · P3 — AND WHAT MY CURE FOR IT COST (door round 2, F11 ·
-      P1, proven regression):** v1.3 fired on 20/20 benign campus
-      sentences, so I DELETED bare `shooting`. That killed the nuisance
-      and bought a FALSE NEGATIVE on the gravest class — "there is a
-      shooting in the student union", "someone is shooting in the
-      parking garage", "I heard shooting outside Hall 4" ALL stopped
-      firing. §5.1a's own direction is the opposite ("a false positive
-      routes toward the emergency screen — the cheap direction"), and
-      `active shooter` is TRAINED terminology while "there's a shooting"
-      is what a frightened bystander types at 2:14 AM. Two aggravators
-      the door named and I accept: this ledger had recorded the trade as
-      a clean win WITHOUT naming the recall it cost, and the change was
-      **the only one in a red-first commit that shipped with no test**
-      — and it was the one that regressed. CURED as **v1.4**:
-      phrase-gated (`a shooting` · `is shooting` · `heard shooting` ·
-      `shooting at/in/near` · `been shooting`) — the same pattern
-      `stroke` already used — with assertions in BOTH directions
-      (bystander phrasings fire; video-shoot/photo-shooting/archery
-      stay quiet). **The rule this leaves behind: on a life-safety
-      floor, never trade a false positive away for a false negative —
-      gate the phrase, or keep the noise.**
-      F7–F10 P3 banked: shape enforcement is key-presence only · the
-      caller-supplied-`time` path lost its fixture · dead import removed
-      AND **no lint gate exists to catch that class** (docketed to the
-      GATES growth moment) · this ledger now names that the cure
-      REVERSES the legs-1+2 door's disposition on client-supplied
-      provenance.]
+- [x] **G-12 · VERTICAL SLICE 1 — CLOSED 2026-08-01 on the full proof.**
+      §6 step 1 ("member web report → typed intake") is REAL and walks
+      end to end on the live migration-zero store. Landed across
+      `18205ae` · `d510c74` · `1439879` · `68e6068` · `85693fd` ·
+      `c6a168d` · `2f6e85f` (+ the v1.5 tripwire close), **every commit
+      door-reviewed by a fresh checker, five of them REFUSED and cured
+      before any push.** THE SLICE: D-081's scaffold record (FastAPI ·
+      psycopg-raw no-ORM · the atomic intake shape · the declared JCS
+      gap) · the intake core (card + report + staged `report.received`
+      in ONE transaction) · the fold (dense seq, canonical bytes STORED,
+      `row_hash = sha256(prev‖canonical)`, poison quarantined per-row
+      under a savepoint and COUNTED) · the §5.1a tripwire, model-free
+      and multilingual, now **v1.5** · the D-022 salted commitment (salt
+      born same-tx in the DEK envelope; the shred erases content AND
+      salt, and REFUSES rather than report a shred it cannot make) · the
+      typed API edge (channel, tier AND provenance are the server's
+      facts; 422 before any store write) · the member surface (the
+      standing 911 line above everything, the affirmative emergency
+      control, the W2-A1 mortality banner, the deflection sealing AT
+      RENDER under a FOR UPDATE that a door proved necessary 15/15).
+      **59/59 · web build green · oracle GREEN · CI green on `main`.**
+      WHAT THE DOORS AND THE ADVERSARIAL PASS CAUGHT (the record of my
+      own defects, kept because it is the most useful thing here): a
+      reproduced double-seal race writing duplicates into an
+      append-only chain · a forged-provenance seal an anonymous caller
+      could write (`tier: operator`) that FIVE doors missed and the
+      blind slice-close pass found · a crypto-shred that claimed
+      "content gone" over live plaintext · **a shred cure that
+      reintroduced the very class it cured** (the literal-"anonymous"
+      hole) · a whole law-step (§5.0 step 4) silently absent AND
+      undocketed · and THREE wrong-direction moves on the life-safety
+      lexicon, the last of which traded a nuisance false positive for a
+      false negative on the mass-casualty class. Every one cured
+      red-first; the rules they leave behind are seated in the
+      Continuity Charter §IX and the lexicon header.
+      **RESIDUAL DOCKETS, carried with homes (they survive this close):**
+      N-1 replica-INSERT-vs-FK + `card_merkle.event_id` → the D-014
+      chain-verifier slice · R2 LTV re-stamp → the anchoring slice · R3
+      target_ref-content → graph-ingest · R4 column-level GRANTs · the
+      composer-slice pair (snapshot_digest set-binding; artifact shape
+      CHECK) · `assignment_states` UNIQUE + assigned⇒assignee_ref →
+      next spine ALTER · **the KMS slice**: per-column encryption under
+      the DEK (the wrap is DEV-IDENTITY today, declared loudly) ·
+      **the session-layer slice**: caller≡reporter binding for the
+      deflection seal + the honest tier rising above `unverified` ·
+      **the D-014 slice**: full RFC 8785 canonicalization, the genesis
+      NULL≡b"" prose line, `recorded_at`/`event_id` inside-or-declared
+      -outside the hash · **the retention slice**: a typed refusal for
+      shredded-slice re-issue · **the surface-retry slice**: the
+      deflection seal's fire-and-forget client (a real render can go
+      UNSEALED) · **the GATES growth moment** (anchor-branch, disclosed
+      when taken): the axe floor, the web build, a PYTHON LINT GATE
+      (none exists — a dead import shipped), and the oracle's
+      zero-test hole · **the JS test harness** (the surface's behaviour
+      is proven by API tests + build + review, not by machine) · the DS
+      integration proper (tokens are a cited seed, grammar-divergent) ·
+      `location_hints[]` → the U3 location-resolution slice · the RLS
+      POOLING FOOTGUN → the pooling slice · the pager wire for
+      quarantine counts · the tripwire's evasion surface + four more
+      phrase-gate inflections at its next touch · statespec's
+      deflection-seal timing note at orchestrator materialization.
+      Prune next pass.
 - [ ] **G-13 · §5.0 STEP 4 — the flood damper** [OPENED 2026-08-01 by
       the slice-close redundancy pass; the sharpest finding class: the
       law's WHOLE step was absent from the code AND from every docket].

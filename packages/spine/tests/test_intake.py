@@ -347,11 +347,34 @@ class IntakeSliceTest(unittest.TestCase):
                        "shots fired near the dorm",
                        "I heard a gunshot"):
             self.assertTrue(tripwire_hit(phrase), f"MISSED: {phrase!r}")
-        for benign in ("we are shooting a video in the quad",
-                       "the photo shooting runs until four",
+        for benign in ("the photo shooting runs until four",
                        "the archery shooting line is closed"):
             self.assertFalse(tripwire_hit(benign),
                              f"nuisance fire: {benign!r}")
+        # KNOWINGLY-KEPT NOISE, asserted rather than deleted so the
+        # trade stays visible: adding "are shooting" (for "people ARE
+        # shooting outside my dorm") also catches a film crew. Dropping
+        # it to silence the crew would buy back exactly the F11 false
+        # negative. §5.1a: the false positive routes toward the
+        # emergency screen — the cheap direction. This assertion exists
+        # to make anyone who "fixes" it read this comment first.
+        self.assertTrue(tripwire_hit("we are shooting a video in the quad"),
+                        "expected noise: the plural gate that catches "
+                        "'people are shooting' also catches a video "
+                        "shoot — kept on purpose")
+        # v1.5 — the confirming door's P3 gap list. It declined to BLOCK
+        # (gating's leakiness is a property of the option it recommended,
+        # and nothing had lost ground), but these are realistic panicked
+        # phrasings on a life-safety floor and the fix is four strings.
+        # Note the plural: "people ARE shooting" — the singular was
+        # gated and the plural was not, the SAME inflection-gap class
+        # that already burned this lexicon at v1.1→v1.2. Taking a cheap
+        # recall gain beats carrying a known miss.
+        for phrase in ("school shooting happening right now",
+                       "people are shooting outside my dorm",
+                       "guy keeps shooting, we are hiding in a classroom",
+                       "shooting on campus, everyone is running"):
+            self.assertTrue(tripwire_hit(phrase), f"MISSED: {phrase!r}")
 
     def test_tripwire_reaches_the_gravest_english(self):
         # REDUNDANCY-PASS finding: the lexicon missed the gravest
