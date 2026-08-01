@@ -103,15 +103,42 @@ def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
     return kept, sorted(set(withheld))
 
 
-def parse_response(step: str, response: Any):
-    """Raw response → a contract instance, or an honest abstention."""
+def parse_response(step: str, response: Any,
+                   leaves: dict[str, bool] | None = None):
+    """Raw response → a contract instance, or an honest abstention.
+
+    `leaves` is the RATIFIED taxonomy release and is required for u2
+    (see `taxonomy.py`). The check lives here, beside the parse, for the
+    reason a door already established for the parse itself: a firewall
+    that depends on every caller remembering to validate is a caller's
+    habit, not a wall.
+
+    The two failures are deliberately different. A leaf outside the
+    release is a MODEL failure — it abstains, exactly like any other
+    off-contract answer, and reaches the operator as claims. A caller
+    who did not pass the release is a PROGRAMMING failure, and it
+    raises, because sealing an unvalidated classification into a table
+    that forbids repair is permanent.
+    """
     if isinstance(response, Abstained):
         return response
+    if step == "u2" and leaves is None:
+        raise ValueError(
+            "u2 needs its ratified taxonomy release — a leaf sealed "
+            "against no vocabulary can never be re-read (taxonomy law 8: "
+            "historical cards keep their version)")
     try:
-        return CLAIM_TYPES[step].model_validate(response)
+        claim = CLAIM_TYPES[step].model_validate(response)
     except ValidationError as exc:
         return Abstained(cause="invalid_output",
                          detail=f"{len(exc.errors())} field(s) off contract")
+    if step == "u2" and claim.leaf not in leaves:
+        # The invented leaf is NOT echoed into `detail`: it is
+        # model-authored bytes (W5-1) and this module has nowhere
+        # shreddable to keep them.
+        return Abstained(cause="invalid_output",
+                         detail="leaf outside the ratified release")
+    return claim
 
 
 def record_step(conn, *, tenant_id: str, card_id: str, step: str,
@@ -119,7 +146,8 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 input_refs: list[str], response: Any,
                 source_refs: list[str] | None = None,
                 tokens_in: int | None = None, tokens_out: int | None = None,
-                latency_ms: int | None = None) -> tuple[str, Any]:
+                latency_ms: int | None = None,
+                leaves: dict[str, bool] | None = None) -> tuple[str, Any]:
     """PARSE the raw model response, then seal it. Returns (run_id, output).
 
     **The parse lives HERE, and that is the whole point.** The first
@@ -151,7 +179,7 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
             "source_refs (X-2 shield ancestry) may not be empty — this row "
             "can never be repaired")
 
-    output = parse_response(step, response)
+    output = parse_response(step, response, leaves)
     abstained = isinstance(output, Abstained)
     body, withheld = _withhold_prose(output.model_dump(mode="json"))
     if withheld:

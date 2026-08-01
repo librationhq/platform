@@ -56,6 +56,7 @@ from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
 from packages.spine.understand.runs import parse_response, record_step
+from packages.spine.understand.taxonomy import load_release, routes_to_a_team
 
 #: §5.1: "every threshold is a Registry value proposed at eval-set
 #: birth". **TWO KINDS LIVE HERE AND A DOOR WAS RIGHT THAT CALLING THEM
@@ -248,7 +249,7 @@ def _dispatch(call, step, prompt, on_progress, dispatched):
 
 
 def _await_round(pending: dict, health: ProviderHealth,
-                 round_started: float) -> dict:
+                 round_started: float, leaves: dict[str, bool]) -> dict:
     """Await a whole round against ONE shared deadline. Never per-step."""
     first_deadline = round_started + BUDGETS["first_progress_seconds"]
     hard_deadline = round_started + BUDGETS["hard_timeout_seconds"]
@@ -292,13 +293,13 @@ def _await_round(pending: dict, health: ProviderHealth,
         # PARSE BEFORE RECORDING HEALTH: a provider that is up but
         # returning garbage is not healthy, and counting it a success
         # made a broken provider invisible to the circuit.
-        parsed = parse_response(step, response)
+        parsed = parse_response(step, response, leaves)
         health.record(not isinstance(parsed, Abstained), _ms(started))
         out[step] = (parsed, _ms(started))
     return out
 
 
-def _needs_an_operator(claims: dict) -> bool:
+def _needs_an_operator(claims: dict, leaves: dict[str, bool]) -> bool:
     """§5.1's routing rules, beyond abstention.
 
     The first version routed only on abstention, so a card whose U2 said
@@ -321,7 +322,15 @@ def _needs_an_operator(claims: dict) -> bool:
         if isinstance(c, Abstained):
             return True
         if isinstance(c, U2Classification):
-            if c.leaf == "unknown" or c.confidence < BUDGETS["min_confidence"]:
+            # ASKED OF THE RELEASE, not quoted from it. This read
+            # `c.leaf == "unknown"` — a vocabulary hardcoded one file
+            # after `contracts.py` had explicitly refused to hardcode it,
+            # and deciding whether a card reaches a person. Taxonomy law
+            # 3 says why `routing` is the column to ask: "owner is
+            # downstream — the graph routes the class". A class the
+            # graph cannot route has to reach somebody.
+            if (not routes_to_a_team(leaves, c.leaf)
+                    or c.confidence < BUDGETS["min_confidence"]):
                 return True
         if isinstance(c, U3Resolution) and _ambiguous(c):
             return True
@@ -353,6 +362,7 @@ def _gated(claims: dict) -> bool:
 def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  prompts: dict[str, str], input_refs: list[str],
                  model_for: Callable[[str], tuple[str, str]],
+                 taxonomy_release: str,
                  health: ProviderHealth | None = None) -> dict:
     """Run §5.1's three rounds. Returns what was gathered, as claims.
 
@@ -373,6 +383,9 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     missing = [s for r in ROUNDS for s in r if s not in prompts]
     if missing:
         raise ValueError(f"no prompt for step(s) {missing!r}")
+    # BEFORE ANY MODEL CALL. A release nobody ratified must fail while
+    # the card is still untouched, not after seven unerasable rows exist.
+    leaves = load_release(conn, taxonomy_release)
     pool = _pool()
     try:
         for round_ in ROUNDS:
@@ -396,7 +409,7 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                                              prompts[step], progressed.set,
                                              dispatched),
                                  dispatched, progressed, time.monotonic())
-            results = (_await_round(pending, health, round_started)
+            results = (_await_round(pending, health, round_started, leaves)
                        if pending else {})
             for step in round_:
                 # A SKIPPED step never reached the provider, so it seals
@@ -404,7 +417,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                 # improvement in §8.1's time-to-understand.
                 output, latency = results.get(step) or (skipped[step], None)
                 claims[step] = _seal(conn, tenant_id, card_id, step, output,
-                                     prompts, input_refs, model_for, latency)
+                                     prompts, input_refs, model_for, latency,
+                                     leaves, taxonomy_release)
                 if isinstance(claims[step], Abstained):
                     degraded.append(step)
             # U1 GATES EVERYTHING — hoisted OUT of the healthy path. It
@@ -430,19 +444,29 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                    gated=_gated(claims))
     return {"claims": claims,
             "route": ("triage_review"
-                      if _needs_an_operator(claims) or _gated(claims)
+                      if _needs_an_operator(claims, leaves) or _gated(claims)
                       else "continue"),
             "degraded": degraded, "causes": causes}
 
 
 def _seal(conn, tenant_id, card_id, step, response, prompts, input_refs,
-          model_for, latency):
+          model_for, latency, leaves, taxonomy_release):
     model_id, model_version = model_for(step)
+    # THE RELEASE IS AN INPUT TO U2 — §5.1's U3 row calls the graph
+    # release slice an input in exactly the same way — AND IT IS NOT AN
+    # ANCESTOR. `source_refs` is X-2's shield ancestry, resolved at READ
+    # time from every ancestor's CURRENT level, and a release id has no
+    # shield level to resolve. These two lists were the same object
+    # until this piece gave them different content, which is the only
+    # reason the distinction could go unnoticed.
+    step_inputs = (input_refs + [f"taxonomy:{taxonomy_release}"]
+                   if step == "u2" else input_refs)
     _run_id, out = record_step(
         conn, tenant_id=tenant_id, card_id=card_id, step=step,
         model_id=model_id, model_version=model_version,
-        prompt=prompts[step], input_refs=input_refs,
-        source_refs=input_refs, response=response, latency_ms=latency)
+        prompt=prompts[step], input_refs=step_inputs,
+        source_refs=input_refs, response=response, latency_ms=latency,
+        leaves=leaves)
     return out
 
 

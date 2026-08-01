@@ -81,6 +81,7 @@ class PipelineTest(unittest.TestCase):
             self.conn, tenant_id=T, card_id=self.card, call=call,
             prompts={s: f"prompt for {s}" for s in C.STEPS},
             input_refs=["report:1"], health=health,
+            taxonomy_release="issue-taxonomy/v0",
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
     # ── the DAG ───────────────────────────────────────────────────────
@@ -522,10 +523,12 @@ class PipelineTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             P.run_pipeline(self.conn, tenant_id=T, card_id=self.card,
                            call=call, prompts={"u1": "p"},
+                           taxonomy_release="issue-taxonomy/v0",
                            input_refs=["report:1"])
         with self.assertRaises(ValueError):
             P.run_pipeline(self.conn, tenant_id=T, card_id=self.card,
                            call=call, prompts={}, input_refs=["report:1"],
+                           taxonomy_release="issue-taxonomy/v0",
                            model_for=lambda s: ("m", "v"))
 
     def test_the_pipeline_seals_its_own_verdict(self):
