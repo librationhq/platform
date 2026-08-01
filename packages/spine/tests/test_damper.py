@@ -314,6 +314,67 @@ class DamperTest(unittest.TestCase):
                              f"the cap must be a CAP: {admitted} admitted "
                              f"against a cap of {cap}")
 
+    def test_full_queue_still_drains_door_r2_1(self):
+        # DOOR R2-1 (P1): my own F1 cure made it STRICTLY WORSE. Backlog
+        # counted as load, and the drain was gated on headroom = cap -
+        # load — so backlog >= cap meant headroom <= 0 and the drain
+        # could never run. One flood permanently bricked unverified
+        # intake, which is EVERY member report. The drain must not be
+        # blocked by the very thing it exists to remove.
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap * 3):
+            self._submit(f"Flood {i}")
+        with self.conn.cursor() as cur:  # the flood is over
+            cur.execute("UPDATE spine.reports "
+                        "SET received_at = now() - interval '2 hours'")
+        before = self._q(
+            "SELECT count(*) FROM spine.intake_overflow")[0][0]
+        self.assertGreaterEqual(before, cap)
+        self._submit("A calm-day arrival, long after the surge.")
+        after = self._q(
+            "SELECT count(*) FROM spine.intake_overflow")[0][0]
+        self.assertLess(after, before + 1,
+                        "a full queue must still drain — otherwise one "
+                        "flood bricks member intake forever and the "
+                        "surface's promise is a lie")
+
+    def test_poison_in_the_queue_never_fails_a_members_report(self):
+        # DOOR R2-2 (P2): the drain sits in the member's critical path.
+        # One malformed queue row raised straight out of an ARRIVING
+        # member's submission — their own report never landed. fold.py
+        # quarantines poison and keeps going; the drain did not.
+        import json
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'normal')",
+                (T, json.dumps({"source_channel": "bogus_channel",
+                                "verification_tier": "unverified",
+                                "content_text": "poison",
+                                "provenance": {"source": "x",
+                                               "chain": "y"}})))
+        out = self._submit("An ordinary member report arriving now.")
+        self.assertIn(out["disposition"], ("admitted", "overflowed"),
+                      "a poisoned queue row must never take down the "
+                      "arriving member's own report")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.reports "
+                    "WHERE content_text = %s",
+                    "An ordinary member report arriving now.")[0][0], 1)
+
+    def test_unknown_channel_is_refused_at_entry_not_enqueued(self):
+        # The same defect's root: the overflow path enqueued WITHOUT
+        # validating, so the queue could hold a row the drain would
+        # always choke on. Validate where the submission enters.
+        with self.assertRaises(ValueError):
+            submit_report(
+                self.conn, tenant_id=T, source_channel="bogus_channel",
+                reporter_ref="member-a@example.edu",
+                verification_tier="unverified", content_text="x",
+                provenance={"source": "member_web", "chain": "direct"})
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
+
     def test_queue_age_is_observable(self):
         # W14-2: the quiet-veto clock regime starts at card birth, so the
         # PRE-CARD queue needs its own age floor. Sustained age past the

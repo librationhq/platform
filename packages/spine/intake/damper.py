@@ -134,11 +134,31 @@ def _priority_of(content_text: str) -> str:
     return "normal"
 
 
-def _window_load(conn, *, tenant_id: str, source_channel: str) -> int:
-    """Unverified submissions in this channel's current window.
+_ALLOWED_CHANNELS = {
+    "member_web", "operator_console", "coordinator_relay", "campus_email",
+    "outage_page", "perception_self_report",
+}
+_ALLOWED_TIERS = {
+    "authenticated_member", "operator", "coordinator_relay",
+    "email_domain_verified", "unverified",
+}
 
-    Derived from the record itself — landed reports plus the overflow
-    still waiting — so it can never disagree with the store.
+
+def _validate(*, source_channel: str, verification_tier: str) -> None:
+    if source_channel not in _ALLOWED_CHANNELS:
+        raise ValueError(f"unknown source_channel {source_channel!r}")
+    if verification_tier not in _ALLOWED_TIERS:
+        raise ValueError(f"unknown verification_tier {verification_tier!r}")
+
+
+def _window_counts(conn, *, tenant_id: str,
+                   source_channel: str) -> tuple[int, int]:
+    """(landed_in_window, queued_backlog) — derived from the record.
+
+    Returned SEPARATELY, and that separation is load-bearing (door
+    R2-1): the backlog is pressure for the ADMISSION decision, but it
+    must never gate the DRAIN, or a queue at or past the cap can never
+    empty and one flood bricks member intake forever.
     """
     secs = ADMISSION["window_seconds"]
     with conn.cursor() as cur:
@@ -157,7 +177,7 @@ def _window_load(conn, *, tenant_id: str, source_channel: str) -> int:
             "SELECT count(*) FROM spine.intake_overflow "
             "WHERE tenant_id = %s", (tenant_id,))
         queued = cur.fetchone()[0]
-    return landed + queued
+    return landed, queued
 
 
 def submit_report(conn, *, tenant_id: str, source_channel: str,
@@ -172,6 +192,20 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter is owed an honest "received, not yet
                   processed" — which the surface must say.
     """
+    # Validate BEFORE anything is enqueued (door R2-2's root cause): the
+    # overflow path used to accept unvalidated input, so the queue could
+    # hold a row the drain would choke on forever — and that choke landed
+    # on whichever member happened to arrive next.
+    _validate(source_channel=source_channel,
+              verification_tier=verification_tier)
+
+    # ponytail: the advisory lock serialises admission per
+    # tenant × channel — measured ~7ms per queued submission, so ~7s at
+    # 1000-way concurrency, and `hashtext` is int4 so two keys can
+    # collide and serialise against each other (harmless to
+    # correctness). Known ceiling, named rather than discovered later;
+    # the upgrade path is a partitioned counter if a tenant ever
+    # approaches it.
     # ONE DECISION, ONE LOCK (door F6): the read-then-write was a
     # check-then-act race — 40 simultaneous submissions each read a load
     # below the cap and all admitted, so the real cap was cap + workers.
@@ -193,15 +227,22 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # whenever the flood leaves headroom. The queue therefore flows
         # as soon as the surge eases, and the backlog itself keeps the
         # door damped until it does.
-        headroom = cap - _window_load(conn, tenant_id=tenant_id,
-                                      source_channel=source_channel)
+        landed, _queued = _window_counts(conn, tenant_id=tenant_id,
+                                         source_channel=source_channel)
+        # Gated on LANDED only (door R2-1) — the backlog must not block
+        # the drain that empties it.
+        headroom = cap - landed
         if headroom > 0:
+            # A poisoned queue row must never take down the ARRIVING
+            # member's report (door R2-2): fold.py quarantines poison and
+            # keeps going; so does this.
             _drain_locked(conn, tenant_id=tenant_id,
                           limit=min(_DRAIN_BATCH, headroom))
 
+        landed, queued = _window_counts(conn, tenant_id=tenant_id,
+                                        source_channel=source_channel)
         damped = (verification_tier == "unverified"
-                  and _window_load(conn, tenant_id=tenant_id,
-                                   source_channel=source_channel) >= cap)
+                  and landed + queued >= cap)
         if not damped:
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
@@ -262,6 +303,27 @@ def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
             if row is None:
                 break
             overflow_id, payload, priority = row
+            try:
+                _validate(
+                    source_channel=payload.get("source_channel", ""),
+                    verification_tier=payload.get("verification_tier", ""))
+            except ValueError as exc:
+                # Dead-letter it and keep going — never stall the queue,
+                # and never fail the member who happened to arrive.
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.staging_quarantine "
+                        "(tenant_id, staging_row, reason) VALUES "
+                        "(%s, %s, %s)",
+                        (tenant_id, json.dumps(
+                            {"source": "spine.intake_overflow",
+                             "overflow_id": str(overflow_id),
+                             "payload": payload}),
+                         f"undrainable intake_overflow row: {exc}"))
+                    cur.execute(
+                        "DELETE FROM spine.intake_overflow "
+                        "WHERE overflow_id = %s", (overflow_id,))
+                continue
             out = intake_report(
                 conn, tenant_id=tenant_id,
                 source_channel=payload["source_channel"],
