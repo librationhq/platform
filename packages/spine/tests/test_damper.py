@@ -586,6 +586,32 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
 
+    def test_odd_but_valid_timestamp_dialects_land_door_r6(self):
+        # DOOR R6 (P3): `fromisoformat` accepts ISO week dates;
+        # `timestamptz` does not. So exactly one shape was accepted at
+        # entry with "queued — it will be picked up" and then silently
+        # dead-lettered. The close is a SIMPLIFICATION: parse once, and
+        # let validation and persistence speak one dialect by
+        # construction — which shuts the whole class, not the instance.
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap):
+            self._submit(f"Report {i}")
+        submit_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-a@example.edu",
+            verification_tier="unverified",
+            content_text="An ISO week date from some adapter.",
+            provenance={"source": "member_web", "chain": "direct"},
+            occurred_at="2026-W31-5")
+        drain_overflow(self.conn, tenant_id=T, limit=5)
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0],
+            0, "a shape entry ACCEPTED must not dead-letter at drain")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.reports "
+                    "WHERE content_text = %s",
+                    "An ISO week date from some adapter.")[0][0], 1)
+
     def test_queue_age_is_observable(self):
         # W14-2: the quiet-veto clock regime starts at card birth, so the
         # PRE-CARD queue needs its own age floor. Sustained age past the

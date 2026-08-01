@@ -258,6 +258,14 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
               verification_tier=verification_tier,
               content_text=content_text, provenance=provenance,
               occurred_at=occurred_at)
+    # Parse ONCE (door R6): `fromisoformat` accepts shapes `timestamptz`
+    # does not (ISO week dates), so validating the string and then
+    # persisting the same string let entry and storage disagree — the
+    # reporter was told "queued" for something that could only
+    # dead-letter. Normalising here makes the two speak one dialect by
+    # construction, which shuts the class rather than the instance.
+    if isinstance(occurred_at, str):
+        occurred_at = datetime.fromisoformat(occurred_at)
 
     # ponytail: the advisory lock serialises admission per
     # tenant × channel — measured ~7ms per queued submission, so ~7s at

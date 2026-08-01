@@ -273,6 +273,44 @@ sorted; checked items are pruned once their proof is in the record.*
       — migration 0008, with leg 1's key store · the standing drain
       worker · leg 4's Registry-seeded alarm threshold (parked for the
       founder below).]
+      [**G-13 DOORS ROUNDS 2–6 — four more rounds, all cured red-first,
+      CONFIRMED at round 6 on a 10/10 regression sweep; six commits
+      pushed (`6a7b887`→`0c696dc`).** R2: my own F1 cure was a
+      REGRESSION — backlog-as-load and drain-gated-on-headroom are
+      mutually exclusive, so backlog ≥ cap made the drain unreachable
+      and ONE FLOOD BRICKED MEMBER INTAKE PERMANENTLY (worse than the
+      defect: before, the door at least reopened after 60s). Cured by
+      splitting landed/queued counts. Also R2-2: one malformed queue row
+      killed an ARRIVING member's report. R3: my dead-letter was
+      narrower than the failure it was modelled on — `intake_report` sat
+      OUTSIDE the try, so bad provenance wedged the queue permanently
+      AND lost a member's report; cured as a NET DELETION matching
+      fold.py. R4: the catch could not tell a lock timeout (what ALTER
+      TABLE / CREATE INDEX / VACUUM FULL take) from bad data — it
+      DELETED good member reports, sealed a reason blaming them, and
+      RETURNED SUCCESS; cured by narrowing on failure CLASS while the
+      data-SHAPE catch stays wide. R5: the world set was missing
+      InterfaceError/OSError/MemoryError. R6 (carried): a dialect seam
+      where entry accepted what `timestamptz` rejects — closed by
+      parsing once so validation and storage speak one dialect.
+      **THE PATTERN, RECORDED AS A PATTERN: five times this goal my own
+      CURE was the next defect, each worse than what it replaced,
+      because a cure arrives wearing the authority of the finding it
+      answers.** Seated as Continuity Charter §IX.9 with its three
+      rules: re-derive rather than re-read · a cure on a
+      safety-or-loss path ships with a test that FAILS on the pre-cure
+      commit · the same guard can need WIDENING on one axis and
+      NARROWING on another. The tell that a cure is right: it is
+      usually a deletion. **PROVEN CLOSED BY PROBE, not assertion:**
+      non-person limiter · never refuses, nothing dropped (200/200) ·
+      cap holds at 20 under 60-way concurrency · atomic drain, no
+      double-land on a crash schedule OR five concurrent drainers ·
+      no plaintext survives a shred (schema-wide sweep) · occurred_at
+      survives the queue · a full queue drains to empty through the
+      member API · poison dead-lettered without ever failing an
+      arriving member · the world/poison cut correct in BOTH
+      directions. **SEC-5 remains honestly OPEN** — damped and
+      re-pointed, not closed — in both the module and here.]
 - [ ] **PARKED · §8c item 8** — cure-attribution normalization,
       wholesale (inline "(cures …)" → trailing per-section provenance
       lines). NOT purely zero-loss; opens later with its own
