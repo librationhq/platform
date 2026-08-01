@@ -41,6 +41,19 @@
 #   the volume and re-points the residue; it does not close SEC-5.
 #   Closing it is the §5.8 slice's obligation, recorded in the ledger.
 #
+# THE GROWTH CONDITION, NAMED (door R3): the backlog clears only while
+# arrivals stay UNDER the cap. Above it the queue grows without bound
+# and the surface's "it will be picked up" stops being true — that
+# threshold is precisely what leg 4's Registry-seeded alarm exists to
+# catch, and `overflow_age_seconds` is the reading it will use. Until
+# the founder ratifies the number, the age is observable and the
+# condition is written down; it is not pretended away.
+#
+# ponytail: `drain_overflow(limit=N)` is uncapped by the window on
+# purpose — a future STANDING worker must impose its own rate, or it
+# re-opens the desk-side flood this cap exists to damp. Docketed with
+# the worker.
+#
 # The remaining out-of-scope legs (this lands legs 2a, 3 and 5):
 # the content-keyed near-duplicate throttle (leg 1) needs a short-clock
 # key store keyed BEFORE a report exists — `intake_meta.report_meta` is
@@ -144,11 +157,17 @@ _ALLOWED_TIERS = {
 }
 
 
-def _validate(*, source_channel: str, verification_tier: str) -> None:
+def _validate(*, source_channel: str, verification_tier: str,
+              content_text) -> None:
     if source_channel not in _ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
         raise ValueError(f"unknown verification_tier {verification_tier!r}")
+    # Refused BY DESIGN rather than by accident: without this, a null
+    # body reached an AttributeError deep inside the priority
+    # computation, after the lock and after the drain.
+    if not isinstance(content_text, str) or not content_text.strip():
+        raise ValueError("content_text must be a non-empty string")
 
 
 def _window_counts(conn, *, tenant_id: str,
@@ -197,7 +216,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     # hold a row the drain would choke on forever — and that choke landed
     # on whichever member happened to arrive next.
     _validate(source_channel=source_channel,
-              verification_tier=verification_tier)
+              verification_tier=verification_tier,
+              content_text=content_text)
 
     # ponytail: the advisory lock serialises admission per
     # tenant × channel — measured ~7ms per queued submission, so ~7s at
@@ -290,57 +310,62 @@ def drain_overflow(conn, *, tenant_id: str, limit: int = 20) -> list[dict]:
 def _drain_locked(conn, *, tenant_id: str, limit: int) -> list[dict]:
     drained = []
     for _ in range(limit):
-        landed = None
-        with conn.transaction():
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT overflow_id, payload, priority "
-                    "FROM spine.intake_overflow WHERE tenant_id = %s "
-                    "ORDER BY array_position(%s::text[], priority), "
-                    "enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
-                    (tenant_id, list(_PRIORITIES)))
-                row = cur.fetchone()
-            if row is None:
-                break
-            overflow_id, payload, priority = row
-            try:
-                _validate(
-                    source_channel=payload.get("source_channel", ""),
-                    verification_tier=payload.get("verification_tier", ""))
-            except ValueError as exc:
-                # Dead-letter it and keep going — never stall the queue,
-                # and never fail the member who happened to arrive.
+        claimed: dict = {}
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT overflow_id, payload, priority "
+                        "FROM spine.intake_overflow WHERE tenant_id = %s "
+                        "ORDER BY array_position(%s::text[], priority), "
+                        "enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+                        (tenant_id, list(_PRIORITIES)))
+                    row = cur.fetchone()
+                if row is None:
+                    claimed["empty"] = True
+                else:
+                    overflow_id, payload, priority = row
+                    claimed["id"] = overflow_id
+                    claimed["payload"] = payload
+                    out = intake_report(
+                        conn, tenant_id=tenant_id,
+                        source_channel=payload["source_channel"],
+                        reporter_ref=payload.get("reporter_ref"),
+                        verification_tier=payload["verification_tier"],
+                        content_text=payload["content_text"],
+                        provenance=payload["provenance"],
+                        # door F5: the reporter's own "when" survives.
+                        occurred_at=payload.get("occurred_at"))
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "DELETE FROM spine.intake_overflow "
+                            "WHERE overflow_id = %s", (overflow_id,))
+                    drained.append({"priority": priority,
+                                    "overflow_id": str(overflow_id),
+                                    **out})
+        except Exception as exc:  # the row is poison, not the queue
+            if "id" not in claimed:
+                raise  # a failure that is not about any one row
+            # FRESH transaction: the row's own has already rolled back,
+            # so the dead-letter write cannot ride it.
+            with conn.transaction():
                 with conn.cursor() as cur:
                     cur.execute(
                         "INSERT INTO spine.staging_quarantine "
-                        "(tenant_id, staging_row, reason) VALUES "
-                        "(%s, %s, %s)",
+                        "(tenant_id, staging_row, reason) "
+                        "VALUES (%s, %s, %s)",
                         (tenant_id, json.dumps(
                             {"source": "spine.intake_overflow",
-                             "overflow_id": str(overflow_id),
-                             "payload": payload}),
-                         f"undrainable intake_overflow row: {exc}"))
+                             "overflow_id": str(claimed["id"]),
+                             "payload": claimed["payload"]}),
+                         f"undrainable intake_overflow row: "
+                         f"{type(exc).__name__}"))
                     cur.execute(
                         "DELETE FROM spine.intake_overflow "
-                        "WHERE overflow_id = %s", (overflow_id,))
-                continue
-            out = intake_report(
-                conn, tenant_id=tenant_id,
-                source_channel=payload["source_channel"],
-                reporter_ref=payload.get("reporter_ref"),
-                verification_tier=payload["verification_tier"],
-                content_text=payload["content_text"],
-                provenance=payload["provenance"],
-                # door F5: the reporter's own "when" survives the queue.
-                occurred_at=payload.get("occurred_at"))
-            with conn.cursor() as cur:
-                cur.execute(
-                    "DELETE FROM spine.intake_overflow "
-                    "WHERE overflow_id = %s", (overflow_id,))
-            landed = {"priority": priority,
-                      "overflow_id": str(overflow_id), **out}
-        if landed is not None:
-            drained.append(landed)
+                        "WHERE overflow_id = %s", (claimed["id"],))
+            continue
+        if claimed.get("empty"):
+            break
     return drained
 
 

@@ -375,6 +375,71 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
 
+    def test_any_undrainable_row_quarantines_door_r3a(self):
+        # DOOR R3-A (P1): my quarantine wrapped only `_validate` — which
+        # `intake_report` already does — leaving intake_report itself
+        # OUTSIDE the try. So every other failure (bad provenance, null
+        # content) propagated into the arriving member's submission AND
+        # wedged the queue permanently: every later drain raised on the
+        # same row, reintroducing R2-1's livelock through the poison
+        # door. The catch must be as wide as the failure, and the
+        # quarantine must ride a FRESH transaction, because the failed
+        # row's own transaction is already aborted. This is fold.py's
+        # standard, which I had modelled and then narrowed.
+        import json
+        cases = [
+            ("provenance shape", {"source_channel": "member_web",
+                                  "verification_tier": "unverified",
+                                  "content_text": "x", "provenance": {}}),
+            ("missing content", {"source_channel": "member_web",
+                                 "verification_tier": "unverified",
+                                 "provenance": {"source": "member_web",
+                                                "chain": "direct"}}),
+            ("null content", {"source_channel": "member_web",
+                              "verification_tier": "unverified",
+                              "content_text": None,
+                              "provenance": {"source": "member_web",
+                                             "chain": "direct"}}),
+        ]
+        for label, payload in cases:
+            with self.subTest(label):
+                with self.conn.cursor() as cur:
+                    cur.execute("DELETE FROM spine.intake_overflow")
+                    cur.execute("DELETE FROM spine.staging_quarantine")
+                    cur.execute(
+                        "INSERT INTO spine.intake_overflow (tenant_id, "
+                        "payload, priority) VALUES (%s, %s, 'normal')",
+                        (T, json.dumps(payload)))
+                text = f"A member arriving beside {label} poison."
+                out = self._submit(text)
+                self.assertIn(out["disposition"],
+                              ("admitted", "overflowed"),
+                              "the member's own report must survive")
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.reports "
+                            "WHERE content_text = %s", text)[0][0], 1)
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.staging_quarantine"
+                            )[0][0], 1, "the poison is dead-lettered")
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.intake_overflow"
+                            )[0][0], 0, "and never wedges the queue")
+
+    def test_empty_content_refused_at_entry(self):
+        # R3-A's sibling P3: content_text=None was refused only by
+        # accident, via an AttributeError deep inside the priority
+        # computation — after the lock and after the drain.
+        for bad in (None, ""):
+            with self.subTest(repr(bad)):
+                with self.assertRaises(ValueError):
+                    submit_report(
+                        self.conn, tenant_id=T,
+                        source_channel="member_web",
+                        reporter_ref="member-a@example.edu",
+                        verification_tier="unverified", content_text=bad,
+                        provenance={"source": "member_web",
+                                    "chain": "direct"})
+
     def test_queue_age_is_observable(self):
         # W14-2: the quiet-veto clock regime starts at card birth, so the
         # PRE-CARD queue needs its own age floor. Sustained age past the
