@@ -850,6 +850,20 @@ sorted; checked items are pruned once their proof is in the record.*
       slow round waits for a slot" when the measurement was a
       queue-wide outage that also sealed unerasable rows blaming the
       provider. Both are now cured, not docketed.
+      **A THIRD NUMBER CORRECTED, from `55ae265`'s message:** "the
+      corrected serial sabotage fails three tests and takes 156s against
+      6s" describes MY sabotage, which blocked at SUBMIT — harsher than
+      serial. A faithfully serial mutation (peak concurrency 1) fails
+      ONE test at 32s against a 31s baseline. The tests do discriminate;
+      the margin was smaller than the number implied.
+      **SIX CURES CLAIMED IN `55ae265` STILL HAVE NO WITNESS** (a door
+      mutated each and the suite stayed green): the skipped-step NULL
+      latency · parse-before-health · the `TimeoutError` mis-blame
+      between a provider's own error and our 30s backstop · the
+      `ProviderHealth` lock · the rolling-window trim · and the
+      first-progress seed binding only the FIRST step in dict order (at
+      a 0.5s seed, u5's first token arrived at 2.00s and was accepted).
+      Each wants a witness or an honest demotion to "not claimed".
       **What genuinely remains:** a skipped or never-dispatched step
       seals `latency_ms` NULL, so §8.1's p95 must exclude nulls or an
       outage reads as an improvement (the metric query does not exist
