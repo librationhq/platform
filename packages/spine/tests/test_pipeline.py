@@ -355,7 +355,7 @@ class PipelineTest(unittest.TestCase):
                 "was accepted — the budget bound only the first step")
             self.assertEqual(out["claims"][step].cause, "first_progress")
 
-    def test_an_INSTANT_failure_is_a_refusal_not_a_fabricated_timeout(self):
+    def test_an_INSTANT_failure_is_a_TRANSPORT_ERROR_not_a_fabricated_timeout(self):
         # A client raising before its first token was sealed
         # `first_progress` with a latency of ~4000ms and the exception
         # destroyed unread — so EVERY ordinary provider failure
@@ -369,7 +369,12 @@ class PipelineTest(unittest.TestCase):
             raise ConnectionRefusedError("nothing listening")
         out = self._run(call)
         u2 = out["claims"]["u2"]
-        self.assertEqual(u2.cause, "refusal")
+        # `transport_error`, not `refusal`: RENAMED because a door
+        # measured the conflation flooring six routine connection
+        # errors into §5.1a(iii)'s protected lane, ahead of an
+        # understood gas-leak card. A dead provider says nothing about
+        # what a report contains.
+        self.assertEqual(u2.cause, "transport_error")
         self.assertEqual(u2.detail, "ConnectionRefusedError")
         latency = self._q("SELECT latency_ms FROM spine.ai_runs WHERE "
                           "card_id = %s AND step = 'u2'", self.card)[0][0]

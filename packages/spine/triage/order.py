@@ -80,12 +80,41 @@ WITH q AS (
                    -- arrival-ordered queue IS a quiet inbox. A door
                    -- caught me declining that clause by way of a test
                    -- docstring rather than by a decision.
+                   -- The trigger set, and ONLY these two. §5.1a(iv) is
+                   -- the open-breaker floor; §5.1a(iii) is the model's
+                   -- own REFUSAL, unconditioned. `transport_error`,
+                   -- `first_progress`, `hard_timeout`, `not_dispatched`
+                   -- and `invalid_output` are the wire failing or us
+                   -- failing, and neither says anything about what the
+                   -- report contains. `test_the_floor_TRIGGER_SET_is_
+                   -- exactly_two` pins this, because a door widened it
+                   -- silently to four and the suite stayed green.
                    AND (s.payload->'cause' @> '"breaker_open"'
-                        OR s.payload->'cause' @> '"refusal"')) AS degraded
+                        OR s.payload->'cause' @> '"refusal"')) AS degraded,
+         EXISTS (SELECT 1 FROM spine.event_staging s2
+                 WHERE s2.tenant_id = c.tenant_id AND s2.card_id = c.card_id
+                   AND s2.literal = 'understand.pipeline_degraded'
+                   AND s2.payload->'cause' @> '"refusal"') AS refused
   FROM spine.cards c
   WHERE c.tenant_id = %s AND c.base = 'triage_review')
 SELECT card_id, tier_rank, degraded FROM q
-ORDER BY CASE WHEN degraded THEN tier_rank
+-- A TRIPWIRE TIER SORTS FIRST WHATEVER ELSE IS TRUE. This read
+-- `CASE WHEN degraded THEN tier_rank ELSE 'normal'`, which DISCARDED a
+-- non-degraded card's own tripwire tier: a door measured an understood
+-- gas-leak card — tripwire hit, `pipeline_completed`, nothing degraded,
+-- routed to triage on a hedged U2 — pinned to rank `normal`. This
+-- module's own docstring already conceded that a tripwire hit sorting
+-- first is never wrong.
+--
+-- AND A REFUSAL RANKS AT TRIPWIRE-ADJACENT, not at its own tier.
+-- §5.1a(iii) asks for "tripwire-first triage priority" for a report THE
+-- TRIPWIRE DIDN'T CATCH — so by construction that card's tier is not
+-- `tripwire_lexicon`, and ranking it by its own tier left it exactly
+-- where it was. Measured: a stalking report the tripwire missed sat 6th
+-- of 6, `floored=True` and unmoved.
+ORDER BY CASE WHEN tier_rank = 1 THEN 1
+              WHEN refused THEN 1
+              WHEN degraded THEN tier_rank
               ELSE array_position({_LAW}, 'normal') END,
          created_at, card_id
 LIMIT %s

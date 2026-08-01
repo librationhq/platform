@@ -973,6 +973,33 @@ sorted; checked items are pruned once their proof is in the record.*
       corrected in 0014's header · a QUARANTINED `pipeline_degraded`
       still floors the queue: over-protection, therefore safe, but the
       module never named the case.
+- [ ] **DOCKET · G-14 piece 4's SECOND door (a P0 + 4 P1s, all cured).**
+      **What it CONFIRMED, and this matters because it was the sharpest
+      objection:** 0014's 38.6x survives the SHAPE question — it
+      re-measured 37.3x at the committed shape and **30.8x with §5.2-style
+      MERGED cards at 40 reports each**; the gain only collapses at a
+      distribution intake cannot create, and the plan shows the tier
+      subquery burning 98.5% of the buffers. The fold's "about 2.7x" is
+      honest (it measured 3.0x). **Residues NOT cured:** the floor cures
+      the tier a report LANDS with, not its WAIT — `_CLAIM_SQL` still
+      claims by the stale queue `priority`, so the same emergency is
+      claimed 11th of 21; re-tiering at claim time is one model-free
+      string scan · `spine.cards` is the SAME doctrine one table out —
+      never deletes, seq-scanned, and a partial index
+      `(tenant_id, created_at, card_id) WHERE base='triage_review'`
+      measured another **5.9x** (2.677ms → 0.452ms), turning O(all cards
+      ever) into O(queue) · `drain_overflow` RETURNS `priority='normal'`
+      for a row it wrote as `tripwire_lexicon` (one line: reuse the
+      floored value) · `SET NOT NULL` takes ACCESS EXCLUSIVE + a full
+      scan, a stronger lock class than the ShareLock 0008's CONCURRENTLY
+      doctrine names — cure when it matters via `CHECK … NOT VALID` →
+      `VALIDATE` → `SET NOT NULL` · `intake_priority` is NOT in the
+      sealed `report.received` payload, so the chain cannot say why a
+      card sorted where it did — against `order.py`'s own "a queue that
+      reorders itself without saying why is not something a person can
+      trust at 2 AM" · pre-existing and adjacent: a drained tripwire hit
+      sets `overlay='engaged'`, and `POST …/deflection_rendered` reads
+      that as a LIVE deflection for a reporter who left long ago.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`

@@ -14,6 +14,7 @@
 # right.
 import json
 import pathlib
+import re
 import sys
 import unittest
 
@@ -210,8 +211,9 @@ class TriageFloorTest(unittest.TestCase):
                          "must carry that judgment")
 
     def test_a_TRIPWIRE_hit_can_never_land_BELOW_its_own_lane(self):
-        """A door's repro. The lexicon only grows — this repo has bumped
-        it five times — so a report queued under an older version can
+        """A door's repro. The lexicon only grows — four bumps so far
+        (v1 → v1.2 → v1.3 → v1.4 → v1.5) — so a report queued under an
+        older version can
         come back matching. It arrived with `overlay='engaged'` and a
         sealed `tripwire.hit=True` beside `intake_priority='normal'`,
         and the floor sorted it 21st of 21."""
@@ -257,8 +259,15 @@ class TriageFloorTest(unittest.TestCase):
         triage priority), never to a quiet inbox — safety refusals
         correlate with exactly the most alarming content." An
         arrival-ordered queue IS a quiet inbox."""
+        # PLAIN ENGLISH on the refused card. With LEP text this passed
+        # on the tier the breaker clause already witnessed, not on the
+        # refusal — and §5.1a(iii) is scoped to "a report THE TRIPWIRE
+        # DIDN'T CATCH", whose tier is by definition not the protected
+        # one. A door swapped it to English and it FAILED.
         early = self._submit(EN, ref="r1@example.edu")["card_id"]
-        later = self._submit(LEP, ref="r2@example.edu")["card_id"]
+        later = self._submit("The same person waited outside my office "
+                             "again today and would not give a name",
+                             ref="r2@example.edu")["card_id"]
         self._to_triage(early)
         self._to_triage(later, degraded_cause="refusal")
         got = [c["card_id"] for c in self._order()
@@ -266,6 +275,84 @@ class TriageFloorTest(unittest.TestCase):
         self.assertEqual(got, [later, early],
                          "a refusal sorted behind an ordinary card by "
                          "arrival — which is the quiet inbox the law names")
+
+    def test_a_TRANSPORT_error_does_NOT_floor_the_queue(self):
+        """THE P0. `refusal` carried every connection error, and the
+        floor took them all: a door measured six routine
+        `ConnectionRefusedError`s pushing an understood GAS-LEAK card
+        from first in the queue to LAST OF SEVEN. A dead provider says
+        nothing about what a report contains."""
+        emergency = self._submit("There is a gas leak in the basement "
+                                 "of the science building",
+                                 ref="g1@example.edu")["card_id"]
+        noisy = self._submit(LEP, ref="g2@example.edu")["card_id"]
+        self._to_triage(emergency)
+        self._to_triage(noisy, degraded_cause="transport_error")
+        got = [c["card_id"] for c in self._order()
+               if c["card_id"] in {emergency, noisy}]
+        self.assertEqual(got, [emergency, noisy],
+                         "a connection error floored an unrelated card "
+                         "ahead of an understood emergency")
+
+    def test_a_TRIPWIRE_card_sorts_first_even_when_NOTHING_degraded(self):
+        """The amplifier the door found. The sort read `CASE WHEN
+        degraded THEN tier_rank ELSE 'normal'`, DISCARDING a
+        non-degraded card's own tripwire tier — so a gas-leak card that
+        was understood FINE and reached triage on a hedged U2 was pinned
+        to rank `normal`."""
+        ordinary = self._submit(EN, ref="t1@example.edu")["card_id"]
+        fire = self._submit("There is a fire in the west stairwell",
+                            ref="t2@example.edu")["card_id"]
+        self._to_triage(ordinary)
+        self._to_triage(fire)                      # nothing degraded
+        got = [c["card_id"] for c in self._order()
+               if c["card_id"] in {ordinary, fire}]
+        self.assertEqual(got, [fire, ordinary],
+                         "a tripwire hit sorted behind an ordinary card "
+                         "by arrival — this module's own docstring says "
+                         "a tripwire sorting first is never wrong")
+
+    def test_the_floor_TRIGGER_SET_is_exactly_two(self):
+        """A TRIPWIRE. A door widened the set from two causes to four
+        (by inverting it to `NOT invalid_output`) and all 203 tests
+        stayed green. This commit itself widened it by one; the next
+        widening must not be silent."""
+        sql = strip_comments(order_mod._ORDER_SQL)
+        triggers = set(re.findall(r"cause' @> '\"([a-z_]+)\"'", sql))
+        self.assertEqual(triggers, {"breaker_open", "refusal"},
+                         "the floor's trigger set changed — §5.1a(iii) "
+                         "and (iv) name exactly these two, and every "
+                         "other cause is the wire failing or us failing")
+
+    # ── 0014's two halves, each witnessed ─────────────────────────────
+    def test_a_report_with_NO_TIER_is_refused_BY_NAME(self):
+        """0014's `SET NOT NULL`. Deleting it left all 203 tests green.
+        A lost tier read as `normal` — the UNSAFE direction for an
+        anti-starvation floor, and indistinguishable from a report
+        genuinely judged ordinary."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (T,))
+            card = cur.fetchone()[0]
+        with self.assertRaises(psycopg.errors.NotNullViolation):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance) VALUES (%s, %s, 'member_web', "
+                    "'unverified', 'x', '{}')", (T, card))
+
+    def test_the_per_card_report_index_EXISTS(self):
+        """A TRIPWIRE, stated as one — 0008's own second guard shape.
+        Deleting `CREATE INDEX reports_by_card` from 0014 left all 203
+        green, because no unit-scale plan turns on it. The BEHAVIOURAL
+        proof is the measurement in 0014's header (94.440ms → 2.445ms at
+        50k reports); this catches the statement vanishing."""
+        rows = self._q("SELECT indexdef FROM pg_indexes WHERE schemaname = "
+                       "'spine' AND indexname = 'reports_by_card'")
+        self.assertEqual(len(rows), 1, "0014's index statement vanished")
+        self.assertIn("tenant_id", rows[0][0])
+        self.assertIn("card_id", rows[0][0])
 
     # ── the queue must be deterministic and say why ───────────────────
     def test_the_sort_ASKS_for_a_deterministic_tiebreak(self):

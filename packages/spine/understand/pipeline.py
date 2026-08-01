@@ -342,7 +342,14 @@ def _await_round(pending: dict, health: ProviderHealth,
         latency = int((slot.done_at - slot.started) * 1000)
         if slot.exc is not None:
             health.record(False, latency)
-            out[step] = (Abstained(cause="refusal",
+            # THE WIRE'S FAILURE, not the model's. This sealed
+            # `refusal`, and §5.1a(iii) floors a refusal into the
+            # protected triage lane on the strength of "safety refusals
+            # correlate with exactly the most alarming content" — an
+            # inference a connection error cannot support. A door
+            # measured six routine `ConnectionRefusedError`s pushing an
+            # understood GAS-LEAK card from first to LAST of seven.
+            out[step] = (Abstained(cause="transport_error",
                                    detail=type(slot.exc).__name__), latency)
             continue
         # PARSE BEFORE RECORDING HEALTH: a provider that is up but

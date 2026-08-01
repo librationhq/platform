@@ -71,14 +71,30 @@ class Abstained(BaseModel):
     blamed for a queue it never saw), and the seam is now explicit: the
     causes above are about something that happened on the wire, this one
     is about us.
+
+    **AND `refusal` MEANS THE MODEL DECLINED — NOTHING ELSE.** It
+    carried every transport failure too (connection refused, 401, 429,
+    500, DNS), and one literal meaning two things is not a naming
+    problem here: §5.1a(iii) floors a REFUSAL into the protected triage
+    lane because "safety refusals correlate with exactly the most
+    alarming content", and a door measured what the conflation then did
+    — six unrelated cards, one connection error each, no outage at all,
+    floored AHEAD OF AN UNDERSTOOD GAS-LEAK CARD, which went from first
+    in the queue to last of seven. A dead provider says nothing whatever
+    about a report's content. `transport_error` is the wire's failure
+    and carries no such inference.
+
+    Nothing produces `refusal` today: it needs a client that can read a
+    `stop_reason`, and until that lands the honest state is that this
+    system CANNOT detect a safety refusal — stated, not papered over.
     """
 
     model_config = _STRICT
 
     abstained: Literal[True] = True
-    cause: Literal["refusal", "first_progress", "hard_timeout",
-                   "breaker_open", "invalid_output", "low_confidence",
-                   "not_dispatched"]
+    cause: Literal["refusal", "transport_error", "first_progress",
+                   "hard_timeout", "breaker_open", "invalid_output",
+                   "low_confidence", "not_dispatched"]
     detail: str | None = None
 
 
