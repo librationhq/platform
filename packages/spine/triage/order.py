@@ -32,14 +32,31 @@ leave the queue mis-ordered until some batch ran — reintroducing the
 exact harm this module exists to prevent. The folded chain remains the
 record; ordering a work queue is not a claim about what happened.
 
-**THE FLOOR IS CONDITIONED ON DEGRADATION, AS THE LAW WRITES IT.** It is
-tempting to sort by tier unconditionally — a tripwire hit sorting first
-is never wrong. But the law puts the floor under the open-breaker
-clause, and an unconditional tier sort would put a genuinely urgent
-English report behind an ordinary LEP one. Inventing extra safety is
-still inventing. When §5.2 gives the console real urgency, the
-non-degraded branch sorts by that; until then it sorts by arrival, and
-that is docketed rather than disguised.
+**THE FLOOR IS CONDITIONED ON DEGRADATION — EXCEPT THE TRIPWIRE LANE,
+AND THAT IS A REVERSAL, RECORDED.** This paragraph used to decline
+unconditional tier-sorting by name: "inventing extra safety is still
+inventing". Then a door measured what conditioning cost — a gas-leak
+card, tripwire hit, understood CLEANLY with nothing degraded, reaching
+triage on a hedged U2, was pinned to rank `normal` behind six cards that
+had merely lost a connection. The decision is reversed for rank 1 ONLY:
+a TRIPWIRE tier sorts first whatever else is true. The rest of the old
+reasoning still holds and still applies — a non-degraded LEP card is NOT
+hoisted, because putting an ordinary LEP report ahead of a genuinely
+urgent English one is exactly the invention that paragraph refused.
+(The commit that made this change quoted the concession clause above as
+its warrant, which read the paragraph backwards: the sentence after it
+declined the move. Saying so here is the point of an append-only
+record.)
+
+**TWO CLAUSES, TWO TRIGGER SETS.** §5.1a(iii) floors a model's own
+REFUSAL — "safety refusals correlate with exactly the most alarming
+content" — to tripwire-first priority, with no breaker required.
+§5.1a(iv) floors LEP-tier intake during an OUTAGE, and an outage is any
+cause meaning the model did not answer. Collapsing them cost the
+leading edge of every outage: with only `breaker_open` triggering, the
+first four LEP cards of a dead-provider run sealed `transport_error`
+before the breaker's sample floor was reached, and a door measured them
+sorting BEHIND the later ones — 4 of 8 unfloored.
 
 A CARD, NOT A REPORT: the tier is the strongest tier among the card's
 reports (`min` over the law-order position). That is not de-duplication
@@ -80,24 +97,22 @@ WITH q AS (
                    -- arrival-ordered queue IS a quiet inbox. A door
                    -- caught me declining that clause by way of a test
                    -- docstring rather than by a decision.
-                   -- The trigger set, and ONLY these two. §5.1a(iv) is
-                   -- the open-breaker floor; §5.1a(iii) is the model's
-                   -- own REFUSAL, unconditioned. `transport_error`,
-                   -- `first_progress`, `hard_timeout`, `not_dispatched`
-                   -- and `invalid_output` are the wire failing or us
-                   -- failing, and neither says anything about what the
-                   -- report contains. `test_the_floor_TRIGGER_SET_is_
-                   -- exactly_two` pins this, because a door widened it
-                   -- silently to four and the suite stayed green.
+                   -- §5.1a(iv)'s OUTAGE set: every cause that means the
+                   -- model did not answer. `invalid_output` and
+                   -- `low_confidence` are excluded BY NAME — the model
+                   -- answered, just badly, which is not an outage.
                    AND (s.payload->'cause' @> '"breaker_open"'
-                        OR s.payload->'cause' @> '"refusal"')) AS degraded,
+                        OR s.payload->'cause' @> '"transport_error"'
+                        OR s.payload->'cause' @> '"first_progress"'
+                        OR s.payload->'cause' @> '"hard_timeout"'
+                        OR s.payload->'cause' @> '"not_dispatched"')) AS degraded,
          EXISTS (SELECT 1 FROM spine.event_staging s2
                  WHERE s2.tenant_id = c.tenant_id AND s2.card_id = c.card_id
                    AND s2.literal = 'understand.pipeline_degraded'
                    AND s2.payload->'cause' @> '"refusal"') AS refused
   FROM spine.cards c
   WHERE c.tenant_id = %s AND c.base = 'triage_review')
-SELECT card_id, tier_rank, degraded FROM q
+SELECT card_id, tier_rank, degraded, refused FROM q
 -- A TRIPWIRE TIER SORTS FIRST WHATEVER ELSE IS TRUE. This read
 -- `CASE WHEN degraded THEN tier_rank ELSE 'normal'`, which DISCARDED a
 -- non-degraded card's own tripwire tier: a door measured an understood
@@ -106,12 +121,15 @@ SELECT card_id, tier_rank, degraded FROM q
 -- module's own docstring already conceded that a tripwire hit sorting
 -- first is never wrong.
 --
--- AND A REFUSAL RANKS AT TRIPWIRE-ADJACENT, not at its own tier.
--- §5.1a(iii) asks for "tripwire-first triage priority" for a report THE
--- TRIPWIRE DIDN'T CATCH — so by construction that card's tier is not
--- `tripwire_lexicon`, and ranking it by its own tier left it exactly
--- where it was. Measured: a stalking report the tripwire missed sat 6th
--- of 6, `floored=True` and unmoved.
+-- AND A REFUSAL RANKS TRIPWIRE-FIRST — the law's own words — not at its
+-- own tier. §5.1a(iii) asks for "tripwire-first triage priority" for a
+-- report THE TRIPWIRE DIDN'T CATCH, so by construction that card's tier
+-- is not `tripwire_lexicon`, and ranking it by its own tier left it
+-- exactly where it was: a stalking report the tripwire missed sat 6th
+-- of 6, `floored=True` and unmoved. Rank 1 is what "tripwire-FIRST"
+-- means; the LEP lane's rank 2 is what the law elsewhere calls
+-- "tripwire-ADJACENT", and an earlier comment here used the second
+-- phrase for the first thing.
 ORDER BY CASE WHEN tier_rank = 1 THEN 1
               WHEN refused THEN 1
               WHEN degraded THEN tier_rank
@@ -133,5 +151,9 @@ def triage_order(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
         cur.execute(_ORDER_SQL, (tenant_id, limit))
         return [{"card_id": str(card_id),
                  "tier": PRIORITY_ORDER[rank - 1],   # array_position is 1-based
-                 "floored": bool(degraded)}
-                for card_id, rank, degraded in cur.fetchall()]
+                 # BOTH clauses, and reported so the operator can see
+                 # WHY: a door found `refused` computed and never
+                 # selected, so a card hoisted by §5.1a(iii) came back
+                 # `floored=False`.
+                 "floored": bool(degraded or refused)}
+                for card_id, rank, degraded, refused in cur.fetchall()]

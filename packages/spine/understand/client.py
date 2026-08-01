@@ -61,10 +61,23 @@ import socket
 import threading
 import time
 
-#: The socket's own timeout. NOT the deadline — see the module
-#: docstring. Small enough that a dead connection is noticed promptly
-#: and never so large that it masks the watchdog.
-SOCKET_TIMEOUT_SECONDS = 5.0
+#: The socket's own per-operation timeout. NOT the deadline — see the
+#: module docstring.
+#:
+#: **IT WAS 5.0s, AND ITS OWN COMMENT ("never so large that it masks the
+#: watchdog") WAS FALSE**: §5.1's first-progress budget is 4.0s, so 5.0
+#: masked it exactly. Worse, the watchdog was armed AFTER `connect()`,
+#: so the connect and TLS handshake ran with no watchdog at all and only
+#: that oversized timeout to bound them — a door measured a blackholed
+#: provider taking **5.01s** against a law that aborts at 4 and promises
+#: the card lands raw in triage inside 5. This module's whole thesis,
+#: unapplied to its own first ten lines.
+#:
+#: It is derived from the call's own budget now, and the watchdog's
+#: clock starts BEFORE the connect, so the deadline covers every second
+#: the call actually costs.
+def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
+    return max(0.05, min(first_progress, hard_timeout))
 
 
 class CallAborted(Exception):
@@ -80,6 +93,14 @@ class CallAborted(Exception):
         self.cause = cause          # "first_progress" | "hard_timeout"
 
 
+class ProviderHTTPError(RuntimeError):
+    """The provider answered with a status, and it was a refusal."""
+
+
+class StreamTruncated(RuntimeError):
+    """The stream ended before the provider said it was done."""
+
+
 class _Watchdog:
     """Enforces both deadlines against ELAPSED time, and aborts for real.
 
@@ -90,10 +111,13 @@ class _Watchdog:
     """
 
     def __init__(self, sock, first_progress: float, hard_timeout: float,
-                 clock=time.monotonic):
+                 clock=time.monotonic, started: float | None = None):
         self._sock = sock
         self._clock = clock
-        self._started = clock()
+        # `started` is passed in so the budget COVERS THE CONNECT. Taking
+        # it here started the clock after the handshake, which is the
+        # window a door measured running unguarded.
+        self._started = clock() if started is None else started
         self._first_progress = first_progress
         self._hard_timeout = hard_timeout
         self._progressed = False
@@ -152,23 +176,48 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     PROVIDER rather than about total latency.
     """
     cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
-    conn = cls(host, port, timeout=SOCKET_TIMEOUT_SECONDS)
+    started = time.monotonic()
+    conn = cls(host, port,
+               timeout=_socket_timeout(first_progress_seconds,
+                                       hard_timeout_seconds))
     dog = None
     try:
+        # The connect is bounded by the SOCKET timeout, which is now at
+        # most the first-progress budget; everything after it is bounded
+        # by the watchdog, whose clock started before the connect.
         conn.connect()
+        # THE READ PHASE GETS A GENEROUS SOCKET TIMEOUT, and that is not
+        # a retreat — it is what makes the watchdog the only deadline.
+        # A buffered socket reader CANNOT BE RESUMED after a timeout
+        # ("cannot read from timed out object"), so a socket timeout
+        # shorter than a legitimate inter-token gap does not poll, it
+        # DESTROYS the stream. The budget therefore bounds the CONNECT
+        # (above, where nothing else can) and the watchdog bounds
+        # everything after it (where it can act on elapsed time whatever
+        # the stream is dribbling).
+        conn.sock.settimeout(hard_timeout_seconds + 5.0)
         dog = _Watchdog(conn.sock, first_progress_seconds,
-                        hard_timeout_seconds)
+                        hard_timeout_seconds, started=started)
         dog.start()
         conn.request("POST", path, body=json.dumps(body),
                      headers={**headers, "accept": "text/event-stream"})
         resp = conn.getresponse()
         if resp.status >= 400:
             # A refusal the provider MADE, distinct from one we made.
-            raise RuntimeError(f"provider returned HTTP {resp.status}")
+            # Its own type so the sealed `detail` says more than
+            # "RuntimeError" — 429, 401 and 529 want different responses
+            # and flattening them is docketed.
+            raise ProviderHTTPError(f"provider returned HTTP {resp.status}")
         chunks: list[str] = []
         first = True
+        done = False
         while True:
-            line = resp.readline()
+            # BOUNDED. `http.client` caps HEADER lines at 65 536 and the
+            # body at none: a door fed one unterminated line and measured
+            # RSS go from 25 MB to 449 MB inside a 2.0s budget. At §5.1's
+            # 30s backstop that is multi-gigabyte, and an OOM takes every
+            # concurrent card with it.
+            line = resp.readline(65536)
             if not line:
                 break
             line = line.strip()
@@ -180,6 +229,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 on_progress()
             data = line[5:].strip()
             if data == b"[DONE]":
+                done = True
                 break
             chunks.append(data.decode("utf-8", "replace"))
         # DID WE END THIS? `shutdown(SHUT_RDWR)` makes the pending recv
@@ -190,6 +240,17 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         # immutable `ai_runs` row under a `step_completed` literal.
         if dog.cause is not None:
             raise CallAborted(dog.cause)
+        # AND A STREAM THE PROVIDER TRUNCATED IS NOT AN ANSWER EITHER.
+        # Red-first caught this for OUR abort; the provider hanging up
+        # mid-stream is the commoner case and the identical harm — a
+        # door sent headers-then-close and got `{'events': []}` with no
+        # error, and half a stream indistinguishable from a whole one.
+        # The runner turns this into an abstention, so the card still
+        # reaches an operator: degraded to a good inbox, never silence.
+        if not done:
+            raise StreamTruncated(
+                f"stream ended after {len(chunks)} event(s) without "
+                "[DONE] — a truncated answer is not a short one")
         return {"events": chunks}
     except OSError as exc:
         # The watchdog's shutdown surfaces here. Its cause is OURS and

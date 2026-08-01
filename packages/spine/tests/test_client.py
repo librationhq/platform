@@ -65,6 +65,9 @@ class _Server:
                 while True:
                     time.sleep(0.1)
                     c.sendall(_chunk(b": keepalive\n"))
+            if self.mode == "token_then_close":
+                c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
+                return                              # hangs up mid-stream
             if self.mode == "token_then_hang":
                 c.sendall(_chunk(b"data: {\"t\":1}\n\n"))
                 time.sleep(30)
@@ -86,6 +89,24 @@ class _Server:
         except OSError:
             pass                                    # we hung up on it
         finally:
+            # DRAIN BEFORE CLOSING. `http.client` sends headers and body
+            # in TWO `send()` calls and this handler does ONE `recv`, so
+            # the body often sits unread — and `close()` on a socket with
+            # unread data sends **RST, not FIN**, which discards the
+            # client's still-buffered response mid-read. That is the
+            # `ConnectionResetError` I recorded as "unreproduced": a door
+            # measured it at 5/35 paired runs (14.3%) and 1/12 full-suite
+            # runs (8.3%), and located it correctly — it fires in the two
+            # tests whose server closes CLEANLY, not in the aborted-call
+            # test I had named, which merely runs next. Draining takes it
+            # to 0/100. A harness bug, but the gate is the success
+            # condition and it was nondeterministic at ~8%.
+            try:
+                c.shutdown(socket.SHUT_WR)
+                while c.recv(65536):
+                    pass
+            except OSError:
+                pass
             try:
                 c.close()
             except OSError:
@@ -193,6 +214,37 @@ class ClientSeamTest(unittest.TestCase):
         self.assertEqual(len(out["events"]), 2,
                          "a healthy answer was killed by a budget that "
                          "stopped applying the moment it began")
+
+    def test_a_TRUNCATED_stream_is_NOT_an_answer(self):
+        """Red-first cured this for OUR abort; the provider hanging up
+        mid-stream is the commoner case and the identical harm — a door
+        sent headers-then-close and got `{'events': []}` with no error,
+        and half a stream indistinguishable from a whole one."""
+        from packages.spine.understand.client import StreamTruncated
+        with self.assertRaises(StreamTruncated):
+            self._call("token_then_close", first=1.0, hard=3.0)
+
+    def test_ONE_LINE_cannot_exhaust_memory(self):
+        """`http.client` caps HEADER lines at 65 536 and the body at
+        none: a door fed one unterminated line and measured RSS go from
+        25 MB to 449 MB inside a 2.0s budget. At the 30s backstop that
+        is multi-gigabyte, and an OOM takes every concurrent card."""
+        import re as _re
+        src = pathlib.Path(
+            "packages/spine/understand/client.py").resolve()
+        if not src.exists():
+            src = pathlib.Path(__file__).resolve().parents[1] / "understand/client.py"
+        self.assertRegex(src.read_text(), r"readline\(\s*65536\s*\)",
+                         "the body read is unbounded again")
+
+    def test_the_CONNECT_is_bounded_by_the_call_s_own_budget(self):
+        """The watchdog is armed after `connect()`, so the connect and
+        TLS handshake are bounded by the SOCKET timeout alone — and it
+        was 5.0s against a 4.0s law, its own comment claiming it was
+        "never so large that it masks the watchdog"."""
+        from packages.spine.understand.client import _socket_timeout
+        self.assertLessEqual(_socket_timeout(4.0, 30.0), 4.0)
+        self.assertLessEqual(_socket_timeout(0.2, 0.8), 0.2)
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         srv = _Server("good")

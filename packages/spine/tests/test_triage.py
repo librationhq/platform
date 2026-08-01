@@ -264,17 +264,32 @@ class TriageFloorTest(unittest.TestCase):
         # refusal — and §5.1a(iii) is scoped to "a report THE TRIPWIRE
         # DIDN'T CATCH", whose tier is by definition not the protected
         # one. A door swapped it to English and it FAILED.
+        # THE LEP CARD ARRIVES FIRST — that is what makes this
+        # discriminate. At rank 2 the refused card TIES with the LEP
+        # lane and the arrival tiebreak hands the tie to whoever came
+        # first, so with the LEP card later the mutation hid completely.
         early = self._submit(EN, ref="r1@example.edu")["card_id"]
+        lep = self._submit(LEP, ref="r3@example.edu")["card_id"]
         later = self._submit("The same person waited outside my office "
                              "again today and would not give a name",
                              ref="r2@example.edu")["card_id"]
         self._to_triage(early)
+        self._to_triage(lep, degraded_cause="breaker_open")
         self._to_triage(later, degraded_cause="refusal")
+        # A DEGRADED LEP CARD, ARRIVING FIRST, is what makes this
+        # discriminate. Without it the refused card is `normal` (rank 3)
+        # and sorts ahead of an ordinary card at rank 1 OR rank 2 — a
+        # door mutated `WHEN refused THEN 1` to `THEN 2` and the witness
+        # never noticed. "Tripwire-FIRST" is rank 1; rank 2 is the LEP
+        # lane the law elsewhere calls "tripwire-adjacent", and only a
+        # rank-2 card in the queue can tell them apart.
         got = [c["card_id"] for c in self._order()
-               if c["card_id"] in {early, later}]
-        self.assertEqual(got, [later, early],
+               if c["card_id"] in {early, later, lep}]
+        self.assertEqual(got, [later, lep, early],
                          "a refusal sorted behind an ordinary card by "
-                         "arrival — which is the quiet inbox the law names")
+                         "arrival — the quiet inbox the law names — or "
+                         "behind the LEP lane, which is tripwire-ADJACENT "
+                         "where §5.1a(iii) says tripwire-FIRST")
 
     def test_a_TRANSPORT_error_does_NOT_floor_the_queue(self):
         """THE P0. `refusal` carried every connection error, and the
@@ -312,17 +327,27 @@ class TriageFloorTest(unittest.TestCase):
                          "by arrival — this module's own docstring says "
                          "a tripwire sorting first is never wrong")
 
-    def test_the_floor_TRIGGER_SET_is_exactly_two(self):
+    def test_the_floor_TRIGGER_SETS_are_the_laws_two_clauses(self):
         """A TRIPWIRE. A door widened the set from two causes to four
         (by inverting it to `NOT invalid_output`) and all 203 tests
         stayed green. This commit itself widened it by one; the next
         widening must not be silent."""
         sql = strip_comments(order_mod._ORDER_SQL)
         triggers = set(re.findall(r"cause' @> '\"([a-z_]+)\"'", sql))
-        self.assertEqual(triggers, {"breaker_open", "refusal"},
-                         "the floor's trigger set changed — §5.1a(iii) "
-                         "and (iv) name exactly these two, and every "
-                         "other cause is the wire failing or us failing")
+        # TWO SETS, because the law has two clauses. §5.1a(iii) is the
+        # model's own refusal. §5.1a(iv) is an OUTAGE — every cause
+        # meaning the model did not answer. `invalid_output` and
+        # `low_confidence` are excluded BY NAME: the model answered,
+        # just badly, and that is not an outage.
+        self.assertEqual(
+            triggers,
+            {"refusal", "breaker_open", "transport_error",
+             "first_progress", "hard_timeout", "not_dispatched"},
+            "the floor's trigger set changed — collapsing it to "
+            "`breaker_open` alone cost the LEADING EDGE of every "
+            "outage: the first four LEP cards of a dead-provider run "
+            "seal `transport_error` before the breaker's sample floor "
+            "is reached, and sorted behind the later ones")
 
     # ── 0014's two halves, each witnessed ─────────────────────────────
     def test_a_report_with_NO_TIER_is_refused_BY_NAME(self):

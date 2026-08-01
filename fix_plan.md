@@ -1023,6 +1023,28 @@ sorted; checked items are pruned once their proof is in the record.*
       trust at 2 AM" · pre-existing and adjacent: a drained tripwire hit
       sets `overlay='engaged'`, and `POST …/deflection_rendered` reads
       that as a LIVE deflection for a reporter who left long ago.
+- [ ] **DOCKET · the SIXTH door (5 P1s, all cured).** **It root-caused
+      the residue I had recorded as unreproducible: a 14.3% flake
+      (5/35 paired runs, 1/12 full-suite) that fails the ORACLE** — and
+      I had located it at the wrong test, the one that merely runs after
+      the failing one. `http.client` sends headers and body in TWO
+      `send()` calls; the fake server did ONE `recv`; `close()` with
+      unread data sends **RST, not FIN**, discarding the client's
+      buffered response. Draining first takes it to 0/100 (my own
+      sabotage reproduced 4/25 = 16% without the drain). **What it
+      CONFIRMED under attack:** the fd-reuse P0 does not exist (CPython
+      clears `sock_fd` before the close syscall, so a late `shutdown`
+      can only hit EBADF — 0/400 in the race), 40 concurrent calls leak
+      no watchdogs, TLS aborts work, and the 3.07s / EOF-not-raise /
+      four-lexicon-bump claims are all TRUE. **Residues NOT cured:** a
+      4xx/5xx still flattens 429 vs 401 vs 529 into one `detail`
+      (`ProviderHTTPError` now names the class; the STATUS is not
+      carried) · the `low_confidence` cause is omitted from `order.py`'s
+      excluded-by-name list, the sixth of six · `test_client.py`'s
+      `before = threading.active_count()` is dead residue of the
+      twice-wrong thread witness · `tls=` is untested in-repo (the door
+      exercised it by hand and it works) · `decode(..., "replace")` and
+      the 4xx raise both survive mutation.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`

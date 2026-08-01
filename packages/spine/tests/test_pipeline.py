@@ -411,6 +411,28 @@ class PipelineTest(unittest.TestCase):
                          "the client said WHICH budget ended the call and "
                          "the row blamed the wire instead")
 
+    def test_an_UNMODELLED_abort_cause_does_not_take_the_card_down(self):
+        """`CallAborted.cause` is typed by a comment. An unmodelled
+        string reached pydantic and raised out of the whole round —
+        no `pipeline_degraded`, no `pipeline_completed`, no route, one
+        `ai_runs` row and silence, against "NOTHING IS EVER LOST"."""
+        from packages.spine.understand.client import CallAborted
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                return _claim(step)
+            raise CallAborted("connect_timeout")     # not in the contract
+        out = self._run(call)
+        self.assertEqual(out["claims"]["u2"].cause, "transport_error")
+        self.assertIn("unmodelled", out["claims"]["u2"].detail)
+        self.assertEqual(out["route"], "triage_review")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.event_staging WHERE "
+                    "card_id = %s AND literal LIKE 'understand.pipeline%%'",
+                    self.card)[0][0], 1,
+            "the card must still seal its own verdict")
+
     def test_a_hung_provider_does_NOT_own_the_process_exit(self):
         # `shutdown(wait=False, cancel_futures=True)` cancels QUEUED
         # futures only, and pool workers are non-daemon, so

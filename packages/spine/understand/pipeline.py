@@ -97,6 +97,10 @@ BREAKER = {
     "open_seconds": 30.0,
 }
 
+#: The causes a client may legitimately hand back. Anything else is a
+#: programming error in the client, and a card must not die of one.
+_ABORT_CAUSES = frozenset({"first_progress", "hard_timeout", "refusal"})
+
 #: §5.1's DAG, as data.
 ROUNDS: tuple[tuple[str, ...], ...] = (
     ("u1",), ("u2", "u3", "u4", "u5"), ("u6", "u7", "u8"))
@@ -349,7 +353,22 @@ def _await_round(pending: dict, health: ProviderHealth,
             # runner's own deadlines are the belt; the client's are the
             # only ones that can actually end a call.
             health.record(False, latency)
-            out[step] = (Abstained(cause=slot.exc.cause), latency)
+            # CLAMPED AT THE SEAM. `CallAborted.cause` is typed by a
+            # COMMENT, so an unmodelled string reached pydantic and
+            # raised ValidationError out of the whole round: a door
+            # measured `cause="connect_timeout"` sealing NO
+            # `pipeline_degraded`, NO `pipeline_completed`, no route —
+            # one `ai_runs` row and silence, against this module's own
+            # "NOTHING IS EVER LOST". The card matters more than the
+            # label, so an unknown cause degrades to the honest generic
+            # rather than taking the card down with it.
+            cause = slot.exc.cause
+            if cause not in _ABORT_CAUSES:
+                out[step] = (Abstained(cause="transport_error",
+                                       detail=f"unmodelled:{cause}"[:200]),
+                             latency)
+                continue
+            out[step] = (Abstained(cause=cause), latency)
             continue
         if slot.exc is not None:
             health.record(False, latency)
