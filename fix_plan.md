@@ -355,10 +355,27 @@ sorted; checked items are pruned once their proof is in the record.*
       §8c item 8` docket header — restored; a SECOND instance of the
       same damage (my redundancy bracket had also stranded leg 3's tail)
       found and repaired in the same pass, bracket balance verified.
-      **F6 · P3:** v1.3 fired on 20/20 benign campus sentences; the
-      worst (`shooting` on "shooting a video") dropped in favour of
-      `active shooter`/`gunshot`/`shots fired`, the rest docketed to the
-      adversarial corpus with the recall-bias reason recorded.
+      **F6 · P3 — AND WHAT MY CURE FOR IT COST (door round 2, F11 ·
+      P1, proven regression):** v1.3 fired on 20/20 benign campus
+      sentences, so I DELETED bare `shooting`. That killed the nuisance
+      and bought a FALSE NEGATIVE on the gravest class — "there is a
+      shooting in the student union", "someone is shooting in the
+      parking garage", "I heard shooting outside Hall 4" ALL stopped
+      firing. §5.1a's own direction is the opposite ("a false positive
+      routes toward the emergency screen — the cheap direction"), and
+      `active shooter` is TRAINED terminology while "there's a shooting"
+      is what a frightened bystander types at 2:14 AM. Two aggravators
+      the door named and I accept: this ledger had recorded the trade as
+      a clean win WITHOUT naming the recall it cost, and the change was
+      **the only one in a red-first commit that shipped with no test**
+      — and it was the one that regressed. CURED as **v1.4**:
+      phrase-gated (`a shooting` · `is shooting` · `heard shooting` ·
+      `shooting at/in/near` · `been shooting`) — the same pattern
+      `stroke` already used — with assertions in BOTH directions
+      (bystander phrasings fire; video-shoot/photo-shooting/archery
+      stay quiet). **The rule this leaves behind: on a life-safety
+      floor, never trade a false positive away for a false negative —
+      gate the phrase, or keep the noise.**
       F7–F10 P3 banked: shape enforcement is key-presence only · the
       caller-supplied-`time` path lost its fixture · dead import removed
       AND **no lint gate exists to catch that class** (docketed to the

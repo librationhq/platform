@@ -21,7 +21,13 @@ import unicodedata
 # collapse/overdose/choking/seizure family. This IS the adversarial
 # corpus growing, arriving from a red-team instead of from a person's
 # bad night, which is the cheaper way to learn it.
-TRIPWIRE_VERSION = "v1.3"
+# v1.4 — the door caught v1.3's own cure going the WRONG WAY: deleting
+# bare "shooting" to kill a nuisance false positive ("shooting a video")
+# silently cost recall on the gravest class — "there is a shooting in
+# the student union" stopped firing. Phrase-gated instead. The rule this
+# leaves behind: on a life-safety floor, NEVER trade a false positive
+# away for a false negative; gate the phrase, or keep the noise.
+TRIPWIRE_VERSION = "v1.4"
 
 # English + Spanish seed, from §5.1a's own examples. Three term classes:
 # EXACT words (both boundaries — "gas" never fires on "gasket"), open
@@ -38,6 +44,14 @@ _STEMS = [
     # v1.3 · the gravest English the seed had missed:
     "not breathing", "isn't breathing", "is not breathing",
     "active shooter", "gunman", "gunmen", "gunshot", "shots fired",
+    # v1.4 · door F11: deleting bare "shooting" to kill a nuisance
+    # false positive bought a FALSE NEGATIVE on the gravest class —
+    # "there is a shooting in the union" stopped firing. PHRASE-GATED
+    # instead (the same pattern "stroke" uses): the bystander's words
+    # reach the floor, the film crew's do not. "active shooter" is
+    # trained terminology; this is what a frightened person types.
+    "a shooting", "is shooting", "heard shooting", "shooting at",
+    "shooting in", "been shooting", "shooting near",
     "collapsed", "unresponsive", "overdose", "choking", "choked",
     "seizure", "drowning", "cardiac", "heart attack", "not moving",
     "having a stroke", "had a stroke", "suffering a stroke",

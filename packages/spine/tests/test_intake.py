@@ -323,6 +323,36 @@ class IntakeSliceTest(unittest.TestCase):
                       "the quarantined row must keep the actor that "
                       "caused it — that is who reconciles it")
 
+    def test_tripwire_reaches_bystander_shooting_phrasings_door_f11(self):
+        # DOOR F11 (P1, proven regression): my F6 cure DELETED bare
+        # "shooting" to kill a nuisance false positive, and bought a
+        # FALSE NEGATIVE on the gravest class — "there is a shooting in
+        # the student union" stopped firing. §5.1a's own direction is
+        # the opposite: a false positive routes toward the emergency
+        # screen, and that is the cheap direction. "active shooter" is
+        # TRAINED terminology; "there's a shooting" is what a frightened
+        # bystander actually types at 2:14 AM.
+        #
+        # It shipped with no test — the only change in a red-first
+        # commit that had none, and the one that regressed. These
+        # assertions are that debt paid, in both directions.
+        from packages.spine.intake.tripwire import tripwire_hit
+        for phrase in ("There is a shooting in the student union.",
+                       "someone is shooting in the parking garage",
+                       "I heard shooting outside Hall 4",
+                       "there has been a shooting on campus",
+                       "he is shooting at people near the library",
+                       "there is an active shooter in the union",
+                       "a gunman is in the parking garage",
+                       "shots fired near the dorm",
+                       "I heard a gunshot"):
+            self.assertTrue(tripwire_hit(phrase), f"MISSED: {phrase!r}")
+        for benign in ("we are shooting a video in the quad",
+                       "the photo shooting runs until four",
+                       "the archery shooting line is closed"):
+            self.assertFalse(tripwire_hit(benign),
+                             f"nuisance fire: {benign!r}")
+
     def test_tripwire_reaches_the_gravest_english(self):
         # REDUNDANCY-PASS finding: the lexicon missed the gravest
         # phrasings INSIDE the primary supported language — cardiac and
