@@ -99,9 +99,24 @@ import time
 #: It is derived from the call's own budget now, and the watchdog's
 #: clock starts BEFORE the connect, so the deadline covers every second
 #: the call actually costs.
-#: The largest single SSE frame we will accept. Generous for every
-#: documented frame; the point is that SOMETHING bounds it.
-MAX_FRAME_BYTES = 65536
+#: **THE PER-FRAME CAP WAS 65536, AND IT KILLED A DOCUMENTED STREAM.**
+#: The vendor documents NO maximum event size, and its own example
+#: delivers an entire `web_search_tool_result` — every result with its
+#: `encrypted_content` blob — inside ONE `content_block_start`. This
+#: repo already fixtures that stream as proof the progress allowlist was
+#: too narrow; one commit later the bound killed the same stream as a
+#: protocol violation. The allowlist P0, inverted, inside its own cure.
+#:
+#: So the frame cap is generous — it exists only to stop a single
+#: unterminated line — and the REAL protection is the total, because
+#: `MAX_FRAME_BYTES` never bounded accumulation at all: a provider
+#: sending only LEGAL 65 088-byte frames reached +417.9 MB in 2.01s,
+#: about 6.2 GB at the 30s backstop, per concurrent call. That is the
+#: harm the previous commit said it had cured, at larger magnitude,
+#: through frames that never trip the per-frame check.
+MAX_FRAME_BYTES = 4 * 1024 * 1024
+#: What one call may accumulate across ALL frames.
+MAX_STREAM_BYTES = 8 * 1024 * 1024
 
 
 def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
@@ -351,7 +366,13 @@ def anthropic_error_of(data: str):
         frame = json.loads(data)
         if frame.get("type") != "error":
             return None
-        err = frame.get("error") or {}
+        # NOT `or {}`: a non-dict truthy `error` (a bare string, a
+        # list, a number) raised inside the try and was swallowed by the
+        # same `except` that handles unparseable JSON — so a REAL error
+        # frame degraded silently to "an ordinary frame", reset liveness
+        # and rode the full cap.
+        err = frame.get("error")
+        err = err if isinstance(err, dict) else {}
         return (str(err.get("type", "error")), str(err.get("message", "")))
     except (ValueError, AttributeError):
         return None
@@ -384,6 +405,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                timeout=_socket_timeout(first_progress_seconds,
                                        hard_timeout_seconds))
     dog = None
+    chunks: list[str] = []
     try:
         # The connect is bounded by the SOCKET timeout, which is now at
         # most the first-progress budget; everything after it is bounded
@@ -414,7 +436,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # "RuntimeError" — 429, 401 and 529 want different responses
             # and flattening them is docketed.
             raise ProviderHTTPError(f"provider returned HTTP {resp.status}")
-        chunks: list[str] = []
+        total = 0
         first = True
         done = False
         while True:
@@ -439,6 +461,11 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                     "oversized_frame",
                     f"{len(line)} bytes in one frame, cap "
                     f"{MAX_FRAME_BYTES}")
+            total += len(line)
+            if total > MAX_STREAM_BYTES:
+                raise ProviderStreamError(
+                    "oversized_stream",
+                    f"{total} bytes accumulated, cap {MAX_STREAM_BYTES}")
             line = line.strip()
             if not line.startswith(b"data:"):
                 continue
@@ -492,11 +519,32 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 "provider's terminal frame — a truncated answer is not a "
                 "short one", events=chunks)
         return {"events": chunks}
-    except OSError as exc:
+    except (OSError, http.client.HTTPException) as exc:
         # The watchdog's shutdown surfaces here. Its cause is OURS and
         # must never be reported as the provider failing to answer.
+        #
+        # **AND `OSError` ALONE DID NOT CATCH IT.**
+        # `http.client.IncompleteRead` subclasses `HTTPException`, so
+        # when the shutdown lands MID-CHUNK — the normal state of a
+        # continuously streaming provider — the translation never ran:
+        # `transport_error` / "IncompleteRead" went into an immutable
+        # row for OUR OWN deadline, floored the card into §5.1a(iv)'s
+        # protected lane, and opened the breaker against a healthy
+        # provider. Every abort fixture in the suite stopped at a clean
+        # chunk boundary, so the one shape a real provider is usually in
+        # had no witness.
         if dog is not None and dog.cause is not None:
             raise CallAborted(dog.cause) from exc
+        # THE SECOND FACE OF THE SAME BUG. If the watchdog did NOT fire,
+        # an incomplete chunked read means the PROVIDER hung up
+        # mid-chunk — the commoner real hangup — and that is a
+        # truncation, not a nameless transport error. Curing only the
+        # our-abort half left this re-raising `IncompleteRead`, so the
+        # row sealed the very `type(exc).__name__` the cure replaced.
+        if isinstance(exc, http.client.IncompleteRead):
+            raise StreamTruncated(
+                f"stream ended after {len(chunks)} event(s): the provider "
+                "hung up mid-frame", events=chunks) from exc
         raise
     finally:
         if dog is not None:

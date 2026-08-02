@@ -96,6 +96,19 @@ class Abstained(BaseModel):
                    "hard_timeout", "breaker_open", "invalid_output",
                    "low_confidence", "not_dispatched"]
     detail: str | None = None
+    #: **A MACHINE TOKEN THAT REACHES THE ROW.** `detail` is in
+    #: `runs._PROSE_FIELDS` and is WITHHELD before the INSERT — rightly,
+    #: since it can carry a model's words — so a door measured the named
+    #: 529, the silent hangup, the oversized stream and the PRE-CURE row
+    #: sealing byte-identical. The cure that was supposed to tell them
+    #: apart stopped one layer short of the table it was about.
+    #:
+    #: This field is closed vocabulary by construction: the vendor's own
+    #: error `type` (`overloaded_error`), or a word this repo chose. It
+    #: never carries member content or a model's prose, which is why it
+    #: may survive where `detail` may not — and it is bounded so a
+    #: hostile provider cannot write an essay into an unerasable row.
+    failure_kind: str | None = Field(default=None, max_length=64)
 
 
 class _Claim(BaseModel):

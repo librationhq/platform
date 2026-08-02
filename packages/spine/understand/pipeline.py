@@ -382,13 +382,14 @@ def _await_round(pending: dict, health: ProviderHealth,
         if isinstance(slot.exc, ProviderStreamError):
             health.record(False, latency)
             out[step] = (Abstained(cause="transport_error",
+                                   failure_kind=slot.exc.kind[:64],
                                    detail=f"provider:{slot.exc.kind}"[:200]),
                          latency)
             continue
         if isinstance(slot.exc, StreamTruncated):
             health.record(False, latency)
             out[step] = (Abstained(
-                cause="transport_error",
+                cause="transport_error", failure_kind="truncated",
                 detail=f"truncated after {len(slot.exc.events)} frame(s)"),
                 latency)
             continue

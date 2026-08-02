@@ -127,6 +127,46 @@ class _Server:
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
+            if self.mode in ("stall_MID_CHUNK", "hangup_MID_CHUNK"):
+                # **THE SHAPE A REAL PROVIDER IS USUALLY IN**, and the
+                # one no fixture had: a chunk header promising bytes
+                # that never all arrive. Every abort fixture here
+                # stopped at a clean boundary, so `IncompleteRead` — an
+                # `HTTPException`, NOT an `OSError` — escaped the
+                # translation and sealed `transport_error` /
+                # "IncompleteRead" for OUR OWN deadline.
+                # (`_HEAD` is already sent above — sending it twice made
+                # http.client parse the second one as body.)
+                c.sendall(b"200\r\n")             # promises 512 bytes
+                c.sendall(b'data: {"type":"content_block_delta","index":0,'
+                          b'"delta":{"type":"text_delta","text":"partial')
+                if self.mode == "stall_MID_CHUNK":
+                    time.sleep(30)                  # we abort it
+                return                              # …or it hangs up
+            if self.mode == "legal_large_frame":
+                # ~300 KB in ONE frame, the shape the vendor's own
+                # example uses for a `web_search_tool_result` — every
+                # result with its `encrypted_content` blob. This MUST
+                # survive: the 64 KB cap killed exactly the stream this
+                # repo already fixtures as proof the allowlist was too
+                # narrow.
+                c.sendall(_chunk(
+                    b'data: {"type":"content_block_start","index":0,'
+                    b'"content_block":{"type":"web_search_tool_result",'
+                    b'"encrypted_content":"' + b"E" * 300000 + b'"}}\n\n'))
+                c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
+                c.sendall(b"0\r\n\r\n")
+                return
+            if self.mode == "many_legal_frames":
+                # EVERY FRAME LEGAL, and the total unbounded. A door
+                # measured +417.9 MB in 2.01s this way — about 6.2 GB at
+                # the 30s backstop, per concurrent call — through frames
+                # that never trip the per-frame check.
+                blob = b'data: {"type":"content_block_delta","index":0,'
+                blob += b'"delta":{"type":"text_delta","text":"'
+                blob += b"y" * 60000 + b'"}}\n\n'
+                while True:
+                    c.sendall(_chunk(blob))
             if self.mode == "one_giant_line":
                 # 300 KB with no newline. The bound test used the
                 # complete-stream fixture, whose frames are all small,
@@ -136,9 +176,19 @@ class _Server:
                 # a limit.
                 c.sendall(_chunk(b'data: {"type":"content_block_delta",'
                                  b'"index":0,"delta":{"type":"text_delta",'
-                                 b'"text":"' + b"x" * 300000 + b'"}}\n\n'))
+                                 b'"text":"' + b"x" * 5_000_000 + b'"}}\n\n'))
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
+                return
+            if self.mode == "error_not_a_dict":
+                # A real error frame whose `error` is a bare STRING. It
+                # raised `AttributeError` inside `error_of`'s try and
+                # was swallowed by the same `except` that handles
+                # unparseable JSON — degrading SILENTLY to "an ordinary
+                # frame", resetting liveness and riding the full cap.
+                c.sendall(_chunk(
+                    b'data: {"type":"error","error":"Overloaded"}\n\n'))
+                time.sleep(30)
                 return
             if self.mode == "error_socket_warm":
                 # The provider NAMES a 529 and keeps the connection
@@ -376,7 +426,7 @@ class AnthropicAdapterTest(unittest.TestCase):
                         "table does not classify")
 
 
-def _detail_for(exc):
+def _out_for(exc):
     """What `_await_round` seals for a client exception — read from the
     runner itself, not restated here."""
     from packages.spine.understand import pipeline as P
@@ -391,7 +441,11 @@ def _detail_for(exc):
     slot.done.set()
     slot.result = None
     out = P._await_round({"u1": slot}, P.ProviderHealth(), 0.0, {})
-    return out["u1"][0].detail
+    return out["u1"][0]
+
+
+def _detail_for(exc):
+    return _out_for(exc).detail
 
 
 class ClientSeamTest(unittest.TestCase):
@@ -646,6 +700,14 @@ class ClientSeamTest(unittest.TestCase):
         self.assertLess(elapsed, 1.5,
                         f"rode {elapsed:.2f}s after the provider had "
                         "already said it was overloaded")
+        # …AND when `error` is not a dict. `err or {}` looked equivalent
+        # and was not: a bare string raised inside the try and was
+        # swallowed as if the frame were ordinary.
+        started = time.monotonic()
+        with self.assertRaises(ProviderStreamError):
+            self._call("error_not_a_dict", first=2.0, hard=5.0)
+        self.assertLess(time.monotonic() - started, 1.5,
+                        "a non-dict `error` was read as an ordinary frame")
 
     def test_every_returned_frame_is_BOUNDED(self):
         """REPLACES A SOURCE-TEXT TRIPWIRE, and then caught the cure
@@ -655,17 +717,78 @@ class ClientSeamTest(unittest.TestCase):
         protocol violation — one unterminated line took RSS from 20.9 MB
         to 4063.8 MB."""
         from packages.spine.understand.client import ProviderStreamError
+        # A LEGAL LARGE FRAME MUST SURVIVE. The 64 KB cap killed the
+        # vendor's own documented `web_search_tool_result` shape — the
+        # allowlist P0 inverted, inside its own cure.
+        out = self._call("legal_large_frame", first=2.0, hard=5.0)
+        self.assertEqual(len(out["events"]), 2)
+        # …an over-cap single frame aborts…
         with self.assertRaises(ProviderStreamError) as caught:
-            self._call("one_giant_line", first=2.0, hard=5.0)
+            self._call("one_giant_line", first=3.0, hard=8.0)
         self.assertEqual(caught.exception.kind, "oversized_frame")
 
-    def test_the_runner_SEALS_the_providers_own_error_kind(self):
-        """The reader I wired had no witness — the same "cure with no
-        consumer" defect one level up from the one it fixed."""
+    def test_the_TOTAL_is_bounded_even_when_every_frame_is_legal(self):
+        """`MAX_FRAME_BYTES` bounds ONE frame and never bounded
+        accumulation: a provider sending only legal 65 088-byte frames
+        reached +417.9 MB in 2.01s — about 6.2 GB at the 30s backstop,
+        per concurrent call. That is the harm the previous commit said
+        it had cured, at larger magnitude, through frames that never
+        trip the per-frame check."""
         from packages.spine.understand.client import ProviderStreamError
-        self.assertEqual(
-            _detail_for(ProviderStreamError("overloaded_error", "Overloaded")),
-            "provider:overloaded_error")
+        with self.assertRaises(ProviderStreamError) as caught:
+            self._call("many_legal_frames", first=5.0, hard=20.0)
+        self.assertEqual(caught.exception.kind, "oversized_stream")
+
+    def test_the_PROVIDERS_error_kind_survives_INTO_THE_ROW(self):
+        """The cure stopped one layer short of the table it was about.
+        `detail` is in `runs._PROSE_FIELDS` and is WITHHELD before the
+        INSERT, so a door measured the named 529, the silent hangup, the
+        oversized stream and the PRE-CURE row all sealing byte-identical.
+        `failure_kind` is closed machine vocabulary and survives.
+
+        Two different kinds, because a witness that pins one value
+        cannot tell the field from a constant — the trap the comment
+        three tests above already warns about.
+        """
+        from packages.spine.understand.client import (
+            ProviderStreamError, StreamTruncated)
+        import json as _json
+        from packages.spine.understand import runs as R
+
+        def sealed(exc):
+            out = _out_for(exc)
+            body, withheld = R._withhold_prose(out.model_dump(mode="json"))
+            return _json.dumps(body, sort_keys=True)
+
+        a = sealed(ProviderStreamError("overloaded_error", "Overloaded"))
+        b = sealed(ProviderStreamError("api_error", "Internal"))
+        c = sealed(StreamTruncated("cut", events=["x", "y"]))
+        self.assertIn("overloaded_error", a)
+        self.assertIn("api_error", b)
+        self.assertIn("truncated", c)
+        self.assertEqual(len({a, b, c}), 3,
+                         "the three failures seal identically — which is "
+                         "exactly what the cure was for")
+
+    def test_OUR_abort_MID_CHUNK_is_still_OURS(self):
+        """`IncompleteRead` subclasses `HTTPException`, not `OSError`,
+        so the watchdog's shutdown landing mid-chunk — the normal state
+        of a streaming provider — escaped the translation entirely. The
+        row then blamed the wire for our own deadline, floored the card
+        into the protected lane, and opened the breaker against a
+        healthy provider."""
+        with self.assertRaises(CallAborted) as caught:
+            self._call("stall_MID_CHUNK", first=0.4, hard=3.0)
+        self.assertEqual(caught.exception.cause, "first_progress")
+
+    def test_a_provider_HANGUP_mid_chunk_is_a_TRUNCATION(self):
+        """The same bug's second face: the commoner real hangup raised
+        `IncompleteRead`, so `truncated after N frame(s)` was
+        unreachable and the row sealed the very `type(exc).__name__` the
+        cure had replaced."""
+        from packages.spine.understand.client import StreamTruncated
+        with self.assertRaises(StreamTruncated):
+            self._call("hangup_MID_CHUNK", first=2.0, hard=5.0)
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         srv = _Server("good")
