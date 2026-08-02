@@ -275,7 +275,8 @@ class ConsoleReadPathTest(unittest.TestCase):
             owners = cur.fetchall()
         self.assertEqual(
             owners,
-            [("console.intake_backlog", "spine_console_owner"),
+            [("console.card_evidence", "spine_console_owner"),
+             ("console.intake_backlog", "spine_console_owner"),
              ("console.queue", "spine_console_owner"),
              ("spine.card_triage_signals", "spine_console_owner")],
             "a console-path view is owned by someone else — if that owner "
@@ -418,7 +419,8 @@ class ConsoleReadPathTest(unittest.TestCase):
                                   "witness would pass against a console "
                                   "that cannot work")
         rels = sorted({col.rsplit(".", 1)[0] for col in readable})
-        self.assertEqual(rels, ["console.intake_backlog", "console.queue"],
+        self.assertEqual(rels, ["console.card_evidence",
+                                "console.intake_backlog", "console.queue"],
                          "the console reader can read a column of "
                          "something other than its own projections")
         # …and no readable column is reporter-identifying, by name. The
@@ -787,6 +789,15 @@ class ConsoleReadPathTest(unittest.TestCase):
             # per-person key material. Three columns are enough to know
             # THAT a shred happened without knowing WHOSE.
             "spine.dek_registry": {"tenant_id", "card_id", "shredded_at"},
+            # 0028 (piece 3). `input_refs` is NOT here and must never be:
+            # it can name a report the viewer may not see. `output` and
+            # `prompt_hash` ARE here because the view withholds them
+            # together at read time; the owner holding a column is not
+            # the projection rendering it.
+            "spine.ai_runs": {
+                "run_id", "tenant_id", "card_id", "step", "model_id",
+                "model_version", "prompt_hash", "output", "confidence",
+                "latency_ms", "source_refs", "created_at"},
         }, "the definer's reach changed — widening it is a covenant edit")
         self.assertNotIn("reporter_ref", got["spine.reports"])
         self.assertNotIn("payload", got["spine.intake_overflow"])
@@ -1233,6 +1244,201 @@ class ConsoleReadPathTest(unittest.TestCase):
         # …and both still see the real ones, or "excludes everything"
         # would pass this.
         self.assertIn(self.own, console)
+
+    # ── piece 3 · the evidence, and X-2's READ-TIME shield ────────────
+    def _seal_run(self, tenant, card, *, source_refs, step="u1"):
+        """One `ai_runs` row with a chosen ancestry. A FIXTURE — the
+        artifact under test is the VIEW, and the refs are built by the
+        production `report_ref`, never typed here."""
+        import json
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant,))
+            cur.execute(
+                "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                "model_id, model_version, prompt_hash, input_refs, output, "
+                "source_refs, confidence) VALUES (%s, %s, %s, "
+                "'claude-haiku-4-5', '20251001', %s, %s, %s, %s, 0.8) "
+                "RETURNING run_id",
+                (tenant, card, step, b"\x01" * 32, json.dumps(source_refs),
+                 json.dumps({"rationale": "because", "confidence": 0.8}),
+                 json.dumps(source_refs)))
+            return str(cur.fetchone()[0])
+
+    def _report_of(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT report_id FROM spine.reports WHERE "
+                        "card_id = %s", (card,))
+            return str(cur.fetchone()[0])
+
+    def _evidence(self, tenant, card):
+        """Read the evidence THROUGH THE PRODUCTION VIEW, under the
+        reduced role — never a hand-written join. A test that
+        reimplements the resolution is the copy §IX.10 forbids, and that
+        exact shape has failed twice in this goal."""
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (tenant,))
+                cur.execute(
+                    "SELECT step, evidence_withheld, claim, prompt_hash "
+                    "FROM console.card_evidence WHERE card_id = %s "
+                    "ORDER BY step", (card,))
+                return cur.fetchall()
+
+    def test_X2_the_shield_resolves_at_READ_TIME_from_the_ancestors_CURRENT_level(self):
+        """**THE PIECE'S CENTRE OF GRAVITY.** ARCHITECTURE, verbatim: the
+        shield "RESOLVES AT READ TIME from every ancestor's CURRENT
+        level (cures X-2 — the foreign lineage's temporal-aliasing P0:
+        stamp-at-copy-time let pre-route copies escape route-time
+        retro-elevation)", and "an AC-16 leg forces a pre-route
+        `ai_runs` copy to go invisible after route-time elevation".
+
+        So: seal a run while the report is `default`, read it (visible),
+        elevate the report, read again (**withheld — with the run row
+        untouched**). If the row had to be rewritten this would be
+        stamp-at-copy-time wearing a different hat, and `ai_runs` is
+        immutable-at-rest anyway (0007's R4 trigger).
+
+        **THE ROW STAYS, COUNTED.** A vanished row reads as "no
+        evidence" where the truth is "evidence you may not see" — the
+        same presumed-as-confirmed lie this whole slice refuses.
+
+        **AND `prompt_hash` GOES WITH THE CLAIM.** It is a digest over a
+        prompt containing the withheld content, and `runs.prompt_hash`'s
+        own docstring says what that means: "an adversary with read
+        access and a candidate report can confirm it here." AC-16's
+        negative test is that content side channels are sealed.
+        """
+        from packages.spine.understand.runs import report_ref
+        card = self._seed(T1, "the lift is stuck between floors",
+                          priority="normal")
+        report = self._report_of(card)
+        self._seal_run(T1, card, source_refs=[report_ref(report)])
+
+        before = self._evidence(T1, card)
+        self.assertEqual(len(before), 1, "the run is not visible at all, so "
+                                         "the elevation half proves nothing")
+        step, withheld, claim, phash = before[0]
+        self.assertFalse(withheld)
+        self.assertIsNotNone(claim, "a run whose only ancestor is `default` "
+                                    "is being withheld from the operator")
+        self.assertIsNotNone(phash)
+
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.reports SET shield_level = 'elevated' "
+                        "WHERE report_id = %s", (report,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        after = self._evidence(T1, card)
+        self.assertEqual(
+            len(after), 1,
+            "the row VANISHED on elevation — an operator is now told this "
+            "card has no evidence, when the truth is evidence they may not "
+            "see; absent is never shown as none")
+        step2, withheld2, claim2, phash2 = after[0]
+        self.assertTrue(
+            withheld2,
+            "the report is ELEVATED and its derived run still renders — "
+            "stamp-at-copy-time is exactly the X-2 defect")
+        self.assertIsNone(claim2, "the model's paraphrase of elevated "
+                                  "content is still readable")
+        self.assertIsNone(
+            phash2,
+            "`prompt_hash` survives the withholding — a digest over the "
+            "withheld content is a confirmation oracle, which is what "
+            "AC-16 means by a sealed content side channel")
+
+    def test_the_shield_walks_EVERY_ancestor_not_just_the_first(self):
+        """"the shield RESOLVES AT READ TIME from **every** ancestor's
+        CURRENT level" — so one elevated ancestor among several withholds
+        the row. A resolution that stopped at the first ref would pass
+        the leg above and leak here."""
+        from packages.spine.understand.runs import report_ref
+        card = self._seed(T1, "two reports about the same stairwell",
+                          priority="normal")
+        first = self._report_of(card)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, shield_level, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'unverified', 'elevated', %s, "
+                "'{}', 'normal') RETURNING report_id",
+                (T1, card, "the same stairwell, told by someone at risk"))
+            second = str(cur.fetchone()[0])
+        # FIRST ref is the safe one, so a first-ref-only resolution reads
+        # `default` and renders.
+        self._seal_run(T1, card,
+                       source_refs=[report_ref(first), report_ref(second)])
+        rows = self._evidence(T1, card)
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(
+            rows[0][1],
+            "an ancestor is ELEVATED and the row still renders — the walk "
+            "stopped at the first ref, which is 'highest shield of inputs' "
+            "wearing the read-time cure's clothes")
+        self.assertIsNone(rows[0][2])
+
+    def test_an_ANCESTRY_THAT_CANNOT_BE_RESOLVED_fails_CLOSED(self):
+        """**Failing open here is a shield bypass by malformed input.**
+        Three shapes, each reachable without touching a report:
+
+        - a ref that does not parse — seal `source_refs:
+          ["reportX:whatever"]` and, under a fail-open resolution, the
+          evidence renders to a non-cleared viewer;
+        - a ref that parses but names nothing;
+        - **an EMPTY ancestry**, which the column makes reachable by
+          plain omission (`NOT NULL DEFAULT '[]'`). A row whose lineage
+          cannot be established is not a row known to be safe, and
+          calling it "not elevated" is presuming.
+        """
+        import uuid as _uuid
+        cases = {
+            "unparseable": ["reportX:whatever"],
+            "not-a-uuid": ["report:1"],
+            "resolves-to-nothing": [f"report:{_uuid.uuid4()}"],
+            "empty-ancestry": [],
+        }
+        for name, refs in cases.items():
+            with self.subTest(ancestry=name):
+                card = self._seed(T1, f"a card with {name} ancestry",
+                                  priority="normal")
+                self._seal_run(T1, card, source_refs=refs)
+                rows = self._evidence(T1, card)
+                self.assertEqual(len(rows), 1, "the row vanished instead of "
+                                               "being withheld")
+                self.assertTrue(
+                    rows[0][1],
+                    f"ancestry {name!r} could not be resolved and the "
+                    "evidence rendered anyway — the shield is bypassable "
+                    "by writing a ref nobody can follow")
+                self.assertIsNone(rows[0][2])
+                self.assertIsNone(rows[0][3])
+
+    def test_the_CLEARED_VIEWER_branch_is_OWED_and_this_is_its_tripwire(self):
+        """ARCHITECTURE withholds evidence "from **non-cleared**
+        viewers", which presumes a cleared role to render TO. **None
+        exists.** `spine_console_reader` is the only reader and the read
+        path is unauthenticated (Q-13), so `0028` withholds from
+        everyone — the safe direction, and what `console.queue` already
+        does with `content_text`.
+
+        A debt in prose is a debt nothing collects, so this FAILS the
+        day a third console role appears: that is the day the
+        unconditional withholding stops being honest and the cleared
+        branch has to be built or the law re-read."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rolname FROM pg_roles WHERE rolname LIKE "
+                        "'spine_console%' ORDER BY 1")
+            roles = [r[0] for r in cur.fetchall()]
+        self.assertEqual(
+            roles, ["spine_console_owner", "spine_console_reader"],
+            "a new console role exists. If it is shield-CLEARED, "
+            "`console.card_evidence` withholds from it too — which is now "
+            "wrong, not merely conservative. Build the cleared branch or "
+            "say why the role is not cleared (Q-13).")
 
     def test_the_banner_fires_on_RAW_DEGRADED_ALONE_not_on_every_non_understood(self):
         """**THE NARROWING IS CORRECT AND NOTHING HELD IT.** §5.8's row is

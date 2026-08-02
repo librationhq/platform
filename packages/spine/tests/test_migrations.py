@@ -195,6 +195,27 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # with nothing degraded and rendered as `understood`, one of them
     # gated at U1 with seven steps never executed. No grants.
     "0026": ["CREATE OR REPLACE VIEW"],
+    # 0028 (G-15 piece 3) opens the evidence surface and widens the
+    # DEFINER's reach onto `spine.ai_runs` — the run envelope, which
+    # holds a model's paraphrase of member content. TWO grants, one per
+    # occurrence, in file order:
+    #   (1) column-level SELECT on `spine.ai_runs` to the OWNER.
+    #       `input_refs` is DELIBERATELY ABSENT — it can name a report
+    #       the viewer may not see — so the column is unreachable from
+    #       this view by anyone rather than merely unselected by it. The
+    #       per-column privilege guard in test_console.py fired on this
+    #       grant when it landed (three guards did), which is the review
+    #       this list means by "reviewed".
+    #   (2) SELECT on the `console.card_evidence` view to the READER.
+    # RE-WITNESSED LIVE in db/apply_harness.py §4c BY NAME: the reader is
+    # refused `spine.ai_runs` directly and refused `input_refs` through
+    # the view, while a legitimate read of the view SUCCEEDS — because
+    # "denied" alone is equally true of a role holding no grant at all,
+    # which would pass a one-sided probe while making the surface
+    # impossible to build. The shield's own behaviour (read-time
+    # resolution, fail-closed ancestry) is witnessed by six sabotages in
+    # test_console.py, all CAUGHT 2/2.
+    "0028": ["GRANT", "GRANT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

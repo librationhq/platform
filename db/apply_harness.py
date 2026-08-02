@@ -381,6 +381,65 @@ def main() -> int:
               "shapes · its own projection still readable · no-context "
               "queue empty")
 
+        # 4c · THE EVIDENCE SURFACE — the re-witness L6 demands for 0028's
+        # two grants. The run envelope holds a model's paraphrase of member
+        # content, so widening the DEFINER onto `spine.ai_runs` is the
+        # largest reach this console has taken.
+        #
+        # BOTH HALVES, because "denied" alone is equally true of a role
+        # holding no grant at all — a one-sided probe would pass against a
+        # surface that cannot work.
+        for reach in ("SELECT output FROM spine.ai_runs",
+                      "SELECT prompt_hash FROM spine.ai_runs",
+                      "SELECT * FROM spine.ai_runs"):
+            psql(f"SET ROLE spine_console_reader; {reach};",
+                 tenant=TENANT, expect_fail=True,
+                 named="permission denied")
+        # `input_refs` is withheld from the OWNER ITSELF, so it is
+        # unreachable through the view rather than merely unselected by
+        # it. **ASKED OF THE PRIVILEGE SYSTEM, NOT OF A QUERY SHAPE.**
+        # The first draft probed `SELECT input_refs FROM
+        # console.card_evidence` and expected "permission denied" — but
+        # the column is not IN the view, so the refusal was "column does
+        # not exist", a pass for the wrong reason. This harness's own
+        # EMPTY-WITNESS guard caught it, which is the guard working.
+        assert psql("SELECT has_column_privilege('spine_console_owner',"
+                    " 'spine.ai_runs', 'input_refs', 'SELECT')::text;"
+                    ) == "false", \
+            "the console OWNER can read `spine.ai_runs.input_refs` — it " \
+            "can name a report the viewer may not see, and a definer that " \
+            "holds it can project it at any time"
+        psql("SET ROLE spine_console_reader;"
+             "SELECT count(*) FROM console.card_evidence;", tenant=TENANT)
+        assert psql("SET ROLE spine_console_reader;"
+                    "SELECT count(*) FROM console.card_evidence;") == "0", \
+            "the evidence surface is not fail-closed without a tenant context"
+        # …and the shield's own fail-closed direction, live: a run whose
+        # ancestry cannot be resolved must WITHHOLD, never render. Empty
+        # ancestry is the reachable-by-omission case (`NOT NULL DEFAULT
+        # '[]'`), so it is the one probed here.
+        psql("INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+             f"('{TENANT}', '00000000-0000-4000-8000-0000000000e1');",
+             tenant=TENANT)
+        psql("INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id,"
+             " model_version, prompt_hash, input_refs, output, source_refs)"
+             f" VALUES ('{TENANT}', '00000000-0000-4000-8000-0000000000e1',"
+             " 'u1', 'm', 'v', '\\x01', '[]', '{\"rationale\":\"r\"}', '[]');",
+             tenant=TENANT)
+        assert psql("SET ROLE spine_console_reader;"
+                    "SELECT evidence_withheld::text || ',' ||"
+                    " coalesce(claim::text, 'NULL') FROM console.card_evidence"
+                    " WHERE card_id ="
+                    " '00000000-0000-4000-8000-0000000000e1';",
+                    tenant=TENANT) == "true,NULL", \
+            "a run with NO recorded ancestry rendered its claim — the " \
+            "shield fails OPEN on the one case reachable by plain omission"
+        print("• evidence surface (0028): reader DENIED spine.ai_runs on "
+              "three reach shapes · `input_refs` denied to the OWNER "
+              "itself (asked of has_column_privilege, not of a query "
+              "shape) · its own projection readable · no-context empty · "
+              "empty ancestry WITHHELD live (fail-closed)")
+
         # 5 · the sealed store's teeth — INSERT as the app role (RLS-real);
         # UPDATE/DELETE as postgres (superuser bypasses RLS and privilege but
         # NOT the trigger — which is exactly the belt the trigger is).

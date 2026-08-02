@@ -83,6 +83,26 @@ def prompt_hash(prompt: str) -> bytes:
     return hashlib.sha256(prompt.encode("utf-8")).digest()
 
 
+#: The ancestry ref format, DEFINED HERE because until now it was not
+#: defined anywhere. Every `report:` string in this repo lived in a test
+#: file — `run_pipeline` takes `input_refs` from its caller and there is
+#: no production caller yet — so the shape was whatever a fixture typed,
+#: and what they typed was `"report:1"`, which is not a UUID while
+#: `spine.reports.report_id` is. X-2's read-time shield has to PARSE
+#: these refs to walk to each ancestor's CURRENT level, so the format
+#: stopped being a convention the moment the shield needed it.
+#:
+#: One builder, one parser (`0028`'s view), and the pairing is proven
+#: behaviourally rather than pinned twice: a run sealed with this
+#: function must resolve through the production view.
+REPORT_REF_PREFIX = "report:"
+
+
+def report_ref(report_id) -> str:
+    """The `source_refs` entry naming one report as an ancestor."""
+    return f"{REPORT_REF_PREFIX}{report_id}"
+
+
 def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
     """Strip prose, recursively, and report what was withheld."""
     kept: dict = {}
