@@ -236,6 +236,62 @@ class ConsoleReadPathTest(unittest.TestCase):
         for seeded in (self.own, self.urgent, self.shielded):
             self.assertIn(seeded, cards)
 
+    def test_ONE_CARD_IS_ONE_ROW_no_matter_how_many_reports(self):
+        """The card is the unit of work (§5.9: the card state machine is
+        the orchestrator's single truth) and reports MERGE into cards —
+        so a card with three reports is one thing to do, not three.
+
+        The first version of this view joined reports to cards and
+        emitted one row per REPORT. Three people reporting the same
+        elevator produced three queue rows for one elevator, and under
+        the flood the damper exists to absorb, a single card could push
+        real cards off the operator's page — an availability harm on a
+        safety queue. Worse, it was not cosmetic: when a LATER report on
+        the same card carried a more urgent tier, the card appeared at
+        TWO priorities at once, and neither was wrong on its own terms.
+        A card's claim on attention is the most urgent thing said about
+        it and the longest anyone has waited.
+        """
+        card = self._seed(T1, "the ramp is blocked again", priority="normal")
+        with self.conn.cursor() as cur:
+            for text, pri in (("still blocked, second report", "normal"),
+                              ("now there is a gas smell too",
+                               "tripwire_lexicon")):
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance, intake_priority) VALUES (%s, %s, "
+                    "'member_web', 'unverified', %s, '{}', %s)",
+                    (T1, card, text, pri))
+        rows = [r for r in read_queue(self.conn, tenant_id=T1)
+                if r.card_id == card]
+        self.assertEqual(len(rows), 1,
+                         f"one card, three reports, {len(rows)} queue rows")
+        self.assertEqual(rows[0].report_count, 3,
+                         "the row does not say how many reports it stands "
+                         "for — the operator cannot tell a lone report from "
+                         "a pattern")
+        self.assertEqual(rows[0].intake_priority, "tripwire_lexicon",
+                         "the card kept the tier of its FIRST report while "
+                         "a later one said gas — the queue must carry the "
+                         "most urgent thing said about a card")
+        # …and the OTHER half of "most urgent thing said, longest anyone
+        # has waited". The representative report here is the LAST one
+        # filed (it carries the urgent tier), so a row that simply took
+        # its representative's timestamp would report this card as
+        # newly-arrived and sort it behind cards that have waited less.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT min(received_at), max(received_at) FROM "
+                        "spine.reports WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card))
+            earliest, latest = cur.fetchone()
+        self.assertNotEqual(earliest, latest,
+                            "the three reports landed in the same instant — "
+                            "this assertion cannot discriminate")
+        self.assertEqual(rows[0].received_at, earliest,
+                         "the row reports when the REPRESENTATIVE arrived, "
+                         "not when the card started waiting")
+
     def test_the_MODEL_FREE_tier_sorts_ahead_of_arrival_order(self):
         """The gas-leak card was seeded LAST and must come FIRST. §5.1a's
         whole point is that the tripwire is one of two signals that can

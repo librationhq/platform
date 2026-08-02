@@ -42,7 +42,7 @@ _SQL = """
 SELECT card_id, base, resolve, protect, overlay, stale_pending,
        report_id, source_channel, verification_tier, intake_priority,
        intake_rank, received_at, occurred_at, content_withheld,
-       content_text
+       content_text, report_count
 FROM console.queue
 ORDER BY intake_rank, received_at
 LIMIT %s
@@ -81,6 +81,11 @@ class QueueRow(BaseModel):
     #: judgment is argued in 0015's header.
     content_withheld: bool
     content_text: str | None
+    #: How many reports stand behind this ONE row. 0015's view emitted a
+    #: row per REPORT and the console works CARDS — an operator who
+    #: cannot tell a lone report from a pattern of six is being shown a
+    #: number without its meaning (0016).
+    report_count: int
 
 
 def read_queue(conn, *, tenant_id: str, limit: int = 200) -> list[QueueRow]:

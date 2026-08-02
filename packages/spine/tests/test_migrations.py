@@ -119,6 +119,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `reporter_ref` is absent from it by name; (4) column-level SELECT on
     # `spine.cards`; (5) SELECT on the `console.queue` view itself.
     "0015": ["CREATE ROLE", "GRANT", "GRANT", "GRANT", "GRANT", "GRANT"],
+    # 0016 REPLACES `console.queue` so one card is one row (it emitted a
+    # row per report, and a card with a later, more urgent report
+    # appeared at two priorities at once). The replacement is re-witnessed
+    # live in db/apply_harness.py §4b — which probes the VIEW, not the
+    # tables: `reporter_ref` and `SELECT *` refused BY NAME through it,
+    # `count(*)` succeeding, no-context queue empty. A future REPLACE that
+    # widened the projection would fail those probes.
+    "0016": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
@@ -139,6 +147,13 @@ _WEAKENING = re.compile(
     # without changing a byte of its body (fourth door); `CREATE ROLE`
     # can carry BYPASSRLS or SUPERUSER, which no other law here sees.
     r"|ALTER\s+FUNCTION|CREATE\s+ROLE"
+    # `CREATE OR REPLACE VIEW` was missing, and 0015 made that matter:
+    # part of the reporter shield now lives in a VIEW, so replacing one
+    # can widen a projection — put `reporter_ref` back into
+    # `console.queue` — with no allowlist entry and no review. The exact
+    # class L6 exists for, one keyword over. Found by USING the lint, not
+    # by reading it.
+    r"|CREATE\s+OR\s+REPLACE\s+VIEW"
     r"|ALTER\s+(?:COLUMN\s+)?\"?\w+\"?\s+(?:SET\s+DATA\s+)?TYPE",
     re.IGNORECASE)
 
