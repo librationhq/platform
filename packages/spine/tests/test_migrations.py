@@ -186,6 +186,10 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # could not reach the scan. No grants. All four states are exercised
     # by name in test_console.
     "0024": ["CREATE OR REPLACE VIEW"],
+    # 0025 adds `assist_state` so the console can tell a card the model
+    # UNDERSTOOD from one it never touched — §5.8's "presumed is never
+    # shown as confirmed" on a live surface. No grants.
+    "0025": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

@@ -1234,6 +1234,92 @@ class ConsoleReadPathTest(unittest.TestCase):
         # would pass this.
         self.assertIn(self.own, console)
 
+    def test_RAW_is_never_rendered_as_UNDERSTOOD(self):
+        """§5.8's degraded row demands the console SAY when triage is
+        raw, and `floored` was not that fact — it says the §5.1a floor
+        LIFTED a card. A card the model never touched and one it read
+        and classified rendered identically, which is presumed shown as
+        confirmed: the exact lie this slice exists to refuse.
+
+        Three states, and the third is the common case TODAY: there is
+        still no production caller of `run_pipeline`, so every card
+        admitted through the member surface is `not_run`."""
+        import json
+        untouched = self._seed(T1, "nobody has looked at this",
+                               priority="normal")
+        degraded = self._seed(T1, "the model could not answer",
+                              priority="normal")
+        understood = self._seed(T1, "the model read this one",
+                                priority="normal")
+        with self.conn.cursor() as cur:
+            for card, literal in (
+                    (degraded, "understand.pipeline_degraded"),
+                    (understood, "understand.pipeline_completed")):
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (T1, card, literal, json.dumps(
+                        {"steps_degraded": [], "gated_at_u1": False,
+                         "_actor": {"type": "system_job",
+                                    "ref": "understand.pipeline"}})))
+        by = {r.card_id: r for r in read_queue(self.conn, tenant_id=T1).rows}
+        self.assertEqual(by[untouched].assist_state, "not_run",
+                         "a card no model has touched is being rendered "
+                         "as though one had")
+        self.assertEqual(by[degraded].assist_state, "raw_degraded")
+        self.assertEqual(by[understood].assist_state, "understood")
+
+    def test_the_page_carries_5_8s_NAMED_banner(self):
+        """§5.8: "Console banner 'AI assist degraded — raw triage';
+        nothing waits silently." The words are the law's, so they are a
+        CONSTANT — the surface and the record say the same thing and a
+        door can grep for one of them.
+
+        Derived from the RECORD, not from live breaker health, for
+        `order.py`'s reason: breaker state is transient and a signal
+        computed from it evaporates at exactly the moment the queue
+        still holds every card the outage produced."""
+        from packages.spine.console.queue import ASSIST_DEGRADED_BANNER
+        self.assertEqual(ASSIST_DEGRADED_BANNER,
+                         "AI assist degraded — raw triage")
+        page = read_queue(self.conn, tenant_id=T1)
+        self.assertEqual(
+            page.assist_banner, ASSIST_DEGRADED_BANNER,
+            "cards are reaching the operator without a completed U-pass "
+            "and the page says nothing")
+        # …and it is NOT a constant. The second campus gets ONE card
+        # with a completed pass and nothing else — a card that already
+        # carries a degraded event stays `raw_degraded` no matter what
+        # lands after it, and rightly so: the operator is looking at a
+        # card whose understanding is in doubt, and the doubt is the
+        # fact that governs.
+        import json
+        self._seed(self.T2, "the model read this one", priority="normal")
+        with self.conn.cursor() as cur:
+            # EVERY card on that campus, not just the new one — the
+            # second campus already carries `self.foreign` from setUp,
+            # and a page is only clean when nothing on it is raw.
+            cur.execute("SELECT card_id FROM spine.cards WHERE "
+                        "tenant_id = %s", (self.T2,))
+            for (card,) in cur.fetchall():
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, "
+                    "'understand.pipeline_completed', %s)",
+                    (self.T2, card, json.dumps(
+                        {"_actor": {"type": "system_job",
+                                    "ref": "understand.pipeline"}})))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        clean = read_queue(self.conn, tenant_id=self.T2)
+        self.assertTrue(clean.rows, "the second campus has no cards, so "
+                                    "this leg proves nothing")
+        self.assertEqual({r.assist_state for r in clean.rows}, {"understood"},
+                         "the second campus's fixture is not clean")
+        self.assertIsNone(
+            clean.assist_banner,
+            "the banner is a constant — it cries degraded on a queue the "
+            "model understood completely")
+
     # ── reach + order ─────────────────────────────────────────────────
     def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):
         """The anti-inertness witness. Three times in this campaign a

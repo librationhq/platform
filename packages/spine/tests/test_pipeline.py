@@ -1020,6 +1020,79 @@ class DegradedLandingTest(unittest.TestCase):
                          "a clean run pushed the card into the operator's "
                          "triage queue")
 
+    def test_AC5_a_raw_report_reaches_the_operator_under_5_SECONDS(self):
+        """AC-5: "model-down degradation lands raw reports with the
+        operator ≤ 5 s". Negative test, verbatim: "Breaker open, >5 s to
+        operator is red."
+
+        THE WHOLE PATH A MEMBER'S WORDS TRAVEL: `submit_report` (the
+        damper's admitted path, the real member entry) → `run_pipeline`
+        with the breaker OPEN → the card lands `triage_review` → an
+        operator reads it in `console.queue`. Measured end to end.
+
+        **THE BREAKER IS ASSERTED OPEN BEFORE THE CLOCK STARTS.** A
+        green 5-second test against a CLOSED breaker measures nothing at
+        all — it measures the happy path and calls it degradation. That
+        is the trap this campaign has hit five times, and it would be
+        especially cheap to hit here because the degraded path is FAST.
+
+        **WHAT THIS DOES NOT PROVE, said plainly:** nothing in
+        production composes these two steps. There is no production
+        caller of `run_pipeline` — the docket has carried that since
+        G-14 — so this measures the path's COST, not its existence. The
+        wiring is owed; the budget is met.
+        """
+        from packages.spine.console.queue import read_queue
+        from packages.spine.intake.damper import submit_report
+
+        health = P.ProviderHealth()
+        for _ in range(20):
+            health.record(ok=False)
+        self.assertTrue(
+            health.is_open,
+            "the breaker is CLOSED, so this measures the happy path and "
+            "calls it degradation — the witness cannot reach its own "
+            "condition")
+
+        def dead(step, prompt, on_progress):
+            raise P.CallAborted("hard_timeout")
+
+        started = time.monotonic()
+        out = submit_report(
+            self.conn, tenant_id=db_util.TENANT,
+            source_channel="member_web", reporter_ref="m@example.edu",
+            verification_tier="unverified",
+            content_text="the accessible entrance is blocked again",
+            occurred_at=None,
+            provenance={"source": "member_web", "chain": "direct",
+                        "time": "t"})
+        self.assertEqual(out["disposition"], "admitted",
+                         "the damper overflowed this report, so this is "
+                         "not the ADMITTED path AC-5 is about")
+        P.run_pipeline(
+            self.conn, tenant_id=db_util.TENANT, card_id=out["card_id"],
+            call=dead, prompts={s: f"prompt for {s}" for s in C.STEPS},
+            input_refs=["report:1"], health=health,
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        rows = read_queue(self.conn, tenant_id=db_util.TENANT).rows
+        elapsed = time.monotonic() - started
+
+        row = next((r for r in rows if r.card_id == out["card_id"]), None)
+        self.assertIsNotNone(
+            row, "the report never reached the operator's queue at all")
+        self.assertEqual(row.base, "triage_review")
+        self.assertTrue(row.content_text,
+                        "the card reached the operator with no content — "
+                        "triage without content is not triage")
+        # A BARE LITERAL. Phrased in terms of a constant, a mutation
+        # moves both sides and walks through (the stream-cap lesson).
+        self.assertLess(
+            elapsed, 5.0,
+            f"{elapsed:.2f}s from a member pressing send to an operator "
+            "being able to read it, with the model down — AC-5's negative "
+            "test is >5s is RED")
+
     def test_the_transition_matches_the_STATE_MACHINE_model(self):
         """One truth about the machine. G-4 built an executable model;
         this asserts the from/to pair the pipeline uses is the pair the

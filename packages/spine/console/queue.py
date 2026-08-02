@@ -52,7 +52,7 @@ SELECT card_id, base, resolve, protect, overlay, stale_pending,
        report_id, source_channel, verification_tier, intake_priority,
        intake_rank, received_at, occurred_at, content_withheld,
        content_text, report_count, floored, card_created_at,
-       content_shredded,
+       content_shredded, assist_state,
        -- THE TOTAL BEFORE THE LIMIT. A queue that silently drops rows
        -- tells the operator a smaller truth than it has and gives them
        -- no way to know: no count, no cursor, no "more". `count(*)
@@ -103,6 +103,15 @@ class QueueRow(BaseModel):
     #: judgment is argued in 0015's header.
     content_withheld: bool
     content_text: str | None
+    #: `understood` · `raw_degraded` · `not_run` — what the model
+    #: actually did for this card, read from what was SEALED. §5.8's
+    #: degraded row demands the console SAY when triage is raw, and
+    #: `floored` was not that fact: it says the floor lifted the card.
+    #: A card the model never touched and one it read and classified
+    #: rendered identically, which is presumed shown as confirmed.
+    #: **`not_run` is the common case today** — there is still no
+    #: production caller of `run_pipeline`.
+    assist_state: str
     #: Whether the §5.1a floor lifted this card — so the operator can see
     #: WHY it sits where it does. `order.py`: "a queue that reorders
     #: itself without saying why is not something a person can trust at
@@ -167,6 +176,12 @@ class Backlog(BaseModel):
     waiting_deferred: int
 
 
+#: §5.8's degraded-mode row names this string. It is a CONSTANT, not a
+#: sentence assembled at a call site, so the surface and the record say
+#: the same words and a door can grep for one of them.
+ASSIST_DEGRADED_BANNER = "AI assist degraded — raw triage"
+
+
 class QueuePage(BaseModel):
     """Rows AND how many there were, because the difference is a fact the
     operator is entitled to.
@@ -188,6 +203,13 @@ class QueuePage(BaseModel):
     total: int
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
+    #: §5.8's named banner when ANY card on this page reached the
+    #: operator without a completed U-pass, else None. Derived from the
+    #: RECORD rather than from live breaker health, for `order.py`'s
+    #: reason: breaker state is transient, and a signal computed from it
+    #: evaporates at exactly the moment the queue still holds every card
+    #: the outage produced. "Nothing waits silently" (§5.8).
+    assist_banner: str | None = None
 
     @property
     def truncated(self) -> bool:
@@ -303,4 +325,7 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
         rows=[QueueRow(**{k: v for k, v in r.items() if k != "total_matching"}
                        | {"card_id": str(r["card_id"]),
                           "report_id": str(r["report_id"])}) for r in rows],
-        total=total, backlog=Backlog(**b))
+        total=total, backlog=Backlog(**b),
+        assist_banner=(ASSIST_DEGRADED_BANNER
+                       if any(r["assist_state"] != "understood"
+                              for r in rows) else None))
