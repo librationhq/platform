@@ -1385,22 +1385,31 @@ sorted; checked items are pruned once their proof is in the record.*
       VIEW` ERASES reloptions**, so 0017's `security_invoker = false`
       had silently stopped existing (harmless — definer is the default —
       but the property was held by an accident, and is declared again).
-      **STILL OPEN — 10 P2s and 8 P3s, the substantive ones being:**
-      **P2-1** the page's two halves are two SNAPSHOTS (READ COMMITTED),
-      and `queue.py`'s docstring claims otherwise — a drain landing
-      between the statements yields `truncated=False, backlog=0` on a
-      page that is already short · **P2-6** the floor and the console
-      disagree on a REPORT-LESS card (signals reads `spine.cards`, the
-      console INNER JOINs reports), and with mutant M10 surviving such a
-      card ranks tripwire-first on a surface that cannot show it ·
-      **P2-7** `drained_at IS NULL` is a DEAD FILTER — `drain_overflow`
-      DELETEs — and the witness UPDATEs that column, testing a state the
-      system never produces (the same class as the P0 this slice started
-      with) · **P2-8** the backlog counts burst-DEFERRED rows and reports
-      their age as the wait, so an operator reads a 3-hour backlog the
-      drain cannot legally touch for another hour · **P2-9** elevated +
-      shredded reads as "withheld", telling the operator content is
-      PROTECTED when it was DESTROYED · **P2-10** the page is O(all
+      **CURED SINCE (`8feef4e`, `95c9c35`, and the charge-7 witness):**
+      six of the seven surviving mutants now 2/2 — the signals view's
+      OWNER (a catalogue pin, and it says why it cannot be behavioural:
+      the owner is NOLOGIN and granted to nobody), the backlog belt, ALL
+      FOUR terminal states, the law's secondary sort key, the backlog
+      clock, and the report-less phantom (0022 makes the floor require a
+      report). **The seventh, `coalesce(…, 3)` in `tier_rank`, survives
+      0/2 AND SURVIVES HONESTLY** — with a report required the default is
+      unreachable, 0022's header says so, and no test pretends to cover
+      it. · **P2-1** the page is ONE snapshot now (REPEATABLE READ makes
+      the docstring's claim true rather than deleting it) · **P2-7** the
+      drainage witness DELETEs, the way drainage actually happens ·
+      **P2-8** `waiting_deferred` separates "the drain is behind" from
+      "the damper is holding by design", without subtracting it from
+      `waiting` — a held submission is still a person waiting · **P2-9**
+      elevated+shredded says BOTH · **CHARGE 7** — the door was right
+      that witnessing the coupling needed no founder decision even
+      though naming the grantee does; the reader's membership and the
+      owner's un-assumability are both pinned now.
+      **AND A LESSON FROM MY OWN CURE:** the snapshot pin searched
+      `read_queue`'s SOURCE for "REPEATABLE READ" and matched its own
+      explanatory COMMENT, so deleting the executable line left it green
+      (0/2). It parses the AST now. **A pin on prose is not a pin.**
+      **STILL OPEN — the P2/P3 tail, the substantive ones being:**
+      **P2-10** the page is O(all
       non-terminal cards): 26,000 cards → 290 ms, 156,299 buffer hits for
       a 200-row page, and the driver is the un-indexed computed
       `intake_rank`, NOT `count(*) OVER ()` (the door corrected its own

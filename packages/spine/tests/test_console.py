@@ -188,6 +188,46 @@ class ConsoleReadPathTest(unittest.TestCase):
             with self.conn.cursor() as cur:
                 cur.execute("DROP ROLE IF EXISTS probe_no_membership")
 
+    def test_the_readers_membership_is_COUPLED_to_whoever_applied_0015(self):
+        """CHARGE 7, and the door graded me half right: parking the
+        grantee is correct, but *"acting on it would be a campaign P0"*
+        was true of NAMING it and NOT of WITNESSING the coupling. That
+        work was available and I had not taken it.
+
+        0015 says `GRANT spine_console_reader TO CURRENT_USER`. Under a
+        superuser applier the grant is a NO-OP — a superuser may assume
+        any role — so the membership row it creates is the only evidence
+        the coupling exists at all, and nothing looked at it. This asserts
+        the shape: the reader is assumable by exactly the role that
+        applied the migration, and by nobody else. The day migrations run
+        as a role the application is not (Q-7 rec 1, the RECOMMENDED
+        posture), that is the row that will be pointing at the wrong
+        name."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_get_userbyid(m.member) "
+                "FROM pg_auth_members m "
+                "JOIN pg_roles r ON r.oid = m.roleid "
+                "WHERE r.rolname = 'spine_console_reader'")
+            members = sorted(x[0] for x in cur.fetchall())
+            cur.execute("SELECT current_user")
+            applier = cur.fetchone()[0]
+        self.assertEqual(
+            members, [applier],
+            "the reader is assumable by someone other than the migration "
+            "applier, or by nobody — either way `SET LOCAL ROLE` in "
+            "read_queue is resting on an assumption nothing states")
+        # …and the OWNER is assumable by nobody at all. A definer view's
+        # owner that anyone can become is not a boundary.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM pg_auth_members m "
+                "JOIN pg_roles r ON r.oid = m.roleid "
+                "WHERE r.rolname = 'spine_console_owner'")
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "spine_console_owner is assumable — the "
+                             "definer boundary is not a boundary")
+
     def test_BOTH_console_roles_are_unprivileged(self):
         """A DEFINER view's entire risk is a privileged owner: the view
         executes as `spine_console_owner`, so if that role ever carried
