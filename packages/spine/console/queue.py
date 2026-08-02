@@ -32,6 +32,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import psycopg
 from pydantic import BaseModel, ConfigDict
 
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
@@ -91,10 +92,35 @@ class QueueRow(BaseModel):
 def read_queue(conn, *, tenant_id: str, limit: int = 200) -> list[QueueRow]:
     """The operator's queue for one tenant, read under reduced privilege.
 
-    The tenant GUC is set with `is_local=true` INSIDE the same
-    transaction as the role change, so neither the context nor the
-    reduced role leaks into whatever the connection does next.
+    **THE CONNECTION MUST BE IDLE, and that is a correctness rule, not a
+    style one.** The docstring used to promise that "neither the context
+    nor the reduced role leaks into whatever the connection does next",
+    and a door measured it false. On an autocommit connection — the API
+    and the tests — it holds. But when the caller is ALREADY inside a
+    transaction, `conn.transaction()` opens a SAVEPOINT rather than a
+    transaction, and `RELEASE SAVEPOINT` does not undo `SET LOCAL`. The
+    measured result:
+
+        AFTER: current_user = spine_console_reader
+               app.tenant_id = <the tenant we were asked about>
+        a later write then failed: permission denied for table cards
+
+    …and a caller working on behalf of tenant B silently inherited
+    tenant A's context. The shield itself held throughout (reporter_ref
+    stayed denied inside the savepoint), so this is not a leak of person
+    data — it is a caller believing its connection is what it was.
+
+    Refusing here fails LOUDLY at the seam instead of quietly at the
+    next write. It also matters beyond this function: Q-12 recommends
+    reaching a future `spine_app_writer` "the same way", and without
+    this guard that recommendation would carry the defect onto the write
+    path.
     """
+    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        raise RuntimeError(
+            "read_queue needs an IDLE connection: inside an open "
+            "transaction its SET LOCAL ROLE and tenant context survive "
+            "the call and silently replace the caller's own")
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(f"SET LOCAL ROLE {READER_ROLE}")

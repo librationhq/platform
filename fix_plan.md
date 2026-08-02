@@ -1364,6 +1364,63 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the G-15 PIECE-1 DOOR (1 P0, 8 P1s, 5 P2s, 2 P3s) —
+      REFUSED with all three gates green, which is the point of a door.**
+      **CURED AND PUSHED:** the **P0** — every shield witness ran through
+      the TEST FILE'S OWN helper, so deleting `SET LOCAL ROLE` from
+      `read_queue` kept 269 green while it served 198 foreign-tenant
+      cards (`2fa35f5`) · **P1-1** the class guard probed with `SELECT *`,
+      which is exactly what a COLUMN-level grant denies, so it was blind
+      to the grant shape 0015 itself used · **P1-2** the reader held
+      `content_text`+`shield_level` on the base table and could walk
+      around the view's elevated CASE — now a DEFINER view owned by an
+      unprivileged role, reader revoked from the base tables entirely ·
+      **P1-6** `content_withheld` was report-scoped on a card-scoped row,
+      an AFFIRMATIVE FALSE CLAIM that nothing was withheld · **P2-1** the
+      ORDER BY was not a total order (`d6f3acf`) · **P1-3** `read_queue`
+      now refuses a non-idle connection.
+      **STILL OPEN, each a real finding:**
+      **P1-4** `GRANT … TO CURRENT_USER` is a no-op under superuser and a
+      RUNTIME 500 the day migrations run as a different role (Q-7 rec 1);
+      the grantee must be NAMED, which means the schema must create the
+      app role — the argument 0015's own header makes about `spine_app`
+      before reintroducing the identical shape ·
+      **P1-5, the worst one left: TWO RANKINGS, AND THE CONSOLE IS THE
+      QUIET INBOX.** `intake_rank` hoists every LEP card unconditionally
+      while `order.py` explicitly REFUSES to hoist a non-degraded one
+      ("exactly the invention that paragraph refused"), and the console
+      has no notion of a model REFUSAL at all — so a refused card sorts
+      `normal`, against §5.1a(iii)'s whole reason for existing: safety
+      refusals correlate with the most alarming content and must never
+      reach a quiet inbox. **The console must CONSUME `triage_order`,
+      not invent a second ranking.** ·
+      **P1-7** no card-state filter and an oldest-first `LIMIT 200`:
+      terminal and `merged` cards will occupy the queue forever (latent
+      only because nothing transitions cards yet), and the truncation is
+      silent today — no total, no cursor, no "more" ·
+      **P2-2** a shredded card renders `content_text=''` with
+      `content_withheld=false`, indistinguishable from an empty report,
+      with no signal that a member exercised a right (the card does NOT
+      vanish — the door tested my charge 7 and it did not reproduce) ·
+      **P2-3** overflowed reports are invisible to the console, so under
+      the exact flood the damper exists to absorb the operator sees a
+      shorter queue than the truth · **P2-4** L6 compares a list of
+      TOKENS, so it sees no grantee, table or column · **P2-5** the owed
+      existence-scoping debt has no tripwire — nothing goes RED when
+      routing lands · **P3-1** 0015's header states the wrong PG error
+      text (`for column reporter_ref`; PG18 says `for table reports`),
+      so the prose and the executable disagree inside one commit.
+      **WHAT THE DOOR TRIED AND COULD NOT BREAK, worth keeping:** the
+      `pg_stats` value leak is closed (as `postgres`,
+      `most_common_vals` shows the content; as the reader, 0 rows) · no
+      `SECURITY DEFINER` functions anywhere · `information_schema` is
+      privilege-filtered · no PUBLIC grants on any non-system relation ·
+      OpenAPI carries no reporter field · **and charge 3 held**: it
+      argued hard that showing `content_text` pre-route is UNLAWFUL and
+      concluded my reading is right, on three converging texts including
+      one I had not cited — AC-5 demands raw reports in the operator's
+      hands with the model DOWN, and "relevance" is U1, a model step, so
+      a content-withholding reading of B-16 makes AC-5 unsatisfiable.
 - [ ] **DOCKET · the ELEVENTH + TWELFTH doors (2 P0s, 3 P1s, 4 P2s,
       6 P3s — all cured but the two below).** Both P0s were in the
       client seam and both were MY OWN cure's doing: `IncompleteRead`
@@ -1548,6 +1605,31 @@ sorted; checked items are pruned once their proof is in the record.*
   replay harness) and I will say plainly in the ledger which acceptance
   criteria remain unproven until you rule.**
 
+- 2026-08-02 | **Q-13 · THE FIRST READ PATH IS UNAUTHENTICATED, and
+  the meaning of that changed when it landed.** [P1-shaped; the piece-1
+  door's P1-8.] `GET /api/console/queue` has no `Depends`, no
+  middleware, and there is no auth module in `packages/spine/` at all —
+  an anonymous caller gets 200 and the rows. **This is not "auth was
+  forgotten":** §6's non-goals declare Phase-1-local auth (no SSO)
+  deliberately, and every endpoint until now was a WRITE, where an
+  anonymous caller can only add a report. A read path inverts that. The
+  commit spends its entire budget making reporter IDENTITY structurally
+  unreachable and then serves, to anyone who can reach the port, the
+  CONTENT that W4-P2a says re-identifies the reporter. The shield is
+  deep on one axis and absent on the other, and nothing in the record
+  noticed the axis had changed. | rec 1 (**recommended**): a local
+  session gate on the console routes now — it is the same Phase-1-local
+  auth §6 already contemplates, just brought forward because the read
+  path arrived before the surface did; the member write path can keep
+  its anonymous posture, which is intentional. · rec 2: bind the API to
+  localhost and declare the console unreachable in T0 — cheap, honest,
+  and it makes the demo undeployable as a console. · rec 3: accept it
+  for T0 with a written label, on the ground that every person and
+  building in the fixtures is fictional — but then the label belongs in
+  the README and the API's own docstring, not only here. | status:
+  **open — NOT blocking; T0 sandbox, fictional data only, no real
+  person can be harmed by it today. It blocks any T1 exposure.**
+
 - 2026-08-02 | **Q-12 · THE APPLICATION'S RUNTIME ROLE — the console
   is isolated now; the WRITE path still is not.** [P1-shaped; measured
   while building G-15 piece 1, which is where a read path forces the
@@ -1570,7 +1652,15 @@ sorted; checked items are pruned once their proof is in the record.*
   (**recommended**): a migration creates `spine_app_writer` (NOSUPERUSER
   NOBYPASSRLS, NOLOGIN) with the write grants, and the API `SET LOCAL
   ROLE`s into it exactly as the console does — symmetric with what just
-  landed, no new credential, no deploy story required. · rec 2: connect
+  landed, no new credential, no deploy story required. **AMENDED
+  2026-08-02 after the piece-1 door:** "the same way" now includes the
+  IDLE-CONNECTION PRECONDITION. `SET LOCAL ROLE` inside an already-open
+  transaction becomes a SAVEPOINT, and `RELEASE SAVEPOINT` does not undo
+  it — the connection stays reduced and the caller's tenant context is
+  silently replaced. Un-amended, this recommendation would have carried
+  that defect onto the write path, where the failure lands as a
+  permission error far from its cause. **Also amended: the grantee must
+  be NAMED, never `CURRENT_USER`** — see the docket row below. · rec 2: connect
   as a non-superuser role directly (needs a credential and the D-007
   deploy story). · rec 3: accept superuser at T0 and write the honest
   label where the harness already writes one, revisiting at D-007. |

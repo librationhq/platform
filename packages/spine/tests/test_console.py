@@ -127,6 +127,24 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertTrue(any(r.content_text for r in rows),
                         "no row carries content an operator could act on")
 
+    def test_read_queue_REFUSES_a_connection_already_in_a_transaction(self):
+        """A door measured the leak: inside an open transaction psycopg
+        opens a SAVEPOINT, and `RELEASE SAVEPOINT` does not undo
+        `SET LOCAL`. The connection stayed reduced, the caller's tenant
+        context was silently replaced, and a later write failed with
+        `permission denied for table cards` — far from the cause.
+
+        The shield held throughout, so no person-data escaped. What
+        escaped was the truth about the connection."""
+        with psycopg.connect(db_util.DSN, autocommit=True) as other:
+            with other.transaction():
+                with self.assertRaises(RuntimeError):
+                    read_queue(other, tenant_id=T1)
+            # …and having refused, it left nothing behind.
+            with other.cursor() as cur:
+                cur.execute("SELECT current_user")
+                self.assertNotEqual(cur.fetchone()[0], READER_ROLE)
+
     def test_BOTH_console_roles_are_unprivileged(self):
         """A DEFINER view's entire risk is a privileged owner: the view
         executes as `spine_console_owner`, so if that role ever carried
