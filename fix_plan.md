@@ -1522,6 +1522,89 @@ sorted; checked items are pruned once their proof is in the record.*
       first-progress budget does not bound onset latency when the
       provider dribbles. A correcting record is owed, append-only,
       pointing back.
+      **⚠ THE ARBITER RULED — SPLIT, AND I LOST THE CENTRAL QUESTION.**
+      "AC-5 is MET" is FALSE. Four anchors put the terminus at **raw
+      triage**, not row visibility: §5.1 *"AC-5 must begin breaker-CLOSED
+      and time the first failure"* (my reading makes that incoherent) ·
+      X-7 *"waits beyond five seconds **before receiving raw triage**"* ·
+      §8.1 *"degraded path ≤5s to raw"* · the Registry seed. **"Raw" is a
+      term of art in this system and `queue.py:113-121` is where I wrote
+      it down myself — `understood` / `raw_degraded` / `not_run`, and
+      collapsing them "is presumed shown as confirmed."** I read "the raw
+      report becoming visible" as *the report, raw, becoming visible*, and
+      **a `not_run` card is not a raw report.** I used the exact
+      conflation `0025` exists to refuse. My reading also voided five of
+      AC-5's six clauses; a reading that voids most of the text it
+      construes is not the reading.
+      **AND THE WAY I ARGUED IT IS THE WORSE HALF.** I quoted "visible
+      **and actionable**", tested visibility, and never tested the clause
+      *in the same sentence* my own composition fails. The arbiter named
+      it: *"not an oversight of emphasis; it is the one clause that
+      decides the question B was answering."* It also caught my narrowing
+      of the FX-7 falsification to the slow-loris as **convenient** — it
+      "concedes the shape that is not in dispute while sparing the shape
+      it is contesting." Both shapes falsify it; the ONSET one is the
+      more central, because FX-7 is *about* onset.
+      **WHAT MY BRIEF GOT RIGHT AND THE DOOR NEVER ENGAGED:** every
+      wiring fact (no production caller; `create_report` returns without
+      it; `console.queue` excludes only four terminal states; ~0.06s to a
+      visible row, independently reproduced), and **the sharpest point
+      either brief made** — the witness docstring asserts *"production
+      composes these two steps"*, which is false, then times that
+      composition and calls the budget met.
+      **THE DOOR'S NUMBERS HELD within 0.05s, AND ITS OWN MEASUREMENT
+      UNDERSTATED THE DEFECT.** The floor breaks at any healthy-U1
+      latency above **~0.9s** (0.90s→4.989s OK; 0.95s→5.027s RED). And
+      in AC-5's LITERAL scenario — one shared breaker, healthy first,
+      blackholed mid-flight — the onset card measures **9.097s**, because
+      the healthy period's own banked successes hold the breaker shut
+      (4 failures against 9 successes = 0.4 < the 0.5 threshold) so a
+      THIRD round runs and pays a second full 4s budget. Neither brief
+      had this. It is the exact card AC-5's last sentence exists to
+      protect.
+      **✅ CURED THIS PASS (arbiter item 1) — the runner's liveness
+      window.** `_await_round` tested progress ONCE against a deadline
+      armed at the round's start, so one token at 0.5s satisfied the
+      whole budget and the call rode to the 30s backstop that §5.1 says
+      is *"never the detection mechanism"*. `client.py:236-244` already
+      carried the right law with its own witness — **the hole was in the
+      runner's belt, unreachable through the real streaming client and
+      reachable through every other `call` that exists.** Ported as
+      `_wait_alive`, a walk-forward resetting window (progress extends
+      the deadline only if it arrived while the window was still open,
+      so a first token at 20s against a 4s budget is STILL late — that
+      property was bought by a door and is not spent to buy this one).
+      New witness asserts BOTH bounds: `<5.0s` is the law, `>4.2s` is
+      the RE-ARM (armed from the round's start it lands at ~4.0s).
+      **Sabotages: `A-window-never-rearms` CAUGHT 2/2 ·
+      `B-full-revert-to-one-shot` CAUGHT 2/2.** 317/317 · suite exit 0 ·
+      oracle exit 0.
+      **STILL OWED FROM THE ARBITER, in its priority:** ① **the
+      ordering-inversion gap, RED NOW on the composition that IS in
+      production** — `spine.triage_rank` reaches the LEP lane only via
+      `degraded`, and `degraded` is an EXISTS over an event **only
+      `run_pipeline` seals**, so during a real outage every
+      low-confidence-language card sorts at `normal` (measured:
+      ordinary at pos 3, LEP at pos 4 — INVERSION True). The tripwire
+      half is sound (`tier_rank=1` unconditional); only LEP is exposed.
+      **⚠ THE LAW CONDITIONS THIS ON "under an open breaker" / "model
+      down", AND BREAKER STATE HAS NO HOME — THAT IS Q-14, PARKED.**
+      Flooring every `not_run` LEP card would invent a floor broader
+      than §5.1a(iv) authorizes. **So: TRIPWIRE it against Q-14, do not
+      invent it** — acting on a parked item before the founder rules is
+      a campaign P0 · ② docket the onset amplification (9.097s) as its
+      own finding — shortening the budget does not fix it; it needs an
+      onset-sensitive trigger (consecutive failures alongside the
+      rolling rate) or a per-card deadline · ③ correct the witness
+      docstring (delete "production composes these two steps" and "the
+      budget is met") · ④ add the shape the floor names — healthy-U1
+      then blackhole, ONE shared `ProviderHealth`, asserting the
+      MAXIMUM. **It will be RED at ~9.1s, and that is the point of
+      writing it** · ⑤ append the correcting record for
+      `DECISIONS.md:2812` naming BOTH shapes · ⑥ on wiring only: a
+      standing `ProviderHealth` with a home (Q-14), `BUDGETS` bound to
+      the client's deadlines at the seam, a per-card deadline, then run
+      the floor as written (100+100, degraded profile, max AND p95).
       **AC-5's measured distribution, for the record:** 14 idle runs
       4.027–4.053s (mean 4.043, σ 0.009) and 8 under 8 CPU spinners
       4.039–4.076s (mean 4.059, σ 0.012) — **22/22, zero flakes, load

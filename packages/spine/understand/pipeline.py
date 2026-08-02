@@ -140,12 +140,20 @@ class _Slot:
     budget were accepted, and §8.1's 60s ceiling was measured breached
     at 75.1s with a spotless record — no degradation, no cause, eight
     clean claims.
+
+    `last_progress_at` is a SECOND moment, and the two are not the same
+    law. `progress_at` answers "did it start in time"; `last_progress_at`
+    answers "is it STILL alive", which is what lets the window re-arm on
+    proven life. Collapsing them would re-open the hole this pair exists
+    to close: one token at 0.3s satisfied the whole budget and the call
+    then rode to the 30s backstop.
     """
 
     started: float
     dispatched: threading.Event = field(default_factory=threading.Event)
     done: threading.Event = field(default_factory=threading.Event)
     progress_at: float | None = None
+    last_progress_at: float | None = None
     done_at: float | None = None
     result: Any = None
     exc: BaseException | None = None
@@ -167,8 +175,10 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
     slot.dispatched.set()
 
     def on_progress() -> None:
+        now = time.monotonic()
         if slot.progress_at is None:
-            slot.progress_at = time.monotonic()
+            slot.progress_at = now
+        slot.last_progress_at = now
 
     try:
         slot.result = call(step, prompt, on_progress)
@@ -295,6 +305,47 @@ def _ms(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
 
 
+def _wait_alive(slot: _Slot, round_started: float,
+                hard_deadline: float) -> str | None:
+    """Wait for one step, RE-ARMING the window each time the provider
+    proves it is still alive. Returns the budget that expired, or None
+    if the call completed.
+
+    **A FIRST-PROGRESS BUDGET CANNOT BOUND A PROVIDER THAT MAKES FIRST
+    PROGRESS.** This tested progress ONCE, against a deadline armed at
+    the round's start; a provider that emitted a single token at 0.3s
+    satisfied it and was then carried to the 30s backstop. An arbiter
+    measured 30.06s end to end with the sealed cause reading
+    `hard_timeout` — §5.1 says that backstop is "the per-call backstop,
+    **never the detection mechanism**", and here it had become the only
+    one, at the layer AC-5 is timed against.
+
+    `client.py`'s `_deadline` already carried the right law — a
+    resetting liveness window, `last_progress + first_progress`, capped
+    by hard — with its own witness. **The hole was in the runner's belt,
+    unreachable through the real streaming client and reachable through
+    every other `call` implementation that exists.** This is that
+    semantic, ported to the layer that was missing it.
+
+    The window WALKS FORWARD rather than jumping: progress only extends
+    the deadline if it arrived while the window was still open. A first
+    token at 20s against a 4s budget is still late — that property was
+    bought by a door and must not be spent to buy this one.
+    """
+    anchor = round_started
+    while True:
+        live = anchor + BUDGETS["first_progress_seconds"]
+        deadline = min(live, hard_deadline)
+        if slot.done.wait(max(0.0, deadline - time.monotonic())):
+            return None                      # a call that answered is an answer
+        seen = slot.last_progress_at
+        if seen is not None and anchor < seen <= deadline:
+            anchor = seen                    # it proved it is alive; re-arm
+            continue
+        # The TOTAL cap always wins; within it, silence is the failure.
+        return "hard_timeout" if live >= hard_deadline else "first_progress"
+
+
 def _await_round(pending: dict, health: ProviderHealth,
                  round_started: float, leaves: dict[str, bool]) -> dict:
     """Await a whole round against ONE shared deadline. Never per-step.
@@ -320,26 +371,17 @@ def _await_round(pending: dict, health: ProviderHealth,
     the provider emitted a token and THEN failed. Completion inside the
     budget counts as progress, which is what makes the row true.
     """
-    first_deadline = round_started + BUDGETS["first_progress_seconds"]
     hard_deadline = round_started + BUDGETS["hard_timeout_seconds"]
     out: dict[str, tuple[Any, int | None]] = {}
     for step, slot in pending.items():
-        slot.done.wait(max(0.0, first_deadline - time.monotonic()))
-        in_time = ((slot.progress_at is not None
-                    and slot.progress_at <= first_deadline)
-                   or (slot.done_at is not None
-                       and slot.done_at <= first_deadline))
-        if not in_time:
+        expired = _wait_alive(slot, round_started, hard_deadline)
+        if expired is not None:
             # The latency is what WE waited, not what the call went on
             # to take: the law aborts at the budget, and a row claiming
             # 25s for a wait we ended at 4s is the same class of lie as
             # blaming the provider for our own queue.
             health.record(False, _ms(slot.started))
-            out[step] = (Abstained(cause="first_progress"), _ms(slot.started))
-            continue
-        if not slot.done.wait(max(0.0, hard_deadline - time.monotonic())):
-            health.record(False, _ms(slot.started))
-            out[step] = (Abstained(cause="hard_timeout"), _ms(slot.started))
+            out[step] = (Abstained(cause=expired), _ms(slot.started))
             continue
         latency = int((slot.done_at - slot.started) * 1000)
         if isinstance(slot.exc, CallAborted):

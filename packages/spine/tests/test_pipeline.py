@@ -86,6 +86,57 @@ class PipelineTest(unittest.TestCase):
             taxonomy_release="issue-taxonomy/v0",
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
+    # ── the liveness window ───────────────────────────────────────────
+    def test_a_provider_that_PROGRESSES_then_goes_SILENT_is_not_carried_to_the_backstop(self):
+        """§5.1: "the 30s hard timeout is the per-call backstop, **never
+        the detection mechanism**." It had become the only one.
+
+        **A FIRST-PROGRESS BUDGET CANNOT BOUND A PROVIDER THAT MAKES
+        FIRST PROGRESS.** The runner tested progress ONCE against a
+        deadline armed at the round's start, so one token at 0.5s
+        satisfied the whole budget and the call then rode to the 30s
+        cap. A blind arbiter measured **30.06s** end to end, sealed
+        cause `hard_timeout`, on the layer AC-5 is timed against.
+
+        `client.py` already had the right law and its own witness; the
+        runner's belt was the one-shot version, so the hole was
+        unreachable through the real streaming client and reachable
+        through every other `call` that exists. **Nothing at this layer
+        witnessed it — `F4-hard-timeout-30s-to-300s` survived 0/2.**
+
+        The upper bound is the law. The lower bound is the RESET: armed
+        from the round's start this lands at ~4.0s, armed from the last
+        proven life at ~4.5s. A cure that bounds the wait without
+        re-arming the window walks through the upper bound alone.
+        """
+        def progresses_once_then_dies(step, prompt, on_progress):
+            time.sleep(0.5)
+            on_progress()               # one token, then silence forever
+            time.sleep(30)
+            return _claim(step)
+
+        health = P.ProviderHealth()
+        self.assertFalse(health.is_open,
+                         "a breaker that starts OPEN skips the steps and "
+                         "times nothing about a dying provider")
+        started = time.monotonic()
+        out = self._run(progresses_once_then_dies, health=health)
+        elapsed = time.monotonic() - started
+
+        self.assertEqual(out["claims"]["u1"].cause, "first_progress",
+                         "the liveness window is what ended this call; "
+                         "`hard_timeout` here means the backstop WAS the "
+                         "detection mechanism, which §5.1 forbids by name")
+        self.assertLess(
+            elapsed, 5.0,
+            f"{elapsed:.2f}s — a provider that emits one token and then "
+            "goes silent rode past the degraded floor to the backstop")
+        self.assertGreater(
+            elapsed, 4.2,
+            f"{elapsed:.2f}s — the window did not RE-ARM from the last "
+            "proven life; it was armed once from the round's start, which "
+            "is the one-shot bug wearing the fix's clothes")
+
     # ── the DAG ───────────────────────────────────────────────────────
     def test_all_eight_steps_run_and_are_sealed(self):
         def call(step, prompt, on_progress):
