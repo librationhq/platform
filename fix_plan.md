@@ -1364,6 +1364,75 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the G-15 SECOND DOOR (3 P1s, 10 P2s, 8 P3s) — REFUSED
+      with all three gates green, and its first finding is the one worth
+      reading twice: MY CURE FOR ONE FINDING RE-CREATED ANOTHER.**
+      **CURED `ec73ec0`:** **P1-1** `content_shredded` was report-scoped
+      on a card-scoped row — `d6f3acf`'s own P1-6, re-created two commits
+      later on the same view beside the `bool_or` that cures it; the real
+      `shred_envelope` scrubs BY REPORTER, so a genuine shred on a
+      multi-reporter card was DENIED by the console. And the inference
+      was unnecessary: `dek_registry.shredded_at` is the record, a shred
+      always leaves one and only a shred does. · **P1-2** the class guard
+      was blind one grantee over — a PUBLIC column grant is invisible to
+      `grantee = 'reader'` AND to a `SELECT *` probe, so the door read
+      reporter identity with 284/284 green; it now asks
+      `has_column_privilege` PER COLUMN, which is the privilege system's
+      own answer. · **P1-3** the 0018 extraction made the session GUC
+      load-bearing for `triage_order` and said nothing — a mismatched
+      context returns an EMPTY QUEUE, which on the §5.1a floor reads as
+      a quiet morning; refused loudly now. Plus: **`CREATE OR REPLACE
+      VIEW` ERASES reloptions**, so 0017's `security_invoker = false`
+      had silently stopped existing (harmless — definer is the default —
+      but the property was held by an accident, and is declared again).
+      **STILL OPEN — 10 P2s and 8 P3s, the substantive ones being:**
+      **P2-1** the page's two halves are two SNAPSHOTS (READ COMMITTED),
+      and `queue.py`'s docstring claims otherwise — a drain landing
+      between the statements yields `truncated=False, backlog=0` on a
+      page that is already short · **P2-6** the floor and the console
+      disagree on a REPORT-LESS card (signals reads `spine.cards`, the
+      console INNER JOINs reports), and with mutant M10 surviving such a
+      card ranks tripwire-first on a surface that cannot show it ·
+      **P2-7** `drained_at IS NULL` is a DEAD FILTER — `drain_overflow`
+      DELETEs — and the witness UPDATEs that column, testing a state the
+      system never produces (the same class as the P0 this slice started
+      with) · **P2-8** the backlog counts burst-DEFERRED rows and reports
+      their age as the wait, so an operator reads a 3-hour backlog the
+      drain cannot legally touch for another hour · **P2-9** elevated +
+      shredded reads as "withheld", telling the operator content is
+      PROTECTED when it was DESTROYED · **P2-10** the page is O(all
+      non-terminal cards): 26,000 cards → 290 ms, 156,299 buffer hits for
+      a 200-row page, and the driver is the un-indexed computed
+      `intake_rank`, NOT `count(*) OVER ()` (the door corrected its own
+      first hypothesis — that costs 11%) · **SEVEN SURVIVING MUTANTS**,
+      each 0/2: the signals view's owner (`OWNER TO postgres` → 26,013
+      cross-tenant rows), the elevated guard in `content_shredded`, the
+      backlog belt, three of four terminal states, the law's secondary
+      sort key, the backlog clock (min→max), and `coalesce(…, 3)` in
+      `tier_rank`. **P3s worth keeping:** `limit=0` returns
+      `truncated=False` with 7 cards present · `truncated=True` carries
+      no cursor · `test_the_queue_says_WHY_a_card_was_floored` cannot run
+      ALONE (it depends on state seeded by a test that precedes it only
+      by alphabetical accident) · `waiting_tripwire` reads ENQUEUE-time
+      priority while intake floors it upward at drain · **all six
+      GATE_CHECKS are still placeholders, so the oracle exits 0 with ZERO
+      gate-checks executed** — the oracle says so honestly, but my commit
+      messages cite "oracle EXIT CODE 0" beside "286/286" as though both
+      carried the same weight.
+      **CHARGE 7, and it graded me half right:** parking the grantee is
+      correct, but *"acting on it would be a campaign P0"* is true of
+      NAMING the grantee and not of WITNESSING the failure — applying
+      migration zero once as a non-superuser applier needs no founder
+      decision and would turn a latent 500 into a red gate today. The
+      parking is right; the framing that nothing more was possible is
+      not. **WHAT HELD:** the shield itself, against everything it
+      brought — per-COLUMN reach probing (nothing outside the two
+      projections), a leaky-qual pushdown attack under BYPASSRLS (the
+      belt held; `DISTINCT ON` + windows make the view non-flattenable),
+      the definer construction, `pg_stats` (0 rows), putting
+      `reporter_ref` back (killed 2/2 by the owner-grant pin), charge 3's
+      other cases (ties, mixed tiers, shredded-only, merged — all agree),
+      the original P0 (dead), and 0/20 flake.
 - [ ] **DOCKET · the G-15 PIECE-1 DOOR (1 P0, 8 P1s, 5 P2s, 2 P3s) —
       REFUSED with all three gates green, which is the point of a door.**
       **CURED AND PUSHED:** the **P0** — every shield witness ran through
