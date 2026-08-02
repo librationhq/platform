@@ -1797,6 +1797,37 @@ sorted; checked items are pruned once their proof is in the record.*
   replay harness) and I will say plainly in the ledger which acceptance
   criteria remain unproven until you rule.**
 
+- 2026-08-02 | **Q-15 · THE MEMBER WEB SURFACE IS OUTSIDE EVERY GATE,
+  and I cannot wire it by either route.** [P1-shaped; the third door's
+  P1-5.] `GATES` is `check_pins` + the unittest suite + `db-apply`; CI
+  runs only `python evals/run_evals.py`; `web/package.json` has no
+  `test` script and there is no test runner at all. **Deleting
+  `<SafetyLine />`, or `SafetyLine.tsx` entirely, keeps all three gates
+  green** — and that standing 911 line is the floor the §5.1a(iii)
+  deferral LEANS ON: the argument for declaring the interstitial owed
+  was "the standing line is unconditional meanwhile". Nothing was
+  holding it up. **BOTH ROUTES ARE CLOSED TO ME:** adding a web build to
+  `.github/workflows/ai-code-gates.yml` diverges that file from its
+  source — it is materialized from an `EXECUTABLE` block INSIDE
+  `3_Engineering.md` — and editing that block is editing the
+  constitution (E17.1, covenant-derived text); adding to
+  `evals/run_evals.py`'s `GATES` is anchor-branch (Q-10). **The fifth
+  unprompted application of that rule.** MEANWHILE, following the
+  fictional-register precedent — build the check where you may —
+  `packages/spine/tests/test_member_surface_floor.py` is a DELETION
+  GUARD inside the suite, which IS gated, and it states in its own header
+  that it cannot prove the line RENDERS. | rec 1 (**recommended**): a
+  founder-amended §22 block adding a `web` job to the materialized
+  workflow (`npm ci && npm run build` at minimum — a deleted component
+  fails the type-check), which also gives piece 4's accessibility harness
+  somewhere to run. · rec 2: add a `web` gate to `GATES` by written
+  amendment, so the local gate and CI agree — heavier, and it puts a
+  Node toolchain in the oracle's path. · rec 3: leave `web/` ungated at
+  T0 and rely on the suite-side deletion guard, recording that no
+  RENDER of the member surface is proven by anything. | status: **open —
+  NOT blocking; the deletion guard lands now and the unmatched-route gap
+  is cured. It blocks any claim that AC-7's floor is met.**
+
 - 2026-08-02 | **Q-14 · WHERE DOES BREAKER STATE LIVE?** [P2-shaped;
   found while trying to build §5.1a(iii)'s interstitial.] The law:
   *"under an open breaker the intake surfaces elevate the 911 line to a
