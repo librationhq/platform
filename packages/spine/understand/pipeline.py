@@ -45,6 +45,7 @@ claims. §5.1: "the system degrades to a good inbox, never to silence."
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 import time
@@ -516,12 +517,67 @@ def _gated(claims: dict) -> bool:
                 and u1.campus_relevant)
 
 
+@contextlib.contextmanager
+def _card_lease(conn, tenant_id: str, card_id: str):
+    """§5.3's create LEASE, applied to the understand pass: **one writer
+    per card, ever.**
+
+    A door measured what its absence costs: two `run_pipeline` calls on
+    one card, separate connections, both ran to completion — **sixteen
+    provider calls and TWO sealed outcomes for one card**, in a store
+    that forbids repair. The CAS in `enter_understanding` is atomic for
+    the TRANSITION and provides no mutual exclusion; the `FOR UPDATE` it
+    replaced at least serialised a transactional caller, and the cure
+    removed the lock without replacing what it was doing.
+
+    **SESSION-SCOPED, NOT TRANSACTION-SCOPED.** `pg_advisory_xact_lock`
+    would hold a transaction open across all eight model calls — the
+    exact cost a door measured against the old `FOR UPDATE`, and the
+    reason it went. This lock lives on the connection and is released in
+    a `finally`.
+
+    **TRY, NEVER WAIT** — `worker.py`'s rule, and it binds harder here.
+    A pass may legitimately run 30s+ per step, so a waiter has no bound;
+    a client that died mid-pass would freeze every later attempt on that
+    card behind an untimed lock. Refusing loudly is the honest failure.
+
+    **`hashtextextended`, NOT `hashtext`, and the difference matters.**
+    `damper.py` uses `hashtext` (int4) and says collisions are "harmless
+    to correctness" — true THERE, because it WAITS, so a collision costs
+    two unrelated keys a serialisation. Here the semantics are TRY, so a
+    collision would REFUSE a pass on an unrelated card. Sixty-four bits
+    make that vanishing rather than merely unlikely. Copying the
+    neighbouring idiom without its precondition would have imported a
+    spurious-refusal bug on the safety path.
+
+    Sequential re-runs are unaffected: the lease excludes CONCURRENT
+    passes only, so a degraded run followed by a re-run still works.
+    """
+    key = f"understand:{tenant_id}:{card_id}"
+    with conn.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
+                    (key,))
+        if not cur.fetchone()[0]:
+            raise ValueError(
+                f"an understand pass is already running on card {card_id!r} "
+                "— §5.3's create LEASE is one writer per card, ever; a "
+                "second concurrent pass would seal a second outcome into a "
+                "store that cannot repair it")
+    try:
+        yield
+    finally:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
+
+
 def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  prompts: dict[str, str], input_refs: list[str],
                  model_for: Callable[[str], tuple[str, str]],
                  taxonomy_release: str,
                  health: ProviderHealth | None = None) -> dict:
-    """Run §5.1's three rounds. Returns what was gathered, as claims.
+    """Run §5.1's three rounds under the card's LEASE. Returns what was
+    gathered, as claims.
 
     `model_for` is REQUIRED and every step's prompt must exist. Both had
     silent defaults, which wrote `("fake-model","v0")` and
@@ -530,6 +586,22 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     falsehood into the row §6.6 and AC-9 make the answer to "what did
     the system know about card X at time T?".
     """
+    with _card_lease(conn, tenant_id, card_id):
+        return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
+                         call=call, prompts=prompts, input_refs=input_refs,
+                         model_for=model_for,
+                         taxonomy_release=taxonomy_release, health=health)
+
+
+def _run_pass(conn, *, tenant_id: str, card_id: str, call,
+              prompts: dict[str, str], input_refs: list[str],
+              model_for: Callable[[str], tuple[str, str]],
+              taxonomy_release: str,
+              health: ProviderHealth | None = None) -> dict:
+    """The pass itself. Separated from `run_pipeline` ONLY so the lease
+    is the outermost thing a reader sees — wrapping the body in place
+    would have buried a mutual-exclusion law inside a hundred-line
+    re-indent."""
     health = health or ProviderHealth()
     claims: dict[str, Any] = {}
     degraded: list[str] = []

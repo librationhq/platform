@@ -1288,6 +1288,88 @@ class DegradedLandingTest(unittest.TestCase):
                         (db_util.TENANT, card))
             self.assertEqual(cur.fetchone()[0], 0)
 
+    def test_TWO_CONCURRENT_passes_on_one_card_cannot_BOTH_run(self):
+        """§5.3's create LEASE — **one writer per card, ever** — applied
+        to the understand pass.
+
+        A door measured its absence: two `run_pipeline` calls on one
+        card, two threads on a barrier, separate connections, **both ran
+        to completion**. Sixteen provider calls, TWO sealed
+        `pipeline_completed` outcomes for one card, in a store that
+        forbids repair. `enter_understanding`'s CAS is atomic for the
+        TRANSITION and provides no mutual exclusion — and the
+        `FOR UPDATE` it replaced at least serialised a transactional
+        caller. The cure removed a lock without replacing what it did.
+
+        This drives the REAL seam: two real connections, a real barrier,
+        the real `run_pipeline`. Asserting the sealed record rather than
+        the return values, because the record is what cannot be
+        repaired: **eight `ai_runs` rows, not sixteen; one outcome, not
+        two.**
+        """
+        card = self._card()
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with other.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+
+            barrier = threading.Barrier(2)
+            outcomes: dict[int, BaseException | None] = {}
+
+            def worker(idx, conn):
+                def slow(step, prompt, on_progress):
+                    on_progress()
+                    time.sleep(0.05)     # wide enough to overlap for real
+                    return _claim(step)
+                barrier.wait(timeout=10)
+                try:
+                    P.run_pipeline(
+                        conn, tenant_id=db_util.TENANT, card_id=card,
+                        call=slow,
+                        prompts={s: f"prompt for {s}" for s in C.STEPS},
+                        input_refs=["report:1"],
+                        taxonomy_release="issue-taxonomy/v0",
+                        model_for=lambda s: ("claude-haiku-4-5", "20251001"))
+                    outcomes[idx] = None
+                except BaseException as exc:      # noqa: BLE001 — recorded
+                    outcomes[idx] = exc
+
+            threads = [threading.Thread(target=worker, args=(i, c))
+                       for i, c in ((1, self.conn), (2, other))]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=60)
+
+            refused = [e for e in outcomes.values() if e is not None]
+            self.assertEqual(len(outcomes), 2, "a worker never finished")
+            self.assertEqual(
+                len(refused), 1,
+                f"expected exactly one pass to be refused, got {outcomes!r} "
+                "— two concurrent passes on one card BOTH ran, and the "
+                "card now carries two competing sealed outcomes")
+
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
+                            "tenant_id = %s AND card_id = %s",
+                            (db_util.TENANT, card))
+                runs = cur.fetchone()[0]
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging WHERE "
+                    "tenant_id = %s AND card_id = %s AND literal LIKE "
+                    "'understand.pipeline_%%'", (db_util.TENANT, card))
+                sealed = cur.fetchone()[0]
+            self.assertEqual(runs, 8,
+                             f"{runs} `ai_runs` rows for one card — a second "
+                             "pass spent the provider again and sealed the "
+                             "result permanently")
+            self.assertEqual(sealed, 1,
+                             f"{sealed} pipeline outcomes sealed for one "
+                             "card; nothing says which one governs")
+        finally:
+            other.close()
+
     def test_a_CLEAN_run_does_not_land_the_card_in_triage(self):
         """The discriminator. "Everything goes to triage_review" would
         pass every test above and would be a queue of every card the
