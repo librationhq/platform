@@ -51,7 +51,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from packages.spine.understand.client import ABORT_CAUSES, CallAborted
+from packages.spine.understand.client import (
+    ABORT_CAUSES, CallAborted, ProviderStreamError, StreamTruncated)
 from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
@@ -370,6 +371,26 @@ def _await_round(pending: dict, health: ProviderHealth,
                              latency)
                 continue
             out[step] = (Abstained(cause=cause), latency)
+            continue
+        # WHAT THE CLIENT LEARNED MUST REACH THE ROW. `detail` was
+        # `type(exc).__name__`, so a 529 the provider NAMED and a
+        # half-answer both sealed `transport_error` /
+        # "StreamTruncated" — indistinguishable in a table that forbids
+        # repair, and floored identically because `transport_error` is
+        # in §5.1a(iv)'s outage set. The client built the payload that
+        # tells them apart; nothing read it.
+        if isinstance(slot.exc, ProviderStreamError):
+            health.record(False, latency)
+            out[step] = (Abstained(cause="transport_error",
+                                   detail=f"provider:{slot.exc.kind}"[:200]),
+                         latency)
+            continue
+        if isinstance(slot.exc, StreamTruncated):
+            health.record(False, latency)
+            out[step] = (Abstained(
+                cause="transport_error",
+                detail=f"truncated after {len(slot.exc.events)} frame(s)"),
+                latency)
             continue
         if slot.exc is not None:
             health.record(False, latency)

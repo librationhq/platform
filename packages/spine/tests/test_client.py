@@ -127,18 +127,40 @@ class _Server:
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
+            if self.mode == "one_giant_line":
+                # 300 KB with no newline. The bound test used the
+                # complete-stream fixture, whose frames are all small,
+                # so removing the bound changed nothing — the witness
+                # could not reach its own condition. Same trap, third
+                # time; only a fixture that EXCEEDS the limit can prove
+                # a limit.
+                c.sendall(_chunk(b'data: {"type":"content_block_delta",'
+                                 b'"index":0,"delta":{"type":"text_delta",'
+                                 b'"text":"' + b"x" * 300000 + b'"}}\n\n'))
+                c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
+                c.sendall(b"0\r\n\r\n")
+                return
+            if self.mode == "error_socket_warm":
+                # The provider NAMES a 529 and keeps the connection
+                # open. Before the adapter had an `error_of`, this rode
+                # the whole 30s cap and the row said `hard_timeout`.
+                c.sendall(_chunk(
+                    b'data: {"type":"message_start","message":{"id":"m"}}\n\n'))
+                c.sendall(_chunk(
+                    b'data: {"type":"error","error":{"type":'
+                    b'"overloaded_error","message":"Overloaded"}}\n\n'))
+                time.sleep(30)                      # socket stays warm
+                return
             if self.mode == "anthropic_cut_short":
-                # Everything but the terminal frame, ENDING ON THE
-                # DOCUMENTED MID-STREAM `error` — a 529
-                # `overloaded_error`. The first version named that frame
-                # as its justification and did not contain one, so the
-                # test could not reach the case it named.
+                # An ANONYMOUS hangup: no terminal frame and no error
+                # frame either. A previous fix put the 529 in here, but
+                # merging the two cases was wrong — a named failure and
+                # a silent truncation are different facts and now seal
+                # different details, so they need different fixtures.
                 for frame in (
                     b'{"type":"message_start","message":{"id":"msg_1"}}',
                     b'{"type":"content_block_delta","index":0,'
                     b'"delta":{"type":"text_delta","text":"hi"}}',
-                    b'{"type":"error","error":{"type":"overloaded_error",'
-                    b'"message":"Overloaded"}}',
                 ):
                     c.sendall(_chunk(b"data: " + frame + b"\n\n"))
                 return
@@ -354,6 +376,24 @@ class AnthropicAdapterTest(unittest.TestCase):
                         "table does not classify")
 
 
+def _detail_for(exc):
+    """What `_await_round` seals for a client exception — read from the
+    runner itself, not restated here."""
+    from packages.spine.understand import pipeline as P
+
+    class _Slot:
+        exc = None
+    slot = _Slot()
+    slot.exc = exc
+    slot.started = slot.done_at = 0.0
+    slot.progress_at = 0.0
+    slot.done = threading.Event()
+    slot.done.set()
+    slot.result = None
+    out = P._await_round({"u1": slot}, P.ProviderHealth(), 0.0, {})
+    return out["u1"][0].detail
+
+
 class ClientSeamTest(unittest.TestCase):
     def _call(self, mode, *, first=0.4, hard=1.0, on_progress=None):
         srv = _Server(mode)
@@ -478,19 +518,6 @@ class ClientSeamTest(unittest.TestCase):
         with self.assertRaises(StreamTruncated):
             self._call("token_then_close", first=1.0, hard=3.0)
 
-    def test_ONE_LINE_cannot_exhaust_memory(self):
-        """`http.client` caps HEADER lines at 65 536 and the body at
-        none: a door fed one unterminated line and measured RSS go from
-        20.9 MB to 4063.8 MB in 4.2s. At the 30s backstop that
-        is multi-gigabyte, and an OOM takes every concurrent card."""
-        import re as _re
-        src = pathlib.Path(
-            "packages/spine/understand/client.py").resolve()
-        if not src.exists():
-            src = pathlib.Path(__file__).resolve().parents[1] / "understand/client.py"
-        self.assertRegex(src.read_text(), r"readline\(\s*65536\s*\)",
-                         "the body read is unbounded again")
-
     def test_the_CONNECT_is_bounded_by_the_call_s_own_budget(self):
         """The watchdog is armed after `connect()`, so the connect and
         TLS handshake are bounded by the SOCKET timeout alone — and it
@@ -590,22 +617,56 @@ class ClientSeamTest(unittest.TestCase):
                          "provider's own terminal frame")
 
     def test_a_TRUNCATED_stream_carries_the_frames_it_did_receive(self):
-        """A documented mid-stream `error` (a 529 `overloaded_error`)
-        arrives IN BAND and ends the stream with no terminal frame.
-        Discarding the payload threw away the one thing that said which
-        failure it was — the flattening `ProviderHTTPError` refuses out
-        of band."""
+        """An ANONYMOUS hangup — no terminal frame, no error frame. The
+        frames that did arrive are the only record of how far the answer
+        got, and the runner now seals that count. (A NAMED failure is a
+        different fact and has its own witness.)"""
         from packages.spine.understand.client import StreamTruncated
         with self.assertRaises(StreamTruncated) as caught:
             self._call("anthropic_cut_short", first=1.0, hard=3.0)
         # WHICH frames, not merely that some exist: a mutation setting
         # `events` to a constant satisfied `assertTrue` and survived.
         events = caught.exception.events
-        self.assertEqual(len(events), 3)
+        self.assertEqual(len(events), 2)
         self.assertIn("message_start", events[0])
-        self.assertIn("overloaded_error", events[-1],
-                      "the 529 payload — the one thing that says WHICH "
-                      "failure it was — did not survive the truncation")
+        self.assertIn("text_delta", events[-1],
+                      "the frames received before the cut were lost")
+
+    def test_an_IN_BAND_error_ends_the_call_and_keeps_its_name(self):
+        """A 529 the provider named, on a socket it kept warm, rode the
+        full 30s cap and sealed `hard_timeout` with the payload
+        nowhere — the wrong cause AND the lost reason, on the one
+        failure class a retry policy most wants to read."""
+        from packages.spine.understand.client import ProviderStreamError
+        started = time.monotonic()
+        with self.assertRaises(ProviderStreamError) as caught:
+            self._call("error_socket_warm", first=2.0, hard=5.0)
+        elapsed = time.monotonic() - started
+        self.assertEqual(caught.exception.kind, "overloaded_error")
+        self.assertLess(elapsed, 1.5,
+                        f"rode {elapsed:.2f}s after the provider had "
+                        "already said it was overloaded")
+
+    def test_every_returned_frame_is_BOUNDED(self):
+        """REPLACES A SOURCE-TEXT TRIPWIRE — the species I called an
+        excuse one commit after shipping another one. The bound is
+        observable: no frame can exceed the read limit."""
+        out = self._call("one_giant_line", first=2.0, hard=5.0)
+        frames = out["events"]
+        self.assertTrue(frames, "the giant line produced no frame at all")
+        for frame in frames:
+            self.assertLessEqual(
+                len(frame.encode()), 65536,
+                f"a {len(frame.encode())}-byte frame came back — one "
+                "unterminated line took RSS from 20.9 MB to 4063.8 MB")
+
+    def test_the_runner_SEALS_the_providers_own_error_kind(self):
+        """The reader I wired had no witness — the same "cure with no
+        consumer" defect one level up from the one it fixed."""
+        from packages.spine.understand.client import ProviderStreamError
+        self.assertEqual(
+            _detail_for(ProviderStreamError("overloaded_error", "Overloaded")),
+            "provider:overloaded_error")
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
         srv = _Server("good")

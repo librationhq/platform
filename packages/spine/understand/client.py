@@ -135,6 +135,23 @@ class ProviderHTTPError(RuntimeError):
     """The provider answered with a status, and it was a refusal."""
 
 
+class ProviderStreamError(RuntimeError):
+    """The provider reported a failure IN BAND and kept the socket warm.
+
+    A documented mid-stream `error` frame — a 529 `overloaded_error`, an
+    `api_error` — is the provider saying "this answer is not coming".
+    Before this it was neither terminal nor progress, so a provider that
+    did not hang up afterwards rode the full 30s cap and the row said
+    `hard_timeout` with the payload nowhere: the wrong cause AND the
+    lost reason, on the one class of failure a retry policy would most
+    want to read. `kind` carries the vendor's own error type.
+    """
+
+    def __init__(self, kind: str, message: str):
+        super().__init__(f"{kind}: {message}")
+        self.kind = kind
+
+
 class StreamTruncated(RuntimeError):
     """The stream ended before the provider said it was done.
 
@@ -318,14 +335,32 @@ def anthropic_is_terminal(data: str) -> bool:
         return False
 
 
-#: ONE adapter, because two callables can be handed over inconsistently
+def anthropic_error_of(data: str):
+    """`(kind, message)` if this frame IS the provider reporting failure.
+
+    Third question the provider alone can answer, beside "are you
+    finished" and "are you working" — and leaving it out is what let a
+    529 that kept the socket open ride the whole 30s cap.
+    """
+    try:
+        frame = json.loads(data)
+        if frame.get("type") != "error":
+            return None
+        err = frame.get("error") or {}
+        return (str(err.get("type", "error")), str(err.get("message", "")))
+    except (ValueError, AttributeError):
+        return None
+
+
+#: ONE adapter, because callables handed over separately can disagree
 #: — and the shipped pair ALREADY disagreed, giving opposite answers on
 #: all 17 adversarial inputs with nothing comparing them. Not the
 #: sentinel bug again (transport no longer asserts protocol) but its
 #: successor in the same class: one provider's protocol answered in two
 #: places.
-Adapter = namedtuple("Adapter", "is_terminal is_progress")
-ANTHROPIC = Adapter(anthropic_is_terminal, anthropic_is_progress)
+Adapter = namedtuple("Adapter", "is_terminal is_progress error_of")
+ANTHROPIC = Adapter(anthropic_is_terminal, anthropic_is_progress,
+                    anthropic_error_of)
 
 
 def stream_call(*, host: str, port: int, path: str, headers: dict,
@@ -398,6 +433,9 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # not, and a documented keep-alive then bought a stalled
             # provider 7.5x §5.1's budget while the row named the wrong
             # one.
+            failure = adapter.error_of(data)
+            if failure is not None:
+                raise ProviderStreamError(*failure)
             if adapter.is_progress(data):
                 # EVERY real frame resets the liveness window; the
                 # runner's callback fires only on the FIRST, which is

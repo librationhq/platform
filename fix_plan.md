@@ -1164,6 +1164,26 @@ sorted; checked items are pruned once their proof is in the record.*
       doubted:** the `subTest`/`setUp` concern does not hold (measured —
       the count is an independent live property), and the v1.20 test
       diff is a strengthening.
+- [ ] **A BOUNDARY, stated rather than looped on (2026-08-02).** Four
+      consecutive doors found me wrong about the SAME thing — what the
+      provider's wire actually does — each time by reading the vendor
+      doc more carefully than the last: `[DONE]` (another vendor's
+      sentinel) · a ping-only fixture · a denylist that let garbage
+      count · an allowlist that killed four legitimate streams. Every
+      cure was a guess refined by documentation, because **there is no
+      ground truth available in this repo without a credential.** That
+      class converges against ONE live smoke call, not against ten more
+      doors — and the credential, the pins and the budget are exactly
+      Q-8, Q-9 and Q-11, all his. So: the SETTLEABLE half is cured (an
+      in-band error ends the call carrying the vendor's own `kind`; the
+      runner READS what the client learned; the read bound and the
+      reader both have witnesses that reach their conditions), and the
+      protocol-SHAPE half — does the table pin at `content_block.type`
+      and `delta.type` where the vendor varies; is the documented set
+      complete — is routed to those questions rather than guessed at
+      again. **Not a halt: a routing.** Naming this is itself a finding
+      the campaign should keep, because "one more careful reading" felt
+      productive four times in a row.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
