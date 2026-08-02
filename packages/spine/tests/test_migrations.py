@@ -181,6 +181,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # No grants. Witnessed by
     # `test_the_backlog_SAYS_which_part_the_damper_is_holding`.
     "0023": ["GRANT", "CREATE OR REPLACE VIEW"],
+    # 0024 moves the terminal filter INTO the view — 11x on an aged
+    # tenant, because the view is non-flattenable and a caller's WHERE
+    # could not reach the scan. No grants. All four states are exercised
+    # by name in test_console.
+    "0024": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

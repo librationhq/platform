@@ -722,12 +722,28 @@ class ConsoleReadPathTest(unittest.TestCase):
         """`order.py`: "a queue that reorders itself without saying why
         is not something a person can trust at 2 AM." The console is the
         2 AM surface, so it is where that has to cash out."""
+        # SEEDS ITS OWN STATE. A door found this test could not run
+        # ALONE — it depended on cards floored by a test that precedes it
+        # only by alphabetical accident, and failed closed with "nothing
+        # is floored". A witness that needs a neighbour is a witness that
+        # will one day be moved.
+        import json
+        card = self._seed(T1, "the model refused this one", priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.pipeline_degraded', %s)",
+                (T1, card, json.dumps(
+                    {"cause": ["refusal"], "steps_degraded": ["u1"],
+                     "gated_at_u1": False,
+                     "_actor": {"type": "system_job",
+                                "ref": "understand.pipeline"}})))
         rows = {r.card_id: r for r in read_queue(self.conn, tenant_id=T1).rows}
-        self.assertTrue(any(r.floored for r in rows.values()),
-                        "nothing is floored — this witness cannot "
-                        "discriminate")
-        self.assertTrue(any(not r.floored for r in rows.values()),
-                        "everything is floored — `floored` is a constant")
+        self.assertTrue(rows[card].floored,
+                        "a refused card is not marked floored")
+        self.assertFalse(rows[self.own].floored,
+                         "everything is floored — `floored` is a constant")
 
     def test_the_OWNER_holds_exactly_the_columns_it_needs(self):
         """P2-4. The class guard checks the READER; the definer view runs
@@ -947,6 +963,14 @@ class ConsoleReadPathTest(unittest.TestCase):
                 cur.execute("DELETE FROM spine.intake_overflow WHERE "
                             "tenant_id = %s", (T1,))
 
+
+    def test_a_ZERO_limit_is_refused_rather_than_reporting_a_false_total(self):
+        """A door measured `limit=0` → `total=0, truncated=False` with
+        seven cards present. `total` is read off the first row, and a
+        rowless page has none. Unreachable from the API today; the first
+        `?limit=` handler inherits it."""
+        with self.assertRaises(ValueError):
+            read_queue(self.conn, tenant_id=T1, limit=0)
 
     def test_the_queue_SAYS_when_it_truncated(self):
         """A door capped the fixture at 200 and watched a NEW report fall

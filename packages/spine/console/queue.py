@@ -39,14 +39,13 @@ from pydantic import BaseModel, ConfigDict
 #: as, so there is no second credential to manage or leak.
 READER_ROLE = "spine_console_reader"
 
-#: The four terminal states, from `spine.cards`'s own
-#: `overlay_blocks_terminals` constraint. A WORK QUEUE is not a history:
-#: a door seeded 150 `closed_not_campus` and 55 `merged` cards and
-#: watched them fill all 200 rows, pushing a NEW report off the
-#: operator's page entirely. Latent today only because nothing
-#: transitions a card — and `merged` is the damper's designed output, so
-#: it stops being latent the moment §5.9 lands.
-_TERMINAL = ("resolved", "closed_unverified", "closed_not_campus", "merged")
+#: The terminal filter MOVED INTO THE VIEW at 0024, and the move is
+#: worth 11x on an aged tenant (337 ms → 30 ms at 20 000 cards, 90%
+#: terminal). `console.queue` is non-flattenable — `DISTINCT ON` plus
+#: window functions — which is exactly what keeps its tenant belt
+#: un-bypassable, and exactly why a caller's `WHERE` could not reach the
+#: scan. Filtering here meant ranking every card the tenant ever had
+#: before 200 rows survived.
 
 _SQL = """
 SELECT card_id, base, resolve, protect, overlay, stale_pending,
@@ -60,7 +59,6 @@ SELECT card_id, base, resolve, protect, overlay, stale_pending,
        -- OVER ()` is computed over the whole filtered set, before LIMIT.
        count(*) OVER () AS total_matching
 FROM console.queue
-WHERE base <> ALL(%s)
 ORDER BY intake_rank, card_created_at, card_id
 LIMIT %s
 """
@@ -201,6 +199,16 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
     this guard that recommendation would carry the defect onto the write
     path.
     """
+    if limit < 1:
+        # A door found `limit=0` returning `total=0, truncated=False`
+        # with seven cards present: `total` is read off the first row,
+        # and with no rows there is nothing to read it from. Unreachable
+        # from the API today, and the first `?limit=` handler would have
+        # inherited it. Refusing is smaller than making a rowless page
+        # report a true total.
+        raise ValueError("read_queue needs a limit of at least 1: a page "
+                         "with no rows cannot report how many it left "
+                         "behind")
     if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
         raise RuntimeError(
             "read_queue needs an IDLE connection: inside an open "
@@ -253,7 +261,7 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
-            cur.execute(_SQL, (list(_TERMINAL), limit))
+            cur.execute(_SQL, (limit,))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
             # Same transaction, same reduced role, same tenant context —

@@ -1408,12 +1408,28 @@ sorted; checked items are pruned once their proof is in the record.*
       `read_queue`'s SOURCE for "REPEATABLE READ" and matched its own
       explanatory COMMENT, so deleting the executable line left it green
       (0/2). It parses the AST now. **A pin on prose is not a pin.**
-      **STILL OPEN — the P2/P3 tail, the substantive ones being:**
-      **P2-10** the page is O(all
-      non-terminal cards): 26,000 cards → 290 ms, 156,299 buffer hits for
-      a 200-row page, and the driver is the un-indexed computed
-      `intake_rank`, NOT `count(*) OVER ()` (the door corrected its own
-      first hypothesis — that costs 11%) · **SEVEN SURVIVING MUTANTS**,
+      **P2-10 CURED (`0024`), and my first hypothesis was WRONG.** The
+      door named the un-indexed computed `intake_rank` as the driver, not
+      `count(*) OVER ()`. I assumed an index would help — `spine.cards`
+      has none beyond its PK and the docket has wanted one since G-13 —
+      and measured that it does NOT (335 ms → 333 ms). **The filter was
+      OUTSIDE the view and could not be pushed down**: `DISTINCT ON` plus
+      windows make the view non-flattenable, which is the very property
+      that keeps the tenant belt un-bypassable, and is therefore also
+      what stops a caller's `WHERE` reaching the scan. Moving the
+      terminal filter INTO the view takes the real `read_queue` from
+      **337 ms to 95 ms** at 20 000 cards, 90% terminal (the aged-tenant
+      shape). 0019 had put it outside deliberately, "so a later detail
+      surface can reuse this" — generality bought for an unnamed future
+      caller and paid for by every operator opening the queue during a
+      flood. **P3s cured with it:** `limit=0` reported `total=0,
+      truncated=False` with cards present (refused now — a rowless page
+      cannot report what it left behind), and
+      `test_the_queue_says_WHY_a_card_was_floored` could not run ALONE,
+      depending on a neighbour that preceded it by alphabetical accident.
+      **STILL OPEN — the P3 tail:**
+      **(was P2-10)** the page is O(all
+      non-terminal cards) — CURED above · **SEVEN SURVIVING MUTANTS**,
       each 0/2: the signals view's owner (`OWNER TO postgres` → 26,013
       cross-tenant rows), the elevated guard in `content_shredded`, the
       backlog belt, three of four terminal states, the law's secondary
