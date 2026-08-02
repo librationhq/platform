@@ -563,6 +563,36 @@ def _card_lease(conn, tenant_id: str, card_id: str):
     Sequential re-runs are unaffected: the lease excludes CONCURRENT
     passes only, so a degraded run followed by a re-run still works.
     """
+    # **AUTOCOMMIT IS A PRECONDITION, ENFORCED AT THE DOOR.** A door
+    # measured what happens without it, on psycopg3's DEFAULT
+    # (non-autocommit) connection: the acquire opens an implicit
+    # transaction, any SQL error inside the pass poisons it, and the
+    # `finally`'s unlock then raises — the lock LEAKS and **every later
+    # lawful pass on that card from any other connection is refused
+    # forever**, which is the exact freeze TRY-not-WAIT was chosen to
+    # avoid. Only closing the connection recovers; a pooled connection
+    # carries it.
+    #
+    # The obvious cure — roll back before unlocking — DOES NOT WORK, and
+    # I measured that too: psycopg raises `Explicit rollback() forbidden
+    # within a Transaction context` as the exception unwinds through
+    # `_seal_pipeline`'s own `conn.transaction()`, so the unlock still
+    # never runs. Rather than fight that bookkeeping with a raw
+    # `ROLLBACK` — which desynchronises psycopg's own state on a
+    # connection the caller keeps — the precondition is stated and
+    # enforced, the way `read_queue` refuses a non-IDLE connection.
+    #
+    # This costs a caller nothing real: the pass manages its own
+    # transactions explicitly (§5.7's atomic seal is a `conn.
+    # transaction()` block), which is the autocommit pattern, and every
+    # caller in this repo already connects that way.
+    if not conn.autocommit:
+        raise ValueError(
+            "the understand pass requires an AUTOCOMMIT connection: it "
+            "manages its own transactions (§5.7), and a caller-held "
+            "transaction makes the card LEASE unreleasable on error — "
+            "the lock would survive and refuse every later pass on this "
+            "card until the connection is closed")
     key = f"understand:{tenant_id}:{card_id}"
     with conn.cursor() as cur:
         cur.execute("SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
@@ -576,6 +606,10 @@ def _card_lease(conn, tenant_id: str, card_id: str):
     try:
         yield
     finally:
+        # The connection is autocommit by precondition (checked above),
+        # so this unlock cannot be stranded behind a poisoned
+        # transaction. That precondition is the cure; a rollback here is
+        # not, and the comment above the check records why.
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,))

@@ -1434,6 +1434,52 @@ class DegradedLandingTest(unittest.TestCase):
         finally:
             other.close()
 
+    def test_a_NON_AUTOCOMMIT_connection_is_REFUSED_at_the_lease(self):
+        """**THE SUITE COULD NOT SEE THIS: every connection here uses
+        autocommit and psycopg's DEFAULT is not.** A door measured the
+        harm on a default connection — the lease's acquire opens an
+        implicit transaction, any SQL error inside the pass poisons it,
+        the `finally`'s unlock then raises, and **every later lawful pass
+        on that card from any other connection is refused forever**,
+        until the connection is closed. A pooled connection carries it.
+
+        **The obvious cure does not work, and I measured that rather
+        than assuming it.** Rolling back before the unlock raises
+        `ProgrammingError: Explicit rollback() forbidden within a
+        Transaction context` as the exception unwinds through
+        `_seal_pipeline`'s own `conn.transaction()` — so the unlock still
+        never runs and the lock still leaks (verified: 1 advisory lock
+        held afterwards). Beating that with a raw `ROLLBACK` would
+        desynchronise psycopg's bookkeeping on a connection the caller
+        keeps.
+
+        So the precondition is stated and enforced at the door, the way
+        `read_queue` refuses a non-IDLE connection. This costs a caller
+        nothing real — the pass manages its own transactions (§5.7), and
+        every caller in this repo already connects autocommit."""
+        card = self._card()
+        plain = psycopg.connect(db_util.DSN)          # NOT autocommit
+        try:
+            with self.assertRaises(ValueError) as caught:
+                P.run_pipeline(
+                    plain, tenant_id=db_util.TENANT, card_id=card,
+                    call=lambda s, p, o: _claim(s),
+                    prompts={s: f"prompt for {s}" for s in C.STEPS},
+                    input_refs=["report:1"],
+                    taxonomy_release="issue-taxonomy/v0",
+                    model_for=lambda s: ("claude-haiku-4-5", "20251001"))
+            self.assertIn("AUTOCOMMIT", str(caught.exception))
+            # AND IT REFUSED BEFORE TAKING ANYTHING: no lease may be left
+            # behind by the refusal itself.
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM pg_locks WHERE "
+                            "locktype = 'advisory'")
+                self.assertEqual(
+                    cur.fetchone()[0], 0,
+                    "the refusal itself left an advisory lock held")
+        finally:
+            plain.close()
+
     def test_a_CLEAN_run_does_not_land_the_card_in_triage(self):
         """The discriminator. "Everything goes to triage_review" would
         pass every test above and would be a queue of every card the

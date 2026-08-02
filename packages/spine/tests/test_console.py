@@ -1350,6 +1350,179 @@ class ConsoleReadPathTest(unittest.TestCase):
             "withheld content is a confirmation oracle, which is what "
             "AC-16 means by a sealed content side channel")
 
+    def test_a_SHREDDED_card_withholds_its_evidence_and_its_DIGEST(self):
+        """**THE SEVENTH RE-CREATION, and the gravest.** `0028` withheld
+        on one condition — an ancestor is `elevated`. **A SHREDDED
+        ancestor is not elevated**, so a door measured `console.queue`
+        correctly reporting `content_shredded=true` while
+        `console.card_evidence` handed out the claim AND `prompt_hash`.
+
+        A member exercises erasure; the shred reports success; and this
+        surface serves the model's paraphrase of her words plus **an
+        unsalted sha256 over the prompt that contained them verbatim**.
+        `runs.prompt_hash`'s own docstring is the indictment: "an
+        adversary with read access and a candidate report can confirm it
+        here." `ai_runs` is immutable-at-rest, so that digest **can never
+        be scrubbed** — which makes withholding the weaker remedy, and
+        the only one available.
+
+        This is the class `0021` cured on `console.queue`. `0028` made
+        the residue readable and did not carry the shred signal across.
+        """
+        from packages.spine.understand.runs import report_ref
+        card = self._seed(T1, "words a member later asked us to erase",
+                          priority="normal",
+                          reporter="m.erasure@example.edu")
+        report = self._report_of(card)
+        self._seal_run(T1, card, source_refs=[report_ref(report)])
+        self.assertFalse(self._evidence(T1, card)[0][1],
+                         "the fixture is withheld BEFORE the shred, so "
+                         "the shred proves nothing")
+
+        # THE REAL SHRED, through the production function — not my
+        # reconstruction of its SQL. A fixture that reimplements the
+        # step under test is the copy §IX.10 forbids.
+        from packages.spine.store.envelope import shred_envelope
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) VALUES "
+                "(%s, 'm.erasure@example.edu', 'report_content', %s, "
+                "'\\x01', '\\x02') RETURNING dek_id", (T1, card))
+            dek = str(cur.fetchone()[0])
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek)
+
+        rows = self._evidence(T1, card)
+        self.assertEqual(len(rows), 1, "the row vanished instead of being "
+                                       "withheld — absent is not none")
+        _step, withheld, claim, phash = rows[0]
+        self.assertTrue(
+            withheld,
+            "the member's words were CRYPTO-SHREDDED and this surface "
+            "still renders the model's paraphrase of them")
+        self.assertIsNone(claim)
+        self.assertIsNone(
+            phash,
+            "an UNSALTED DIGEST of the shredded prompt is still readable, "
+            "in a table that forbids repair — the erasure is undone by a "
+            "confirmation oracle nobody can delete")
+
+    def test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view(self):
+        """The fourth fail-closed shape, and it was fatal. `source_refs`
+        is `NOT NULL DEFAULT '[]'` with no `CHECK (jsonb_typeof =
+        'array')`, so a non-array is insertable — and
+        `jsonb_array_length` RAISES on it. Because `ai_runs` is
+        insert-only (0007 R4), the row cannot be removed: **one bad row
+        denied the whole tenant this projection, permanently.**
+
+        The migration's own doctrine is that an unestablishable lineage
+        WITHHOLDS. It must not explode."""
+        card = self._seed(T1, "a card whose refs are an object",
+                          priority="normal")
+        other = self._seed(T1, "an ordinary neighbour", priority="normal")
+        from packages.spine.understand.runs import report_ref
+        self._seal_run(T1, other,
+                       source_refs=[report_ref(self._report_of(other))])
+        import json
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                "model_id, model_version, prompt_hash, input_refs, output, "
+                "source_refs) VALUES (%s, %s, 'u1', 'm', 'v', %s, '[]', "
+                "%s, %s)",
+                (T1, card, b"\x01" * 32,
+                 json.dumps({"rationale": "r"}),
+                 json.dumps({"report": "not-an-array"})))
+
+        rows = self._evidence(T1, card)          # must not raise
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0][1], "a non-array ancestry rendered")
+        # …and the neighbour is still readable: the bad row must not
+        # take the tenant's whole projection down with it.
+        self.assertTrue(self._evidence(T1, other),
+                        "one malformed row killed the projection for "
+                        "every other card in the tenant")
+
+    def test_the_tenant_BELT_holds_even_when_RLS_DOES_NOT(self):
+        """**A BELT TESTED ONLY WHILE RLS WORKS IS NOT TESTED AT ALL.**
+        `0017`'s header promises "if some future hand grants the owner
+        BYPASSRLS … the predicate still holds." A door measured that it
+        did not: `card_evidence` was the only console view that FLATTENS
+        (no `DISTINCT ON`, no window, no aggregate), so a caller's cheap
+        leaky qual joined the belt in one cost-ordered filter list and
+        printed another tenant's row. Its `D2-tenant-BELT-removed`
+        mutant SURVIVED 2/2 — nothing witnessed the belt, because RLS
+        was quietly doing the work.
+
+        The cure is `security_barrier = true` — the mechanism PostgreSQL
+        provides for exactly this, rather than another accident of
+        shape. This witness reproduces the door's attack: RLS disabled
+        for the owner, a deliberately cheap leaky function, and the
+        question is whether a foreign row is ever passed to it."""
+        from packages.spine.understand.runs import report_ref
+        foreign_card = self._seed(self.T2, "another campus entirely",
+                                  priority="normal")
+        self._seal_run(self.T2, foreign_card,
+                       source_refs=[report_ref(self._report_of(foreign_card))])
+        # AND ONE OF OUR OWN, so the leaky qual has something lawful to
+        # run on even when this test runs alone. The first version relied
+        # on sibling tests having seeded T1 — a witness that needs a
+        # NEIGHBOUR will one day be moved, and this one was already
+        # unable to reach its condition in isolation.
+        own = self._seed(T1, "our own campus, for the qual to chew on",
+                         priority="normal")
+        self._seal_run(T1, own,
+                       source_refs=[report_ref(self._report_of(own))])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("ALTER ROLE spine_console_owner BYPASSRLS")
+        try:
+            # **A FRESH CONNECTION, and the first version of this witness
+            # did not use one — so it SURVIVED both the belt's deletion
+            # and the barrier's, 0/2 each.** psycopg auto-prepares, so a
+            # warm connection never sees an `ALTER ROLE`: the attack
+            # could not reach its own condition, and a test that cannot
+            # reach its condition reports the opposite of what it means.
+            # This repo learned that in piece 1 and I wrote it down; the
+            # lesson had to arrive twice.
+            attacker = psycopg.connect(db_util.DSN, autocommit=True)
+            notices = []
+
+            def _note(diag):
+                notices.append(diag.message_primary)
+
+            attacker.add_notice_handler(_note)
+            try:
+                with attacker.cursor() as cur:
+                    cur.execute(
+                        "CREATE FUNCTION pg_temp.leak(t text) RETURNS boolean "
+                        "LANGUAGE plpgsql COST 0.0000001 AS "
+                        "$$ BEGIN RAISE NOTICE 'LEAKED:%', t; RETURN true; "
+                        "END $$")
+                with attacker.transaction():
+                    with attacker.cursor() as cur:
+                        cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                        cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                    "true)", (T1,))
+                        cur.execute("SELECT card_id FROM console.card_evidence "
+                                    "WHERE pg_temp.leak(card_id::text)")
+                        cur.fetchall()
+            finally:
+                attacker.close()
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("ALTER ROLE spine_console_owner NOBYPASSRLS")
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+
+        self.assertTrue(notices, "the leaky qual never ran at all, so this "
+                                 "witness cannot see a leak either way")
+        self.assertNotIn(
+            f"LEAKED:{foreign_card}", notices,
+            "a FOREIGN tenant's row reached a caller-supplied function "
+            "below the tenant belt — the belt is the layer that must "
+            "survive when RLS does not, and here it did not")
+
     def test_the_shield_walks_EVERY_ancestor_not_just_the_first(self):
         """"the shield RESOLVES AT READ TIME from **every** ancestor's
         CURRENT level" — so one elevated ancestor among several withholds

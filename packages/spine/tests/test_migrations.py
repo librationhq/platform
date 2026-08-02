@@ -216,6 +216,27 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # resolution, fail-closed ancestry) is witnessed by six sabotages in
     # test_console.py, all CAUGHT 2/2.
     "0028": ["GRANT", "GRANT"],
+    # 0029 cures a fifth door's P1s on 0028. NO new grants — the owner
+    # already held `spine.dek_registry (tenant_id, card_id, shredded_at)`
+    # from 0021, which is the whole reason the shred signal could be
+    # carried across without widening anything.
+    #   `CREATE OR REPLACE FUNCTION` — `spine.try_uuid` narrows its
+    #   handler from `WHEN others` to `WHEN invalid_text_representation`.
+    #   That is a TIGHTENING (fewer classes swallowed); it is listed
+    #   because the lint matches the spelling, not the direction.
+    #   `CREATE OR REPLACE VIEW` — `console.card_evidence` gains the
+    #   SHRED condition (a door proved a shredded card still rendered its
+    #   claim AND an unsalted digest of the erased prompt), a non-array
+    #   `source_refs` guard (which previously RAISED and denied the
+    #   projection to the whole tenant, permanently, since the row cannot
+    #   be deleted), an `OFFSET 0` fence, and `security_barrier = true`.
+    # RE-WITNESSED in test_console.py, each by its own named test, and
+    # the two mutants a door left SURVIVING are now CAUGHT 2/2:
+    # `security_barrier` removed, and the tenant belt removed — the
+    # latter tested UNDER `BYPASSRLS` on a FRESH connection, because a
+    # belt tested only while RLS works is not tested at all, and psycopg
+    # auto-prepares so a warm connection never sees the `ALTER ROLE`.
+    "0029": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
