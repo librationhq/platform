@@ -115,6 +115,62 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Next
 
+- [ ] **G-15 · VERTICAL SLICE 3 — the EVIDENCE-BEARING OPERATOR CONSOLE**
+      [OPENED 2026-08-02 on G-14's close]. §6 Phase 1's third scope item
+      in the ruled order, verbatim: "member web report → typed intake →
+      U1–U8 on pinned models → **evidence-bearing operator console** →
+      routing…". Steps 1 and 2 closed as G-12 and G-14.
+
+      **THE SHAPE OF THE RISK, before any code.** The API today has TWO
+      endpoints and BOTH ARE WRITES (`POST /api/reports`, `POST
+      …/deflection-rendered`). The console is the first READ PATH this
+      system has ever had — and AC-16 makes "a reporter-identifying
+      field reachable from any foreign projection" RED. Every prior
+      slice could only ever put data in. This one takes it out, in front
+      of a human, and the reporter shield stops being an invariant of
+      the store and becomes an invariant of a projection. **That is the
+      covenant surface of this goal and it is piece 1.**
+
+      - [ ] **piece 1 · the operator read path, shielded BY CONSTRUCTION.**
+            A projection type that CANNOT carry a reporter field —
+            enforced at the type layer, not by a filter a future hand
+            forgets, in the same spirit as E5.2's injection firewall
+            made of types. The negative test is AC-16's: a
+            reporter-identifying field reachable from the projection is
+            red. **Tenancy is not a retrofit** (D-019): FORCE RLS holds
+            on the read path exactly as on the write path, and a
+            cross-tenant read must be witnessed as refused.
+      - [ ] **piece 2 · AC-5's ≤5s degraded landing, end to end.**
+            "Model-down degradation lands raw reports with the operator
+            ≤ 5 s; breaker open, >5 s to operator is RED." G-14 built
+            the machinery this rides — `is_open`, the triage floor,
+            `intake_priority` — and the console is where it finally
+            MEANS something. **§5.1a(iii)'s unbuilt half lands here or
+            is re-declared owed**: "under an open breaker the intake
+            surfaces elevate the 911 line to a prominent interstitial."
+      - [ ] **piece 3 · evidence-bearing, which is the adjective doing
+            all the work.** Every claim on a card carries what earned
+            it: the U-run's rationale, confidence and PINNED MODEL ID;
+            the tier and WHY the card sorted where it did — **the
+            docketed gap bites here** (`intake_priority` is not in the
+            sealed `report.received` payload, so the chain cannot say
+            why); and PRESUMED vs CONFIRMED never collapsed, which is
+            the demo repo's own soul-check made real on a live surface.
+      - [ ] **piece 4 · the surface, at AC-7's floor.** axe + E15.3
+            budgets AND named critical tasks completed keyboard-only and
+            by screen reader — focus order on route change, async
+            announcements, zoom/reflow. **"An axe-clean page that drops
+            focus on route change or never announces an async approval
+            result is red — automation is the necessary layer, never the
+            sufficient one."** The member surface (`web/src`, four files
+            from G-12) is the pattern to follow and the thing not to
+            regress.
+
+      **NOT IN THIS GOAL, declared now so it cannot creep in:** routing
+      itself (§5.2 — that is scope item 4, and "AI never routes"), the
+      work order, and every approval lock. The console SHOWS; it does
+      not yet decide.
+
 - [x] **G-14 · CLOSED 2026-08-02 — §6 STEP 2 IS BUILT: the U-pipeline
       (U1–U8) on the real store, TWELVE DOORS, every finding cured
       red-first.** 28 commits · **259/259 · oracle GREEN BY EXIT CODE ·
