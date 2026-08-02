@@ -1,0 +1,102 @@
+"""The operator queue — the first READ PATH this system has ever had.
+
+Everything before this slice could only put data IN: the API's two
+endpoints are both writes. This takes data OUT, in front of a human,
+where AC-16 makes "a reporter-identifying field reachable from any
+foreign projection" RED.
+
+**THE SHIELD IS NOT IN THIS FILE, and that is the point.** A projection
+type with no reporter field is a good type and a weak shield: the next
+hand adds a field, and nothing objects. The shield is in migration 0015 —
+`spine_console_reader` holds SELECT on NAMED COLUMNS of `spine.reports`,
+and `reporter_ref` is not among them. Reaching for it does not leak a
+reporter; it raises `InsufficientPrivilege`. Even `SELECT *` is refused,
+because the star expands into the ungranted column. What this file
+contributes is that the query runs AS that role — `SET LOCAL ROLE`
+inside the read transaction, so the reduced privilege cannot outlive it.
+
+**AND THE ROLE IS WHAT MAKES TENANCY REAL HERE.** Measured while writing
+this: the application connects as `postgres`, which is `rolsuper` and
+`rolbypassrls`, so RLS is bypassed on its path — a foreign tenant
+context AND no context at all both return rows. The policies are sound
+(the same probe under a NOSUPERUSER role gives own=1, foreign=0,
+none=0); the role was the gap. `db/apply_harness.py` already proved this
+for a role it creates itself, but that role exists only inside the gate
+that proves it — `db_util` applies the migrations directly, so a fresh
+database has no such role at all. 0015 puts one where the schema is.
+The witness in `test_console.py` asserts BOTH sides: the reader sees no
+foreign card, and a superuser on the same query sees them all — so the
+test is measuring the role, not a policy that would bind anyone.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+#: The read transaction's role. NOLOGIN — it is assumed, never connected
+#: as, so there is no second credential to manage or leak.
+READER_ROLE = "spine_console_reader"
+
+_SQL = """
+SELECT card_id, base, resolve, protect, overlay, stale_pending,
+       report_id, source_channel, verification_tier, intake_priority,
+       intake_rank, received_at, occurred_at, content_withheld,
+       content_text
+FROM console.queue
+ORDER BY intake_rank, received_at
+LIMIT %s
+"""
+
+
+class QueueRow(BaseModel):
+    """One card as an operator may see it.
+
+    `extra="forbid"` and no reporter field — but read the module
+    docstring: this type is the SECOND line of defence, not the first.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    card_id: str
+    base: str
+    resolve: str
+    protect: str
+    overlay: str
+    stale_pending: bool
+    report_id: str
+    source_channel: str
+    verification_tier: str
+    #: The MODEL-FREE intake tier (§5.1a), computed once at submit. The
+    #: full §5.1a(iii)/(iv) floor also reads pipeline outcomes and the
+    #: breaker — that is piece 2, and this is deliberately not called
+    #: the floor.
+    intake_priority: str
+    intake_rank: int
+    received_at: datetime
+    occurred_at: datetime | None
+    #: TRUE when the report is `shield_level='elevated'` and its content
+    #: is therefore withheld (W4-P2a: content re-identifies). The row
+    #: still appears, so an elevated card cannot age unseen — the
+    #: judgment is argued in 0015's header.
+    content_withheld: bool
+    content_text: str | None
+
+
+def read_queue(conn, *, tenant_id: str, limit: int = 200) -> list[QueueRow]:
+    """The operator's queue for one tenant, read under reduced privilege.
+
+    The tenant GUC is set with `is_local=true` INSIDE the same
+    transaction as the role change, so neither the context nor the
+    reduced role leaks into whatever the connection does next.
+    """
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (tenant_id,))
+            cur.execute(_SQL, (limit,))
+            cols = [d.name for d in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    return [QueueRow(**{**r, "card_id": str(r["card_id"]),
+                        "report_id": str(r["report_id"])}) for r in rows]

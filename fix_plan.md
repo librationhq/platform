@@ -131,7 +131,31 @@ sorted; checked items are pruned once their proof is in the record.*
       the store and becomes an invariant of a projection. **That is the
       covenant surface of this goal and it is piece 1.**
 
-      - [ ] **piece 1 · the operator read path, shielded BY CONSTRUCTION.**
+      - [x] **piece 1 · DONE (`0015` + `console/queue.py`) — the read
+            path is shielded by a GRANT, not by a habit.** The role
+            `spine_console_reader` (NOSUPERUSER NOBYPASSRLS, NOLOGIN —
+            reached by `SET LOCAL ROLE` inside the read transaction, so
+            no second credential exists) holds **column-level** SELECT on
+            `spine.reports` with `reporter_ref` absent BY NAME. Reaching
+            for it raises `InsufficientPrivilege`; **`SELECT *` is
+            refused too**, because the star expands into the ungranted
+            column — which is the query someone actually writes at 2 AM.
+            `console.queue` is `security_invoker = true`: without it the
+            view reads its base tables as its superuser OWNER and becomes
+            the exact tenancy bypass it exists to close (sabotage S2
+            proved that live). Elevated content is withheld while the row
+            still appears — argued in 0015's header, because a card no
+            one can see aging is a harm the shield was never meant to
+            cause. **8 witnesses, 6/6 sabotages caught**, and the live
+            `db-apply` gate now carries §4b: `pg_roles.rolsuper` and
+            `rolbypassrls` read back and asserted false, `reporter_ref`
+            and `SELECT *` refused BY NAME, `count(*)` succeeding — the
+            re-witness L6 demanded for a `CREATE ROLE`.
+            *(The original wording aimed at a projection TYPE that
+            cannot carry a reporter field. It shipped as the SECOND line
+            of defence and says so in its own docstring: a type is a good
+            type and a weak shield, because the next hand adds a field
+            and nothing objects. The grant is the shield.)*
             A projection type that CANNOT carry a reporter field —
             enforced at the type layer, not by a filter a future hand
             forgets, in the same spirit as E5.2's injection firewall
@@ -1523,6 +1547,35 @@ sorted; checked items are pruned once their proof is in the record.*
   credential (the envelope, the flow record, the typed contracts, the
   replay harness) and I will say plainly in the ledger which acceptance
   criteria remain unproven until you rule.**
+
+- 2026-08-02 | **Q-12 · THE APPLICATION'S RUNTIME ROLE — the console
+  is isolated now; the WRITE path still is not.** [P1-shaped; measured
+  while building G-15 piece 1, which is where a read path forces the
+  question.] The app connects via `SPINE_DATABASE_URL` as `postgres` —
+  `rolsuper=t, rolbypassrls=t` — so **RLS is bypassed on its path**: a
+  FOREIGN tenant context AND no context at all both return rows. The
+  policies are not the gap; the same probe under a NOSUPERUSER role
+  gives own=1, foreign=0, none=0. **This is not Q-7.** Q-7 asks whether
+  we defend against a HOSTILE MIGRATION AUTHOR; this needs no hostility
+  — an honest migration, an honest app, and tenant isolation still does
+  not hold at runtime. Nor is it "never witnessed": `db/apply_harness.py`
+  §4 proves it, stating the same reasoning verbatim ("a superuser
+  bypasses RLS entirely, so superuser RLS probes prove nothing") — but
+  **for `spine_app`, a role the harness creates itself, that exists
+  nowhere else.** `db_util` applies the migrations directly, so a fresh
+  database has no such role, and no application can connect as a role
+  the schema does not create. Piece 1 closed this for the ONE surface
+  that shows person-adjacent data to a human; the writes
+  (`create_report`, `deflection_rendered`) still run unreduced. | rec 1
+  (**recommended**): a migration creates `spine_app_writer` (NOSUPERUSER
+  NOBYPASSRLS, NOLOGIN) with the write grants, and the API `SET LOCAL
+  ROLE`s into it exactly as the console does — symmetric with what just
+  landed, no new credential, no deploy story required. · rec 2: connect
+  as a non-superuser role directly (needs a credential and the D-007
+  deploy story). · rec 3: accept superuser at T0 and write the honest
+  label where the harness already writes one, revisiting at D-007. |
+  status: **open — NOT blocking; the console read path is isolated and
+  witnessed both ways, and G-15's remaining pieces proceed**
 
 - 2026-08-01 | **Q-7 · THE MIGRATION ROLE — do we defend against a
   hostile migration, or say plainly that we do not?** [P1-shaped; found

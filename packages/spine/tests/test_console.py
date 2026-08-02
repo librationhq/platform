@@ -1,0 +1,216 @@
+# G-15 piece 1 · THE OPERATOR READ PATH. RED-FIRST.
+#
+# The witness to protect is
+# `test_a_FOREIGN_tenants_cards_are_absent_AND_a_superuser_sees_them`.
+# Every other test here could pass against a system with no isolation at
+# all, because a query that returns only your own rows looks identical to
+# a query that would return everyone's if anyone else existed. That test
+# asserts BOTH halves — the reader sees no foreign card, and a superuser
+# running the SAME query on the SAME data sees them all. Without the
+# second half it is not a tenancy test; it is a test that the fixture has
+# one tenant in it.
+#
+# That trap has bitten this slice repeatedly: three times a witness
+# passed because it could not reach the condition it named. Here it would
+# have been the fourth, and the shape is nastier than usual because the
+# false version reads like a real security test.
+import pathlib
+import sys
+import unittest
+import uuid
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.console.queue import (  # noqa: E402
+    READER_ROLE, QueueRow, read_queue)
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+
+
+class ConsoleReadPathTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.T2 = str(uuid.uuid4())
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (cls.T2, "second-campus", "Second Campus"))
+        cls.own = cls._seed(cls, T1, "the elevator is out in Aspen Hall",
+                            priority="normal",
+                            reporter="j.okonkwo@example.edu")
+        cls.urgent = cls._seed(cls, T1, "smell of gas near the loading dock",
+                               priority="tripwire_lexicon")
+        cls.shielded = cls._seed(
+            cls, T1, "I am the only night custodian on 3rd shift and my "
+            "supervisor has been telling me to skip the inspections",
+            priority="normal", shield="elevated")
+        cls.foreign = cls._seed(cls, cls.T2, "a different campus entirely",
+                                priority="normal")
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _seed(self, tenant, text, *, priority, shield="default",
+              reporter=None):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant,))
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (tenant,))
+            card = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "shield_level, content_text, provenance, intake_priority) "
+                "VALUES (%s, %s, 'member_web', %s, 'unverified', %s, %s, "
+                "'{}', %s)",
+                (tenant, card, reporter, shield, text, priority))
+        return str(card)
+
+    def _as_reader(self, sql, tenant=T1):
+        """Run one statement under the reduced role, returning rows or the
+        exception class name."""
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                            (tenant,))
+                try:
+                    cur.execute(sql)
+                    return cur.fetchall()
+                except psycopg.errors.InsufficientPrivilege:
+                    return "DENIED"
+
+    # ── the shield ────────────────────────────────────────────────────
+    def test_the_reader_CANNOT_reach_reporter_ref_and_CAN_reach_content(self):
+        """THE DISCRIMINATOR. "Denied" alone proves nothing — a role with
+        no grant at all is denied everything and would pass a
+        one-sided version of this test while making the console
+        impossible. The grant has to be COLUMN-level: the field an
+        operator works from is readable, the field that identifies a
+        person is not."""
+        self.assertEqual(
+            self._as_reader("SELECT reporter_ref FROM spine.reports"),
+            "DENIED",
+            "reporter_ref is reachable — the shield is a habit, not a "
+            "grant")
+        rows = self._as_reader("SELECT content_text FROM spine.reports")
+        self.assertNotEqual(rows, "DENIED",
+                            "the reader cannot read the content an "
+                            "operator works from — the grant is not "
+                            "column-level, it is absent")
+        self.assertTrue(rows)
+
+    def test_SELECT_STAR_is_denied_because_the_star_reaches_the_shield(self):
+        """The likeliest accident, and it fails closed. `SELECT *` is
+        what someone writes at 2 AM debugging a queue; it expands into
+        `reporter_ref` and is refused outright."""
+        self.assertEqual(self._as_reader("SELECT * FROM spine.reports"),
+                         "DENIED")
+
+    def test_the_projection_type_carries_no_reporter_field(self):
+        """The second line of defence, asserted as such. If this were the
+        only test here, a future hand could add the field and only this
+        one line would object."""
+        fields = set(QueueRow.model_fields)
+        for banned in ("reporter_ref", "reporter", "reporter_id",
+                       "reported_by", "contact", "email", "phone"):
+            self.assertNotIn(banned, fields)
+        self.assertEqual(QueueRow.model_config.get("extra"), "forbid")
+
+    # ── tenancy ───────────────────────────────────────────────────────
+    def test_a_FOREIGN_tenants_cards_are_absent_AND_a_superuser_sees_them(
+            self):
+        """THE ONE. The first half alone is not a tenancy test — with one
+        tenant in the fixture it passes against a system with no
+        isolation whatsoever. The second half is what makes it
+        discriminate: the SAME query, the SAME data, run as the role the
+        application actually connects as (`postgres`, rolsuper,
+        rolbypassrls) returns the foreign card. So this measures the
+        ROLE, which is the thing 0015 changed — not a policy that would
+        bind anyone."""
+        mine = [str(r[0]) for r in
+                self._as_reader("SELECT card_id FROM console.queue", T1)]
+        self.assertIn(self.own, mine)
+        self.assertNotIn(self.foreign, mine,
+                         "a foreign campus's card is in this operator's "
+                         "queue")
+
+        theirs = [str(r[0]) for r in
+                  self._as_reader("SELECT card_id FROM console.queue",
+                                  self.T2)]
+        self.assertIn(self.foreign, theirs)
+        self.assertNotIn(self.own, theirs)
+
+        # …and the discriminator: unreduced, isolation does not hold.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (self.T2,))
+            cur.execute("SELECT count(*) FROM spine.reports WHERE card_id = %s",
+                        (self.own,))
+            leaked = cur.fetchone()[0]
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertEqual(
+            leaked, 1,
+            "the superuser path did NOT see across tenants — then this "
+            "test is not measuring the reduced role, and its green means "
+            "nothing")
+
+    def test_NO_tenant_context_returns_NOTHING(self):
+        """Fail-closed. An unset context must not mean 'everything'."""
+        self.assertEqual(self._as_reader("SELECT card_id FROM console.queue",
+                                         ""), [])
+
+    # ── the shield's content half ─────────────────────────────────────
+    def test_ELEVATED_content_is_withheld_but_the_card_still_APPEARS(self):
+        """W4-P2a: content re-identifies, so elevated content renders
+        only to shield-cleared roles — and none exists yet. The row stays
+        visible on purpose: a card nobody can see aging is an
+        operational harm the shield was never meant to cause. Argued in
+        0015's header, and owed an existence-scoping pass the moment
+        routing can say who is implicated."""
+        rows = read_queue(self.conn, tenant_id=T1)
+        by_card = {r.card_id: r for r in rows}
+        self.assertIn(self.shielded, by_card, "an elevated card vanished "
+                                              "from the queue entirely")
+        self.assertTrue(by_card[self.shielded].content_withheld)
+        self.assertIsNone(by_card[self.shielded].content_text)
+        # …and the unshielded card is NOT withheld, or the flag would be
+        # a constant and the assertion above vacuous.
+        self.assertFalse(by_card[self.own].content_withheld)
+        self.assertIsNotNone(by_card[self.own].content_text)
+
+    # ── reach + order ─────────────────────────────────────────────────
+    def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):
+        """The anti-inertness witness. Three times in this campaign a
+        test passed because it could not reach its own condition; a queue
+        that silently returned nothing would make every assertion above
+        vacuously true."""
+        rows = read_queue(self.conn, tenant_id=T1)
+        self.assertGreaterEqual(len(rows), 3)
+        cards = {r.card_id for r in rows}
+        for seeded in (self.own, self.urgent, self.shielded):
+            self.assertIn(seeded, cards)
+
+    def test_the_MODEL_FREE_tier_sorts_ahead_of_arrival_order(self):
+        """The gas-leak card was seeded LAST and must come FIRST. §5.1a's
+        whole point is that the tripwire is one of two signals that can
+        order a queue when the model is gone."""
+        rows = read_queue(self.conn, tenant_id=T1)
+        self.assertEqual(rows[0].card_id, self.urgent)
+        self.assertEqual(rows[0].intake_priority, "tripwire_lexicon")
+        self.assertEqual(rows[0].intake_rank, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

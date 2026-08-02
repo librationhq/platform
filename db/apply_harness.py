@@ -341,6 +341,38 @@ def main() -> int:
         print("• behavior (spine_app, NOSUPERUSER): context sees 1 · no-context "
               "sees 0 · context-free INSERT refused")
 
+        # 4b · THE CONSOLE READER — the re-witness L6 demands for 0015's
+        # CREATE ROLE. That shape is flagged for exactly one reason: a
+        # created role can carry SUPERUSER or BYPASSRLS, which no text
+        # lint sees. So the live server is asked directly, and asked the
+        # question that matters rather than a proxy for it.
+        assert psql("SELECT rolsuper::text || ',' || rolbypassrls::text "
+                    "FROM pg_roles WHERE rolname = 'spine_console_reader';"
+                    ) == "false,false", \
+            "spine_console_reader carries SUPERUSER or BYPASSRLS — RLS does " \
+            "not bind it and the console's tenancy is decorative"
+        # The shield itself: the grant is COLUMN-level, so the field an
+        # operator works from is readable and the field that identifies a
+        # person is not. Both halves — "denied" alone would also be true
+        # of a role with no grant at all, which would pass a one-sided
+        # probe while making the console impossible.
+        psql("SET ROLE spine_console_reader;"
+             "SELECT reporter_ref FROM spine.reports;",
+             tenant=TENANT, expect_fail=True,
+             named="permission denied for table reports")
+        psql("SET ROLE spine_console_reader;"
+             "SELECT * FROM spine.reports;",
+             tenant=TENANT, expect_fail=True,
+             named="permission denied for table reports")
+        psql("SET ROLE spine_console_reader;"
+             "SELECT count(*) FROM spine.reports;", tenant=TENANT)
+        assert psql("SET ROLE spine_console_reader;"
+                    "SELECT count(*) FROM console.queue;") == "0", \
+            "the console queue is not fail-closed without a tenant context"
+        print("• console reader (NOSUPERUSER, NOBYPASSRLS): reporter_ref "
+              "column-DENIED · SELECT * DENIED · content readable · "
+              "no-context queue empty")
+
         # 5 · the sealed store's teeth — INSERT as the app role (RLS-real);
         # UPDATE/DELETE as postgres (superuser bypasses RLS and privilege but
         # NOT the trigger — which is exactly the belt the trigger is).

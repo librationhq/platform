@@ -23,6 +23,7 @@ import psycopg
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
+from packages.spine.console.queue import QueueRow, read_queue
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
 
@@ -167,6 +168,23 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
                         "_actor": {"type": "system_job",
                                    "ref": "member_web_surface"}})))
     return DeflectionSealOut(sealed=True)
+
+
+@app.get("/api/console/queue", response_model=list[QueueRow])
+def console_queue() -> list[QueueRow]:
+    """The operator's queue — this system's FIRST read path.
+
+    Every endpoint before this one was a write. Reading is where the
+    reporter shield stops being an invariant of the store and becomes an
+    invariant of a projection, so the shield lives one layer below this
+    function: `read_queue` runs under `spine_console_reader`, which holds
+    column-level SELECT that does not include `reporter_ref`. A hand that
+    widens this endpoint does not leak a reporter — it gets a permission
+    error (migration 0015).
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_queue(conn, tenant_id=tenant_id)
 
 
 @app.post("/api/reports", response_model=ReportOut)

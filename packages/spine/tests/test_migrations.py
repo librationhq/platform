@@ -99,6 +99,26 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # anchor's new body and its proconfig are pinned in
     # db/apply_harness.py, which is the re-witness this list demands.
     "0009": ["CREATE OR REPLACE FUNCTION", "ALTER FUNCTION"],
+    # 0015 creates `spine_console_reader` and grants it COLUMN-level
+    # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
+    # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which
+    # no other law here sees"), and that exact risk is re-witnessed on
+    # the live server in db/apply_harness.py §4b, which reads
+    # `pg_roles.rolsuper/rolbypassrls` back and asserts both false.
+    # The GRANTs are the shield itself and are also re-witnessed there
+    # BY NAME: `reporter_ref` and `SELECT *` are both refused with
+    # `named="permission denied for table reports"`, while
+    # `SELECT count(*)` succeeds — because "denied" alone is equally
+    # true of a role with NO grant, which would pass a one-sided probe
+    # while making the console impossible to build.
+    # The FIVE grants are enumerated one per occurrence because this lint
+    # compares the list, not the set — so a sixth trips it again, which is
+    # the point. In file order: (1) the role to CURRENT_USER, so the API
+    # can `SET LOCAL ROLE` into it; (2) USAGE on the two schemas;
+    # (3) column-level SELECT on `spine.reports` — THE SHIELD, and
+    # `reporter_ref` is absent from it by name; (4) column-level SELECT on
+    # `spine.cards`; (5) SELECT on the `console.queue` view itself.
+    "0015": ["CREATE ROLE", "GRANT", "GRANT", "GRANT", "GRANT", "GRANT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
