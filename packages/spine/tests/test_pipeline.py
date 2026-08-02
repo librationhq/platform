@@ -1241,6 +1241,95 @@ class DegradedLandingTest(unittest.TestCase):
             P.enter_understanding(self.conn, tenant_id=db_util.TENANT,
                                   card_id=str(_u.uuid4()))
 
+    def test_a_DECLINED_card_is_not_rendered_as_UNDERSTOOD(self):
+        """A door drove three runs that all sealed
+        `understand.pipeline_completed` with NOTHING degraded, and the
+        console reported all three as `understood`:
+
+          * U2 answered under the confidence floor,
+          * U3 declared `no_match` — the model resolved nothing,
+          * **U1 GATED the card, so u2–u8 never executed at all.**
+
+        The third is the sharpest: seven of eight steps did not run and
+        the operator was told the model understood it. That is presumed
+        shown as confirmed — the lie this slice exists to refuse,
+        reintroduced by the migration written to refuse it.
+
+        Driven through the REAL pipeline, not by inserting literals: the
+        console's claim is about what the pipeline did, so a hand-written
+        event would be the copy §IX.10 forbids."""
+        from packages.spine.console.queue import read_queue
+        cases = {
+            "low confidence": lambda step: _claim(step, confidence=0.1)
+                              if step == "u2" else _claim(step),
+            "no_match": lambda step: (
+                _claim(step, candidates=[], graph_release_ref="no_match")
+                if step == "u3" else _claim(step)),
+            "u1 gated": lambda step: (
+                _claim(step, campus_relevant=False)
+                if step == "u1" else _claim(step)),
+        }
+        for name, respond in cases.items():
+            with self.subTest(case=name):
+                card = self._card()
+                out = P.run_pipeline(
+                    self.conn, tenant_id=db_util.TENANT, card_id=card,
+                    call=lambda step, prompt, on_progress: respond(step),
+                    prompts={s: f"prompt for {s}" for s in C.STEPS},
+                    input_refs=["report:1"],
+                    taxonomy_release="issue-taxonomy/v0",
+                    model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+                self.assertEqual(out["route"], "triage_review",
+                                 "this case does not reach the operator, "
+                                 "so it cannot show the conflation")
+                self.assertEqual(out["degraded"], [],
+                                 "the run degraded, so `raw_degraded` "
+                                 "would mask what is being tested")
+                row = next(r for r in read_queue(
+                    self.conn, tenant_id=db_util.TENANT).rows
+                    if r.card_id == card)
+                self.assertEqual(
+                    row.assist_state, "declined",
+                    "the model handed this card back to a human and the "
+                    "console says it understood it")
+
+    def test_a_DEGRADED_card_stays_degraded_after_a_CLEAN_rerun(self):
+        """THE PRECEDENCE I ARGUED FOR AND NEVER WITNESSED. `94431a2`
+        defended it at length — "the operator is looking at a card whose
+        understanding is in doubt, and the doubt is the fact that
+        governs" — and a door found the mutant that swaps the branches
+        surviving 0/2, because no test ever created a card carrying BOTH
+        literals. The vocabulary was witnessed; the ordering, which is
+        the part I defended, was not."""
+        from packages.spine.console.queue import read_queue
+        card = self._card()
+        P.run_pipeline(
+            self.conn, tenant_id=db_util.TENANT, card_id=card,
+            call=lambda step, prompt, on_progress: (_ for _ in ()).throw(
+                P.CallAborted("hard_timeout")),
+            prompts={s: f"prompt for {s}" for s in C.STEPS},
+            input_refs=["report:1"], taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        first = next(r for r in read_queue(
+            self.conn, tenant_id=db_util.TENANT).rows if r.card_id == card)
+        self.assertEqual(first.assist_state, "raw_degraded")
+        # …now a FULLY CLEAN re-run on the same card.
+        out = P.run_pipeline(
+            self.conn, tenant_id=db_util.TENANT, card_id=card,
+            call=lambda step, prompt, on_progress: _claim(step),
+            prompts={s: f"prompt for {s}" for s in C.STEPS},
+            input_refs=["report:1"], taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        self.assertEqual(out["degraded"], [], "the re-run was not clean, "
+                                              "so the precedence is not "
+                                              "what is being tested")
+        again = next(r for r in read_queue(
+            self.conn, tenant_id=db_util.TENANT).rows if r.card_id == card)
+        self.assertEqual(
+            again.assist_state, "raw_degraded",
+            "a clean re-run erased the record that this card's "
+            "understanding was once in doubt")
+
     def test_the_transition_matches_the_STATE_MACHINE_model(self):
         """One truth about the machine. G-4 built an executable model;
         this asserts the from/to pair the pipeline uses is the pair the

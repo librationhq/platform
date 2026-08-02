@@ -1282,11 +1282,43 @@ class ConsoleReadPathTest(unittest.TestCase):
         from packages.spine.console.queue import ASSIST_DEGRADED_BANNER
         self.assertEqual(ASSIST_DEGRADED_BANNER,
                          "AI assist degraded — raw triage")
+        # SEEDS ITS OWN DEGRADED CARD. The first version relied on one a
+        # neighbouring test had inserted, which is the dependence a door
+        # already caught once in this file.
+        import json
+        degraded = self._seed(T1, "the model could not answer this",
+                              priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.pipeline_degraded', %s)",
+                (T1, degraded, json.dumps(
+                    {"steps_degraded": ["u1"], "gated_at_u1": False,
+                     "_actor": {"type": "system_job",
+                                "ref": "understand.pipeline"}})))
         page = read_queue(self.conn, tenant_id=T1)
         self.assertEqual(
             page.assist_banner, ASSIST_DEGRADED_BANNER,
-            "cards are reaching the operator without a completed U-pass "
-            "and the page says nothing")
+            "a card reached the operator with a DEGRADED U-pass and the "
+            "page says nothing")
+
+        # …AND OVER THE WHOLE QUEUE, NOT THE PAGE. A door seeded 201
+        # cards with the degraded one ranking last and watched page 1 say
+        # NOTHING while a raw card waited — under exactly the >200-card
+        # flood that produces degradation. `total` already takes its
+        # pre-limit truth from `count(*) OVER ()`; the banner costs the
+        # same.
+        one = read_queue(self.conn, tenant_id=T1, limit=1)
+        self.assertTrue(one.truncated, "the fixture fits in one row, so "
+                                       "paging cannot discriminate")
+        self.assertNotIn(degraded, [r.card_id for r in one.rows],
+                         "the degraded card is ON page one, so this leg "
+                         "proves nothing")
+        self.assertEqual(
+            one.assist_banner, ASSIST_DEGRADED_BANNER,
+            "page one is silent while a raw card waits further down the "
+            "queue — the operator's default view says all is well")
         # …and it is NOT a constant. The second campus gets ONE card
         # with a completed pass and nothing else — a card that already
         # carries a degraded event stays `raw_degraded` no matter what
@@ -1310,6 +1342,9 @@ class ConsoleReadPathTest(unittest.TestCase):
                         {"_actor": {"type": "system_job",
                                     "ref": "understand.pipeline"}})))
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.event_staging WHERE tenant_id = %s "
+                        "AND card_id = %s", (T1, degraded))
         clean = read_queue(self.conn, tenant_id=self.T2)
         self.assertTrue(clean.rows, "the second campus has no cards, so "
                                     "this leg proves nothing")

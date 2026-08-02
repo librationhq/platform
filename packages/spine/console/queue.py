@@ -53,6 +53,13 @@ SELECT card_id, base, resolve, protect, overlay, stale_pending,
        intake_rank, received_at, occurred_at, content_withheld,
        content_text, report_count, floored, card_created_at,
        content_shredded, assist_state,
+       -- THE BANNER OVER THE WHOLE FILTERED SET, not the page. A door
+       -- seeded 201 cards with the one degraded card ranking last, and
+       -- page 1 said NOTHING while a raw card waited — under exactly
+       -- the >200-card flood that produces degradation. `total` already
+       -- got its pre-limit truth from `count(*) OVER ()`; this costs the
+       -- same.
+       bool_or(assist_state = 'raw_degraded') OVER () AS any_degraded,
        -- THE TOTAL BEFORE THE LIMIT. A queue that silently drops rows
        -- tells the operator a smaller truth than it has and gives them
        -- no way to know: no count, no cursor, no "more". `count(*)
@@ -203,8 +210,13 @@ class QueuePage(BaseModel):
     total: int
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
-    #: §5.8's named banner when ANY card on this page reached the
-    #: operator without a completed U-pass, else None. Derived from the
+    #: §5.8's named banner when ANY card in the WHOLE work queue is
+    #: `raw_degraded` — not merely on this page, and not for `declined`
+    #: or `not_run`. §5.8's row is "Model API slow/down → U-steps time
+    #: out": a model that DECLINED is working correctly, and a model
+    #: never ASKED is not degraded. Both facts live on the card's own
+    #: `assist_state`; collapsing them into the banner would put the
+    #: three states back into two one level up. Derived from the
     #: RECORD rather than from live breaker health, for `order.py`'s
     #: reason: breaker state is transient, and a signal computed from it
     #: evaporates at exactly the moment the queue still holds every card
@@ -324,8 +336,9 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
     return QueuePage(
         rows=[QueueRow(**{k: v for k, v in r.items() if k != "total_matching"}
                        | {"card_id": str(r["card_id"]),
-                          "report_id": str(r["report_id"])}) for r in rows],
+                          "report_id": str(r["report_id"])})
+              for r in ({k: v for k, v in row.items()
+                         if k != "any_degraded"} for row in rows)],
         total=total, backlog=Backlog(**b),
         assist_banner=(ASSIST_DEGRADED_BANNER
-                       if any(r["assist_state"] != "understood"
-                              for r in rows) else None))
+                       if rows and rows[0]["any_degraded"] else None))

@@ -663,6 +663,17 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
     # one model emitting bad JSON.
     payload = {"steps_degraded": sorted(set(degraded)),
                "gated_at_u1": gated,
+               # **THE MODEL ASKED FOR A HUMAN, AND NOTHING RECORDED IT.**
+               # A door measured three runs that sealed
+               # `pipeline_completed` with nothing degraded — U2 under
+               # the confidence floor, U3 declaring `no_match`, U1
+               # gating the card so seven steps never ran — and the
+               # console reported all three as `understood`. The model
+               # had explicitly declined to resolve; the record could
+               # not say so, because `route` was computed and thrown
+               # away. Sealing it is what lets the console tell
+               # "answered" from "declined to answer".
+               "needs_operator": route == "triage_review",
                "_actor": {"type": "system_job", "ref": "understand.pipeline"}}
     if causes:
         payload["cause"] = causes

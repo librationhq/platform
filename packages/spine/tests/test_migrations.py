@@ -190,6 +190,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # UNDERSTOOD from one it never touched — §5.8's "presumed is never
     # shown as confirmed" on a live surface. No grants.
     "0025": ["CREATE OR REPLACE VIEW"],
+    # 0026 adds `declined` — the model answered and handed the card back
+    # — because a door found three runs that sealed `pipeline_completed`
+    # with nothing degraded and rendered as `understood`, one of them
+    # gated at U1 with seven steps never executed. No grants.
+    "0026": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
