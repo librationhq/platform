@@ -209,6 +209,95 @@ class ConsoleReadPathTest(unittest.TestCase):
                 self.assertFalse(sup, f"{name} is SUPERUSER")
                 self.assertFalse(bypass, f"{name} has BYPASSRLS")
 
+    def test_EVERY_console_view_is_owned_by_the_unprivileged_role(self):
+        """M22, which survived 0/2. 0018's header calls this "the whole
+        safety of the pattern" — a definer view executes as its OWNER, so
+        a superuser owner reads every campus's rows and RLS has nothing
+        to say. The door mutated `spine.card_triage_signals` to
+        `OWNER TO postgres` and measured **26,013 cross-tenant rows**
+        against 0, with all 284 tests green.
+
+        `console.queue` stayed belted by its join, so that mutant was
+        defence-in-depth rather than a live leak — which is exactly why
+        nothing caught it, and exactly why it needs a pin: the next view
+        may have no second line.
+
+        This is a CATALOGUE pin and cannot be behavioural. The owner is
+        NOLOGIN and granted to nobody, so there is no session that can
+        read as it; asking `pg_class.relowner` is the only way to ask."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.nspname || '.' || c.relname, "
+                "       pg_get_userbyid(c.relowner) "
+                "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.relkind = 'v' "
+                "  AND n.nspname IN ('console', 'spine') ORDER BY 1")
+            owners = cur.fetchall()
+        self.assertEqual(
+            owners,
+            [("console.intake_backlog", "spine_console_owner"),
+             ("console.queue", "spine_console_owner"),
+             ("spine.card_triage_signals", "spine_console_owner")],
+            "a console-path view is owned by someone else — if that owner "
+            "is privileged, the view reads every campus's rows")
+
+    def test_the_BACKLOG_belt_holds_without_RLS_too(self):
+        """M02, which survived 0/2. `console.queue`'s belt has a witness;
+        its sibling did not. The door confirmed the belt IS there and DOES
+        bind — only the witness was missing, which is the shape that lets
+        a later hand delete it believing it is decoration.
+
+        A FRESH connection, for the reason the queue's belt test learned:
+        psycopg auto-prepares, and a prepared plan has row-security baked
+        in, so a warm connection never sees the ALTER."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.intake_overflow (tenant_id, "
+                        "payload, priority) VALUES (%s, '{}', 'normal')",
+                        (self.T2,))
+            cur.execute("ALTER ROLE spine_console_owner BYPASSRLS")
+        try:
+            with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
+                page = read_queue(fresh, tenant_id=T1)
+            self.assertEqual(
+                page.backlog.waiting, 0,
+                "with RLS bypassed for the view's owner, another campus's "
+                "queued submissions entered this operator's backlog count")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("ALTER ROLE spine_console_owner NOBYPASSRLS")
+                cur.execute("DELETE FROM spine.intake_overflow WHERE "
+                            "tenant_id = %s", (self.T2,))
+
+    def test_the_BACKLOG_clock_reports_the_OLDEST_wait(self):
+        """M31, which survived 0/2 — `min(enqueued_at)` → `max`. The old
+        witness only asserted the clock was not None, so the number that
+        answers "how long has anyone been waiting" could be inverted to
+        "how recently did someone arrive" in silence. Under a flood those
+        differ by the whole length of the flood."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.intake_overflow (tenant_id, "
+                        "payload, priority, enqueued_at) VALUES "
+                        "(%s, '{}', 'normal', now() - interval '3 hours')",
+                        (T1,))
+            cur.execute("INSERT INTO spine.intake_overflow (tenant_id, "
+                        "payload, priority) VALUES (%s, '{}', 'normal')",
+                        (T1,))
+            cur.execute("SELECT min(enqueued_at), max(enqueued_at) FROM "
+                        "spine.intake_overflow WHERE tenant_id = %s", (T1,))
+            oldest, newest = cur.fetchone()
+        try:
+            self.assertNotEqual(oldest, newest, "the two rows landed in "
+                                                "the same instant")
+            got = read_queue(self.conn, tenant_id=T1).backlog
+            self.assertEqual(got.waiting, 2)
+            self.assertEqual(got.oldest_enqueued_at, oldest,
+                             "the backlog clock reports the most RECENT "
+                             "arrival as the wait")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.intake_overflow WHERE "
+                            "tenant_id = %s", (T1,))
+
     def test_the_views_OWN_tenant_predicate_holds_without_RLS(self):
         """THE BELT, proven rather than asserted. RLS binds the owner
         today because it is NOBYPASSRLS — so the view's own
@@ -758,21 +847,44 @@ class ConsoleReadPathTest(unittest.TestCase):
         and they filled all 200 rows. A work queue is not a history —
         and `merged` is the damper's own designed output, so this stops
         being latent the moment anything transitions a card."""
-        gone = self._seed(T1, "this one was closed as not-campus",
-                          priority="normal")
-        before = {r.card_id for r in read_queue(self.conn,
-                                                tenant_id=T1).rows}
-        self.assertIn(gone, before, "the card is not in the queue to "
-                                    "begin with — nothing to witness")
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.cards SET base = 'closed_not_campus' "
-                        "WHERE tenant_id = %s AND card_id = %s", (T1, gone))
-        after = read_queue(self.conn, tenant_id=T1)
-        self.assertNotIn(gone, {r.card_id for r in after.rows})
-        self.assertEqual(after.total, len(before) - 1,
-                         "the total still counts the terminal card, so "
-                         "the operator is told the queue is longer than "
-                         "the work in it")
+        # ALL FOUR, because only `closed_not_campus` was exercised and a
+        # mutant that dropped just `merged` from the list survived 0/2 —
+        # `merged` being the one this file's own comment calls "the
+        # damper's designed output".
+        for state in ("resolved", "closed_unverified", "closed_not_campus",
+                      "merged"):
+            with self.subTest(state=state):
+                gone = self._seed(T1, f"this one went {state}",
+                                  priority="normal")
+                before = {r.card_id for r in read_queue(self.conn,
+                                                        tenant_id=T1).rows}
+                self.assertIn(gone, before, "the card is not in the queue "
+                                            "to begin with — nothing to "
+                                            "witness")
+                with self.conn.cursor() as cur:
+                    if state in ("resolved", "closed_unverified"):
+                        # I3/I4: the schema refuses these states unless the
+                        # tracks agree, so the fixture must be lawful.
+                        cur.execute(
+                            "UPDATE spine.cards SET base = %s, resolve = %s, "
+                            "protect = %s WHERE tenant_id = %s AND "
+                            "card_id = %s",
+                            (state,
+                             "verified_resolved" if state == "resolved"
+                             else "closed_unverified",
+                             "protect_complete" if state == "resolved"
+                             else "none", T1, gone))
+                    else:
+                        cur.execute("UPDATE spine.cards SET base = %s WHERE "
+                                    "tenant_id = %s AND card_id = %s",
+                                    (state, T1, gone))
+                after = read_queue(self.conn, tenant_id=T1)
+                self.assertNotIn(gone, {r.card_id for r in after.rows})
+                self.assertEqual(
+                    after.total, len(before) - 1,
+                    "the total still counts the terminal card, so the "
+                    "operator is told the queue is longer than the work "
+                    "in it")
 
     def test_a_SHREDDED_card_is_not_an_EMPTY_one(self):
         """THE REAL SHRED, on a MULTI-REPORTER card — because the first
@@ -839,6 +951,83 @@ class ConsoleReadPathTest(unittest.TestCase):
             row.content_shredded,
             "an empty report NOBODY shredded is being reported as a "
             "member exercising a right")
+
+    def test_the_queue_sorts_by_the_LAWS_secondary_key(self):
+        """M19, which survived 0/2. `1b0dce6` claimed the console "sorts
+        by the LAW'S secondary key now … rather than by something that
+        merely agrees with it most of the time" — and reverting it to
+        `received_at` kept all 284 green, because in every existing
+        fixture the two agree. A claim whose only evidence is that
+        nothing contradicts it is not evidence.
+
+        Here they DISAGREE: card A is born first but its report arrives
+        later; card B is born second and its report arrives earlier."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, created_at) "
+                        "VALUES (%s, now() - interval '2 hours') "
+                        "RETURNING card_id", (T1,))
+            a = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.cards (tenant_id, created_at) "
+                        "VALUES (%s, now() - interval '1 hour') "
+                        "RETURNING card_id", (T1,))
+            b = str(cur.fetchone()[0])
+            for card, recv in ((a, "now() - interval '10 minutes'"),
+                               (b, "now() - interval '90 minutes'")):
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance, intake_priority, received_at) VALUES "
+                    f"(%s, %s, 'member_web', 'unverified', 'k', '{{}}', "
+                    f"'normal', {recv})", (T1, card))
+        order = [r.card_id for r in read_queue(self.conn, tenant_id=T1).rows
+                 if r.card_id in (a, b)]
+        self.assertEqual(
+            order, [a, b],
+            "the queue sorted by report arrival, not by when the CARD "
+            "started waiting — which is the key `order.py` sorts by, and "
+            "the two only agree when nothing has been merged or backdated")
+
+    def test_an_ELEVATED_and_SHREDDED_card_says_BOTH(self):
+        """P2-9. Before 0021 this read as `withheld: True · shredded:
+        False` — the console telling the operator content is being
+        PROTECTED when it had been DESTROYED. Presumed is not confirmed,
+        on the one card class the shield exists for."""
+        from packages.spine.store.envelope import ensure_envelope, shred_envelope
+        card = self._seed(T1, "my supervisor has been skipping inspections",
+                          priority="normal", shield="elevated",
+                          reporter="n.custodian@example.edu")
+        dek_id, _ = ensure_envelope(
+            self.conn, tenant_id=T1, person_ref="n.custodian@example.edu",
+            data_class="report_content", card_id=card)
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek_id)
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                   if r.card_id == card)
+        self.assertTrue(row.content_withheld)
+        self.assertTrue(row.content_shredded,
+                        "the console says the content is withheld when it "
+                        "has been destroyed — an operator waiting for "
+                        "clearance will wait forever")
+
+    def test_a_card_with_NO_REPORTS_is_a_phantom_in_NEITHER(self):
+        """P2-6. The floor read `spine.cards`; the console INNER JOINs
+        `spine.reports`. A door measured `floor len: 4 · console len: 3`
+        — `triage_order` handing an operator a card the one surface they
+        work from cannot display, and with a surviving mutant it would
+        have ranked TRIPWIRE-FIRST. A card with no reports carries no
+        member's words: there is nothing to triage."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s, 'triage_review') RETURNING card_id", (T1,))
+            phantom = str(cur.fetchone()[0])
+        floor = {c["card_id"] for c in triage_order(self.conn, tenant_id=T1)}
+        console = {r.card_id for r in read_queue(self.conn, tenant_id=T1).rows}
+        self.assertNotIn(phantom, console)
+        self.assertNotIn(phantom, floor,
+                         "the floor ranks a card the console cannot show")
+        # …and both still see the real ones, or "excludes everything"
+        # would pass this.
+        self.assertIn(self.own, console)
 
     # ── reach + order ─────────────────────────────────────────────────
     def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):

@@ -170,6 +170,12 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # privilege guard in test_console verifies the reader cannot reach
     # any of the three.
     "0021": ["GRANT", "CREATE OR REPLACE VIEW"],
+    # 0022 makes the floor require a report, so it stops ranking cards
+    # the console cannot show. No grants; the REPLACE is re-witnessed by
+    # `test_a_card_with_NO_REPORTS_is_a_phantom_in_NEITHER` and by the
+    # trigger-set tripwire, which reads `pg_get_viewdef` on this very
+    # view.
+    "0022": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
