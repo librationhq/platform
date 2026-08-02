@@ -163,6 +163,61 @@ class ConsoleReadPathTest(unittest.TestCase):
             self.assertNotIn(banned, granted)
 
     # ── tenancy ───────────────────────────────────────────────────────
+    def test_READ_QUEUE_ITSELF_reduces_the_role(self):
+        """THE ONE THE FIRST VERSION MISSED, and it is the whole piece.
+
+        Every shield and tenancy witness below runs its SQL through this
+        file's own `_as_reader`, which issues its OWN `SET LOCAL ROLE`.
+        So they proved the ROLE is shielded and proved NOTHING about the
+        production function. A door deleted
+        `cur.execute(f"SET LOCAL ROLE {READER_ROLE}")` from `read_queue`
+        and all 269 tests stayed green while the function returned 198
+        FOREIGN-tenant cards to one tenant's operator, with reporter
+        identity reachable on the same connection.
+
+        §IX.10 in one sentence: assert the property OF THE PRODUCTION
+        ARTIFACT, never of a copy that happens to agree. The test helper
+        was the copy. This test calls `read_queue` and nothing else.
+
+        The connection it is handed is `postgres` — rolsuper,
+        rolbypassrls — so WITHOUT the reduction it sees every tenant.
+        That is what makes this discriminate rather than describe.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rolsuper, rolbypassrls FROM pg_roles "
+                        "WHERE rolname = current_user")
+            supers = cur.fetchone()
+        self.assertEqual(tuple(supers), (True, True),
+                         "the connection under test is NOT privileged, so "
+                         "this witness cannot discriminate — it would pass "
+                         "against a function that does no reduction at all")
+
+        cards = {r.card_id for r in read_queue(self.conn, tenant_id=T1)}
+        self.assertIn(self.own, cards)
+        self.assertNotIn(
+            self.foreign, cards,
+            "read_queue returned another campus's card. The function is "
+            "not running under the reduced role — whatever the tests "
+            "around it prove about that role")
+
+    def test_READ_QUEUE_does_not_leak_the_tenant_context_it_sets(self):
+        """`set_config(..., is_local=true)` — the second half of the
+        docstring's safety sentence, and a door's mutant flipped it to
+        `false` with all 269 green. A caller working as one tenant that
+        calls `read_queue` for another must not silently inherit the
+        second tenant's context for everything it does next."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (self.T2,))
+        read_queue(self.conn, tenant_id=T1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT current_setting('app.tenant_id', true)")
+            after = cur.fetchone()[0]
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertEqual(after, self.T2,
+                         "read_queue replaced the caller's tenant context "
+                         "and left it replaced")
+
     def test_a_FOREIGN_tenants_cards_are_absent_AND_a_superuser_sees_them(
             self):
         """THE ONE. The first half alone is not a tenancy test — with one
