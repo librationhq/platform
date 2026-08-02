@@ -1380,11 +1380,27 @@ sorted; checked items are pruned once their proof is in the record.*
       ORDER BY was not a total order (`d6f3acf`) · **P1-3** `read_queue`
       now refuses a non-idle connection.
       **STILL OPEN, each a real finding:**
-      **P1-4** `GRANT … TO CURRENT_USER` is a no-op under superuser and a
-      RUNTIME 500 the day migrations run as a different role (Q-7 rec 1);
-      the grantee must be NAMED, which means the schema must create the
-      app role — the argument 0015's own header makes about `spine_app`
-      before reintroducing the identical shape ·
+      **P1-4 — MADE LEGIBLE, not decided (`0019` era).** Naming the
+      grantee means the schema must create the APPLICATION's role, and
+      which role that is belongs to the founder (Q-12, parked) — acting
+      on it would be a campaign P0. So `read_queue` now catches the
+      privilege error and raises one that NAMES ITS OWN CAUSE and points
+      at Q-12, instead of a 500 nobody can read arriving in front of an
+      operator. The witness needed a real LOGIN connection: `SET ROLE`
+      checks membership against the SESSION user, so reducing a superuser
+      session first proves nothing. **The NAMED grantee lands with
+      Q-12.** ·
+      **P1-7, P2-2, P3-1 — CURED.** The work queue excludes the four
+      terminal states (a door filled all 200 rows with
+      `closed_not_campus` and `merged` and pushed a NEW report off the
+      page); `read_queue` returns a PAGE carrying `total` before the
+      limit, so a truncated queue can no longer look complete; a
+      SHREDDED card renders as its own state instead of an empty report
+      — **inferred from the erased column and SAID to be inferred**,
+      because `retention.shredded` is not built yet (it lands with the
+      retention slice, and this must read the record then); and 0015's
+      false claim about the PostgreSQL error text is corrected in 0019's
+      header, because migrations are not edited after they apply. ·
       **P1-5 — CURED `1b0dce6`.** The floor now lives in ONE place
       (`spine.card_triage_signals` + `spine.triage_rank`, migration 0018)
       and `order.py` and `console.queue` are both consumers; copying the

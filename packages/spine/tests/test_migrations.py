@@ -148,6 +148,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # against the INSTALLED view (`pg_get_viewdef`) in test_triage, which
     # is a stronger target than the Python string it read before.
     "0018": ["GRANT", "GRANT", "CREATE OR REPLACE VIEW"],
+    # 0019 adds `content_shredded` so an erased report stops rendering as
+    # an empty one, and corrects a false sentence in 0015's header (the
+    # PG error text). No grants, no roles — the REPLACE is re-witnessed
+    # live in db/apply_harness.py §4b, which probes through the view.
+    "0019": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

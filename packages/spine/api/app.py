@@ -23,7 +23,7 @@ import psycopg
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
-from packages.spine.console.queue import QueueRow, read_queue
+from packages.spine.console.queue import QueuePage, read_queue
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
 
@@ -170,8 +170,8 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
     return DeflectionSealOut(sealed=True)
 
 
-@app.get("/api/console/queue", response_model=list[QueueRow])
-def console_queue() -> list[QueueRow]:
+@app.get("/api/console/queue", response_model=QueuePage)
+def console_queue() -> QueuePage:
     """The operator's queue — this system's FIRST read path.
 
     Every endpoint before this one was a write. Reading is where the

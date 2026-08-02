@@ -39,12 +39,28 @@ from pydantic import BaseModel, ConfigDict
 #: as, so there is no second credential to manage or leak.
 READER_ROLE = "spine_console_reader"
 
+#: The four terminal states, from `spine.cards`'s own
+#: `overlay_blocks_terminals` constraint. A WORK QUEUE is not a history:
+#: a door seeded 150 `closed_not_campus` and 55 `merged` cards and
+#: watched them fill all 200 rows, pushing a NEW report off the
+#: operator's page entirely. Latent today only because nothing
+#: transitions a card — and `merged` is the damper's designed output, so
+#: it stops being latent the moment §5.9 lands.
+_TERMINAL = ("resolved", "closed_unverified", "closed_not_campus", "merged")
+
 _SQL = """
 SELECT card_id, base, resolve, protect, overlay, stale_pending,
        report_id, source_channel, verification_tier, intake_priority,
        intake_rank, received_at, occurred_at, content_withheld,
-       content_text, report_count, floored, card_created_at
+       content_text, report_count, floored, card_created_at,
+       content_shredded,
+       -- THE TOTAL BEFORE THE LIMIT. A queue that silently drops rows
+       -- tells the operator a smaller truth than it has and gives them
+       -- no way to know: no count, no cursor, no "more". `count(*)
+       -- OVER ()` is computed over the whole filtered set, before LIMIT.
+       count(*) OVER () AS total_matching
 FROM console.queue
+WHERE base <> ALL(%s)
 ORDER BY intake_rank, card_created_at, card_id
 LIMIT %s
 """
@@ -91,6 +107,11 @@ class QueueRow(BaseModel):
     #: by it), carried so the console sorts by the same thing rather
     #: than by something that merely agrees with it most of the time.
     card_created_at: datetime
+    #: The member erased their words. Rendered as a distinct state, not
+    #: as an empty report — a card that says nothing and a card whose
+    #: reporter exercised a right are different facts, and only one of
+    #: them means the operator has nothing to read.
+    content_shredded: bool
     #: How many reports stand behind this ONE row. 0015's view emitted a
     #: row per REPORT and the console works CARDS — an operator who
     #: cannot tell a lone report from a pattern of six is being shown a
@@ -98,7 +119,28 @@ class QueueRow(BaseModel):
     report_count: int
 
 
-def read_queue(conn, *, tenant_id: str, limit: int = 200) -> list[QueueRow]:
+class QueuePage(BaseModel):
+    """Rows AND how many there were, because the difference is a fact the
+    operator is entitled to.
+
+    `read_queue` used to return a bare list capped at 200. Under the
+    flood §5.0 step 4 exists to absorb — which is exactly when the queue
+    matters — that cap drops rows with no signal at all. A shorter truth
+    told confidently is the failure mode this whole slice is against.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    rows: list["QueueRow"]
+    #: Cards matching the filter BEFORE the limit was applied.
+    total: int
+
+    @property
+    def truncated(self) -> bool:
+        return self.total > len(self.rows)
+
+
+def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
     """The operator's queue for one tenant, read under reduced privilege.
 
     **THE CONNECTION MUST BE IDLE, and that is a correctness rule, not a
@@ -132,11 +174,38 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> list[QueueRow]:
             "the call and silently replace the caller's own")
     with conn.transaction():
         with conn.cursor() as cur:
-            cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+            try:
+                cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+            except psycopg.errors.InsufficientPrivilege as exc:
+                # P1-4, MADE LEGIBLE RATHER THAN DECIDED. 0015 grants the
+                # reader `TO CURRENT_USER` — whoever APPLIED the
+                # migration. Under a superuser that grant is a no-op
+                # (a superuser may assume any role), so nothing exercises
+                # it. The day migrations run as a role the application is
+                # not — Q-7 rec 1, which is the recommended posture —
+                # this raises IN FRONT OF AN OPERATOR, from a line that
+                # looks like boilerplate.
+                #
+                # Naming the grantee means the schema must create the
+                # application's role, and WHICH role that is belongs to
+                # the founder (Q-12, parked). So this does not decide it;
+                # it makes the failure name its own cause instead of
+                # arriving as a 500 nobody can read.
+                raise RuntimeError(
+                    f"the connected role cannot assume {READER_ROLE!r}: "
+                    "0015 grants it to CURRENT_USER at MIGRATION time, so "
+                    "it only works while the migrating role and the "
+                    "application role are the same. Naming the grantee "
+                    "needs the app-role decision (Q-12)."
+                ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
-            cur.execute(_SQL, (limit,))
+            cur.execute(_SQL, (list(_TERMINAL), limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
-    return [QueueRow(**{**r, "card_id": str(r["card_id"]),
-                        "report_id": str(r["report_id"])}) for r in rows]
+    total = rows[0]["total_matching"] if rows else 0
+    return QueuePage(
+        rows=[QueueRow(**{k: v for k, v in r.items() if k != "total_matching"}
+                       | {"card_id": str(r["card_id"]),
+                          "report_id": str(r["report_id"])}) for r in rows],
+        total=total)

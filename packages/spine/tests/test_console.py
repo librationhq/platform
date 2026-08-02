@@ -121,7 +121,7 @@ class ConsoleReadPathTest(unittest.TestCase):
                     self._as_reader(reach), "DENIED",
                     "the reader can reach the base table — so the view's "
                     "withholding is a habit, not a grant")
-        rows = read_queue(self.conn, tenant_id=T1)
+        rows = read_queue(self.conn, tenant_id=T1).rows
         self.assertTrue(rows, "the reader is sealed out of everything, "
                               "including its own projection — this witness "
                               "would pass against a console that cannot work")
@@ -145,6 +145,48 @@ class ConsoleReadPathTest(unittest.TestCase):
             with other.cursor() as cur:
                 cur.execute("SELECT current_user")
                 self.assertNotEqual(cur.fetchone()[0], READER_ROLE)
+
+    def test_a_role_that_cannot_assume_the_reader_fails_BY_NAME(self):
+        """P1-4. 0015 grants the reader `TO CURRENT_USER` — whoever
+        APPLIED the migration. Under a superuser that grant is a NO-OP
+        (a superuser may assume any role), so nothing exercises it, and
+        the day migrations run as a role the application is not — Q-7
+        rec 1, the RECOMMENDED posture — `SET LOCAL ROLE` raises in front
+        of an operator from a line that reads like boilerplate.
+
+        Naming the grantee means the schema must create the app's role,
+        and which role that is belongs to the founder (Q-12, parked). So
+        this does not decide it. It asserts the failure NAMES ITS OWN
+        CAUSE instead of arriving as an unreadable 500."""
+        # IT HAS TO BE A REAL CONNECTION. The first version did
+        # `SET ROLE probe` on the existing superuser connection and no
+        # error came: PostgreSQL checks role membership against the
+        # SESSION user, not the current one, so a superuser session can
+        # still `SET ROLE` to anything after reducing itself. The witness
+        # could not reach its own condition — the same trap, again — so
+        # the probe role LOGS IN.
+        with self.conn.cursor() as cur:
+            cur.execute("DROP ROLE IF EXISTS probe_no_membership")
+            cur.execute("CREATE ROLE probe_no_membership LOGIN PASSWORD "
+                        "'probe' NOSUPERUSER NOBYPASSRLS")
+        try:
+            dsn = db_util.DSN.replace("postgres:test@", "probe_no_membership:probe@")
+            with psycopg.connect(dsn, autocommit=True) as other:
+                with other.cursor() as cur:
+                    cur.execute("SELECT rolsuper FROM pg_roles WHERE "
+                                "rolname = session_user")
+                    self.assertFalse(cur.fetchone()[0],
+                                     "the probe session is privileged, so "
+                                     "this witness cannot fail")
+                with self.assertRaises(RuntimeError) as caught:
+                    read_queue(other, tenant_id=T1)
+            self.assertIn(READER_ROLE, str(caught.exception))
+            self.assertIn("Q-12", str(caught.exception),
+                          "the error does not point at the decision that "
+                          "would fix it")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DROP ROLE IF EXISTS probe_no_membership")
 
     def test_BOTH_console_roles_are_unprivileged(self):
         """A DEFINER view's entire risk is a privileged owner: the view
@@ -185,7 +227,7 @@ class ConsoleReadPathTest(unittest.TestCase):
             cur.execute("ALTER ROLE spine_console_owner BYPASSRLS")
         try:
             with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
-                cards = {r.card_id for r in read_queue(fresh, tenant_id=T1)}
+                cards = {r.card_id for r in read_queue(fresh, tenant_id=T1).rows}
             self.assertIn(self.own, cards, "the belt broke the queue")
             self.assertNotIn(
                 self.foreign, cards,
@@ -283,7 +325,7 @@ class ConsoleReadPathTest(unittest.TestCase):
                          "this witness cannot discriminate — it would pass "
                          "against a function that does no reduction at all")
 
-        cards = {r.card_id for r in read_queue(self.conn, tenant_id=T1)}
+        cards = {r.card_id for r in read_queue(self.conn, tenant_id=T1).rows}
         self.assertIn(self.own, cards)
         self.assertNotIn(
             self.foreign, cards,
@@ -300,7 +342,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (self.T2,))
-        read_queue(self.conn, tenant_id=T1)
+        read_queue(self.conn, tenant_id=T1).rows
         with self.conn.cursor() as cur:
             cur.execute("SELECT current_setting('app.tenant_id', true)")
             after = cur.fetchone()[0]
@@ -359,7 +401,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         operational harm the shield was never meant to cause. Argued in
         0015's header, and owed an existence-scoping pass the moment
         routing can say who is implicated."""
-        rows = read_queue(self.conn, tenant_id=T1)
+        rows = read_queue(self.conn, tenant_id=T1).rows
         by_card = {r.card_id: r for r in rows}
         self.assertIn(self.shielded, by_card, "an elevated card vanished "
                                               "from the queue entirely")
@@ -391,7 +433,7 @@ class ConsoleReadPathTest(unittest.TestCase):
                 "(%s, %s, 'member_web', 'unverified', 'elevated', %s, "
                 "'{}', 'normal')",
                 (T1, card, "my supervisor props that door open every night"))
-        row = next(r for r in read_queue(self.conn, tenant_id=T1)
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
                    if r.card_id == card)
         self.assertEqual(row.report_count, 2)
         self.assertEqual(row.intake_priority, "tripwire_lexicon",
@@ -462,7 +504,7 @@ class ConsoleReadPathTest(unittest.TestCase):
                         (T1, card))
             ids = [str(r[0]) for r in cur.fetchall()]
         self.assertEqual(len(ids), 10, "the tie was not set up")
-        row = next(r for r in read_queue(self.conn, tenant_id=T1)
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
                    if r.card_id == card)
         self.assertEqual(
             row.report_id, ids[0],
@@ -520,7 +562,7 @@ class ConsoleReadPathTest(unittest.TestCase):
 
         floor = [c["card_id"] for c in triage_order(self.conn, tenant_id=T1)
                  if c["card_id"] in staged]
-        console = [r.card_id for r in read_queue(self.conn, tenant_id=T1)
+        console = [r.card_id for r in read_queue(self.conn, tenant_id=T1).rows
                    if r.card_id in staged]
         self.assertEqual(len(floor), 4, "the floor did not see the cards")
         self.assertEqual(
@@ -532,7 +574,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         # sat at `normal`. Assert the law's outcome directly, so this
         # cannot pass by both sides being wrong in the same way.
         rank = {r.card_id: r.intake_rank
-                for r in read_queue(self.conn, tenant_id=T1)}
+                for r in read_queue(self.conn, tenant_id=T1).rows}
         self.assertEqual(rank[refused], 1,
                          "a model REFUSAL did not rank tripwire-first — "
                          "§5.1a(iii) is unconditioned and says why")
@@ -546,12 +588,70 @@ class ConsoleReadPathTest(unittest.TestCase):
         """`order.py`: "a queue that reorders itself without saying why
         is not something a person can trust at 2 AM." The console is the
         2 AM surface, so it is where that has to cash out."""
-        rows = {r.card_id: r for r in read_queue(self.conn, tenant_id=T1)}
+        rows = {r.card_id: r for r in read_queue(self.conn, tenant_id=T1).rows}
         self.assertTrue(any(r.floored for r in rows.values()),
                         "nothing is floored — this witness cannot "
                         "discriminate")
         self.assertTrue(any(not r.floored for r in rows.values()),
                         "everything is floored — `floored` is a constant")
+
+    # ── the queue must not lie about its own size or its content ──────
+    def test_the_queue_SAYS_when_it_truncated(self):
+        """A door capped the fixture at 200 and watched a NEW report fall
+        off the operator's page with no signal — no count, no cursor, no
+        "more". Under the flood §5.0 step 4 exists to absorb, which is
+        exactly when the queue matters, the console told a shorter truth
+        than it had and looked complete doing it."""
+        page = read_queue(self.conn, tenant_id=T1, limit=2)
+        self.assertEqual(len(page.rows), 2)
+        self.assertGreater(page.total, 2,
+                           "the fixture has too few cards for this to "
+                           "discriminate")
+        self.assertTrue(page.truncated)
+        full = read_queue(self.conn, tenant_id=T1)
+        self.assertFalse(full.truncated)
+        self.assertEqual(full.total, len(full.rows))
+
+    def test_TERMINAL_cards_are_not_in_the_operators_work_queue(self):
+        """A door seeded 150 `closed_not_campus` and 55 `merged` cards
+        and they filled all 200 rows. A work queue is not a history —
+        and `merged` is the damper's own designed output, so this stops
+        being latent the moment anything transitions a card."""
+        gone = self._seed(T1, "this one was closed as not-campus",
+                          priority="normal")
+        before = {r.card_id for r in read_queue(self.conn,
+                                                tenant_id=T1).rows}
+        self.assertIn(gone, before, "the card is not in the queue to "
+                                    "begin with — nothing to witness")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'closed_not_campus' "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, gone))
+        after = read_queue(self.conn, tenant_id=T1)
+        self.assertNotIn(gone, {r.card_id for r in after.rows})
+        self.assertEqual(after.total, len(before) - 1,
+                         "the total still counts the terminal card, so "
+                         "the operator is told the queue is longer than "
+                         "the work in it")
+
+    def test_a_SHREDDED_card_is_not_an_EMPTY_one(self):
+        """`shred_envelope` erases the column outright, so the console
+        rendered `content_text=''` with `content_withheld=false`: no
+        content, plus an affirmative claim that nothing was withheld. An
+        operator reads that as a report somebody filed and said nothing
+        in. What happened is that a member exercised a right."""
+        card = self._seed(T1, "I would like this removed please",
+                          priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.reports SET content_text = '' "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                   if r.card_id == card)
+        self.assertTrue(row.content_shredded)
+        # …and an ordinary card is NOT marked shredded, or the flag is a
+        # constant and the assertion above proves nothing.
+        other = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                     if r.card_id == self.own)
+        self.assertFalse(other.content_shredded)
 
     # ── reach + order ─────────────────────────────────────────────────
     def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):
@@ -559,7 +659,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         test passed because it could not reach its own condition; a queue
         that silently returned nothing would make every assertion above
         vacuously true."""
-        rows = read_queue(self.conn, tenant_id=T1)
+        rows = read_queue(self.conn, tenant_id=T1).rows
         self.assertGreaterEqual(len(rows), 3)
         cards = {r.card_id for r in rows}
         for seeded in (self.own, self.urgent, self.shielded):
@@ -592,7 +692,7 @@ class ConsoleReadPathTest(unittest.TestCase):
                     "provenance, intake_priority) VALUES (%s, %s, "
                     "'member_web', 'unverified', %s, '{}', %s)",
                     (T1, card, text, pri))
-        rows = [r for r in read_queue(self.conn, tenant_id=T1)
+        rows = [r for r in read_queue(self.conn, tenant_id=T1).rows
                 if r.card_id == card]
         self.assertEqual(len(rows), 1,
                          f"one card, three reports, {len(rows)} queue rows")
@@ -625,7 +725,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         """The gas-leak card was seeded LAST and must come FIRST. §5.1a's
         whole point is that the tripwire is one of two signals that can
         order a queue when the model is gone."""
-        rows = read_queue(self.conn, tenant_id=T1)
+        rows = read_queue(self.conn, tenant_id=T1).rows
         self.assertEqual(rows[0].card_id, self.urgent)
         self.assertEqual(rows[0].intake_priority, "tripwire_lexicon")
         self.assertEqual(rows[0].intake_rank, 1,
