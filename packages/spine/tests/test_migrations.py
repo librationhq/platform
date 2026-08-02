@@ -139,6 +139,15 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # here anyway so this entry reads as the whole change.
     "0017": ["CREATE ROLE", "GRANT", "GRANT", "GRANT", "GRANT",
              "CREATE OR REPLACE VIEW", "GRANT"],
+    # 0018 extracts the §5.1a floor into `spine.card_triage_signals` +
+    # `spine.triage_rank` so `order.py` and `console.queue` STOP being
+    # two answers to "which card matters most" — the console's version
+    # hoisted every LEP card (which order.py refuses by name) and had no
+    # refusal lane, so a refused card sorted into the quiet inbox
+    # §5.1a(iii) exists to prevent. The trigger set is re-witnessed
+    # against the INSTALLED view (`pg_get_viewdef`) in test_triage, which
+    # is a stronger target than the Python string it read before.
+    "0018": ["GRANT", "GRANT", "CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

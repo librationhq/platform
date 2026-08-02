@@ -374,9 +374,22 @@ class TriageFloorTest(unittest.TestCase):
         """A TRIPWIRE. A door widened the set from two causes to four
         (by inverting it to `NOT invalid_output`) and all 203 tests
         stayed green. This commit itself widened it by one; the next
-        widening must not be silent."""
-        sql = strip_comments(order_mod._ORDER_SQL)
-        triggers = set(re.findall(r"cause' @> '\"([a-z_]+)\"'", sql))
+        widening must not be silent.
+
+        RE-AIMED at 0018, and the new target is STRONGER than the old
+        one. The rule moved out of `_ORDER_SQL` into
+        `spine.card_triage_signals`, because the console had grown a
+        SECOND ranking that contradicted it. This tripwire used to read
+        a Python string — a pin on a file, which §IX.11 warns is not a
+        proof of the property. It now reads what PostgreSQL actually
+        HAS INSTALLED, so a migration that ships a different rule than
+        the repo's text fails here too.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT pg_get_viewdef("
+                        "'spine.card_triage_signals'::regclass, true)")
+            sql = cur.fetchone()[0]
+        triggers = set(re.findall(r"cause'::text\) @> '\"([a-z_]+)\"'", sql))
         # TWO SETS, because the law has two clauses. §5.1a(iii) is the
         # model's own refusal. §5.1a(iv) is an OUTAGE — every cause
         # meaning the model did not answer. `invalid_output` and

@@ -26,6 +26,7 @@ import psycopg  # noqa: E402
 from packages.spine.console.queue import (  # noqa: E402
     READER_ROLE, QueueRow, read_queue)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.triage.order import triage_order  # noqa: E402
 
 T1 = db_util.TENANT
 
@@ -469,6 +470,89 @@ class ConsoleReadPathTest(unittest.TestCase):
             "so which report represents the card — and with it the "
             "withholding flag — is whatever the heap happens to yield")
 
+    # ── ONE ORDER ─────────────────────────────────────────────────────
+    def test_the_CONSOLE_and_the_FLOOR_agree_on_every_card(self):
+        """THE P1-5 WITNESS. A door ran both on the same cards:
+
+            console.queue :  1. B LEP, model healthy   2. A english (FIRST)
+            triage_order  :  1. A english              2. B LEP
+
+            console.queue : ['A ordinary (first)', 'B MODEL REFUSED']
+            triage_order  : ['B MODEL REFUSED', 'A ordinary (first)']
+
+        Two rankings, one system, and the console's was the one an
+        operator sees. It hoisted every LEP card unconditionally, which
+        `order.py`'s own paragraph refuses by name, and had no notion of
+        a model REFUSAL at all — so a refused card sorted `normal`,
+        into the quiet inbox §5.1a(iii) exists to prevent.
+
+        This asserts they agree, on a fixture built to make them
+        DISAGREE under the old rule: a healthy LEP card (must NOT be
+        hoisted), a refused ordinary card (MUST be), and a degraded LEP
+        card (must be).
+        """
+        import json
+        healthy_lep = self._seed(T1, "una puerta rota en el ala norte",
+                                 priority="lep_low_confidence")
+        refused = self._seed(T1, "an ordinary-looking report",
+                             priority="normal")
+        degraded_lep = self._seed(T1, "otra puerta rota, por favor",
+                                  priority="lep_low_confidence")
+        plain = self._seed(T1, "a plain english report", priority="normal")
+        staged = (healthy_lep, refused, degraded_lep, plain)
+        with self.conn.cursor() as cur:
+            for card in staged:
+                cur.execute("UPDATE spine.cards SET base = 'triage_review' "
+                            "WHERE tenant_id = %s AND card_id = %s",
+                            (T1, card))
+            for card, cause in ((refused, "refusal"),
+                                (degraded_lep, "breaker_open")):
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, "
+                    "'understand.pipeline_degraded', %s)",
+                    (T1, card, json.dumps(
+                        {"cause": [cause],
+                         "steps_degraded": [f"u{i}" for i in range(1, 5)],
+                         "gated_at_u1": False,
+                         "_actor": {"type": "system_job",
+                                    "ref": "understand.pipeline"}})))
+
+        floor = [c["card_id"] for c in triage_order(self.conn, tenant_id=T1)
+                 if c["card_id"] in staged]
+        console = [r.card_id for r in read_queue(self.conn, tenant_id=T1)
+                   if r.card_id in staged]
+        self.assertEqual(len(floor), 4, "the floor did not see the cards")
+        self.assertEqual(
+            console, floor,
+            "the console and the §5.1a floor disagree about which card "
+            "matters most, and the console is the one an operator sees")
+        # …and the fixture really does discriminate: under the OLD rule
+        # the healthy LEP card was hoisted to rank 1 and the refused card
+        # sat at `normal`. Assert the law's outcome directly, so this
+        # cannot pass by both sides being wrong in the same way.
+        rank = {r.card_id: r.intake_rank
+                for r in read_queue(self.conn, tenant_id=T1)}
+        self.assertEqual(rank[refused], 1,
+                         "a model REFUSAL did not rank tripwire-first — "
+                         "§5.1a(iii) is unconditioned and says why")
+        self.assertEqual(rank[healthy_lep], 3,
+                         "a non-degraded LEP card was hoisted, which is "
+                         "exactly the invention order.py refuses")
+        self.assertEqual(rank[degraded_lep], 2,
+                         "a degraded LEP card was not floored")
+
+    def test_the_queue_says_WHY_a_card_was_floored(self):
+        """`order.py`: "a queue that reorders itself without saying why
+        is not something a person can trust at 2 AM." The console is the
+        2 AM surface, so it is where that has to cash out."""
+        rows = {r.card_id: r for r in read_queue(self.conn, tenant_id=T1)}
+        self.assertTrue(any(r.floored for r in rows.values()),
+                        "nothing is floored — this witness cannot "
+                        "discriminate")
+        self.assertTrue(any(not r.floored for r in rows.values()),
+                        "everything is floored — `floored` is a constant")
+
     # ── reach + order ─────────────────────────────────────────────────
     def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):
         """The anti-inertness witness. Three times in this campaign a
@@ -544,7 +628,8 @@ class ConsoleReadPathTest(unittest.TestCase):
         rows = read_queue(self.conn, tenant_id=T1)
         self.assertEqual(rows[0].card_id, self.urgent)
         self.assertEqual(rows[0].intake_priority, "tripwire_lexicon")
-        self.assertEqual(rows[0].intake_rank, 0)
+        self.assertEqual(rows[0].intake_rank, 1,
+                         "rank 1 is what the law calls tripwire-FIRST")
 
 
 if __name__ == "__main__":

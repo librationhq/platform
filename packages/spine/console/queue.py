@@ -43,9 +43,9 @@ _SQL = """
 SELECT card_id, base, resolve, protect, overlay, stale_pending,
        report_id, source_channel, verification_tier, intake_priority,
        intake_rank, received_at, occurred_at, content_withheld,
-       content_text, report_count
+       content_text, report_count, floored, card_created_at
 FROM console.queue
-ORDER BY intake_rank, received_at
+ORDER BY intake_rank, card_created_at, card_id
 LIMIT %s
 """
 
@@ -68,11 +68,11 @@ class QueueRow(BaseModel):
     report_id: str
     source_channel: str
     verification_tier: str
-    #: The MODEL-FREE intake tier (§5.1a), computed once at submit. The
-    #: full §5.1a(iii)/(iv) floor also reads pipeline outcomes and the
-    #: breaker — that is piece 2, and this is deliberately not called
-    #: the floor.
+    #: The MODEL-FREE intake tier (§5.1a), computed once at submit.
     intake_priority: str
+    #: §5.1a's rank, from `spine.triage_rank` — THE SAME expression
+    #: `triage_order` sorts by (0018). It used to be a second ranking
+    #: computed here, and it disagreed with the law on both clauses.
     intake_rank: int
     received_at: datetime
     occurred_at: datetime | None
@@ -82,6 +82,15 @@ class QueueRow(BaseModel):
     #: judgment is argued in 0015's header.
     content_withheld: bool
     content_text: str | None
+    #: Whether the §5.1a floor lifted this card — so the operator can see
+    #: WHY it sits where it does. `order.py`: "a queue that reorders
+    #: itself without saying why is not something a person can trust at
+    #: 2 AM", and the console is the 2 AM surface.
+    floored: bool
+    #: The card's birth — the LAW'S secondary sort key (`order.py` sorts
+    #: by it), carried so the console sorts by the same thing rather
+    #: than by something that merely agrees with it most of the time.
+    card_created_at: datetime
     #: How many reports stand behind this ONE row. 0015's view emitted a
     #: row per REPORT and the console works CARDS — an operator who
     #: cannot tell a lone report from a pattern of six is being shown a

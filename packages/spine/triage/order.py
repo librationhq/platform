@@ -66,93 +66,24 @@ from __future__ import annotations
 
 from packages.spine.intake.intake import PRIORITY_ORDER
 
-#: The law order, as a literal array in the SQL rather than a parameter
-#: — the same shape `_CLAIM_SQL` and 0008's expression index already
-#: use, so a future index on this expression can match it.
-_LAW = "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[]"
-
-_ORDER_SQL = f"""
-WITH q AS (
-  SELECT c.card_id, c.created_at,
-         coalesce(
-             (SELECT min(array_position({_LAW},
-                                        coalesce(r.intake_priority, 'normal')))
-              FROM spine.reports r
-              WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id),
-             array_position({_LAW}, 'normal')) AS tier_rank,
-         EXISTS (SELECT 1 FROM spine.event_staging s
-                 WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id
-                   AND s.literal = 'understand.pipeline_degraded'
-                   -- `@>` rather than `?`: the containment operator says
-                   -- the same thing about a jsonb array and does not
-                   -- collide with a driver's placeholder syntax.
-                   --
-                   -- TWO TRIGGERS, TWO CLAUSES OF THE LAW. §5.1a(iv) is
-                   -- the open-breaker floor. §5.1a(iii) is separate and
-                   -- UNCONDITIONED: "a `stop_reason: refusal` … routes
-                   -- TOWARD the emergency screen (reporter-facing 911
-                   -- redirect + **tripwire-first triage priority**),
-                   -- never to a quiet inbox — safety refusals correlate
-                   -- with exactly the most alarming content." An
-                   -- arrival-ordered queue IS a quiet inbox. A door
-                   -- caught me declining that clause by way of a test
-                   -- docstring rather than by a decision.
-                   -- §5.1a(iv)'s OUTAGE set: every cause that means the
-                   -- model did not answer. `invalid_output` and
-                   -- `low_confidence` are excluded BY NAME — the model
-                   -- answered, just badly, which is not an outage.
-                   AND (s.payload->'cause' @> '"breaker_open"'
-                        OR ((s.payload->'cause' @> '"transport_error"'
-                             OR s.payload->'cause' @> '"first_progress"'
-                             OR s.payload->'cause' @> '"hard_timeout"'
-                             OR s.payload->'cause' @> '"not_dispatched"')
-                            -- AN OUTAGE, NOT A HICCUP. `pipeline_degraded`
-                            -- is sealed if ANY of eight steps abstains,
-                            -- with `cause` the union over all of them —
-                            -- so one transient slow step, ordinary
-                            -- against a 4s budget on eight concurrent
-                            -- calls, floored the whole card. A door
-                            -- measured it hoisting an LEP card past a
-                            -- clean English one that arrived first,
-                            -- which is precisely the invention the
-                            -- paragraph above refuses. The harm §5.1a(iv)
-                            -- names is a card left WITHOUT SIGNALS TO
-                            -- SORT BY, so the floor asks for that: U1
-                            -- gated (nothing ran at all) or half the DAG
-                            -- gone. `breaker_open` needs no such test —
-                            -- an open circuit IS the outage.
-                            AND (s.payload->>'gated_at_u1' = 'true'
-                                 OR jsonb_array_length(
-                                        s.payload->'steps_degraded') >= 4))
-                       )) AS degraded,
-         EXISTS (SELECT 1 FROM spine.event_staging s2
-                 WHERE s2.tenant_id = c.tenant_id AND s2.card_id = c.card_id
-                   AND s2.literal = 'understand.pipeline_degraded'
-                   AND s2.payload->'cause' @> '"refusal"') AS refused
-  FROM spine.cards c
-  WHERE c.tenant_id = %s AND c.base = 'triage_review')
-SELECT card_id, tier_rank, degraded, refused FROM q
--- A TRIPWIRE TIER SORTS FIRST WHATEVER ELSE IS TRUE. This read
--- `CASE WHEN degraded THEN tier_rank ELSE 'normal'`, which DISCARDED a
--- non-degraded card's own tripwire tier: a door measured an understood
--- gas-leak card — tripwire hit, `pipeline_completed`, nothing degraded,
--- routed to triage on a hedged U2 — pinned to rank `normal`. This
--- module's own docstring already conceded that a tripwire hit sorting
--- first is never wrong.
---
--- AND A REFUSAL RANKS TRIPWIRE-FIRST — the law's own words — not at its
--- own tier. §5.1a(iii) asks for "tripwire-first triage priority" for a
--- report THE TRIPWIRE DIDN'T CATCH, so by construction that card's tier
--- is not `tripwire_lexicon`, and ranking it by its own tier left it
--- exactly where it was: a stalking report the tripwire missed sat 6th
--- of 6, `floored=True` and unmoved. Rank 1 is what "tripwire-FIRST"
--- means; the LEP lane's rank 2 is what the law elsewhere calls
--- "tripwire-ADJACENT", and an earlier comment here used the second
--- phrase for the first thing.
-ORDER BY CASE WHEN tier_rank = 1 THEN 1
-              WHEN refused THEN 1
-              WHEN degraded THEN tier_rank
-              ELSE array_position({_LAW}, 'normal') END,
+#: THE RULE NOW LIVES IN ONE PLACE — `spine.card_triage_signals` and
+#: `spine.triage_rank` (migration 0018). It used to live only here, and
+#: `console.queue` grew a SECOND ranking that contradicted it: it hoisted
+#: every LEP card unconditionally, which the paragraph above refuses in
+#: so many words, and it had no notion of a refusal at all, so a refused
+#: card sorted `normal` — into the quiet inbox §5.1a(iii) exists to
+#: prevent, on the one surface the law is about.
+#:
+#: Copying the rule into the view would have made a third truth. So the
+#: rule moved out and both became consumers. THE WITNESSES IN
+#: `test_triage.py` ARE THE PROOF THE MOVE WAS FAITHFUL: they were
+#: written against the behaviour, they are not touched by this change,
+#: and they must stay green.
+_ORDER_SQL = """
+SELECT g.card_id, g.tier_rank, g.degraded, g.refused
+FROM spine.card_triage_signals g
+WHERE g.tenant_id = %s AND g.base = 'triage_review'
+ORDER BY spine.triage_rank(g.tier_rank, g.degraded, g.refused),
          created_at, card_id
 LIMIT %s
 """

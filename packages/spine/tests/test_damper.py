@@ -1270,9 +1270,17 @@ class DamperTest(unittest.TestCase):
         # makes `array_position` return NULL and the card falls back to
         # `normal` — SILENTLY, which is the whole reason this test
         # exists.
-        from packages.spine.triage import order as triage_order_mod
-        self.assertEqual(literal_list(triage_order_mod._LAW, "order.py _LAW"),
-                         law,
+        # RE-AIMED at 0018. The law array used to be `order.py`'s `_LAW`;
+        # the floor moved into `spine.card_triage_signals` when the
+        # console turned out to carry a SECOND, contradicting ranking.
+        # Read from the migration, exactly as this test already reads
+        # 0010's and 0013's copies — the guard is "every copy of this
+        # order agrees", so it must follow the copy, not the file it
+        # used to live in.
+        signals = (migrations / "0018_one_triage_order.sql").read_text()
+        m3 = re.search(r"ARRAY\['tripwire_lexicon'[^\]]*\]", signals)
+        self.assertIsNotNone(m3, "0018's law array vanished")
+        self.assertEqual(literal_list(m3.group(0), "0018 law array"), law,
                          "the triage floor sorts by a different order than "
                          "the claim does")
         floor = (migrations / "0013_triage_floor.sql").read_text()
