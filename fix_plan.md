@@ -28,14 +28,27 @@ sorted; checked items are pruned once their proof is in the record.*
 > reminder). **G-13 CLOSED 2026-08-01 (`24db990`); G-14 CLOSED
 > 2026-08-02 (`848f835`). G-15 IS IN FLIGHT — §6 step 3, the
 > evidence-bearing operator console: PIECE 1 CLOSED on two doors, ~15
-> cure commits and ten migrations (0015–0024), and PIECE 2 LEG 1 has
-> landed the first card this system has ever moved (`37a7483` — nothing
-> in production had ever set `cards.base`). 303/303 · db-apply GREEN
-> live. NEXT: G-3 FIRES 2026-08-03 and takes precedence the moment the
-> date turns (the first-office monthly deep witness audit — PREPARED and
-> fully staged at `<scratchpad>/g3_prep.md`, but NOT filed: the
-> examination happens ON the date and is never backdated). Then piece
-> 2's legs 2 and 4.**
+> cure commits and eleven migrations (0015–0025), and PIECE 2's FOUR
+> LEGS ARE DONE — leg 1 landed the first card this system has ever
+> moved (`37a7483` — nothing in production had ever set `cards.base`).
+> The THIRD door's two P0s and all five P1s are cured (`8cc62cd`,
+> `8517c97`, `0a7d01f`); `0026` is the twelfth migration. Head
+> `0a7d01f` · **316/316 · oracle exit 0 · db-apply GREEN live** ·
+> tree clean.**
+>
+> **⚠ A FOURTH DOOR — put on the CURES THEMSELVES, because the third
+> door said "reviewing my own findings' fixes is the one thing a door
+> cannot do independently" — returned REFUSE on 2026-08-02: 2 P1 · 8
+> P2 · 9 P3, 49 mutants at 2 runs each, zero flaky. It CONFIRMED both
+> P0 cures are real (`P7-ATOMICITY-drop-transaction` and the CAS
+> mutants all CAUGHT 2/2, all previously 0/2) and found THE FOURTH
+> RE-CREATION — twice, inside the one migration whose header names the
+> pattern. Its findings are docketed below. NEXT: G-3 FIRES 2026-08-03
+> and takes precedence the moment the date turns (the first-office
+> monthly deep witness audit — fully DRAFTED at
+> `<scratchpad>/g3_prep.md`, NOT filed: the examination happens ON the
+> date and is never backdated). Then the fourth door's cures, then
+> piece 3 (the evidence itself) and piece 4 (AC-7's floor).**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -1425,6 +1438,176 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the G-15 FOURTH DOOR — put on THE CURES THEMSELVES, and
+      it REFUSED (2 P1 · 8 P2 · 9 P3; 49 mutants at 2 runs each, zero
+      flaky).** It exists because the third door wrote *"reviewing my own
+      findings' fixes is the one thing a door cannot do independently."*
+      Exit codes, verbatim: `SUITE=0` (316 tests, 165.520s, OK) ·
+      `ORACLE=0` (GREEN) · `APPLY=0`. `def test_` per commit:
+      `3491da1`=307 → `8cc62cd`=310 → `8517c97`=312 → `0a7d01f`=316 —
+      every number in the three commit messages is exact.
+      **⚠ TWO HONESTY FACTS ABOUT "THREE GREEN GATES", both new:** all
+      **six** GATE_CHECKS printed `⚠ command not found — NOT counted as a
+      pass` (6/6) — the oracle executes NONE of them; **and the three
+      exit codes are NOT INDEPENDENT** — the oracle's `spine-statespec`
+      gate *is* the unittest suite and its `db-apply` gate *is* the apply
+      harness, so `ORACLE=0` SUBSUMES the other two. Quoting three green
+      gates as three witnesses has been an overstatement of my own.
+      **WHAT IT CONFIRMED, by re-running the previous door's mutants:**
+      both P0 cures are REAL — `P7-ATOMICITY-drop-transaction` CAUGHT
+      2/2 (was 0/2), and the CAS cure is right (`D1` guard-dropped, `D2`
+      never-checks-state, plus `P2`/`P6`/`P8`/`P9`/`P11` all CAUGHT 2/2,
+      all previously 0/2). No 3→4 state regression. `needs_operator`
+      does not interact with `card_triage_signals` (disjoint literals).
+      The record cannot evaporate — `fold.py` only sets `folded`.
+      **THE FOURTH RE-CREATION, and it happened TWICE INSIDE THE ONE
+      MIGRATION WHOSE HEADER NAMES THE PATTERN:**
+      **P1-2 — the precedence `0026` CREATES is the one with no
+      witness.** Of its three pairwise orderings,
+      `H1-LIVE-understood-beats-degraded` and
+      `H2-LIVE-understood-beats-declined` are CAUGHT 2/2 but
+      `E1-LIVE-precedence-declined-beats-degraded` **SURVIVED 0/2**. My
+      new test uses a FULLY CLEAN re-run, which seals
+      `needs_operator=false`, so the `declined` branch cannot match
+      whatever its position — it witnesses **0025's** pair, not
+      **0026's**. The cure for "the precedence had no witness" wrote a
+      witness for the OLD precedence. Harm: §5.8's banner is
+      `raw_degraded`-only, so swapping the branches **silences the
+      banner while a raw card waits** — the exact P1-4 harm the same
+      commit cured.
+      **P1-3 — `D8-needs_operator-always-TRUE` SURVIVED 0/2.** Every
+      `assist_state == 'understood'` assertion in the suite is against a
+      HAND-WRITTEN `event_staging` payload that omits `needs_operator`
+      entirely (`test_console.py:1270`, `:1351`). No test runs the real
+      pipeline cleanly and reads `understood` back. Hardcode TRUE and
+      every understood card reads `declined` — an inbox that cries wolf,
+      the failure `_needs_an_operator`'s own docstring names — with
+      316/316 green.
+      **P2-9 · A METHODOLOGICAL FINDING THAT INVALIDATES EARLIER
+      EVIDENCE, not just code:** `0026` re-issues `CREATE OR REPLACE
+      VIEW console.queue`, so **mutating `0025`'s body cannot change the
+      installed view at all.** Five mutants the previous door measured
+      CAUGHT 2/2 now all SURVIVE 0/2. My `M25h` judgement was right and
+      **the evidence could not have shown it.** *In an append-only
+      migration chain only the LAST definition of an object is live —
+      mutate the INSTALLED object, never the file that once created it.*
+      The live equivalents (`E8` owner pin, `E9` terminal filter, `E10`
+      tenant belt) are all CAUGHT 2/2, so the real guards do bite.
+      **P1-1 · CONTESTED, and routed to a fresh arbiter rather than
+      self-adjudicated.** The door says AC-5 is RED because the witness
+      times the CHEAPEST closed-breaker shape (hangs at u1 → gated →
+      one 4s round) while `u1 answers in 1.0s, then blackhole` = 5.084s
+      and a slow-loris (first token 0.5s, never answers) = **30.052s**.
+      **I measured the composition PRODUCTION ACTUALLY USES and got a
+      different answer:** `create_report` — the only production intake
+      path — calls `submit_report` and returns; it never calls
+      `run_pipeline`. `console.queue` excludes only the four terminal
+      states, so the card is visible at `received`. Probe: **0.0589s
+      from submit to visible-and-actionable with readable content, NO
+      pipeline — 1.2% of AC-5's 5.0s.** AC-5's clock is
+      *"durable intake receipt → the raw report becoming visible and
+      actionable in the operator queue"*, and visibility is established
+      at intake and never withdrawn, so no wiring choice moves it.
+      **What survives my contest and is NOT disputed:** the slow-loris
+      hole is real and serious on its own terms — a provider that emits
+      a first token then hangs evades the first-progress budget entirely
+      and rides to the 30s hard backstop, which §5.1 forbids by name
+      (*"never the detection mechanism"*), and `F4-hard-timeout-30s-to-300s`
+      SURVIVED 0/2 (P2-10); **and my docstring's "the budget is met" is
+      an overclaim in a way NEITHER of us named first** — it asserts
+      *"production composes these two steps"*, which is false, and then
+      times that composition. **DECISIONS.md:2812's FX-7 closure
+      ("first-progress budget 4s … answers his onset-latency phrasing
+      verbatim. No delta") is falsified by the SLOW-LORIS shape** — a
+      first-progress budget does not bound onset latency when the
+      provider dribbles. A correcting record is owed, append-only,
+      pointing back.
+      **AC-5's measured distribution, for the record:** 14 idle runs
+      4.027–4.053s (mean 4.043, σ 0.009) and 8 under 8 CPU spinners
+      4.039–4.076s (mean 4.059, σ 0.012) — **22/22, zero flakes, load
+      costs 16ms.** ~4.00s of it is a `threading.Event.wait(4.0)` wall
+      clock, not work. The 81% margin is stable; the flake risk was
+      never the finding.
+      **P2 TAIL, all real:** P2-1 `assist_banner`'s docstring claims the
+      WHOLE queue but `bool_or(...) OVER ()` runs after the keyset
+      `WHERE`, so its frame is "from this cursor onward" — the adjacent
+      `total` docstring says so honestly; two docstrings, two scopes,
+      one true · P2-2 *"fixed at the ROOT so a future route inherits
+      it"* is FALSE for every route that MATCHES — the root's component
+      is `() => <Outlet />` and renders no `<SafetyLine />`;
+      `W8-NEW-intake-route-with-no-standing-line` SURVIVED 0/2, and
+      `defaultNotFoundComponent`/`defaultErrorComponent` are unset so
+      CHILD error/notFound matches fall to the router's built-ins ·
+      P2-3 seven MORE deletion-guard blind spots survive (`/* */` and
+      `{/* */}` are not stripped, `{false && <SafetyLine />}` passes, a
+      gutted `notFoundComponent` keeps the token) — **and `main.tsx` now
+      satisfies its own `<SafetyLine` check VIA the 404 component**, so
+      the file passes even if no matched route renders the line ·
+      P2-4 §5.7's OTHER half is unguarded: `G2-move-BEFORE-seal-
+      transaction-DROPPED` SURVIVED 0/2 — my witness fails the SECOND
+      statement, so it sees only "an event for a move that did not
+      happen", never "a card that moved with no event" · P2-5 the
+      stranding (P2-1) is still live AND `pipeline.py:501` carries a
+      FALSE CLAIM (*"must fail while the card is still untouched"* —
+      `enter_understanding` has already moved and committed) · P2-6 the
+      banner narrowing to `raw_degraded` is CORRECT but unpinned
+      (`F3-banner-reverts` SURVIVED 0/2; reverted, it would paint a
+      permanent degraded banner since every card today is `not_run`) ·
+      P2-7 **two concurrent `run_pipeline` calls on one card both run to
+      completion** — 16 provider calls, TWO sealed outcomes, in a store
+      that forbids repair; the CAS is atomic but provides no mutual
+      exclusion, and the old `FOR UPDATE` at least serialised a
+      transactional caller · P2-8 the LIVE view's comment still
+      documents THREE states for a four-state column (`CREATE OR REPLACE
+      VIEW` preserves the comment; `0026` never re-issued `COMMENT ON
+      VIEW`) — in the migration whose header argues that collapsing
+      states is the lie the slice exists to refuse.
+      **P3 TAIL:** the banner witness hand-inserts a payload the real
+      pipeline would never write (no `cause`), in the same paragraph
+      claiming *"every new witness is driven through the REAL
+      pipeline"* · `ProviderHealth` records latency and nothing ever
+      reads it, while the law says "rolling error AND latency window" ·
+      the refusal test iterates a hardcoded 3-tuple, so 6 of 9 excluded
+      states are untested · `_MAY_START` diverges from the statespec and
+      the divergence is unpinned on both sides · the banner speaks but
+      gives no way to REACH the card (no filter, no sort by
+      `assist_state`, and the API exposes neither `limit` nor `after`) ·
+      **P3-9 — A CORRECTION TO MY OWN Q-15 WORDING:** *"both routes are
+      closed to me"* is stronger than the record. `GATES` already
+      carries two rows added under DISCLOSED anchor-branch authority on
+      2026-07-31 (`spine-statespec`, `db-apply`). Escalating is still
+      the right call; **"closed" is not the word for a door I have
+      walked through twice with disclosure.** Q-15 to be reworded.
+      **USEFUL FOR Q-15:** the door ran `npm run build` — **exit 0**,
+      `tsc -b && vite build`, 137ms — so rec 1 is wireable today and
+      would be green on arrival, and `tsc -b` WOULD fail on a deleted
+      `SafetyLine.tsx` because `main.tsx` imports it.
+- [ ] **DOCKET · the G-15 THIRD DOOR (2 P0s, 5 P1s, + a P2/P3 tail) —
+      REFUSED; its P0s and P1s are cured in `8cc62cd`, `8517c97`,
+      `0a7d01f`, and the fourth door has now CONFIRMED those cures.**
+      Docketed late — the fourth door caught its absence (its P3-6), and
+      it is recorded here rather than left in commit prose. **What it
+      taught, all mine:** ① the atomicity witness was BLIND BY
+      CONSTRUCTION — `_seal_pipeline` does INSERT then UPDATE and I
+      failed the INSERT, so the UPDATE never ran; the mutant survived
+      0/2 while the commit claimed "caught 2/2" · ② **AC-5 was timed
+      under the condition the law FORBIDS** — §5.1 says verbatim "AC-5
+      must begin breaker-CLOSED and time the first failure"; I asserted
+      it OPEN and called that rigor, and the "model down" stub was
+      invoked ZERO times · ③ a `FOR UPDATE` that protected nothing
+      dragged a card from `triage_review` back out of the §5.1a floor
+      queue · ④ **the migration written to refuse "presumed as
+      confirmed" reintroduced it one level up** — a card the model
+      DECLINED read `understood`, one of them gated at U1 with seven
+      steps never run · ⑤ the banner was computed over the PAGE while
+      `total` was computed over the whole set · ⑥ **`web/` is outside
+      every gate**, and that floor is what I leaned on to defer a
+      life-safety feature (now Q-15). **STILL OPEN from its tail:** the
+      release-check comment made false by leg 1 · `assist_state`'s
+      vocabulary pinned nowhere (no `Literal`) · `_seal_pipeline`
+      inherits the savepoint hazard unguarded · nothing composes
+      `run_pipeline` → `triage_order` · `reloptions` unguarded on two
+      sibling views.
 - [ ] **DOCKET · the G-15 SECOND DOOR (3 P1s, 10 P2s, 8 P3s) — REFUSED
       with all three gates green, and its first finding is the one worth
       reading twice: MY CURE FOR ONE FINDING RE-CREATED ANOTHER.**
