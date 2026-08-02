@@ -1138,6 +1138,32 @@ sorted; checked items are pruned once their proof is in the record.*
       broken-shape witness calls `self.setUp()` inside its `subTest`
       loop, so its `count(*) == 0` assertion is trivially true per
       iteration and `assertRaises` carries the discrimination alone.
+- [ ] **DOCKET · the TENTH door (2 P0s, 4 P1s — the P0s cured).**
+      **It found the inversion I asked it to hunt: my allowlist killed
+      FOUR legitimate documented streams at 4.00s** — `display:"omitted"`
+      thinking (**the DEFAULT on Opus 5**), a `web_search_tool_result`
+      block, a server-side `fallback` block, and worst, a **pre-output
+      REFUSAL** (HTTP 200, empty content, zero deltas ever), which is
+      the one case §5.1a(iii) floors deliberately and was being sealed
+      as OUR timeout. **And my table CEMENTED it** — the correct cure
+      was rejected by the `message_delta` row, so a future hand would
+      have had to delete a row a commit called law.
+      **STILL OPEN from its report:** the table pins at the OUTER event
+      type, while the vendor varies streams at `content_block.type` and
+      `delta.type` — narrowing progress to `text_delta` only still
+      passes (C4), and a type ABSENT from the table is unclassified
+      (C2), which the vendor explicitly warns about ("new event types
+      may be added") · a mid-stream 529 that HOLDS THE SOCKET OPEN rides
+      30.01s and seals `hard_timeout` with the payload nowhere ·
+      `StreamTruncated.events` still has NO READER, so a 529 and a
+      half-answer are indistinguishable in the immutable record AND
+      floored identically · `test_ONE_LINE_cannot_exhaust_memory` is
+      still a source-text tripwire, the species I called an excuse ·
+      iteration 1 of the broken-shape witness runs `setUp` twice,
+      leaking one orphan card per run. **It CLEARED two things I had
+      doubted:** the `subTest`/`setUp` concern does not hold (measured —
+      the count is an independent live property), and the v1.20 test
+      diff is a strengthening.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
@@ -1219,6 +1245,21 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- 2026-08-02 | **Q-11 · IS 4.0s STILL THE RIGHT BUDGET?** §5.1 quotes
+  "first-progress budget (Registry seed: 4s)". With **adaptive thinking
+  ON BY DEFAULT on Opus 5 and `display:"omitted"` suppressing every
+  `thinking_delta`**, the vendor's own migration guide calls the
+  user-visible effect "a long pause before output begins" and says
+  minutes-long turns are normal at higher effort. So "first TOKEN within
+  4.0s" is no longer something the law can mean literally. The budget is
+  implemented as a LIVENESS window (any documented non-`ping` frame
+  resets it) with the 30s hard timeout as the total cap — faithful to
+  the law's own "first token **/ streaming progress**" wording. Whether
+  a SECOND, longer first-token clock should exist, and what both numbers
+  should be, changes behaviour under real load and is a Registry seed:
+  **his.** | status: **open — NOT blocking; the liveness reading holds
+  and is witnessed.**
 
 - 2026-08-02 | **Q-10 · WIRING THE GATE IS NOT MINE.** Piece 6 delivers
   the replay harness and its command, but `GATE_CHECKS` is a literal

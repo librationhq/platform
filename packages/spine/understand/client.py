@@ -170,6 +170,7 @@ class _Watchdog:
         self._first_progress = first_progress
         self._hard_timeout = hard_timeout
         self._progressed = False
+        self._last_progress = self._started
         self._lock = threading.Lock()
         self.cause: str | None = None
         self._stop = threading.Event()
@@ -180,16 +181,30 @@ class _Watchdog:
         self._thread.start()
 
     def progressed(self) -> None:
+        """Reset the liveness window. NOT a one-shot flag.
+
+        A door named the real defect: the budget was doing two jobs. As
+        a one-shot, the first frame bought the whole hard timeout — so a
+        provider that said `message_start` and then pinged forever rode
+        30s. As a RESETTING window it does the job §5.1 actually
+        describes: the provider must keep streaming something real, and
+        the hard timeout remains the total cap. Silent or ping-only
+        still dies at the budget; a legitimately slow answer that keeps
+        emitting documented frames does not.
+        """
         with self._lock:
             self._progressed = True
+            self._last_progress = self._clock()
 
     def _deadline(self) -> tuple[float, str]:
         with self._lock:
-            if self._progressed:
-                return self._started + self._hard_timeout, "hard_timeout"
-            return (self._started + min(self._first_progress,
-                                        self._hard_timeout),
-                    "first_progress")
+            hard = self._started + self._hard_timeout
+            live = self._last_progress + self._first_progress
+            # The TOTAL cap always wins; within it, the provider must
+            # keep proving it is alive.
+            if live < hard:
+                return live, "first_progress"
+            return hard, "hard_timeout"
 
     def _watch(self) -> None:
         while not self._stop.is_set():
@@ -227,8 +242,41 @@ def anthropic_is_progress(data: str) -> bool:
     degradation row then names `hard_timeout` when the truth was that
     the first token never arrived.
 
-    **AN ALLOWLIST, BECAUSE THE DENYLIST WAS INERT AGAINST THE REAL
-    STREAM.** The first version filtered `ping` alone — but the
+    **LIVENESS: A DOCUMENTED FRAME THAT IS NOT A KEEP-ALIVE.** Both of
+    my earlier answers were wrong in opposite directions, and the law's
+    own words settle it — §5.1 says "no first token **/ streaming
+    progress** within it", so any real frame IS the progress it means.
+
+    The denylist (`!= "ping"`) was too wide: unparseable garbage counted,
+    including `[DONE]`. The allowlist (`content_block_delta` only) was
+    too NARROW, and a door measured four legitimate documented streams
+    dying at 4.00s against a provider that was answering perfectly:
+
+      · `display:"omitted"` thinking — **the default on Opus 5, where
+        thinking is also on by default** — sends NO `thinking_delta`;
+        the first delta is a `signature_delta` after thinking completes,
+        and the vendor's own migration guide calls the user-visible
+        effect "a long pause before output begins";
+      · a `web_search_tool_result` block: `content_block_start` →
+        `content_block_stop` with no delta between;
+      · **a pre-output REFUSAL: HTTP 200, `stop_reason: "refusal"`, an
+        EMPTY content array — zero deltas, ever.** That is the one case
+        §5.1a(iii) floors deliberately, and it was being sealed as OUR
+        timeout;
+      · a server-side `fallback` block at a model boundary: start/stop,
+        no deltas.
+
+    So: a parseable frame carrying a string `type` other than `ping`.
+    Unknown future types count — the vendor says "new event types may be
+    added, handle them gracefully", and treating an unrecognised frame
+    as silence is what kills a healthy answer. Garbage still does not
+    count, because it has no `type` at all.
+
+    **THE NUMBER IS NOW A SEPARATE QUESTION AND IT IS THE FOUNDER'S.**
+    With adaptive thinking on by default, "first TOKEN within 4.0s" is
+    no longer something §5.1 can mean literally; this budget is a
+    liveness clock, and whether a second first-token clock should exist
+    rides Q-11. The first version filtered `ping` alone — but the
     documented sequence this module's own docstring quotes runs
     `message_start → content_block_start → content_block_delta*`, and
     the first two BOTH precede any ping and BOTH carry zero model text
@@ -252,9 +300,10 @@ def anthropic_is_progress(data: str) -> bool:
     budget as progress.
     """
     try:
-        return json.loads(data).get("type") == "content_block_delta"
+        kind = json.loads(data).get("type")
     except (ValueError, AttributeError):
         return False
+    return isinstance(kind, str) and kind != "ping"
 
 
 def anthropic_is_terminal(data: str) -> bool:
@@ -349,10 +398,17 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # not, and a documented keep-alive then bought a stalled
             # provider 7.5x §5.1's budget while the row named the wrong
             # one.
-            if first and adapter.is_progress(data):
-                first = False
+            if adapter.is_progress(data):
+                # EVERY real frame resets the liveness window; the
+                # runner's callback fires only on the FIRST, which is
+                # the signal it actually wants. Keeping the reset inside
+                # the `first` guard made the window one-shot again — the
+                # delta-free documented streams died at 0.4s while
+                # emitting a frame every 0.15s.
                 dog.progressed()
-                on_progress()
+                if first:
+                    first = False
+                    on_progress()
             # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
             # not get to guess, and guessing is exactly what `[DONE]`
             # was.

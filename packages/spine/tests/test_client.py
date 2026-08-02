@@ -116,6 +116,17 @@ class _Server:
                 c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
                 c.sendall(b"0\r\n\r\n")
                 return
+            if self.mode in _DELTA_FREE:
+                # FOUR LEGITIMATE DOCUMENTED STREAMS WITH NO
+                # `content_block_delta` BEFORE THEIR FIRST REAL WORK.
+                # Each killed at 4.00s by the too-narrow allowlist while
+                # the provider was answering perfectly.
+                for frame in _DELTA_FREE[self.mode]:
+                    c.sendall(_chunk(b"data: " + frame + b"\n\n"))
+                    time.sleep(0.15)
+                c.sendall(_chunk(b'data: {"type":"message_stop"}\n\n'))
+                c.sendall(b"0\r\n\r\n")
+                return
             if self.mode == "anthropic_cut_short":
                 # Everything but the terminal frame, ENDING ON THE
                 # DOCUMENTED MID-STREAM `error` — a 529
@@ -131,6 +142,16 @@ class _Server:
                 ):
                     c.sendall(_chunk(b"data: " + frame + b"\n\n"))
                 return
+            if self.mode == "never_ends":
+                # Real `content_block_delta`s forever. Liveness is
+                # satisfied every time, so ONLY the total cap can stop
+                # this — which is what the hard timeout is for, and what
+                # nothing witnessed once the window began resetting.
+                while True:
+                    c.sendall(_chunk(
+                        b'data: {"type":"content_block_delta","index":0,'
+                        b'"delta":{"type":"text_delta","text":"x"}}\n\n'))
+                    time.sleep(0.05)
             if self.mode == "dribble":
                 # A first token ARRIVES — so first-progress is satisfied
                 # and the budget under test is the HARD one — and then
@@ -211,6 +232,14 @@ class _Server:
 #: instances did not stop it, because the defect is not any one fixture
 #: — it is that a fixture gets SHAPED UNTIL THE ASSERTION PASSES.
 #:
+#: **THE `is_progress` COLUMN CHANGED, AND THAT IS THE POINT.** A door
+#: measured this table CEMENTING the defect it was meant to close: the
+#: correct cure for the too-narrow allowlist was REJECTED by the
+#: `message_delta` row, so a future hand curing it would first have had
+#: to delete a row a commit message called law. §5.1 says "no first
+#: token **/ streaming progress**" — so every documented frame except
+#: the keep-alive IS the progress the law means, and only `ping` is not.
+#:
 #: A table closes the class. Every documented frame type has an asserted
 #: classification, so an adapter cannot be inert against the real stream
 #: without breaking a row, and any per-frame-type mutation breaks exactly
@@ -219,23 +248,58 @@ class _Server:
 ANTHROPIC_FRAMES = [
     # (type, a representative frame, is_progress, is_terminal)
     ("message_start",
-     '{"type":"message_start","message":{"id":"msg_1"}}', False, False),
+     '{"type":"message_start","message":{"id":"msg_1"}}', True, False),
     ("content_block_start",
      '{"type":"content_block_start","index":0,'
-     '"content_block":{"type":"text","text":""}}', False, False),
+     '"content_block":{"type":"text","text":""}}', True, False),
     ("ping", '{"type":"ping"}', False, False),
     ("content_block_delta",
      '{"type":"content_block_delta","index":0,'
      '"delta":{"type":"text_delta","text":"a"}}', True, False),
     ("content_block_stop",
-     '{"type":"content_block_stop","index":0}', False, False),
+     '{"type":"content_block_stop","index":0}', True, False),
     ("message_delta",
      '{"type":"message_delta","delta":{"stop_reason":"end_turn"}}',
-     False, False),
-    ("message_stop", '{"type":"message_stop"}', False, True),
+     True, False),
+    ("message_stop", '{"type":"message_stop"}', True, True),
     ("error", '{"type":"error","error":{"type":"overloaded_error",'
-     '"message":"Overloaded"}}', False, False),
+     '"message":"Overloaded"}}', True, False),
 ]
+
+
+#: Streams whose first model-bearing frame is NOT a delta. Every frame
+#: below is the vendor's documented shape, not one shaped to pass.
+_DELTA_FREE = {
+    # `display:"omitted"` thinking — the DEFAULT on Opus 5, where
+    # thinking is also on by default. No `thinking_delta` is ever sent.
+    "omitted_thinking": [
+        b'{"type":"message_start","message":{"id":"m"}}',
+        b'{"type":"content_block_start","index":0,'
+        b'"content_block":{"type":"thinking","thinking":""}}',
+        b'{"type":"content_block_stop","index":0}',
+    ],
+    # a web-search tool result: start -> stop, no delta between.
+    "web_search_result": [
+        b'{"type":"message_start","message":{"id":"m"}}',
+        b'{"type":"content_block_start","index":0,'
+        b'"content_block":{"type":"web_search_tool_result"}}',
+        b'{"type":"content_block_stop","index":0}',
+    ],
+    # A PRE-OUTPUT REFUSAL: HTTP 200, empty content, zero deltas ever —
+    # and `stop_reason:"refusal"` is the one thing §5.1a(iii) floors on
+    # purpose. It was being sealed as OUR timeout.
+    "pre_output_refusal": [
+        b'{"type":"message_start","message":{"id":"m","content":[]}}',
+        b'{"type":"message_delta","delta":{"stop_reason":"refusal"}}',
+    ],
+    # a server-side `fallback` block at a model boundary.
+    "fallback_block": [
+        b'{"type":"message_start","message":{"id":"m"}}',
+        b'{"type":"content_block_start","index":0,'
+        b'"content_block":{"type":"fallback"}}',
+        b'{"type":"content_block_stop","index":0}',
+    ],
+}
 
 
 class AnthropicAdapterTest(unittest.TestCase):
@@ -254,6 +318,24 @@ class AnthropicAdapterTest(unittest.TestCase):
                 self.assertEqual(
                     ANTHROPIC.is_terminal(frame), terminal,
                     f"{name}: is_terminal should be {terminal}")
+
+    def test_a_DELTA_FREE_documented_stream_is_not_killed(self):
+        """THE P0, INVERTED — and the one I asked a door to hunt.
+
+        Narrowing progress to `content_block_delta` killed four
+        legitimate streams at 4.00s while the provider answered
+        perfectly. `omitted_thinking` is not exotic: it is the DEFAULT
+        on Opus 5. `pre_output_refusal` is worse than the rest — a
+        genuine safety refusal, the one case §5.1a(iii) floors
+        deliberately, sealed as our own timeout.
+        """
+        for mode in _DELTA_FREE:
+            with self.subTest(stream=mode):
+                out = ClientSeamTest._call(self, mode, first=0.4, hard=3.0)
+                self.assertTrue(out["events"],
+                                f"{mode}: a documented stream carrying no "
+                                "delta was killed as if the provider had "
+                                "said nothing")
 
     def test_the_table_matches_the_complete_stream_FIXTURE(self):
         """So the two cannot drift. A table nobody's fixture agrees with
@@ -294,21 +376,35 @@ class ClientSeamTest(unittest.TestCase):
                         f"waited {elapsed:.2f}s on a 0.4s budget — the 30s "
                         "backstop is never the detection mechanism")
 
-    def test_a_DRIBBLING_stream_is_aborted_at_the_hard_timeout(self):
-        """THE ONE. Its first token arrives, so first-progress is
-        satisfied; then it emits a keepalive every 0.1s forever. Every
-        recv resets a socket timeout, so a client that set only that
-        would read this stream until the provider tired of it —
-        measured at 3.07s against a 1.0s socket timeout."""
+    def test_a_SOCKET_WARM_but_PROTOCOL_SILENT_stream_is_aborted(self):
+        """RE-AIMED. Its first token arrives, then it emits only SSE
+        COMMENT keep-alives — bytes on the wire, nothing at the protocol
+        layer. Every recv resets a socket timeout, so a client with only
+        that would read it until the provider tired (measured 3.07s
+        against a 1.0s socket timeout); and because a comment is not a
+        documented frame, it does not reset LIVENESS either. The budget
+        that fires is the liveness one, which is the honest answer."""
         started = time.monotonic()
         with self.assertRaises(CallAborted) as caught:
-            self._call("dribble", first=0.2, hard=0.8)
+            self._call("dribble", first=0.2, hard=3.0)
+        elapsed = time.monotonic() - started
+        self.assertEqual(caught.exception.cause, "first_progress")
+        self.assertLess(elapsed, 2.0,
+                        f"a protocol-silent stream ran {elapsed:.2f}s — the "
+                        "socket timeout is per RECV and bounds no call")
+
+    def test_a_stream_that_NEVER_ENDS_is_capped_by_the_hard_timeout(self):
+        """Once liveness RESETS on every real frame, a provider that
+        keeps streaming can never trip it — so the total cap is the only
+        thing left, and nothing witnessed it."""
+        started = time.monotonic()
+        with self.assertRaises(CallAborted) as caught:
+            self._call("never_ends", first=0.4, hard=1.0)
         elapsed = time.monotonic() - started
         self.assertEqual(caught.exception.cause, "hard_timeout")
-        self.assertLess(elapsed, 2.0,
-                        f"a dribbling stream ran {elapsed:.2f}s past a 0.8s "
-                        "hard timeout — the socket timeout is per RECV and "
-                        "bounds no call at all")
+        self.assertLess(elapsed, 2.5,
+                        f"an endless stream ran {elapsed:.2f}s past a 1.0s "
+                        "total cap")
 
     def test_an_ABORTED_call_ENDS_ITS_THREAD(self):
         """The leak the runner structurally cannot fix. A client that
@@ -359,12 +455,11 @@ class ClientSeamTest(unittest.TestCase):
                          "first token")
 
     def test_a_SLOW_but_HEALTHY_stream_is_NOT_aborted(self):
-        """The converse of the deadline switch, and the reason the
-        watchdog is an object rather than a one-shot timer: once a first
-        token arrives, `first_progress` stops applying. A watchdog that
-        never switched would kill every answer longer than 4s — which is
-        most real ones."""
-        out = self._call("slow_but_healthy", first=0.2, hard=3.0)
+        """The converse: a legitimately slow answer that keeps emitting
+        frames must not be killed. The window is 1.0s and the gap 0.5s —
+        the parameters now express the property, because liveness RESETS
+        rather than switching off after the first frame."""
+        out = self._call("slow_but_healthy", first=1.0, hard=3.0)
         # THREE frames now, not two: transport returns everything that
         # came over the wire, terminal frame included. It does not get to
         # decide which frames are "content" — that judgment belongs to
