@@ -137,6 +137,70 @@ class PipelineTest(unittest.TestCase):
             "proven life; it was armed once from the round's start, which "
             "is the one-shot bug wearing the fix's clothes")
 
+    def test_AC5s_OWN_SHAPE_is_OVER_BUDGET_and_this_is_a_TRIPWIRE(self):
+        """**AC-5's ratified floor names a shape this system fails, and
+        until now nothing measured it.**
+
+        `DIRECTED_FLOORS.md` AC-5: *"Run 100 **healthy-to-blackhole**
+        submissions … Required: **200/200 at ≤5.0 seconds** … A maximum,
+        not only p95, is used because the AC's wording promises the floor
+        to the individual report."* Its external basis: *"Reliability
+        testing must exercise **transition into failure** as well as
+        steady degraded state."*
+
+        The existing AC-5 witness times the STEADY state — the provider
+        is already dead when U1 is called, `_gated` is true, and the loop
+        breaks after ONE round for one 4s budget. **The transition costs
+        more, because the 4s budget bounds a ROUND, not a card**
+        (`round_started` is reset per round). A healthy U1 that answers,
+        followed by a blackhole, costs `u1_latency + ~4.06s`. A blind
+        arbiter measured the floor breaking above a **~0.9s** healthy U1
+        (0.90s → 4.989s OK; 0.95s → 5.027s RED) — and §5.1 budgets a
+        step at 10s-p95, so a one-second U1 is ordinary, not adversarial.
+        Worse, in AC-5's LITERAL one-shared-breaker scenario the onset
+        card measured **9.097s**, because the healthy period's own banked
+        successes hold the breaker shut for a whole extra round.
+
+        **THIS TEST ASSERTS THE DEFECT, ON PURPOSE.** `D-082` records
+        FX-7's closure as falsified and this half as OPEN: shortening the
+        budget does not fix it — it needs an onset-sensitive breaker
+        trigger or a **per-card** deadline (three rounds at 4s is 12s
+        against a 5s promise). **When that lands, THIS TEST IS WHAT MUST
+        CHANGE, deliberately and with the fix — that is the whole point
+        of writing it down as a measurement instead of a paragraph.** A
+        debt in prose is a debt nothing collects.
+
+        The routing is already right; only the clock is wrong. Asserted
+        below so a future fix cannot "pass" by dropping the card.
+        """
+        started = time.monotonic()
+
+        def healthy_u1_then_blackhole(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                time.sleep(2.0)          # an ordinary, healthy answer
+                return _claim("u1")
+            time.sleep(30)               # …and then the provider dies
+            return _claim(step)
+
+        health = P.ProviderHealth()
+        self.assertFalse(health.is_open,
+                         "§5.1: AC-5 must begin breaker-CLOSED, or this "
+                         "times the cheap path the floor excludes")
+        out = self._run(healthy_u1_then_blackhole, health=health)
+        elapsed = time.monotonic() - started
+
+        self.assertEqual(
+            out["route"], "triage_review",
+            "the card did not land raw at all — the ROUTING is the half "
+            "that works today and a fix must not trade it away")
+        self.assertGreater(
+            elapsed, 5.0,
+            f"{elapsed:.2f}s — AC-5's healthy-to-blackhole shape now "
+            "MEETS its 5.0s floor. That is the fix landing, not a "
+            "failure: delete this tripwire in the same commit, and "
+            "close FX-7 in DECISIONS.md by appending, never by editing.")
+
     # ── the DAG ───────────────────────────────────────────────────────
     def test_all_eight_steps_run_and_are_sealed(self):
         def call(step, prompt, on_progress):

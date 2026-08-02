@@ -1605,6 +1605,47 @@ sorted; checked items are pruned once their proof is in the record.*
       standing `ProviderHealth` with a home (Q-14), `BUDGETS` bound to
       the client's deadlines at the seam, a per-card deadline, then run
       the floor as written (100+100, degraded profile, max AND p95).
+      **✅ ITEM ② DONE — `test_AC5s_OWN_SHAPE_is_OVER_BUDGET_and_this_is_
+      a_TRIPWIRE`.** A healthy U1 at 2.0s then blackhole, breaker CLOSED:
+      **measured 6.063s against the 5.0s floor** (the arbiter got 6.102s
+      — agreement within 0.07s), margin 1.06s so it is not flaky. **It
+      asserts the DEFECT on purpose** and says in its own docstring that
+      when the per-card deadline lands, THIS TEST is what must change,
+      deliberately, in the same commit — a debt in prose is a debt
+      nothing collects. The routing half is asserted too, so a future
+      fix cannot "pass" by dropping the card.
+      **⛔ ITEM ① EXAMINED AND REFUSED — IT IS NOT A DEFECT, AND THE
+      ARBITER MADE MY OWN MISTAKE IN THE OPPOSITE DIRECTION.** It
+      measured the ordering clause on a queue with **no outage at all**
+      — but §5.1a(iv) puts the LEP floor UNDER the open-breaker clause,
+      and AC-5's own scenario is the blackhole run. The behaviour it
+      flagged is deliberate, documented, and already witnessed **three
+      times over**: `test_a_NON_degraded_queue_is_NOT_reordered` asserts
+      exactly it, with the reason — *"Sorting by tier unconditionally
+      would put a genuinely urgent English report behind an ordinary LEP
+      one — **inventing extra safety is still inventing**"* ·
+      `test_a_degraded_queue_puts_tripwire_first_then_LEP` proves the
+      floor DOES fire under outage (`[trip, lep, normal]`) ·
+      `test_the_floor_TRIGGER_SETS_are_the_laws_two_clauses` already
+      tripwires the trigger set **against the INSTALLED view**, and
+      already names the leading-edge concern by name. And `order.py`
+      records that the console once *"hoisted every LEP card
+      unconditionally, which the paragraph above refuses in so many
+      words"* — **the naive cure was tried and refused before the
+      arbiter proposed it.** So: no code. **The residual truth stands
+      and is already tripwired:** `degraded` is a PROXY for the breaker,
+      so an outage total enough to stop `run_pipeline` running at all
+      leaves the floor inert — that is Q-14, and
+      `test_the_INTERSTITIAL_debt_has_a_tripwire` already fires the day
+      it becomes answerable.
+      **⚠ A SHARPER SABOTAGE LESSON, bought this pass:** measuring this
+      tripwire's margin, my anchor matched **three** sites and
+      `.replace(…, 1)` silently hit the FIRST — loosening a DIFFERENT
+      test, which then passed, and I read `returncode 0` as "the
+      mutation survived". **AN ANCHOR MUST BE UNIQUE, NOT MERELY
+      PRESENT** — assert the match COUNT is 1, not that the string
+      exists. The `ANCHOR MISSING` guard I wrote one turn earlier does
+      not catch this; only a count does.
       **AC-5's measured distribution, for the record:** 14 idle runs
       4.027–4.053s (mean 4.043, σ 0.009) and 8 under 8 CPU spinners
       4.039–4.076s (mean 4.059, σ 0.012) — **22/22, zero flakes, load
