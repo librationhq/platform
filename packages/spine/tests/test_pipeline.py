@@ -201,6 +201,70 @@ class PipelineTest(unittest.TestCase):
             "failure: delete this tripwire in the same commit, and "
             "close FX-7 in DECISIONS.md by appending, never by editing.")
 
+    def test_a_DRIBBLING_provider_is_BOUNDED_by_the_hard_cap(self):
+        """§5.1's backstop, which nothing bounded. A door raised
+        `hard_timeout_seconds` from 30 to **300** — ten times the law's
+        own literal — and the whole suite stayed green
+        (`F4-hard-timeout-30s-to-300s` SURVIVED 0/2). The hard-timeout
+        tests assert the CAUSE LABEL and never the elapsed, so the cap
+        could be any number at all.
+
+        **TWO LEGS, AND NEITHER ALONE IS THE PROPERTY** (§IX.11 — a pin
+        on an artifact is not a proof):
+
+        1. **The literal**, pinned against the law it quotes. This is
+           what catches a cap that MOVED; a behavioural test run at
+           scaled budgets never could, because it would move with it.
+        2. **The mechanism**, at scaled budgets so the suite does not
+           pay thirty seconds to learn it. A provider that keeps
+           reporting progress re-arms the liveness window forever — that
+           is `_wait_alive` working as written — so the HARD cap is the
+           only thing left that ends the call. This is the dribbler
+           `client.py` bounds one layer down, at the layer AC-5 is
+           timed against.
+        """
+        # LEG 1 — the literals, against §5.1's own words.
+        self.assertEqual(
+            P.BUDGETS["hard_timeout_seconds"], 30.0,
+            "§5.1's backstop literal moved. It is LAW-QUOTED in `BUDGETS` "
+            "and a door proved that moving it costs nothing anywhere else")
+        self.assertEqual(P.BUDGETS["first_progress_seconds"], 4.0,
+                         "§5.1's first-progress literal moved")
+
+        # LEG 2 — the mechanism, scaled. The RATIO is what matters here:
+        # progress arrives far inside the liveness window, so the window
+        # re-arms indefinitely and only the cap can end the call.
+        saved = dict(P.BUDGETS)
+        P.BUDGETS["first_progress_seconds"] = 0.4
+        P.BUDGETS["hard_timeout_seconds"] = 2.0
+        try:
+            def dribbles_forever(step, prompt, on_progress):
+                stop = time.monotonic() + 20      # far past the scaled cap
+                while time.monotonic() < stop:
+                    on_progress()                 # re-arms, every time
+                    time.sleep(0.05)
+                return _claim(step)
+
+            health = P.ProviderHealth()
+            self.assertFalse(health.is_open)
+            started = time.monotonic()
+            out = self._run(dribbles_forever, health=health)
+            elapsed = time.monotonic() - started
+        finally:
+            P.BUDGETS.clear()
+            P.BUDGETS.update(saved)
+
+        self.assertEqual(
+            out["claims"]["u1"].cause, "hard_timeout",
+            "a provider that never stops dribbling ended some other way — "
+            "the liveness window is supposed to keep re-arming, leaving the "
+            "cap as the only bound")
+        self.assertLess(
+            elapsed, 6.0,
+            f"{elapsed:.2f}s against a 2.0s scaled cap — the backstop did "
+            "not bound the call, so the provider's own 20s decided when a "
+            "member's report stopped waiting")
+
     # ── the DAG ───────────────────────────────────────────────────────
     def test_all_eight_steps_run_and_are_sealed(self):
         def call(step, prompt, on_progress):

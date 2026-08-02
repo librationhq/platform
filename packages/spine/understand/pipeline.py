@@ -328,10 +328,20 @@ def _wait_alive(slot: _Slot, round_started: float,
     every other `call` implementation that exists.** This is that
     semantic, ported to the layer that was missing it.
 
-    The window WALKS FORWARD rather than jumping: progress only extends
-    the deadline if it arrived while the window was still open. A first
-    token at 20s against a 4s budget is still late — that property was
-    bought by a door and must not be spent to buy this one.
+    **ANY progress since the last anchor re-arms; the HARD CAP is what
+    bounds total time.** The first version also required the progress to
+    have landed at-or-before the deadline it had armed — which read
+    correctly and RACED: progress posted in the gap between the wait
+    expiring and this line reading the timestamp was judged late, the
+    anchor froze, and a provider that was visibly still alive ended as
+    `first_progress`. A dribbling witness caught it on its first run.
+
+    **The door's property survives the relaxation, which is the only
+    reason it is safe to make.** A first token at 20s against a 4s
+    budget is still late: at the 4s deadline `last_progress_at` is
+    None, so nothing re-arms and the call ends `first_progress`. What
+    the `<= deadline` clause actually policed was not lateness but the
+    scheduler's jitter.
     """
     anchor = round_started
     while True:
@@ -340,7 +350,7 @@ def _wait_alive(slot: _Slot, round_started: float,
         if slot.done.wait(max(0.0, deadline - time.monotonic())):
             return None                      # a call that answered is an answer
         seen = slot.last_progress_at
-        if seen is not None and anchor < seen <= deadline:
+        if seen is not None and seen > anchor:
             anchor = seen                    # it proved it is alive; re-arm
             continue
         # The TOTAL cap always wins; within it, silence is the failure.
