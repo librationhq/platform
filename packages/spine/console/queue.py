@@ -210,9 +210,21 @@ class QueuePage(BaseModel):
     total: int
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
-    #: §5.8's named banner when ANY card in the WHOLE work queue is
-    #: `raw_degraded` — not merely on this page, and not for `declined`
-    #: or `not_run`. §5.8's row is "Model API slow/down → U-steps time
+    #: §5.8's named banner when ANY matching card is `raw_degraded` —
+    #: not merely the ones on this page, and not for `declined` or
+    #: `not_run`.
+    #:
+    #: **SAME SCOPE AS `total`, AND THE EARLIER WORDING OVERSTATED IT.**
+    #: This said "the WHOLE work queue". `bool_or(...) OVER ()` is
+    #: evaluated AFTER the keyset `WHERE`, so its frame is "from this
+    #: cursor onward" — exactly what `total` above states honestly, and
+    #: the two docstrings sat adjacent claiming different scopes with
+    #: only one of them true. On the first page (no cursor) they agree
+    #: and the claim held; a door measured the divergence by reading a
+    #: page whose cursor was PAST the degraded card and getting no
+    #: banner. Unreachable from the API today, which exposes neither
+    #: `limit` nor `after` — so this is written down for whoever adds
+    #: pagination, who would otherwise inherit it. §5.8's row is "Model API slow/down → U-steps time
     #: out": a model that DECLINED is working correctly, and a model
     #: never ASKED is not degraded. Both facts live on the card's own
     #: `assist_state`; collapsing them into the banner would put the

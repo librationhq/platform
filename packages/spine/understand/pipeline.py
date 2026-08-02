@@ -544,8 +544,18 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     # first call hangs is already off `received` and visibly in flight,
     # rather than looking untouched for the whole hard-timeout budget.
     enter_understanding(conn, tenant_id=tenant_id, card_id=card_id)
-    # BEFORE ANY MODEL CALL. A release nobody ratified must fail while
-    # the card is still untouched, not after seven unerasable rows exist.
+    # BEFORE ANY MODEL CALL: a release nobody ratified must fail before
+    # seven unerasable `ai_runs` rows exist, not after.
+    #
+    # **THE EARLIER WORDING HERE WAS FALSE AND A DOOR CAUGHT IT.** It
+    # said this fails "while the card is still UNTOUCHED" — but
+    # `enter_understanding` on the line above has already moved the card
+    # off `received` AND COMMITTED (autocommit). So an unratified
+    # release strands the card in `understanding`: off its start state,
+    # never in `triage_review`, absent from the §5.1a floor queue, with
+    # no event and no signal. Measured by a door, and still open —
+    # docketed as the third door's P2-1. What this line buys is the
+    # `ai_runs` rows, which is real and is all it buys.
     leaves = load_release(conn, taxonomy_release)
 
     for round_ in ROUNDS:
