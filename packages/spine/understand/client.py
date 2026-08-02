@@ -99,6 +99,11 @@ import time
 #: It is derived from the call's own budget now, and the watchdog's
 #: clock starts BEFORE the connect, so the deadline covers every second
 #: the call actually costs.
+#: The largest single SSE frame we will accept. Generous for every
+#: documented frame; the point is that SOMETHING bounds it.
+MAX_FRAME_BYTES = 65536
+
+
 def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
     return max(0.05, min(first_progress, hard_timeout))
 
@@ -418,9 +423,22 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # RSS go from 20.9 MB to 4063.8 MB inside a 4.2s budget. At §5.1's
             # 30s backstop that is multi-gigabyte, and an OOM takes every
             # concurrent card with it.
-            line = resp.readline(65536)
+            line = resp.readline(MAX_FRAME_BYTES)
             if not line:
                 break
+            # **THE LIMIT ARGUMENT IS NOT A BOUND, MEASURED.**
+            # `readline(65536)` on a chunked `HTTPResponse` returned a
+            # 130 851-byte line — it caps the underlying reads, not the
+            # line. So the bound is enforced HERE, and an oversized
+            # frame is a protocol violation rather than something to
+            # accumulate: one unterminated line took RSS from 20.9 MB to
+            # 4063.8 MB in 4.2s, and at the 30s cap that is
+            # multi-gigabyte with every concurrent card going down too.
+            if len(line) > MAX_FRAME_BYTES:
+                raise ProviderStreamError(
+                    "oversized_frame",
+                    f"{len(line)} bytes in one frame, cap "
+                    f"{MAX_FRAME_BYTES}")
             line = line.strip()
             if not line.startswith(b"data:"):
                 continue

@@ -648,17 +648,16 @@ class ClientSeamTest(unittest.TestCase):
                         "already said it was overloaded")
 
     def test_every_returned_frame_is_BOUNDED(self):
-        """REPLACES A SOURCE-TEXT TRIPWIRE — the species I called an
-        excuse one commit after shipping another one. The bound is
-        observable: no frame can exceed the read limit."""
-        out = self._call("one_giant_line", first=2.0, hard=5.0)
-        frames = out["events"]
-        self.assertTrue(frames, "the giant line produced no frame at all")
-        for frame in frames:
-            self.assertLessEqual(
-                len(frame.encode()), 65536,
-                f"a {len(frame.encode())}-byte frame came back — one "
-                "unterminated line took RSS from 20.9 MB to 4063.8 MB")
+        """REPLACES A SOURCE-TEXT TRIPWIRE, and then caught the cure
+        itself being false: `readline(65536)` returned a 130 851-byte
+        line, because the argument caps the underlying READS, not the
+        line. The bound is ours to enforce, and an oversized frame is a
+        protocol violation — one unterminated line took RSS from 20.9 MB
+        to 4063.8 MB."""
+        from packages.spine.understand.client import ProviderStreamError
+        with self.assertRaises(ProviderStreamError) as caught:
+            self._call("one_giant_line", first=2.0, hard=5.0)
+        self.assertEqual(caught.exception.kind, "oversized_frame")
 
     def test_the_runner_SEALS_the_providers_own_error_kind(self):
         """The reader I wired had no witness — the same "cure with no
