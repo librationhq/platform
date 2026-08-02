@@ -1235,6 +1235,59 @@ class DegradedLandingTest(unittest.TestCase):
                 "the proof event SURVIVED a landing that raised — a record "
                 "of something that is not so, in an append-only store")
 
+    def test_a_FAILED_EVENT_rolls_the_card_move_BACK_too(self):
+        """**THE MIRROR LEG, and §5.7's FIRST-named failure — the one
+        that had no witness at all.** §5.7 names two: *"A card that moved
+        with no event is an unexplained state change in an append-only
+        system; an event for a move that did not happen is a record of
+        something that is not so."* The test above catches only the
+        SECOND. A door proved the first was unguarded:
+        `G2-move-BEFORE-seal-transaction-DROPPED` — reorder the two
+        statements AND drop `conn.transaction()` — SURVIVED 0/2.
+
+        **WHY ONE LEG CANNOT COVER BOTH, which is the whole lesson.**
+        Whichever statement runs FIRST, failing it means the second never
+        runs, and a witness aimed at that failure is blind whether the
+        transaction is there or not. So the leg above fails the CAS
+        (live while the order is INSERT-then-UPDATE) and this one fails
+        the INSERT with a card that CAN move (live while the order is
+        UPDATE-then-INSERT). **Each is trivially-true in the other's
+        order — which is exactly why both must exist.** Reordering the
+        production statements now moves the guard from one leg to the
+        other instead of switching it off.
+
+        The card is put in `understanding` on purpose: with a card in
+        `received` the CAS would match nothing and this would degenerate
+        into the leg above.
+        """
+        card = self._card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'understanding' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+        self.assertEqual(self._base(card), "understanding",
+                         "the fixture did not reach the state where the "
+                         "move CAN succeed, so nothing here is load-bearing")
+
+        # An unknown literal fails the INSERT: `event_staging.literal`
+        # is an FK onto `spine.event_literals` (0002). The move is the
+        # statement that must not survive it.
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            P._seal_pipeline(self.conn, db_util.TENANT, card,
+                             "understand.NOT_A_REAL_LITERAL", ["u1"], ["x"],
+                             gated=False, route="triage_review")
+
+        self.assertEqual(
+            self._base(card), "understanding",
+            "the card MOVED and its proof event did not — an unexplained "
+            "state change in an append-only system, which is the first "
+            "failure §5.7 names and the one nothing was watching")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 0)
+
     def test_a_CLEAN_run_does_not_land_the_card_in_triage(self):
         """The discriminator. "Everything goes to triage_review" would
         pass every test above and would be a queue of every card the

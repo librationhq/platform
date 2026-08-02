@@ -1234,6 +1234,54 @@ class ConsoleReadPathTest(unittest.TestCase):
         # would pass this.
         self.assertIn(self.own, console)
 
+    def test_the_views_COMMENT_names_every_state_it_can_RETURN(self):
+        """**PROSE ABOUT A COLUMN DRIFTS FROM THE COLUMN SILENTLY.**
+        `0026` added a fourth `assist_state` and re-issued the view with
+        `CREATE OR REPLACE VIEW` — which **PRESERVES** the existing
+        comment rather than clearing it — and never issued its own
+        `COMMENT ON VIEW`. So `\\d+ console.queue` went on telling every
+        DBA "understood / raw_degraded / not_run": four states, three
+        named, in the migration whose header argues that collapsing
+        states is the lie this slice exists to refuse. `0027` corrects
+        it forward; an applied migration is a fact about what ran and is
+        never edited.
+
+        The check asks the INSTALLED objects both times — the states
+        come from the live view definition, not a list I keep here, so a
+        fifth state added without a comment fails instead of
+        misinforming. A list would just be the same drift one file
+        along."""
+        import re
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT pg_get_viewdef('console.queue'::regclass,"
+                        " true)")
+            viewdef = cur.fetchone()[0]
+            cur.execute("SELECT obj_description('console.queue'::regclass)")
+            comment = cur.fetchone()[0]
+
+        self.assertTrue(comment, "the view lost its COMMENT entirely")
+        head = viewdef[:viewdef.index("AS assist_state")]
+        case = head[head.rindex("CASE"):]
+        # ONLY the branch RESULTS. The first version matched every
+        # literal in the CASE and picked up `'true'` from the
+        # `needs_operator = 'true'` comparison — a guard that demands
+        # the comment document a value the column can never hold. It
+        # failed loudly rather than passing, which is the only reason
+        # this is a footnote and not a finding.
+        states = set(re.findall(r"(?:THEN|ELSE)\s+'([a-z_]+)'::text", case))
+        self.assertGreaterEqual(
+            len(states), 4,
+            f"only {states} found — the extraction stopped matching the "
+            "view's shape, so this guard is measuring nothing")
+        for state in sorted(states):
+            with self.subTest(state=state):
+                self.assertIn(
+                    state, comment,
+                    f"`{state}` is a value this view RETURNS and its own "
+                    "documentation does not mention it — the next person "
+                    "to read the catalog is told a vocabulary that is "
+                    "missing a state")
+
     def test_RAW_is_never_rendered_as_UNDERSTOOD(self):
         """§5.8's degraded row demands the console SAY when triage is
         raw, and `floored` was not that fact — it says the §5.1a floor
@@ -1241,9 +1289,13 @@ class ConsoleReadPathTest(unittest.TestCase):
         and classified rendered identically, which is presumed shown as
         confirmed: the exact lie this slice exists to refuse.
 
-        Three states, and the third is the common case TODAY: there is
+        FOUR states since `0026` added `declined` — this test exercises
+        three of them, and `not_run` is the common case TODAY: there is
         still no production caller of `run_pipeline`, so every card
-        admitted through the member surface is `not_run`."""
+        admitted through the member surface is `not_run`. (The docstring
+        said "Three" for two migrations after that stopped being true.
+        The view's own COMMENT said it too, to any DBA who looked —
+        `0027` and the guard below are what that cost.)"""
         import json
         untouched = self._seed(T1, "nobody has looked at this",
                                priority="normal")
