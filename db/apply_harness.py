@@ -346,32 +346,40 @@ def main() -> int:
         # created role can carry SUPERUSER or BYPASSRLS, which no text
         # lint sees. So the live server is asked directly, and asked the
         # question that matters rather than a proxy for it.
-        assert psql("SELECT rolsuper::text || ',' || rolbypassrls::text "
-                    "FROM pg_roles WHERE rolname = 'spine_console_reader';"
-                    ) == "false,false", \
-            "spine_console_reader carries SUPERUSER or BYPASSRLS — RLS does " \
-            "not bind it and the console's tenancy is decorative"
-        # The shield itself: the grant is COLUMN-level, so the field an
-        # operator works from is readable and the field that identifies a
-        # person is not. Both halves — "denied" alone would also be true
-        # of a role with no grant at all, which would pass a one-sided
-        # probe while making the console impossible.
+        # BOTH console roles: the reader that runs the query and (from
+        # 0017) the unprivileged owner the DEFINER view executes as. The
+        # owner is the one that matters most — a definer view's entire
+        # risk is a privileged owner, and RLS binds it only while it is
+        # NOSUPERUSER/NOBYPASSRLS.
+        for role in ("spine_console_reader", "spine_console_owner"):
+            assert psql("SELECT rolsuper::text || ',' || rolbypassrls::text "
+                        f"FROM pg_roles WHERE rolname = '{role}';"
+                        ) == "false,false", \
+                f"{role} carries SUPERUSER or BYPASSRLS — RLS does not bind " \
+                "it and the console's tenancy is decorative"
+        # THE READER IS SEALED OUT OF THE BASE TABLES ENTIRELY (0017).
+        # Under 0015 it held column-level grants, and a door showed those
+        # let it walk around the view's elevated-content CASE:
+        # `SELECT content_text FROM spine.reports WHERE
+        #  shield_level='elevated'` returned the content.
+        for reach in ("SELECT reporter_ref FROM spine.reports",
+                      "SELECT content_text FROM spine.reports",
+                      "SELECT * FROM spine.reports",
+                      "SELECT card_id FROM spine.cards"):
+            psql(f"SET ROLE spine_console_reader; {reach};",
+                 tenant=TENANT, expect_fail=True,
+                 named="permission denied")
+        # …and the discriminator, because "denied everything" is equally
+        # true of a role that cannot do its job: the projection WORKS.
         psql("SET ROLE spine_console_reader;"
-             "SELECT reporter_ref FROM spine.reports;",
-             tenant=TENANT, expect_fail=True,
-             named="permission denied for table reports")
-        psql("SET ROLE spine_console_reader;"
-             "SELECT * FROM spine.reports;",
-             tenant=TENANT, expect_fail=True,
-             named="permission denied for table reports")
-        psql("SET ROLE spine_console_reader;"
-             "SELECT count(*) FROM spine.reports;", tenant=TENANT)
+             "SELECT count(*) FROM console.queue;", tenant=TENANT)
         assert psql("SET ROLE spine_console_reader;"
                     "SELECT count(*) FROM console.queue;") == "0", \
             "the console queue is not fail-closed without a tenant context"
-        print("• console reader (NOSUPERUSER, NOBYPASSRLS): reporter_ref "
-              "column-DENIED · SELECT * DENIED · content readable · "
-              "no-context queue empty")
+        print("• console roles (both NOSUPERUSER, NOBYPASSRLS): reader "
+              "SEALED OUT of spine.reports/spine.cards on all four reach "
+              "shapes · its own projection still readable · no-context "
+              "queue empty")
 
         # 5 · the sealed store's teeth — INSERT as the app role (RLS-real);
         # UPDATE/DELETE as postgres (superuser bypasses RLS and privilege but

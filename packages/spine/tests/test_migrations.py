@@ -127,6 +127,18 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `count(*)` succeeding, no-context queue empty. A future REPLACE that
     # widened the projection would fail those probes.
     "0016": ["CREATE OR REPLACE VIEW"],
+    # 0017 makes `console.queue` a DEFINER view owned by an unprivileged
+    # `spine_console_owner`, and REVOKES the reader's base-table grants —
+    # closing a door's P1-2: under `security_invoker = true` the reader
+    # HAD to hold `content_text` and `shield_level` on `spine.reports`,
+    # so one query walked around the view's elevated-content CASE. Both
+    # `CREATE ROLE`s are re-witnessed live in db/apply_harness.py §4b
+    # (`rolsuper`/`rolbypassrls` read back and asserted false for BOTH
+    # roles), and the REPLACE is re-witnessed there BY NAME through the
+    # view. REVOKE and ALTER VIEW are not flagged shapes; they are named
+    # here anyway so this entry reads as the whole change.
+    "0017": ["CREATE ROLE", "GRANT", "GRANT", "GRANT", "GRANT",
+             "CREATE OR REPLACE VIEW", "GRANT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

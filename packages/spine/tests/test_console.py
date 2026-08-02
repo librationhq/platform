@@ -92,31 +92,89 @@ class ConsoleReadPathTest(unittest.TestCase):
                     return "DENIED"
 
     # ── the shield ────────────────────────────────────────────────────
-    def test_the_reader_CANNOT_reach_reporter_ref_and_CAN_reach_content(self):
-        """THE DISCRIMINATOR. "Denied" alone proves nothing — a role with
-        no grant at all is denied everything and would pass a
-        one-sided version of this test while making the console
-        impossible. The grant has to be COLUMN-level: the field an
-        operator works from is readable, the field that identifies a
-        person is not."""
-        self.assertEqual(
-            self._as_reader("SELECT reporter_ref FROM spine.reports"),
-            "DENIED",
-            "reporter_ref is reachable — the shield is a habit, not a "
-            "grant")
-        rows = self._as_reader("SELECT content_text FROM spine.reports")
-        self.assertNotEqual(rows, "DENIED",
-                            "the reader cannot read the content an "
-                            "operator works from — the grant is not "
-                            "column-level, it is absent")
-        self.assertTrue(rows)
+    def test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works(self):
+        """THE DISCRIMINATOR, re-aimed after 0017 moved the shield.
 
-    def test_SELECT_STAR_is_denied_because_the_star_reaches_the_shield(self):
-        """The likeliest accident, and it fails closed. `SELECT *` is
-        what someone writes at 2 AM debugging a queue; it expands into
-        `reporter_ref` and is refused outright."""
-        self.assertEqual(self._as_reader("SELECT * FROM spine.reports"),
-                         "DENIED")
+        Under 0015 the reader held COLUMN-level grants on
+        `spine.reports`, so the discriminator was "reporter_ref denied,
+        content_text readable" — proving the grant was column-shaped
+        rather than absent. A door then showed those same grants let the
+        reader walk around the view's elevated-content CASE:
+
+            SET ROLE spine_console_reader;
+            SELECT content_text FROM spine.reports
+             WHERE shield_level = 'elevated';   -- returned the content
+
+        0017 makes the view a DEFINER view owned by an unprivileged role
+        and revokes the reader from the base tables entirely. So the
+        discriminator moves: the reader must be sealed out of
+        `spine.reports` COMPLETELY, and must still get real content
+        through the projection — because "denied everything" is equally
+        true of a role that cannot do its job at all."""
+        for reach in ("SELECT reporter_ref FROM spine.reports",
+                      "SELECT content_text FROM spine.reports",
+                      "SELECT * FROM spine.reports",
+                      "SELECT card_id FROM spine.cards"):
+            with self.subTest(reach=reach):
+                self.assertEqual(
+                    self._as_reader(reach), "DENIED",
+                    "the reader can reach the base table — so the view's "
+                    "withholding is a habit, not a grant")
+        rows = read_queue(self.conn, tenant_id=T1)
+        self.assertTrue(rows, "the reader is sealed out of everything, "
+                              "including its own projection — this witness "
+                              "would pass against a console that cannot work")
+        self.assertTrue(any(r.content_text for r in rows),
+                        "no row carries content an operator could act on")
+
+    def test_BOTH_console_roles_are_unprivileged(self):
+        """A DEFINER view's entire risk is a privileged owner: the view
+        executes as `spine_console_owner`, so if that role ever carried
+        SUPERUSER or BYPASSRLS the projection would read every campus's
+        rows and RLS would have nothing to say about it. `CREATE ROLE` is
+        flagged by the migration lint for exactly this attribute, and a
+        text lint cannot see it — only the catalogue can."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rolname, rolsuper, rolbypassrls FROM "
+                        "pg_roles WHERE rolname LIKE 'spine_console%' "
+                        "ORDER BY rolname")
+            rows = cur.fetchall()
+        self.assertEqual([r[0] for r in rows],
+                         ["spine_console_owner", "spine_console_reader"],
+                         "a console role is missing or an unexpected one "
+                         "exists")
+        for name, sup, bypass in rows:
+            with self.subTest(role=name):
+                self.assertFalse(sup, f"{name} is SUPERUSER")
+                self.assertFalse(bypass, f"{name} has BYPASSRLS")
+
+    def test_the_views_OWN_tenant_predicate_holds_without_RLS(self):
+        """THE BELT, proven rather than asserted. RLS binds the owner
+        today because it is NOBYPASSRLS — so the view's own
+        `WHERE tenant_id = spine.current_tenant()` is dead weight until
+        the day someone grants that attribute, which is precisely the
+        day it matters. Grant it here and watch tenancy hold anyway."""
+        # A FRESH CONNECTION, and the reason is worth the line: psycopg
+        # auto-prepares a statement after repeated use, and a prepared
+        # plan has row-security baked in — so on `self.conn`, which has
+        # run this query many times by now, `ALTER ROLE … BYPASSRLS`
+        # never reaches the plan and this test PASSES WITH THE BELT
+        # REMOVED. It caught the sabotage when run alone and missed it in
+        # the suite: an order-dependent witness, which is the flaky
+        # witness in a new coat. A new session has no cached plan.
+        with self.conn.cursor() as cur:
+            cur.execute("ALTER ROLE spine_console_owner BYPASSRLS")
+        try:
+            with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
+                cards = {r.card_id for r in read_queue(fresh, tenant_id=T1)}
+            self.assertIn(self.own, cards, "the belt broke the queue")
+            self.assertNotIn(
+                self.foreign, cards,
+                "with RLS bypassed for the view's owner, the projection "
+                "served another campus's card — the belt is not there")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("ALTER ROLE spine_console_owner NOBYPASSRLS")
 
     def test_the_projection_type_carries_no_reporter_field(self):
         """The second line of defence, asserted as such. If this were the
@@ -144,23 +202,37 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertGreater(len(rels), 40, "the enumeration found almost "
                                           "nothing — it is not reaching "
                                           "the schema")
+        # THE FIRST VERSION PROBED WITH `SELECT * … LIMIT 0`, AND A DOOR
+        # SHOWED IT WAS BLIND TO THE VERY GRANT SHAPE 0015 USES: `SELECT *`
+        # is exactly what a COLUMN-level grant denies, so a future
+        # migration doing `GRANT SELECT (person_ref) ON spine.dek_registry`
+        # read as "not readable" and the guard PASSED while the reader
+        # could read person_ref. It measured the probe, not the privilege.
+        # Ask the catalogue what was GRANTED instead — it cannot be fooled
+        # by the shape of the question.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT DISTINCT table_schema || '.' || table_name "
+                        "FROM information_schema.column_privileges "
+                        "WHERE grantee = 'spine_console_reader' "
+                        "UNION "
+                        "SELECT DISTINCT table_schema || '.' || table_name "
+                        "FROM information_schema.table_privileges "
+                        "WHERE grantee = 'spine_console_reader'")
+            granted_rels = sorted(r[0] for r in cur.fetchall())
+        self.assertEqual(granted_rels, ["console.queue"],
+                         "the console reader holds a privilege on something "
+                         "other than its own projection")
+        # …and the behavioural half, kept because a catalogue can be right
+        # while the server disagrees.
         readable = [r for r in rels
                     if self._as_reader(f"SELECT * FROM {r} LIMIT 0") != "DENIED"]
-        self.assertEqual(readable, ["console.queue"],
-                         "the console reader can read something other than "
-                         "its own projection")
-
-        # …and no granted COLUMN anywhere is reporter-identifying.
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT column_name FROM "
-                        "information_schema.column_privileges "
-                        "WHERE grantee = 'spine_console_reader'")
-            granted = {r[0] for r in cur.fetchall()}
-        self.assertTrue(granted, "no column grants found — this witness is "
-                                 "measuring nothing")
-        for banned in ("reporter_ref", "device_meta", "content_ref",
-                       "reporter", "provenance"):
-            self.assertNotIn(banned, granted)
+        self.assertEqual(readable, ["console.queue"])
+        self.assertEqual(
+            self._as_reader("SELECT content_text FROM spine.reports"),
+            "DENIED",
+            "the reader can still reach the base table — so the view's "
+            "elevated-content CASE can be walked around, which makes the "
+            "withholding a habit rather than a grant")
 
     # ── tenancy ───────────────────────────────────────────────────────
     def test_READ_QUEUE_ITSELF_reduces_the_role(self):
@@ -278,6 +350,106 @@ class ConsoleReadPathTest(unittest.TestCase):
         # a constant and the assertion above vacuous.
         self.assertFalse(by_card[self.own].content_withheld)
         self.assertIsNotNone(by_card[self.own].content_text)
+
+    def test_WITHHELD_is_CARD_scoped_not_representative_scoped(self):
+        """0016 promoted `received_at`, `intake_priority` and
+        `report_count` to card scope and LEFT THIS BEHIND at report
+        scope — the same mixed-scope defect 0016 was written to cure.
+
+        A door built the case: a card whose representative is an ordinary
+        tripwire report, carrying a SECOND report that is elevated. The
+        row said `content_withheld = false` — not an omission but an
+        AFFIRMATIVE FALSE CLAIM that nothing on this card is withheld,
+        made to the one person deciding what to do about it.
+        """
+        card = self._seed(T1, "BLOCKED FIRE DOOR, smell of gas",
+                          priority="tripwire_lexicon")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, shield_level, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'unverified', 'elevated', %s, "
+                "'{}', 'normal')",
+                (T1, card, "my supervisor props that door open every night"))
+        row = next(r for r in read_queue(self.conn, tenant_id=T1)
+                   if r.card_id == card)
+        self.assertEqual(row.report_count, 2)
+        self.assertEqual(row.intake_priority, "tripwire_lexicon",
+                         "the representative should be the urgent report — "
+                         "otherwise this case is not the one the door built")
+        self.assertTrue(
+            row.content_withheld,
+            "the card carries an elevated report and the row says nothing "
+            "is withheld")
+        # …and the representative's own content still shows, because IT
+        # is not the shielded one. Withheld means "something on this card
+        # is not being shown to you", which is what an operator needs to
+        # know; it does not mean this text was censored.
+        self.assertIsNotNone(row.content_text)
+
+    def test_the_REPRESENTATIVE_is_stable_under_an_unrelated_update(self):
+        """P2-1: `ORDER BY card_id, tier, received_at` is not a TOTAL
+        order. With two reports tied on both, a door flipped which one
+        represented the card using an UPDATE that touched only
+        `occurred_at` — a column not in the ORDER BY — and watched
+        `content_withheld` flip with it. The tiebreaker is `report_id`."""
+        # (The ids deliberately avoid a run of exactly ten digits in the
+        # SOURCE TEXT. The first version padded a shorter tail, which put
+        # ten literal zeroes next to a non-hex character, and the
+        # fictional-register guard read that as a bare telephone number —
+        # correctly, because that is exactly the shape it hunts. The
+        # guard was right and the fixture was wrong, which is the only
+        # acceptable direction for that argument to resolve. The comment
+        # that first explained this QUOTED the offending literal and was
+        # caught in its turn, which is the guard scanning every byte,
+        # including the ones apologising to it.)
+        # TEN tied reports, with EXPLICIT ids inserted in DESCENDING
+        # order so the rule's winner (the lowest id) is the LAST row
+        # written. Two rows were not enough: with an arbitrary pick among
+        # two, a mutant that drops the tiebreaker is right by luck half
+        # the time, and the measured catch rate was 4/5. Detection is
+        # probabilistic against an arbitrary order — the honest fix is to
+        # make coincidence unlikely and to say so, not to pretend a
+        # 2-row tie proves a total order.
+        card = self._seed(T1, "tie 9", priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT received_at FROM spine.reports WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            ts = cur.fetchone()[0]
+            cur.execute("UPDATE spine.reports SET report_id = %s WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (f"00000000-0000-4000-8000-00000000{9:04d}",
+                         T1, card))
+            for n in range(8, -1, -1):
+                cur.execute(
+                    "INSERT INTO spine.reports (report_id, tenant_id, "
+                    "card_id, source_channel, verification_tier, "
+                    "content_text, provenance, intake_priority, "
+                    "received_at) VALUES (%s, %s, %s, 'member_web', "
+                    "'unverified', %s, '{}', 'normal', %s)",
+                    (f"00000000-0000-4000-8000-00000000{n:04d}", T1, card,
+                     f"tie {n}", ts))
+        # THE FIRST VERSION OF THIS WITNESS DID NOT DISCRIMINATE: it
+        # re-read after an UPDATE and compared, which depends on physical
+        # row order and therefore passed by luck — a mutant that dropped
+        # the tiebreaker SURVIVED it. A flaky-by-luck witness is worse
+        # than none. Assert the ENFORCED rule instead: with tier and
+        # arrival tied, the tiebreaker names the representative, and the
+        # answer is the same on every read of every heap layout.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT report_id FROM spine.reports WHERE "
+                        "tenant_id = %s AND card_id = %s ORDER BY report_id",
+                        (T1, card))
+            ids = [str(r[0]) for r in cur.fetchall()]
+        self.assertEqual(len(ids), 10, "the tie was not set up")
+        row = next(r for r in read_queue(self.conn, tenant_id=T1)
+                   if r.card_id == card)
+        self.assertEqual(
+            row.report_id, ids[0],
+            "with tier and arrival tied the ORDER BY is not a total order, "
+            "so which report represents the card — and with it the "
+            "withholding flag — is whatever the heap happens to yield")
 
     # ── reach + order ─────────────────────────────────────────────────
     def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):
