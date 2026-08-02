@@ -26,11 +26,16 @@ sorted; checked items are pruned once their proof is in the record.*
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
 > reminder). **G-13 CLOSED 2026-08-01 (`24db990`); G-14 CLOSED
-> 2026-08-02 (`848f835`) — §6 step 2 built on twelve doors, 259/259,
-> oracle green by exit code. NEXT: G-3 FIRES 2026-08-03 and takes
-> precedence on that date (the first-office monthly deep witness audit,
-> prepared but NOT filed — the examination happens ON the date and is
-> never backdated). Then §6 step 3, the operator console.**
+> 2026-08-02 (`848f835`). G-15 IS IN FLIGHT — §6 step 3, the
+> evidence-bearing operator console: PIECE 1 CLOSED on two doors, ~15
+> cure commits and ten migrations (0015–0024), and PIECE 2 LEG 1 has
+> landed the first card this system has ever moved (`37a7483` — nothing
+> in production had ever set `cards.base`). 303/303 · db-apply GREEN
+> live. NEXT: G-3 FIRES 2026-08-03 and takes precedence the moment the
+> date turns (the first-office monthly deep witness audit — PREPARED and
+> fully staged at `<scratchpad>/g3_prep.md`, but NOT filed: the
+> examination happens ON the date and is never backdated). Then piece
+> 2's legs 2 and 4.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
