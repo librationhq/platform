@@ -153,6 +153,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # PG error text). No grants, no roles — the REPLACE is re-witnessed
     # live in db/apply_harness.py §4b, which probes through the view.
     "0019": ["CREATE OR REPLACE VIEW"],
+    # 0020 makes the damper's own word "overflow VISIBLY queued" cash out
+    # on the only surface there is. TWO grants: column-level SELECT on
+    # `spine.intake_overflow` to the definer — `payload`, the member's
+    # verbatim text, DELIBERATELY OMITTED — and SELECT on the new
+    # `console.intake_backlog` view to the reader. Both are pinned by
+    # name in test_console: the owner's columns against an explicit set,
+    # and the reader's relations against exactly its two projections.
+    "0020": ["GRANT", "GRANT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

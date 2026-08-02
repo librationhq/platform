@@ -280,14 +280,17 @@ class ConsoleReadPathTest(unittest.TestCase):
                         "FROM information_schema.table_privileges "
                         "WHERE grantee = 'spine_console_reader'")
             granted_rels = sorted(r[0] for r in cur.fetchall())
-        self.assertEqual(granted_rels, ["console.queue"],
+        self.assertEqual(granted_rels,
+                         ["console.intake_backlog", "console.queue"],
                          "the console reader holds a privilege on something "
-                         "other than its own projection")
+                         "other than its own projections")
         # …and the behavioural half, kept because a catalogue can be right
         # while the server disagrees.
-        readable = [r for r in rels
-                    if self._as_reader(f"SELECT * FROM {r} LIMIT 0") != "DENIED"]
-        self.assertEqual(readable, ["console.queue"])
+        readable = sorted(
+            r for r in rels
+            if self._as_reader(f"SELECT * FROM {r} LIMIT 0") != "DENIED")
+        self.assertEqual(readable,
+                         ["console.intake_backlog", "console.queue"])
         self.assertEqual(
             self._as_reader("SELECT content_text FROM spine.reports"),
             "DENIED",
@@ -595,7 +598,105 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertTrue(any(not r.floored for r in rows.values()),
                         "everything is floored — `floored` is a constant")
 
+    def test_the_OWNER_holds_exactly_the_columns_it_needs(self):
+        """P2-4. The class guard checks the READER; the definer view runs
+        as the OWNER, whose reach is what the reader's shield ultimately
+        rests on. L6 compares a list of TOKENS — it sees no grantee, no
+        table, no column — so a GRANT that widened the owner would pass
+        it. This pins the owner's base-table columns BY NAME, from the
+        catalogue, so widening the definer is a reviewed act."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT table_schema || '.' || table_name, column_name "
+                "FROM information_schema.column_privileges "
+                "WHERE grantee = 'spine_console_owner' "
+                "AND privilege_type = 'SELECT' "
+                "AND table_schema = 'spine' AND table_name NOT LIKE '%%_signals'")
+            got = {}
+            for rel, col in cur.fetchall():
+                got.setdefault(rel, set()).add(col)
+        self.assertEqual(got, {
+            "spine.reports": {
+                "report_id", "tenant_id", "card_id", "source_channel",
+                "verification_tier", "shield_level", "content_text",
+                "occurred_at", "received_at", "intake_priority"},
+            "spine.cards": {
+                "card_id", "tenant_id", "base", "resolve", "protect",
+                "overlay", "stale_pending", "created_at"},
+            # `payload` IS here and 0018 says why: the degraded/refused
+            # signals are derived from it and nothing of it reaches the
+            # projection's output.
+            "spine.event_staging": {
+                "tenant_id", "card_id", "literal", "payload"},
+            # `payload` is NOT here, and that is the point: counting a
+            # backlog never requires reading what a member wrote while
+            # they waited.
+            "spine.intake_overflow": {
+                "tenant_id", "priority", "enqueued_at", "drained_at"},
+        }, "the definer's reach changed — widening it is a covenant edit")
+        self.assertNotIn("reporter_ref", got["spine.reports"])
+        self.assertNotIn("payload", got["spine.intake_overflow"])
+
+    def test_the_EXISTENCE_SCOPING_debt_has_a_tripwire(self):
+        """P2-5. 0015 argued that an elevated card's ROW stays visible
+        (content withheld) because a card nobody can see aging is a harm
+        the shield was never meant to cause — and declared that
+        existence-scoping for the IMPLICATED CHAIN is owed the moment
+        routing can say who that is. W6-3 is explicit that even the
+        existence signal is scoped for elevated material.
+
+        A debt recorded only in prose is a debt nothing collects. This
+        fails the day a production path writes a routing record, which
+        is the day the console must learn who is implicated.
+        """
+        root = pathlib.Path(__file__).resolve().parents[3]
+        writers = []
+        for path in (root / "packages").rglob("*.py"):
+            if "tests" in path.parts or "__pycache__" in path.parts:
+                continue
+            text = path.read_text()
+            if ("INSERT INTO spine.routing_records" in text
+                    or "UPDATE spine.routing_records" in text):
+                writers.append(path.relative_to(root).as_posix())
+        self.assertEqual(
+            writers, [],
+            "ROUTING NOW EXISTS, so the existence-scoping debt is due: "
+            "`console.queue` shows every card's row to every operator, "
+            "and W6-3 requires an elevated card's EXISTENCE to be scoped "
+            "away from the implicated chain. 0015's header promised this "
+            f"the moment routing could name that chain. Writers: {writers}")
+
     # ── the queue must not lie about its own size or its content ──────
+    def test_the_BACKLOG_behind_the_queue_is_VISIBLE(self):
+        """P2-3. `damper.py`'s own law is "overflow VISIBLY queued, never
+        dropped" — and nothing WAS dropped. But the only read path shows
+        cards, and an overflowed submission is not a card until the drain
+        worker runs, so under the exact flood §5.0 step 4 exists to
+        absorb the operator saw a queue of N with no way to learn that M
+        more waited behind it. "Visibly" only cashes out on a surface."""
+        page = read_queue(self.conn, tenant_id=T1)
+        self.assertEqual(page.backlog.waiting, 0,
+                         "the fixture already has a backlog — this "
+                         "witness cannot show the transition")
+        self.assertIsNone(page.backlog.oldest_enqueued_at)
+        with self.conn.cursor() as cur:
+            for pri in ("normal", "normal", "tripwire_lexicon"):
+                cur.execute(
+                    "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                    "priority) VALUES (%s, '{}', %s)", (T1, pri))
+        page = read_queue(self.conn, tenant_id=T1)
+        self.assertEqual(page.backlog.waiting, 3)
+        self.assertEqual(page.backlog.waiting_tripwire, 1,
+                         "the operator cannot tell whether a gas-leak "
+                         "report is in the backlog")
+        self.assertIsNotNone(page.backlog.oldest_enqueued_at)
+        # …a DRAINED row is not still waiting.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.intake_overflow SET drained_at = now() "
+                        "WHERE tenant_id = %s", (T1,))
+        self.assertEqual(read_queue(self.conn, tenant_id=T1).backlog.waiting, 0)
+
+
     def test_the_queue_SAYS_when_it_truncated(self):
         """A door capped the fixture at 200 and watched a NEW report fall
         off the operator's page with no signal — no count, no cursor, no

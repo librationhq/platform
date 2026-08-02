@@ -119,6 +119,32 @@ class QueueRow(BaseModel):
     report_count: int
 
 
+_BACKLOG_SQL = """
+SELECT waiting, waiting_tripwire, oldest_enqueued_at
+FROM console.intake_backlog
+"""
+
+
+class Backlog(BaseModel):
+    """What is waiting BEHIND the card queue.
+
+    `damper.py`'s own law is "overflow VISIBLY queued, never dropped",
+    and nothing WAS dropped — but the only read path shows cards, and an
+    overflowed submission is not a card until the drain worker runs. So
+    under the exact flood §5.0 step 4 exists to absorb, the operator saw
+    a queue of N with no way to learn that M more were behind it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    waiting: int
+    #: The count that matters at 2 AM. "There is a backlog" does not say
+    #: a gas-leak report is in it; the tripwire tier is model-free, so it
+    #: is knowable about a row that is not yet a card.
+    waiting_tripwire: int
+    oldest_enqueued_at: datetime | None
+
+
 class QueuePage(BaseModel):
     """Rows AND how many there were, because the difference is a fact the
     operator is entitled to.
@@ -134,6 +160,8 @@ class QueuePage(BaseModel):
     rows: list["QueueRow"]
     #: Cards matching the filter BEFORE the limit was applied.
     total: int
+    #: Submissions the damper queued that are not cards yet.
+    backlog: Backlog
 
     @property
     def truncated(self) -> bool:
@@ -203,9 +231,15 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
             cur.execute(_SQL, (list(_TERMINAL), limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            # Same transaction, same reduced role, same tenant context —
+            # so the backlog an operator is shown is the backlog that
+            # existed when the queue they are looking at was read.
+            cur.execute(_BACKLOG_SQL)
+            b = dict(zip([d.name for d in cur.description],
+                         cur.fetchone()))
     total = rows[0]["total_matching"] if rows else 0
     return QueuePage(
         rows=[QueueRow(**{k: v for k, v in r.items() if k != "total_matching"}
                        | {"card_id": str(r["card_id"]),
                           "report_id": str(r["report_id"])}) for r in rows],
-        total=total)
+        total=total, backlog=Backlog(**b))

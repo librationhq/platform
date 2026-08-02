@@ -1433,12 +1433,18 @@ sorted; checked items are pruned once their proof is in the record.*
       `content_withheld=false`, indistinguishable from an empty report,
       with no signal that a member exercised a right (the card does NOT
       vanish — the door tested my charge 7 and it did not reproduce) ·
-      **P2-3** overflowed reports are invisible to the console, so under
-      the exact flood the damper exists to absorb the operator sees a
-      shorter queue than the truth · **P2-4** L6 compares a list of
-      TOKENS, so it sees no grantee, table or column · **P2-5** the owed
-      existence-scoping debt has no tripwire — nothing goes RED when
-      routing lands · **P3-1** 0015's header states the wrong PG error
+      **P2-3, P2-4, P2-5 — ALL CURED.** `console.intake_backlog` makes
+      "overflow VISIBLY queued" cash out on the only surface there is:
+      counts and a clock, with `waiting_tripwire` because "there is a
+      backlog" does not say a gas-leak report is in it — and the
+      definer's grant OMITS `payload`, so counting a backlog never reads
+      what a member wrote while they waited. L6's blindness is covered
+      by pinning the OWNER's base-table columns by name from the
+      catalogue (L6 sees tokens; the catalogue sees grantees). And the
+      existence-scoping debt now has a TRIPWIRE that fails the day a
+      production path writes a routing record — the day the console must
+      learn who is implicated. A debt recorded only in prose is a debt
+      nothing collects. · **P3-1** 0015's header states the wrong PG error
       text (`for column reporter_ref`; PG18 says `for table reports`),
       so the prose and the executable disagree inside one commit.
       **WHAT THE DOOR TRIED AND COULD NOT BREAK, worth keeping:** the
