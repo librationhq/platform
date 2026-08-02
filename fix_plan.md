@@ -49,6 +49,24 @@ sorted; checked items are pruned once their proof is in the record.*
 > `<scratchpad>/g3_prep.md`, NOT filed: the examination happens ON the
 > date and is never backdated). Then the fourth door's cures, then
 > piece 3 (the evidence itself) and piece 4 (AC-7's floor).**
+>
+> **✅ G-3 FILED 2026-08-03 ON ITS DATE** —
+> `Libration Docs/1_Truth/audits/2026-08-03_monthly.md`, vault `a0a4b9c`,
+> sha256 `c3cad70093362352…`, now the first office's chain head. Chain
+> walked genesis→head with every link recomputed; canon pins green by the
+> vault's own verifier (exit 0); the start manifest recomputed from bytes,
+> **all four members MATCH**. Verdict: the period PASSES — 1 P1, 2 P2, all
+> at the RECORD layer, none in the build work. **The P1 is new and is now
+> Q-16: the documented "safe, idempotent" refresh would silently un-wire
+> all three live gates.** Two corrections against my own prep are recorded
+> in the report: the prepared chain head was WRONG (both candidates sat
+> outside this office's chain — filing on either would have broken it at
+> the first link), and the prepared divergence finding was MISLEADING (two
+> of six hunks are asymmetric BY DESIGN and say so in their own text; I
+> had measured a difference and called it a defect without reading what it
+> was). **The Codex office's CX-quotation duty is NOT this report's — it
+> falls due 2026-08-17, and this office will look for it.** NEXT: G-15's
+> remaining P2/P3 tail, then piece 3, then piece 4.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -2104,8 +2122,58 @@ sorted; checked items are pruned once their proof is in the record.*
   replay harness) and I will say plainly in the ledger which acceptance
   criteria remain unproven until you rule.**
 
-- 2026-08-02 | **Q-15 · THE MEMBER WEB SURFACE IS OUTSIDE EVERY GATE,
-  and I cannot wire it by either route.** [P1-shaped; the third door's
+- 2026-08-03 | **Q-16 · THE DOCUMENTED "SAFE, IDEMPOTENT" TRAVELING-PAIR
+  REFRESH WOULD SILENTLY UN-WIRE ALL THREE LIVE GATES.** [**P1**, found
+  by the G-3 monthly deep audit, filed `1_Truth/audits/2026-08-03_monthly.md`,
+  vault `a0a4b9c`, sha256 `c3cad70093362352…` — Finding C.]
+  **E4.1 makes the vault master and the repo copy the traveler. For the
+  one block that actually EXECUTES, that relation is inverted.** The
+  master's `GATES` table carries template placeholders
+  (`("tests", "<command that runs ALL tests>")`, typecheck, lint); the
+  **traveler** carries the three rows that actually run — `canon-pins`,
+  `spine-statespec`, `db-apply` — wired 2026-07-31 under disclosed
+  anchor-branch authority (D-079/G-4, G-5). Same for the CI dependency
+  install: master `true`, traveler the real pinned `pip install`
+  (D-081.4).
+  `1_Truth/hooks/install-libration-initiation.sh` reads the master,
+  strips the owner profile, stamps the goal digest, and **writes the
+  result over `$REPO/3_Engineering.md` wholesale.** It preserves exactly
+  ONE thing: the repo-local Live-rules block. **Not the `GATES` table.
+  Not the install step.** Its `CARD_PIN` assert guards only the Card, so
+  it would still pass and print success. And because
+  `.github/workflows/ai-code-gates.yml` is materialized from that same
+  `EXECUTABLE` block, **CI would run placeholder gates and keep
+  reporting green.**
+  **THE HAZARD CLASS HAS FIRED ONCE ALREADY** — the installer's own
+  comment records it: *"A refresh on 2026-07-23 wiped the Demo's two
+  founder-commanded records"*, which is why the Live-rules splice exists
+  at all. The splice cured that instance and left the class open one
+  block over.
+  **NOT MINE BY EITHER ROUTE — both fixes are anchor-branch** (edit the
+  master's `EXECUTABLE` block, or edit the traveler's), which is the
+  rule the same audit's Duty 3 echoes. **Ranked options for the
+  founder:** ① **wire the master** — move the three live rows and the
+  pinned install into the vault master so a refresh is genuinely
+  idempotent and E4.1 holds for the executable block too
+  (**recommended** — restores the invariant instead of documenting
+  around it) · ② teach the installer to splice the `GATES` block as it
+  already splices Live rules (cures the instance, leaves the class open
+  a third time) · ③ declare the `EXECUTABLE` block traveler-authoritative
+  and have the installer refuse to overwrite it (honest, but it inverts
+  E4.1 in writing and must be said out loud in the constitution).
+  **⚠ STANDING CAUTION UNTIL HE RULES: do not run
+  `install-libration-initiation.sh` against `Libration AI Platform`.**
+  No action taken.
+- 2026-08-02 | **Q-15 · THE MEMBER WEB SURFACE IS OUTSIDE EVERY GATE.**
+  **⚠ WORDING CORRECTED 2026-08-03 (the audit's Duty 3):** this item
+  said "BOTH ROUTES ARE CLOSED TO ME". **That is stronger than the
+  record** — `GATES` already carries two rows I added on 2026-07-31
+  under *disclosed* anchor-branch authority. The honest statement:
+  **the route requires a disclosed anchor-branch act, and I chose to
+  escalate rather than take one for a web gate.** "Closed" is not the
+  word for a door I have walked through twice with disclosure. The
+  escalation is still right; the reason is a choice, not an
+  impossibility. [P1-shaped; the third door's
   P1-5.] `GATES` is `check_pins` + the unittest suite + `db-apply`; CI
   runs only `python evals/run_evals.py`; `web/package.json` has no
   `test` script and there is no test runner at all. **Deleting
