@@ -120,7 +120,7 @@ class QueueRow(BaseModel):
 
 
 _BACKLOG_SQL = """
-SELECT waiting, waiting_tripwire, oldest_enqueued_at
+SELECT waiting, waiting_tripwire, oldest_enqueued_at, waiting_deferred
 FROM console.intake_backlog
 """
 
@@ -143,6 +143,12 @@ class Backlog(BaseModel):
     #: is knowable about a row that is not yet a card.
     waiting_tripwire: int
     oldest_enqueued_at: datetime | None
+    #: Of `waiting`, how many the burst damper is deliberately holding
+    #: (0012 `not_before`). NOT subtracted — a held submission is still a
+    #: person waiting — but an operator who cannot see this reads "the
+    #: drain is behind" where the truth is "the damper is holding, as
+    #: designed".
+    waiting_deferred: int
 
 
 class QueuePage(BaseModel):
@@ -202,6 +208,25 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
             "the call and silently replace the caller's own")
     with conn.transaction():
         with conn.cursor() as cur:
+            # THE PAGE IS ONE SNAPSHOT, and it was not. This function
+            # runs TWO statements and its docstring claimed "the backlog
+            # an operator is shown is the backlog that existed when the
+            # queue they are looking at was read" — false under READ
+            # COMMITTED, where every statement takes its own snapshot. A
+            # door measured the gap: the queue statement saw 6 rows, a
+            # concurrent commit landed a card AND an overflow row, and
+            # the backlog statement in the SAME transaction returned
+            # `waiting=1`. A drain landing between them produces the
+            # inverse — `truncated=False, backlog=0` on a page that is
+            # already short.
+            #
+            # REPEATABLE READ makes the claim true rather than deleting
+            # it, which is the right direction here: a page whose halves
+            # describe different moments is a page an operator cannot
+            # reason about, and this is a read-only transaction, so the
+            # stricter level costs nothing it can lose.
+            cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
+                        "REPEATABLE READ")
             try:
                 cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
             except psycopg.errors.InsufficientPrivilege as exc:

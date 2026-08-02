@@ -176,6 +176,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # trigger-set tripwire, which reads `pg_get_viewdef` on this very
     # view.
     "0022": ["CREATE OR REPLACE VIEW"],
+    # 0023 splits the backlog so an operator can tell "the drain is
+    # behind" from "the damper is holding by design" (0012 `not_before`).
+    # No grants. Witnessed by
+    # `test_the_backlog_SAYS_which_part_the_damper_is_holding`.
+    "0023": ["GRANT", "CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

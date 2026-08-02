@@ -723,7 +723,8 @@ class ConsoleReadPathTest(unittest.TestCase):
             # backlog never requires reading what a member wrote while
             # they waited.
             "spine.intake_overflow": {
-                "tenant_id", "priority", "enqueued_at", "drained_at"},
+                "tenant_id", "priority", "enqueued_at", "drained_at",
+                "not_before"},
             # 0021. `person_ref` is NOT here and must never be: it is
             # `reporter_ref or 'anonymous'` — reporter identity by
             # another name, on the one table whose whole purpose is
@@ -819,11 +820,92 @@ class ConsoleReadPathTest(unittest.TestCase):
                          "the operator cannot tell whether a gas-leak "
                          "report is in the backlog")
         self.assertIsNotNone(page.backlog.oldest_enqueued_at)
-        # …a DRAINED row is not still waiting.
+        # …and a DRAINED row is not still waiting. The first version of
+        # this leg did `UPDATE … SET drained_at = now()` — a state the
+        # system NEVER PRODUCES: `drain_overflow` DELETEs the row, and
+        # `grep drained_at` finds no production writer at all. It was
+        # asserting a property about something the production artifact
+        # does not do, which is the same class as the P0 this slice
+        # started with. Drainage is a DELETE, so the witness deletes.
         with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.intake_overflow SET drained_at = now() "
-                        "WHERE tenant_id = %s", (T1,))
+            cur.execute("DELETE FROM spine.intake_overflow WHERE "
+                        "tenant_id = %s", (T1,))
         self.assertEqual(read_queue(self.conn, tenant_id=T1).backlog.waiting, 0)
+
+    def test_the_page_is_read_at_ONE_snapshot(self):
+        """P2-1. `read_queue` runs TWO statements and its docstring
+        claimed the backlog "existed when the queue they are looking at
+        was read". Under READ COMMITTED every statement takes its own
+        snapshot, and a door measured the gap: the queue saw 6 rows, a
+        concurrent commit landed a card AND an overflow row, and the
+        backlog statement in the same transaction returned `waiting=1`.
+        A drain landing between them gives the inverse — `truncated=
+        False, backlog=0` on a page already short.
+
+        **THIS PINS THE MECHANISM, NOT THE OUTCOME, and says so.** The
+        outcome needs a commit to land BETWEEN two statements of another
+        transaction, which no test can schedule deterministically. What
+        can be asserted is that the read runs at an isolation level where
+        the two statements share a snapshot — and that is the property
+        the docstring's claim actually rests on."""
+        # THE FIRST VERSION OF THIS PIN MATCHED ITS OWN COMMENT. It
+        # searched `read_queue`'s source for "REPEATABLE READ" — and the
+        # paragraph explaining WHY the line exists contains that phrase,
+        # so deleting the executable statement left the pin green
+        # (measured: 0/2). A pin on prose. Parse the code instead.
+        import ast
+        import inspect
+        from packages.spine.console import queue as qmod
+        tree = ast.parse(inspect.getsource(qmod.read_queue))
+        executed = [
+            ast.literal_eval(node) if isinstance(node, ast.Constant) else ""
+            for call in ast.walk(tree)
+            if isinstance(call, ast.Call)
+            and getattr(call.func, "attr", None) == "execute"
+            for node in ast.walk(call)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+        self.assertTrue(
+            any("REPEATABLE READ" in stmt for stmt in executed),
+            "read_queue no longer EXECUTES an isolation pin, so its two "
+            "statements can describe different moments — and the page's "
+            "own docstring promises they cannot")
+        # …and that the level is what the server actually reports for it.
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
+                            "REPEATABLE READ")
+                cur.execute("SHOW transaction_isolation")
+                self.assertEqual(cur.fetchone()[0], "repeatable read")
+
+    def test_the_backlog_SAYS_which_part_the_damper_is_holding(self):
+        """P2-8. A door seeded one burst-DEFERRED row (`enqueued_at`
+        3h ago, `not_before` 1h ahead) beside one genuine and read
+        `waiting: 2 · oldest: 3 hours ago` — an operator told of a
+        three-hour backlog the drain is FORBIDDEN to touch for another
+        hour, with no way to tell which part is which.
+
+        Both facts stay true: the member really has waited three hours,
+        and part of the queue is deliberately held. Reporting only the
+        drainable count would be the other lie."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.intake_overflow (tenant_id, "
+                        "payload, priority, enqueued_at, not_before) VALUES "
+                        "(%s, '{}', 'normal', now() - interval '3 hours', "
+                        "now() + interval '1 hour')", (T1,))
+            cur.execute("INSERT INTO spine.intake_overflow (tenant_id, "
+                        "payload, priority) VALUES (%s, '{}', 'normal')",
+                        (T1,))
+        try:
+            b = read_queue(self.conn, tenant_id=T1).backlog
+            self.assertEqual(b.waiting, 2,
+                             "a held submission is still a person waiting")
+            self.assertEqual(b.waiting_deferred, 1,
+                             "the operator cannot tell 'the drain is "
+                             "behind' from 'the damper is holding'")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DELETE FROM spine.intake_overflow WHERE "
+                            "tenant_id = %s", (T1,))
 
 
     def test_the_queue_SAYS_when_it_truncated(self):
