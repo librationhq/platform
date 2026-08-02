@@ -1234,6 +1234,82 @@ class ConsoleReadPathTest(unittest.TestCase):
         # would pass this.
         self.assertIn(self.own, console)
 
+    def test_the_banner_fires_on_RAW_DEGRADED_ALONE_not_on_every_non_understood(self):
+        """**THE NARROWING IS CORRECT AND NOTHING HELD IT.** §5.8's row is
+        "Model API slow/down → U-steps time out", so the banner means the
+        model was ASKED and could not answer. A model that DECLINED is
+        working correctly; a model never asked is not degraded. A door
+        reverted the predicate to `assist_state <> 'understood'` and the
+        mutant **SURVIVED 0/2** — and because every card in production
+        today is `not_run`, that revert would paint a PERMANENT "AI
+        assist degraded" across the operator console. A safety banner
+        that is always on is a safety banner nobody reads.
+
+        **THIS TEST OWNS ITS TENANT.** The banner is a QUEUE-WIDE signal,
+        and this class shares T1/T2 across forty-odd tests that seed
+        degraded cards on purpose. An earlier attempt of mine asserted a
+        banner on a shared tenant and was really asserting the run order;
+        it was removed. A third tenant, created here and used nowhere
+        else, is what makes the assertion mean what it says.
+
+        Two-sided on purpose: the banner must be neither always-off nor
+        always-on, so this pins silence on `not_run` + `declined` AND
+        the fire on `raw_degraded` in the same tenant, one after the
+        other."""
+        import json
+
+        from packages.spine.console.queue import ASSIST_DEGRADED_BANNER
+        t3 = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (t3, "banner-campus", "Banner Campus"))
+
+        untouched = self._seed(t3, "nobody has looked at this",
+                               priority="normal")
+        declined = self._seed(t3, "the model handed this back",
+                              priority="normal")
+        actor = {"_actor": {"type": "system_job", "ref": "understand.pipeline"}}
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.pipeline_completed', %s)",
+                (t3, declined, json.dumps({"needs_operator": True, **actor})))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        page = read_queue(self.conn, tenant_id=t3)
+        states = {r.card_id: r.assist_state for r in page.rows}
+        # THE CONDITION MUST BE REACHABLE. If the fixture did not actually
+        # produce both states, a silent banner proves nothing at all.
+        self.assertEqual(states.get(untouched), "not_run")
+        self.assertEqual(states.get(declined), "declined",
+                         "the fixture did not produce a DECLINED card, so "
+                         "the non-degraded half of this pin is untested")
+        self.assertIsNone(
+            page.assist_banner,
+            "§5.8's degraded banner is flying over a queue where the model "
+            "was never asked and where it answered and declined — neither "
+            "is 'Model API slow/down', and on today's data (every card "
+            "`not_run`) this banner would never switch off")
+
+        # …AND IT IS NOT SIMPLY ALWAYS-OFF.
+        degraded = self._seed(t3, "the model could not answer",
+                              priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.pipeline_degraded', %s)",
+                (t3, degraded, json.dumps(
+                    {"cause": ["hard_timeout"], "steps_degraded": ["u1"],
+                     "gated_at_u1": False, **actor})))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertEqual(
+            read_queue(self.conn, tenant_id=t3).assist_banner,
+            ASSIST_DEGRADED_BANNER,
+            "one raw card is waiting and the page says nothing")
+
     def test_the_views_COMMENT_names_every_state_it_can_RETURN(self):
         """**PROSE ABOUT A COLUMN DRIFTS FROM THE COLUMN SILENTLY.**
         `0026` added a fourth `assist_state` and re-issued the view with
