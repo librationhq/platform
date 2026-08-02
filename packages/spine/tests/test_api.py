@@ -309,5 +309,111 @@ class ApiSliceTest(unittest.TestCase):
                       "the D-003 seam: generated TS types consume this")
 
 
+class ApiEvidenceTest(unittest.TestCase):
+    """G-15 piece 3's endpoint, in its OWN class — and the reason is a
+    real incompatibility, not tidiness.
+
+    `ApiSliceTest.setUp` wipes `spine.cards` between tests, and this
+    test must create `spine.ai_runs` rows, which are **immutable at
+    rest** (0007 R4 — DELETE raises). So the wipe hits the FK and the
+    NEXT test in that class dies. A card-wiping fixture and an
+    insert-only table cannot share a class; separating them is the only
+    honest fix that does not weaken either.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = db_util.TENANT
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        db_util.stop_db()
+
+    def test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write(self):
+        """G-15 piece 3's surface, reachable at last.
+
+        **The evidence existed for a whole piece with nothing able to
+        read it** — `console.card_evidence` landed with no caller but
+        its own tests, so "evidence-bearing" was true of the database
+        and not of the console. This is the endpoint, and this witness
+        is at the EDGE: it asks the HTTP surface, not the view.
+
+        It asserts BOTH sides, because "withheld" alone is equally true
+        of an endpoint that returns nothing at all: a `default` ancestor
+        RENDERS, and the same row goes dark the moment the report is
+        elevated — with the run untouched (X-2, read-time).
+
+        **And `prompt_hash` goes dark with the claim.** A digest over
+        withheld content is a confirmation oracle; AC-16's negative test
+        is that content side channels are sealed.
+        """
+        import json
+
+        import psycopg
+
+        from packages.spine.understand.runs import report_ref
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                            "RETURNING card_id", (db_util.TENANT,))
+                card = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance, intake_priority) VALUES (%s, %s, "
+                    "'member_web', 'unverified', 'the north stair light is "
+                    "out', '{}', 'normal') RETURNING report_id",
+                    (db_util.TENANT, card))
+                report = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                    "model_id, model_version, prompt_hash, input_refs, "
+                    "output, source_refs, confidence) VALUES (%s, %s, 'u1', "
+                    "'claude-haiku-4-5', '20251001', %s, %s, %s, %s, 0.8)",
+                    (db_util.TENANT, card, b"\x01" * 32,
+                     json.dumps([report_ref(report)]),
+                     json.dumps({"rationale": "the fixture's reason"}),
+                     json.dumps([report_ref(report)])))
+
+            got = self.client.get(f"/api/console/cards/{card}/evidence")
+            self.assertEqual(got.status_code, 200)
+            body = got.json()
+            self.assertEqual(len(body), 1, "the endpoint returned nothing, "
+                                           "so the withholding half below "
+                                           "would prove nothing")
+            self.assertFalse(body[0]["evidence_withheld"])
+            self.assertEqual(body[0]["model_id"], "claude-haiku-4-5",
+                             "the PINNED MODEL is what lets an operator "
+                             "know which one said it")
+            self.assertIsNotNone(body[0]["claim"])
+            self.assertIsNotNone(body[0]["prompt_hash"])
+
+            with conn.cursor() as cur:
+                cur.execute("UPDATE spine.reports SET shield_level = "
+                            "'elevated' WHERE report_id = %s", (report,))
+
+            after = self.client.get(f"/api/console/cards/{card}/evidence")
+            self.assertEqual(after.status_code, 200)
+            row = after.json()
+            self.assertEqual(len(row), 1, "the row VANISHED on elevation — "
+                                          "an operator is told this card has "
+                                          "no evidence, not that they may "
+                                          "not see it")
+            self.assertTrue(row[0]["evidence_withheld"])
+            self.assertIsNone(row[0]["claim"])
+            self.assertIsNone(row[0]["prompt_hash"],
+                              "the digest survived the withholding at the "
+                              "EDGE — a confirmation oracle over elevated "
+                              "content, served over HTTP")
+
+
 if __name__ == "__main__":
     unittest.main()
+

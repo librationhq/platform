@@ -39,6 +39,30 @@ from pydantic import BaseModel, ConfigDict
 #: as, so there is no second credential to manage or leak.
 READER_ROLE = "spine_console_reader"
 
+
+def _assume_reader(cur) -> None:
+    """Drop to the reduced role. ONE LINE, ONE PLACE — there are two
+    console read paths now, and a second copy of this is a second place
+    for the shield to be forgotten."""
+    cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+
+
+def _refuse_a_busy_connection(conn, who: str) -> None:
+    """The IDLE precondition, shared by every console read.
+
+    A door measured why it is correctness and not style: inside an open
+    transaction `conn.transaction()` opens a SAVEPOINT, and `RELEASE
+    SAVEPOINT` does not undo `SET LOCAL` — so the reduced role AND the
+    tenant context survive the call and silently replace the caller's
+    own. Failing loudly at the seam beats failing quietly at the next
+    write.
+    """
+    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        raise RuntimeError(
+            f"{who} needs an IDLE connection: inside an open transaction "
+            "its SET LOCAL ROLE and tenant context survive the call and "
+            "silently replace the caller's own")
+
 #: The terminal filter MOVED INTO THE VIEW at 0024, and the move is
 #: worth 11x on an aged tenant (337 ms → 30 ms at 20 000 cards, 90%
 #: terminal). `console.queue` is non-flattenable — `DISTINCT ON` plus
@@ -308,7 +332,7 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
                         "REPEATABLE READ")
             try:
-                cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
                 # P1-4, MADE LEGIBLE RATHER THAN DECIDED. 0015 grants the
                 # reader `TO CURRENT_USER` — whoever APPLIED the
@@ -354,3 +378,70 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
         total=total, backlog=Backlog(**b),
         assist_banner=(ASSIST_DEGRADED_BANNER
                        if rows and rows[0]["any_degraded"] else None))
+
+
+class EvidenceRow(BaseModel):
+    """One U-step's evidence, as an operator may see it.
+
+    `claim` and `prompt_hash` are BOTH `None` when `evidence_withheld` —
+    the view withholds them together, because a digest over withheld
+    content is a confirmation oracle (AC-16). The row is still HERE and
+    still counted: a vanished row would tell an operator "no evidence"
+    where the truth is "evidence you may not see".
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    step: str
+    model_id: str
+    model_version: str
+    confidence: float | None
+    latency_ms: int | None
+    created_at: datetime
+    evidence_withheld: bool
+    claim: dict | None
+    #: A DIGEST, and it withholds with the claim. Rendered as hex so the
+    #: API layer never has to decide how to serialise bytes.
+    prompt_hash: str | None
+
+
+def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
+    """WHY the system concluded what it did, for one card.
+
+    **A SEPARATE READ FROM THE QUEUE, DELIBERATELY.** An operator
+    opening one card is a different act from scanning a queue, and
+    should not make every page pay for it — `QueueRow` gains nothing.
+
+    The shield is resolved INSIDE the view at read time (X-2), so this
+    function never decides what may be seen; it carries the tenant
+    context and the reduced role, and the view does the rest. That
+    division is the point: a second place that decided withholding would
+    be a second place to get it wrong.
+    """
+    _refuse_a_busy_connection(conn, "read_evidence")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
+                        "REPEATABLE READ")
+            try:
+                _assume_reader(cur)
+            except psycopg.errors.InsufficientPrivilege as exc:
+                # The same Q-12 cause as `read_queue`'s, named the same
+                # way so an operator meets one explanation, not two.
+                raise RuntimeError(
+                    f"the connected role cannot assume {READER_ROLE!r}: "
+                    "0015 grants it to CURRENT_USER at MIGRATION time, so "
+                    "it only works while the migrating role and the "
+                    "application role are the same. Naming the grantee "
+                    "needs the app-role decision (Q-12)."
+                ) from exc
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)",
+                        (tenant_id,))
+            cur.execute(
+                "SELECT step, model_id, model_version, confidence, "
+                "       latency_ms, created_at, evidence_withheld, claim, "
+                "       encode(prompt_hash, 'hex') AS prompt_hash "
+                "FROM console.card_evidence WHERE card_id = %s "
+                "ORDER BY step", (card_id,))
+            cols = [d.name for d in cur.description]
+            return [EvidenceRow(**dict(zip(cols, r))) for r in cur.fetchall()]

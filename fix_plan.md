@@ -1456,6 +1456,83 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the G-15 FIFTH DOOR (3 P1 · 2 P2 · 3 P3) — REFUSED, and
+      its gravest finding is a member's ERASURE UNDONE.** Reviewed
+      `9ee9551..92ebaac`; **all P1s and P2s cured at `daaffd8`
+      (migration `0029`)**. Exit codes it measured and confirmed HONEST:
+      suite 0 (330 tests), oracle 0, apply harness 0 — and it re-verified
+      that all six piece-3 sabotages genuinely APPLIED, reached their
+      conditions, and were caught by their own NAMED witnesses rather
+      than bystanders. It also confirmed `_wait_alive`'s claim ("the
+      door's property survives the relaxation") by direct measurement: a
+      first token at 5× the budget still ends `first_progress`.
+      **P1-A · THE SEVENTH RE-CREATION, and a covenant defect.**
+      `0028` withheld on exactly one condition — an ancestor is
+      `elevated`. **A SHREDDED ancestor is not elevated.** Measured live
+      on a real `shred_envelope`: `console.queue` said
+      `content_shredded=true` while `console.card_evidence` returned
+      `evidence_withheld=false`, the claim, **and `prompt_hash` — an
+      unsalted sha256 over the prompt containing the member's verbatim
+      words**, in a table that forbids repair (0007 R4), so the digest
+      could never be scrubbed. `runs.prompt_hash`'s own docstring is the
+      indictment. **This is the class `0021` cured on `console.queue`;
+      `0028` made the residue readable and did not carry the signal
+      across.** Cured with NO new grant — `0021` already gave the owner
+      `(tenant_id, card_id, shredded_at)`.
+      **P1-B · the tenant belt was reachable by a leaky qual.** `0024`
+      states the law: `console.queue`'s `DISTINCT ON` + windows make it
+      non-flattenable, "which is the very property that keeps the tenant
+      belt un-bypassable". **`card_evidence` was the only console view
+      without that accident of shape** — flattened to a bare `Seq Scan`
+      whose Filter carried a cheap leaky function AND the belt in one
+      cost-ordered list, and printed ANOTHER TENANT's row. Cured with
+      **`security_barrier = true`** — the mechanism PostgreSQL provides
+      for this, rather than another accident of shape.
+      **P1-C · the lease leaked on psycopg's DEFAULT connection mode.**
+      Non-autocommit: the acquire opens an implicit transaction, a SQL
+      error poisons it, the unlock then raises, and **every later lawful
+      pass on that card from any other connection is refused forever**.
+      **The obvious cure DID NOT WORK and I measured that** —
+      `conn.rollback()` raises *"Explicit rollback() forbidden within a
+      Transaction context"* as the exception unwinds through
+      `_seal_pipeline`'s block, with the lock still held. Cured by
+      enforcing the precondition at the door, as `read_queue` refuses a
+      non-IDLE connection.
+      **P2-D · a fourth fail-closed shape, and it was FATAL.** A
+      `source_refs` that is not an array made `jsonb_array_length` RAISE,
+      and the row cannot be deleted — **one bad row denied the whole
+      tenant this projection permanently.** Now withholds. The guard
+      chain is a `CASE`, not `OR`, because `OR`'s evaluation order is not
+      guaranteed.
+      **P2-E · `0028`'s own header was false:** "the raw `output` blob is
+      absent … the rendered claim is the evidence". There is no rendering
+      step; `claim` IS `a.output`, renamed. Corrected in `0029`.
+      **P3 · `OFFSET 0` fences a LATERAL the planner had inlined three
+      times (~2.9× cost) · `WHEN others` narrowed to
+      `WHEN invalid_text_representation` · and the lease's scope claim
+      corrected: it is one writer per card ACROSS CONNECTIONS — the lock
+      is session-scoped and RE-ENTRANT, so two threads on ONE connection
+      are both granted, which the witness (two connections) does not
+      cover and the docstring now says.**
+      **⚠ THREE OF MY OWN WITNESSES WERE WORTHLESS AND MEASUREMENT
+      CAUGHT ALL THREE — the lesson of this pass:** ① the belt witness
+      used a WARM connection, so `ALTER ROLE … BYPASSRLS` never took
+      effect (psycopg auto-prepares) and it SURVIVED both the barrier's
+      and the belt's removal 0/2; a FRESH connection makes both CAUGHT
+      2/2, **including the door's own `D2` survivor** · ② it borrowed its
+      rows from sibling tests — *a witness that needs a NEIGHBOUR will
+      one day be moved* · ③ the lease witness poisoned one connection
+      while running the pass on another, then probed AFTER closing it —
+      **closing a connection releases its session locks, so my own
+      cleanup destroyed the evidence.** **STANDING: MEASURE THE CURE,
+      NOT JUST THE DEFECT.**
+      **STILL OPEN from its report:** it did not examine whether any HTTP
+      surface builds a caller-controlled `WHERE` against
+      `console.card_evidence` (**this decides whether P1-B was
+      theoretical or reachable** — worth answering) · other raise sites
+      inside `_run_pass` that could escape the lease · the
+      `ALLOWED_WEAKENINGS` mechanism beyond reading it · concurrency of
+      `card_evidence` under load.
 - [ ] **DOCKET · the G-15 FOURTH DOOR — put on THE CURES THEMSELVES, and
       it REFUSED (2 P1 · 8 P2 · 9 P3; 49 mutants at 2 runs each, zero
       flaky).** It exists because the third door wrote *"reviewing my own

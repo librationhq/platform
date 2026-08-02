@@ -23,7 +23,8 @@ import psycopg
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
-from packages.spine.console.queue import QueuePage, read_queue
+from packages.spine.console.queue import (
+    EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
 
@@ -185,6 +186,35 @@ def console_queue() -> QueuePage:
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         return read_queue(conn, tenant_id=tenant_id)
+
+
+@app.get("/api/console/cards/{card_id}/evidence",
+         response_model=list[EvidenceRow])
+def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
+    """WHY the system concluded what it did, for one card.
+
+    **The evidence existed for a whole piece with nothing able to read
+    it.** `console.card_evidence` landed with no caller but its own
+    tests and the apply harness — so the goal's "evidence-bearing" was
+    true of the database and not of the console. A door's leaky-qual
+    finding on that view was therefore latent rather than reachable;
+    this endpoint is what makes the cure load-bearing instead of
+    pre-emptive, and it lands only now that the belt is barriered.
+
+    A SEPARATE read from the queue, deliberately: opening one card is a
+    different act from scanning a page, and `QueueRow` gains nothing.
+
+    This endpoint decides NOTHING about what may be seen. The shield
+    resolves inside the view at read time (X-2) — including for content
+    the member has since erased — and `read_evidence` only carries the
+    tenant context and the reduced role. **Like its sibling, it is
+    UNAUTHENTICATED (Q-13):** §6 declares Phase-1-local auth a non-goal,
+    and that is a declared posture, not an oversight.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_evidence(conn, tenant_id=tenant_id,
+                             card_id=str(card_id))
 
 
 @app.post("/api/reports", response_model=ReportOut)

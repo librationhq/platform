@@ -530,7 +530,18 @@ def _gated(claims: dict) -> bool:
 @contextlib.contextmanager
 def _card_lease(conn, tenant_id: str, card_id: str):
     """§5.3's create LEASE, applied to the understand pass: **one writer
-    per card, ever.**
+    per card, ACROSS CONNECTIONS.**
+
+    **THE SCOPE IS SAID EXACTLY, BECAUSE "EVER" WAS TOO STRONG.** A door
+    measured it: `pg_try_advisory_lock` is SESSION-scoped and
+    **re-entrant**, so two threads sharing ONE connection are both
+    granted, and a nested lease's inner release frees nothing. The
+    witness uses two connections, so that shape is unwitnessed here — it
+    is named instead of implied. Two passes on one connection would in
+    any case interleave their statements on a psycopg connection that
+    serialises them, which is a larger problem than this lock: the lease
+    excludes CALLERS, and a caller that hands one connection to two
+    passes has already lost the ordering this exists to protect.
 
     A door measured what its absence costs: two `run_pipeline` calls on
     one card, separate connections, both ran to completion — **sixteen
