@@ -1797,6 +1797,37 @@ sorted; checked items are pruned once their proof is in the record.*
   replay harness) and I will say plainly in the ledger which acceptance
   criteria remain unproven until you rule.**
 
+- 2026-08-02 | **Q-14 · WHERE DOES BREAKER STATE LIVE?** [P2-shaped;
+  found while trying to build §5.1a(iii)'s interstitial.] The law:
+  *"under an open breaker the intake surfaces elevate the 911 line to a
+  prominent interstitial."* **It cannot be built truthfully today, and
+  the reason is architectural, not effort.** `ProviderHealth` has no
+  table, the API never constructs one, and `run_pipeline` does
+  `health = health or ProviderHealth()` — **a FRESH breaker per call**.
+  So it accumulates nothing unless a long-lived caller owns one, and no
+  live intake path does. A live `is_open` read from the member surface
+  would therefore be **structurally always-false: an interstitial that
+  can never fire**, on the one surface where a false negative means a
+  person does not call 911. Worse than absent. **The floor is safe
+  meanwhile** — §5.1a leg (i)'s standing 911 line renders on every
+  branch, unconditionally, model up or down; what is missing is the
+  ELEVATION. | rec 1: **a per-tenant `spine.provider_health` row** the
+  breaker writes through and any surface can read — correct and shared,
+  at the cost of a write on a hot path (every step records) and a change
+  to a G-14-closed component whose purity a door reasoned about
+  carefully. · rec 2 (**recommended**): **keep the breaker in-process
+  and publish a SIGNAL** — the process that owns it writes an
+  `assist_degraded` row on open/close only, so the hot path stays in
+  memory and surfaces read a durable fact. Two writes per outage rather
+  than one per step. · rec 3: derive the surface's answer from the
+  RECORD as the console does (any recent `raw_degraded` card) — cheapest,
+  needs no new writer, but it answers "was the assist degraded recently"
+  when the member is asking "can you screen me right now", and on a
+  life-safety interstitial that difference is the whole question. |
+  status: **open — NOT blocking; the standing 911 line is unconditional
+  today. The debt is TRIPWIRED: `test_the_INTERSTITIAL_debt_has_a_tripwire`
+  fails the day a caller other than the CI replay harness appears.**
+
 - 2026-08-02 | **Q-13 · THE FIRST READ PATH IS UNAUTHENTICATED, and
   the meaning of that changed when it landed.** [P1-shaped; the piece-1
   door's P1-8.] `GET /api/console/queue` has no `Depends`, no

@@ -1093,6 +1093,65 @@ class DegradedLandingTest(unittest.TestCase):
             "being able to read it, with the model down — AC-5's negative "
             "test is >5s is RED")
 
+    def test_the_INTERSTITIAL_debt_has_a_tripwire(self):
+        """§5.1a(iii)'s unbuilt half: "under an open breaker the intake
+        surfaces elevate the 911 line to a prominent interstitial."
+
+        **IT CANNOT BE BUILT TRUTHFULLY YET, and the reason is
+        architectural rather than effort.** `ProviderHealth` has no
+        table, the API never constructs one, and `run_pipeline` does
+        `health = health or ProviderHealth()` — **a FRESH breaker per
+        call**. So the breaker never accumulates unless a long-lived
+        caller owns one. A live `is_open` read from the member surface
+        would be structurally always-false: an interstitial that can
+        NEVER fire, on the one surface where a false negative means a
+        person does not call 911. That is worse than absent.
+
+        **A CORRECTION THIS TRIPWIRE FORCED ON ITS OWN AUTHOR.** The
+        docket and several commit messages have said "there is no
+        production caller of `run_pipeline`". That is FALSE as written:
+        `understand/replay.py` calls it — the CI replay harness from
+        G-14 piece 6. The substantive claim survives (no LIVE INTAKE
+        path calls it, and replay passes no `health`, so each replay
+        gets its own fresh breaker and accumulates nothing), but the
+        sentence did not, and it was repeated for several turns. The
+        harness is named below as a known caller rather than quietly
+        excluded, so the next reader sees both the exception and its
+        reason.
+
+        **THE FLOOR IS BUILT AND UNCONDITIONAL** — §5.1a leg (i)'s
+        standing 911 line renders on every branch of the member surface
+        (`SafetyLine` on the form and confirmation paths; the deflection
+        screen carries it as its own H1). A member is never without the
+        number, model up or down. What is owed is the ELEVATION.
+
+        A debt in prose is a debt nothing collects, so this fails the
+        day a production caller appears — the day the breaker can hold
+        state and the question becomes answerable."""
+        #: The ONE known caller, named with its reason: the CI replay
+        #: harness passes no `health`, so it holds no breaker across
+        #: calls and cannot make `is_open` meaningful for a surface.
+        known = {"packages/spine/understand/replay.py"}
+        root = pathlib.Path(__file__).resolve().parents[3]
+        callers = []
+        for path in (root / "packages").rglob("*.py"):
+            if ("tests" in path.parts or "__pycache__" in path.parts
+                    or path.name == "pipeline.py"):
+                continue
+            rel = path.relative_to(root).as_posix()
+            if rel in known:
+                continue
+            if "run_pipeline(" in path.read_text():
+                callers.append(rel)
+        self.assertEqual(
+            callers, [],
+            "A PRODUCTION CALLER OF `run_pipeline` NOW EXISTS, so the "
+            "breaker can finally hold state across calls and §5.1a(iii)'s "
+            "interstitial is DUE: 'under an open breaker the intake "
+            "surfaces elevate the 911 line to a prominent interstitial.' "
+            "Q-14 asks how breaker state should be shared; answer it "
+            f"before this ships. Callers: {callers}")
+
     def test_the_transition_matches_the_STATE_MACHINE_model(self):
         """One truth about the machine. G-4 built an executable model;
         this asserts the from/to pair the pipeline uses is the pair the
