@@ -97,6 +97,40 @@ def triage_order(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
     queue that reorders itself without saying why is not something a
     person can trust at 2 AM.
     """
+    # **THE EXTRACTION MADE THE SESSION GUC LOAD-BEARING, AND SAID
+    # NOTHING.** Before 0018 this read `FROM spine.cards WHERE tenant_id
+    # = %s` as the application role — superuser, RLS bypassed — so the
+    # PARAMETER alone chose the set. It now reads a DEFINER view owned by
+    # a NOBYPASSRLS role, so the rows are also filtered by
+    # `spine.current_tenant()`, a session GUC. A door measured what that
+    # costs when the two disagree:
+    #
+    #     GUC=T2, triage_order(tenant_id=T1) -> 0 cards   (was 3)
+    #     GUC unset, triage_order(tenant_id=T1) -> 0 cards
+    #
+    # 0018's header called the double filter "fail-closed". On the §5.1a
+    # TRIAGE QUEUE, failing closed means an EMPTY SAFETY QUEUE — a
+    # caller that forgot to set the context is shown no work at all, at
+    # exactly the hour §5.1a(iv) exists for. That is worse than a
+    # mis-sorted queue, and it would look like a quiet morning.
+    #
+    # `order.py`'s nineteen witnesses cannot see this: they set the GUC
+    # once in `setUpClass` to the same tenant they pass as the parameter,
+    # so they are structurally incapable of telling parameter-filtering
+    # from GUC-filtering. `1b0dce6` called them "the proof the extraction
+    # is faithful"; they are proof on every axis except the one it
+    # changed. So the divergence is refused HERE, loudly, rather than
+    # answered with silence.
+    with conn.cursor() as cur:
+        cur.execute("SELECT current_setting('app.tenant_id', true)")
+        ctx = cur.fetchone()[0]
+    if ctx != tenant_id:
+        raise RuntimeError(
+            f"triage_order was asked for tenant {tenant_id} while the "
+            f"session context is {ctx!r}. Since 0018 the floor reads a "
+            "definer view that RLS filters by the session context, so a "
+            "mismatch returns an EMPTY QUEUE rather than the wrong one — "
+            "and an empty triage queue reads as a quiet morning.")
     with conn.cursor() as cur:
         cur.execute(_ORDER_SQL, (tenant_id, limit))
         return [{"card_id": str(card_id),

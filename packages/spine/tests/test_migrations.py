@@ -161,6 +161,15 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # name in test_console: the owner's columns against an explicit set,
     # and the reader's relations against exactly its two projections.
     "0020": ["GRANT", "GRANT"],
+    # 0021 reads the SHRED from the record (`dek_registry.shredded_at`)
+    # instead of inferring it from an emptied column — 0019's inference
+    # was wrong in both directions, and re-created a cured finding. ONE
+    # grant: three columns of `spine.dek_registry` to the definer,
+    # `person_ref` DELIBERATELY OMITTED because it is `reporter_ref or
+    # 'anonymous'` — reporter identity by another name. The per-column
+    # privilege guard in test_console verifies the reader cannot reach
+    # any of the three.
+    "0021": ["GRANT", "CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

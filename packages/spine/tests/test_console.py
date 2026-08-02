@@ -248,55 +248,57 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertEqual(QueueRow.model_config.get("extra"), "forbid")
 
     def test_the_reader_reaches_NOTHING_ELSE_in_the_whole_database(self):
-        """The CLASS version, not the instance. Guarding `spine.reports`
-        proves nothing if reporter identity is reachable one table over —
-        `report_media` refs, `intake_meta.report_meta`'s device metadata,
-        an `events` payload, an appeal. This enumerates every relation in
-        every non-system schema and asserts the reader can read exactly
-        one of them, so a FUTURE migration that grants too much fails
-        here rather than in front of a person."""
+        """THE THIRD VERSION OF THIS GUARD, and the first that asks the
+        privilege system instead of inferring from a query's shape.
+
+        v1 probed `SELECT * … LIMIT 0` per relation. A door showed
+        `SELECT *` is exactly what a COLUMN-level grant denies, so a
+        future `GRANT SELECT (person_ref) ON …` read as "not readable"
+        and the guard PASSED while the reader could read it.
+
+        v2 added a catalogue query — `WHERE grantee =
+        'spine_console_reader'`. A SECOND door planted one line,
+        `GRANT SELECT (person_ref) ON spine.dek_registry TO PUBLIC`,
+        and ALL 284 TESTS STAYED GREEN while the reader read reporter
+        identity: a PUBLIC grant is recorded with `grantee = 'PUBLIC'`,
+        so the catalogue half never saw it, and the behavioural half
+        still read `SELECT *`'s denial as absence. Both halves blind to
+        the same line — and `1b0dce6` had already written in its own
+        commit message that a PUBLIC grant is a grant to this very
+        reader.
+
+        v3 asks `has_column_privilege` PER COLUMN. That function is the
+        privilege system's own answer: it accounts for PUBLIC, for role
+        membership, and for column- and table-level grants alike. There
+        is no shape of grant it can be asked the wrong way about.
+        """
         with self.conn.cursor() as cur:
-            cur.execute("SELECT table_schema || '.' || table_name "
-                        "FROM information_schema.tables WHERE table_schema "
-                        "NOT IN ('pg_catalog', 'information_schema')")
-            rels = [r[0] for r in cur.fetchall()]
-        self.assertGreater(len(rels), 40, "the enumeration found almost "
-                                          "nothing — it is not reaching "
-                                          "the schema")
-        # THE FIRST VERSION PROBED WITH `SELECT * … LIMIT 0`, AND A DOOR
-        # SHOWED IT WAS BLIND TO THE VERY GRANT SHAPE 0015 USES: `SELECT *`
-        # is exactly what a COLUMN-level grant denies, so a future
-        # migration doing `GRANT SELECT (person_ref) ON spine.dek_registry`
-        # read as "not readable" and the guard PASSED while the reader
-        # could read person_ref. It measured the probe, not the privilege.
-        # Ask the catalogue what was GRANTED instead — it cannot be fooled
-        # by the shape of the question.
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT DISTINCT table_schema || '.' || table_name "
-                        "FROM information_schema.column_privileges "
-                        "WHERE grantee = 'spine_console_reader' "
-                        "UNION "
-                        "SELECT DISTINCT table_schema || '.' || table_name "
-                        "FROM information_schema.table_privileges "
-                        "WHERE grantee = 'spine_console_reader'")
-            granted_rels = sorted(r[0] for r in cur.fetchall())
-        self.assertEqual(granted_rels,
-                         ["console.intake_backlog", "console.queue"],
-                         "the console reader holds a privilege on something "
-                         "other than its own projections")
-        # …and the behavioural half, kept because a catalogue can be right
-        # while the server disagrees.
-        readable = sorted(
-            r for r in rels
-            if self._as_reader(f"SELECT * FROM {r} LIMIT 0") != "DENIED")
-        self.assertEqual(readable,
-                         ["console.intake_backlog", "console.queue"])
-        self.assertEqual(
-            self._as_reader("SELECT content_text FROM spine.reports"),
-            "DENIED",
-            "the reader can still reach the base table — so the view's "
-            "elevated-content CASE can be walked around, which makes the "
-            "withholding a habit rather than a grant")
+            cur.execute(
+                "SELECT c.table_schema || '.' || c.table_name || '.' || "
+                "       c.column_name "
+                "FROM information_schema.columns c "
+                "WHERE c.table_schema NOT IN "
+                "      ('pg_catalog', 'information_schema') "
+                "  AND has_column_privilege('spine_console_reader', "
+                "        (quote_ident(c.table_schema) || '.' || "
+                "         quote_ident(c.table_name))::regclass, "
+                "        c.column_name, 'SELECT') "
+                "ORDER BY 1")
+            readable = [r[0] for r in cur.fetchall()]
+        self.assertTrue(readable, "the reader can read NOTHING — this "
+                                  "witness would pass against a console "
+                                  "that cannot work")
+        rels = sorted({col.rsplit(".", 1)[0] for col in readable})
+        self.assertEqual(rels, ["console.intake_backlog", "console.queue"],
+                         "the console reader can read a column of "
+                         "something other than its own projections")
+        # …and no readable column is reporter-identifying, by name. The
+        # relation check above is the class guard; this is the instance
+        # that matters most, kept because the two fail differently.
+        for col in readable:
+            name = col.rsplit(".", 1)[1]
+            self.assertNotIn(name, ("reporter_ref", "person_ref",
+                                    "device_meta", "content_ref"))
 
     # ── tenancy ───────────────────────────────────────────────────────
     def test_READ_QUEUE_ITSELF_reduces_the_role(self):
@@ -633,9 +635,16 @@ class ConsoleReadPathTest(unittest.TestCase):
             # they waited.
             "spine.intake_overflow": {
                 "tenant_id", "priority", "enqueued_at", "drained_at"},
+            # 0021. `person_ref` is NOT here and must never be: it is
+            # `reporter_ref or 'anonymous'` — reporter identity by
+            # another name, on the one table whose whole purpose is
+            # per-person key material. Three columns are enough to know
+            # THAT a shred happened without knowing WHOSE.
+            "spine.dek_registry": {"tenant_id", "card_id", "shredded_at"},
         }, "the definer's reach changed — widening it is a covenant edit")
         self.assertNotIn("reporter_ref", got["spine.reports"])
         self.assertNotIn("payload", got["spine.intake_overflow"])
+        self.assertNotIn("person_ref", got["spine.dek_registry"])
 
     def test_the_EXISTENCE_SCOPING_debt_has_a_tripwire(self):
         """P2-5. 0015 argued that an elevated card's ROW stays visible
@@ -665,6 +674,37 @@ class ConsoleReadPathTest(unittest.TestCase):
             "and W6-3 requires an elevated card's EXISTENCE to be scoped "
             "away from the implicated chain. 0015's header promised this "
             f"the moment routing could name that chain. Writers: {writers}")
+
+    def test_the_FLOOR_refuses_a_mismatched_tenant_context(self):
+        """P1-3, and it is a regression 0018 introduced silently.
+
+        Before the extraction `triage_order` read `spine.cards` as the
+        application role — superuser, RLS bypassed — so the PARAMETER
+        alone chose the set. It now reads a definer view owned by a
+        NOBYPASSRLS role, so the session GUC filters too. A door
+        measured a mismatched context returning 0 cards where 3 had
+        stood.
+
+        On the §5.1a triage queue an empty result is the dangerous
+        failure: it reads as a quiet morning at exactly the hour the
+        floor exists for. The nineteen witnesses in `test_triage.py`
+        cannot see it — they set the GUC to the tenant they pass — so
+        the check lives in the function.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (self.T2,))
+        try:
+            with self.assertRaises(RuntimeError) as caught:
+                triage_order(self.conn, tenant_id=T1)
+            self.assertIn("EMPTY QUEUE", str(caught.exception))
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+        # …and the matching case still works, or "refuses everything"
+        # would pass this.
+        self.assertIsInstance(triage_order(self.conn, tenant_id=T1), list)
 
     # ── the queue must not lie about its own size or its content ──────
     def test_the_BACKLOG_behind_the_queue_is_VISIBLE(self):
@@ -735,24 +775,70 @@ class ConsoleReadPathTest(unittest.TestCase):
                          "the work in it")
 
     def test_a_SHREDDED_card_is_not_an_EMPTY_one(self):
-        """`shred_envelope` erases the column outright, so the console
-        rendered `content_text=''` with `content_withheld=false`: no
-        content, plus an affirmative claim that nothing was withheld. An
-        operator reads that as a report somebody filed and said nothing
-        in. What happened is that a member exercised a right."""
+        """THE REAL SHRED, on a MULTI-REPORTER card — because the first
+        version of this witness used a hand-written `UPDATE … SET
+        content_text = ''` on a single-reporter card, which is the one
+        shape where a report-scoped flag and a card-scoped one agree.
+
+        A door ran the production `shred_envelope` instead. Its scrub is
+        scoped BY REPORTER, so a genuine shred empties ONE report of
+        several — and the console, reading the REPRESENTATIVE's column,
+        answered `content_shredded: False`. That is `d6f3acf`'s own P1-6
+        re-created two commits after it was cured, on the same view,
+        beside the expression that cures it.
+
+        The flag now reads `dek_registry.shredded_at` — the record a
+        shred leaves, and only a shred leaves."""
+        from packages.spine.store.envelope import ensure_envelope, shred_envelope
         card = self._seed(T1, "I would like this removed please",
-                          priority="normal")
+                          priority="normal", reporter="k.diallo@example.edu")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'm.reyes@example.edu', "
+                "'unverified', %s, '{}', 'normal')",
+                (T1, card, "I saw the supervisor push him"))
+        dek_id, _salt = ensure_envelope(
+            self.conn, tenant_id=T1, person_ref="k.diallo@example.edu",
+            data_class="report_content", card_id=card)
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek_id)
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                   if r.card_id == card)
+        self.assertEqual(row.report_count, 2,
+                         "the multi-reporter case is not set up — a "
+                         "single-reporter card cannot tell a card-scoped "
+                         "flag from a report-scoped one")
+        self.assertTrue(
+            row.content_shredded,
+            "a member exercised a right and the console denies it happened")
+        # …an ordinary card is NOT marked shredded, or the flag is a
+        # constant and the assertion above proves nothing.
+        other = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                     if r.card_id == self.own)
+        self.assertFalse(other.content_shredded)
+
+    def test_an_EMPTY_report_nobody_shredded_is_not_called_shredded(self):
+        """The inference's other direction. 0019 claimed an empty
+        `content_text` was "unreachable by any live write path" because
+        the API sets `min_length=1`. That guarantee lives in ONE caller:
+        there is no CHECK on the column, and a door drove an empty
+        report through `intake_report` — which is typed `str | None` and
+        already branches on falsy content — and watched the console
+        report that a member had erased their words. The first
+        media-only report would have done the same."""
+        card = self._seed(T1, "not empty yet", priority="normal")
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.reports SET content_text = '' "
                         "WHERE tenant_id = %s AND card_id = %s", (T1, card))
         row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
                    if r.card_id == card)
-        self.assertTrue(row.content_shredded)
-        # …and an ordinary card is NOT marked shredded, or the flag is a
-        # constant and the assertion above proves nothing.
-        other = next(r for r in read_queue(self.conn, tenant_id=T1).rows
-                     if r.card_id == self.own)
-        self.assertFalse(other.content_shredded)
+        self.assertEqual(row.content_text, "")
+        self.assertFalse(
+            row.content_shredded,
+            "an empty report NOBODY shredded is being reported as a "
+            "member exercising a right")
 
     # ── reach + order ─────────────────────────────────────────────────
     def test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards(self):
