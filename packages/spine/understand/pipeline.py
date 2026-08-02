@@ -498,6 +498,10 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     missing = [s for r in ROUNDS for s in r if s not in prompts]
     if missing:
         raise ValueError(f"no prompt for step(s) {missing!r}")
+    # §5.9's u_pipeline_start, BEFORE any step runs — so a card whose
+    # first call hangs is already off `received` and visibly in flight,
+    # rather than looking untouched for the whole hard-timeout budget.
+    enter_understanding(conn, tenant_id=tenant_id, card_id=card_id)
     # BEFORE ANY MODEL CALL. A release nobody ratified must fail while
     # the card is still untouched, not after seven unerasable rows exist.
     leaves = load_release(conn, taxonomy_release)
@@ -560,12 +564,14 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                      if isinstance(c, Abstained)})
     literal = ("understand.pipeline_degraded" if degraded
                else "understand.pipeline_completed")
+    # THE ROUTE IS DECIDED BEFORE THE SEAL, because the seal and the card
+    # move are now ONE transaction (§5.7) and the move needs to know.
+    route = ("triage_review"
+             if _needs_an_operator(claims, leaves) or _gated(claims)
+             else "continue")
     _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
-                   gated=_gated(claims))
-    return {"claims": claims,
-            "route": ("triage_review"
-                      if _needs_an_operator(claims, leaves) or _gated(claims)
-                      else "continue"),
+                   gated=_gated(claims), route=route)
+    return {"claims": claims, "route": route,
             "degraded": degraded, "causes": causes}
 
 
@@ -590,8 +596,44 @@ def _seal(conn, tenant_id, card_id, step, response, prompts, input_refs,
     return out
 
 
+#: §5.9's `u_pipeline_start` — received → understanding. The model lists
+#: it among the actions that seal NOTHING of their own ("intake already
+#: sealed report.received"), so this move rides no event and needs none.
+#: A re-run finds the card already moved and leaves it; any OTHER state
+#: means something else has taken the card and the pipeline must not
+#: quietly write over it.
+_MAY_START = ("received", "understanding", "triage_review")
+
+
+def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
+    """Move the card off `received` when the pipeline begins.
+
+    **NOTHING IN PRODUCTION HAS EVER SET `cards.base` UNTIL THIS.** G-4
+    built the executable state machine, G-12 the intake, G-13 the damper
+    and G-14 this pipeline — and no card had ever left `received`, so
+    §5.9's "orchestrator's single truth" was a truth nothing spoke and
+    `triage_order`, which filters on `triage_review`, returned empty in
+    production forever.
+    """
+    with conn.cursor() as cur:
+        cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
+        row = cur.fetchone()
+        if row is None:
+            raise ValueError(f"no card {card_id!r} in this tenant")
+        if row[0] not in _MAY_START:
+            raise ValueError(
+                f"the pipeline will not start on a card in {row[0]!r}: "
+                "§5.9 runs u_pipeline_start from `received`, and a card "
+                "further along belongs to whatever moved it")
+        if row[0] == "received":
+            cur.execute("UPDATE spine.cards SET base = 'understanding' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (tenant_id, card_id))
+
+
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
-                   gated):
+                   gated, route):
     # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
     # the constant "abstention" — "the pipeline degraded because a step
     # abstained" — a tautology in the one slot that matters: §5.1a(iv)
@@ -603,9 +645,38 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                "_actor": {"type": "system_job", "ref": "understand.pipeline"}}
     if causes:
         payload["cause"] = causes
+    # §5.7 ATOMICITY: the domain mutation and its proof-event staging row
+    # commit in ONE transaction. A card that moved with no event is an
+    # unexplained state change in an append-only system; an event for a
+    # move that did not happen is a record of something that is not so.
+    # Both are worse than neither.
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, literal, json.dumps(payload)))
+            if route == "triage_review":
+                # §5.9's `pipeline_abstain`: understanding → triage_review
+                # (abstention/timeout/breaker) — §5.8's "U-steps time out
+                # → cards to `triage_review` raw within seconds". THE ONLY
+                # transition this piece builds; the rest of the machine is
+                # the orchestrator's, and inventing it inside a read-path
+                # goal would be the scope creep G-15's header forbids.
+                cur.execute(
+                    "UPDATE spine.cards SET base = 'triage_review' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND base = 'understanding'", (tenant_id, card_id))
+                if cur.rowcount == 0:
+                    cur.execute("SELECT base FROM spine.cards WHERE "
+                                "tenant_id = %s AND card_id = %s",
+                                (tenant_id, card_id))
+                    now = cur.fetchone()[0]
+                    if now != "triage_review":
+                        # NOT a silent no-op. A degraded run whose card
+                        # did not land is the §5.1a floor's queue quietly
+                        # missing the card it exists for.
+                        raise ValueError(
+                            f"the degraded landing found the card in "
+                            f"{now!r}, not `understanding` — the card did "
+                            "NOT reach triage_review")

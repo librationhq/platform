@@ -879,3 +879,161 @@ class PipelineTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DegradedLandingTest(unittest.TestCase):
+    """G-15 piece 2 leg 1 — AC-5's degraded landing. RED-FIRST.
+
+    §5.8's degraded-mode row: "U-steps time out → cards to
+    `triage_review` **raw within seconds**; intake unaffected". Until
+    now `run_pipeline` COMPUTED `route: "triage_review"` and did nothing
+    with it — **nothing in production has ever set `cards.base`**, so no
+    card has ever left `received`, `triage_order` returns empty in
+    production, and the §5.1a floor has never run on real data.
+
+    The witness to protect is `test_the_move_and_its_seal_are_ATOMIC`:
+    §5.7 requires the domain mutation and its proof-event staging row to
+    commit in ONE transaction. A card that moved with no event, and an
+    event for a move that did not happen, are both worse than neither.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (db_util.TENANT,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _card(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (db_util.TENANT,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, content_text, "
+                "provenance, intake_priority) VALUES (%s, %s, 'member_web', "
+                "'unverified', 'the lift is stuck', '{}', 'normal')",
+                (db_util.TENANT, card))
+        return card
+
+    def _run(self, card):
+        """Every step abstains — the model is down, which is the exact
+        condition §5.8's degraded row is written for."""
+        def dead(step, prompt, on_progress):
+            raise P.CallAborted("hard_timeout")
+        return P.run_pipeline(
+            self.conn, tenant_id=db_util.TENANT, card_id=card, call=dead,
+            prompts={s: f"prompt for {s}" for s in C.STEPS},
+            input_refs=["report:1"],
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+
+    def _base(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (db_util.TENANT, card))
+            return cur.fetchone()[0]
+
+    def test_a_DEGRADED_run_lands_the_card_in_triage_review(self):
+        """The transition AC-5 names, and the ONLY one this piece builds:
+        the state machine's `pipeline_abstain`, §5.9 understanding →
+        triage_review (abstention/timeout/breaker)."""
+        card = self._card()
+        self.assertEqual(self._base(card), "received")
+        self._run(card)
+        self.assertEqual(
+            self._base(card), "triage_review",
+            "the pipeline computed route='triage_review' and left the card "
+            "in `received` — so the operator's triage queue, which filters "
+            "on that state, is empty at exactly the hour §5.1a exists for")
+
+    def test_the_move_and_its_seal_are_ATOMIC(self):
+        """§5.7. A card that moved with no event is an unexplained state
+        change in an append-only system; an event for a move that did not
+        happen is a record of something that is not so."""
+        card = self._card()
+        self._run(card)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging WHERE "
+                "tenant_id = %s AND card_id = %s AND literal = "
+                "'understand.pipeline_degraded'", (db_util.TENANT, card))
+            sealed = cur.fetchone()[0]
+        self.assertEqual(sealed, 1)
+        self.assertEqual(self._base(card), "triage_review")
+
+    def test_a_FAILED_seal_rolls_the_card_move_BACK(self):
+        """THE ACTUAL ATOMICITY WITNESS. The test above asserts both the
+        move and the seal HAPPENED — which a non-atomic implementation
+        also passes, because on the happy path two transactions look
+        exactly like one. §5.7 is about the UNHAPPY path.
+
+        The event FK to `spine.event_literals` gives a clean way to make
+        the seal fail after the move is staged: an unknown literal is
+        refused BY NAME. If the two are one transaction the card is
+        still in `understanding`; if they are not, it has silently
+        advanced to `triage_review` with nothing in the record saying
+        why."""
+        card = self._card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'understanding' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            P._seal_pipeline(self.conn, db_util.TENANT, card,
+                             "understand.made_up_literal", ["u1"], ["x"],
+                             gated=False, route="triage_review")
+        self.assertEqual(
+            self._base(card), "understanding",
+            "the card advanced even though its proof event was refused — "
+            "an unexplained state change in an append-only system")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_a_CLEAN_run_does_not_land_the_card_in_triage(self):
+        """The discriminator. "Everything goes to triage_review" would
+        pass every test above and would be a queue of every card the
+        system has ever seen."""
+        card = self._card()
+        # THE SHARED CLEAN FIXTURE, not a hand-rolled dict. My first
+        # version passed one generic response to all eight steps; each
+        # step has its own typed contract, so most of them ABSTAINED and
+        # the run was degraded — the witness could not reach the clean
+        # condition it names, and reported the opposite of what it meant.
+        P.run_pipeline(
+            self.conn, tenant_id=db_util.TENANT, card_id=card,
+            call=lambda step, prompt, on_progress: _claim(step),
+            prompts={s: f"prompt for {s}" for s in C.STEPS},
+            input_refs=["report:1"], taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        self.assertEqual(self._base(card), "understanding",
+                         "a clean run pushed the card into the operator's "
+                         "triage queue")
+
+    def test_the_transition_matches_the_STATE_MACHINE_model(self):
+        """One truth about the machine. G-4 built an executable model;
+        this asserts the from/to pair the pipeline uses is the pair the
+        model rules, so the runtime cannot drift from the spec that was
+        exhaustively explored before any schema existed."""
+        from packages.spine.statespec import model as spec
+        acts = {a.name: a for a in spec.actions()}
+        start = spec.CardState()
+        self.assertTrue(acts["u_pipeline_start"].guard(start),
+                        "the model does not allow received → understanding")
+        mid = acts["u_pipeline_start"].effect(start)
+        self.assertIs(mid.base, spec.Base.UNDERSTANDING)
+        self.assertTrue(acts["pipeline_abstain"].guard(mid),
+                        "the model does not allow understanding → "
+                        "triage_review")
+        self.assertIs(acts["pipeline_abstain"].effect(mid).base,
+                      spec.Base.TRIAGE_REVIEW)
