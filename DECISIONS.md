@@ -4568,3 +4568,73 @@ half-happen, under a floor that recognizes an emergency with no model awake.
 
 **Confidence.** High on 1–3 and 5–6 (boring choices over ruled ground);
 moderate on 4's CI shape (first contact with real deps — the door grades it).
+
+## D-082 · FX-7's closure is FALSIFIED BY MEASUREMENT — the first-progress budget does not bound onset latency, and a blind arbiter ruled against my defence of it — 2026-08-02
+
+**This record corrects an earlier one by POINTING, never by editing it.**
+The record it corrects is the FX-7 bullet in the foreign-exam ledger:
+
+> **FX-7 (P1) ACCEPTED, two-lineage-confirmed, ALREADY CURED:** D-055's
+> X-12 cure (first-progress budget 4s; AC-5 begins breaker-CLOSED and
+> times the first failure) answers his onset-latency phrasing verbatim.
+> No delta. Recorded as the overlap law's cleanest case.
+
+FX-7 *is* X-7, and X-7 is titled *"The five-second degraded path is not
+guaranteed **at the onset of an outage**."* Its falsifiable consequence:
+*"Begin with a healthy closed breaker, then blackhole the next provider
+call. If the first fictional report waits beyond five seconds **before
+receiving raw triage**, the degraded promise and AC-5's intended
+protection are false at the moment users most need them."*
+
+**It is false, and TWO independent shapes falsify it.**
+
+**① THE ONSET ARITHMETIC.** The 4s budget bounds a ROUND, not a card.
+`round_started` is reset per round, and `min_samples=4` means a
+one-step round 1 cannot open the breaker. Measured end to end, breaker
+CLOSED, 2 runs each: a healthy U1 at 1.0s then blackhole = **5.114s**;
+at 2.0s = **6.102s**. The floor breaks at any healthy-U1 latency above
+**~0.9s** (0.90s → 4.989s OK; 0.95s → 5.027s RED) — and §5.1 budgets a
+step at 10s-p95, so a one-second U1 is not adversarial, it is ordinary.
+
+**And AC-5's LITERAL scenario is worse than either brief argued.** The
+floor says *"100 healthy-to-blackhole submissions … the blackhole must
+begin after the first group's breaker is healthy"* — ONE breaker,
+healthy first, blackholed mid-flight. Measured that way the onset card
+takes **9.097s**, because the healthy period's own banked successes hold
+the breaker shut: with `window=10` and `error_rate_to_open=0.5`, four
+failures against nine successes is 0.4, under the threshold, so a THIRD
+round runs and pays a second full 4s budget. **The card AC-5's last
+sentence exists to protect is the one that waits longest.**
+
+**② THE MECHANISM.** A *first*-progress budget cannot bound a provider
+that makes first progress. A provider emitting one token at 0.5s and
+then falling silent measured **30.06s**, sealed cause `hard_timeout` —
+§5.1 says that backstop is *"the per-call backstop, **never the
+detection mechanism**"*, and it had become the only one.
+
+**HOW THIS WAS FOUND, recorded because the process is the finding.** A
+door raised it; I contested it and sent the dispute to a **blind
+arbiter** — both briefs, authorship withheld — rather than judge my own
+defence. **It ruled against me on the central question.** I had argued
+AC-5 was met because a card is visible in the operator queue ~0.06s
+after intake with no pipeline at all (true, and independently
+reproduced). But AC-5's terminus is **raw triage**, not row visibility —
+four anchors say so, and **`console/queue.py` is where I wrote the
+distinction down myself**: `understood` / `raw_degraded` / `not_run`,
+with a comment that collapsing them "is presumed shown as confirmed."
+**A `not_run` card is not a raw report.** My reading also voided five of
+AC-5's six clauses, and I quoted *"visible AND actionable"* while
+testing only the first conjunct — skipping the ordering-inversion clause
+of the same sentence that my own composition measurably fails.
+
+**WHAT CHANGES.** FX-7 moves from ALREADY CURED to **OPEN**. Mechanism
+② is cured at `0e8d50f` (`_wait_alive`, the resetting liveness window
+ported from `client.py`, which already had the law and its own witness —
+the hole was in the runner's belt). Arithmetic ① is **not** cured:
+shortening the budget does not fix it. It needs either an
+onset-sensitive breaker trigger (consecutive failures beside the rolling
+rate) or a **per-card** deadline — three rounds at 4s is 12s against a
+5s promise. That is docketed, not silently deferred.
+
+**Confidence.** High on both falsifications — each reproduced twice, by
+two independent parties, with numbers agreeing within 0.05s.
