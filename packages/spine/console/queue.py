@@ -59,6 +59,13 @@ SELECT card_id, base, resolve, protect, overlay, stale_pending,
        -- OVER ()` is computed over the whole filtered set, before LIMIT.
        count(*) OVER () AS total_matching
 FROM console.queue
+-- KEYSET, not OFFSET. The cursor is the ORDER BY's own key, so the next
+-- page starts exactly where this one stopped even if cards land or are
+-- resolved in between — an offset would silently skip or repeat a card
+-- under precisely the flood that makes a second page necessary.
+WHERE (%s::int IS NULL)
+   OR (intake_rank, card_created_at, card_id)
+     > (%s::int, %s::timestamptz, %s::uuid)
 ORDER BY intake_rank, card_created_at, card_id
 LIMIT %s
 """
@@ -136,9 +143,20 @@ class Backlog(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     waiting: int
-    #: The count that matters at 2 AM. "There is a backlog" does not say
-    #: a gas-leak report is in it; the tripwire tier is model-free, so it
-    #: is knowable about a row that is not yet a card.
+    #: THE COUNT THAT MATTERS AT 2 AM, and it is a LOWER BOUND — read
+    #: that word carefully. This is the tier a submission carried when it
+    #: was ENQUEUED, and `intake_report` re-checks the tripwire when the
+    #: row is finally admitted:
+    #:
+    #:     if hit and intake_priority != "tripwire_lexicon":
+    #:         intake_priority = "tripwire_lexicon"
+    #:
+    #: It FLOORS UPWARD and never downgrades, so a lexicon that grew
+    #: since enqueue can only turn a `normal` row into a tripwire one.
+    #: "1 waiting" therefore means AT LEAST 1, never at most — which is
+    #: the safe direction for this particular number to be wrong in, and
+    #: is why it is worth showing at all rather than withholding until
+    #: the drain settles it.
     waiting_tripwire: int
     oldest_enqueued_at: datetime | None
     #: Of `waiting`, how many the burst damper is deliberately holding
@@ -162,7 +180,11 @@ class QueuePage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     rows: list["QueueRow"]
-    #: Cards matching the filter BEFORE the limit was applied.
+    #: Cards matching FROM THIS PAGE ONWARD, before the limit. On the
+    #: first page (no cursor) that is the whole work queue, which is the
+    #: common read; on a later page it is what remains. Stated rather
+    #: than left to be inferred, because "200 of 2000" and "200 of 1800"
+    #: mean different things to whoever is counting down.
     total: int
     #: Submissions the damper queued that are not cards yet.
     backlog: Backlog
@@ -172,7 +194,8 @@ class QueuePage(BaseModel):
         return self.total > len(self.rows)
 
 
-def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
+def read_queue(conn, *, tenant_id: str, limit: int = 200,
+               after: "QueueRow | None" = None) -> QueuePage:
     """The operator's queue for one tenant, read under reduced privilege.
 
     **THE CONNECTION MUST BE IDLE, and that is a correctness rule, not a
@@ -199,6 +222,9 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
     this guard that recommendation would carry the defect onto the write
     path.
     """
+    # A door found `truncated=True` carrying no way to reach what it
+    # named: the operator is told rows exist and handed nothing. `after`
+    # is that way — pass back the LAST row of the page you have.
     if limit < 1:
         # A door found `limit=0` returning `total=0, truncated=False`
         # with seven cards present: `total` is read off the first row,
@@ -261,7 +287,9 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200) -> QueuePage:
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
-            cur.execute(_SQL, (limit,))
+            key = (None, None, None) if after is None else (
+                after.intake_rank, after.card_created_at, after.card_id)
+            cur.execute(_SQL, (key[0], *key, limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
             # Same transaction, same reduced role, same tenant context —

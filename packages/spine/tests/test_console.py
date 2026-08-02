@@ -972,6 +972,65 @@ class ConsoleReadPathTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_queue(self.conn, tenant_id=T1, limit=0)
 
+    def test_the_cursor_REACHES_what_truncated_only_named(self):
+        """A door found `truncated=True` carrying no way to reach what it
+        named — the operator told rows exist and handed nothing.
+
+        KEYSET, not offset: the cursor is the ORDER BY's own key, so page
+        two starts exactly where page one stopped even if cards land or
+        resolve in between. An offset would skip or repeat a card under
+        precisely the flood that makes a second page necessary — and the
+        witness walks the WHOLE queue in pages to prove no card is lost
+        or seen twice, which an offset would fail."""
+        whole = [r.card_id for r in read_queue(self.conn, tenant_id=T1).rows]
+        self.assertGreater(len(whole), 3,
+                           "too few cards for paging to discriminate")
+        walked, after, pages = [], None, 0
+        while True:
+            page = read_queue(self.conn, tenant_id=T1, limit=2, after=after)
+            walked += [r.card_id for r in page.rows]
+            pages += 1
+            if not page.truncated:
+                break
+            after = page.rows[-1]
+            self.assertLess(pages, 50, "the cursor is not advancing")
+        self.assertGreater(pages, 1, "the fixture fit in one page")
+        self.assertEqual(walked, whole,
+                         "paging the queue did not yield the same cards, "
+                         "in the same order, as reading it whole")
+
+    def test_waiting_tripwire_is_a_LOWER_bound_and_only_ever_grows(self):
+        """The backlog reports the tier a submission carried at ENQUEUE,
+        and `intake_report` re-checks the tripwire at admission. A door
+        called that "stale by design". It is stale in ONE DIRECTION ONLY,
+        and the direction is the safe one:
+
+            if hit and intake_priority != "tripwire_lexicon":
+                intake_priority = "tripwire_lexicon"
+
+        It floors UPWARD and never downgrades, so a lexicon that grew
+        since enqueue can only turn a `normal` row into a tripwire one.
+        "1 waiting" means AT LEAST 1. This witnesses the direction,
+        because the console's claim rests on it."""
+        from packages.spine.intake.intake import intake_report
+        out = intake_report(
+            self.conn, tenant_id=T1, source_channel="member_web",
+            reporter_ref="w@example.edu", verification_tier="unverified",
+            content_text="there is a smell of gas near the loading dock",
+            occurred_at=None, provenance={"source": "member_web",
+                                          "chain": "direct", "time": "t"},
+            intake_priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT intake_priority FROM spine.reports WHERE "
+                        "tenant_id = %s AND report_id = %s",
+                        (T1, out["report_id"]))
+            landed = cur.fetchone()[0]
+        self.assertEqual(
+            landed, "tripwire_lexicon",
+            "intake did NOT floor a tripwire-tripping report upward — the "
+            "backlog's `waiting_tripwire` is documented as a lower bound "
+            "on exactly this behaviour")
+
     def test_the_queue_SAYS_when_it_truncated(self):
         """A door capped the fixture at 200 and watched a NEW report fall
         off the operator's page with no signal — no count, no cursor, no
