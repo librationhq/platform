@@ -11,6 +11,7 @@
 # implementation (socket timeout only) is chosen, and the measurement
 # behind it is that `http.client(timeout=1.0)` let a 3.07s dribbling
 # call COMPLETE, because every recv resets the socket timeout.
+import json
 import pathlib
 import socket
 import sys
@@ -199,6 +200,76 @@ class _Server:
             self.sock.close()
         except OSError:
             pass
+
+
+#: **THE VENDOR'S DOCUMENTED FRAME SET, CLASSIFIED — one row per type.**
+#:
+#: Three commits running shipped a provider-protocol cure witnessed
+#: against a stream the provider never sends: first `[DONE]` (OpenAI's
+#: sentinel), then a ping-only fixture, and both times the correct
+#: sequence already sat one class away in this very file. Patching the
+#: instances did not stop it, because the defect is not any one fixture
+#: — it is that a fixture gets SHAPED UNTIL THE ASSERTION PASSES.
+#:
+#: A table closes the class. Every documented frame type has an asserted
+#: classification, so an adapter cannot be inert against the real stream
+#: without breaking a row, and any per-frame-type mutation breaks exactly
+#: one. `ANTHROPIC_FRAMES` is also checked AGAINST the complete-stream
+#: fixture below, so the two cannot drift apart.
+ANTHROPIC_FRAMES = [
+    # (type, a representative frame, is_progress, is_terminal)
+    ("message_start",
+     '{"type":"message_start","message":{"id":"msg_1"}}', False, False),
+    ("content_block_start",
+     '{"type":"content_block_start","index":0,'
+     '"content_block":{"type":"text","text":""}}', False, False),
+    ("ping", '{"type":"ping"}', False, False),
+    ("content_block_delta",
+     '{"type":"content_block_delta","index":0,'
+     '"delta":{"type":"text_delta","text":"a"}}', True, False),
+    ("content_block_stop",
+     '{"type":"content_block_stop","index":0}', False, False),
+    ("message_delta",
+     '{"type":"message_delta","delta":{"stop_reason":"end_turn"}}',
+     False, False),
+    ("message_stop", '{"type":"message_stop"}', False, True),
+    ("error", '{"type":"error","error":{"type":"overloaded_error",'
+     '"message":"Overloaded"}}', False, False),
+]
+
+
+class AnthropicAdapterTest(unittest.TestCase):
+    """The adapter against the vendor's whole documented frame set."""
+
+    def test_every_documented_frame_type_is_classified(self):
+        for name, frame, progress, terminal in ANTHROPIC_FRAMES:
+            with self.subTest(frame=name):
+                self.assertEqual(
+                    ANTHROPIC.is_progress(frame), progress,
+                    f"{name}: is_progress should be {progress}. Only a "
+                    "content_block_delta is the model answering — the "
+                    "prelude and the keep-alive carry no text, and "
+                    "counting them let a zero-output provider ride 7.5x "
+                    "the budget.")
+                self.assertEqual(
+                    ANTHROPIC.is_terminal(frame), terminal,
+                    f"{name}: is_terminal should be {terminal}")
+
+    def test_the_table_matches_the_complete_stream_FIXTURE(self):
+        """So the two cannot drift. A table nobody's fixture agrees with
+        is the same lie one level up."""
+        srv = _Server("anthropic_complete")
+        self.addCleanup(srv.close)
+        out = stream_call(
+            host="127.0.0.1", port=srv.port, path="/v1/messages",
+            headers={}, body={}, on_progress=lambda: None,
+            adapter=ANTHROPIC, first_progress_seconds=1.0,
+            hard_timeout_seconds=3.0)
+        emitted = {json.loads(f)["type"] for f in out["events"]}
+        tabled = {name for name, _, _, _ in ANTHROPIC_FRAMES}
+        self.assertTrue(emitted <= tabled,
+                        f"the fixture emits {emitted - tabled}, which the "
+                        "table does not classify")
 
 
 class ClientSeamTest(unittest.TestCase):
