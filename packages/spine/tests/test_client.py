@@ -36,7 +36,15 @@ def _chunk(payload: bytes) -> bytes:
 class _Server:
     """A provider that misbehaves on request."""
 
+    #: Bytes this server actually put on the wire. A door's mutant
+    #: raised the stream cap 8 MB → 512 MB and NO TEST NOTICED: the
+    #: witness asserted that a cap existed, never where it sat, so half
+    #: a gigabyte per concurrent call read as cured. The cap's VALUE is
+    #: the whole protection, so the witness has to weigh the wire.
+    served = 0
+
     def __init__(self, mode):
+        _Server.served = 0
         self.mode = mode
         self.sock = socket.socket()
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -167,6 +175,7 @@ class _Server:
                 blob += b"y" * 60000 + b'"}}\n\n'
                 while True:
                     c.sendall(_chunk(blob))
+                    _Server.served += len(blob)
             if self.mode == "one_giant_line":
                 # 300 KB with no newline. The bound test used the
                 # complete-stream fixture, whose frames are all small,
@@ -382,10 +391,18 @@ class AnthropicAdapterTest(unittest.TestCase):
             with self.subTest(frame=name):
                 self.assertEqual(
                     ANTHROPIC.is_progress(frame), progress,
-                    f"{name}: is_progress should be {progress}. Only a "
-                    "content_block_delta is the model answering — the "
-                    "prelude and the keep-alive carry no text, and "
-                    "counting them let a zero-output provider ride 7.5x "
+                    f"{name}: is_progress should be {progress}. THIS "
+                    "MESSAGE ONCE STATED THE OPPOSITE RULE — 'only a "
+                    "content_block_delta is the model answering' — and "
+                    "outlived the design it described by two cures, so "
+                    "it was telling the next reader the reverse of the "
+                    "code beside it. The rule in force is an ALLOWLIST: "
+                    "every parseable frame with a string `type` counts "
+                    "as the provider working, EXCEPT `ping`, which is "
+                    "the keep-alive a dead model can also send. "
+                    "Delta-only killed the vendor's own delta-free "
+                    "streams (see the witness below); the ping carve-out "
+                    "is what stops a zero-output provider riding 7.5x "
                     "the budget.")
                 self.assertEqual(
                     ANTHROPIC.is_terminal(frame), terminal,
@@ -704,10 +721,15 @@ class ClientSeamTest(unittest.TestCase):
         # and was not: a bare string raised inside the try and was
         # swallowed as if the frame were ordinary.
         started = time.monotonic()
-        with self.assertRaises(ProviderStreamError):
+        with self.assertRaises(ProviderStreamError) as caught:
             self._call("error_not_a_dict", first=2.0, hard=5.0)
         self.assertLess(time.monotonic() - started, 1.5,
                         "a non-dict `error` was read as an ordinary frame")
+        # AND WHAT IT SEALS. Asserting only that it raises let a mutant
+        # invent a type for the malformed frame and survive. The record
+        # must say the honest generic — the provider reported a failure
+        # we could not name — never a kind nobody sent.
+        self.assertEqual(caught.exception.kind, "error")
 
     def test_every_returned_frame_is_BOUNDED(self):
         """REPLACES A SOURCE-TEXT TRIPWIRE, and then caught the cure
@@ -738,6 +760,13 @@ class ClientSeamTest(unittest.TestCase):
         with self.assertRaises(ProviderStreamError) as caught:
             self._call("many_legal_frames", first=5.0, hard=20.0)
         self.assertEqual(caught.exception.kind, "oversized_stream")
+        # WHERE the cap sits, not merely that one exists. A LITERAL, not
+        # `MAX_STREAM_BYTES` — a mutant moves the constant and any
+        # assertion phrased in terms of it moves along quietly.
+        self.assertLess(_Server.served, 16 * 1024 * 1024,
+                        f"{_Server.served / 1e6:.1f} MB crossed the wire "
+                        "before the stream cap fired — a cap this loose "
+                        "is a memory exhaustion with extra steps")
 
     def test_the_PROVIDERS_error_kind_survives_INTO_THE_ROW(self):
         """The cure stopped one layer short of the table it was about.
