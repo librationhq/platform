@@ -9,23 +9,47 @@
 # "the standing line is unconditional meanwhile", and nothing was holding
 # it up.
 #
-# **THE REAL GATE IS NOT MINE TO WIRE, BY EITHER ROUTE.** Adding a web
-# build to `.github/workflows/ai-code-gates.yml` diverges it from its
-# source — the file is materialized from an `EXECUTABLE` block inside
-# `3_Engineering.md` — and editing that block is editing the constitution.
-# Adding to `evals/run_evals.py`'s `GATES` is anchor-branch (Q-10). So
-# this follows the precedent the fictional-register check set: **when a
-# gate you may not wire blocks a check, build the check where you may.**
-# The suite IS gated, so a test here inherits the gate the web build
-# cannot have. Raised for the founder as Q-15.
+# **THE REAL GATE IS NOT MINE TO WIRE.** Adding a web build to
+# `.github/workflows/ai-code-gates.yml` diverges it from its source — the
+# file is materialized from an `EXECUTABLE` block inside
+# `3_Engineering.md` — and editing that block is editing the
+# constitution. Adding to `evals/run_evals.py`'s `GATES` is anchor-branch
+# (Q-10). Both routes require a DISCLOSED anchor-branch act; I have taken
+# that act twice before, with disclosure, and chose to escalate rather
+# than take it for a web gate. So this follows the precedent the
+# fictional-register check set: **when a gate you may not wire blocks a
+# check, build the check where you may.** The suite IS gated. Raised for
+# the founder as Q-15.
 #
 # **WHAT THIS CANNOT DO, stated so no one reads it as more.** It is a
-# SOURCE scan. It proves the line has not been DELETED and that every
-# route component references it; it cannot prove the line RENDERS, or
-# renders first, or is announced. That needs a real render harness, which
-# `web/` does not have and which piece 4 owes. A source pin is not a
-# behaviour proof (§IX.11) — it is a tripwire against the one failure
-# that has already happened once: a component quietly disappearing.
+# SOURCE scan. It proves the line has not been DELETED and that the root
+# route renders it live; it cannot prove the line RENDERS, or renders
+# first, or is announced. That needs a real render harness, which `web/`
+# does not have and which piece 4 owes. A source pin is not a behaviour
+# proof (§IX.11) — it is a tripwire against the one failure that has
+# already happened once: a component quietly disappearing.
+#
+# ── WHY THE PER-LEAF CHECK CHANGED SHAPE, said loudly so a door can
+#    refuse the reasoning (v1.20: nothing here is weakened) ────────────
+# The old guard asserted that each of three named files contained the
+# token `<SafetyLine`. A door then walked SEVEN sabotages straight
+# through it: `{/* <SafetyLine /> */}` and `{false && <SafetyLine />}`
+# both passed (a token is not a render); `911` kept only in a JSX comment
+# passed (only `//` was stripped); a gutted `notFoundComponent` passed
+# (the identifier was still there); and a NEW matched route with a form
+# and no line passed (`roots` was a hardcoded 3-set). Worst of all,
+# `main.tsx` satisfied its own check VIA the 404 component — so the file
+# passed even though no matched route in it rendered the line.
+#
+# The cure made the line STRUCTURAL: the root route renders it, so every
+# matched route inherits it by construction, and the two leaf copies came
+# out rather than double-render. That makes "each leaf file contains the
+# token" FALSE BY DESIGN — the old assertion cannot survive the fix that
+# makes its property true everywhere. It is replaced by a strictly
+# stronger pair: the ROOT must render it LIVE (kills the comment and
+# dead-code sabotages, and the 404-satisfies-the-file hole), and EVERY
+# route must parent to the root (kills the new-route sabotage without a
+# hardcoded list). Nothing that was checked is now unchecked.
 import pathlib
 import re
 import unittest
@@ -34,6 +58,63 @@ WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src"
 
 #: The fictional demo register — the number a member is told to call.
 CAMPUS_SAFETY = "555-0199"
+
+
+def _strip_comments(src: str) -> str:
+    """Every comment form this file can hide in — `{/* … */}` FIRST,
+    because it wraps a `/* … */` and removing the inner one first would
+    strand the braces. A sabotage that hid the rendered `911` inside a
+    JSX comment walked through a guard that stripped only `//`."""
+    src = re.sub(r"\{\s*/\*.*?\*/\s*\}", "", src, flags=re.S)
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    return re.sub(r"//[^\n]*", "", src)
+
+
+def _group(src: str, start: int) -> str:
+    """The bracketed group whose OPENER is at `start`, to its match."""
+    depth = 0
+    for i in range(start, len(src)):
+        if src[i] in "([{":
+            depth += 1
+        elif src[i] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return src[start:i + 1]
+    return src[start:]
+
+
+def _value(src: str, start: int) -> str:
+    """A key's VALUE, from `start` to the next top-level comma or the end
+    of the enclosing group — so sibling ORDER is never pinned, and an
+    arrow function's own `()` does not end it early. (It did, in the
+    first draft: `defaultErrorComponent: () => <Stranded />` read as the
+    two characters `()`, and every leg of this guard failed at once.
+    A helper that ends a value at the first balanced bracket cannot read
+    the language this file is written in.)"""
+    depth = 0
+    for i in range(start, len(src)):
+        c = src[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                return src[start:i]
+            depth -= 1
+        elif c == "," and depth == 0:
+            return src[start:i]
+    return src[start:]
+
+
+def _root_component(src: str) -> str:
+    """The root route's `component` value, and nothing else. `\\bcomponent`
+    cannot match inside `notFoundComponent`/`errorComponent` — the
+    preceding character is a word character in both."""
+    m = re.search(r"createRootRoute\s*\(", src)
+    assert m, "createRootRoute is gone"
+    root = _group(src, m.end() - 1)
+    c = re.search(r"\bcomponent\s*:\s*", root)
+    assert c, "the root route has no `component`"
+    return _value(root, c.end())
 
 
 class MemberSurfaceFloorTest(unittest.TestCase):
@@ -46,49 +127,91 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # green — the guard could not tell a sentence ABOUT the number
         # from the number a member is shown. Same class as the SQL
         # lint's `strip_comments`, learned again one language over.
-        body = re.sub(r"//[^\n]*", "", f.read_text())
+        body = _strip_comments(f.read_text())
         self.assertIn("911", body,
                       "the standing line no longer shows 911 in anything "
                       "it RENDERS — only, at most, in a comment about it")
         self.assertIn(CAMPUS_SAFETY, body)
 
-    def test_EVERY_route_component_reaches_the_standing_line(self):
-        """A door found the branch where "every surface" was false: an
-        unmatched path fell through to the router's built-in Not Found
-        with no 911 line. The guarantee was four hand-repeated leaves,
-        not a structural one."""
-        roots = {"main.tsx", "ReportPage.tsx", "EmergencyHelp.tsx"}
-        found = {p.name for p in WEB.glob("*.tsx")}
-        self.assertTrue(roots <= found,
-                        f"a surface file vanished: {roots - found}")
-        for name in roots:
-            with self.subTest(surface=name):
-                # THE JSX USAGE, not the token. My own sabotage deleted
-                # `<SafetyLine />` from the report page and this passed,
-                # because the IMPORT still mentioned it — a guard that
-                # accepts an unused import as proof of a rendered line.
-                self.assertIn(
-                    "<SafetyLine", (WEB / name).read_text(),
-                    "an intake surface no longer RENDERS the standing "
-                    "911 line — §5.1a leg (i) says EVERY surface, ALWAYS; "
-                    "an import is not a render")
+    def test_the_ROOT_ROUTE_itself_renders_the_standing_line(self):
+        """**THE STRUCTURAL PROPERTY, and the one that was falsely
+        claimed.** The root's component used to be `() => <Outlet />`,
+        which renders nothing — so "fixed at the ROOT so a future route
+        inherits it" was true only of the two failure paths. A door's
+        `W8-NEW-intake-route-with-no-standing-line` survived 0/2.
+
+        Asserting it HERE, on the root's own component expression rather
+        than anywhere in the file, is what kills the hole where
+        `main.tsx` satisfied its own check via the 404 component."""
+        comp = _root_component(_strip_comments((WEB / "main.tsx").read_text()))
+        self.assertIn(
+            "<SafetyLine", comp,
+            "the ROOT route no longer renders the standing 911 line, so "
+            "no matched route inherits it — §5.1a leg (i) says EVERY "
+            "surface, ALWAYS, and a per-leaf habit is not 'always'")
+        # A DEAD RENDER IS NOT A RENDER. `{false && <SafetyLine />}` and
+        # `{null && …}` both satisfy a token check while showing nothing.
+        for dead in (r"false\s*&&\s*<SafetyLine",
+                     r"null\s*&&\s*<SafetyLine",
+                     r"undefined\s*&&\s*<SafetyLine"):
+            self.assertIsNone(
+                re.search(dead, comp),
+                "the standing line is rendered behind a falsy guard — it "
+                "is in the source and never on the page")
+
+    def test_EVERY_route_PARENTS_to_the_root_so_it_inherits_the_line(self):
+        """The replacement for the hardcoded three-file list. A new route
+        is safe **because** it hangs off the root that renders the line;
+        one that parents elsewhere silently opts out of the floor. This
+        needs no list, so it cannot go stale the way `roots` did."""
+        src = _strip_comments((WEB / "main.tsx").read_text())
+        routes = re.findall(r"createRoute\s*\(", src)
+        self.assertTrue(routes, "no child routes at all — the surface is "
+                                "gone, or this guard stopped finding them")
+        parents = re.findall(r"getParentRoute\s*:\s*\(\)\s*=>\s*(\w+)", src)
+        self.assertEqual(
+            len(parents), len(routes),
+            "a route declares no parent, so what it inherits is unknown")
+        self.assertEqual(
+            set(parents), {"rootRoute"},
+            f"a route parents to something other than the root ({set(parents)})"
+            " — it does not inherit the standing 911 line, and §5.1a leg "
+            "(i) has no exception for a route someone was in a hurry with")
 
     def test_the_router_covers_the_UNMATCHED_and_CRASHED_paths(self):
-        """Both fixed at the ROOT so a future route inherits it. A member
-        who mistypes a link, or meets a crash, is exactly the person who
-        should not lose the number."""
-        body = (WEB / "main.tsx").read_text()
-        for hook in ("notFoundComponent", "errorComponent"):
-            with self.subTest(hook=hook):
-                self.assertIn(hook, body,
-                              "an unmatched or crashed path renders a page "
-                              "nobody designed, with no 911 line on it")
+        """A member who mistypes a link, or meets a crash, is exactly the
+        person who should not lose the number.
 
-    def test_this_guard_says_what_it_cannot_do(self):
-        """The guard's own honesty, pinned. A source scan that let itself
-        be read as a render proof would be the pin-on-prose failure in a
-        new costume — and this file exists because a green tick was
-        mistaken for a floor once already."""
+        **THE HOOK MUST RENDER SOMETHING THAT CARRIES THE LINE.** Naming
+        the hook proved nothing: a door gutted `notFoundComponent` to
+        `<p>Not Found</p>` and to a bare error message, keeping the
+        identifier, and both survived 0/2."""
+        src = _strip_comments((WEB / "main.tsx").read_text())
+        for hook in ("notFoundComponent", "errorComponent",
+                     "defaultNotFoundComponent", "defaultErrorComponent"):
+            with self.subTest(hook=hook):
+                m = re.search(rf"\b{hook}\s*:\s*", src)
+                self.assertIsNotNone(
+                    m, "an unmatched or crashed path renders a page nobody "
+                       "designed, with no 911 line on it")
+                self.assertIn(
+                    "Stranded", _value(src, m.end()),
+                    f"{hook} no longer renders the page that carries the "
+                    "911 line — the hook is present and hollow")
+        # …and the page those hooks name must itself carry the number.
+        self.assertRegex(
+            src, r"function Stranded[\s\S]*?<SafetyLine",
+            "`Stranded` no longer renders the standing line, so every "
+            "failure path is a dead end for a frightened person")
+
+    def test_this_guard_DISCLOSES_its_own_limit(self):
+        """**This guards a DISCLOSURE, not a behaviour, and that is the
+        whole of its claim.** A door called the earlier version a pin on
+        prose about prose. It is — deliberately. The caveat is
+        load-bearing because a green tick was mistaken for a floor once
+        already, and deleting it would let this file be quoted as a
+        render proof it can never be. Kept, renamed to say so, and not
+        dressed up as more."""
         header = pathlib.Path(__file__).read_text()[:4000]
         self.assertIn("it cannot prove the line RENDERS", header)
 

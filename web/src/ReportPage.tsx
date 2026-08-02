@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { SafetyLine } from './SafetyLine'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
 // here: the standing safety line above everything (SafetyLine) · the
@@ -72,7 +71,6 @@ export function ReportPage() {
 
   return (
     <main>
-      <SafetyLine />
       <h1>Report a campus issue</h1>
       <p className="dim">
         Reporting as {DEV_MEMBER} (local dev session — fictional).

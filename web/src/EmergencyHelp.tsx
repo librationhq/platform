@@ -1,12 +1,10 @@
 import { Link } from '@tanstack/react-router'
-import { SafetyLine } from './SafetyLine'
 
 // The safety-desk handoff surface (§5.8: the handoff channel is
 // model-free by design). Static, immediate, no AI in the path.
 export function EmergencyHelp() {
   return (
     <main>
-      <SafetyLine />
       <h1>If someone may be in danger</h1>
       <p>
         <strong>Call 911 now.</strong> Then, if you can, tell Campus
