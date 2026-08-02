@@ -128,6 +128,40 @@ class ConsoleReadPathTest(unittest.TestCase):
             self.assertNotIn(banned, fields)
         self.assertEqual(QueueRow.model_config.get("extra"), "forbid")
 
+    def test_the_reader_reaches_NOTHING_ELSE_in_the_whole_database(self):
+        """The CLASS version, not the instance. Guarding `spine.reports`
+        proves nothing if reporter identity is reachable one table over —
+        `report_media` refs, `intake_meta.report_meta`'s device metadata,
+        an `events` payload, an appeal. This enumerates every relation in
+        every non-system schema and asserts the reader can read exactly
+        one of them, so a FUTURE migration that grants too much fails
+        here rather than in front of a person."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT table_schema || '.' || table_name "
+                        "FROM information_schema.tables WHERE table_schema "
+                        "NOT IN ('pg_catalog', 'information_schema')")
+            rels = [r[0] for r in cur.fetchall()]
+        self.assertGreater(len(rels), 40, "the enumeration found almost "
+                                          "nothing — it is not reaching "
+                                          "the schema")
+        readable = [r for r in rels
+                    if self._as_reader(f"SELECT * FROM {r} LIMIT 0") != "DENIED"]
+        self.assertEqual(readable, ["console.queue"],
+                         "the console reader can read something other than "
+                         "its own projection")
+
+        # …and no granted COLUMN anywhere is reporter-identifying.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT column_name FROM "
+                        "information_schema.column_privileges "
+                        "WHERE grantee = 'spine_console_reader'")
+            granted = {r[0] for r in cur.fetchall()}
+        self.assertTrue(granted, "no column grants found — this witness is "
+                                 "measuring nothing")
+        for banned in ("reporter_ref", "device_meta", "content_ref",
+                       "reporter", "provenance"):
+            self.assertNotIn(banned, granted)
+
     # ── tenancy ───────────────────────────────────────────────────────
     def test_a_FOREIGN_tenants_cards_are_absent_AND_a_superuser_sees_them(
             self):
