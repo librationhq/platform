@@ -25,8 +25,12 @@ sorted; checked items are pruned once their proof is in the record.*
 > commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
 > due ≤2026-08-07 (the contract's stated de-facto postures operate
 > meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-13 CLOSED 2026-08-01 (`24db990`); G-14 is IN
-> FLIGHT.**
+> reminder). **G-13 CLOSED 2026-08-01 (`24db990`); G-14 CLOSED
+> 2026-08-02 (`848f835`) — §6 step 2 built on twelve doors, 259/259,
+> oracle green by exit code. NEXT: G-3 FIRES 2026-08-03 and takes
+> precedence on that date (the first-office monthly deep witness audit,
+> prepared but NOT filed — the examination happens ON the date and is
+> never backdated). Then §6 step 3, the operator console.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -111,8 +115,104 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Next
 
-- [ ] **G-14 · VERTICAL SLICE 2 — the U-pipeline (U1–U8) on pinned
-      models** [OPENED 2026-08-01 on G-13's close]. §6 step 2, next in
+- [x] **G-14 · CLOSED 2026-08-02 — §6 STEP 2 IS BUILT: the U-pipeline
+      (U1–U8) on the real store, TWELVE DOORS, every finding cured
+      red-first.** 28 commits · **259/259 · oracle GREEN BY EXIT CODE ·
+      every migration applied live · pushed (`848f835`).** LANDED:
+      **piece 1** the typed stage contracts + the `ai_runs` envelope
+      (E5.2's injection firewall made of TYPES, not prompt instructions;
+      §5.7's atomicity) · **piece 2** §5.1's DAG and its fast-fail
+      breaker (three doors) · **piece 3** U2 bound to the ratified
+      taxonomy release rather than quoting it · **piece 4** §5.1a(iii)
+      + (iv)'s triage floor (two doors) · **piece 5** the client seam —
+      §5.1's "the call ABORTS" made real on the socket (four doors) ·
+      **piece 6** the recorded-transcript replay harness, Q-8's CI half.
+      Two forward migrations the pieces demanded: **0013** the durable
+      intake tier + the staging indexes, **0014** `reports_by_card` +
+      `intake_priority` NOT NULL (withdrawing three overstated numbers
+      from 0013's own header).
+
+      **THE FINDINGS WORTH KEEPING — a person's safety was in each.**
+      A tripwire hit could land as `normal` and sort 21st of 21, because
+      the drain re-admitted with the tier computed under the lexicon at
+      QUEUE time and the lexicon only grows: the card said
+      `overlay='engaged'`, the sealed event said `tripwire.hit=True`,
+      and the tier said ordinary. · Six routine connection errors buried
+      an understood GAS-LEAK card from first of seven to last, because
+      one literal (`refusal`) meant both "the model declined" and "the
+      wire failed", and §5.1a(iii) floors the first on the strength of
+      what it implies about CONTENT. · `person_implicating` returned
+      `bool`, so an all-abstained pipeline was indistinguishable from
+      "every step said no" — the reporter shield silently stopped
+      elevating in the window §5.1a calls most dangerous, **and my own
+      test had pinned that bug as law.** · The rounds were SERIAL while
+      three places claimed parallelism (16.06s against a ≤5s promise). ·
+      A step that never left our own queue was sealed `first_progress`
+      with a 4003ms latency and a real pinned model id, in a table where
+      UPDATE raises — the provider was never asked. · **Our own abort
+      was sealed as the provider's fault**: `IncompleteRead` subclasses
+      `HTTPException`, not `OSError`, so aborting a socket mid-chunk —
+      which is what the watchdog DOES — slandered the provider in an
+      immutable row. · **The frame cap was never a stream cap**: every
+      frame legal and under the per-frame limit, forever, reached 6.2 GB
+      before anything stopped it. · And the 64 KB cap in the cure for
+      THAT killed this repo's own `web_search_tool_result` fixture — a
+      real answer refused as a protocol violation, the allowlist P0
+      inverted inside its own cure.
+
+      **WHAT THIS GOAL TAUGHT ABOUT THE WORK.** Eleven of my own claims
+      were false and were caught by doors — a serial sabotage's numbers,
+      "a success may never open it", "the per-step read cannot fire
+      within a round", a pool shutdown that shut nothing, an index
+      measured against the wrong table, a lexicon-bump count, a
+      docstring quoted backwards as its own warrant, "the call NEVER
+      terminates", a flake I recorded as unreproducible that was 14.3%,
+      a register check whose telephone half had NEVER ONCE FIRED (78
+      emails matched, ZERO numbers, while `contracts.py` carried a
+      fictional `+1-555-0142` the pattern could not see), and that same
+      check's stated REASON FOR EXISTING, which named a file carrying no
+      person-details at all. **Every one read as true when written.**
+      The pattern is not carelessness; it is that a measurement taken to
+      confirm an idea will confirm it. · **Sabotage escapes taught more
+      than sabotage successes** — seven of mine escaped: three aimed at
+      the wrong guard, one proved a property of Python rather than of my
+      code, one had a tiebreak hiding the rank it tested, one was a
+      mutation that was not a regression, and one was aimed at a fixture
+      whose `error` was already a dict. Each escape named the property
+      more exactly than the passing test had. · **And I pushed a commit
+      with the oracle RED**, because `grep RESULT` exits 0 on "RED"
+      exactly as on "GREEN". Verification is by EXIT CODE now, always
+      (`f868b0d`; the standing rule was written before this close and
+      had no docket row of its own — it has one below).
+
+      **THE BOUNDARY, recorded rather than looped on.** Four consecutive
+      doors found me wrong about what the provider's wire does, each via
+      a more careful reading of the same documentation. **There is no
+      ground truth here without a credential** — that whole class
+      converges against ONE live smoke call. The settleable half is
+      cured; the protocol-SHAPE half is routed to Q-8/Q-9/Q-11. A
+      routing, not a halt.
+
+      **WHAT IS NOT CLOSED, declared rather than implied:**
+      §5.1a(iii)'s other half is unbuilt — "under an open breaker the
+      intake surfaces elevate the 911 line to a prominent interstitial";
+      `pipeline.py`'s pure `is_open` was hardened FOR that named reader,
+      so the repo knows it is owed. · **THE COVENANT GAP** (pre-existing,
+      loudest): a poisoned overflow row's whole payload — the member's
+      verbatim words — is copied into `spine.staging_quarantine` and the
+      queue row deleted, where NO crypto-shred can reach it; door F4's
+      stated reason for deleting the queue row was precisely to stop
+      that. · Four cures from `55ae265` still have no witness. · The
+      floor cures the tier a report LANDS with, not its WAIT —
+      `_CLAIM_SQL` still claims by the stale queue `priority`. ·
+      `spine.cards` wants the same never-deleting index doctrine (5.9x
+      measured) · `intake_priority` is not in the sealed payload, so the
+      chain cannot say why a card sorted where it did · NAMES in
+      fixtures stay a human review duty, unmechanised by design and said
+      so in the register module. · Six gate-check placeholders still
+      warn-not-pass, including `pii-lint` — which is why the register
+      check was built as a TEST where I may build, the gate being his
+      (Q-10). §6 step 2, next in
       the ruled order: step 1 closed as G-12 and G-13 hardened it. Build
       U1–U8 over the `spine.ai_runs` envelope 0004 already carries,
       shield-scoped per §5.1, with D-015's flow record. **§5.1's LEP
@@ -1184,6 +1284,32 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the ELEVENTH + TWELFTH doors (2 P0s, 3 P1s, 4 P2s,
+      6 P3s — all cured but the two below).** Both P0s were in the
+      client seam and both were MY OWN cure's doing: `IncompleteRead`
+      subclasses `HTTPException`, so our own mid-chunk abort sealed
+      `transport_error` against the provider; and the per-frame cap I
+      had just added was never a stream cap, so 6.2 GB was reachable
+      through frames that each pass the check. **Residues NOT cured:**
+      `ProviderStreamError` carries no `events` where `StreamTruncated`
+      does — dispositioned rather than dropped, because nothing consumes
+      it (`_await_round` seals `failure_kind`, no caller reads partial
+      content) and on the `oversized_stream` path it would retain the
+      very megabytes the cap exists to refuse; **build it when a consumer
+      exists, and not before** · the frame table still pins one layer
+      above where the vendor varies · there is still no production caller
+      of `run_pipeline` and no PROMPT BUILDER, so every golden prompt is
+      synthetic · iteration 1 of the broken-shape witness runs `setUp`
+      twice, leaking an orphan card.
+- [ ] **DOCKET · VERIFY BY EXIT CODE, NEVER BY GREPPING OUTPUT** — the
+      standing rule from `f868b0d`, which had no row of its own until
+      G-14's close. **I pushed a commit with the oracle RED** because
+      `grep RESULT` exits 0 on "RED" exactly as it does on "GREEN"; an
+      `&&` chain through a grep reports success for a failing gate.
+      Always `run_evals.py > /tmp/o.txt 2>&1; echo $?`. The general form
+      is worth more than the instance: **a verification step that cannot
+      distinguish pass from fail is not a verification step**, and it
+      reads as one right up until it matters.
 - [ ] **DOCKET · leg 1's residues** (the throttle's two doors; none
       changes what the code does to a report, all measured). **A
       burst-deferred row has no drainer for its window** — `_CLAIM_SQL`
