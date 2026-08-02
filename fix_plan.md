@@ -1385,8 +1385,23 @@ sorted; checked items are pruned once their proof is in the record.*
       the grantee must be NAMED, which means the schema must create the
       app role — the argument 0015's own header makes about `spine_app`
       before reintroducing the identical shape ·
-      **P1-5, the worst one left: TWO RANKINGS, AND THE CONSOLE IS THE
-      QUIET INBOX.** `intake_rank` hoists every LEP card unconditionally
+      **P1-5 — CURED `1b0dce6`.** The floor now lives in ONE place
+      (`spine.card_triage_signals` + `spine.triage_rank`, migration 0018)
+      and `order.py` and `console.queue` are both consumers; copying the
+      rule into the view would have made a third truth. `order.py`'s
+      nineteen witnesses, untouched, are the proof the extraction was
+      faithful. Two existing tripwires were RE-AIMED, never deleted —
+      the trigger-set guard now reads `pg_get_viewdef` (what is
+      INSTALLED, a stronger target than the Python string it pinned),
+      and the damper's drift guard follows the law array into 0018 the
+      way it already reads 0010's and 0013's copies. **Learned by
+      measurement: a nested `security_invoker` view ESCAPES the definer
+      boundary** — a definer view switches the permission check for its
+      own base relations but does not `SET ROLE`, so the signals view
+      was checked against the revoked reader. **And my own class guard
+      caught my own `GRANT … TO PUBLIC`** within the minute, because
+      PUBLIC includes the reader. The original finding, kept:
+      **TWO RANKINGS, AND THE CONSOLE WAS THE QUIET INBOX.** `intake_rank` hoists every LEP card unconditionally
       while `order.py` explicitly REFUSES to hoist a non-degraded one
       ("exactly the invention that paragraph refused"), and the console
       has no notion of a model REFUSAL at all — so a refused card sorts
