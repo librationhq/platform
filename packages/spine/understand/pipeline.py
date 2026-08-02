@@ -615,9 +615,34 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
     `triage_order`, which filters on `triage_review`, returned empty in
     production forever.
     """
+    # **COMPARE-AND-SWAP, NOT SELECT-THEN-UPDATE.** The first version
+    # took `SELECT … FOR UPDATE` and then updated unconditionally, and a
+    # door measured what that costs: on an AUTOCOMMIT connection — which
+    # is what the API and every test use — each statement is its own
+    # transaction, so the row lock is released before the UPDATE runs. A
+    # concurrent writer moved the card to `triage_review` between the two
+    # statements and this function DRAGGED IT BACK to `understanding` —
+    # out of `triage_order`, which is the §5.1a floor queue. A card
+    # silently removed from the safety queue is the "quiet morning" this
+    # slice has now been warned about twice.
+    #
+    # On a TRANSACTIONAL caller the same line was wrong the other way:
+    # the door measured the lock held for the caller's whole transaction
+    # — all eight model calls — while nothing declared which mode was
+    # required. The CAS needs neither: one atomic statement, and if it
+    # matches nothing we ask why rather than assuming.
+    #
+    # `_seal_pipeline` fifty lines below already carried this discipline
+    # (`AND base = 'understanding'`). It was present in one half of the
+    # commit and absent in the other.
     with conn.cursor() as cur:
+        cur.execute("UPDATE spine.cards SET base = 'understanding' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND base = 'received'", (tenant_id, card_id))
+        if cur.rowcount == 1:
+            return
         cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
+                    "AND card_id = %s", (tenant_id, card_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(f"no card {card_id!r} in this tenant")
@@ -626,10 +651,6 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
                 f"the pipeline will not start on a card in {row[0]!r}: "
                 "§5.9 runs u_pipeline_start from `received`, and a card "
                 "further along belongs to whatever moved it")
-        if row[0] == "received":
-            cur.execute("UPDATE spine.cards SET base = 'understanding' "
-                        "WHERE tenant_id = %s AND card_id = %s",
-                        (tenant_id, card_id))
 
 
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,

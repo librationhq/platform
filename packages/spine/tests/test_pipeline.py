@@ -975,30 +975,35 @@ class DegradedLandingTest(unittest.TestCase):
         also passes, because on the happy path two transactions look
         exactly like one. §5.7 is about the UNHAPPY path.
 
-        The event FK to `spine.event_literals` gives a clean way to make
-        the seal fail after the move is staged: an unknown literal is
-        refused BY NAME. If the two are one transaction the card is
-        still in `understanding`; if they are not, it has silently
-        advanced to `triage_review` with nothing in the record saying
-        why."""
-        card = self._card()
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.cards SET base = 'understanding' "
-                        "WHERE tenant_id = %s AND card_id = %s",
-                        (db_util.TENANT, card))
-        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+        **AND THE SECOND VERSION WAS BLIND BY CONSTRUCTION.** It failed
+        the INSERT with an unknown literal — but `_seal_pipeline` does
+        INSERT then UPDATE, so failing the first statement means the
+        second never runs, transaction or no transaction. A door
+        measured it: dropping `conn.transaction()` entirely SURVIVED the
+        full 307-test suite 0/2, while the commit message claimed
+        "caught 2/2". The property was real and guarded by nothing.
+
+        **The failure has to be on the SECOND statement**, which is the
+        direction where ordering makes atomicity load-bearing. A card
+        that is NOT in `understanding` makes the CAS match zero rows and
+        the landing raise — after the event is already staged. One
+        transaction: the event is gone. Two: an event survives for a
+        move that never happened, which is the corruption this docstring
+        names."""
+        card = self._card()          # base = 'received', not 'understanding'
+        with self.assertRaises(ValueError):
             P._seal_pipeline(self.conn, db_util.TENANT, card,
-                             "understand.made_up_literal", ["u1"], ["x"],
+                             "understand.pipeline_degraded", ["u1"], ["x"],
                              gated=False, route="triage_review")
-        self.assertEqual(
-            self._base(card), "understanding",
-            "the card advanced even though its proof event was refused — "
-            "an unexplained state change in an append-only system")
+        self.assertEqual(self._base(card), "received")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
                         "tenant_id = %s AND card_id = %s",
                         (db_util.TENANT, card))
-            self.assertEqual(cur.fetchone()[0], 0)
+            self.assertEqual(
+                cur.fetchone()[0], 0,
+                "the proof event SURVIVED a landing that raised — a record "
+                "of something that is not so, in an append-only store")
 
     def test_a_CLEAN_run_does_not_land_the_card_in_triage(self):
         """The discriminator. "Everything goes to triage_review" would
@@ -1030,11 +1035,26 @@ class DegradedLandingTest(unittest.TestCase):
         with the breaker OPEN → the card lands `triage_review` → an
         operator reads it in `console.queue`. Measured end to end.
 
-        **THE BREAKER IS ASSERTED OPEN BEFORE THE CLOCK STARTS.** A
-        green 5-second test against a CLOSED breaker measures nothing at
-        all — it measures the happy path and calls it degradation. That
-        is the trap this campaign has hit five times, and it would be
-        especially cheap to hit here because the degraded path is FAST.
+        **THE BREAKER BEGINS CLOSED, BECAUSE THE LAW SAYS SO.**
+        ARCHITECTURE §5.1, in the sentence that explains why: the
+        breaker "opens the circuit *ahead of* per-step timeouts …
+        **AC-5 must begin breaker-CLOSED and time the first failure.**"
+
+        The previous version asserted the breaker OPEN and presented
+        that as rigor. It inverted the law's own reasoning: breaker-open
+        is the CHEAP path — `admit()` refuses at u1, the DAG gates, one
+        row seals — and a door measured the consequences. The "model
+        down" client was invoked **zero times**; the whole simulation of
+        a dead provider never ran, and the test would have behaved
+        identically with `call=None`. Elapsed was **0.024s against a
+        5.0s literal** — 208x slack, which is not a bound.
+
+        Closed-first-failure is the expensive path the budget was
+        written for: the first hung call rides the 4s first-progress
+        budget (`BUDGETS`, law-quoted from §5.1) before anything opens.
+        A door measured **4.04s — 81% of AC-5's budget** — and nothing
+        witnessed it. **That thin margin is the finding, not a reason to
+        loosen the assertion.**
 
         **WHAT THIS DOES NOT PROVE, said plainly:** nothing in
         production composes these two steps. There is no production
@@ -1046,16 +1066,19 @@ class DegradedLandingTest(unittest.TestCase):
         from packages.spine.intake.damper import submit_report
 
         health = P.ProviderHealth()
-        for _ in range(20):
-            health.record(ok=False)
-        self.assertTrue(
+        self.assertFalse(
             health.is_open,
-            "the breaker is CLOSED, so this measures the happy path and "
-            "calls it degradation — the witness cannot reach its own "
-            "condition")
+            "the breaker is already OPEN, so this times the cheap path — "
+            "§5.1 requires AC-5 to begin breaker-CLOSED")
 
-        def dead(step, prompt, on_progress):
-            raise P.CallAborted("hard_timeout")
+        # A provider that HANGS, not one that raises instantly. The
+        # instant-raise client never exercised the budget at all.
+        hung = []
+
+        def hangs(step, prompt, on_progress):
+            hung.append(step)
+            time.sleep(30)          # bounded by the 4s first-progress budget
+            return _claim(step)
 
         started = time.monotonic()
         out = submit_report(
@@ -1071,12 +1094,16 @@ class DegradedLandingTest(unittest.TestCase):
                          "not the ADMITTED path AC-5 is about")
         P.run_pipeline(
             self.conn, tenant_id=db_util.TENANT, card_id=out["card_id"],
-            call=dead, prompts={s: f"prompt for {s}" for s in C.STEPS},
+            call=hangs, prompts={s: f"prompt for {s}" for s in C.STEPS},
             input_refs=["report:1"], health=health,
             taxonomy_release="issue-taxonomy/v0",
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
         rows = read_queue(self.conn, tenant_id=db_util.TENANT).rows
         elapsed = time.monotonic() - started
+        self.assertTrue(
+            hung, "the provider stub was never called, so nothing about a "
+                  "dead model was exercised — the old witness invoked it "
+                  "ZERO times and still passed")
 
         row = next((r for r in rows if r.card_id == out["card_id"]), None)
         self.assertIsNotNone(
@@ -1151,6 +1178,68 @@ class DegradedLandingTest(unittest.TestCase):
             "surfaces elevate the 911 line to a prominent interstitial.' "
             "Q-14 asks how breaker state should be shared; answer it "
             f"before this ships. Callers: {callers}")
+
+    def test_a_concurrent_move_is_NOT_dragged_back_out_of_triage(self):
+        """A door measured `enter_understanding` pulling a card from
+        `triage_review` BACK to `understanding` — out of `triage_order`,
+        which is the §5.1a floor queue. `SELECT … FOR UPDATE` then an
+        UNCONDITIONAL update: on an autocommit connection each statement
+        is its own transaction, so the lock was released before the
+        update ran.
+
+        The compare-and-swap needs no lock. Simulated here by moving the
+        card exactly as a concurrent writer would, between the read the
+        old code did and the write it then made."""
+        card = self._card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'triage_review' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+        P.enter_understanding(self.conn, tenant_id=db_util.TENANT,
+                              card_id=card)
+        self.assertEqual(
+            self._base(card), "triage_review",
+            "a card already in the operator's triage queue was dragged "
+            "back to `understanding` — out of the §5.1a floor queue")
+
+    def test_the_pipeline_REFUSES_a_card_past_the_start_states(self):
+        """`_MAY_START` is the permitted start set, and a door found a
+        mutant that WIDENED it (adding `active`, `resolved`, `merged`)
+        surviving the full suite: one from/to pair was pinned, the SET
+        was not. The docstring promises "any OTHER state means something
+        else has taken the card and the pipeline must not quietly write
+        over it"; nothing held it to that."""
+        for state in ("triaged", "active", "routing_exception"):
+            with self.subTest(state=state):
+                card = self._card()
+                with self.conn.cursor() as cur:
+                    cur.execute("UPDATE spine.cards SET base = %s WHERE "
+                                "tenant_id = %s AND card_id = %s",
+                                (state, db_util.TENANT, card))
+                with self.assertRaises(ValueError):
+                    P.enter_understanding(self.conn,
+                                          tenant_id=db_util.TENANT,
+                                          card_id=card)
+                self.assertEqual(self._base(card), state,
+                                 "the refusal still wrote to the card")
+        # …and the permitted ones are permitted, or "refuses everything"
+        # would pass the loop above.
+        for state in P._MAY_START:
+            with self.subTest(allowed=state):
+                card = self._card()
+                with self.conn.cursor() as cur:
+                    cur.execute("UPDATE spine.cards SET base = %s WHERE "
+                                "tenant_id = %s AND card_id = %s",
+                                (state, db_util.TENANT, card))
+                P.enter_understanding(self.conn, tenant_id=db_util.TENANT,
+                                      card_id=card)
+
+    def test_a_MISSING_card_is_refused(self):
+        """The door's `P11-missing-card-not-refused` survived 0/2."""
+        import uuid as _u
+        with self.assertRaises(ValueError):
+            P.enter_understanding(self.conn, tenant_id=db_util.TENANT,
+                                  card_id=str(_u.uuid4()))
 
     def test_the_transition_matches_the_STATE_MACHINE_model(self):
         """One truth about the machine. G-4 built an executable model;
