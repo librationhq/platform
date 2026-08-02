@@ -131,8 +131,64 @@ sorted; checked items are pruned once their proof is in the record.*
       the store and becomes an invariant of a projection. **That is the
       covenant surface of this goal and it is piece 1.**
 
-      - [x] **piece 1 · DONE (`0015` + `console/queue.py`) — the read
-            path is shielded by a GRANT, not by a habit.** The role
+      - [x] **piece 1 · CLOSED 2026-08-02 — the operator read path, on
+            TWO DOORS, ~15 cure commits and TEN migrations (0015–0024).**
+            **298/298 · db-apply GREEN LIVE.** The system's first read
+            path: `console.queue` + `console.intake_backlog`, DEFINER
+            views owned by an unprivileged `spine_console_owner`, read by
+            a `spine_console_reader` that holds SELECT on those two
+            relations and — verified per column, by
+            `has_column_privilege` — on **nothing else in the database**.
+
+            **WHAT THE DOORS FOUND, and the shape repeats:** the first
+            door's P0 was that every shield witness ran through the TEST
+            FILE'S OWN helper, so deleting `SET LOCAL ROLE` from the
+            production function served **198 foreign-tenant cards** with
+            269 tests green. The second door's P1-2 was the same failure
+            one layer out: my class guard asked `grantee = 'reader'` and
+            probed `SELECT *`, and a one-line `GRANT … TO PUBLIC` handed
+            it reporter identity with 284 tests green. **Both times the
+            guard was measuring the shape of its own question rather than
+            the property.** The cure both times was to ask the thing
+            itself — the production function, then the privilege system.
+
+            **AND MY CURES CARRIED THREE OF THE DEFECTS.** 0019's
+            `content_shredded` re-created 0016's own card-scope finding
+            two commits later, on the same view, beside the expression
+            that cures it. 0018's extraction made the session GUC
+            load-bearing for `triage_order` — a mismatch returns an
+            EMPTY QUEUE, which on the §5.1a floor reads as a quiet
+            morning. And my snapshot pin matched my own COMMENT. **A cure
+            is the most dangerous code (§IX.9), and the evidence is that
+            three of them were.**
+
+            **WHAT IT LEARNED THAT OUTLIVES IT:** a nested
+            `security_invoker` view escapes the definer boundary ·
+            `CREATE OR REPLACE VIEW` erases reloptions, so a declared
+            property silently became a default · `GRANT … TO PUBLIC` is a
+            grant to the reader you just revoked · PostgreSQL checks role
+            membership against the SESSION user · psycopg auto-prepares,
+            so a warm connection never sees an `ALTER ROLE` · and the
+            non-flattenability that PROTECTS the tenant belt is exactly
+            what stopped a caller's `WHERE` reaching the scan (337→95 ms
+            once the filter moved inside).
+
+            **NOT CLOSED, declared:** the console is UNAUTHENTICATED
+            (Q-13 — not "auth was forgotten": §6 declares Phase-1-local
+            auth a non-goal, and every prior endpoint was a WRITE; a read
+            path inverts that) · the app connects as SUPERUSER so RLS is
+            bypassed on the WRITE path (Q-12) · `0015`'s grant is aimed
+            at `CURRENT_USER`, which couples the reader to whoever
+            applied the migration — legible now, named when Q-12 rules ·
+            **`0021`–`0024` HAVE NOT BEEN REVIEWED BY ANY DOOR** and
+            should ride piece 2's · `content_shredded` reads
+            `dek_registry.shredded_at` because `retention.shredded` is
+            unbuilt, and says so · existence-scoping for the implicated
+            chain is owed once routing lands, and is TRIPWIRED.
+
+            *(The original entry, kept because its claim is what the
+            doors tested:)* **the read path is shielded by a GRANT, not
+            by a habit.** The role
             `spine_console_reader` (NOSUPERUSER NOBYPASSRLS, NOLOGIN —
             reached by `SET LOCAL ROLE` inside the read transaction, so
             no second credential exists) holds **column-level** SELECT on
