@@ -235,6 +235,53 @@ sorted; checked items are pruned once their proof is in the record.*
       recorded reason unbuilt · the statespec's
       `routing_success`/`routing_exception`/`manual_route` are **not yet
       driven by this resolver** · AC-11's property suite unstarted.
+      **✅ PIECE 3 BUILT (`packages/spine/route/apply.py`) — THE SEALS,
+      THE STATE MACHINE, THE CALENDAR, THE OVERRIDE.**
+      **NOTHING HERE INVENTED A TRANSITION OR A LITERAL, and reading the
+      repo first has now saved this goal THREE TIMES.**
+      `spine.event_literals` (0002) **already contained** `route.resolved`
+      and `route.exception` — a closed vocabulary that would have refused
+      an invention at the database. `statespec/model.py` **already
+      defined** `routing_success` / `routing_exception` / `manual_route`
+      with their guards and effects, and `REFINEMENT` **already mapped**
+      each to its literal — including **`manual_route → route.resolved`,
+      which I would have guessed wrong** (I would have invented a
+      `route.overridden`). So the UPDATE's target state is **COMPUTED BY
+      THE STATESPEC'S OWN EFFECT FUNCTION**, not hand-copied: a second
+      copy of a state machine is a second thing to keep true, and when
+      they disagree the copy that moves real cards wins while the
+      explorer-proven one becomes decoration.
+      **THE CALENDAR IS NO LONGER A LIE IN THE SIGNATURE.** §5.2's fourth
+      input was accepted and ignored. Now the owner must ANSWER IN THE
+      WINDOW: at after-hours an elevator report falls past the dark
+      vertical-transport desk to `seat-facilities-oncall`, and **the fall
+      is recorded in the rule path** so an operator can see why it was not
+      the lift desk. **The release semantic is decided and recorded, not
+      left implicit:** a seat with NO `scheduled_at` is available in every
+      window; a seat WITH them must list this one. Silence means "no
+      rota", not "never on duty" — the other reading lays a trap for
+      whoever writes the next graph.
+      **THE OVERRIDE REFUSES A BLANK REASON AND AN UNNAMED ACTOR.** §5.2
+      says the override IS recorded with a reason; "a reason may be
+      supplied" is a different sentence. And it seals `_actor.type =
+      "human"` where everything else seals `system_job`, so the record
+      can tell **who actually decided**.
+      **SABOTAGE: 8 mutants CAUGHT 2/2** (atomicity · unconditional CAS ·
+      hand-copied target state · rule path unsealed · reason not required
+      · override sealed as a system job · calendar ignored again ·
+      unscheduled seat treated as never-available).
+      **AND THE ATOMICITY WITNESS WAS BLIND, in a way my own standing
+      lesson had already named.** Deleting `conn.transaction()` SURVIVED
+      0/2: the CAS RAISES before the INSERT, so that path never needed a
+      transaction. *A single-leg atomicity witness is blind in one
+      statement order* was already on the list and I wrote the blind
+      version anyway. The second leg now forces the INSERT to fail — an
+      illegal literal meeting the closed vocabulary's real FK, no mocking
+      of the database — and asserts the card is back in `triaged`.
+      **Re-measured: CAUGHT 2/2.**
+      **NOT DONE:** AC-11's property suite is still unstarted · the
+      resolver is not called by any live intake path (nothing routes a
+      real card yet) · existence-scoping is still owed.
       **DESIGN PASS DONE 2026-08-03, before any schema** (full doc:
       `<scratchpad>/g16_design.md`). **E2.1: T0 sandbox, pre-cliff; tier
       T1** — synthetic campus, fictional register, nothing here reaches a

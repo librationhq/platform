@@ -1,0 +1,188 @@
+"""§5.2's remaining sentences: the seals, the state machine, the override.
+
+    Ownership is a typed assignment: `{owner_ref, accepted_sla,
+    ack_deadline}`; acknowledgment clocks start at assignment;
+    `route.resolved` / `route.exception` sealed. … a human can always
+    override (override recorded with reason).
+
+**NOTHING HERE INVENTS A TRANSITION OR A LITERAL.** Both were already
+law before this file existed, and reading the repo rather than
+reproducing it has now saved this goal three times:
+
+  * `spine.event_literals` (0002) already contains `route.resolved` and
+    `route.exception` — the vocabulary is closed and they were in it.
+  * `statespec/model.py` already defines `routing_success`,
+    `routing_exception` and `manual_route`, each with its guard and its
+    effect, and `REFINEMENT` already maps each to the literal it seals
+    (including `manual_route → route.resolved`, which I would have
+    guessed wrong).
+
+So the state change below is **computed by the statespec's own effect
+function** and then written, rather than hand-copied into an UPDATE. A
+second copy of a state machine is a second thing to keep true; when they
+disagree, the one that moves real cards wins and the proven one becomes
+decoration.
+"""
+from __future__ import annotations
+
+import json
+
+from packages.spine.route.resolve import Assignment, RoutingException, resolve
+from packages.spine.statespec.model import (
+    Base, CardState, Protect, Resolve, REFINEMENT, actions)
+
+
+def _action(name):
+    for act in actions():
+        if act.name == name:
+            return act
+    raise KeyError(
+        f"the statespec has no action {name!r}. It is the law for what a "
+        "card may do; a routing path that names a transition the model "
+        "does not define is a path the explorer has never proved")
+
+
+def _literal(action_name: str) -> str:
+    """The proof literal this action seals, READ FROM `REFINEMENT`.
+
+    `manual_route` seals `route.resolved`, not some `route.overridden` I
+    would have invented — an operator routing by hand still resolves the
+    route, and the model already said so."""
+    lits = REFINEMENT[action_name]
+    if len(lits) != 1:
+        raise ValueError(
+            f"{action_name!r} refines to {lits!r}; this path seals exactly "
+            "one literal and will not choose for you")
+    return lits[0]
+
+
+def _guard_and_effect(action_name, base_now):
+    """Ask the statespec what this action requires and produces."""
+    act = _action(action_name)
+    before = CardState(base=Base(base_now))
+    if not act.guard(before):
+        raise ValueError(
+            f"the statespec forbids {action_name!r} from {base_now!r}")
+    after = act.effect(before)
+    return after
+
+
+def _commit(conn, tenant_id, card_id, action_name, payload, expect_base):
+    """One transaction, §5.7: the card moves and its proof event stages
+    together, or neither happens.
+
+    **COMPARE-AND-SWAP, not select-then-update.** On an AUTOCOMMIT
+    connection each statement is its own transaction, so a `SELECT … FOR
+    UPDATE` releases before the UPDATE runs and a concurrent writer can
+    slip between them. `enter_understanding` learned that from a door
+    and the lesson is not re-earned here.
+    """
+    after = _guard_and_effect(action_name, expect_base)
+    literal = _literal(action_name)
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = %s, resolve = %s, "
+                "protect = %s WHERE tenant_id = %s AND card_id = %s "
+                "AND base = %s",
+                (after.base.value, after.resolve.value, after.protect.value,
+                 tenant_id, card_id, expect_base))
+            if cur.rowcount != 1:
+                cur.execute("SELECT base FROM spine.cards WHERE "
+                            "tenant_id = %s AND card_id = %s",
+                            (tenant_id, card_id))
+                row = cur.fetchone()
+                found = row[0] if row else None
+                raise ValueError(
+                    f"{action_name!r} expected the card in {expect_base!r} "
+                    f"and found {found!r}: something else has moved it, and "
+                    "routing must not write over whatever that was")
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, %s, %s)",
+                (tenant_id, card_id, literal, json.dumps(payload)))
+
+
+def _actor(ref: str) -> dict:
+    return {"_actor": {"type": "system_job", "ref": ref}}
+
+
+def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
+               entities: list[str], urgency: str, calendar_window: str,
+               now) -> Assignment | RoutingException:
+    """Resolve, then move the card and seal the reason — atomically.
+
+    The card must be in `triaged`: §5.9 rules routing out of triage, and
+    a card further along belongs to whatever moved it.
+    """
+    # `resolve` reads through the routing views and takes a CURSOR; this
+    # takes a connection because it must own a transaction for §5.7's
+    # atomicity. The first version handed `conn` straight through and
+    # psycopg said so immediately — the kind of mistake a type checker
+    # would have caught and a comment would not.
+    with conn.cursor() as cur:
+        outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
+                          entities=entities, urgency=urgency,
+                          calendar_window=calendar_window, now=now)
+    if isinstance(outcome, Assignment):
+        payload = {
+            "owner_ref": outcome.owner_ref,
+            "backups": list(outcome.backups),
+            "accepted_sla_minutes": int(
+                outcome.accepted_sla.total_seconds() // 60),
+            "ack_deadline": outcome.ack_deadline.isoformat(),
+            "graph_release": outcome.release_id,
+            # **THE RULE PATH IS SEALED, NOT JUST RETURNED.** §5.2 asks
+            # for routing to be "explainable and replayable"; a reason
+            # that lives only in a return value explains nothing to
+            # anyone reading the record a year later.
+            "rule_path": [list(step) for step in outcome.rule_path],
+            **_actor("route.resolve"),
+        }
+        _commit(conn, tenant_id, card_id, "routing_success", payload,
+                expect_base="triaged")
+    else:
+        payload = {
+            "reason": outcome.reason,
+            "reached": list(outcome.reached),
+            "partial_path": [list(step) for step in outcome.partial_path],
+            "unknown_entities": list(outcome.unknown_entities),
+            "graph_release": outcome.release_id,
+            **_actor("route.resolve"),
+        }
+        _commit(conn, tenant_id, card_id, "routing_exception", payload,
+                expect_base="triaged")
+    return outcome
+
+
+def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
+             actor_ref: str, reason: str) -> None:
+    """§5.2's "a human can always override (override recorded with
+    reason)" — `manual_route`, out of `routing_exception`.
+
+    **THE REASON IS REQUIRED, AND EMPTINESS IS REFUSED.** An override
+    with a blank reason is the same record as no reason at all, and the
+    sentence in §5.2 is not "an override may carry a reason". A field
+    that may be empty teaches every caller that it is optional.
+
+    The actor is a NAMED HUMAN, not a system job. Everything else in this
+    module seals `{"type": "system_job"}` because the graph decided;
+    here a person did, and the record must be able to tell those apart.
+    """
+    if not reason or not reason.strip():
+        raise ValueError(
+            "an override needs a recorded reason: §5.2 says the override "
+            "IS recorded with one, and a blank string is not a reason — it "
+            "is the absence of one wearing the shape of a field")
+    if not actor_ref or not actor_ref.strip():
+        raise ValueError(
+            "an override needs a named human: 'a human can always "
+            "override' is only a governance fact if the record says WHICH")
+    payload = {
+        "owner_ref": owner_ref,
+        "override_reason": reason,
+        "overrides": "routing_exception",
+        "_actor": {"type": "human", "ref": actor_ref},
+    }
+    _commit(conn, tenant_id, card_id, "manual_route", payload,
+            expect_base="routing_exception")

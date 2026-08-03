@@ -128,6 +128,15 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     reached: list[str] = list(known)
 
     owner = _first_owner(cur, release_id, known, issue_class, walkable, path)
+    # **THE CALENDAR WAS ACCEPTED AND IGNORED, WHICH IS A LIE IN A
+    # SIGNATURE.** §5.2's inputs are `(issue_class, entities, urgency,
+    # calendar)`; the seed models `scheduled_at` from each seat to a
+    # window; and resolution used none of it. A parameter a function
+    # takes and does not read teaches every caller that it matters when
+    # it does not — so it is used here or it comes out, and it is used.
+    if owner is not None:
+        owner = _answering_in_window(cur, release_id, owner, calendar_window,
+                                     walkable, path)
     if owner is None:
         return RoutingException(
             reason=("no duty seat owns this issue class for any named "
@@ -170,6 +179,53 @@ def _first_owner(cur, release_id, entities, issue_class, walkable, path):
                 path.append((entity, "route_to", dst))
                 return dst
     return None
+
+
+def _answering_in_window(cur, release_id, seat, window, walkable, path):
+    """The first seat, from `seat` down its backup chain, that answers in
+    `window`.
+
+    **THE RELEASE SEMANTIC, DECIDED AND RECORDED HERE RATHER THAN LEFT
+    IMPLICIT:** a seat with NO `scheduled_at` edge at all is available in
+    every window; a seat WITH them must list this one. The graph declares
+    a rota only where there is one, so silence means "no restriction",
+    not "never on duty". The other reading — silence means unavailable —
+    would take every unscheduled seat out of routing the moment a single
+    rota was added somewhere else in the release, which is a trap laid
+    for whoever writes the next graph.
+
+    This is why the campus seeds `seat-facilities-oncall` against
+    `cal-after-hours`: at 2 a.m. the vertical-transport desk is dark, and
+    a routing decision that cheerfully assigns a closed desk is a card
+    nobody picks up until morning.
+    """
+    seen = {seat}
+    node = seat
+    while True:
+        if _is_available(cur, release_id, node, window):
+            return node
+        if "backup_to" not in walkable:
+            return None
+        cur.execute(
+            "SELECT dst_node FROM graph.edges WHERE release_id = %s "
+            "AND src_node = %s AND edge_type = 'backup_to' "
+            "ORDER BY dst_node LIMIT 1", (release_id, node))
+        row = cur.fetchone()
+        if row is None or row[0] in seen:
+            return None
+        path.append((node, "backup_to", row[0]))
+        seen.add(row[0])
+        node = row[0]
+
+
+def _is_available(cur, release_id, seat, window):
+    cur.execute(
+        "SELECT n.attrs->>'window' FROM graph.edges e JOIN graph.nodes n "
+        "ON n.release_id = e.release_id AND n.node_id = e.dst_node "
+        "WHERE e.release_id = %s AND e.src_node = %s "
+        "  AND e.edge_type = 'scheduled_at'", (release_id, seat))
+    windows = {r[0] for r in cur.fetchall()}
+    return not windows or window in windows
 
 
 def _chain(cur, release_id, start, edge_type, walkable, path):

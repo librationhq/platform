@@ -16,6 +16,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine.route.apply import (  # noqa: E402
+    override, route_card)
 from packages.spine.route.resolve import (  # noqa: E402
     Assignment, RoutingException, resolve, routing_edge_types)
 from packages.spine.tests import db_util  # noqa: E402
@@ -275,3 +277,264 @@ class RouteResolutionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RouteCalendarTest(unittest.TestCase):
+    """§5.2's fourth input, which was accepted and ignored until now."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def _resolve(self, window, **kw):
+        with self.conn.cursor() as cur:
+            return resolve(cur, tenant_id=T1, urgency="urgent",
+                           calendar_window=window, now=NOW, **kw)
+
+    def test_AFTER_HOURS_falls_past_a_dark_desk_to_the_on_call_seat(self):
+        """At 2 a.m. the vertical-transport desk is closed. A routing
+        decision that cheerfully assigns a closed desk is a card nobody
+        picks up until morning — which is the whole reason §5.2 takes a
+        calendar at all."""
+        day = self._resolve("business_hours",
+                            issue_class="access.vertical_transport",
+                            entities=["asset-elev-aspen-3"])
+        night = self._resolve("after_hours",
+                              issue_class="access.vertical_transport",
+                              entities=["asset-elev-aspen-3"])
+        self.assertEqual(day.owner_ref, "seat-vertical-transport")
+        self.assertEqual(night.owner_ref, "seat-facilities-oncall")
+        self.assertNotEqual(
+            day.owner_ref, night.owner_ref,
+            "the calendar changes nothing, so the parameter is decoration "
+            "again and this test is measuring its own fixture")
+
+    def test_the_fall_to_an_open_desk_is_RECORDED_in_the_rule_path(self):
+        """An operator seeing `seat-facilities-oncall` on an elevator
+        card must be able to see WHY it was not the lift desk."""
+        night = self._resolve("after_hours",
+                              issue_class="access.vertical_transport",
+                              entities=["asset-elev-aspen-3"])
+        hops = [(s, e, d) for s, e, d in night.rule_path if e == "backup_to"]
+        self.assertTrue(
+            hops, "the owner changed because of the calendar and the rule "
+                  "path does not say so — the decision is unexplainable")
+
+    def test_an_UNSCHEDULED_seat_answers_in_EVERY_window(self):
+        """The release semantic, asserted rather than left in a comment:
+        silence means no restriction, not never-on-duty. The doors desk
+        backs up to `seat-access-coordinator`, which carries no
+        `scheduled_at` at all."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM graph.edges WHERE release_id = "
+                "'meridian-ridge-graph/v0' AND src_node = "
+                "'seat-access-coordinator' AND edge_type = 'scheduled_at'")
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the coordinator gained a rota, so this test no "
+                             "longer measures the unscheduled case")
+        night = self._resolve("after_hours", issue_class="access.entrance",
+                              entities=["asset-opener-aspen-w"])
+        self.assertEqual(night.owner_ref, "seat-access-coordinator")
+
+
+class RouteSealAndStateTest(unittest.TestCase):
+    """§5.2's seals and the statespec it must drive rather than copy."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def _triaged_card(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s, 'triaged') RETURNING card_id", (T1,))
+            return str(cur.fetchone()[0])
+
+    def _card(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card_id))
+            return cur.fetchone()
+
+    def _events(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal, payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at", (T1, card_id))
+            return cur.fetchall()
+
+    def test_a_resolved_route_moves_the_card_AND_seals_its_reason(self):
+        card = self._triaged_card()
+        out = route_card(self.conn, tenant_id=T1, card_id=card,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours", now=NOW)
+        self.assertIsInstance(out, Assignment)
+        self.assertEqual(self._card(card),
+                         ("active", "owner_assigned", "impact_assessing"))
+        events = self._events(card)
+        self.assertEqual([lit for lit, _ in events], ["route.resolved"])
+        payload = events[0][1]
+        self.assertEqual(payload["owner_ref"], "seat-doors-access")
+        self.assertTrue(payload["rule_path"],
+                        "the rule path was returned to the caller and not "
+                        "SEALED — a reason that lives only in a return value "
+                        "explains nothing to whoever reads the record later")
+
+    def test_an_unresolvable_route_seals_route_exception_with_its_path(self):
+        card = self._triaged_card()
+        out = route_card(self.conn, tenant_id=T1, card_id=card,
+                         issue_class="condition.pest",
+                         entities=["asset-hvac-cedar"], urgency="normal",
+                         calendar_window="business_hours", now=NOW)
+        self.assertIsInstance(out, RoutingException)
+        self.assertEqual(self._card(card)[0], "routing_exception")
+        lit, payload = self._events(card)[0]
+        self.assertEqual(lit, "route.exception")
+        self.assertIn("asset-hvac-cedar", payload["reached"])
+
+    def test_the_card_MOVE_and_its_EVENT_are_atomic(self):
+        """§5.7: a card that moved with no event is an unexplained state
+        change in an append-only system; an event for a move that did not
+        happen is a record of something that is not so. Both are worse
+        than neither. Whichever statement runs first, failing it must
+        leave the other undone."""
+        card = self._triaged_card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'active' WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+        with self.assertRaises(ValueError):
+            route_card(self.conn, tenant_id=T1, card_id=card,
+                       issue_class="access.entrance",
+                       entities=["asset-opener-aspen-w"], urgency="urgent",
+                       calendar_window="business_hours", now=NOW)
+        self.assertEqual(
+            self._events(card), [],
+            "the CAS refused the move and an event was staged anyway — the "
+            "record now claims a routing that did not happen")
+
+    def test_atomicity_holds_in_the_OTHER_statement_order_too(self):
+        """**THE SECOND LEG, and the test above is blind without it.**
+
+        `test_the_card_MOVE_and_its_EVENT_are_atomic` fails the CAS and
+        checks no event was staged — but the code RAISES before it ever
+        reaches the INSERT, so that path never needed a transaction at
+        all. I proved it by deleting `conn.transaction()`: the mutant
+        SURVIVED 0/2. *A single-leg atomicity witness is blind in one
+        statement order* was already a standing lesson here and I wrote
+        the blind version anyway.
+
+        This is the order the transaction actually protects: the card
+        moves, then the INSERT fails. `spine.event_literals` is a CLOSED
+        vocabulary with an FK, so a literal outside it makes the second
+        statement fail for real — no mocking of the database, just an
+        illegal literal meeting the constraint that exists to refuse it.
+        The card must be back in `triaged`.
+        """
+        from unittest import mock
+
+        card = self._triaged_card()
+        with mock.patch("packages.spine.route.apply._literal",
+                        return_value="route.not_a_ratified_literal"):
+            with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+                route_card(self.conn, tenant_id=T1, card_id=card,
+                           issue_class="access.entrance",
+                           entities=["asset-opener-aspen-w"],
+                           urgency="urgent",
+                           calendar_window="business_hours", now=NOW)
+        self.assertEqual(
+            self._card(card)[0], "triaged",
+            "the event INSERT failed and the card STAYED MOVED — an "
+            "unexplained state change in an append-only system, which "
+            "§5.7 calls worse than neither half happening")
+        self.assertEqual(self._events(card), [],
+                         "an event survived a rolled-back move")
+
+    def test_the_target_state_comes_FROM_the_statespec_not_from_this_code(self):
+        """The state machine is law and already explorer-proven. If the
+        SQL carried its own copy, the two could disagree — and the copy
+        that moves real cards would win while the proven one became
+        decoration."""
+        from packages.spine.route.apply import _guard_and_effect
+        after = _guard_and_effect("routing_success", "triaged")
+        card = self._triaged_card()
+        route_card(self.conn, tenant_id=T1, card_id=card,
+                   issue_class="access.entrance",
+                   entities=["asset-opener-aspen-w"], urgency="urgent",
+                   calendar_window="business_hours", now=NOW)
+        self.assertEqual(
+            self._card(card),
+            (after.base.value, after.resolve.value, after.protect.value),
+            "the card landed somewhere the statespec did not say it would")
+
+    def test_the_statespec_REFUSES_routing_from_a_state_it_does_not_rule(self):
+        from packages.spine.route.apply import _guard_and_effect
+        with self.assertRaises(ValueError):
+            _guard_and_effect("routing_success", "received")
+
+    def test_a_human_OVERRIDE_records_its_reason_and_a_named_actor(self):
+        card = self._triaged_card()
+        route_card(self.conn, tenant_id=T1, card_id=card,
+                   issue_class="condition.pest",
+                   entities=["asset-hvac-cedar"], urgency="normal",
+                   calendar_window="business_hours", now=NOW)
+        override(self.conn, tenant_id=T1, card_id=card,
+                 owner_ref="seat-mech-utilities",
+                 actor_ref="operator:r.okafor@example.edu",
+                 reason="HVAC pest ingress is mechanical here; assigning by "
+                        "hand until the release carries the edge")
+        self.assertEqual(self._card(card),
+                         ("active", "owner_assigned", "impact_assessing"))
+        lit, payload = self._events(card)[-1]
+        self.assertEqual(lit, "route.resolved")
+        self.assertEqual(payload["_actor"]["type"], "human",
+                         "an operator's decision is sealed as a system job, "
+                         "so the record cannot tell who actually decided")
+        self.assertIn("mechanical", payload["override_reason"])
+
+    def test_an_override_with_NO_reason_is_REFUSED(self):
+        """"Override recorded with reason" is not "a reason may be
+        supplied". A field that may be empty teaches every caller it is
+        optional."""
+        card = self._triaged_card()
+        route_card(self.conn, tenant_id=T1, card_id=card,
+                   issue_class="condition.pest",
+                   entities=["asset-hvac-cedar"], urgency="normal",
+                   calendar_window="business_hours", now=NOW)
+        for bad in ("", "   "):
+            with self.subTest(reason=bad), self.assertRaises(ValueError):
+                override(self.conn, tenant_id=T1, card_id=card,
+                         owner_ref="seat-mech-utilities",
+                         actor_ref="operator:r.okafor@example.edu",
+                         reason=bad)
+        with self.assertRaises(ValueError):
+            override(self.conn, tenant_id=T1, card_id=card,
+                     owner_ref="seat-mech-utilities", actor_ref="",
+                     reason="a real reason but nobody named")
+        self.assertEqual(self._card(card)[0], "routing_exception",
+                         "a refused override moved the card anyway")
+
+    def test_the_literal_is_READ_from_the_statespec_not_chosen_here(self):
+        """`manual_route` seals `route.resolved` — not a `route.overridden`
+        I would have invented. The model already said so, and
+        `event_literals` is a CLOSED vocabulary that would have refused my
+        invention at the database."""
+        from packages.spine.route.apply import _literal
+        self.assertEqual(_literal("manual_route"), "route.resolved")
+        self.assertEqual(_literal("routing_exception"), "route.exception")
