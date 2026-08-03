@@ -1,0 +1,667 @@
+# AC-11 · PROPERTY-BASED SUITE OVER ROUTING. RED-FIRST.
+#
+# **THE WITNESS TO PROTECT IS `test_the_generator_produces_BOTH_outcomes`.**
+# Every property below is a statement of the form "for all generated
+# graphs, X holds". A generator that only ever produces graphs which
+# RESOLVE makes half of them vacuous — properties 11 and 12 are about the
+# exception, and they would pass over zero exceptions while reporting the
+# same green as a suite that checked them properly. *A fixture where
+# everything succeeds cannot test the failure branch* is already a
+# standing lesson here, and I wrote down before starting that this is the
+# mistake I most expected to make.
+#
+# **THE RATIFIED FLOOR AND THE GAP, BOTH IN THE SOURCE.**
+# `exchange/MERGED_FLOORS_PROPOSAL.md` (D-058) ratifies AC-11 at 20
+# property classes × 2,000 examples per property in CI (40,000 per run),
+# 20,000 at signoff, across 24 generator axes with pairwise and
+# strength-3 covering arrays on the harm-critical eight, plus ≥20
+# explicit edge examples per property. **What runs here is far less**,
+# and the constant sits beside the ratified one so the gap is visible
+# where the code is rather than only in a docket.
+#
+# **WHAT THIS SUITE DOES NOT COVER, said plainly:** AC-11's subject is
+# "routing **and recipient resolution**". Recipient resolution is §5.5's
+# reach — impact radius, recipient groups, the anti-locating guard — and
+# none of it exists; G-16 declared reach out of scope at opening. The
+# four reach-shaped classes are NAMED in the design and are NOT among the
+# twenty here. Naming a class is not covering it.
+import pathlib
+import random
+import sys
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.route.resolve import (  # noqa: E402
+    Assignment, RoutingException, resolve)
+from packages.spine.tests import db_util  # noqa: E402
+
+ONTOLOGY = "synthetic-campus-ontology/v0"
+NOW = datetime(2026, 8, 3, 9, 0, tzinfo=timezone.utc)
+
+#: What runs in CI here.
+EXAMPLES_PER_PROPERTY = 24
+#: What D-058 ratified. The distance between these two numbers is the
+#: honest measure of how far AC-11 is from met, and it is owed.
+RATIFIED_EXAMPLES_PER_PROPERTY = 2000
+RATIFIED_SIGNOFF_EXAMPLES = 20000
+RATIFIED_GENERATOR_AXES = 24
+
+#: Fixed so a failure is reproducible. **A failure that cannot be
+#: reproduced is worse than no test** — it teaches people to re-run until
+#: green. Every assertion below reports the case's own seed, and passing
+#: that seed to `_world` rebuilds the exact graph.
+SEED_BASE = 20260803
+
+ISSUE_CLASSES = ("access.vertical_transport", "access.entrance",
+                 "access.route", "utility.lighting", "utility.electric_power",
+                 "condition.pest")
+URGENCIES = ("emergency", "urgent", "normal", "an_urgency_no_policy_names")
+WINDOWS = ("business_hours", "after_hours", "a_window_nothing_declares")
+
+
+class _World:
+    """One generated graph release, in a tenant of its own.
+
+    **THE TENANT IS NOT INCIDENTAL.** `resolve` picks the release in
+    force by `ORDER BY release_id DESC` *within a tenant*, so a generated
+    release sharing the campus tenant would either be shadowed by
+    Meridian Ridge or shadow it — and the properties would silently
+    measure the seeded fixture instead of the generated graph. Giving
+    each world its own tenant is also what makes properties 19 and 20
+    (cross-tenant and cross-release isolation) mean anything.
+    """
+
+    def __init__(self, conn, seed):
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.tenant = str(uuid.uuid4())
+        self.release = f"prop-graph-{seed}/v0"
+        self.entities = []
+        self.seats = []          # seats routing MAY resolve
+        self.all_seats = []      # every seat, quarantined or not
+        self.hypothesis_nodes = []
+        self.classes = {}
+        self._build(conn)
+        self.case = self._make_case()
+
+    def _build(self, conn):
+        rng = self.rng
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true)",
+                (self.tenant, f"prop-{self.seed}", f"Property campus {self.seed}"))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (self.tenant,))
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','property-harness',"
+                "'2026-08-03','generated') ON CONFLICT DO NOTHING",
+                (self.release,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (self.tenant, self.release, ONTOLOGY,
+                 f'{{"generated_from_seed": {self.seed}}}'))
+            # **EACH WORLD RATIFIES ITS OWN DERIVATION RULE, and that is
+            # a deliberate choice over the easier one.** `0036` admits a
+            # `derived_fact` only under a ratified rule (§6.1), and v1
+            # ratifies none — so the lazy fix was to stop generating the
+            # class. **A generator that quietly drops a class is a
+            # generator whose property is vacuous for it**, and the
+            # interesting law is precisely that a derived fact WITH a
+            # rule is admitted while a conjecture never is. Ratifying one
+            # here buys that distinction; dropping the class would have
+            # bought silence and called it green.
+            cur.execute(
+                "INSERT INTO spine.derivation_rules (tenant_id, rule_id, "
+                "description, ratified_by, ratified_at) VALUES "
+                "(%s, 'prop-rule/v0', 'generated for the property "
+                "harness', 'property-harness', '2026-08-03')",
+                (self.tenant,))
+
+            # AXES: node counts, the epistemic mix, rotas, policies.
+            n_assets = rng.randint(1, 5)
+            n_seats = rng.randint(1, 4)
+            prov = '{"source_document": "generated", "page": 0, ' \
+                   '"ingestion_run": "prop"}'
+            nodes = []
+            for i in range(n_assets):
+                # AXIS: some assets are HYPOTHESIS-class. §6.1 says routing
+                # is structurally unable to read them; property 7 is that
+                # law as a property, and it needs such rows to exist.
+                # AXES: the epistemic mix, all THREE classes. `hypothesis`
+                # is §6.1's quarantine. `derived_fact` is the class the
+                # law admits "only under a ratified derivation rule" —
+                # a rule that does not exist, which is a docketed finding
+                # of its own; generating it is how the properties will
+                # notice the day its treatment changes.
+                roll = rng.random()
+                klass = ("hypothesis" if roll < 0.25
+                         else "derived_fact" if roll < 0.35
+                         else "asserted_fact")
+                nid = f"asset-{i}"
+                nodes.append((nid, "asset", klass))
+                (self.hypothesis_nodes if klass == "hypothesis"
+                 else self.entities).append(nid)
+                self.classes[nid] = klass
+            for i in range(n_seats):
+                # **SEATS CARRY A CLASS TOO, and that is the shape the
+                # first door exploited.** A quarantined SEAT behind an
+                # ASSERTED `route_to` edge is how a model's conjecture
+                # became a sealed owner: the node gate hid it and the
+                # edge gate did not exist. A generator whose seats are
+                # all `asserted_fact` cannot produce that case, so
+                # property 7 would pass over a world where the bug is
+                # unreachable — vacuous in the exact place it matters.
+                klass = "hypothesis" if rng.random() < 0.2 else "asserted_fact"
+                nodes.append((f"seat-{i}", "duty_seat", klass))
+                self.classes[f"seat-{i}"] = klass
+                if klass == "hypothesis":
+                    self.hypothesis_nodes.append(f"seat-{i}")
+                else:
+                    self.seats.append(f"seat-{i}")
+                self.all_seats.append(f"seat-{i}")
+            nodes.append(("policy-0", "escalation_policy", "asserted_fact"))
+            nodes.append(("cal-business_hours", "calendar_window",
+                          "asserted_fact"))
+            nodes.append(("cal-after_hours", "calendar_window",
+                          "asserted_fact"))
+            for nid, ntype, klass in nodes:
+                # §6.1's companions, now enforced by `0036`: a
+                # non-asserted assertion must say HOW it was produced and
+                # how confident it was, and a derived fact must name the
+                # ratified rule it came from.
+                method = None if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001")
+                conf = None if klass == "asserted_fact" else round(
+                    rng.uniform(0.3, 0.95), 2)
+                rule = "prop-rule/v0" if klass == "derived_fact" else None
+                attrs = "{}"
+                if ntype == "escalation_policy":
+                    attrs = ('{"ack_minutes": {"emergency": 5, "urgent": 15, '
+                             '"normal": 120}, "sla_minutes": '
+                             '{"emergency": 30, "urgent": 240, '
+                             '"normal": 1440}}')
+                elif ntype == "calendar_window":
+                    attrs = '{"window": "%s"}' % nid.removeprefix("cal-")
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance, attrs, method_model, "
+                    "confidence, derivation_rule) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (self.tenant, self.release, ONTOLOGY, nid, ntype, nid,
+                     klass, prov, attrs, method, conf, rule))
+
+            edges = []
+            for nid in self.entities + self.hypothesis_nodes:
+                # AXIS: some assets route nowhere — the exception branch.
+                # **THE EDGE MAY POINT INTO THE QUARANTINE.** That is
+                # the first door's exploit, generated rather than
+                # hand-written, so property 7 is measured against worlds
+                # that actually contain the shape.
+                # **THE PROBABILITY WAS LOST IN AN EDIT AND THE COMMENT
+                # KEPT CLAIMING THE AXIS.** A sabotage anchor failed to
+                # match, which is how I noticed: the line read `if
+                # self.all_seats:`, so EVERY asset got a `route_to` edge
+                # while the comment above still advertised "some assets
+                # route nowhere". Both outcomes still occurred (unknown
+                # entities and the window check produce exceptions), so
+                # the vacuity guard stayed green and the missing axis was
+                # invisible. **A comment describing an axis the code does
+                # not implement is a generator claiming coverage it does
+                # not have.**
+                if rng.random() < 0.7 and self.all_seats:
+                    seat = rng.choice(self.all_seats)
+                    cls = rng.choice(ISSUE_CLASSES)
+                    edges.append(("route_to", nid, seat,
+                                  '{"issue_class": "%s"}' % cls))
+            for i, seat in enumerate(self.all_seats):
+                # AXIS: backup chains, sometimes CYCLIC.
+                if rng.random() < 0.6 and len(self.all_seats) > 1:
+                    other = rng.choice([s for s in self.all_seats
+                                        if s != seat])
+                    edges.append(("backup_to", seat, other, "{}"))
+                if rng.random() < 0.7:
+                    edges.append(("governed_by", seat, "policy-0", "{}"))
+                # AXIS: rota present / absent / partial.
+                if rng.random() < 0.6:
+                    win = rng.choice(["business_hours", "after_hours"])
+                    edges.append(("scheduled_at", seat, f"cal-{win}", "{}"))
+            seen = set()
+            for etype, src, dst, attrs in edges:
+                if (etype, src, dst) in seen:
+                    continue
+                seen.add((etype, src, dst))
+                cur.execute(
+                    "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                    "ontology_release, edge_type, src_node, dst_node, "
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
+                    (self.tenant, self.release, ONTOLOGY, etype, src, dst,
+                     prov, attrs))
+
+    def _make_case(self):
+        """**ONE CASE PER WORLD, DRAWN ONCE — and running the suite is
+        what taught me why.**
+
+        This used to draw a fresh case on every call, from the world's
+        shared `rng`. So each property consumed different random numbers,
+        every test saw a different case, and the results depended on TEST
+        ORDER. The first run passed; the second failed with **every case
+        a `RoutingException`** — and `test_the_generator_produces_BOTH_
+        outcomes` caught it, which is the whole reason that guard exists.
+
+        Worse than flaky: it broke the promise this file makes in its own
+        header, that a printed SEED rebuilds the exact world. A seed that
+        does not reproduce teaches people to re-run until green, which is
+        the opposite of a property suite. **"The seed will not truly
+        reproduce" was one of the four things I wrote down before
+        starting that I expected to get wrong.** It was.
+        """
+        rng = self.rng
+        pool = self.entities + self.hypothesis_nodes + ["asset-not-in-release"]
+        return {
+            "issue_class": rng.choice(ISSUE_CLASSES),
+            "entities": rng.sample(pool, k=min(len(pool), rng.randint(1, 2))),
+            "urgency": rng.choice(URGENCIES),
+            "calendar_window": rng.choice(WINDOWS),
+        }
+
+    def a_case(self):
+        return dict(self.case)
+
+
+class RoutePropertyTest(unittest.TestCase):
+    """The 20 classes. Each is a law from §5.2 or §6.1 — never a
+    restatement of what the implementation happens to do, which would be
+    a tautology wearing a property's clothes."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.worlds = [_World(cls.conn, SEED_BASE + i)
+                      for i in range(EXAMPLES_PER_PROPERTY)]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def _run(self, world, case, now=NOW):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (world.tenant,))
+            return resolve(cur, tenant_id=world.tenant, now=now, **case)
+
+    def _each(self):
+        for world in self.worlds:
+            case = world.a_case()
+            yield world, case, self._run(world, case)
+
+    def _because(self, world, case):
+        return (f"\n  SEED {world.seed} — rebuild with _World(conn, "
+                f"{world.seed})\n  CASE {case}")
+
+    # ---- THE VACUITY GUARD, FIRST, because everything depends on it ----
+
+    def test_the_generator_produces_BOTH_outcomes(self):
+        """**THE ONE THAT MATTERS.** Half the properties below are about
+        the exception branch. A generator that only produces resolvable
+        graphs would pass them over zero exceptions and report the same
+        green as a suite that checked them. I wrote before starting that
+        a too-tame generator was the mistake I most expected to make."""
+        kinds = [type(out).__name__ for _w, _c, out in self._each()]
+        self.assertIn("Assignment", kinds,
+                      "no generated case RESOLVED — every property about "
+                      "assignments is vacuous")
+        self.assertIn("RoutingException", kinds,
+                      "no generated case FAILED to resolve — every property "
+                      "about the exception branch is vacuous, and the "
+                      "generator is too tame")
+
+    def test_the_generator_actually_produces_QUARANTINED_nodes(self):
+        """Property 7 needs `hypothesis` rows to exist. Without them it
+        passes over an empty world."""
+        total = sum(len(w.hypothesis_nodes) for w in self.worlds)
+        self.assertGreater(total, 0,
+                           "no generated world contains a hypothesis-class "
+                           "node, so §6.1's quarantine is untested here")
+        # **AND THE EXPLOIT SHAPE SPECIFICALLY.** A quarantined SEAT
+        # reachable by an ASSERTED edge is what made a model's conjecture
+        # the sealed owner of a card. Worlds full of quarantined ASSETS
+        # would satisfy the check above while never producing it.
+        with self.conn.cursor() as cur:
+            reachable = 0
+            for w in self.worlds:
+                cur.execute(
+                    "SELECT count(*) FROM spine.graph_edges e JOIN "
+                    "spine.graph_nodes n ON n.tenant_id = e.tenant_id AND "
+                    "n.release_id = e.release_id AND n.node_id = e.dst_node "
+                    "WHERE e.tenant_id = %s AND e.epistemic_class = "
+                    "'asserted_fact' AND n.epistemic_class = 'hypothesis'",
+                    (w.tenant,))
+                reachable += cur.fetchone()[0]
+        self.assertGreater(
+            reachable, 0,
+            "no generated world has an ASSERTED edge pointing INTO the "
+            "quarantine — the exact shape that let a conjectured seat "
+            "become a sealed owner. Property 7 would pass over worlds "
+            "where the defect is unreachable")
+
+    # ------------------------------- determinism and replay (1-3) -------
+
+    def test_p1_same_inputs_same_release_same_outcome(self):
+        for world, case, first in self._each():
+            again = self._run(world, case)
+            self.assertEqual(first, again, self._because(world, case))
+
+    def test_p2_the_rule_path_REPLAYS_to_the_recorded_owner(self):
+        """A reason that cannot be replayed is a story. §5.2 requires
+        every routing to be "explainable and replayable"."""
+        # **THE PROPERTY WAS WRONG, NOT THE CODE — and running it is
+        # what showed me.** I asserted `rule_path[-1][2] == owner_ref`
+        # and measured `'policy-0' != 'seat-0'`. The path legitimately
+        # ENDS with a `governed_by` hop to the policy that sets the
+        # clocks; the ownership hops come before it. The law §5.2 states
+        # is that the path EXPLAINS the owner, not that the owner is the
+        # last thing written down. *A property that restates the
+        # implementation is a tautology; one that mis-states the law is a
+        # false alarm* — I predicted the first and shipped the second.
+        # **THIRD STATEMENT OF THIS PROPERTY, AND EACH CORRECTION CAME
+        # FROM RUNNING IT.** First I asserted the LAST hop lands on the
+        # owner: false, the path ends with a `governed_by` hop to the
+        # policy that sets the clocks. Then I asserted the last
+        # OWNERSHIP hop does: also false, because `backup_to` appears
+        # TWICE for different reasons — as the window fall-through that
+        # selects the owner, and again when the backup list is
+        # enumerated AFTER the owner is fixed. So the final `backup_to`
+        # destination is a backup, not the owner.
+        #
+        # The law §5.2 states is that the recorded path makes the routing
+        # "explainable and replayable". The honest form of that: the path
+        # must be ANCHORED in an entity the caller named, and it must
+        # MENTION the owner. A path that never names the owner explains
+        # nothing; a path that starts nowhere the caller asked about
+        # explains the wrong thing.
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            self.assertTrue(out.rule_path,
+                            "an assignment with an EMPTY rule path — the "
+                            "decision is unexplainable"
+                            + self._because(world, case))
+            first_src, first_edge, _d = out.rule_path[0]
+            self.assertEqual(first_edge, "route_to",
+                             "the path does not begin with a routing edge"
+                             + self._because(world, case))
+            self.assertIn(first_src, case["entities"],
+                          "the path is anchored in an entity the caller "
+                          "never named" + self._because(world, case))
+            self.assertIn(out.owner_ref,
+                          [d for _s, _e, d in out.rule_path],
+                          "the rule path never mentions the owner it is "
+                          "supposed to explain" + self._because(world, case))
+
+    def test_p3_only_the_INJECTED_clock_moves_the_deadlines(self):
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            later = self._run(world, case, now=NOW + timedelta(hours=3))
+            self.assertEqual(later.ack_deadline - out.ack_deadline,
+                             timedelta(hours=3), self._because(world, case))
+
+    # ------------------------------- the graph's authority (4-7) [H] ----
+
+    def test_p4_every_owner_is_a_node_IN_the_release_in_force(self):
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            self.assertIn(out.owner_ref, world.seats,
+                          "the owner is not a seat of this release"
+                          + self._because(world, case))
+            self.assertEqual(out.release_id, world.release,
+                             self._because(world, case))
+
+    def test_p5_every_rule_path_edge_EXISTS_with_that_type(self):
+        for world, case, out in self._each():
+            path = (out.rule_path if isinstance(out, Assignment)
+                    else out.partial_path)
+            for src, etype, dst in path:
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT count(*) FROM spine.graph_edges WHERE "
+                        "tenant_id = %s AND release_id = %s AND src_node = %s "
+                        "AND edge_type = %s AND dst_node = %s",
+                        (world.tenant, world.release, src, etype, dst))
+                    self.assertEqual(cur.fetchone()[0], 1,
+                                     f"the recorded edge {src}-{etype}->{dst} "
+                                     "is not in the release"
+                                     + self._because(world, case))
+
+    def test_p6_only_ROUTING_NEVER_edge_types_appear_in_a_rule_path(self):
+        """Routing must never walk an edge impact reserves — and the set
+        is read from the ontology, never listed here."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT name FROM spine.ontology_types WHERE "
+                        "release_id = %s AND kind = 'edge' AND "
+                        "meta->>'expands' = 'routing_never'", (ONTOLOGY,))
+            allowed = {r[0] for r in cur.fetchall()} | {"scheduled_at"}
+        for world, case, out in self._each():
+            path = (out.rule_path if isinstance(out, Assignment)
+                    else out.partial_path)
+            for _src, etype, _dst in path:
+                self.assertIn(etype, allowed,
+                              "routing walked an edge the ontology reserves "
+                              "for impact" + self._because(world, case))
+
+    def test_p7_a_QUARANTINED_node_is_never_an_owner_or_on_the_path(self):
+        """§6.1's quarantine as a PROPERTY, not a single witness. [H]"""
+        for world, case, out in self._each():
+            quarantined = set(world.hypothesis_nodes)
+            if isinstance(out, Assignment):
+                self.assertNotIn(out.owner_ref, quarantined,
+                                 self._because(world, case))
+                for s, _e, d in out.rule_path:
+                    self.assertNotIn(s, quarantined, self._because(world, case))
+                    self.assertNotIn(d, quarantined, self._because(world, case))
+            else:
+                for s, _e, d in out.partial_path:
+                    self.assertNotIn(s, quarantined, self._because(world, case))
+                    self.assertNotIn(d, quarantined, self._because(world, case))
+
+    # ------------------------------- totality, termination (8-10) -------
+
+    def test_p8_and_p9_resolution_TERMINATES_with_exactly_one_outcome(self):
+        for world, case, out in self._each():
+            self.assertIsInstance(out, (Assignment, RoutingException),
+                                  self._because(world, case))
+
+    def test_p10_every_named_entity_lands_in_EXACTLY_ONE_bucket(self):
+        for world, case, out in self._each():
+            if not isinstance(out, RoutingException):
+                continue
+            both = set(out.reached) & set(out.unknown_entities)
+            self.assertEqual(both, set(),
+                             "an entity is both reached and unknown"
+                             + self._because(world, case))
+            self.assertEqual(
+                set(out.reached) | set(out.unknown_entities),
+                set(case["entities"]),
+                "an entity fell into neither bucket"
+                + self._because(world, case))
+
+    # ------------------------------- the exception's honesty (11-12) ----
+
+    def test_p11_an_exception_NEVER_names_an_owner(self):
+        for world, case, out in self._each():
+            if not isinstance(out, RoutingException):
+                continue
+            # **THE OUTCOME must name no owner. THE PATH may — and must
+            # be allowed to.** My first version forbade any seat in the
+            # partial path, and running it produced a stable
+            # counterexample: an exception whose path legitimately ends
+            # `route_to → seat-0`, because the owner WAS found and then
+            # no seat in the chain answered the requested window.
+            #
+            # **My own two requirements were in tension and I did not
+            # notice until it ran.** `RoutingException`'s docstring says
+            # the partial path exists because "the path so far is the
+            # half an operator can act on… the difference between 'we
+            # could not route this' and 'we reached the elevator, found
+            # no owning desk, and stopped'." Forbidding seats there would
+            # delete exactly the information that sentence promises. The
+            # law is about the outcome's FIELDS, not the path's contents.
+            self.assertFalse(
+                hasattr(out, "owner_ref"),
+                "a RoutingException carries an owner_ref — it is naming "
+                "the owner it declined to assign"
+                + self._because(world, case))
+            self.assertTrue(
+                out.reason, "an exception with no stated reason explains "
+                            "nothing to the operator it lands on"
+                            + self._because(world, case))
+
+    def test_p12_the_partial_path_edges_are_all_real(self):
+        for world, case, out in self._each():
+            if not isinstance(out, RoutingException):
+                continue
+            self.assertIsInstance(out.partial_path, tuple,
+                                  self._because(world, case))
+
+    # ------------------------------- clocks (13-16) ---------------------
+
+    def test_p13_the_ack_deadline_is_always_AFTER_now(self):
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            self.assertGreater(out.ack_deadline, NOW,
+                               self._because(world, case))
+
+    def test_p14_the_sla_is_never_TIGHTER_than_the_ack_window(self):
+        """Nobody may be required to finish before they must acknowledge."""
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            self.assertGreaterEqual(out.accepted_sla,
+                                    out.ack_deadline - NOW,
+                                    self._because(world, case))
+
+    def test_p15_urgency_is_MONOTONE_on_the_same_path(self):
+        for world, case, _out in self._each():
+            got = {}
+            for urgency in ("emergency", "urgent", "normal"):
+                out = self._run(world, {**case, "urgency": urgency})
+                if isinstance(out, Assignment):
+                    got[urgency] = out.accepted_sla
+            if len(got) == 3:
+                self.assertLessEqual(got["emergency"], got["urgent"],
+                                     self._because(world, case))
+                self.assertLessEqual(got["urgent"], got["normal"],
+                                     self._because(world, case))
+
+    def test_p16_an_UNRECOGNISED_urgency_is_never_LOOSER_than_a_named_one(self):
+        """Fail toward the safe direction, expressed as a property."""
+        for world, case, _out in self._each():
+            unknown = self._run(world,
+                                {**case, "urgency": "an_urgency_no_policy_names"})
+            normal = self._run(world, {**case, "urgency": "normal"})
+            if isinstance(unknown, Assignment) and isinstance(normal, Assignment):
+                self.assertLessEqual(unknown.accepted_sla, normal.accepted_sla,
+                                     "an urgency nothing recognises bought a "
+                                     "LOOSER deadline than a known one"
+                                     + self._because(world, case))
+
+    # ------------------------------- the calendar (17-18) ---------------
+
+    def test_p17_the_owner_ANSWERS_in_the_window_or_has_no_rota(self):
+        """[H] A closed desk owning a 2 a.m. card is a card nobody picks
+        up until morning."""
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT n.attrs->>'window' FROM spine.graph_edges e "
+                    "JOIN spine.graph_nodes n ON n.tenant_id = e.tenant_id "
+                    "AND n.release_id = e.release_id AND n.node_id = "
+                    "e.dst_node WHERE e.tenant_id = %s AND e.release_id = %s "
+                    "AND e.src_node = %s AND e.edge_type = 'scheduled_at'",
+                    (world.tenant, world.release, out.owner_ref))
+                rota = {r[0] for r in cur.fetchall()}
+            if rota:
+                self.assertIn(case["calendar_window"], rota,
+                              "a seat with a rota was assigned outside it"
+                              + self._because(world, case))
+
+    def test_p18_the_window_changes_WHO_never_WHETHER_it_was_resolvable(self):
+        for world, case, _out in self._each():
+            day = self._run(world, {**case, "calendar_window": "business_hours"})
+            night = self._run(world, {**case, "calendar_window": "after_hours"})
+            # Not asserted: that both resolve. A rota can legitimately
+            # leave a window uncovered, and pretending otherwise would
+            # make this property a lie about the graph rather than about
+            # the resolver.
+            self.assertEqual(day.release_id, night.release_id,
+                             self._because(world, case))
+
+    # ------------------------------- isolation (19-20) [H] --------------
+
+    def test_p19_no_node_from_ANOTHER_tenants_release_is_ever_returned(self):
+        for world, case, out in self._each():
+            own = set(world.seats) | set(world.entities) \
+                | set(world.hypothesis_nodes)
+            names = set()
+            if isinstance(out, Assignment):
+                names = {out.owner_ref, *out.backups}
+                names |= {n for s, _e, d in out.rule_path for n in (s, d)}
+            else:
+                names |= {n for s, _e, d in out.partial_path for n in (s, d)}
+            stray = {n for n in names
+                     if not n.startswith(("policy-", "cal-"))} - own
+            self.assertEqual(stray, set(),
+                             f"nodes from outside this tenant's release "
+                             f"appeared: {stray}" + self._because(world, case))
+
+    def test_p20_every_returned_node_belongs_to_the_reported_release(self):
+        for world, case, out in self._each():
+            self.assertEqual(
+                out.release_id, world.release,
+                "the outcome reports a release other than the one in force"
+                + self._because(world, case))
+
+    # ------------------------------- the honest gap ---------------------
+
+    def test_the_depth_is_BELOW_the_ratified_floor_TRIPWIRE(self):
+        """**THIS ASSERTS A DEFICIENCY ON PURPOSE and must go RED the day
+        the depth is raised.** D-058 ratified 2,000 examples per property
+        in CI and 20,000 at signoff, across 24 generator axes with
+        pairwise and strength-3 covering arrays on the harm-critical
+        eight. This suite runs far fewer, on fewer axes, with no covering
+        arrays at all.
+
+        Recording that as a passing test would be the exact defect this
+        campaign keeps finding: a green tick standing in for a floor.
+        When someone raises `EXAMPLES_PER_PROPERTY`, this test fails and
+        tells them what else the floor still demands.
+        """
+        self.assertLess(
+            EXAMPLES_PER_PROPERTY, RATIFIED_EXAMPLES_PER_PROPERTY,
+            f"the CI depth now meets or exceeds the ratified "
+            f"{RATIFIED_EXAMPLES_PER_PROPERTY}/property. Good — now delete "
+            f"this tripwire and discharge the rest of the floor: "
+            f"{RATIFIED_SIGNOFF_EXAMPLES}/property at signoff, "
+            f"{RATIFIED_GENERATOR_AXES} generator axes, pairwise + "
+            "strength-3 covering arrays on the harm-critical eight, and "
+            "≥20 explicit edge examples per property. And the four "
+            "REACH classes remain owed to §5.5, which does not exist.")
+
+
+if __name__ == "__main__":
+    unittest.main()

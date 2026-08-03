@@ -550,6 +550,69 @@ sorted; checked items are pruned once their proof is in the record.*
       **NOT EXAMINED by the door:** the ~300 non-G-16 tests (§IX.3) ·
       `EXPLAIN` row-estimate inference as a side channel · multi-backup
       branch selection beyond the single-chain seed.
+      **✅ AC-11's SUITE IS BUILT, RUN AND SABOTAGED
+      (`test_route_properties.py`, 22 tests).** 20 property classes named
+      and defined · a seeded generative harness at CI-affordable depth
+      with **the ratified figure beside the constant in the source** · a
+      TRIPWIRE asserting the depth is BELOW the ratified floor, which
+      goes RED the day it is raised. **5 mutants CAUGHT 2/2.**
+      **RUNNING IT FOUND FOUR THINGS REASONING HAD NOT — three of them
+      in the properties themselves, not the code.**
+      **① THE SEED DID NOT REPRODUCE**, which was one of the four things
+      I wrote down before starting that I expected to get wrong. Cases
+      were drawn from a shared RNG on every call, so each property
+      consumed different random numbers and **results depended on TEST
+      ORDER**: the first run passed, the second failed with **every case
+      a `RoutingException`**. It broke the file's own header promise that
+      a printed seed rebuilds the world — and **a seed that does not
+      reproduce teaches people to re-run until green**, which is the
+      opposite of a property suite. Now one case per world, drawn once;
+      **verified identical across three consecutive runs.**
+      **② THE VACUITY GUARD FIRED, exactly as designed.** It was `test_
+      the_generator_produces_BOTH_outcomes` that caught ①, by refusing a
+      world where no case resolved. Without it, every assignment property
+      would have passed over zero assignments and reported green.
+      **③ PROPERTY 2 WAS MIS-STATED THREE TIMES, and each correction came
+      from RUNNING it.** First: "the LAST hop lands on the owner" —
+      false, the path ends with a `governed_by` hop to the policy that
+      sets the clocks. Second: "the last OWNERSHIP hop does" — also
+      false, because `backup_to` appears TWICE for different reasons (the
+      window fall-through that SELECTS the owner, and the backup list
+      enumerated AFTER the owner is fixed), so the final `backup_to`
+      destination is a backup. Third and true: the path must be
+      **ANCHORED in an entity the caller named** and must **MENTION the
+      owner** — because §5.2 asks for explainable and replayable, and a
+      path that never names the owner explains nothing while one that
+      starts nowhere the caller asked about explains the wrong thing.
+      **④ PROPERTY 11 CONTRADICTED MY OWN DESIGN GOAL.** It forbade any
+      seat in an exception's partial path — and a stable counterexample
+      showed an exception legitimately ending `route_to → seat-0`,
+      because the owner WAS found and then no seat answered the window.
+      `RoutingException`'s own docstring says the partial path exists to
+      show "the difference between 'we could not route this' and 'we
+      reached the elevator, found no owning desk, and stopped'".
+      **Forbidding seats there would delete exactly the information that
+      sentence promises.** The law is about the OUTCOME's fields, not the
+      path's contents.
+      **AND A SABOTAGE ANCHOR THAT FAILED TO MATCH EXPOSED A LOST
+      AXIS:** the generator's `rng.random() < 0.7` guard had gone in an
+      edit while **the comment above it still advertised "some assets
+      route nowhere"**. Both outcomes still occurred by other axes, so
+      the vacuity guard stayed green and the missing axis was invisible.
+      **A comment describing an axis the code does not implement is a
+      generator claiming coverage it does not have.** Restored.
+      **A DELIBERATE CHOICE, RECORDED:** `0036` admits `derived_fact`
+      only under a ratified rule and v1 ratifies none, so the easy fix
+      was to stop generating the class. **A generator that quietly drops
+      a class is a generator whose property is vacuous for it** — so each
+      world RATIFIES ITS OWN RULE and generates the class lawfully, which
+      buys the distinction that matters: a derived fact under a rule is
+      admitted, a conjecture never is.
+      **STILL OWED AND TRIPWIRED:** 2,000/property CI depth · 20,000 at
+      signoff · the 24 generator axes · the covering arrays · **and the
+      four REACH classes, because AC-11's subject is "routing AND
+      recipient resolution" and §5.5 does not exist.** Naming a class is
+      not covering it.
       **AC-11 DESIGN PASS DONE 2026-08-03, before any harness code**
       (full doc: `<scratchpad>/g16_ac11_design.md`). **TWO THINGS SAID
       NOW RATHER THAN AT THE CLOSE, because G-15's close had to be
