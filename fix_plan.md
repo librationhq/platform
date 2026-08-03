@@ -235,6 +235,50 @@ sorted; checked items are pruned once their proof is in the record.*
       recorded reason unbuilt · the statespec's
       `routing_success`/`routing_exception`/`manual_route` are **not yet
       driven by this resolver** · AC-11's property suite unstarted.
+      **AC-11 DESIGN PASS DONE 2026-08-03, before any harness code**
+      (full doc: `<scratchpad>/g16_ac11_design.md`). **TWO THINGS SAID
+      NOW RATHER THAN AT THE CLOSE, because G-15's close had to be
+      corrected twice for exactly this:**
+      **① AC-11 CANNOT FULLY CLOSE IN G-16, and the reason is
+      STRUCTURAL, not effort.** Its subject is "property-based suites
+      over routing **and recipient resolution**". Recipient resolution is
+      §5.5's reach — impact radius, recipient groups, the anti-locating
+      guard — and **none of it exists**; G-16 declared reach out of scope
+      at opening. So the reach half of every recipient-shaped property is
+      OWED. This is the same shape as G-15's AC-7 ("on BOTH surfaces",
+      and there was no operator screen), which I only stated at the close.
+      **② THE HARNESS IS HAND-ROLLED ON STDLIB, AND THAT IS A
+      DECISION.** There is no `pyproject.toml`, no `hypothesis`
+      installed, and the whole suite is plain `unittest`. Adding a
+      property-testing library is a DEPENDENCY DECISION — D-004's
+      queue-library spike set the precedent that library picks get a
+      recorded procedure, not a quiet import. So: a generator over
+      `random.Random(seed)`, seeded and replayable, no new dependency;
+      **adopting `hypothesis` later is a question to raise, not a thing
+      to assume.** The one thing it must not get wrong: **a failure that
+      cannot be reproduced is worse than no test**, so every failure
+      carries its seed and its exact case.
+      **THE 20 CLASSES ARE NAMED** (determinism/replay 1–3 · the graph's
+      authority 4–7 **[harm-critical]** · totality and termination 8–10 ·
+      the exception's honesty 11–12 · clocks 13–16 · the calendar 17–18 ·
+      isolation 19–20 **[harm-critical]**). The harm-critical eight are
+      AC-11's own named red — *"a property counterexample in the
+      wrong-recipient class is red"* — and **class 7 is §6.1's quarantine
+      as a PROPERTY rather than a single witness**: no `hypothesis`-class
+      node is ever an owner, a backup, or a rule-path endpoint.
+      **LANDING:** all 20 defined in code · a seeded generative harness at
+      CI-affordable depth **with the ratified figure beside the constant
+      IN THE SOURCE** · ≥20 edge examples for the harm-critical eight ·
+      **the wrong-recipient class FIRST**. **OWED + TRIPWIRED:**
+      2,000/property CI · 20,000 at signoff · the 24 generator axes · the
+      covering arrays · the four reach classes.
+      **WHAT I EXPECT TO GET WRONG, written before the doors:** the
+      generator will be too tame and produce only graphs that resolve (so
+      assert the OUTCOME MIX) · a property will restate the
+      implementation rather than the law, which is a tautology wearing a
+      property's clothes · the seed will not truly reproduce · **and I
+      will count the four reach classes as covered by having named
+      them.**
       **✅ PIECE 3 BUILT (`packages/spine/route/apply.py`) — THE SEALS,
       THE STATE MACHINE, THE CALENDAR, THE OVERRIDE.**
       **NOTHING HERE INVENTED A TRANSITION OR A LITERAL, and reading the
