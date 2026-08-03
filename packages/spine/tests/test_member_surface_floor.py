@@ -235,6 +235,22 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             "failure path is a dead end for a frightened person — and a "
             "root-level crash replaces the root component entirely, so "
             "this is the ONLY line left on that path")
+        # **A DEAD RENDER IS NOT A RENDER — AND I WROTE THAT RULE FORTY
+        # LINES UP AND DID NOT APPLY IT HERE.** A door measured the gap:
+        # `{false && <SafetyLine />}` inside this body passes the
+        # substring check at exit 0, while
+        # `test_the_ROOT_ROUTE_itself_renders_the_standing_line` rejects
+        # exactly that shape. The web render test DOES catch it — and
+        # `npm test` is wired into no gate (Q-15), so the only GATED scan
+        # of this life-safety line was the one that could be fooled.
+        for dead in (r"false\s*&&\s*<SafetyLine",
+                     r"null\s*&&\s*<SafetyLine",
+                     r"undefined\s*&&\s*<SafetyLine"):
+            self.assertIsNone(
+                re.search(dead, body),
+                "`Stranded`'s standing line is behind a falsy guard — in "
+                "the source and never on the page, on the one path where "
+                "it is the only number left")
 
     def test_this_guard_DISCLOSES_its_own_limit(self):
         """**This guards a DISCLOSURE, not a behaviour, and that is the

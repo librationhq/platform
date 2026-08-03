@@ -1497,6 +1497,95 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the G-15 SEVENTH DOOR (1 P2 · 3 P3) — REFUSED, and its
+      finding is the NINTH re-creation: MY OWN P3 CURE DROPPED A
+      DETECTION THE VERSION IT REPLACED HAD.** Reviewed `8d39ac1..
+      70f7434` (one commit, the sixth door's cures). It cleared the three
+      headline cures as SOUND and two-sided proven — the cross-card shred
+      arm (every charged ancestry shape fails closed: non-`report:`,
+      self/`run:`, cross-TENANT, empty suffix, scalar/object/array/null
+      elements; `reports.card_id` is `NOT NULL` so the NULL-card shape
+      cannot exist; reverting the `d2` join renders the paraphrase again,
+      so the cure is necessary AND sufficient) · the lease's two legs
+      (each dropped alone fails its own witness 2/2; `replay.py` routes
+      through `run_pipeline` and inherits the lease) · the four sharpened
+      web tests (each sabotaged at its named property, 2/2; the
+      `<main>`-scoping is true FOR THE REASON CLAIMED, not by accident of
+      404 nesting) · `EvidenceRow.claim: object | None` (no leak — the
+      withhold decision is independent of the claim's type) · **and every
+      number in the commit message, HONEST by exit code.**
+      **P2 · THE SET CONVERSION SILENTLY DROPPED AN AXIS.** `defined =
+      set(...)` plus a set difference defeats the balancing attack — that
+      claim was true. "Strictly stronger" was not: the count version
+      caught two `def test_alpha` in one class (copy-pasted, never
+      renamed; the FIRST is shadowed and never runs) at 3-defined-vs-2-
+      collected, and the set difference computes `{a,b} - {a,b}` = `[]`,
+      GREEN. **I re-measured it on this very file before curing: a
+      shadowing copy of `test_every_DEFINED_test_is_actually_COLLECTED`
+      passed at exit 0, "Ran 2 tests OK", with the real one never
+      running.** The guard whose entire docstring is *"a witness that is
+      never collected reports exactly what a witness that caught
+      everything reports: silence"* could itself be silently replaced.
+      **AND THE COMMIT THAT DID IT CARRIED, IN ITS OWN MESSAGE, THE
+      LESSON "a cure that replaces a check instead of adding to it is the
+      same defect wearing the cure's clothes"** — written about the card
+      lease, committed one file over, in the same commit.
+      **THE FIRST CURE FOR IT FAILED, AND MEASURING SAID SO.** I put the
+      duplicate detector INSIDE `test_every_DEFINED_test_is_actually_
+      COLLECTED` — the very method a shadow replaces — and it SURVIVED
+      0/2. Split into its own `test_NO_test_METHOD_is_DEFINED_TWICE`, all
+      three shapes now behave as its docstring states: a dup in another
+      file **CAUGHT 2/2** · a dup shadowing the collection guard **CAUGHT
+      2/2** · a dup shadowing the duplicate guard ITSELF **SURVIVES, and
+      the docstring says it will and why** — no arrangement of methods
+      inside one file removes that; it is a fixed point, not an
+      oversight. What the split buys is that the ACCIDENT this exists for
+      is always caught.
+      **P3-a · A DEAD RENDER IS NOT A RENDER — AND I WROTE THAT RULE 40
+      LINES ABOVE AND DID NOT APPLY IT.** `{false && <SafetyLine />}`
+      inside `Stranded` passed the gated Python scan at exit 0, while
+      `test_the_ROOT_ROUTE_itself_renders_the_standing_line` rejects
+      exactly that shape. The web render test catches it — **and `npm
+      test` is wired into no gate (Q-15), so the only GATED scan of this
+      life-safety line was the one that could be fooled.** Same three-
+      pattern rejection added; **CAUGHT 2/2.**
+      **P3-b · SKIPS AND THE GLOB.** A skipped test stays COLLECTED, so
+      the integrity guard passed and the suite exited 0 on `OK
+      (skipped=1)` — v1.20 makes that a campaign P0 and nothing enforced
+      it. New `test_NO_test_is_SKIPPED`, **CAUGHT 2/2**; it asks
+      `__unittest_skip__` ON THE OBJECT, because my first version grepped
+      the decorator's spelling and **flagged its own detector string** —
+      this file's own defect in miniature. Its stated ceiling: a runtime
+      `self.skipTest()` inside a body is invisible, and it says so. The
+      integrity glob was `test_*.py` while `unittest discover`'s default
+      is `test*.py`, so a `testfoo.py` would RUN un-scanned — aligned.
+      **P3-c · A MERGE THAT RE-POINTS A REPORT LAUNDERS THE SHRED.**
+      Measured by the door: with B shredded and a run on A citing B's
+      report, the shield withholds — then `UPDATE spine.reports SET
+      card_id = A` moves the report off B while the DEK row stays on B,
+      the join misses, **and the paraphrase is served again.** `0030`'s
+      header says "any merge that re-points reports walks into it";
+      **that under-discloses and I wrote it** — a reader takes it as "is
+      covered by it". The migration has applied and is never edited, so
+      the correction lives in `test_a_MERGE_that_REPOINTS_a_report_
+      LAUNDERS_the_shred_TRIPWIRE`, which asserts the defect ON PURPOSE
+      and goes red the day merge lands. **NOT cured, deliberately:** the
+      two fixes (re-point the DEK with the report, or re-key the shield
+      off `report_id`) are the merge slice's decision — there is a real
+      argument for the second, since the ciphertext does not move when
+      the pointer does, but inventing merge semantics from a test file is
+      what this campaign forbids. Doubly latent: `contracts.py` records
+      "nothing here merges", no `UPDATE spine.reports SET card_id` exists
+      anywhere, and there is still no production caller of
+      `run_pipeline`. **→ OWED TO THE MERGE SLICE.**
+      **THE DOOR RE-CONFIRMED THE ORACLE HONESTY FACTS:** all **6/6**
+      GATE_CHECKS print "command not found", and `oracle=0` **subsumes**
+      the suite and the apply harness — the sixth door's message repeated
+      the flat three-in-a-row list without that caveat. Restated here.
+      **WHAT IT DID NOT EXAMINE:** concurrency of `card_evidence` under
+      load · the apply harness's individual catalog assertions beyond
+      running it green · the other ~300 tests' content · MJ2 in isolation
+      · anything credential-gated · `envelope.py`'s dev-identity salt.
 - [ ] **DOCKET · THE RATIFIED AC FLOORS ARE MUCH LARGER THAN MY WORKING
       MEMORY OF THEM — read `exchange/MERGED_FLOORS_PROPOSAL.md` BEFORE
       claiming any AC is near.** Found 2026-08-03 while checking G-15's

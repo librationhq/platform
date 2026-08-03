@@ -1461,6 +1461,90 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertIsNone(phash, "an unsalted digest of the shredded "
                                  "prompt is still readable across cards")
 
+    def test_a_MERGE_that_REPOINTS_a_report_LAUNDERS_the_shred_TRIPWIRE(self):
+        """**THIS ASSERTS A DEFECT ON PURPOSE. It is a TRIPWIRE, and it
+        must go RED the day the merge slice lands.**
+
+        `0030`'s shred arm joins the DEK envelope on the ancestor
+        report's **current** `card_id`. A door measured what a merge
+        re-point does to that: with card B shredded and a run on card A
+        citing B's report, the shield withholds correctly — then
+        `UPDATE spine.reports SET card_id = A` (exactly what re-pointing
+        a report into a merged card means) moves the report off B while
+        the DEK row stays on B, the join misses, and **the model's
+        paraphrase of the erased words is served again.**
+
+        `0030`'s own header says "any merge that re-points reports walks
+        into it". **That sentence under-discloses and I wrote it**: a
+        reader takes "walks into it" as "is covered by it", and the
+        measured truth is that the cure FAILS for a re-pointed report.
+        The migration has applied and is never edited (§ the forward-only
+        law), so the correction lives here, in the record, and in the
+        docket — where it can actually be read by whoever builds merge.
+
+        **WHY THIS IS A TRIPWIRE AND NOT A CURE.** Two fixes exist and
+        choosing between them is the merge slice's decision, not mine:
+        either the merge re-points `dek_registry.card_id` with the
+        report, or the shield re-keys off `report_id`. There is a real
+        argument for the second — the ciphertext does not move when the
+        pointer does, so the DEK that protects these bytes stays where it
+        was — but **inventing merge semantics from a test file is exactly
+        the thing this campaign forbids.** So: assert the current
+        behaviour, name both options, and fail loudly the moment merge
+        makes it reachable.
+
+        **REACHABILITY, honestly:** doubly latent today. `contracts.py`
+        records "Merge is operator-ratified in v1 … nothing here merges";
+        no `UPDATE spine.reports SET card_id` exists anywhere in the
+        codebase; and there is still no production caller of
+        `run_pipeline`. This costs nothing now and prevents a silent
+        covenant breach later.
+        """
+        from packages.spine.understand.runs import report_ref
+        from packages.spine.store.envelope import shred_envelope
+
+        card_b = self._seed(T1, "words erased, then the report moved",
+                            priority="normal",
+                            reporter="m.repoint@example.edu")
+        report_b = self._report_of(card_b)
+        card_a = self._seed(T1, "the card the report is merged INTO",
+                            priority="normal")
+        self._seal_run(T1, card_a, source_refs=[report_ref(report_b)])
+
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) VALUES "
+                "(%s, 'm.repoint@example.edu', 'report_content', %s, "
+                "'\\x01', '\\x02') RETURNING dek_id", (T1, card_b))
+            dek = str(cur.fetchone()[0])
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek)
+        self.assertTrue(
+            self._evidence(T1, card_a)[0][1],
+            "the shield must withhold BEFORE the re-point, or this "
+            "tripwire is measuring nothing")
+
+        # THE MERGE RE-POINT. The DEK row stays on card B; only the
+        # report's pointer moves.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.reports SET card_id = %s WHERE "
+                        "tenant_id = %s AND report_id = %s",
+                        (card_a, T1, report_b))
+
+        _step, withheld, claim, phash = self._evidence(T1, card_a)[0]
+        self.assertFalse(
+            withheld,
+            "THE TRIPWIRE HAS FIRED, AND THAT IS GOOD NEWS: a re-pointed "
+            "report no longer launders the shred. Delete this test, cure "
+            "the class for real (re-point the DEK with the report, or "
+            "re-key the shield off report_id), and put a WITNESS here "
+            "that asserts the shred survives a merge.")
+        self.assertIsNotNone(
+            claim,
+            "the tripwire's own premise changed: the row is not withheld "
+            "and yet the claim is gone. Re-derive before trusting either "
+            "half of this test")
+
     def test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view(self):
         """The fourth fail-closed shape, and it was fatal. `source_refs`
         is `NOT NULL DEFAULT '[]'` with no `CHECK (jsonb_typeof =
