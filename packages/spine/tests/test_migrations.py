@@ -265,6 +265,40 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # both RE-ISSUED after the replace, because `CREATE OR REPLACE VIEW`
     # erases reloptions (re-verified live on PG 18.4 this pass).
     "0030": ["CREATE OR REPLACE VIEW"],
+    # 0031 (G-16 piece 1) opens the GRAPH RELEASE. Three weakening
+    # shapes, in file order:
+    #   `DROP CONSTRAINT` — `spine.releases.kind` was a closed vocabulary
+    #   of three; a graph release is the fourth, and `0006` has carried
+    #   `graph_release_ref … REFERENCES spine.releases (release_id)`
+    #   since before one could exist. Widening a closed domain IS a law
+    #   change and the lint is right to make it say so out loud. The
+    #   domain stays closed — four names, not `text`.
+    #   `CREATE ROLE` ×2 — `spine_graph_owner` (owns the DEFINER views)
+    #   and `spine_routing_reader` (reads them and nothing else). Flagged
+    #   here for the one reason the list names: a role can carry BYPASSRLS
+    #   or SUPERUSER, which no other law here sees. Both are declared
+    #   NOSUPERUSER NOBYPASSRLS and both are RE-WITNESSED LIVE in
+    #   db/apply_harness.py, which reads `rolsuper`/`rolbypassrls` back.
+    #   `GRANT` ×8 — the class gate itself, one per occurrence in file
+    #   order: (1) `spine_graph_owner` to CURRENT_USER and (2)
+    #   `spine_routing_reader` to CURRENT_USER, so the API can `SET LOCAL
+    #   ROLE` into them; (3) USAGE on schema `graph` to the reader and
+    #   (4) USAGE on schema `spine` to the owner; (5)(6)(7) SELECT on the
+    #   three base tables to the OWNER ONLY; (8)(9) SELECT on each view to
+    #   the reader. NINE, not ten: the lint counted a tenth and it was
+    #   PROSE — the view's own COMMENT said "a GRANT rather than a WHERE",
+    #   which the regex cannot tell from a statement. Enumerating a
+    #   sentence as a weakening would have made this list a lie, so the
+    #   comment was reworded instead. The list counts statements.
+    # THE GATE'S OWN RE-WITNESS, and it is the point of the whole
+    # migration: `has_table_privilege('spine_routing_reader',
+    # 'spine.graph_nodes', 'SELECT')` must be FALSE. §6.1 says routing is
+    # "structurally unable to read" the `hypothesis` namespace; a `WHERE`
+    # clause cannot make that true, and G-15's fifth door already proved
+    # what happens when a reader merely should not look at what it holds.
+    "0031": ["DROP CONSTRAINT", "CREATE ROLE", "CREATE ROLE",
+             "GRANT", "GRANT", "GRANT", "GRANT", "GRANT",
+             "GRANT", "GRANT", "GRANT", "GRANT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

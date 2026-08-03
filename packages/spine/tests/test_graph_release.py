@@ -1,0 +1,316 @@
+# G-16 piece 1 · THE GRAPH RELEASE AND ITS CLASS GATE. RED-FIRST.
+#
+# **THE WITNESS TO PROTECT IS
+# `test_the_class_gate_is_a_PRIVILEGE_not_a_filter`.** Every other test
+# here would pass against a system whose quarantine is a `WHERE` clause,
+# because a view that returns no `hypothesis` rows looks identical
+# whether the reader *cannot* reach them or merely *did not this time*.
+# §6.1 does not say routing should not read the hypothesis namespace; it
+# says routing is **structurally unable to** — and only the privilege
+# system can answer that question.
+#
+# G-15's fifth door already charged this campaign for the difference: a
+# reader that HAD to hold `content_text` had one query that walked around
+# the view's CASE. The lesson is written into the design and into the
+# migration header, and this file is where it is enforced.
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+ONTOLOGY = "synthetic-campus-ontology/v0"
+RELEASE = "meridian-ridge-graph/v0"
+OWNER_ROLE = "spine_graph_owner"
+READER_ROLE = "spine_routing_reader"
+
+#: §6.1's quarantined namespace. Named once, here, so a test that means
+#: "the class that must be unreachable" says so rather than repeating a
+#: string literal a rename could silently strand.
+QUARANTINED = "hypothesis"
+
+
+class GraphReleaseTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s, 'graph', 'founder (G-16)', "
+                "'2026-08-03', 'the synthetic campus, piece 1')", (RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s, %s, %s, %s)",
+                (T1, RELEASE, ONTOLOGY,
+                 '{"source": "synthetic fixture", "ingestion_run": "g16-p1"}'))
+            for node_id, node_type, label, klass in (
+                    ("campus-main", "campus", "Meridian Ridge", "asserted_fact"),
+                    ("zone-north", "site_zone", "North Zone", "asserted_fact"),
+                    ("zone-guess", "site_zone", "A Zone The Model Inferred",
+                     QUARANTINED)):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (T1, RELEASE, ONTOLOGY, node_id, node_type, label, klass,
+                     '{"source_document": "campus-plan.pdf", "page": 3,'
+                     ' "ingestion_run": "g16-p1"}'))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,'contains','campus-main','zone-north',"
+                "'asserted_fact',%s)",
+                (T1, RELEASE, ONTOLOGY,
+                 '{"source_document": "campus-plan.pdf", "page": 3,'
+                 ' "ingestion_run": "g16-p1"}'))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    # ---------------------------------------------------- THE CLASS GATE
+
+    def test_the_class_gate_is_a_PRIVILEGE_not_a_filter(self):
+        """**THE ONE THAT MATTERS.** §6.1: the `hypothesis` namespace is
+        one that routing is "**structurally unable to read**". A `WHERE
+        epistemic_class <> 'hypothesis'` cannot make that sentence true —
+        it makes a *promise* that holds until somebody writes a second
+        query. The privilege system can make it true, and it is the only
+        thing that can.
+
+        TWO-SIDED ON PURPOSE, because "denied" alone is equally true of a
+        role that holds no grant at all and could therefore never do its
+        job: the READER is refused every base table AND the OWNER holds
+        them, so this proves a gate rather than an absence.
+        """
+        with self.conn.cursor() as cur:
+            for table in ("spine.graph_nodes", "spine.graph_edges",
+                          "spine.graph_releases"):
+                cur.execute("SELECT has_table_privilege(%s, %s, 'SELECT')",
+                            (READER_ROLE, table))
+                self.assertFalse(
+                    cur.fetchone()[0],
+                    f"{READER_ROLE} can reach {table} directly, so the "
+                    "quarantine is only as good as every query anyone "
+                    "writes from now on — which is what §6.1 says it must "
+                    "NOT be")
+                cur.execute("SELECT has_table_privilege(%s, %s, 'SELECT')",
+                            (OWNER_ROLE, table))
+                self.assertTrue(
+                    cur.fetchone()[0],
+                    f"{OWNER_ROLE} cannot reach {table} either, so the "
+                    "DEFINER view has nothing to define over and this "
+                    "'gate' is just a broken surface")
+
+    def test_a_QUARANTINED_node_is_INVISIBLE_through_the_routing_view(self):
+        """The behavioural half. The privilege check above proves the
+        reader cannot go around the view; this proves the view itself
+        withholds — and that it withholds the RIGHT row, by showing the
+        asserted sibling beside it."""
+        with self.conn.cursor() as cur:
+            cur.execute("SET LOCAL ROLE " + READER_ROLE)
+            cur.execute("SELECT node_id FROM graph.nodes ORDER BY node_id")
+            visible = [r[0] for r in cur.fetchall()]
+            cur.execute("RESET ROLE")
+        self.assertIn("zone-north", visible,
+                      "an asserted_fact node is missing, so this test "
+                      "cannot tell a working gate from a broken view")
+        self.assertNotIn(
+            "zone-guess", visible,
+            "a model's CONJECTURE is being served to routing as though "
+            "the graph asserted it — §6.1's quarantine, breached")
+
+    def test_the_view_is_DEFINER_and_BARRIER_after_apply(self):
+        """`CREATE OR REPLACE VIEW` erases reloptions — measured on PG
+        18.4 during G-15 — so this asks the catalog what is true NOW
+        rather than trusting that the migration said the words once."""
+        with self.conn.cursor() as cur:
+            for view in ("nodes", "edges"):
+                cur.execute(
+                    "SELECT reloptions FROM pg_class c JOIN pg_namespace n "
+                    "ON n.oid = c.relnamespace WHERE n.nspname = 'graph' "
+                    "AND c.relname = %s", (view,))
+                opts = cur.fetchone()[0] or []
+                self.assertIn("security_invoker=false", opts,
+                              f"graph.{view} is INVOKER, so the reader's "
+                              "own (absent) privileges apply and the view "
+                              "returns nothing to anyone")
+                self.assertIn("security_barrier=true", opts,
+                              f"graph.{view} has no barrier, so a caller's "
+                              "cheap leaky qualifier can be pushed below "
+                              "the class filter and probe the quarantine")
+
+    def test_NEITHER_role_can_carry_SUPERUSER_or_BYPASSRLS(self):
+        """A role is the one thing in a migration that can quietly carry
+        god-mode; the weakening lint flags `CREATE ROLE` for exactly this
+        and the allowlist entry promises this check exists."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rolname, rolsuper, rolbypassrls FROM "
+                        "pg_roles WHERE rolname IN (%s, %s) ORDER BY rolname",
+                        (OWNER_ROLE, READER_ROLE))
+            rows = cur.fetchall()
+        self.assertEqual(len(rows), 2, "a role is missing entirely")
+        for name, is_super, bypasses in rows:
+            self.assertFalse(is_super, f"{name} is SUPERUSER")
+            self.assertFalse(bypasses, f"{name} carries BYPASSRLS, so every "
+                                       "tenant policy in this schema is "
+                                       "decoration for it")
+
+    # ------------------------------------------- THE TYPE SYSTEM'S TEETH
+
+    def test_a_node_of_an_UNRATIFIED_type_cannot_be_INSERTED(self):
+        """The ontology is not advice. A node type outside the ratified
+        release is refused BY THE DATABASE, by name — the `node_kind`
+        generated column exists so the composite FK can aim at the
+        ontology's 'entity' half, which is `0010`'s trick reused."""
+        with self.conn.cursor() as cur, self.assertRaises(
+                psycopg.errors.ForeignKeyViolation):
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,'x','not_a_ratified_type','X','asserted_fact','{}')",
+                (T1, RELEASE, ONTOLOGY))
+
+    def test_an_edge_of_an_UNRATIFIED_type_cannot_be_INSERTED(self):
+        """CURE A CLASS, THEN WALK EVERY SIBLING: nodes and edges carry
+        the same law, so both get the same witness."""
+        with self.conn.cursor() as cur, self.assertRaises(
+                psycopg.errors.ForeignKeyViolation):
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,'not_a_ratified_edge','campus-main','zone-north',"
+                "'asserted_fact','{}')", (T1, RELEASE, ONTOLOGY))
+
+    def test_an_edge_cannot_DANGLE_off_a_node_that_is_not_in_this_release(self):
+        with self.conn.cursor() as cur, self.assertRaises(
+                psycopg.errors.ForeignKeyViolation):
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,'contains','campus-main','no-such-node',"
+                "'asserted_fact','{}')", (T1, RELEASE, ONTOLOGY))
+
+    def test_a_release_cannot_MIX_two_ontologies(self):
+        """The `UNIQUE (tenant_id, release_id, ontology_release)` is the
+        FK target that makes "one ontology per graph release" a key fact
+        rather than a convention. A node claiming a different ontology
+        than its release pinned is refused."""
+        with self.conn.cursor() as cur, self.assertRaises(
+                psycopg.errors.ForeignKeyViolation):
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,'issue-taxonomy/v0','y','campus','Y',"
+                "'asserted_fact','{}')", (T1, RELEASE))
+
+    # --------------------------------------------------- IMMUTABLE AT REST
+
+    def test_a_ratified_release_is_IMMUTABLE_at_rest(self):
+        """§6.1: "a ratified release act, never an in-place upgrade". The
+        covenant class this reuses refused my own cleanup DELETE during
+        G-15, which is how I know it is real."""
+        for sql in ("UPDATE spine.graph_nodes SET label = 'edited'",
+                    "DELETE FROM spine.graph_nodes",
+                    "UPDATE spine.graph_edges SET edge_type = 'contains'",
+                    "DELETE FROM spine.graph_edges"):
+            with self.subTest(sql=sql):
+                with self.conn.cursor() as cur, self.assertRaises(
+                        psycopg.errors.RaiseException):
+                    cur.execute(sql)
+
+    def test_the_insert_only_triggers_are_ENABLE_ALWAYS(self):
+        """**FOUND BY MY OWN SABOTAGE MISFIRING, which is the only reason
+        it exists.** I removed the `ENABLE ALWAYS` line to prove the
+        immutability witness discriminated, and it SURVIVED 0/2 — because
+        the `CREATE TRIGGER` was still there and a normal session still
+        hits it. The mutant was malformed; the gap it revealed is not.
+
+        `ENABLE ALWAYS` is what makes the covenant hold under
+        `session_replication_role = replica`, which a superuser can set.
+        Without it the trigger is `O` (origin-only) and a privileged
+        session can rewrite a ratified release with no error at all —
+        exactly the in-place upgrade §6.1 forbids, and invisible to every
+        test that only tries a normal UPDATE.
+
+        `tgenabled = 'A'` is the catalog's own word for it. Ask the
+        catalog, not the migration text: the migration says what was
+        intended once, the catalog says what is true now.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.relname, t.tgname, t.tgenabled FROM pg_trigger t "
+                "JOIN pg_class c ON c.oid = t.tgrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'spine' AND NOT t.tgisinternal "
+                "AND c.relname IN ('graph_nodes','graph_edges',"
+                "'graph_releases') ORDER BY c.relname")
+            rows = cur.fetchall()
+        self.assertEqual(
+            len(rows), 3,
+            f"expected one insert-only trigger on each of the three graph "
+            f"tables, found {rows} — a table with no trigger is mutable at "
+            "rest whatever its migration says")
+        for table, trigger, enabled in rows:
+            self.assertEqual(
+                enabled, "A",
+                f"{table}.{trigger} is tgenabled={enabled!r}, not 'A' "
+                "(ALWAYS): under session_replication_role = replica a "
+                "ratified release can be rewritten in place, silently")
+
+    # ------------------------------- ROUTING'S EDGE SET IS DERIVED, NOT PICKED
+
+    def test_routings_edge_set_is_DERIVABLE_from_the_ratified_ontology(self):
+        """**THE FINDING THAT SHAPES PIECE 2, PINNED HERE SO PIECE 2
+        CANNOT QUIETLY IGNORE IT.**
+
+        `0005` gave every edge type an expansion law in `meta`, and four
+        carry `{"expands": "routing_never"}` — `route_to`, `backup_to`,
+        `escalates_to`, `governed_by` — under a comment that says why:
+        *"routing/policy never traversed for impact"*. So the SAME field
+        partitions both traversals in complementary directions: impact
+        walks every edge EXCEPT those, and routing walks EXACTLY those.
+
+        This test does not assert the four names as a list — that would
+        be the hand-picked thing it exists to prevent. It asserts the
+        PARTITION: the routing set is non-empty, the impact set is
+        non-empty, they are disjoint, and together they are every ratified
+        edge type. A fifth `routing_never` edge in a future release
+        changes the answer and breaks nothing here, which is the point.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT name, (meta->>'expands') = 'routing_never' "
+                "FROM spine.ontology_types "
+                "WHERE release_id = %s AND kind = 'edge'", (ONTOLOGY,))
+            rows = cur.fetchall()
+        routing = {n for n, is_routing in rows if is_routing}
+        impact = {n for n, is_routing in rows if not is_routing}
+        self.assertTrue(routing, "no edge type is marked routing_never, so "
+                                 "routing has nothing to traverse and this "
+                                 "partition is vacuous")
+        self.assertTrue(impact, "every edge is routing_never, which would "
+                                "leave impact computation nothing to walk")
+        self.assertEqual(routing & impact, set(),
+                         "an edge type is in both traversals")
+        self.assertEqual(routing | impact, {n for n, _ in rows},
+                         "an edge type falls into neither traversal, so the "
+                         "partition does not cover the ontology")
+
+
+if __name__ == "__main__":
+    unittest.main()
