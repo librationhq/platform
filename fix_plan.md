@@ -163,6 +163,72 @@ sorted; checked items are pruned once their proof is in the record.*
       **CARRIED IN, uncured and named:** the merge re-point tripwire
       (owed to the merge slice) · AC-5's onset arithmetic + its absent
       200-run regime · everything in G-15's still-open list below.
+      **✅ PIECE 1 BUILT (`9834141`, `0031`) — the graph release + its
+      class gate as a PRIVILEGE.** Tenant-scoped, FORCE RLS, coherence in
+      the key · base tables UNGRANTED to `spine_routing_reader`, DEFINER
+      views `graph.nodes`/`graph.edges`, `security_barrier` · the witness
+      asks **`has_table_privilege`, two-sided** · `node_kind`/`edge_kind`
+      GENERATED so composite FKs aim at the ontology's halves (0010's
+      trick reused) — **an unratified type cannot be inserted at all** ·
+      INSERT-only with **`tgenabled='A'` asserted from the CATALOG**.
+      **7 mutants CAUGHT 2/2.** Two findings the design did not predict:
+      the lint counted **10 GRANTs where 9 are statements — the tenth was
+      PROSE** in a view COMMENT, and enumerating a sentence as a weakening
+      would have made the allowlist a lie (reworded instead); and **a
+      MALFORMED mutant found a real gap** — dropping `ENABLE ALWAYS`
+      survived 0/2 because `CREATE TRIGGER` remained, but nothing was
+      checking the property that holds under
+      `session_replication_role = replica`.
+      **✅ PIECE 2 BUILT (`0032` + `packages/spine/route/resolve.py`) —
+      MERIDIAN RIDGE seeded and §5.2's DETERMINISTIC RESOLUTION.** 22
+      nodes / 35 edges, fictional register only, **seats not people**
+      (§10 minimization doing real work: routing needs to know which desk
+      answers at 2 a.m., not who is sitting at it). `route_to` carries
+      `issue_class`, so **the same elevator routes to different desks for
+      a vertical-transport vs an electrical report** — §5.2's inputs are
+      `(issue_class, entities, …)`, not entities alone. Rule path
+      recorded (which edges, which release). `routing_exception` carries
+      the **PARTIAL PATH** and reports unknown entities **separately**
+      ("I don't know this asset" and "I know it and nobody owns it" are
+      different operator problems). **`asset-hvac-cedar` is deliberately
+      unowned** — a fixture where everything resolves cannot exercise the
+      exception branch, and an untestable branch is decorative.
+      **THE PREDICTED DEFECT DID NOT HAPPEN:** the traversable edge set is
+      DERIVED from `meta->>'expands' = 'routing_never'`, and
+      `test_a_FIFTH_routing_edge_is_picked_up_with_NO_code_change` builds
+      a fifth such edge in a probe ontology — a hardcoded tuple passes
+      every other test in the file and fails that one. **CAUGHT 2/2.**
+      **AND THE DEPTH BOUND IS DERIVED TOO** — `seen` bounds the walk by
+      the release's own node count, not a number I picked.
+      **THREE MORE THINGS MEASUREMENT FOUND THAT REASONING DID NOT:**
+      ① **my "AI never routes" guard grepped for `provider` and matched
+      its own module's docstring** — the sentence promising there is no
+      provider. **Third time this class has bitten** (a GRANT in a SQL
+      comment; a `skipTest` in its own detector). Re-aimed at the
+      **import graph** via `ast`: a substring scan cannot tell a
+      dependency from a sentence about dependencies.
+      ② **I seeded an escalation cycle and CLAIMED a test witnessed the
+      cycle guard. It did not.** Deleting the visited set SURVIVED 0/2 —
+      the cycle is on `escalates_to` and the resolver only walks
+      `backup_to`. The cycle was in the data, the guard was in the code,
+      and nothing connected them. Corrected with a test that walks a
+      cycle the resolver actually traverses.
+      ③ **and removing the guard produced a HANG, not a red.** A guard
+      whose failure mode is silence is this campaign's whole subject, so
+      a **derived** belt (the release's own node count — a simple path
+      cannot exceed it) now converts it into a loud named error. Re-
+      measured: **CAUGHT 2/2, a clean red.**
+      **F-3's counting tripwire also refused my `CREATE TEMP TABLE … AS
+      SELECT`** — a CTAS is a shape the lint's parser cannot classify, so
+      it cannot tell whether the RLS and tenancy laws apply. Right catch;
+      the literal is simpler anyway.
+      **NOT DONE:** `route.resolved`/`route.exception` are NOT yet sealed
+      to the chain · the calendar window is accepted and **not yet used**
+      (the seed models `scheduled_at` but resolution ignores it — named
+      here rather than left to be discovered) · human override with
+      recorded reason unbuilt · the statespec's
+      `routing_success`/`routing_exception`/`manual_route` are **not yet
+      driven by this resolver** · AC-11's property suite unstarted.
       **DESIGN PASS DONE 2026-08-03, before any schema** (full doc:
       `<scratchpad>/g16_design.md`). **E2.1: T0 sandbox, pre-cliff; tier
       T1** — synthetic campus, fictional register, nothing here reaches a

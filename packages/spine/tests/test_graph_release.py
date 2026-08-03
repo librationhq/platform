@@ -25,7 +25,16 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
 ONTOLOGY = "synthetic-campus-ontology/v0"
-RELEASE = "meridian-ridge-graph/v0"
+#: **A FIXTURE RELEASE OF ITS OWN.** This file used to build
+#: `meridian-ridge-graph/v0` — and then `0032` seeded a release by that
+#: exact name, so the fixture's INSERT would have collided on the primary
+#: key. The apply harness could not see it (it applies migrations, it does
+#: not run tests) and the migration lint could not either. A test that
+#: builds its own world must NAME that world distinctly, or it is one
+#: seed away from fighting production data for an identifier.
+RELEASE = "test-graph-fixture/v0"
+#: The release `0032` actually ships, asserted below rather than assumed.
+SEEDED = "meridian-ridge-graph/v0"
 OWNER_ROLE = "spine_graph_owner"
 READER_ROLE = "spine_routing_reader"
 
@@ -271,6 +280,54 @@ class GraphReleaseTest(unittest.TestCase):
                 f"{table}.{trigger} is tgenabled={enabled!r}, not 'A' "
                 "(ALWAYS): under session_replication_role = replica a "
                 "ratified release can be rewritten in place, silently")
+
+    def test_the_SEEDED_campus_release_is_not_EMPTY(self):
+        """**A SEED THAT INSERTS NOTHING SUCCEEDS SILENTLY.** `0032`'s
+        rows are `SELECT … FROM spine.tenants WHERE slug =
+        'meridian-ridge'`, and a slug that matched nothing would insert
+        zero rows, commit, and report a clean apply. Every routing test
+        built on it would then pass over an empty graph — the same empty
+        witness the readability probe nearly shipped, one layer down.
+
+        The bounds are deliberately loose. This pins that the campus
+        EXISTS, not its exact shape; pinning counts would make every
+        future release edit a test edit, which is how a corpus check
+        becomes a chore people delete.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.graph_nodes "
+                "        WHERE release_id = %s),"
+                "       (SELECT count(*) FROM spine.graph_edges "
+                "        WHERE release_id = %s)", (SEEDED, SEEDED))
+            nodes, edges = cur.fetchone()
+        self.assertGreater(nodes, 15,
+                           "the seeded campus has almost no nodes — 0032's "
+                           "tenant match found nothing and every routing "
+                           "test above it is measuring an empty graph")
+        self.assertGreater(edges, 25,
+                           "the seeded campus has almost no edges, so no "
+                           "traversal it claims to exercise is real")
+
+    def test_the_seed_has_a_class_that_routes_NOWHERE(self):
+        """`routing_exception` must be a reachable, tested path with a
+        partial path shown (§5.2). A fixture in which everything resolves
+        cannot exercise it, and an untestable branch becomes decorative.
+        `asset-hvac-cedar` is in the release and has no `route_to`."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.graph_nodes "
+                "  WHERE release_id = %s AND node_id = 'asset-hvac-cedar'),"
+                "       EXISTS (SELECT 1 FROM spine.graph_edges "
+                "  WHERE release_id = %s AND src_node = 'asset-hvac-cedar' "
+                "    AND edge_type = 'route_to')", (SEEDED, SEEDED))
+            exists, routes = cur.fetchone()
+        self.assertTrue(exists, "the deliberately-unowned asset is gone, so "
+                                "routing_exception has nothing to fire on")
+        self.assertFalse(routes, "the deliberately-unowned asset now routes "
+                                 "somewhere — routing_exception is no longer "
+                                 "exercised by this release and its branch "
+                                 "is untested")
 
     # ------------------------------- ROUTING'S EDGE SET IS DERIVED, NOT PICKED
 
