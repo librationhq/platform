@@ -16,6 +16,47 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⏱ CURRENT STATE — 2026-08-03 ~07:40 IST. THIS PARAGRAPH SUPERSEDES
+> EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
+> door and is kept for the history, not the position.
+>
+> Head **`70f7434`** · **339 python tests defined = collected = ran** ·
+> suite exit 0 · oracle exit 0 · apply harness exit 0 · `npm test` exit 0
+> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0030`.
+>
+> **G-15's FOUR PIECES ARE ALL BUILT.** SIX doors have run on it; **every
+> one REFUSED and every one found a real class.** Their cures are landed
+> and docketed below. The sixth door's P1-1 was **the EIGHTH re-creation
+> of a defect this goal had already cured** — `0029` asked whether the
+> RUN's card was shredded while every other arm walked to the ancestor
+> reports, so a run on card A with its ancestor on shredded card B served
+> the model's paraphrase of erased words plus `prompt_hash` over HTTP
+> 200. Cured at `0030`. **Two more re-creations were mine, inside that
+> same cure round**: the lease cure swapped one leg for the other (an
+> existing test caught it — deleting it to go green would have been a
+> v1.20 campaign P0), and the `Stranded` render-test cure asserted a
+> proxy (the PAGE contains 911) that the root's own header satisfied.
+> Both fixed; all eight of the door's mutants CAUGHT 2/2.
+>
+> **⚠ A SEVENTH DOOR IS LIVE** on `8d39ac1..70f7434` — the cures
+> themselves, charged to assume a NINTH re-creation in `0030`'s CASE
+> chain. It may hold `door15g-` containers. Read its verdict before
+> editing the tree.
+>
+> **THE CLOSE IS DRAFTED AND NOT YET LANDED** (`<scratchpad>/
+> g15_close_v2.md`). It leads with what is NOT done, which is the point:
+> **AC-5 is NOT MET** (D-082 — the onset arithmetic; the tripwire asserts
+> 6.063s against a 5.0s floor) · **AC-7 CANNOT CLOSE IN G-15 AT ALL** —
+> it reads "on BOTH surfaces" and there is no operator screen · the
+> member a11y suite is real and **UNGATED** (Q-15, both wiring lines
+> anchor-branch) · jsdom cannot measure layout, so AC-7's reflow leg and
+> E15.3's degraded profile are owed and tripwired.
+>
+> **⚠ STANDING, FOUNDER-FACING: do NOT run
+> `install-libration-initiation.sh` against this repo until he rules on
+> Q-16** — the documented "safe, idempotent" refresh would silently
+> un-wire all three live gates while CI kept reporting green.
+
 > **✅ THE BUILD IS OPEN — the restart gate closed 2026-07-31 (vault
 > `c7dca06`).** ① runner LOADED + TEST-paged on the vested channel
 > (pasted) with the §18 confession retired · ② v1.20 filed WITHOUT P0,
