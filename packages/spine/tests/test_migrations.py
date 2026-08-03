@@ -394,6 +394,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # one only after the no-claim leg moved to a fresh connection
     # because a shared session turns "never set" into "empty string".
     "0038": ["GRANT", "CREATE OR REPLACE VIEW"],
+    # 0039 makes "in force" mean most recently RATIFIED. A closing door
+    # measured `ORDER BY release_id DESC` picking `…/v9` over `…/v10` —
+    # a string sort wearing a recency order's clothes — so the tenth
+    # ratification would silently keep routing on the ninth's graph.
+    # Two weakening shapes, in file order:
+    #   `GRANT` — `spine.releases` (the GLOBAL registry: ids, kinds,
+    #   ratification dates; nothing tenant- or person-shaped) to the
+    #   DEFINER OWNER, because the view now projects `ratified_at`.
+    #   Pinned with its reason in test_access_matrix.py's GRANTED map in
+    #   the same commit — the review this list means by "reviewed".
+    #   `CREATE OR REPLACE VIEW` — `graph.releases` gains `ratified_at`
+    #   (appended column; the projection otherwise unchanged), and the
+    #   resolver orders by it, id as same-day tiebreak (residue Q-17).
+    # RE-WITNESSED by property p21 on DISAGREE-WORLDS: half the
+    # generated worlds now name their releases v9 (older) / v10 (newer)
+    # so string order and recency point at DIFFERENT releases — the
+    # exact case the door proved the old order got wrong, now generated
+    # rather than hand-picked.
+    "0039": ["GRANT", "CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

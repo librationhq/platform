@@ -3544,6 +3544,30 @@ sorted; checked items are pruned once their proof is in the record.*
   replay harness) and I will say plainly in the ledger which acceptance
   criteria remain unproven until you rule.**
 
+- 2026-08-04 | **Q-17 · WHAT DOES "THE RELEASE IN FORCE" MEAN — most
+  recently RATIFIED, or highest id?** [P2 fork, raised by G-16's closing
+  door; interim already landed at migration `0039`.]
+  The resolver picked the graph release in force by `ORDER BY release_id
+  DESC` — a STRING sort, so `…/v10` loses to `…/v9` ('9' > '1') and the
+  tenth ratification would silently keep routing on the ninth's graph.
+  The door proved it live and named the fork: either "in force" is
+  *most-recently-ratified* (then the old code was a law/code mismatch),
+  or ids are meant to be monotonic-with-recency (then the unenforced
+  assumption breaks at v10 regardless).
+  **INTERIM, STATED SO IT CAN BE CORRECTED RATHER THAN DISCOVERED:**
+  `0039` commits the first reading — `graph.releases` now carries
+  `ratified_at` and the resolver orders by it, id string as the SAME-DAY
+  tiebreak (releases record a DATE, not a timestamp). Property `p21`
+  runs half its worlds with names where string order and recency
+  disagree, so a regression to either wrong law goes red.
+  **YOURS TO RULE:** ① confirm or overturn "in force = most recently
+  ratified"; ② whether `spine.releases.ratified_at` should widen to a
+  timestamp so same-day ratifications stop tiebreaking on a string —
+  that is a registry change (ratification act), not a routing change,
+  and was not smuggled into `0039`.
+  | status: **open — NOT blocking; the interim is the safer reading and
+  is fully witnessed.**
+
 - 2026-08-03 | **Q-16 · THE DOCUMENTED "SAFE, IDEMPOTENT" TRAVELING-PAIR
   REFRESH WOULD SILENTLY UN-WIRE ALL THREE LIVE GATES.** [**P1**, found
   by the G-3 monthly deep audit, filed `1_Truth/audits/2026-08-03_monthly.md`,

@@ -104,6 +104,11 @@ GRANTED = {
         "table-granular), which is why the per-column tests stay.",
     ("spine_console_reader", "console.intake_backlog", "SELECT"):
         "0030: the backlog counter the damper's operator view reads.",
+    ("spine_graph_owner", "spine.releases", "SELECT"):
+        "0039: `graph.releases` projects `ratified_at` so the release "
+        "IN FORCE is the most recently RATIFIED one (a door measured "
+        "the id sort inverting at v10). The registry is global — ids, "
+        "kinds, dates; nothing tenant- or person-shaped.",
 }
 
 

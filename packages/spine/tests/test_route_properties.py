@@ -95,8 +95,19 @@ class _World:
         # inversion would have been invisible to the whole suite. The
         # older release routes the same entity to a DIFFERENT seat, so
         # picking the wrong one is observable rather than merely wrong.
-        self.old_release = f"prop-graph-{seed}/v0"
-        self.release = f"prop-graph-{seed}/v1"
+        # **HALF THE WORLDS DISAGREE ON PURPOSE.** With v0/v1 names,
+        # string order and ratification order point at the same release
+        # and `_release_in_force` could sort by either undetected — a
+        # door proved the string sort inverts at v10 ('9' > '1'). Odd
+        # seeds now name the pair v9 (older) / v10 (newer): recency
+        # says v10, the string says v9, and p21 tells them apart. Keyed
+        # to the seed, never drawn — a drawn axis shifts the rng stream.
+        if seed % 2:
+            self.old_release = f"prop-graph-{seed}/v9"
+            self.release = f"prop-graph-{seed}/v10"
+        else:
+            self.old_release = f"prop-graph-{seed}/v0"
+            self.release = f"prop-graph-{seed}/v1"
         self.entities = []
         self.seats = []          # seats routing MAY resolve
         self.all_seats = []      # every seat, quarantined or not
@@ -296,7 +307,53 @@ class _World:
                     (self.tenant, self.release, ONTOLOGY, etype, src, dst,
                      prov, attrs))
 
+            self._build_the_rota_gap_probe(cur, prov)
             self._build_the_superseded_release(cur, prov)
+
+    def _build_the_rota_gap_probe(self, cur, prov):
+        """A DETERMINISTIC owner-found-but-nobody-answers shape, in
+        every world.
+
+        The fourth door's P1 was a false reason sealed for exactly this
+        case, and the organic generator produced it in ONE world of 24 —
+        p22's vacuity floor fired at 1, and the standing law is to raise
+        the axis, never the floor. Drawing more of the shape from the
+        rng would re-roll every stream, so this is a FIXTURE: one extra
+        asset routed to a two-seat chain that is fully day-scheduled.
+        After hours nobody answers and the reason must say WHY —
+        rota gap, not missing owner; in business hours the same chain
+        resolves, which is the two-sided half.
+
+        Deliberately OUTSIDE the world's organic pools: the asset is not
+        in `self.entities` (so the main case cannot draw it and the
+        outcome-mix guard keeps its meaning) and the seats are not in
+        `self.all_seats` (so organic edges never lean on them)."""
+        self.gap_asset = f"{self.prefix}asset-gap-probe"
+        day_a = f"{self.prefix}seat-dayonly-a"
+        day_b = f"{self.prefix}seat-dayonly-b"
+        for nid, ntype in ((self.gap_asset, "asset"), (day_a, "duty_seat"),
+                           (day_b, "duty_seat")):
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,'{}')",
+                (self.tenant, self.release, ONTOLOGY, nid, ntype, nid, prov))
+        for etype, src, dst, attrs in (
+                ("route_to", self.gap_asset, day_a,
+                 '{"issue_class": "utility.lighting"}'),
+                ("backup_to", day_a, day_b, "{}"),
+                ("scheduled_at", day_a,
+                 f"{self.prefix}cal-business_hours", "{}"),
+                ("scheduled_at", day_b,
+                 f"{self.prefix}cal-business_hours", "{}")):
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
+                (self.tenant, self.release, ONTOLOGY, etype, src, dst,
+                 prov, attrs))
 
     def _build_the_superseded_release(self, cur, prov):
         """The OLDER release, whose only job is to be REJECTED.
@@ -888,7 +945,13 @@ class RoutePropertyTest(unittest.TestCase):
         entity absent from the release is absent at 3am and at noon —
         and it is the field an operator reads to know what the system
         could not see. If the window can change it, the calendar is
-        reaching into the graph."""
+        reaching into the graph.
+
+        A door noted (P3) that today `_partition_known` takes no window
+        argument, so these equalities hold BY CONSTRUCTION — this
+        property is a refactor tripwire, not a live discriminator, and
+        it earns its place the day someone threads the calendar into
+        partitioning. Named so nobody counts it as depth."""
         for world, case, _out in self._each():
             day = self._run(world, {**case, "calendar_window": "business_hours"})
             night = self._run(world, {**case, "calendar_window": "after_hours"})
@@ -950,7 +1013,11 @@ class RoutePropertyTest(unittest.TestCase):
 
         Each world now carries a superseded release routing EVERY entity
         to a seat that exists nowhere else, so the inversion has a name
-        rather than a symptom. Two assertions, because either alone can
+        rather than a symptom. And since the fourth door proved the id
+        sort itself is not a recency order (v10 loses to v9 as strings),
+        half the worlds name their releases so STRING ORDER AND
+        RATIFICATION ORDER DISAGREE — a release picked by the wrong law
+        now fails here even when both releases are perfectly coherent. Two assertions, because either alone can
         be satisfied by an accident: the release in force is the newer
         one, and the stale seat never appears anywhere in the outcome —
         an owner, a backup, or a hop."""
@@ -968,6 +1035,80 @@ class RoutePropertyTest(unittest.TestCase):
                 world.stale_seat, names,
                 "a seat that exists only in the SUPERSEDED release was "
                 "returned" + self._because(world, case))
+
+    def test_p22_an_exceptions_REASON_tells_the_truth_about_its_PATH(self):
+        """**THE FOURTH DOOR'S P1, as a law over the whole corpus.** The
+        resolver used to seal ONE reason string for two different
+        failures — "no duty seat owns this issue class" — and when an
+        owner HAD been found and merely nobody answered the window, that
+        sentence was false, sealed beside a partial path whose
+        `route_to` hop affirms the owner it denies. p11 only ever
+        checked the reason was TRUTHY: the shape of the question, never
+        its truth.
+
+        The discriminator is the path itself: `_first_owner` appends a
+        `route_to` hop exactly when it finds an owner. Both directions,
+        over every organically generated exception — and then over the
+        DETERMINISTIC gap fixture every world carries, because the
+        organic corpus produced the rota-gap shape in ONE world of 24
+        and a property that barely runs is barely a property."""
+        no_owner = 0
+        for world, case, out in self._each():
+            if not isinstance(out, RoutingException):
+                continue
+            reached_an_owner = any(e == "route_to"
+                                   for _s, e, _d in out.partial_path)
+            if reached_an_owner:
+                self.assertNotIn(
+                    "no duty seat owns", out.reason,
+                    "the reason claims NO OWNER EXISTS while the sealed "
+                    "path's route_to hop names the owner that was reached"
+                    + self._because(world, case))
+                self.assertIn("rota gap", out.reason,
+                              self._because(world, case))
+            else:
+                no_owner += 1
+                self.assertIn("no duty seat owns", out.reason,
+                              self._because(world, case))
+                self.assertNotIn("rota gap", out.reason,
+                                 self._because(world, case))
+        # The organic no-owner flavor must actually occur (denominator:
+        # the 24-world corpus; measured 17 on the pinned seeds — the
+        # floor sits far below so legitimate drift hits the outcome-mix
+        # guard first).
+        self.assertGreaterEqual(no_owner, 3,
+                                f"only {no_owner} no-owner exceptions in "
+                                "the corpus")
+        # The gap fixture: every world, both sides. After hours the
+        # fully day-scheduled chain refuses WITH THE TRUE REASON and
+        # with the owner it reached on the sealed path; in business
+        # hours the SAME chain resolves — a probe that only ever
+        # refused would be measuring a broken fixture, not a reason.
+        for world in self.worlds:
+            gap_case = {"issue_class": "utility.lighting",
+                        "entities": [world.gap_asset],
+                        "urgency": "normal",
+                        "calendar_window": "after_hours"}
+            out = self._run(world, gap_case)
+            self.assertIsInstance(out, RoutingException,
+                                  self._because(world, gap_case))
+            self.assertIn("rota gap", out.reason,
+                          "an owner was reached and the reason does not "
+                          "name the rota gap" + self._because(world, gap_case))
+            self.assertNotIn("no duty seat owns", out.reason,
+                             self._because(world, gap_case))
+            self.assertTrue(
+                any(e == "route_to" for _s, e, _d in out.partial_path),
+                "the gap probe's path lost its route_to hop — the "
+                "fixture no longer measures owner-found-window-closed"
+                + self._because(world, gap_case))
+            day = self._run(world, {**gap_case,
+                                    "calendar_window": "business_hours"})
+            self.assertIsInstance(
+                day, Assignment,
+                "the gap chain cannot resolve even in ITS OWN window — "
+                "the probe is a broken fixture, not a rota gap"
+                + self._because(world, gap_case))
 
     # ------------------------------- the honest gap ---------------------
 

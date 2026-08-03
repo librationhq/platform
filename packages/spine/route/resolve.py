@@ -119,9 +119,21 @@ def routing_edge_types(cur, ontology_release: str) -> frozenset[str]:
 
 
 def _release_in_force(cur, tenant_id: str) -> tuple[str, str]:
+    """The release in force is the most recently RATIFIED one.
+
+    **`ORDER BY release_id DESC` was a STRING sort wearing a recency
+    order's clothes** — a door measured `…/v10` losing to `…/v9`
+    because '9' > '1', so the tenth ratification would have silently
+    kept routing on the ninth's graph: decommissioned seats staying
+    owners, new owners never reached. Ratification is the act that
+    makes a release current (every release row records `ratified_at`),
+    so the date is the law and the id is only the TIEBREAK for two
+    ratified the same day — where it is again a string, which is named
+    as a residue in the ledger (Q-17) rather than hidden here."""
     cur.execute(
         "SELECT release_id, ontology_release FROM graph.releases "
-        "WHERE tenant_id = %s ORDER BY release_id DESC LIMIT 1", (tenant_id,))
+        "WHERE tenant_id = %s "
+        "ORDER BY ratified_at DESC, release_id DESC LIMIT 1", (tenant_id,))
     row = cur.fetchone()
     if row is None:
         raise ValueError(
@@ -153,7 +165,8 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     path: list[tuple[str, str, str]] = []
     reached: list[str] = list(known)
 
-    owner = _first_owner(cur, release_id, known, issue_class, walkable, path)
+    found = _first_owner(cur, release_id, known, issue_class, walkable, path)
+    owner = found
     # **THE CALENDAR WAS ACCEPTED AND IGNORED, WHICH IS A LIE IN A
     # SIGNATURE.** §5.2's inputs are `(issue_class, entities, urgency,
     # calendar)`; the seed models `scheduled_at` from each seat to a
@@ -164,9 +177,28 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
         owner = _answering_in_window(cur, release_id, owner, calendar_window,
                                      walkable, path)
     if owner is None:
+        # **TWO CAUSES, TWO REASONS — a door's P1, and it was the grave
+        # kind.** This used to return ONE reason string for both ways of
+        # arriving here, and the string was the first cause's: "no duty
+        # seat owns this issue class". When `_first_owner` HAD found an
+        # owner and `_answering_in_window` found nobody on shift, that
+        # sentence was FALSE — and it was sealed into the append-only
+        # store alongside a partial path whose `route_to` hop affirms
+        # the owner it denies. An auditor reading the reason would
+        # repair the wrong thing (add a redundant edge) while the real
+        # defect (a rota gap) kept the next card unanswered too. The
+        # reason names the cause that actually happened, and property
+        # p22 holds the reason to the path across the whole generated
+        # corpus.
+        if found is None:
+            reason = ("no duty seat owns this issue class for any named "
+                      "entity in the release in force")
+        else:
+            reason = ("an owning desk was reached and no seat in its "
+                      f"chain answers the {calendar_window!r} window — "
+                      "a rota gap, not a missing owner")
         return RoutingException(
-            reason=("no duty seat owns this issue class for any named "
-                    "entity in the release in force"),
+            reason=reason,
             reached=tuple(reached), partial_path=tuple(path),
             release_id=release_id, unknown_entities=tuple(unknown))
 
