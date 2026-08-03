@@ -266,6 +266,108 @@ sorted; checked items are pruned once their proof is in the record.*
       floor still demands (20,000 at signoff · 24 axes · covering arrays
       · ≥20 edge examples · **and the four REACH classes, still owed to a
       §5.5 that does not exist**).
+- [ ] **DOCKET · G-16's FIRST DOOR (2 P1 · 3 P2 · 3 P3) — REFUSED, and
+      it found THE ELEVENTH RE-CREATION on the gravest claim the slice
+      makes.** Reviewed `6f26544..327bfa8` from an isolated clone.
+      **P1-A · A MODEL'S CONJECTURE BECAME THE SEALED OWNER OF A REAL
+      CARD.** `0031`'s header quotes §6.1 — routing is "structurally
+      unable to read" the `hypothesis` namespace — and the door falsified
+      it. **I re-measured before curing:** `visible through graph.nodes
+      (the gate): 0` · `RESOLVED OWNER: zz-conjectured-seat`. The gate
+      hid the node and routing returned it as owner; `route_card` then
+      SEALED it into an append-only table. **§IX.11 almost verbatim: a
+      pin on the NODE artifact, defeated by what the node does not
+      encode.** `graph.nodes` filtered the class; `graph.edges` did not,
+      and **routing reaches an owner THROUGH AN EDGE** and never asked
+      the destination its class — `_first_owner`, `_answering_in_window`,
+      `_chain` and `_one_hop` all had the identical hole. **AND THE
+      DESIGN HAD PROMISED THIS EXACT WITNESS IN WRITING** ("insert a
+      hypothesis node that WOULD resolve an owner and prove routing
+      returns `routing_exception`") — I built the privilege witness and
+      the view witness and stopped. **Cured at `0033` IN THE VIEW**, not
+      in the resolver: an edge whose endpoints are not both visible is
+      not an edge routing sees, so three siblings and every future caller
+      are covered at once. **CAUGHT 2/2.**
+      **P1-B · THE PRIVILEGE GATE WAS TRUE OF A ROLE NOTHING ROUTES AS.**
+      `resolve.py` read `spine.graph_releases` and `spine.ontology_types`
+      directly — a schema `spine_routing_reader` holds no USAGE on — so
+      as that role routing raised `permission denied for schema spine`
+      before doing anything, and the code path in fact ran as a
+      superuser. The gate it relied on was the view's `WHERE`: **the very
+      mechanism `0031`'s comments claimed to transcend.** Cured: `0033`
+      adds `graph.releases` and `graph.edge_expansion`, and the resolver
+      now reads ONLY the `graph` schema.
+      **P2-A · A CLOSED DAY DESK OWNED A 2 A.M. CARD BY OMISSION.**
+      `seat-access-coordinator` (an administrative day role, the only
+      seat with no rota) took an after-hours entrance card while
+      `seat-facilities-oncall` — the desk the release seeds FOR NIGHTS —
+      was never reached. The section's own stated purpose is that "a
+      routing decision that cheerfully assigns a closed desk is a card
+      nobody picks up until morning", and it was doing exactly that.
+      **Cured without inventing a prohibition:** the semantic is
+      unchanged (silence = "no rota declared", not "never on duty"), but
+      **a seat that DECLARES the window is now preferred over one that
+      merely fails to exclude itself**; silence wins only if the whole
+      chain declares nothing. **CAUGHT 2/2.**
+      **P2-B · "CANNOT BE INSERTED AT ALL" WAS FALSE UNDER
+      `session_replication_role = replica`.** The door walked every
+      ordinary path (straight INSERT · `ON CONFLICT` · NULL
+      `ontology_release` · forging the GENERATED column · the owner role)
+      for **zero** bypass rows — then set replica mode, which disables RI
+      triggers, and the unratified node landed. **And `0031` had ALREADY
+      defended the sibling**: its INSERT-only triggers carry `ENABLE
+      ALWAYS` for exactly that attacker, with a catalog assertion. I
+      hardened one guard against replica mode and left the one beside it
+      open, **in the commit that quotes "cure a class, walk every
+      sibling".** Cured at `0034`. First draft used `ENABLE ALWAYS
+      TRIGGER ALL`, **which is not valid syntax** — `ALWAYS` needs a
+      NAMED trigger and RI enforcement lives in internal
+      `RI_ConstraintTrigger_*` triggers; named from the CATALOG in a `DO`
+      loop instead, which is also the only way the set cannot go stale.
+      **P2-C · A MISPLACED `__main__` GUARD HID 12 OF 23 TESTS.** It sat
+      mid-file, so `python test_route.py` ran `unittest.main()` and
+      `sys.exit()`ed before piece 3's classes were even defined —
+      **every calendar, seal, atomicity and override test**. Invisible to
+      CI and to `test_suite_integrity`, both of which use discover.
+      Anyone spot-checking piece 3 directly got a green `OK` over a file
+      that ran none of it. Cured; **measured after: direct run 11 → 24.**
+      **P3s cured:** `_clocks` took `calendar_window` and never read it —
+      **my own law ("an accepted-and-ignored parameter is a lie in a
+      signature"), re-created ONE FUNCTION after I applied it**; removed.
+      The derivation test's disjoint/covering assertions were
+      **TAUTOLOGIES** — both sets were halves of one boolean computed in
+      the test — now they ask the database independently (and pin that no
+      edge type carries a NULL `expands` law).
+      **AND MY OWN SABOTAGE FOUND A NINTH:** deleting the `src_node`
+      endpoint check SURVIVED 0/2, because the behavioural witness only
+      quarantines a DESTINATION. A conjectured SOURCE is a separate
+      property — an edge FROM a conjecture asserts a relationship the
+      graph never did — and it got its own witness. **Both endpoints now
+      CAUGHT 2/2.**
+      **THE DOOR'S HONEST PASSES, recorded because a survival is part of
+      the proof:** the reader-role gate itself is tight (a near-zero-cost
+      disclosing function under `security_barrier` fired on all 22
+      asserted labels and NEVER the hypothesis one; `pg_stats` → 0 rows;
+      `pg_statistic` → denied) · the type FK holds against every ordinary
+      path · the derived edge set's fifth-edge test catches hardcoding
+      2/2 · **atomicity holds in BOTH statement orders including the
+      nested-savepoint path** · `override()` refuses on a never-routed
+      card, an already-active card, a second call, and blank
+      reason/actor, leaving no event · **person-data is clean**: the seed
+      register is fully compliant and sealed payloads carry only a seat
+      id, the rule path and reasons — **no `attrs`, no contact, no
+      phone.**
+      **RESTATED, because the door was right that my commit messages did
+      not disclose it:** "suite exit 0 · oracle exit 0 · apply harness
+      exit 0" is **ONE nested witness reported three times** — the
+      oracle's GATES literally run `unittest discover` and
+      `db/apply_harness.py`. And oracle-green does NOT mean the six
+      covenant GATE_CHECKS ran: all six are placeholders that fail to
+      execute while `checks_ok` stays true — **`pii-lint` is among them,
+      so the oracle does not actually lint person-data.**
+      **NOT EXAMINED by the door:** the ~300 non-G-16 tests (§IX.3) ·
+      `EXPLAIN` row-estimate inference as a side channel · multi-backup
+      branch selection beyond the single-chain seed.
       **AC-11 DESIGN PASS DONE 2026-08-03, before any harness code**
       (full doc: `<scratchpad>/g16_ac11_design.md`). **TWO THINGS SAID
       NOW RATHER THAN AT THE CLOSE, because G-15's close had to be

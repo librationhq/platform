@@ -85,16 +85,24 @@ class RoutingException:
 def routing_edge_types(cur, ontology_release: str) -> frozenset[str]:
     """The edge types routing may traverse, DERIVED from the ratified
     ontology. See the module docstring for why this is not a literal."""
+    # **`graph.edge_expansion`, NOT `spine.ontology_types`.** A door
+    # found routing reading base tables in a schema the routing role
+    # holds no USAGE on: as `spine_routing_reader` this raised
+    # `permission denied for schema spine` before doing anything, so the
+    # code could only ever run as something more privileged — and the
+    # "class gate as a PRIVILEGE" was a true fact about a role NOTHING
+    # ROUTES AS. Reading only `graph` is what makes the claim about the
+    # code path instead of about a role in a catalog.
     cur.execute(
-        "SELECT name FROM spine.ontology_types "
-        "WHERE release_id = %s AND kind = 'edge' "
-        "  AND meta->>'expands' = %s", (ontology_release, ROUTING_MARK))
+        "SELECT edge_type FROM graph.edge_expansion "
+        "WHERE release_id = %s AND expands = %s",
+        (ontology_release, ROUTING_MARK))
     return frozenset(r[0] for r in cur.fetchall())
 
 
 def _release_in_force(cur, tenant_id: str) -> tuple[str, str]:
     cur.execute(
-        "SELECT release_id, ontology_release FROM spine.graph_releases "
+        "SELECT release_id, ontology_release FROM graph.releases "
         "WHERE tenant_id = %s ORDER BY release_id DESC LIMIT 1", (tenant_id,))
     row = cur.fetchone()
     if row is None:
@@ -146,7 +154,7 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
 
     backups = _chain(cur, release_id, owner, "backup_to", walkable, path)
     policy = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
-    ack, sla = _clocks(cur, release_id, policy, urgency, calendar_window)
+    ack, sla = _clocks(cur, release_id, policy, urgency)
     return Assignment(
         owner_ref=owner, backups=tuple(backups), accepted_sla=sla,
         ack_deadline=now + ack, release_id=release_id,
@@ -199,33 +207,60 @@ def _answering_in_window(cur, release_id, seat, window, walkable, path):
     a routing decision that cheerfully assigns a closed desk is a card
     nobody picks up until morning.
     """
-    seen = {seat}
-    node = seat
+    # **AN EXPLICIT ROTA BEATS SILENCE, and a door had to measure that.**
+    # The first version returned the first seat that was "available",
+    # and an UNSCHEDULED seat counts as available in every window — so at
+    # 2 a.m. an entrance report stopped at `seat-access-coordinator`, an
+    # administrative day role with no rota at all, and never reached
+    # `seat-facilities-oncall`, the desk the release seeds FOR NIGHTS.
+    # The section's own stated purpose is that "a routing decision that
+    # cheerfully assigns a closed desk is a card nobody picks up until
+    # morning", and it was doing exactly that.
+    #
+    # The semantic is unchanged and still recorded: silence means "no
+    # rota declared", not "never on duty" — the opposite reading would
+    # remove every unscheduled seat from routing the moment one rota
+    # appeared elsewhere in a release. What changes is the ORDER: a seat
+    # that DECLARES this window is preferred over one that merely fails
+    # to exclude itself. Only if the whole chain declares nothing does
+    # silence win, which is the honest fallback rather than the default.
+    chain, seen, node = [], {seat}, seat
     while True:
-        if _is_available(cur, release_id, node, window):
-            return node
+        chain.append(node)
         if "backup_to" not in walkable:
-            return None
+            break
         cur.execute(
             "SELECT dst_node FROM graph.edges WHERE release_id = %s "
             "AND src_node = %s AND edge_type = 'backup_to' "
             "ORDER BY dst_node LIMIT 1", (release_id, node))
         row = cur.fetchone()
         if row is None or row[0] in seen:
-            return None
-        path.append((node, "backup_to", row[0]))
+            break
         seen.add(row[0])
         node = row[0]
 
+    for want_explicit in (True, False):
+        for i, candidate in enumerate(chain):
+            declared = _rota(cur, release_id, candidate)
+            if want_explicit and window not in declared:
+                continue
+            if not want_explicit and declared:
+                continue
+            for j in range(i):
+                path.append((chain[j], "backup_to", chain[j + 1]))
+            return candidate
+    return None
 
-def _is_available(cur, release_id, seat, window):
+
+def _rota(cur, release_id, seat):
+    """The windows this seat DECLARES. Empty means it declares none —
+    which is not the same as declaring it is never on duty."""
     cur.execute(
         "SELECT n.attrs->>'window' FROM graph.edges e JOIN graph.nodes n "
         "ON n.release_id = e.release_id AND n.node_id = e.dst_node "
         "WHERE e.release_id = %s AND e.src_node = %s "
         "  AND e.edge_type = 'scheduled_at'", (release_id, seat))
-    windows = {r[0] for r in cur.fetchall()}
-    return not windows or window in windows
+    return {r[0] for r in cur.fetchall()}
 
 
 def _chain(cur, release_id, start, edge_type, walkable, path):
@@ -297,7 +332,12 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
-def _clocks(cur, release_id, policy, urgency, calendar_window):
+def _clocks(cur, release_id, policy, urgency):
+    # `calendar_window` was a parameter here and never read — **my own
+    # law ("an accepted-and-ignored parameter is a lie in a signature"),
+    # re-created one function after I applied it.** A door found it.
+    # Removed rather than used: the window selects WHO answers, and the
+    # policy sets the clocks for whoever that is.
     if policy is None:
         return _UNGOVERNED_ACK, _UNGOVERNED_SLA
     cur.execute("SELECT attrs FROM graph.nodes WHERE release_id = %s "

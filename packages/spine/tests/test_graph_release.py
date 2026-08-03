@@ -139,6 +139,93 @@ class GraphReleaseTest(unittest.TestCase):
             "a model's CONJECTURE is being served to routing as though "
             "the graph asserted it — §6.1's quarantine, breached")
 
+    def test_an_edge_with_a_QUARANTINED_ENDPOINT_is_invisible_BOTH_WAYS(self):
+        """`0033` requires BOTH endpoints visible. The behavioural
+        witness in `test_route.py` only exercises a quarantined
+        DESTINATION — the shape that let a conjectured seat become an
+        owner — and I proved that gap by deleting the `src_node` check
+        and watching it SURVIVE 0/2.
+
+        The source side is a real and separate property: an edge whose
+        SOURCE is a conjecture is itself a conjecture, and a caller
+        enumerating `graph.edges` would otherwise see relationships the
+        graph never asserted. Routing happens not to reach that shape
+        today (an unknown source lands in `unknown_entities` first), but
+        *cure a class, then walk every sibling* — and a view's property
+        is not "whatever the current caller happens to need".
+        """
+        with self.conn.cursor() as cur:
+            for node_id, klass in (("q-src", QUARANTINED),
+                                   ("q-dst", QUARANTINED),
+                                   ("q-real", "asserted_fact")):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'duty_seat',%s,%s,'{}') "
+                    "ON CONFLICT DO NOTHING",
+                    (T1, RELEASE, ONTOLOGY, node_id, node_id, klass))
+            for src, dst in (("q-src", "q-real"), ("q-real", "q-dst")):
+                cur.execute(
+                    "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                    "ontology_release, edge_type, src_node, dst_node, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,'backup_to',%s,%s,'asserted_fact','{}') "
+                    "ON CONFLICT DO NOTHING",
+                    (T1, RELEASE, ONTOLOGY, src, dst))
+            cur.execute(
+                "SELECT src_node, dst_node FROM graph.edges WHERE "
+                "release_id = %s AND (src_node LIKE 'q-%%' OR dst_node "
+                "LIKE 'q-%%')", (RELEASE,))
+            visible = cur.fetchall()
+            cur.execute(
+                "SELECT count(*) FROM spine.graph_edges WHERE release_id = "
+                "%s AND (src_node LIKE 'q-%%' OR dst_node LIKE 'q-%%')",
+                (RELEASE,))
+            in_base = cur.fetchone()[0]
+        self.assertEqual(in_base, 2,
+                         "the probe edges are not in the base table, so this "
+                         "test is measuring nothing")
+        self.assertEqual(
+            visible, [],
+            f"an edge touching the quarantine is visible through the "
+            f"routing view: {visible}. Both directions matter — an edge "
+            "FROM a conjecture asserts a relationship the graph never did")
+
+    def test_the_type_gate_holds_even_under_REPLICA_mode(self):
+        """**"Cannot be inserted at all" was true of every ordinary path
+        and false under one superuser setting.**
+
+        A door walked every normal route — straight INSERT, `ON CONFLICT`,
+        NULL `ontology_release`, forging the GENERATED column, the owner
+        role — and got zero bypass rows. Then it set
+        `session_replication_role = replica`, which disables referential
+        integrity triggers, and the unratified node landed.
+
+        The sting is that `0031` had ALREADY defended the sibling: the
+        INSERT-only triggers carry `ENABLE ALWAYS` for exactly this
+        attacker, with a catalog assertion to prove it. I hardened one
+        guard against replica mode and left the one beside it open, in
+        the commit that quotes "cure a class, then walk every sibling".
+
+        `replica` is superuser-only and is the standard way to skip FK
+        checks during a bulk load — which is precisely how a compiled
+        graph release would arrive.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SET session_replication_role = replica")
+            try:
+                with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+                    cur.execute(
+                        "INSERT INTO spine.graph_nodes (tenant_id, "
+                        "release_id, ontology_release, node_id, node_type, "
+                        "label, epistemic_class, provenance) VALUES "
+                        "(%s,%s,%s,'replica-probe','not_a_ratified_type',"
+                        "'x','asserted_fact','{}')",
+                        (T1, RELEASE, ONTOLOGY))
+            finally:
+                cur.execute("RESET session_replication_role")
+
     def test_the_view_is_DEFINER_and_BARRIER_after_apply(self):
         """`CREATE OR REPLACE VIEW` erases reloptions — measured on PG
         18.4 during G-15 — so this asks the catalog what is true NOW
@@ -362,11 +449,32 @@ class GraphReleaseTest(unittest.TestCase):
                                  "partition is vacuous")
         self.assertTrue(impact, "every edge is routing_never, which would "
                                 "leave impact computation nothing to walk")
-        self.assertEqual(routing & impact, set(),
-                         "an edge type is in both traversals")
-        self.assertEqual(routing | impact, {n for n, _ in rows},
-                         "an edge type falls into neither traversal, so the "
-                         "partition does not cover the ontology")
+        # **THE FIRST TWO ASSERTIONS HERE WERE TAUTOLOGIES and a door
+        # said so.** `routing` and `impact` were computed as the two
+        # halves of one boolean in this very test, so "disjoint" and
+        # "covering" could not fail for ANY data — they restated the
+        # comprehension above them. The real derivation proof is the
+        # fifth-edge test, which does discriminate; these now ask the
+        # database independently instead of asking themselves.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.ontology_types WHERE "
+                "release_id = %s AND kind = 'edge' AND meta->>'expands' "
+                "IS NULL", (ONTOLOGY,))
+            unclassified = cur.fetchone()[0]
+            cur.execute(
+                "SELECT count(*) FROM spine.ontology_types WHERE "
+                "release_id = %s AND kind = 'edge'", (ONTOLOGY,))
+            total = cur.fetchone()[0]
+        self.assertEqual(
+            unclassified, 0,
+            "an edge type carries NO `expands` law, so it falls into "
+            "neither traversal — impact will not walk it and routing will "
+            "not either, and nothing anywhere says so")
+        self.assertEqual(
+            len(routing) + len(impact), total,
+            "the two traversals do not account for every ratified edge "
+            "type")
 
 
 if __name__ == "__main__":

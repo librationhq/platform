@@ -55,6 +55,69 @@ class RouteResolutionTest(unittest.TestCase):
         self.assertEqual(got.accepted_sla, timedelta(minutes=240))
         self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=15))
 
+    def test_a_QUARANTINED_seat_behind_an_ASSERTED_edge_NEVER_OWNS(self):
+        """**THE WITNESS THE DESIGN PROMISED AND I NEVER BUILT — and its
+        absence is exactly why the eleventh re-creation shipped.**
+
+        The design said, in writing: *"the behavioural witness inserts a
+        `hypothesis` node that WOULD resolve an owner and proves routing
+        returns `routing_exception`."* I built the privilege witness and
+        the view witness and stopped. A door built this one and measured:
+
+            visible through graph.nodes (the gate): 0
+            RESOLVED OWNER: zz-conjectured-seat
+
+        — the gate hiding the node while routing returned it as the
+        owner, and `route_card` then SEALING it into an append-only
+        table. A model's conjecture as the accountable owner of a real
+        card, which is the precise thing §6.1 exists to forbid.
+
+        The hole was that `graph.nodes` filtered the class and
+        `graph.edges` did not, while routing reaches an owner THROUGH AN
+        EDGE and never asks the destination what it is. Cured in `0033`
+        at the VIEW — an edge whose endpoints are not both visible is not
+        an edge routing sees — because `_first_owner`,
+        `_answering_in_window`, `_chain` and `_one_hop` all had the
+        identical hole and fixing one would have left three.
+        """
+        with self.conn.cursor() as cur:
+            prov = '{"source_document":"witness","page":0,' \
+                   '"ingestion_run":"w"}'
+            for node_id, klass, ntype in (
+                    ("zz-conjectured-seat", "hypothesis", "duty_seat"),
+                    ("zz-witness-asset", "asserted_fact", "asset")):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (T1, "meridian-ridge-graph/v0", ONTOLOGY, node_id,
+                     ntype, node_id, klass, prov))
+            # The edge is ASSERTED. Only its destination is quarantined —
+            # which is the shape that defeated the node-level gate.
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,'route_to','zz-witness-asset',"
+                "'zz-conjectured-seat','asserted_fact',%s,"
+                '\'{"issue_class": "access.entrance"}\') '
+                "ON CONFLICT DO NOTHING",
+                (T1, "meridian-ridge-graph/v0", ONTOLOGY, prov))
+
+        got = self._resolve(issue_class="access.entrance",
+                            entities=["zz-witness-asset"])
+        self.assertIsInstance(
+            got, RoutingException,
+            f"a hypothesis-class seat was resolved as owner "
+            f"({getattr(got, 'owner_ref', None)!r}) — a model's conjecture "
+            "is about to be sealed as the accountable owner of a card")
+        self.assertNotIn(
+            "zz-conjectured-seat",
+            [n for hop in got.partial_path for n in hop],
+            "the quarantined seat is absent from the outcome but present "
+            "in the recorded path, so the record still names it")
+
     def test_the_SAME_entity_routes_ELSEWHERE_for_a_different_class(self):
         """§5.2's inputs are `(issue_class, entities, …)`, not entities
         alone. One elevator is a vertical-transport problem for one desk
@@ -274,9 +337,6 @@ class RouteResolutionTest(unittest.TestCase):
             "routing imports the understand pipeline, so a model's output "
             "has a path in — §5.2's 'AI never routes' would be false")
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RouteCalendarTest(unittest.TestCase):
@@ -538,3 +598,7 @@ class RouteSealAndStateTest(unittest.TestCase):
         from packages.spine.route.apply import _literal
         self.assertEqual(_literal("manual_route"), "route.resolved")
         self.assertEqual(_literal("routing_exception"), "route.exception")
+
+
+if __name__ == "__main__":
+    unittest.main()

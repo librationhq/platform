@@ -299,6 +299,36 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     "0031": ["DROP CONSTRAINT", "CREATE ROLE", "CREATE ROLE",
              "GRANT", "GRANT", "GRANT", "GRANT", "GRANT",
              "GRANT", "GRANT", "GRANT", "GRANT"],
+    # 0033 cures the ELEVENTH re-creation: `0031` gated the graph's NODES
+    # and left its EDGES open, so an asserted edge pointing INTO the
+    # `hypothesis` quarantine let a model's conjectured duty seat become
+    # the resolved and SEALED owner of a real card. Measured, not
+    # theorised: `graph.nodes` returned 0 rows for the seat while
+    # `resolve()` returned it as `owner_ref`.
+    #   `CREATE OR REPLACE VIEW` — `graph.edges` now requires BOTH
+    #   endpoints visible. The cure is in the VIEW rather than in
+    #   `_first_owner` because three sibling walkers had the identical
+    #   hole and every future caller would inherit it.
+    #   `GRANT` ×3 — `spine.ontology_types` to the OWNER, and the two new
+    #   `graph`-schema views to the READER. These exist because a door
+    #   found `resolve.py` reading `spine.*` base tables directly, in a
+    #   schema the routing role holds no USAGE on: as that role routing
+    #   raised `permission denied` before doing anything, so the code
+    #   could only ever have run as something more privileged and the
+    #   "gate as a PRIVILEGE" claim was true of a role NOTHING ROUTES AS.
+    # RE-WITNESSED in test_route.py by a hypothesis seat behind an
+    # asserted edge, which must now yield `routing_exception`.
+    "0033": ["CREATE OR REPLACE VIEW", "GRANT", "GRANT", "GRANT"],
+    # 0034 closes the sibling `0031` left open. It claimed an unratified
+    # node type "cannot be inserted at all"; a door proved that true of
+    # every ordinary path and FALSE under `session_replication_role =
+    # replica`, which disables RI triggers — while the INSERT-only
+    # triggers beside it already carried `ENABLE ALWAYS` for exactly that
+    # attacker. No weakening shapes: `ENABLE ALWAYS TRIGGER ALL` only
+    # STRENGTHENS, and the lint does not match it. Listed with an empty
+    # allowance so the reason is in the record where the next reader
+    # looks.
+    "0034": [],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
