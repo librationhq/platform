@@ -1604,6 +1604,47 @@ sorted; checked items are pruned once their proof is in the record.*
       load · the apply harness's individual catalog assertions beyond
       running it green · the other ~300 tests' content · MJ2 in isolation
       · anything credential-gated · `envelope.py`'s dev-identity salt.
+- [ ] **MEASURED 2026-08-03 · THE MEMBER SURFACE FAILS AC-7's RATIFIED
+      SENTENCE-LENGTH FLOOR, AND PASSES ITS READING-GRADE FLOOR.** The
+      cheapest unclaimed leg, measured rather than assumed. Probe (not yet
+      landed): `<scratchpad>/readability_probe.py`.
+      **SCOPE, stated precisely because it decides the finding:** the ★
+      column scopes **CDC Clear Communication Index ≥ 90** to "every
+      outbound template" — none exist yet. **FK ≤ 8 and ≥ 95% of
+      sentences ≤ 20 words are NOT so scoped**; they sit in AC-7, whose
+      subject is "Accessibility floor **on both surfaces**". The member
+      surface is a surface, and it ships today.
+      **RESULT: FK ≈ 5.62 — PASSES ≤ 8 comfortably. 90.5% of sentences
+      ≤ 20 words — FAILS ≥ 95%.** Two violations, both verified genuine
+      against the source rather than taken from the extractor (the
+      extractor joins adjacent JSX text nodes, so each had a neighbouring
+      banner's heading glued on; stripped, each is still **21 words**):
+      ① *"If this page closes before confirmation, your report is NOT
+      saved — call or use the manual path: Campus Facilities 555-0100
+      (demo)."* ② *"If this is urgent, do not wait for us — call Campus
+      Facilities 555-0100 (demo), or 911 if anyone is in danger."*
+      **THE RESULT IS ROBUST TO THE EXTRACTOR'S IMPRECISION:** with two
+      genuine violations, clearing 95% needs **≥ 40 sentences** and the
+      surface has ~21. It fails unless the true count is nearly double
+      the measured one.
+      **AND BOTH OFFENDERS SIT ON THE DEGRADED AND URGENT PATHS** — the
+      in-flight "not yet received" warning and the "do not wait for us"
+      escalation. That is precisely where a frightened person has the
+      least capacity to parse a long sentence, so this is not a metric
+      quibble; the floor is aimed exactly here.
+      **NOT FIXED YET, deliberately:** the eighth door holds the tree,
+      and the copy edits touch strings the a11y tests assert. **OWED, in
+      order:** (a) shorten both sentences · (b) land the probe as a
+      GUARD, rebuilt on the **rendered DOM's `textContent`**, not source
+      — my first extractor regex-stripped whole files and swept
+      `async function submit(e: React.FormEvent)` in as prose, reporting
+      a confident FK of 10.64 over text no person ever reads; the second
+      was fooled by TypeScript generics (`useState<Result>('idle')` makes
+      `>('idle', )<` a perfect JSX text node). **Only the render cannot
+      be fooled** · (c) CDC ≥ 90 is a 20-item scored instrument with
+      items no parser discharges ("is the main message at the top", "is
+      there a call to action") — **owed to a human pass, and named as
+      such rather than quietly dropped.**
 - [ ] **DOCKET · THE RATIFIED AC FLOORS ARE MUCH LARGER THAN MY WORKING
       MEMORY OF THEM — read `exchange/MERGED_FLOORS_PROPOSAL.md` BEFORE
       claiming any AC is near.** Found 2026-08-03 while checking G-15's
