@@ -16,38 +16,44 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-03 ~20:30 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~01:35 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
 > door of G-15 and is kept for the history, not the position.
 >
-> Head **`fb7a574`** (pushed) · **415 python defined = collected = ran** ·
-> suite exit 0 · oracle exit 0 · apply harness exit 0 · tree clean ·
-> migrations `0015`–`0037`. (`npm` untouched since `1db6008`; it is not
-> evidence about any commit since.)
+> Head **`96bd623`** (pushed) · **ORACLE GREEN, one process: 429 python
+> defined = collected = ran · pins ✓ · apply harness ✓ over migrations
+> `0015`–`0038`** · tree clean · remote current. (`npm` untouched since
+> `1db6008`; it is not evidence about any commit since.)
+>
+> **⚠ NOT DONE IN G-16 — read this before believing any green:**
+> **④ THE CLOSE HAS NOT RUN — no fresh door has reviewed the access
+> matrix, the existence-scoping, or the five suite cures** (maker green
+> is not a door; every prior piece of this slice was corrected by one) ·
+> **NOTHING ROUTES A REAL CARD — no live intake path calls the
+> resolver** · the full AC-11 floor (2,000/property CI · 20,000 signoff
+> · 24 axes · covering arrays) · **AC-11's four REACH classes CANNOT
+> close here — §5.5 does not exist** · named 0038 residue:
+> `console.card_evidence` does not carry the scoping predicate (reached
+> only by UUID card_id; the shield-officer slice owns it) and any future
+> surface projecting `route.*` payloads inherits the obligation.
 >
 > **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
 > every one REFUSED. Its closing record leads with what is NOT done.
 >
-> **▶ G-16 IS IN FLIGHT — §6 step 4, ROUTING FROM A RATIFIED SYNTHETIC
-> GRAPH RELEASE. Pieces 1–3 built; THREE doors have run.** The FIRST
-> REFUSED — **a model's conjectured duty seat became the SEALED owner of
-> a real card** (cured at `0033`, in the VIEW). The SECOND ADMITTED but
-> proved **`0034` was a snapshot, not a law** (cured at `0035`). The
-> THIRD ADMITTED `0036`'s class gate after failing to break it, and
-> found that **`0036`'s own header enumerated three companions while its
-> CHECK enforced two** (cured at `0037`).
->
-> **⚠ NOT DONE IN G-16 — read this before believing any green:**
-> **the AC-16-shaped generated ACCESS MATRIX (declared in scope at
-> opening, designed, NOT BUILT)** · **existence-scoping (declared in
-> scope, NOT BUILT)** · **NOTHING ROUTES A REAL CARD — no live intake
-> path calls the resolver** · **five suite defects the third door named,
-> docketed and uncured** (`p18` a mislabeled near-tautology · `p12`
-> decorative · no property pins the rule path to the ACTUAL walk ·
-> `p19`/`p20` blind to a same-named cross-tenant leak · graph-release
-> SELECTION at zero coverage) · the full AC-11 floor · **and AC-11's
-> four REACH classes CANNOT close here at all, because §5.5 does not
-> exist.**
+> **▶ G-16 IN FLIGHT — §6 step 4. ALL FOUR DECLARED-IN-SCOPE ITEMS ARE
+> NOW BUILT** (graph release + routing decision/reason: three doors ran,
+> two REFUSED, cures at `0033`/`0035`/`0037` · **the generated ACCESS
+> MATRIX built at `2423cd4`** — catalog-derived 4 roles × 60 surfaces ×
+> 4 privs, granted cells pinned with reasons, TOTALS pinned, sabotage
+> 4/4 · **EXISTENCE-SCOPING built at `96bd623`/migration `0038`** — the
+> elevated refusal seals scope AS PRESUMED and the queue withholds the
+> row from implicated-seat claims, sabotage 5/5 after the no-claim leg
+> moved to a fresh connection). **The five suite defects the third door
+> named are CURED at `2423cd4`** — and curing them found a RESOLVER
+> defect (Assignment silently dropped `unknown_entities`; now carried
+> AND sealed) plus a generator hole (no resolving case ever named an
+> unknown entity). **429 tests; suite integrity census agrees.**
+> Remaining: **④ G-16's CLOSING DOOR.**
 >
 > **⚠ CARRIED FROM G-15, UNCURED AND NAMED:** the merge re-point
 > tripwire asserts a **LIVE COVENANT DEFECT inside the green** · **AC-5
