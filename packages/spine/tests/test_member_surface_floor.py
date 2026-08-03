@@ -50,6 +50,14 @@
 # dead-code sabotages, and the 404-satisfies-the-file hole), and EVERY
 # route must parent to the root (kills the new-route sabotage without a
 # hardcoded list). Nothing that was checked is now unchecked.
+#
+# ── AND THE ARTIFACT MOVED, 2026-08-03 ───────────────────────────────
+# The route tree now lives in `router.tsx`. `main.tsx` mounts at import
+# time, so a RENDER test could only ever have rebuilt an equivalent
+# router — a copy that happens to agree, which §IX.10 forbids. Piece 4
+# needed to assert the real one, so the tree was split out and this
+# scan follows it. A re-aim, not a relaxation: every assertion below is
+# the same assertion, pointed at the file that now holds the property.
 import pathlib
 import re
 import unittest
@@ -143,7 +151,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         Asserting it HERE, on the root's own component expression rather
         than anywhere in the file, is what kills the hole where
         `main.tsx` satisfied its own check via the 404 component."""
-        comp = _root_component(_strip_comments((WEB / "main.tsx").read_text()))
+        comp = _root_component(_strip_comments((WEB / "router.tsx").read_text()))
         self.assertIn(
             "<SafetyLine", comp,
             "the ROOT route no longer renders the standing 911 line, so "
@@ -164,7 +172,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         is safe **because** it hangs off the root that renders the line;
         one that parents elsewhere silently opts out of the floor. This
         needs no list, so it cannot go stale the way `roots` did."""
-        src = _strip_comments((WEB / "main.tsx").read_text())
+        src = _strip_comments((WEB / "router.tsx").read_text())
         routes = re.findall(r"createRoute\s*\(", src)
         self.assertTrue(routes, "no child routes at all — the surface is "
                                 "gone, or this guard stopped finding them")
@@ -186,7 +194,7 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         the hook proved nothing: a door gutted `notFoundComponent` to
         `<p>Not Found</p>` and to a bare error message, keeping the
         identifier, and both survived 0/2."""
-        src = _strip_comments((WEB / "main.tsx").read_text())
+        src = _strip_comments((WEB / "router.tsx").read_text())
         for hook in ("notFoundComponent", "errorComponent",
                      "defaultNotFoundComponent", "defaultErrorComponent"):
             with self.subTest(hook=hook):
