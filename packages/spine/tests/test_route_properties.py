@@ -86,6 +86,7 @@ class _World:
         self.all_seats = []      # every seat, quarantined or not
         self.hypothesis_nodes = []
         self.classes = {}
+        self.route_classes = set()
         self._build(conn)
         self.case = self._make_case()
 
@@ -127,7 +128,7 @@ class _World:
 
             # AXES: node counts, the epistemic mix, rotas, policies.
             n_assets = rng.randint(1, 5)
-            n_seats = rng.randint(1, 4)
+            n_seats = rng.randint(2, 5)
             prov = '{"source_document": "generated", "page": 0, ' \
                    '"ingestion_run": "prop"}'
             nodes = []
@@ -182,6 +183,13 @@ class _World:
                 conf = None if klass == "asserted_fact" else round(
                     rng.uniform(0.3, 0.95), 2)
                 rule = "prop-rule/v0" if klass == "derived_fact" else None
+                # `0037`: the THIRD companion. `0036` enumerated three and
+                # enforced two, and a door landed a `hypothesis` with no
+                # expiry. Generated across a range so the axis is real
+                # rather than a constant.
+                expiry = None if klass == "asserted_fact" else (
+                    f"202{rng.randint(7, 9)}-0{rng.randint(1, 9)}-"
+                    f"1{rng.randint(0, 9)}T00:00:00+00:00")
                 attrs = "{}"
                 if ntype == "escalation_policy":
                     attrs = ('{"ack_minutes": {"emergency": 5, "urgent": 15, '
@@ -194,10 +202,10 @@ class _World:
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
                     "epistemic_class, provenance, attrs, method_model, "
-                    "confidence, derivation_rule) VALUES "
-                    "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    "confidence, derivation_rule, expiry) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     (self.tenant, self.release, ONTOLOGY, nid, ntype, nid,
-                     klass, prov, attrs, method, conf, rule))
+                     klass, prov, attrs, method, conf, rule, expiry))
 
             edges = []
             for nid in self.entities + self.hypothesis_nodes:
@@ -222,6 +230,27 @@ class _World:
                     cls = rng.choice(ISSUE_CLASSES)
                     edges.append(("route_to", nid, seat,
                                   '{"issue_class": "%s"}' % cls))
+                    self.route_classes.add(cls)
+                    # **TWO AXES A DOOR MEASURED AS ZERO-COVERAGE across
+                    # all 24 worlds**, both central to §5.2's headline
+                    # that routing takes `(issue_class, entities, …)`:
+                    # a SECOND `route_to` on the same entity for a
+                    # different class (the reason the edge carries a
+                    # class at all), and a `route_to` with NO class,
+                    # which is `_first_owner`'s "any class of this
+                    # entity" branch. Neither was ever generated, so the
+                    # branch that makes routing class-dependent went
+                    # unexercised by the property suite entirely.
+                    if rng.random() < 0.4 and len(self.all_seats) > 1:
+                        other = rng.choice([s for s in self.all_seats
+                                            if s != seat])
+                        alt = rng.choice([c for c in ISSUE_CLASSES
+                                          if c != cls])
+                        edges.append(("route_to", nid, other,
+                                      '{"issue_class": "%s"}' % alt))
+                        self.route_classes.add(alt)
+                    if rng.random() < 0.2:
+                        edges.append(("route_to", nid, seat, "{}"))
             for i, seat in enumerate(self.all_seats):
                 # AXIS: backup chains, sometimes CYCLIC.
                 if rng.random() < 0.6 and len(self.all_seats) > 1:
@@ -267,11 +296,42 @@ class _World:
         """
         rng = self.rng
         pool = self.entities + self.hypothesis_nodes + ["asset-not-in-release"]
+        # **THE CASE IS BIASED TOWARD THE WORLD IT IS ASKED ABOUT, and
+        # the outcome-floor guard is what forced this.** A uniformly
+        # random `issue_class` matches a given edge's class about one
+        # time in six, and a third of the entity pool is unroutable by
+        # construction — so only 1 of 24 cases resolved and every
+        # assignment property was running on a single world.
+        #
+        # Biasing is not cheating: an unbiased generator that almost
+        # never reaches the branch under test measures nothing about it.
+        # The unbiased draws are KEPT at a real rate so the exception
+        # branch stays populated, and the floor guard asserts BOTH
+        # outcomes clear a fraction of the corpus — so this cannot be
+        # tuned into a generator that only ever succeeds either.
+        classes_in_play = sorted(self.route_classes) or list(ISSUE_CLASSES)
+        issue = (rng.choice(classes_in_play) if rng.random() < 0.75
+                 else rng.choice(ISSUE_CLASSES))
+        known = self.entities or pool
+        picks = (rng.sample(known, k=min(len(known), rng.randint(1, 2)))
+                 if rng.random() < 0.75
+                 else rng.sample(pool, k=min(len(pool), rng.randint(1, 2))))
         return {
-            "issue_class": rng.choice(ISSUE_CLASSES),
-            "entities": rng.sample(pool, k=min(len(pool), rng.randint(1, 2))),
+            "issue_class": issue,
+            "entities": picks,
             "urgency": rng.choice(URGENCIES),
-            "calendar_window": rng.choice(WINDOWS),
+            # **WEIGHTED, NOT UNIFORM — and I nearly lowered the floor
+            # instead.** A uniform draw made a third of every corpus ask
+            # for `a_window_nothing_declares`, which legitimately refuses
+            # whenever every seat in the chain carries a rota. That is
+            # correct behaviour and a real axis, but at 1-in-3 it starved
+            # the assignment branch. **Lowering the outcome floor to
+            # match would have been tuning the guard until it agreed with
+            # the generator** — the precise move the floor exists to
+            # prevent. The undeclared window stays, at a rate that
+            # represents it rather than dominating.
+            "calendar_window": rng.choice(
+                WINDOWS if rng.random() < 0.25 else WINDOWS[:2]),
         }
 
     def a_case(self):
@@ -317,14 +377,35 @@ class RoutePropertyTest(unittest.TestCase):
         graphs would pass them over zero exceptions and report the same
         green as a suite that checked them. I wrote before starting that
         a too-tame generator was the mistake I most expected to make."""
+        # **"AT LEAST ONE" WAS NOT ENOUGH, and a door measured why.** This
+        # guard asserted `≥1` of each outcome and passed at **2
+        # assignments to 22 exceptions** — so every assignment property
+        # ran its body on ~2 worlds, and `p17` (the harm-critical "a
+        # closed desk must not own a 2 a.m. card") fired on exactly ONE.
+        # A wrong-owner bug reachable only on assignment could have
+        # passed a suite that exercises assignment twice.
+        #
+        # **A vacuity guard that only forbids ZERO is a guard against the
+        # wrong thing.** The question is never "did this branch occur" —
+        # it is "did it occur often enough for the properties over it to
+        # mean anything". The floor below is deliberately a fraction of
+        # the corpus, not a constant, so it scales when the depth is
+        # raised toward the ratified 2,000/property.
         kinds = [type(out).__name__ for _w, _c, out in self._each()]
-        self.assertIn("Assignment", kinds,
-                      "no generated case RESOLVED — every property about "
-                      "assignments is vacuous")
-        self.assertIn("RoutingException", kinds,
-                      "no generated case FAILED to resolve — every property "
-                      "about the exception branch is vacuous, and the "
-                      "generator is too tame")
+        resolved = kinds.count("Assignment")
+        refused = kinds.count("RoutingException")
+        floor = max(3, len(kinds) // 4)
+        self.assertGreaterEqual(
+            resolved, floor,
+            f"only {resolved} of {len(kinds)} generated cases RESOLVED "
+            f"(floor {floor}). Every property about assignments — "
+            "including the harm-critical owner and calendar ones — runs "
+            "its body only that many times, which is coverage theatre")
+        self.assertGreaterEqual(
+            refused, floor,
+            f"only {refused} of {len(kinds)} generated cases were REFUSED "
+            f"(floor {floor}); the exception-branch properties are "
+            "barely exercised")
 
     def test_the_generator_actually_produces_QUARANTINED_nodes(self):
         """Property 7 needs `hypothesis` rows to exist. Without them it

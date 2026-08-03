@@ -583,6 +583,85 @@ sorted; checked items are pruned once their proof is in the record.*
       COLUMN-level `input_refs` exclusion is invisible to it** and the
       existing per-column tests must stay. **A matrix that looks total
       invites the belief that it covers everything under it.**
+- [ ] **DOCKET · G-16's THIRD DOOR — ADMITTED (qualified): 0 P0 · 0 new
+      P1 · 2 P2 · 5 P3.** It attacked `0036`'s class gate adversarially
+      and **could not break it**: every `derived_fact` insertion refused
+      — NULL rule, bogus rule, **`session_replication_role = replica`**
+      (the exploit that beat `0034`), **`COPY FROM`**, a **cross-tenant
+      borrow** of a rule ratified elsewhere, an after-the-fact `UPDATE`,
+      and the same battery on EDGES as well as nodes. Only the lawful
+      path landed. It also verified two things I had asserted rather than
+      proved: **`0035`'s event trigger DID harden `0036`'s two new FKs**
+      (child-side triggers read `A`), and **rule-making is superuser-only
+      — no application role holds any grant on `derivation_rules`**, so
+      "adding a row is a ratification act" is structurally true. Numbers
+      all reproduced: 413 defined = collected = "Ran 413 OK", oracle 0,
+      **5/5 determinism runs** (I claimed 3), and the six GATE_CHECKS
+      confirmed non-executing placeholders with `pii-lint` among them.
+      **P2-1 · `0036` ENUMERATED THREE COMPANIONS AND ENFORCED TWO —
+      AND ITS OWN HEADER IS THE SPECIFICATION IT VIOLATED.** The header
+      says a hypothesis is not a first-class claim without "the method
+      that produced it, the confidence it carried, **or the date it goes
+      stale**". The CHECK covered method and confidence. A door landed a
+      `hypothesis` with `expiry = NULL`. **The constraint drifted from
+      the comment DIRECTLY ABOVE IT, in one commit** — the comment was
+      the spec and nobody diffed it against the code because they were
+      the same file. **This is the campaign's recurring shape at its
+      shortest range yet**: not a summary drifting from a record over
+      days, but a constraint drifting from its own paragraph.
+      **AND CURING IT WAS NOT ENOUGH:** I added the CHECK in `0037` and
+      **still did not write the witness** — removing the new constraint
+      SURVIVED my own sabotage 0/2 because nothing asserted it.
+      **Enforcing a law and witnessing it are two acts, and doing the
+      first makes the second feel done.** Now each companion is tested by
+      name; re-measured **CAUGHT 2/2**.
+      **P3-1 · `confidence` was present-checked and never
+      range-checked** — 47.0 and −3 both landed. Every fixture uses a
+      probability, so the domain was never in doubt; it was just never
+      written where the database could enforce it. **An unvalidated
+      confidence cannot be compared, thresholded, or calibrated — the
+      three things a confidence is for.** Cured at `0037`; **CAUGHT
+      2/2**.
+      **P2-2 · THE GENERATOR WAS SKEWED SO HARD THAT THE HARM-CRITICAL
+      PROPERTIES WERE COVERAGE THEATRE.** Of 24 worlds, **2 resolved and
+      22 were exceptions** — so every assignment property ran its body on
+      ~2 worlds and **`p17` (the "a closed desk must not own a 2 a.m.
+      card" property) fired on exactly ONE.** And **0 of 24 worlds** ever
+      generated a second `route_to` on an entity for a different class,
+      or a class-less `route_to` — **the branch that makes routing
+      class-dependent at all, which is §5.2's headline, was unexercised
+      by the property suite entirely.**
+      **MY VACUITY GUARD WAS GUARDING THE WRONG THING.** It asserted
+      `≥1` of each outcome, so it passed at 2:22 and could not see the
+      skew. **The question is never "did this branch occur" — it is "did
+      it occur often enough for the properties over it to mean
+      anything".** Now a FRACTION of the corpus (`max(3, n//4)`), so it
+      scales when the depth rises toward the ratified 2,000/property.
+      **THE NEW FLOOR IMMEDIATELY FIRED AT 1-of-24** (worse than the door
+      measured) and forced three real generator fixes: cases biased
+      toward classes the world actually routes (a uniform class matched a
+      given edge ~1 in 6) · both missing `route_to` axes generated · the
+      window distribution weighted. **I nearly lowered the floor
+      instead** — which would have been tuning the guard until it agreed
+      with the generator, the exact move the floor exists to prevent.
+      **STILL OPEN from this door, docketed not cured:** `p18` is a
+      mislabeled near-tautology (it asserts only release equality, which
+      `p20` already guarantees; the door made a whole window unresolvable
+      and all 22 stayed GREEN) · `p12` is decorative (`isinstance` only;
+      `p5` does the real work) · **no property pins the rule path to the
+      ACTUAL walk** (padding it with a duplicate real hop passes) ·
+      `p19`/`p20` cannot detect a same-named cross-tenant leak because
+      every world uses identical node ids · and **graph-release
+      SELECTION has zero coverage** (one release per world, so
+      `_release_in_force`'s `ORDER BY … DESC` is never exercised).
+      **→ ALL FIVE OWED, and none of them is a false green today.**
+      **ITS §IX.3 SWEEP** of the ~300 unread tests named concrete weak
+      spots to fold into the standing debt: over-broad
+      `assertRaises(Exception)` on atomicity/loss paths · `setUp` not
+      clearing the damper's burst memory · constant/tautology bodies ·
+      one-sided concurrency tests · and tripwire tests that read green to
+      a scanner **because a defect is present**.
+
       **⚠⚠ A DECLARED-IN-SCOPE ITEM FELL OUT OF MY OWN TRACKING, and I
       caught it by re-reading the scope line rather than my summary of
       it (2026-08-03, while the third door held the range).**

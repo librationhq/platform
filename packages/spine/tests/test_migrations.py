@@ -355,6 +355,18 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # need `0032`'s rows backfilled, and `spine.graph_nodes` is
     # INSERT-only at rest, so the covenant refuses the UPDATE.
     "0036": [],
+    # 0037 closes what 0036 enumerated and did not enforce. 0036's own
+    # header named three companions a conjecture cannot be a first-class
+    # claim without — method, confidence, and "the date it goes stale" —
+    # and its CHECK covered two. A door landed a `hypothesis` node with
+    # `expiry = NULL`. **The constraint drifted from the comment directly
+    # above it, in one commit**: the comment was the specification and
+    # nobody diffed it against the code because they were the same file.
+    # Also: `confidence` was present-checked and never range-checked
+    # (47.0 and -3 both landed), and an unvalidated confidence cannot be
+    # compared, thresholded or calibrated — the three things it is for.
+    # No weakening shapes; ADD CONSTRAINT only tightens.
+    "0037": [],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

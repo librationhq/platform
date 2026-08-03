@@ -73,13 +73,14 @@ class GraphReleaseTest(unittest.TestCase):
                 # without them. This fixture used to insert a quarantined
                 # node with neither, and the new CHECK refused it — the
                 # law catching a test rather than the other way round.
-                inference = (None, None) if klass == "asserted_fact" else (
-                    "claude-haiku-4-5/20251001", 0.62)
+                inference = (None, None, None) if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001", 0.62,
+                    "2027-01-01T00:00:00+00:00")
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance, method_model, confidence) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    "epistemic_class, provenance, method_model, confidence, expiry) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     (T1, RELEASE, ONTOLOGY, node_id, node_type, label, klass,
                      '{"source_document": "campus-plan.pdf", "page": 3,'
                      ' "ingestion_run": "g16-p1"}', *inference))
@@ -168,13 +169,14 @@ class GraphReleaseTest(unittest.TestCase):
             for node_id, klass in (("q-src", QUARANTINED),
                                    ("q-dst", QUARANTINED),
                                    ("q-real", "asserted_fact")):
-                inference = (None, None) if klass == "asserted_fact" else (
-                    "claude-haiku-4-5/20251001", 0.55)
+                inference = (None, None, None) if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001", 0.55,
+                    "2027-01-01T00:00:00+00:00")
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance, method_model, confidence) "
-                    "VALUES (%s,%s,%s,%s,'duty_seat',%s,%s,'{}',%s,%s) "
+                    "epistemic_class, provenance, method_model, confidence, expiry) "
+                    "VALUES (%s,%s,%s,%s,'duty_seat',%s,%s,'{}',%s,%s,%s) "
                     "ON CONFLICT DO NOTHING",
                     (T1, RELEASE, ONTOLOGY, node_id, node_id, klass,
                      *inference))
@@ -374,9 +376,10 @@ class GraphReleaseTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance, method_model, confidence) "
-                    "VALUES (%s,%s,%s,'derived-no-rule','duty_seat','x',"
-                    "'derived_fact','{}','some-model',0.9)",
+                    "epistemic_class, provenance, method_model, confidence, "
+                    "expiry) VALUES (%s,%s,%s,'derived-no-rule','duty_seat',"
+                    "'x','derived_fact','{}','some-model',0.9,"
+                    "'2027-01-01T00:00:00+00:00')",
                     (T1, RELEASE, ONTOLOGY))
             # And naming a rule that was never ratified is refused too —
             # by the FOREIGN KEY, so "ratified" means a row exists, not
@@ -386,8 +389,9 @@ class GraphReleaseTest(unittest.TestCase):
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
                     "epistemic_class, provenance, method_model, confidence, "
-                    "derivation_rule) VALUES (%s,%s,%s,'derived-fake-rule',"
-                    "'duty_seat','x','derived_fact','{}','m',0.9,"
+                    "expiry, derivation_rule) VALUES (%s,%s,%s,"
+                    "'derived-fake-rule','duty_seat','x','derived_fact','{}',"
+                    "'m',0.9,'2027-01-01T00:00:00+00:00',"
                     "'a-rule-nobody-ratified')",
                     (T1, RELEASE, ONTOLOGY))
 
@@ -426,6 +430,64 @@ class GraphReleaseTest(unittest.TestCase):
                     "epistemic_class, provenance) VALUES "
                     "(%s,%s,%s,'bare-conjecture','duty_seat','x',"
                     "'hypothesis','{}')", (T1, RELEASE, ONTOLOGY))
+
+    def test_a_CONJECTURE_must_carry_ALL_THREE_companions(self):
+        """**`0036` ENUMERATED THREE AND ENFORCED TWO, and I only found
+        out because a door landed the third.**
+
+        `0036`'s own header says a hypothesis is not a first-class claim
+        without "the method that produced it, the confidence it carried,
+        **or the date it goes stale**". Its CHECK then required
+        `method_model` and `confidence` and said nothing about `expiry`.
+        **The constraint drifted from the comment directly above it, in
+        one commit** — the comment was the specification, and nobody
+        diffed it against the code because they were the same file.
+
+        Then I added the CHECK in `0037` and **still did not write this
+        witness**: removing the new constraint SURVIVED my own sabotage
+        0/2, because nothing asserted it. Enforcing a law and witnessing
+        it are two acts, and doing the first makes the second feel done.
+
+        Each companion is tested on its own, so a future edit that drops
+        exactly one is caught by name rather than by a general failure.
+        """
+        cases = {
+            "method_model": ("no-method", None, 0.5, "2027-01-01T00:00:00+00:00"),
+            "confidence": ("no-confidence", "m", None, "2027-01-01T00:00:00+00:00"),
+            "expiry": ("no-expiry", "m", 0.5, None),
+        }
+        for missing, (node_id, method, conf, expiry) in cases.items():
+            with self.subTest(missing=missing):
+                with self.conn.cursor() as cur, self.assertRaises(
+                        psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "INSERT INTO spine.graph_nodes (tenant_id, "
+                        "release_id, ontology_release, node_id, node_type, "
+                        "label, epistemic_class, provenance, method_model, "
+                        "confidence, expiry) VALUES "
+                        "(%s,%s,%s,%s,'duty_seat','x','hypothesis','{}',"
+                        "%s,%s,%s)",
+                        (T1, RELEASE, ONTOLOGY, node_id, method, conf, expiry))
+
+    def test_a_confidence_outside_ZERO_TO_ONE_is_REFUSED(self):
+        """A door landed `confidence = 47.0` and `confidence = -3`. Every
+        fixture in the repo uses a probability, so the intended domain was
+        never in doubt — it was simply never written where the database
+        could enforce it. **An unvalidated confidence cannot be compared
+        across claims, thresholded, or calibrated**, which are the three
+        things a confidence is for."""
+        for bad in (47.0, -3, 1.0001):
+            with self.subTest(confidence=bad):
+                with self.conn.cursor() as cur, self.assertRaises(
+                        psycopg.errors.CheckViolation):
+                    cur.execute(
+                        "INSERT INTO spine.graph_nodes (tenant_id, "
+                        "release_id, ontology_release, node_id, node_type, "
+                        "label, epistemic_class, provenance, method_model, "
+                        "confidence, expiry) VALUES "
+                        "(%s,%s,%s,%s,'duty_seat','x','hypothesis','{}','m',"
+                        "%s,'2027-01-01T00:00:00+00:00')",
+                        (T1, RELEASE, ONTOLOGY, f"bad-conf-{bad}", bad))
 
     def test_the_view_is_DEFINER_and_BARRIER_after_apply(self):
         """`CREATE OR REPLACE VIEW` erases reloptions — measured on PG

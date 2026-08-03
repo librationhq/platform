@@ -89,13 +89,15 @@ class RouteResolutionTest(unittest.TestCase):
                 # `0036` requires a conjecture to carry its method and
                 # confidence; an `asserted_fact` carries them in its
                 # provenance instead.
-                inference = (None, None) if klass == "asserted_fact" else (
-                    "claude-haiku-4-5/20251001", 0.71)
+                inference = (None, None, None) if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001", 0.71,
+                    "2027-01-01T00:00:00+00:00")
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance, method_model, confidence) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "epistemic_class, provenance, method_model, confidence, "
+                    "expiry) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                     "ON CONFLICT DO NOTHING",
                     (T1, "meridian-ridge-graph/v0", ONTOLOGY, node_id,
                      ntype, node_id, klass, prov, *inference))
