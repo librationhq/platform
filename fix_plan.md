@@ -16,26 +16,27 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~01:35 IST. THIS PARAGRAPH SUPERSEDES
-> EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
-> door of G-15 and is kept for the history, not the position.
+> **⏱ CURRENT STATE — 2026-08-04 ~02:50 IST. THIS PARAGRAPH SUPERSEDES
+> EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`96bd623`** (pushed) · **ORACLE GREEN, one process: 429 python
-> defined = collected = ran · pins ✓ · apply harness ✓ over migrations
-> `0015`–`0038`** · tree clean · remote current. (`npm` untouched since
-> `1db6008`; it is not evidence about any commit since.)
+> Head **`85d5f3c`** (pushed; the close-record commit follows it) ·
+> **ORACLE GREEN, one process: 430 python defined = collected = ran ·
+> pins ✓ · apply harness ✓ over migrations `0015`–`0039`** · tree clean
+> · remote current. (`npm` untouched since `1db6008`; it is not evidence
+> about any commit since.)
 >
-> **⚠ NOT DONE IN G-16 — read this before believing any green:**
-> **④ THE CLOSE HAS NOT RUN — no fresh door has reviewed the access
-> matrix, the existence-scoping, or the five suite cures** (maker green
-> is not a door; every prior piece of this slice was corrected by one) ·
-> **NOTHING ROUTES A REAL CARD — no live intake path calls the
-> resolver** · the full AC-11 floor (2,000/property CI · 20,000 signoff
-> · 24 axes · covering arrays) · **AC-11's four REACH classes CANNOT
-> close here — §5.5 does not exist** · named 0038 residue:
-> `console.card_evidence` does not carry the scoping predicate (reached
-> only by UUID card_id; the shield-officer slice owns it) and any future
-> surface projecting `route.*` payloads inherits the obligation.
+> **✅ G-16 CLOSED 2026-08-04** — §6 step 4 on FOUR doors (two REFUSED,
+> both cure-sets landed and the fourth's rider-CONFIRMED; two ADMITTED
+> with their P2s cured). The close record leads with what is NOT done —
+> read it before believing any green: **nothing routes a real card** ·
+> AC-11's ratified depth tripwired, its four REACH classes awaiting
+> §5.5 · `card_evidence` outside 0038's scoping · Q-17's same-day tie ·
+> the ~300-test content audit standing.
+>
+> **▶ G-17 IS OPEN — §6 Phase 1's FIFTH ruled scope item: WORK ORDER IN
+> OUR OWN STORE (CMMS adapter built to the contract, STUBBED AT THE
+> WIRE).** Scope must be DECLARED at the first build turn, with what
+> will NOT land named at design time, before any code.
 >
 > **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
 > every one REFUSED. Its closing record leads with what is NOT done.
@@ -156,7 +157,87 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Next
 
-- [ ] **G-16 · VERTICAL SLICE 4 — ROUTING FROM A RATIFIED SYNTHETIC
+- [ ] **G-17 · VERTICAL SLICE 5 — WORK ORDER IN OUR OWN STORE (CMMS
+      ADAPTER BUILT TO THE CONTRACT, STUBBED AT THE WIRE)** [OPENED
+      2026-08-04 on G-16's close]. §6 Phase 1's FIFTH scope item in the
+      founder's ruled order, verbatim: "… routing from a ratified
+      synthetic graph release → **work order in our own store (CMMS
+      adapter built to the contract, stubbed at the wire)** → manual
+      assignment + ack/stale clocks → …". The ruled order is the
+      founder's and outranks any delegate's ranking (G-16's own opening
+      law). Scope to be DECLARED at the first build turn — with what
+      will NOT land named at design time, before any code.
+
+- [x] **G-16 · CLOSED 2026-08-04 on the FOURTH door's REFUSED → cures →
+      RIDER CONFIRMED (`85d5f3c` pushed, oracle GREEN one process).**
+      **NOT DONE, FIRST — what this close does NOT claim:** NOTHING
+      ROUTES A REAL CARD (no live intake path calls the resolver — the
+      skeleton's stages exist; their live wiring is owed to the phase);
+      the full AC-11 floor (2,000/property CI · 20,000 signoff · 24
+      axes · covering arrays) is TRIPWIRED, not met; AC-11's four REACH
+      classes structurally await §5.5; `console.card_evidence` does not
+      carry 0038's existence-scoping predicate (UUID-gated; the
+      shield-officer slice owns it); Q-17's same-day ratification tie
+      still resolves by id string AND no generated world witnesses a
+      same-day tie until the founder rules; p18 is a refactor tripwire,
+      not depth; the ~300-test content audit (§IX.3) remains standing.
+      **WHAT CLOSED:** all four declared-in-scope items, built and
+      door-verified — ① the ratified synthetic graph release
+      (`0031`/`0032`, Meridian Ridge: 22 nodes / 35 edges, seats not
+      people) · ② the routing decision + its recorded reason
+      (`resolve.py`/`apply.py`: §5.2 deterministic, rule path recorded,
+      typed assignment, exception with partial path + unknown-entities
+      buckets on BOTH outcomes, human override sealed with reason) ·
+      ③ existence-scoping (`0038` + the elevated refusal: the
+      presumptive implicated chain — owner+backups, derived from the
+      walk — recorded AS PRESUMPTION, sealed with its basis; the queue
+      withholds the ROW from implicated-seat claims, COALESCE
+      fail-open per 0015's aging-harm judgment) · ④ the AC-16-shaped
+      GENERATED access matrix (catalog-derived 4 roles × 60 surfaces ×
+      4 privileges, granted cells pinned WITH REASONS, TOTALS pinned so
+      an ungranted surface still moves a number, no-writer law,
+      reader-denied-base-tables witness).
+      **FOUR DOORS:** the FIRST REFUSED (a model's conjectured duty
+      seat became the SEALED owner of a real card — cured in the VIEW,
+      `0033`, both endpoints visible). The SECOND ADMITTED but proved
+      `0034` a snapshot, not a law (cured `0035`: event-trigger
+      hardening). The THIRD ADMITTED `0036`'s class gate after failing
+      to break it and found the header/CHECK drift (cured `0037`) plus
+      the coverage-theatre generator (cured: biased cases, seed-keyed
+      axes, raised vacuity floors). The FOURTH — the closing door —
+      REFUSED on a P1 THE SUITE COULD NOT SEE: a FALSE reason sealed
+      into the append-only store ("no duty seat owns…" while the
+      co-sealed path's route_to hop names the owner that WAS found;
+      p11 checked truthiness, never truth). Cured at `85d5f3c`: two
+      causes → two reasons; p22 holds every exception's reason to its
+      own path, both directions, with a DETERMINISTIC per-world gap
+      fixture (the organic corpus produced the shape 1-in-24; the
+      floor was not lowered). Its P2: `ORDER BY release_id DESC` is a
+      STRING sort (v10 < v9) — cured at `0039` (in force = most
+      recently RATIFIED; id as same-day tiebreak, residue named), with
+      p21 disagree-worlds; the interpretive fork is Q-17, the
+      founder's. RIDER re-read: all three DISCHARGED, no new P0–P2;
+      two P3 observations recorded (the 0039 re-witness lives in
+      tests rather than a harness `named=` probe — 0010 precedent;
+      same-day ties unwitnessed pending Q-17).
+      **THE SLICE'S OWN FINDS beyond the doors':** the resolver's
+      success path silently DROPPED `unknown_entities`/`reached`
+      (found by sabotaging my own cure — a card naming an owned asset
+      and an unknown one routed clean and told nobody; now carried AND
+      sealed on both outcomes) · the sealed success payload claimed a
+      completeness it did not have · `pg_isready` answers for the
+      entrypoint's TEMP postmaster (apply-harness readiness race,
+      cured) · a shared session turns "never set" into empty string
+      (the COALESCE's NULL path needed a fresh connection to witness).
+      **NUMBERS:** 388 → 430 tests (defined = collected = ran, ast
+      census agrees) · migrations `0015`–`0039` · property suite 26
+      tests · determinism 2/2 · sabotage across the slice: 6-mutant +
+      2 + 4/4 + 5/5 + 3/3 batteries, every survivor cured and
+      re-killed · doors' own batteries all caught · oracle GREEN at
+      `85d5f3c`.
+
+      *(The opening record, kept as history:)*
+      **G-16 · VERTICAL SLICE 4 — ROUTING FROM A RATIFIED SYNTHETIC
       GRAPH RELEASE** [OPENED 2026-08-03 on G-15's close]. §6 Phase 1's
       FOURTH scope item in the founder's ruled order, verbatim: "…
       evidence-bearing operator console → **routing from a ratified
