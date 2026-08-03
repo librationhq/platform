@@ -1700,20 +1700,70 @@ class DegradedLandingTest(unittest.TestCase):
         surviving the full suite: one from/to pair was pinned, the SET
         was not. The docstring promises "any OTHER state means something
         else has taken the card and the pipeline must not quietly write
-        over it"; nothing held it to that."""
-        for state in ("triaged", "active", "routing_exception"):
+        over it"; nothing held it to that.
+
+        **MEASURED, so the split is not left to be re-derived:** of the
+        NINE excluded states, **five are exercised** — `triaged`,
+        `routing_exception`, `active`, `closed_not_campus`, `merged`
+        (two more than the old handpicked list) — and FOUR are
+        unreachable by a bare fixture UPDATE because the schema's own
+        terminal-proof law refuses them with a `CheckViolation`:
+        `resolved_pending_proof`, `resolved`, `closed_unverified`,
+        `reopened_for_correction`. Those four are NAMED by the loop
+        rather than skipped: a state that never reaches the assertion is
+        not covered, however the list reads."""
+        # **THE SET, DERIVED — NOT A HANDPICKED THREE.** A door counted
+        # the cost of the old list: `Base` has twelve states and
+        # `_MAY_START` permits three, so NINE are excluded and this
+        # tested only three of them. A hardcoded negative list is the
+        # same drift the `roots` set had on the web guard: it stops
+        # covering whatever is added next, silently.
+        from packages.spine.statespec.model import Base
+        excluded = [b.value for b in Base if b.value not in P._MAY_START]
+        self.assertEqual(
+            len(excluded), 9,
+            f"the state set changed ({len(excluded)} excluded, expected 9) "
+            "— this test's scope must be re-read against the statespec, "
+            "not quietly re-derived around")
+
+        exercised, unreachable = [], {}
+        for state in excluded:
             with self.subTest(state=state):
                 card = self._card()
-                with self.conn.cursor() as cur:
-                    cur.execute("UPDATE spine.cards SET base = %s WHERE "
-                                "tenant_id = %s AND card_id = %s",
-                                (state, db_util.TENANT, card))
+                try:
+                    with self.conn.cursor() as cur:
+                        cur.execute("UPDATE spine.cards SET base = %s WHERE "
+                                    "tenant_id = %s AND card_id = %s",
+                                    (state, db_util.TENANT, card))
+                except psycopg.Error as exc:
+                    # **NAMED, NEVER SILENTLY SKIPPED.** Some states are
+                    # unreachable by a bare UPDATE because the schema's
+                    # own constraints refuse the fixture (a terminal
+                    # needs its proof; an overlay blocks terminals). A
+                    # door found one such case "caught" by the fixture
+                    # failing rather than by the property — a pass for
+                    # the wrong reason. Recording which is which is the
+                    # difference between coverage and the look of it.
+                    unreachable[state] = type(exc).__name__
+                    continue
                 with self.assertRaises(ValueError):
                     P.enter_understanding(self.conn,
                                           tenant_id=db_util.TENANT,
                                           card_id=card)
                 self.assertEqual(self._base(card), state,
                                  "the refusal still wrote to the card")
+                exercised.append(state)
+
+        # The three the old list named must still be among them, or this
+        # rewrite quietly lost coverage it was supposed to widen.
+        for was_tested in ("triaged", "active", "routing_exception"):
+            self.assertIn(was_tested, exercised,
+                          "a state the previous version of this test "
+                          "exercised is no longer exercised")
+        self.assertEqual(
+            len(exercised) + len(unreachable), len(excluded),
+            f"states fell through the loop entirely: exercised={exercised} "
+            f"unreachable={unreachable}")
         # …and the permitted ones are permitted, or "refuses everything"
         # would pass the loop above.
         for state in P._MAY_START:

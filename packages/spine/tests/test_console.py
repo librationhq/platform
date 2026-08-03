@@ -1801,7 +1801,16 @@ class ConsoleReadPathTest(unittest.TestCase):
                 "literal, payload) VALUES (%s, %s, "
                 "'understand.pipeline_degraded', %s)",
                 (T1, degraded, json.dumps(
-                    {"steps_degraded": ["u1"], "gated_at_u1": False,
+                    # `cause` IS PRESENT because the real pipeline always
+                    # writes one — `_seal_pipeline` adds it whenever
+                    # anything degraded, and §5.1a(iv) reads it. A door
+                    # found this fixture omitting it while the commit
+                    # claimed every witness was driven through the real
+                    # pipeline: a payload the production path could never
+                    # produce is a fixture that tests a shape nothing
+                    # will ever send.
+                    {"cause": ["hard_timeout"],
+                     "steps_degraded": ["u1"], "gated_at_u1": False,
                      "_actor": {"type": "system_job",
                                 "ref": "understand.pipeline"}})))
         page = read_queue(self.conn, tenant_id=T1)

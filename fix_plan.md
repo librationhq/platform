@@ -2241,6 +2241,31 @@ sorted; checked items are pruned once their proof is in the record.*
   **⚠ STANDING CAUTION UNTIL HE RULES: do not run
   `install-libration-initiation.sh` against `Libration AI Platform`.**
   No action taken.
+- 2026-08-03 | **Q-15 UPDATE — THE COMMAND NOW EXISTS.** Piece 4 built
+  the render harness `web/` never had: `npm test` → **vitest + jsdom +
+  testing-library + axe-core, 8 tests, exit 0**, with four sabotages
+  CAUGHT 2/2 (the standing 911 line deleted · present but OUTSIDE the
+  banner landmark · focus never moving to the status region · the live
+  region losing its semantics). `npm run build` also exits 0 and `tsc -b`
+  fails on a deleted `SafetyLine.tsx`.
+  **So rec 1 is no longer a proposal, it is two lines:** a `web-a11y`
+  GATES row running `npm --prefix web ci && npm --prefix web test`, plus
+  a node setup step in the CI workflow (which today installs pip only).
+  **Both edits are anchor-branch — the GATES literal lives in
+  `evals/run_evals.py` and the workflow is materialized from an
+  `EXECUTABLE` block inside `3_Engineering.md` — so both are the
+  founder's.** Until then the suite is real and ungated: **a command a
+  human must remember**, which is what the harness's own header says
+  rather than letting a green run be quoted as a floor.
+  **⚠ AND WHAT IT STILL CANNOT DO, so wiring it is not mistaken for
+  AC-7:** jsdom has NO layout engine — **proved in the harness, not
+  asserted**: a 640px div measures 0 wide — so **zoom/reflow at 320 px
+  and E15.3's degraded profile (400 kbps / 400 ms) need a real browser
+  and are OWED**, and that test fires the day the environment can
+  measure a box. axe's `incomplete` rules are REPORTED, never counted.
+  **AC-7 remains unclaimable in G-15 regardless of wiring**: it says "on
+  BOTH surfaces" and there is no operator screen, and its 16/16
+  assistive-technology completions name a HUMAN act.
 - 2026-08-02 | **Q-15 · THE MEMBER WEB SURFACE IS OUTSIDE EVERY GATE.**
   **⚠ WORDING CORRECTED 2026-08-03 (the audit's Duty 3):** this item
   said "BOTH ROUTES ARE CLOSED TO ME". **That is stronger than the
