@@ -235,6 +235,37 @@ sorted; checked items are pruned once their proof is in the record.*
       recorded reason unbuilt · the statespec's
       `routing_success`/`routing_exception`/`manual_route` are **not yet
       driven by this resolver** · AC-11's property suite unstarted.
+      **⚠ AC-11's HARNESS IS DRAFTED AND HAS NEVER BEEN RUN** —
+      `<scratchpad>/test_route_properties.py`, written while the first
+      G-16 door held both test containers. **It is NOT in the repo and
+      must not be until it has run**: an unrun test file may not even
+      import, and committing one would put a green suite's name on
+      something never executed — the precise shape this campaign keeps
+      finding. It lands only after (a) the door's verdict is cured and
+      (b) it runs and its own sabotages are measured.
+      **Its shape, so the next context need not re-derive it:** each
+      generated world gets **its own TENANT**, because `resolve` picks
+      the release in force per tenant and a generated release sharing the
+      campus tenant would either shadow Meridian Ridge or be shadowed by
+      it — the properties would then silently measure the seeded fixture
+      instead of the generated graph. That choice is also what gives
+      properties 19–20 (cross-tenant / cross-release isolation) anything
+      to measure. **Two VACUITY guards come first** —
+      `test_the_generator_produces_BOTH_outcomes` (a generator that only
+      resolves makes every exception-branch property vacuous while
+      reporting the same green) and
+      `test_the_generator_actually_produces_QUARANTINED_nodes` (property
+      7 is §6.1's quarantine, and it needs `hypothesis` rows to exist).
+      **Every failure prints its SEED and its case**, and the seed
+      rebuilds the exact world: a failure that cannot be reproduced
+      teaches people to re-run until green.
+      **AND A TRIPWIRE ASSERTS THE DEFICIENCY ON PURPOSE** —
+      `EXAMPLES_PER_PROPERTY` (24) sits beside
+      `RATIFIED_EXAMPLES_PER_PROPERTY` (2000) in the source, and the
+      tripwire goes RED the day the depth is raised, naming what else the
+      floor still demands (20,000 at signoff · 24 axes · covering arrays
+      · ≥20 edge examples · **and the four REACH classes, still owed to a
+      §5.5 that does not exist**).
       **AC-11 DESIGN PASS DONE 2026-08-03, before any harness code**
       (full doc: `<scratchpad>/g16_ac11_design.md`). **TWO THINGS SAID
       NOW RATHER THAN AT THE CLOSE, because G-15's close had to be
