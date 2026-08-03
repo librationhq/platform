@@ -165,8 +165,58 @@ sorted; checked items are pruned once their proof is in the record.*
       adapter built to the contract, stubbed at the wire)** → manual
       assignment + ack/stale clocks → …". The ruled order is the
       founder's and outranks any delegate's ranking (G-16's own opening
-      law). Scope to be DECLARED at the first build turn — with what
-      will NOT land named at design time, before any code.
+      law).
+      **SCOPE DECLARED AT OPENING (2026-08-04 ~03:20 IST, law read
+      first: §5.3 whole · §6 Phase 1 · U7's D-047 packet row · AC-10's
+      founder leg · 0002's closed vocabulary · the statespec's
+      INTERNAL_ACTIONS note). Design: scratchpad
+      `g17_workorder_design.md`; the durable half is this entry.**
+      **IN SCOPE:** ① `spine.work_orders` (migration 0040) — the typed
+      projection as a card sub-object with its OWN lifecycle (`draft →
+      pushed → linked → status_synced → closed`, + `push_failed` /
+      `sync_degraded`), tenant-scoped FORCE RLS, their_ref = record of
+      record, **THE LEASE AS SCHEMA** (partial UNIQUE on live states —
+      one live WO per card, catalog-enforced; pre-write search inside
+      the inserting transaction), every move sealing its 0002 literal
+      in the same transaction (the route/apply.py §5.7 pattern). ②
+      `contract/v1` (`packages/spine/workorder/`) — one typed
+      `WorkOrderPort`, TWO implementations: the OWN-STORE backend
+      (Phase 1's system of record — same projection interface, so
+      proof never forks) and the VENDOR adapter with the WIRE STUBBED
+      (records the packet sha + key that WOULD have crossed; returns a
+      typed `Refused(wire_stubbed)`; **can never return Created** —
+      presumed ≠ confirmed at the wire). ③ `RedactedPacketView` — the
+      shield AS A TYPE (no field can hold reporter identity or raw
+      content because no such field exists); elevated cards compose
+      the structurally MINIMAL form (issue + location + priority);
+      byte-level witnesses with distinctive fictional values. ④ The
+      per-card create LEASE proven at AC-10's founder-leg floor: 100
+      concurrent search/create races on one correlation key → exactly
+      one row, 99 typed refusals. ⑤ `push_failed` past budget → the
+      formatted manual-entry packet (typed function; the operator
+      SCREEN stays AC-7 debt). **INTERPRETIVE CHOICE, STATED:** the
+      closed vocabulary has no `push_failed` literal; the outage seals
+      `workorder.sync_degraded` with the cause in the payload — if the
+      founder reads the vocabulary as needing a dedicated literal,
+      that is a 0002 ratification, not a code edit.
+      **OUT OF SCOPE / WILL NOT LAND, named now:** a live CMMS wire
+      (Phase 2, ruled) · §5.0(iii) timing decorrelation for elevated
+      pushes AND the manual packet's cadence (a wire/cadence behavior;
+      lands with the live adapter; tripwire-shaped note rides the
+      shield test) · poll-to-track against a FOREIGN feed (bulk-change
+      damper + unlinked-WO reverse scan + real-divergence conflict
+      tasks owe themselves to the live adapter; the conflict MATRIX
+      map + the `workorder.conflict_detected` sealing path land as
+      code) · manual assignment + ack/stale clocks (the NEXT ruled
+      item) · resolve-track advances (`work_done` on foreign close —
+      rides assignment per the statespec's own note) · U7's full
+      packet field list (fields needing U-pipeline/§5.5 outputs are
+      named ABSENT, not invented).
+      **ACs TOUCHED:** AC-10 (founder leg met outright) · AC-16 (the
+      matrix's totals move 60→61 and any grant must carry a pinned
+      reason) · the §5.3 GATE_CHECKS reporter-shield floor (Phase-1
+      structural+byte half; timing half named not-landing) · AC-9
+      (every move sealed).
 
 - [x] **G-16 · CLOSED 2026-08-04 on the FOURTH door's REFUSED → cures →
       RIDER CONFIRMED (`85d5f3c` pushed, oracle GREEN one process).**
