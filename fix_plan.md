@@ -16,43 +16,51 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-03 ~12:30 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-03 ~16:30 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
 > door of G-15 and is kept for the history, not the position.
 >
-> Head **`899b549`** (pushed) · **370 python defined = collected = ran** ·
+> Head **`bc5f61c`** (pushed) · **388 python defined = collected = ran** ·
 > suite exit 0 · oracle exit 0 · apply harness exit 0 · `npm test` exit 0
-> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0032`.
+> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0035`.
 >
 > **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3, the
 > evidence-bearing operator console, on EIGHT doors, every one REFUSED.
-> Its closing record is the G-15 entry below and it leads with what is
-> NOT done, which is the point.
+> Its closing record leads with what is NOT done, which is the point.
 >
 > **▶ G-16 IS IN FLIGHT — §6 step 4, ROUTING FROM A RATIFIED SYNTHETIC
-> GRAPH RELEASE. Pieces 1 and 2 are BUILT.** `0031` the graph release
-> with **the epistemic class gate as a PRIVILEGE, not a `WHERE`** ·
-> `0032` Meridian Ridge (22 nodes / 35 edges, fictional register, **seats
-> not people**) · `packages/spine/route/resolve.py`, §5.2's deterministic
-> resolution with the **rule path recorded** and `routing_exception`
-> carrying its **partial path**. The design's predicted defect did not
-> happen: routing's edge set is **DERIVED** from the ontology's
-> `routing_never` mark, proved by a FIFTH probe edge.
+> GRAPH RELEASE. Pieces 1–3 built; TWO doors have run.** The FIRST
+> REFUSED and found the eleventh re-creation: **a model's conjectured
+> duty seat became the SEALED owner of a real card** — the node gate
+> filtered the class and the EDGE gate did not exist, while routing
+> reaches an owner THROUGH an edge. Cured at `0033` in the VIEW. The
+> **SECOND ADMITTED** and could not break those cures, but proved
+> **`0034` was a snapshot, not a law** — a `pg_dump`/restore reverts all
+> 26 internal RI triggers and the replica-mode bypass returns. Cured at
+> `0035`: an idempotent function, an event trigger, and the catalog
+> tripwire the covenant triggers already had and these had none.
 >
-> **⚠ PIECE 3 IS NEXT AND NOTHING OF IT EXISTS:** `route.resolved` /
-> `route.exception` are **NOT sealed to the chain** · the **calendar
-> window is accepted and ignored** (an accepted-and-unused parameter is a
-> lie in a signature — use it or remove it) · **human override with a
-> recorded reason is unbuilt** · the statespec's already-proven
-> `routing_success`/`routing_exception`/`manual_route` are **not yet
-> driven by the resolver** · **AC-11's property suite is unstarted** (its
-> ratified floor is 20 classes × 2,000 examples in CI = 40,000/run; the
-> full floor was declared at design time as NOT landing in this slice).
+> **⚠ NOT DONE IN G-16 — read this before believing any green:**
+> **AC-11's property suite is DRAFTED, REVISED TWICE, AND HAS NEVER
+> RUN** (`<scratchpad>/test_route_properties.py`; it stays out of the
+> repo until it runs) · **NOTHING ROUTES A REAL CARD — no live intake
+> path calls the resolver** · existence-scoping owed · **two §6.1 cures
+> are prepared and unlanded**: `derived_fact` is admitted with no
+> ratified derivation rule, and three of the four companions §6.1
+> requires (`method/model`, `confidence`, `expiry`) are absent from the
+> schema.
 >
-> **⚠ CARRIED FROM G-15, UNCURED AND NAMED:** the merge re-point tripwire
-> asserts a **LIVE COVENANT DEFECT inside the green** (owed to the merge
-> slice) · **AC-5 not met** · **AC-7 needs an operator screen** · the
-> a11y suite is real and **UNGATED** (Q-15).
+> **⚠ CARRIED FROM G-15, UNCURED AND NAMED:** the merge re-point
+> tripwire asserts a **LIVE COVENANT DEFECT inside the green** (owed to
+> the merge slice) · **AC-5 not met** · **AC-7 needs an operator
+> screen** · the a11y suite is real and **UNGATED** (Q-15).
+>
+> **⚠ HONESTY ABOUT THE GREEN:** "suite 0 · oracle 0 · apply 0" is **ONE
+> nested witness reported three times** — the oracle's GATES literally
+> run the suite and the apply harness. And oracle-green does NOT mean
+> the six covenant GATE_CHECKS ran: all six are placeholders that never
+> execute while `checks_ok` stays true, **`pii-lint` among them, so the
+> oracle does not lint person-data.**
 >
 > **⚠ STANDING, FOUNDER-FACING: do NOT run
 > `install-libration-initiation.sh` against this repo until he rules on
