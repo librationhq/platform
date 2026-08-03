@@ -1706,8 +1706,39 @@ sorted; checked items are pruned once their proof is in the record.*
       the apply harness's individual catalog assertions · concurrency
       under load · `envelope.py`'s dev-identity salt · anything
       credential-gated · AC-7 beyond the jsdom layer.
-- [ ] **MEASURED 2026-08-03 · THE MEMBER SURFACE FAILS AC-7's RATIFIED
-      SENTENCE-LENGTH FLOOR, AND PASSES ITS READING-GRADE FLOOR.** The
+- [x] **CLOSED 2026-08-03 · AC-7's READABILITY FLOOR: FAILING → MET →
+      GUARDED.** Both offenders split so the imperative gets its own
+      sentence (*"…your report is NOT saved. Call Campus Facilities
+      555-0100 (demo), or use the manual path."* · *"…do not wait for
+      us. Call Campus Facilities 555-0100 (demo), or 911 if anyone is in
+      danger."*). **Re-measured: 100% of sentences ≤ 20 words (was
+      90.5%) and FK 4.84 (was 5.62)** — the grade improved as a
+      side-effect, which is the usual sign a long sentence was doing two
+      jobs. Landed as `packages/spine/tests/test_readability_floor.py`
+      **in the GATED python suite**, not the ungated web one, with a
+      VACUITY half that pins the corpus so a parser which stops matching
+      fails loudly instead of passing over an empty world (**CAUGHT
+      2/2**). Discriminates: two over-long sentences **CAUGHT 2/2** · a
+      dense corpus **CAUGHT 2/2**.
+      **TWO CEILINGS MEASURED, NOT GUESSED — and both are the FLOOR's,
+      not the check's.** ① Restoring ONE original offender verbatim
+      SURVIVED 0/2, and the guard was right: 20/21 = **95.24%** clears
+      ≥95%. **A percentage floor over ~21 sentences tolerates exactly
+      one over-long sentence of ANY length**; its power scales with the
+      corpus, and the corpus is small because the surface is. ② Four
+      dense sentences SURVIVED 0/2 — **FK is a corpus average**, so it
+      catches a surface that has drifted, never one bad paragraph among
+      good ones. Both checks assert the floor AS RATIFIED rather than a
+      stricter number of my own invention: "minima, never targets" is
+      the founder's line to move.
+      **STILL OWED: CDC Clear Communication Index ≥ 90** — a 20-item
+      scored instrument with items no parser discharges ("is the main
+      message at the top", "is there a call to action"). **A HUMAN
+      PASS**, named rather than quietly dropped, because an automatable
+      two-thirds must never stand in for the whole. → carries with AC-7.
+      *(Original finding, kept for the record:)*
+- [x] **MEASURED 2026-08-03 · THE MEMBER SURFACE FAILED AC-7's RATIFIED
+      SENTENCE-LENGTH FLOOR, AND PASSED ITS READING-GRADE FLOOR.** The
       cheapest unclaimed leg, measured rather than assumed. Probe (not yet
       landed): `<scratchpad>/readability_probe.py`.
       **SCOPE, stated precisely because it decides the finding:** the ★

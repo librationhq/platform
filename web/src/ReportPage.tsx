@@ -100,8 +100,8 @@ export function ReportPage() {
         {state === 'sending' && (
           <div className="banner banner--pending">
             <strong>Not yet received.</strong> If this page closes before
-            confirmation, your report is NOT saved — call or use the manual
-            path: Campus Facilities <strong>555-0100 (demo)</strong>.
+            confirmation, your report is NOT saved. Call Campus Facilities{' '}
+            <strong>555-0100 (demo)</strong>, or use the manual path.
           </div>
         )}
         {state === 'failed' && (
@@ -128,7 +128,7 @@ export function ReportPage() {
             queued rather than opened yet — it is saved, it is not lost,
             and it will be picked up. It does not have a reference
             number until then.{' '}
-            <strong>If this is urgent, do not wait for us</strong> — call
+            <strong>If this is urgent, do not wait for us.</strong> Call
             Campus Facilities <strong>555-0100 (demo)</strong>, or 911 if
             anyone is in danger.
           </div>
