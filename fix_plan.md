@@ -266,6 +266,33 @@ sorted; checked items are pruned once their proof is in the record.*
       floor still demands (20,000 at signoff · 24 axes · covering arrays
       · ≥20 edge examples · **and the four REACH classes, still owed to a
       §5.5 that does not exist**).
+- [ ] **FOUND BY ME 2026-08-03, reading §6.1 against the code while the
+      second door held the range: `derived_fact` IS ADMITTED WITH NO
+      RATIFIED DERIVATION RULE, because the mechanism does not exist.**
+      §6.1, verbatim: *"v1 releases admit `asserted_fact` (and
+      `derived_fact` **only under a ratified derivation rule**)"*. The
+      class CHECK on `graph_nodes`/`graph_edges` allows all three, and
+      `graph.nodes`/`graph.edges` filter only `<> 'hypothesis'` — so a
+      **`derived_fact` node routes exactly like an asserted one**, and
+      there is no derivation-rule table, no ratification, and no check
+      that any exists.
+      **THE TEXT SETTLES IT: "admit A (and B only under C)" with C
+      absent means v1 admits A.** An inference the graph never ratified
+      is one notch milder than the conjecture the first door caught
+      being sealed as an owner — but it is the same shape, and the same
+      sentence governs both. The gate quarantines the loudest class and
+      waves through the one the law conditions.
+      **CURE PREPARED, DELIBERATELY NOT LANDED YET:** narrow both
+      routing views to `epistemic_class = 'asserted_fact'` (a TIGHTENING,
+      not a weakening; the seed uses only that class, so nothing breaks)
+      plus a witness that a `derived_fact` node cannot own a card. **It
+      waits for the second door's verdict** — landing a new migration
+      into the range a door is reviewing muddies what it reports on, and
+      *do not START what cannot be FINISHED before a hard boundary.*
+      **WHEN THE DERIVATION-RULE MECHANISM LANDS, THE VIEW WIDENS AGAIN
+      — with the rule check, not without it.** Recorded here so that
+      widening is a deliberate act rather than someone noticing a filter
+      looks too strict.
 - [ ] **DOCKET · G-16's FIRST DOOR (2 P1 · 3 P2 · 3 P3) — REFUSED, and
       it found THE ELEVENTH RE-CREATION on the gravest claim the slice
       makes.** Reviewed `6f26544..327bfa8` from an isolated clone.
