@@ -12,23 +12,28 @@
 # exist — returncode != 0 — which the harness scored as CAUGHT 2/2. Two
 # measurements, both empty, both reading as success.
 #
-# The count is the one thing that cannot be fooled by any of that, and
-# nothing was checking it. Now something is.
+# **THIS FILE ASKS A PARSER AND THE LOADER'S OWN OBJECTS. IT USED TO ASK
+# A REGEX, AND EVERY HOLE A DOOR FOUND HERE WAS THE REGEX'S.** `^    def
+# (test_\w+)` sees a method at exactly four spaces, spelled exactly
+# `def`. A door walked straight past it four ways — an eight-space
+# shadow under `if True:`, an `async def` shadow, a whole nested
+# `TestCase` class whose failing test never ran while the suite printed
+# "Ran 9 tests OK", and a `setattr` replacement. Three of those four are
+# structure, and `ast` sees structure; the fourth is runtime binding and
+# no source analysis will ever see it, which is why it is DISCLOSED
+# below rather than half-guarded.
 #
 # WHAT THIS CANNOT DO, said so nobody reads it as more: it proves every
-# defined method is COLLECTED, never that any of them asserts anything
-# real. A test that runs and checks nothing passes here exactly as a good
-# one does — the same "necessary layer, never sufficient" shape the
-# accessibility floor and the fictional register both carry.
+# defined method is COLLECTED and RUNNABLE, never that any of them
+# asserts anything real. A test that runs and checks nothing passes here
+# exactly as a good one does — the same "necessary layer, never
+# sufficient" shape the accessibility floor and the fictional register
+# both carry.
+import ast
 import pathlib
-import re
 import unittest
 
 TESTS = pathlib.Path(__file__).resolve().parent
-
-#: This file's own methods are counted like any other's — it is not
-#: exempt from the rule it enforces.
-_DEF = re.compile(r"^    def (test_\w+)", re.M)
 
 #: **`test*.py`, NOT `test_*.py`** — a door caught the one-character
 #: gap: `unittest discover`'s DEFAULT pattern is `test*.py`, so a
@@ -44,8 +49,6 @@ class SuiteIntegrityTest(unittest.TestCase):
         loader = unittest.TestLoader()
         mismatches = []
         for path in sorted(TESTS.glob(_SUITE_GLOB)):
-            defined = set(_DEF.findall(path.read_text()))
-            module = f"packages.spine.tests.{path.stem}"
             # **NAMES, NOT COUNTS.** The first version compared
             # `len(defined)` to `countTestCases()`, and a door defeated
             # it with one balancing addition: an orphan under
@@ -54,6 +57,12 @@ class SuiteIntegrityTest(unittest.TestCase):
             # commit had claimed "the count is the one thing none of that
             # can fool" — false by exactly one line. A set difference
             # cannot be balanced.
+            #
+            # The scan is now an AST walk over EVERY `test_*` def at any
+            # depth, spelled `def` or `async def`, so the comparison is
+            # strictly wider than the regex it replaced.
+            defined = {name for _cls, name, _ok in _scan(path)}
+            module = f"packages.spine.tests.{path.stem}"
             orphans = sorted(defined - _collected_names(loader, module))
             if orphans:
                 mismatches.append(
@@ -72,12 +81,11 @@ class SuiteIntegrityTest(unittest.TestCase):
 
         The first version of the collection guard compared
         `len(defined)` to `countTestCases()`. I widened it to a set
-        difference to defeat a balancing attack (an orphan plus one
-        dynamically-attached method made the totals agree), and in doing
-        so stopped catching the purest instance of what this file exists
-        for: two `def test_alpha` in one class — copy-pasted, never
-        renamed — where the FIRST is silently shadowed and never runs.
-        Count check: 3 defined vs 2 collected, RED. Set difference:
+        difference to defeat a balancing attack, and in doing so stopped
+        catching the purest instance of what this file exists for: two
+        `def test_alpha` in one class — copy-pasted, never renamed —
+        where the FIRST is silently shadowed and never runs. Count
+        check: 3 defined vs 2 collected, RED. Set difference:
         `{alpha,beta} - {alpha,beta}` = `[]`, GREEN. Measured live on
         this file: a shadowing copy of
         `test_every_DEFINED_test_is_actually_COLLECTED` passed at exit 0,
@@ -91,37 +99,116 @@ class SuiteIntegrityTest(unittest.TestCase):
         "strictly stronger" was not.
 
         **AND IT LIVES IN ITS OWN METHOD BECAUSE MY FIRST CURE PUT IT
-        INSIDE THE ONE THE SHADOW REPLACES.** A duplicate detector nested
-        in `test_every_DEFINED_test_is_actually_COLLECTED` cannot fire
-        when that method is itself the thing being shadowed — measured,
-        SURVIVED 0/2. Split apart, shadowing either one leaves the other
-        running to catch the duplicate that the shadow created.
+        INSIDE THE ONE THE SHADOW REPLACES** — measured, SURVIVED 0/2.
 
-        **THE RESIDUAL CEILING, STATED RATHER THAN IMPLIED:** shadowing
-        THIS method specifically still escapes, because the check that
-        would catch it is the one being replaced. No arrangement of
-        methods inside one file removes that — it is a fixed point, not
-        an oversight. What the split buys is that an ACCIDENT (the
-        copy-paste this exists for) is always caught, and only a
-        deliberate, targeted shadow of this exact name is not.
+        **PER CLASS, because across classes it is not a shadow.** A door
+        graded the old file-wide version an OVER-FIRE: two classes in one
+        file may both define `test_foo` and BOTH RUN, and the message
+        "the FIRST is silently shadowed" is simply false of that shape.
+        A guard that cries on a legal arrangement teaches people to edit
+        the guard.
+
+        **THE CEILING, CORRECTED AND THEN MEASURED — because the
+        previous sentence here was WRONG and a door proved it four
+        ways.** It claimed "no arrangement of methods inside one file
+        removes that... only a deliberate, targeted shadow of this exact
+        name" escapes. False: an eight-space `def` under `if True:`, an
+        `async def`, and a nested `TestCase` class all walked past the
+        regex this now replaces, and not one of them is this method's
+        name. **That was the third consecutive commit in which I stated a
+        ceiling smaller than its measured blind spot**, so this one is
+        not asserted — it is the output of a harness that tried each
+        case twice:
+
+        - plain-`def` self-shadow of THIS method ....... SURVIVES 0/2
+        - plain-`def` self-shadow of the unreachable guard . CAUGHT 2/2
+        - plain-`def` self-shadow of the skip guard ....... CAUGHT 2/2
+        - `async def` self-shadow of THIS method ......... CAUGHT 2/2
+
+        So the fixed point is exactly one cell wide: **a plain `def`
+        re-defining this method's own name.** Everything else, including
+        the async spelling of the same attack, is caught by a sibling
+        guard that is still running. That is what a fixed point should
+        look like once it is measured instead of imagined.
+
+        **AND ONE HOLE NO SOURCE ANALYSIS CAN CLOSE**, stated because it
+        is real and not because it is comfortable: a runtime rebinding
+        (`Klass.test_x = lambda self: None`) leaves the source reading
+        correctly and changes only the class dict. `_scan` cannot see it,
+        and `test_every_DEFINED_test_is_actually_COLLECTED` will not
+        either, because the name is still collected.
         """
         offenders = []
         for path in sorted(TESTS.glob(_SUITE_GLOB)):
-            found = _DEF.findall(path.read_text())
-            dupes = sorted({n for n in found if found.count(n) > 1})
-            if dupes:
-                offenders.append(f"{path.name}: DEFINED TWICE: {dupes}")
+            seen: dict[tuple, list[str]] = {}
+            for cls, name, _ok in _scan(path):
+                seen.setdefault(cls, []).append(name)
+            for cls, names in sorted(seen.items()):
+                dupes = sorted({n for n in names if names.count(n) > 1})
+                if dupes:
+                    where = ".".join(cls) if cls else "<module level>"
+                    offenders.append(
+                        f"{path.name}: {where}: DEFINED TWICE: {dupes}")
         self.assertEqual(
             offenders, [],
-            "a test method is DEFINED TWICE in one file, so the FIRST is "
-            "silently shadowed and never runs — the set-difference guard "
+            "a test method is DEFINED TWICE in the SAME class, so the FIRST "
+            "is silently shadowed and never runs — the set-difference guard "
             "cannot see this, because both names are still collected")
 
-    def test_NO_test_is_SKIPPED(self):
+    def test_NO_test_is_STRUCTURALLY_UNREACHABLE(self):
+        """**A DEF THE LOADER CAN NEVER REACH, whatever its name.**
+
+        `unittest` collects test methods from TOP-LEVEL `TestCase`
+        subclasses. A `test_*` def anywhere else — inside a nested class,
+        inside a class defined in a function, or loose under
+        `if __name__ == "__main__":` — is dead source that reads exactly
+        like live coverage.
+
+        **A door measured the worst shape and it is accident-shaped, not
+        adversarial:** a nested `class ...(unittest.TestCase)` whose test
+        body was `self.fail(...)`. The suite printed **"Ran 9 tests OK"
+        and exited 0**, twice. This file exists because of an indentation
+        accident; one paste at the wrong depth does the same thing to a
+        whole class at once, and nothing anywhere noticed.
+
+        The collection guard above cannot be relied on for this: it
+        compares NAMES, so an unreachable `test_foo` is invisible the
+        moment any reachable class also defines `test_foo`. Reachability
+        is a different question and gets its own answer.
+        """
+        stranded = []
+        for path in sorted(TESTS.glob(_SUITE_GLOB)):
+            for cls, name, reachable in _scan(path):
+                if not reachable:
+                    where = ".".join(cls) if cls else "<not in any class>"
+                    stranded.append(f"{path.name}: {where}.{name}")
+                elif name in _async_tests(path):
+                    # **AN `async def` TEST IS COLLECTED AND VACUOUS.**
+                    # Plain `unittest` calls it, gets a coroutine back,
+                    # never awaits it, and counts a pass — a door measured
+                    # "Ran 8 tests OK" at exit 0 with `coroutine ... never
+                    # awaited` in the log. Reachable, run, and asserting
+                    # nothing: the exact silence this file exists for,
+                    # wearing a green tick. `IsolatedAsyncioTestCase` is
+                    # the real answer if async is ever wanted here; until
+                    # something uses it, the honest rule is that this
+                    # suite has no runnable async tests.
+                    stranded.append(
+                        f"{path.name}: {'.'.join(cls)}.{name} is `async "
+                        "def` — collected, never awaited, ALWAYS PASSES")
+        self.assertEqual(
+            sorted(stranded), [],
+            "a `test_*` def is STRUCTURALLY UNREACHABLE — nested in another "
+            "class, defined inside a function, or loose in a module-level "
+            "block. `unittest` collects only from TOP-LEVEL TestCase "
+            "subclasses, so this source will never run and its silence "
+            "reads exactly like a pass")
+
+    def test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL(self):
         """**v1.20 makes skipping an existing check a campaign P0, and
         nothing was enforcing it.** A door measured the hole: a skipped
-        test stays COLLECTED, so the collection guard above passes, and
-        the suite exits 0 with `OK (skipped=1)` — a test that has stopped
+        test stays COLLECTED, so the collection guard passes, and the
+        suite exits 0 with `OK (skipped=1)` — a test that has stopped
         asserting anything, reported as health. It is louder than a
         shadowed duplicate (the runner prints it), but "louder" is not
         "caught", and nobody reads a green run's stdout.
@@ -132,48 +219,113 @@ class SuiteIntegrityTest(unittest.TestCase):
         own recurring defect in miniature: a guard measuring the shape of
         its own question. `unittest` sets `__unittest_skip__` on whatever
         it will refuse to run, from `@skip`, `@skipIf`, `@skipUnless`, at
-        method OR class level, however spelled and however imported. That
-        attribute IS the property; a regex over source is a proxy for it.
+        method OR class level, however spelled and however imported.
 
-        **WHAT THIS CANNOT DO, said so nobody reads it as more:** a
-        runtime `self.skipTest(...)` inside a test body is invisible here
-        — it is a decision made while running, not a property of the
-        collected object. That form shows up in the runner's own skip
-        count, which this cannot see without executing the suite.
+        **AND `@expectedFailure` IS THE SAME CLASS, ONE `getattr` AWAY,
+        WHICH THE FIRST VERSION MISSED.** A door measured it: a test
+        whose body is `self.fail(...)` under `@unittest.expectedFailure`
+        runs, FAILS, and the suite prints **"OK (expected failures=1)"
+        and exits 0**. That is strictly worse than a skip — the check is
+        not merely silent, it is actively failing and being reported as
+        health. The guard's own argument ("louder is not caught, and
+        nobody reads a green run's stdout") applies verbatim to that line
+        of output. Curing the class means walking the sibling, not just
+        the member a door happened to name.
+
+        **WHAT THIS CANNOT DO, and the previous version stated this too
+        NARROWLY.** It said the invisible case was "a runtime
+        `self.skipTest(...)` inside a test body". The principle is right
+        — a decision made while running is not a property of a collected
+        object — but a door showed the blast radius is far larger than
+        one body: **`raise unittest.SkipTest` in `setUpClass` silences
+        the WHOLE CLASS**, and the run prints "Ran 0 tests ... OK
+        (skipped=1)" at exit 0. Eight checks can vanish on one line. Any
+        runtime skip is invisible here; the honest statement names the
+        class, not the smallest example of it.
 
         This enforces a law that already exists rather than inventing
         one. **If a skip is ever genuinely right, that is a founder
-        decision** — a recorded amendment, not a decorator — and this
-        test failing is what forces the question into the open instead of
-        leaving it in a diff.
+        decision** — a recorded amendment, not a decorator.
         """
         loader = unittest.TestLoader()
-        skipped = []
+        muted = []
         for path in sorted(TESTS.glob(_SUITE_GLOB)):
             for case in _collected(loader,
                                    f"packages.spine.tests.{path.stem}"):
                 method = getattr(case, case._testMethodName, None)
-                if (getattr(case.__class__, "__unittest_skip__", False)
-                        or getattr(method, "__unittest_skip__", False)):
-                    skipped.append(case.id())
+                for attr, why in (("__unittest_skip__", "SKIPPED"),
+                                  ("__unittest_expecting_failure__",
+                                   "EXPECTED TO FAIL")):
+                    if (getattr(case.__class__, attr, False)
+                            or getattr(method, attr, False)):
+                        muted.append(f"{case.id()}: {why}")
         self.assertEqual(
-            sorted(skipped), [],
-            "a test is SKIPPED. Under v1.20 that is a campaign P0 unless "
-            "the founder has recorded the amendment: a skipped check "
-            "reports the same silence as one that never existed, while "
-            "the suite still exits 0")
+            sorted(muted), [],
+            "a test is SKIPPED or marked EXPECTED-TO-FAIL. Under v1.20 that "
+            "is a campaign P0 unless the founder has recorded the amendment: "
+            "either one reports the same silence as a check that never "
+            "existed, while the suite still exits 0 — and the expected-"
+            "failure form is a check that is ACTIVELY FAILING and being "
+            "counted as health")
 
     def test_this_guard_can_actually_SEE_the_suite(self):
-        """The reachability half. A glob that matched nothing, or a
-        regex that matched nothing, would make the check above pass over
-        an empty world — which is how a guard becomes decorative."""
+        """The reachability half. A glob that matched nothing, or a scan
+        that matched nothing, would make every check above pass over an
+        empty world — which is how a guard becomes decorative."""
         files = list(TESTS.glob(_SUITE_GLOB))
         self.assertGreater(len(files), 10,
                            "the suite glob found almost nothing")
-        total = sum(len(_DEF.findall(p.read_text())) for p in files)
+        total = sum(len(_scan(p)) for p in files)
         self.assertGreater(total, 100,
-                           "the method regex stopped matching this repo's "
-                           "style, so the count check above is vacuous")
+                           "the AST scan stopped finding this repo's tests, "
+                           "so every check above is vacuous")
+
+
+def _scan(path):
+    """Every `test_*` def in the file, as `(class_path, name, reachable)`.
+
+    **A PARSER, NOT A REGEX**, because the four escapes a door measured
+    were all things a line-anchored pattern cannot express: indentation
+    depth, `async def`, and class nesting. `class_path` is the chain of
+    enclosing class names (empty for a def outside any class), and a def
+    is `reachable` only from a TOP-LEVEL class — which is the only place
+    `unittest`'s loader looks.
+    """
+    found: list[tuple[tuple, str, bool]] = []
+
+    def walk(node, cls_path, in_func):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.ClassDef):
+                walk(child, cls_path + (child.name,), in_func)
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if child.name.startswith("test_"):
+                    found.append((cls_path, child.name,
+                                  len(cls_path) == 1 and not in_func))
+                # Anything defined inside a function is unreachable
+                # however it is nested from here down.
+                walk(child, cls_path, True)
+            else:
+                walk(child, cls_path, in_func)
+
+    walk(ast.parse(path.read_text()), (), False)
+    return found
+
+
+def _async_tests(path):
+    """`test_*` defs spelled `async def`. Separated from `_scan` so the
+    reachability question and the runnability question stay distinct —
+    an async test IS reachable; it simply cannot assert anything."""
+    names = set()
+
+    def walk(node):
+        for child in ast.iter_child_nodes(node):
+            if (isinstance(child, ast.AsyncFunctionDef)
+                    and child.name.startswith("test_")):
+                names.add(child.name)
+            walk(child)
+
+    walk(ast.parse(path.read_text()))
+    return names
 
 
 def _collected(loader, module):

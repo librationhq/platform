@@ -1495,32 +1495,58 @@ class ConsoleReadPathTest(unittest.TestCase):
 
         **REACHABILITY, honestly:** doubly latent today. `contracts.py`
         records "Merge is operator-ratified in v1 … nothing here merges";
-        no `UPDATE spine.reports SET card_id` exists anywhere in the
-        codebase; and there is still no production caller of
-        `run_pipeline`. This costs nothing now and prevents a silent
-        covenant breach later.
+        **no PRODUCTION `UPDATE spine.reports SET card_id` exists** —
+        the word matters, because a door pointed out that the only such
+        statement in the tree is the one thirty lines below, so the
+        sentence as written was falsified by its own test; and there is
+        still no production caller of `run_pipeline`. This costs nothing
+        now and prevents a silent covenant breach later.
+
+        **IT OWNS ITS TENANT, and the obvious cleanup DOES NOT WORK.**
+        The class connection is `autocommit=True`, so this commits a
+        report-less `card_b` (the exact "phantom card" shape a sibling
+        test is about), a double-reported `card_a` and a shredded DEK
+        into a database every alphabetically-later test in the class
+        reads — green today, a trap for the next sibling that asserts a
+        queue-wide count. A door proposed DELETEs in a `finally`; **I
+        measured that and the store refuses it**: `INSERT-only at rest
+        (the immutable-at-rest class: corrections and changes are new
+        rows — releases, events, seals — never edits)`. The covenant that
+        makes this system trustworthy is the same one that forbids the
+        tidy-up — the right trade, and worth knowing before proposing it
+        again.
+        So this borrows the pattern the banner pin already uses: **a
+        tenant of its own, created here and used nowhere else.** The
+        debris still exists and is now invisible to every sibling,
+        because every sibling query is tenant-scoped.
         """
         from packages.spine.understand.runs import report_ref
         from packages.spine.store.envelope import shred_envelope
 
-        card_b = self._seed(T1, "words erased, then the report moved",
+        tenant = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (tenant, "repoint-campus", "Repoint Campus"))
+
+        card_b = self._seed(tenant, "words erased, then the report moved",
                             priority="normal",
                             reporter="m.repoint@example.edu")
         report_b = self._report_of(card_b)
-        card_a = self._seed(T1, "the card the report is merged INTO",
+        card_a = self._seed(tenant, "the card the report is merged INTO",
                             priority="normal")
-        self._seal_run(T1, card_a, source_refs=[report_ref(report_b)])
+        self._seal_run(tenant, card_a, source_refs=[report_ref(report_b)])
 
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
                 "data_class, card_id, wrapped_dek, salt_commitment) VALUES "
                 "(%s, 'm.repoint@example.edu', 'report_content', %s, "
-                "'\\x01', '\\x02') RETURNING dek_id", (T1, card_b))
+                "'\\x01', '\\x02') RETURNING dek_id", (tenant, card_b))
             dek = str(cur.fetchone()[0])
-        shred_envelope(self.conn, tenant_id=T1, dek_id=dek)
+        shred_envelope(self.conn, tenant_id=tenant, dek_id=dek)
         self.assertTrue(
-            self._evidence(T1, card_a)[0][1],
+            self._evidence(tenant, card_a)[0][1],
             "the shield must withhold BEFORE the re-point, or this "
             "tripwire is measuring nothing")
 
@@ -1529,9 +1555,9 @@ class ConsoleReadPathTest(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.reports SET card_id = %s WHERE "
                         "tenant_id = %s AND report_id = %s",
-                        (card_a, T1, report_b))
+                        (card_a, tenant, report_b))
 
-        _step, withheld, claim, phash = self._evidence(T1, card_a)[0]
+        _step, withheld, claim, phash = self._evidence(tenant, card_a)[0]
         self.assertFalse(
             withheld,
             "THE TRIPWIRE HAS FIRED, AND THAT IS GOOD NEWS: a re-pointed "

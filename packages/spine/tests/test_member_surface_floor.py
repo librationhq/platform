@@ -78,6 +78,55 @@ def _strip_comments(src: str) -> str:
     return re.sub(r"//[^\n]*", "", src)
 
 
+def _renders_unconditionally(region: str, tag: str) -> bool:
+    """Does `tag` appear as a PLAIN JSX CHILD of `region` — not inside
+    any `{...}` expression?
+
+    **THIS REPLACES A LIST OF FORBIDDEN SPELLINGS, BECAUSE THE LIST WAS
+    NOT A PROOF AND A DOOR WALKED THROUGH IT FIVE WAYS.** The old guard
+    rejected `false &&`, `null &&` and `undefined &&`. It admitted
+    `{0 && <SafetyLine />}` (React then renders a bare "0" where the 911
+    number should be), `{'' && ...}`, `{false ? <SafetyLine /> : null}`,
+    a const indirection, and — one character from the cured spelling —
+    **`{false && (<SafetyLine />)}`**. You cannot enumerate your way to
+    a proof (§IX.11); each new spelling needed a new pattern, forever.
+
+    The property is not "which falsy guards are absent". It is **"the
+    element is rendered unconditionally"**, and in JSX that has a
+    structural form: an unconditional child sits at brace depth 0 inside
+    its parent element, while EVERY conditional form — `&&`, ternary,
+    a variable, a function call — must open a `{`. Depth is the property;
+    the spelling list was a proxy for it.
+
+    **WHAT THIS STILL CANNOT DO:** it proves the source renders the tag
+    unconditionally, never that the tag itself renders anything. A
+    `SafetyLine` whose own body became empty passes here — which is why
+    the render witness in `web/src/a11y.test.tsx` exists, and why its
+    being ungated (Q-15) is worth saying out loud rather than resting on
+    this.
+    """
+    # **COUNT FROM WHERE THE JSX STARTS, NOT FROM THE REGION'S FIRST
+    # CHARACTER.** A function BODY arrives wrapped in its own `{ ... }`,
+    # so every child sat at depth 1 and the first version of this helper
+    # called a perfectly unconditional `<SafetyLine />` conditional. The
+    # brace that opens a function body is JS syntax; only a brace inside
+    # the JSX is an expression container, and those are the ones that can
+    # hide a condition.
+    m = re.search(r"<[A-Za-z>/]", region)
+    if m is None:
+        return False
+    depth = 0
+    for i in range(m.start(), len(region)):
+        ch = region[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        elif ch == "<" and depth == 0 and region.startswith(tag, i):
+            return True
+    return False
+
+
 def _group(src: str, start: int) -> str:
     """The bracketed group whose OPENER is at `start`, to its match."""
     depth = 0
@@ -157,15 +206,16 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             "the ROOT route no longer renders the standing 911 line, so "
             "no matched route inherits it — §5.1a leg (i) says EVERY "
             "surface, ALWAYS, and a per-leaf habit is not 'always'")
-        # A DEAD RENDER IS NOT A RENDER. `{false && <SafetyLine />}` and
-        # `{null && …}` both satisfy a token check while showing nothing.
-        for dead in (r"false\s*&&\s*<SafetyLine",
-                     r"null\s*&&\s*<SafetyLine",
-                     r"undefined\s*&&\s*<SafetyLine"):
-            self.assertIsNone(
-                re.search(dead, comp),
-                "the standing line is rendered behind a falsy guard — it "
-                "is in the source and never on the page")
+        # A DEAD RENDER IS NOT A RENDER — and a LIST of dead spellings
+        # is not a proof. See `_renders_unconditionally`: a door walked
+        # through the old three-pattern list five ways, one of them a
+        # single paren from the cured form.
+        self.assertTrue(
+            _renders_unconditionally(comp, "<SafetyLine"),
+            "the ROOT renders the standing line only behind a `{...}` "
+            "expression — a condition, a ternary or a variable — so it "
+            "is in the source and may never be on the page. §5.1a leg "
+            "(i) says ALWAYS, and 'always' has no guard in front of it")
 
     def test_EVERY_route_PARENTS_to_the_root_so_it_inherits_the_line(self):
         """The replacement for the hardcoded three-file list. A new route
@@ -243,14 +293,13 @@ class MemberSurfaceFloorTest(unittest.TestCase):
         # exactly that shape. The web render test DOES catch it — and
         # `npm test` is wired into no gate (Q-15), so the only GATED scan
         # of this life-safety line was the one that could be fooled.
-        for dead in (r"false\s*&&\s*<SafetyLine",
-                     r"null\s*&&\s*<SafetyLine",
-                     r"undefined\s*&&\s*<SafetyLine"):
-            self.assertIsNone(
-                re.search(dead, body),
-                "`Stranded`'s standing line is behind a falsy guard — in "
-                "the source and never on the page, on the one path where "
-                "it is the only number left")
+        self.assertTrue(
+            _renders_unconditionally(body, "<SafetyLine"),
+            "`Stranded` renders the standing line only behind a `{...}` "
+            "expression, so on the one path where it is the ONLY number "
+            "left it may never appear. CURE THE CLASS, WALK EVERY "
+            "SIBLING: the root scan carried the identical hole and is "
+            "fixed in the same commit")
 
     def test_this_guard_DISCLOSES_its_own_limit(self):
         """**This guards a DISCLOSURE, not a behaviour, and that is the

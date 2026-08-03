@@ -1604,6 +1604,108 @@ sorted; checked items are pruned once their proof is in the record.*
       load · the apply harness's individual catalog assertions beyond
       running it green · the other ~300 tests' content · MJ2 in isolation
       · anything credential-gated · `envelope.py`'s dev-identity salt.
+- [ ] **DOCKET · the G-15 EIGHTH DOOR (0 P0 · 0 P1 · 2 P2 · 4 P3) —
+      REFUSED, and its verdict is the sharpest of the eight: "G-15's
+      BEHAVIOR HAS CONVERGED; ITS DISCLOSURE LAYER HAS NOT."** Reviewed
+      `70f7434..daa9462` from an isolated clone pinned at `daa9462` — the
+      real tree was never touched. **It verified EVERY number in the
+      commit message and EVERY quotation in the floors docket as true**,
+      re-ran all four pieces' prior defeats against the shipped cures
+      (all still catch), and attacked with shapes no prior door used. The
+      machinery held. **The tenth re-creation is in my CEILING
+      SENTENCES** — "a ceiling stated larger than measured" has now
+      recurred in three consecutive commits, each inside the cure for the
+      previous instance, which is §IX.9's exact warning.
+      **P2-1 · THE DUP GUARD'S CEILING SENTENCE WAS FALSE, four ways.**
+      It said only "a deliberate, targeted shadow of this exact name"
+      escapes and "an ACCIDENT is always caught". A door walked past the
+      `^    def (test_\w+)` regex with an **eight-space `def` under `if
+      True:`**, an **`async def`**, a **`setattr` rebinding**, and —
+      worst because it is accident-shaped — a **nested `TestCase` class**
+      whose `self.fail(...)` never ran while the suite printed **"Ran 9
+      tests OK" at exit 0**. **CURED BY ASKING A PARSER**: `_scan` is now
+      an `ast` walk returning `(class_path, name, reachable)`, so depth,
+      `async`, and nesting are all visible; a new
+      `test_NO_test_is_STRUCTURALLY_UNREACHABLE` catches any def the
+      loader can never reach; the dup check is now **per class**, which
+      also retires a genuine OVER-FIRE the door found (two classes may
+      legally define the same name and both run — the old file-wide
+      check called that a shadow, and a guard that cries on a legal
+      arrangement teaches people to edit the guard).
+      **AND THE CEILING IS NOW MEASURED, NOT ASSERTED** — a harness ran
+      each self-shadow twice: plain-`def` self-shadow of the dup guard
+      **SURVIVES 0/2** · of the unreachable guard **CAUGHT 2/2** · of the
+      skip guard **CAUGHT 2/2** · `async def` self-shadow of the dup
+      guard **CAUGHT 2/2**. **The fixed point is exactly one cell wide.**
+      The `setattr` rebinding is disclosed as unclosable by any source
+      analysis rather than half-guarded.
+      **P2-2 · `@expectedFailure` GREENS A FAILING CHECK, and it was one
+      `getattr` from the cure I had just written.** A test whose body is
+      `self.fail(...)` under `@unittest.expectedFailure` runs, FAILS, and
+      the suite prints **"OK (expected failures=1)" at exit 0** — strictly
+      worse than a skip, because the check is not merely silent, it is
+      actively failing and counted as health. The guard's own argument
+      ("louder is not caught, and nobody reads a green run's stdout")
+      applied verbatim to it. **CURED** (renamed
+      `test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL`; **CAUGHT 2/2**).
+      The door also showed my disclosure was too narrow: `raise
+      unittest.SkipTest` in `setUpClass` silences a WHOLE CLASS — "Ran 0
+      tests ... OK (skipped=1)" — so the docstring now names the class of
+      runtime skips, not its smallest example.
+      **P3-1 · THE DEAD-RENDER LIST WAS ENUMERATION, AND ENUMERATION IS
+      NOT A PROOF (§IX.11).** Five spellings walked through the cured
+      three-pattern list **in BOTH siblings**: `{0 && <SafetyLine/>}`
+      (React then renders a bare "0" where the 911 number should be),
+      `{'' && …}`, `{false ? <SafetyLine/> : null}`, a const indirection,
+      and — **one paren from the cured form** — `{false &&
+      (<SafetyLine/>)}`. **CURED STRUCTURALLY**: `_renders_
+      unconditionally` asserts the tag sits at **brace depth 0** inside
+      its parent, because every conditional form in JSX must open a `{`.
+      Depth is the property; the spelling list was a proxy. **S4 · S6 ·
+      S7 · S10 all CAUGHT 2/2, in both the `Stranded` scan and the root
+      scan** — cure the class, walk every sibling. (My first version
+      counted from the region's first character and called an
+      unconditional line conditional, because a function BODY arrives
+      wrapped in its own braces; it counts from where the JSX starts.)
+      **P3-2 · THE TRIPWIRE POISONED ITS NEIGHBOURS — and the door's own
+      proposed cleanup IS FORBIDDEN BY THE COVENANT.** It committed a
+      report-less card, a double-reported card and a shredded DEK into
+      the shared class DB. The door proposed DELETEs in a `finally`; **I
+      measured that and the store refused it**: `INSERT-only at rest (the
+      immutable-at-rest class: corrections and changes are new rows —
+      releases, events, seals — never edits)`. The covenant that makes
+      this system trustworthy is the same one that forbids the tidy-up.
+      **CURED by the corpus's own pattern**: the tripwire now owns a
+      tenant created for it and used nowhere else, so the debris is
+      invisible to every tenant-scoped sibling. Its "no `UPDATE
+      spine.reports SET card_id` exists anywhere" is narrowed to
+      **PRODUCTION** — as written it was falsified by its own test thirty
+      lines below.
+      **P3-3 · THE FLOORS DOCKET: every quoted figure verbatim-true, two
+      PROVENANCE imprecisions, corrected above.** "320px / 200%" is in
+      neither the ★ cell nor D-058 (it holds via the founder-lane cell
+      and WCAG 2.1 A/AA subsuming 1.4.10/1.4.4); AC-16's "cannot stale"
+      lives in the founder-lane cell the ★ adopts by reference. **Nothing
+      the build owes changes under either reading** — but a floor of
+      record is exactly where provenance must be exact.
+      **P3-4 · a one-commit-stale banner window**, already cured by
+      `9e003c9`. No action owed.
+      **THE CONVERGENCE ANSWER, on the door's evidence:** the ladder ran
+      3 P1 → 1 P2 → **0 P0/P1 for a second consecutive wave**, every
+      earlier defeat still catches against the shipped cures, and fresh
+      attack shapes against production behaviour produced nothing.
+      **Behaviour has converged. Disclosure had not — and that is what
+      this commit fixes.** Its ranked "another day" list: (1) these
+      cures · (2) **the AC-16-shaped registry-GENERATED access matrix**
+      replacing piece 1's hand-picked shield witnesses — canon-prescribed
+      and it retires the whole could-stale/could-handpick class · (3) the
+      **readability floors** · (4) **a content audit of the ~300 tests no
+      door has ever read** (charter §IX.3), starting with
+      `test_api`/`test_intake` and the G-13×G-15 damper-console seam.
+      **WHAT IT DID NOT EXAMINE:** those ~300 tests' assertion content ·
+      the apply harness's individual catalog assertions · concurrency
+      under load · `envelope.py`'s dev-identity salt · anything
+      credential-gated · AC-7 beyond the jsdom layer.
 - [ ] **MEASURED 2026-08-03 · THE MEMBER SURFACE FAILS AC-7's RATIFIED
       SENTENCE-LENGTH FLOOR, AND PASSES ITS READING-GRADE FLOOR.** The
       cheapest unclaimed leg, measured rather than assumed. Probe (not yet
@@ -1670,8 +1772,21 @@ sorted; checked items are pruned once their proof is in the record.*
       **24 critical journeys × 3 modalities = 72 manual runs** · **4 AT
       pairs (NVDA/JAWS/VoiceOver/TalkBack)** · **6 degraded profiles** ·
       **CDC Clear Communication Index ≥ 90 on every outbound template** ·
-      **FK ≤ 8 and ≥95% of sentences ≤ 20 words** · **320px / 200%** ·
-      **400 kbps / 400 ms / 1%**. Piece 4's ten tests are a sliver of the
+      **FK ≤ 8 and ≥95% of sentences ≤ 20 words** ·
+      **400 kbps / 400 ms / 1%**.
+      **TWO PROVENANCE CORRECTIONS, from the eighth door's prosecution of
+      this very docket** (it verified every other quoted figure verbatim):
+      ① **"320px / 200%" is NOT in the ★ cell and NOT in D-058.** It
+      holds only via the founder-lane cell and, indirectly, because WCAG
+      2.1 A/AA's fifty criteria subsume 1.4.10 reflow and 1.4.4 resize —
+      so it is owed, but by inheritance, not by a line of its own. Listed
+      here as though it were quoted was an overstatement of provenance,
+      and provenance is the whole point of a floor of record.
+      ② the AC-16 **"cannot stale"** string lives in the FOUNDER-LANE
+      cell, which the ★ cell adopts by reference ("anti-stale by
+      construction"). The obligation is identical under either reading —
+      **nothing the build owes changes** — but the citation should point
+      where the words actually are. Piece 4's ten tests are a sliver of the
       "exhaustive automated scans" leg alone — two routes, one
       breakpoint, one modality. **CHEAPEST UNCLAIMED LEG ON THE BOARD:
       the readability floors (CDC ≥ 90 · FK ≤ 8 · ≥95% of sentences ≤ 20
