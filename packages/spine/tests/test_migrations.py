@@ -413,6 +413,15 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # exact case the door proved the old order got wrong, now generated
     # rather than hand-picked.
     "0039": ["GRANT", "CREATE OR REPLACE VIEW"],
+    # 0040 opens the work-order store (G-17 piece 1). NO weakening
+    # shapes: CREATE TABLE / CREATE UNIQUE INDEX / policies only
+    # tighten, and the migration grants NOTHING — no read surface
+    # opens (the operator screen is AC-7 debt, named), and the access
+    # matrix's pinned totals moved 60→61 in the same commit with the
+    # reason beside the number. The partial unique index IS §5.3's
+    # per-card create LEASE (cures B-15), proven at AC-10's founder
+    # leg: 100 concurrent creates on one key, exactly one row.
+    "0040": [],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

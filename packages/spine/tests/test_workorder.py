@@ -1,0 +1,362 @@
+# G-17 piece 1 · THE WORK ORDER IN OUR OWN STORE. RED-FIRST.
+#
+# The witnesses to protect:
+#   * `test_the_STUB_can_never_return_Created` — the wire is stubbed and
+#     a stub that fakes a vendor id would seal a crossing that never
+#     happened. Presumed ≠ confirmed, at the wire.
+#   * `test_ONE_HUNDRED_concurrent_creates_yield_EXACTLY_ONE_row` —
+#     AC-10's founder leg at its full floor number, proving §5.3's
+#     per-card create LEASE is the schema, not a discipline.
+#   * the shield's byte witnesses — DISTINCTIVE fictional values
+#     (`@example.edu` / `555-01xx` register), because an empty string
+#     proves nothing about a leak.
+import concurrent.futures
+import json
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.route.apply import route_card  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.workorder.contract import (  # noqa: E402
+    CONFLICT_MATRIX, Created, CreateRequest, RedactedPacketView, Refused,
+    idempotency_key)
+from packages.spine.workorder.store import (  # noqa: E402
+    OwnStore, close_work_order, compose_packet, draft_work_order,
+    manual_entry_packet, packet_sha256)
+from packages.spine.workorder.stub import StubbedVendor  # noqa: E402
+
+T1 = db_util.TENANT
+NOW = datetime(2026, 8, 4, 4, 0, tzinfo=timezone.utc)
+
+
+class WorkOrderTest(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    # ── fixtures ──────────────────────────────────────────────────────
+    def _routed_card(self, *, shield="default",
+                     reporter="mallory.witness@example.edu",
+                     content="urgent: call 555-0142 about the west door"):
+        """A card that went through the REAL routing path — the packet
+        composes from the sealed route record, so the fixture must
+        produce one the way production would."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s, 'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "shield_level, content_text, provenance, intake_priority) "
+                "VALUES (%s, %s, 'member_web', %s, 'unverified', %s, %s, "
+                "'{}', 'normal')", (T1, card, reporter, shield, content))
+        route_card(self.conn, tenant_id=T1, card_id=card,
+                   issue_class="access.entrance",
+                   entities=["asset-opener-aspen-w"], urgency="urgent",
+                   calendar_window="business_hours", now=NOW)
+        return card
+
+    def _wo_row(self, wo_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, their_ref, idempotency_key FROM "
+                        "spine.work_orders WHERE tenant_id = %s AND "
+                        "wo_id = %s", (T1, wo_id))
+            return cur.fetchone()
+
+    def _seals(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal, payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s AND literal "
+                        "LIKE 'workorder.%%' ORDER BY created_at", (T1, card_id))
+            return cur.fetchall()
+
+    # ── the own store: the projection runs WHOLE ──────────────────────
+    def test_the_OWN_STORE_runs_the_whole_lifecycle_and_SEALS_each_move(self):
+        """draft → pushed → linked, each move sealing its closed-
+        vocabulary literal in the same transaction, `their_ref` the
+        record of record (our own row's id, because for a no-CMMS
+        campus we ARE their system — proof never forks)."""
+        card = self._routed_card()
+        wo_id, outcome = draft_work_order(
+            self.conn, tenant_id=T1, card_id=card,
+            port=OwnStore(self.conn, T1))
+        self.assertIsInstance(outcome, Created)
+        state, their_ref, key = self._wo_row(wo_id)
+        self.assertEqual(state, "linked")
+        self.assertEqual(their_ref, wo_id,
+                         "the own store's answer is its own row id")
+        self.assertEqual(key, idempotency_key(T1, card))
+        literals = [lit for lit, _ in self._seals(card)]
+        self.assertEqual(literals, ["workorder.drafted", "workorder.pushed",
+                                    "workorder.linked"],
+                         "a state moved without its seal, or sealed "
+                         "without moving")
+        drafted = self._seals(card)[0][1]
+        self.assertEqual(drafted["packet_sha256"],
+                         packet_sha256(compose_packet(
+                             self.conn, tenant_id=T1, card_id=card)),
+                         "the sealed sha and the recomposed packet "
+                         "disagree — the record does not corroborate "
+                         "the row")
+        self.assertIn("issue_description", drafted["absent_fields"],
+                      "the packet no longer SAYS what it cannot "
+                      "compose — absence must be stated, not silent")
+
+    def test_the_STUB_can_never_return_Created_and_the_OUTAGE_is_SEALED(self):
+        """The vendor adapter is built to the contract and its wire is
+        stubbed: create records what WOULD have crossed and refuses,
+        typed. The row lands `push_failed` (visible, never silent) and
+        the outage seals `workorder.sync_degraded` with its cause —
+        the ledger's stated interpretive choice."""
+        card = self._routed_card()
+        vendor = StubbedVendor()
+        wo_id, outcome = draft_work_order(
+            self.conn, tenant_id=T1, card_id=card, port=vendor)
+        self.assertIsInstance(outcome, Refused)
+        self.assertEqual(outcome.cause, "wire_stubbed")
+        state, their_ref, _ = self._wo_row(wo_id)
+        self.assertEqual(state, "push_failed")
+        self.assertIsNone(their_ref,
+                          "a their_ref appeared with no wire — a link "
+                          "that never happened, shown as one that did")
+        seals = self._seals(card)
+        self.assertEqual([lit for lit, _ in seals],
+                         ["workorder.drafted", "workorder.sync_degraded"])
+        outage = seals[1][1]
+        self.assertEqual(outage["cause"], "wire_stubbed")
+        self.assertEqual(outage["packet_sha256"],
+                         vendor.would_have_crossed[0].packet.card_id
+                         and packet_sha256(
+                             vendor.would_have_crossed[0].packet),
+                         "the outage seal does not record what would "
+                         "have crossed")
+        self.assertTrue(outage["manual_entry_available"])
+
+    def test_the_MANUAL_packet_exists_only_for_a_wire_that_did_not_convey(self):
+        """§5.3's never-decommissioned path, two-sided: push_failed
+        offers the formatted packet; a linked work order refuses it
+        (offering it elsewhere invites double entry)."""
+        card = self._routed_card()
+        wo_id, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                    port=StubbedVendor())
+        packet = manual_entry_packet(self.conn, tenant_id=T1, wo_id=wo_id)
+        self.assertEqual(packet["work_order"], wo_id)
+        self.assertEqual(packet["correlation_key"], idempotency_key(T1, card))
+        self.assertTrue(packet["packet"]["locations"])
+
+        card2 = self._routed_card()
+        wo2, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card2,
+                                  port=OwnStore(self.conn, T1))
+        with self.assertRaises(ValueError):
+            manual_entry_packet(self.conn, tenant_id=T1, wo_id=wo2)
+
+    # ── the lease (AC-10's founder leg, full floor) ───────────────────
+    def test_ONE_HUNDRED_concurrent_creates_yield_EXACTLY_ONE_row(self):
+        """**AC-10, founder lane, verbatim floor: "100 concurrent CMMS
+        search/create races on one correlation key" — proves the
+        per-card create LEASE.** One hundred threads, each its own
+        connection, all drafting the same card at once: exactly one
+        row exists afterward, exactly one `workorder.drafted` seal,
+        and every loser got the TYPED refusal — not an exception, not
+        a duplicate, not a second draft.
+
+        **TWO BELTS ENFORCE THIS, deliberately** — the partial unique
+        lease index AND the idempotency key's UNIQUE (all racers mint
+        the same generation-0 key). A sabotage that drops only the
+        index therefore stays green; the discrimination proof drops
+        BOTH (sabotage battery M1b), and this docstring exists so
+        nobody reads the single-drop survival as a dead witness."""
+        card = self._routed_card()
+
+        def race(_i):
+            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                "false)", (T1,))
+                return draft_work_order(conn, tenant_id=T1, card_id=card,
+                                        port=OwnStore(conn, T1))
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=100) as pool:
+            results = list(pool.map(race, range(100)))
+
+        winners = [r for r in results if isinstance(r, tuple)]
+        losers = [r for r in results if isinstance(r, Refused)]
+        self.assertEqual(len(winners), 1,
+                         f"{len(winners)} creates won the lease — one "
+                         "writer per card, EVER, is the law")
+        self.assertEqual(len(losers), 99)
+        self.assertTrue(all(r.cause == "in_flight" for r in losers))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 1)
+        drafted = [lit for lit, _ in self._seals(card)
+                   if lit == "workorder.drafted"]
+        self.assertEqual(len(drafted), 1,
+                         "a losing draft SEALED before losing — the "
+                         "seal and the insert are not one transaction")
+
+    def test_a_SECOND_draft_after_push_failed_is_still_refused(self):
+        """`push_failed` is LIVE — the manual path is open and a second
+        writer during it would mint the duplicate the lease exists to
+        prevent. Only `closed` releases the lease."""
+        card = self._routed_card()
+        _wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                  port=StubbedVendor())
+        again = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=OwnStore(self.conn, T1))
+        self.assertIsInstance(again, Refused)
+        self.assertEqual(again.cause, "in_flight")
+
+    def test_CLOSED_releases_the_lease_and_the_next_draft_is_a_NEW_correlation(self):
+        """The lease's release must mean something: after `closed`, a
+        second work order for the same card is LAWFUL — and it carries
+        a NEW correlation key (generation moves), because a vendor that
+        saw g0's key must see the re-draft as a new create, not a retry
+        of the old one. This test exists because a sabotage proved the
+        old key design made re-drafting impossible forever — the
+        release was dead letter."""
+        card = self._routed_card()
+        wo1, out1 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out1, Created)
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo1,
+                         reason="fixed; verified by the calling test")
+        state, _, key1 = self._wo_row(wo1)
+        self.assertEqual(state, "closed")
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created,
+                              "the lease did not release on closed — a "
+                              "card can never lawfully reopen")
+        _, _, key2 = self._wo_row(wo2)
+        self.assertNotEqual(key1, key2,
+                            "two lifecycles share one correlation key — "
+                            "a vendor would collapse the re-draft into "
+                            "the closed order")
+        self.assertTrue(key1.endswith(":g0") and key2.endswith(":g1"))
+        seals = [lit for lit, _ in self._seals(card)]
+        self.assertEqual(seals.count("workorder.closed"), 1)
+        # …and a close from a non-linked state is refused: the manual
+        # path's push_failed order does not silently vanish.
+        card2 = self._routed_card()
+        wo3, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card2,
+                                  port=StubbedVendor())
+        with self.assertRaises(ValueError):
+            close_work_order(self.conn, tenant_id=T1, wo_id=wo3,
+                             reason="should refuse")
+
+    # ── the shield ────────────────────────────────────────────────────
+    def test_the_packet_bytes_carry_NEITHER_reporter_NOR_content(self):
+        """The byte witness, with DISTINCTIVE values: the report names
+        a reporter and a phone number, and the composed packet's whole
+        JSON serialization contains neither substring. An empty-string
+        fixture would prove nothing."""
+        card = self._routed_card(
+            reporter="quinn.reporter@example.edu",
+            content="the chain broke, call 555-0177 after six")
+        packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        raw = json.dumps(packet.__dict__, default=str)
+        self.assertNotIn("quinn.reporter", raw,
+                         "reporter identity crossed into the packet")
+        self.assertNotIn("@example.edu", raw)
+        self.assertNotIn("555-0177", raw,
+                         "report content crossed into the packet")
+        self.assertNotIn("chain broke", raw)
+        # …and the packet still says something (a vacuously empty
+        # packet would also contain no secrets).
+        self.assertIn("asset-opener-aspen-w", packet.locations)
+        self.assertEqual(packet.priority, "normal")
+
+    def test_an_ELEVATED_card_composes_the_MINIMAL_form(self):
+        """§5.3's tightening (W6-2/W7-2): issue + location + priority
+        only. Count, clock and provenance are withheld — on an
+        elevated card even metadata narrates. The §5.0(iii) TIMING
+        half (decorrelated push cadence, and the manual packet's
+        cadence, W8-P3b) is a wire behavior DECLARED NOT-LANDING in
+        G-17's scope — this witness is the minimality half only, and
+        says so, so nobody counts the timing as covered."""
+        card = self._routed_card(shield="elevated",
+                                 content="my supervisor at 555-0199 did it")
+        packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        self.assertTrue(packet.elevated)
+        self.assertIsNone(packet.received_at,
+                          "an elevated packet carries a clock — "
+                          "metadata narrates")
+        self.assertIsNone(packet.report_count)
+        self.assertIsNone(packet.graph_release)
+        self.assertTrue(packet.locations)
+        raw = json.dumps(packet.__dict__, default=str)
+        self.assertNotIn("555-0199", raw)
+        self.assertNotIn("supervisor", raw)
+
+    def test_the_packet_TYPE_has_no_field_a_secret_could_live_in(self):
+        """The shield is the TYPE, asked structurally: the dataclass's
+        field names contain nothing reporter- or content-shaped. A
+        future field added for a good reason lands here for its
+        review."""
+        fields = set(RedactedPacketView.__dataclass_fields__)
+        self.assertEqual(
+            fields,
+            {"card_id", "locations", "priority", "received_at",
+             "report_count", "graph_release", "elevated", "absent_fields"},
+            "the packet type grew a field — if it can hold reporter "
+            "identity or narrative content, it is the leak §5.3's "
+            "RedactedPacketView exists to make unrepresentable")
+
+    # ── the contract's honesty ────────────────────────────────────────
+    def test_the_conflict_matrix_says_THEIRS_for_WO_fields_and_CARD_for_ours(self):
+        """§5.3's ownership law as data, both directions — and the
+        card's three tracks must never be theirs, because a CMMS
+        `closed` may advance resolve to `work_done` ONLY (§5.4), never
+        to verified."""
+        for wo_field in ("status", "assignee", "close", "cancel"):
+            self.assertEqual(CONFLICT_MATRIX[wo_field], "theirs")
+        for card_field in ("impact", "notification", "verification"):
+            self.assertEqual(CONFLICT_MATRIX[card_field], "card")
+
+    def test_the_stub_has_NOTHING_to_poll(self):
+        """Polling a stub that fabricated statuses would be sync
+        theatre — the refusal is loud."""
+        with self.assertRaises(ValueError):
+            StubbedVendor().poll("any-ref")
+
+    def test_the_idempotency_key_is_content_free(self):
+        """Derived from (tenant, card, contract version) and nothing
+        else: recomposing the packet — even a DIFFERENT packet — must
+        not mint a second correlation key."""
+        a = idempotency_key(T1, "11111111-0000-4000-8000-000000000001")
+        b = idempotency_key(T1, "11111111-0000-4000-8000-000000000001")
+        self.assertEqual(a, b)
+        p1 = RedactedPacketView(card_id="c", locations=("x",),
+                                priority="normal", received_at="t",
+                                report_count=1, graph_release="g",
+                                elevated=False)
+        p2 = RedactedPacketView(card_id="c", locations=("x", "y"),
+                                priority="normal", received_at="t",
+                                report_count=2, graph_release="g",
+                                elevated=False)
+        self.assertNotEqual(packet_sha256(p1), packet_sha256(p2))
+        self.assertNotIn(packet_sha256(p1), a,
+                         "packet bytes leaked into the correlation key")
+
+
+if __name__ == "__main__":
+    unittest.main()

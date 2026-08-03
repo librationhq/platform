@@ -1,0 +1,284 @@
+"""The work order in OUR OWN store — §5.3's projection, run whole.
+
+For a Phase-1 campus there is no CMMS: this store IS the system of
+record, and the projection lifecycle runs against it with the same
+states and the same seals a CMMS campus would produce — proof never
+forks. Every state move and its `workorder.*` seal share one
+transaction (§5.7's pattern, proven live by `route/apply.py`): the row
+moves and the record says so, or neither happens.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict
+
+import psycopg
+
+from packages.spine.route.apply import _actor, _card_is_elevated
+from packages.spine.workorder.contract import (
+    CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
+    Refused, idempotency_key)
+
+
+def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
+    """Compose the redacted view from the RECORD — never from raw
+    content.
+
+    Sources, all of them shield-safe by construction: the sealed
+    `route.*` payload (entities, graph release) and the reports'
+    NON-content columns (priority, received_at, count). `reporter_ref`
+    and `content_text` are never selected — and the byte witnesses
+    prove the composed packet carries neither even when both hold
+    distinctive values.
+
+    **ELEVATED COMPOSES THE MINIMAL FORM** (§5.3's W6-2/W7-2
+    tightening): locations + priority only. Count, provenance and
+    clock are withheld — on an elevated card even metadata narrates,
+    and the §5.0(iii) TIMING half of that law is a wire-cadence
+    behavior that lands with the live adapter (declared not-landing in
+    G-17's scope; the shield witness names it).
+
+    Elevation is CARD-scoped through the same aggregation 0038's gate
+    uses — one shared reader, not a second opinion."""
+    elevated = _card_is_elevated(conn, tenant_id, card_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal IN ('route.resolved', "
+            "'route.exception') ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, card_id))
+        row = cur.fetchone()
+        route = row[0] if row else {}
+        cur.execute(
+            "SELECT min(received_at)::text, count(*), "
+            "       min(CASE intake_priority "
+            "           WHEN 'tripwire_lexicon' THEN 0 "
+            "           WHEN 'lep_low_confidence' THEN 1 ELSE 2 END) "
+            "FROM spine.reports WHERE tenant_id = %s AND card_id = %s",
+            (tenant_id, card_id))
+        received_at, count, rank = cur.fetchone()
+    priority = {0: "tripwire_lexicon", 1: "lep_low_confidence",
+                2: "normal"}.get(rank)
+    locations = tuple(route.get("reached", [])) \
+        + tuple(route.get("unknown_entities", []))
+    if elevated:
+        return RedactedPacketView(
+            card_id=card_id, locations=locations, priority=priority,
+            received_at=None, report_count=None, graph_release=None,
+            elevated=True)
+    return RedactedPacketView(
+        card_id=card_id, locations=locations, priority=priority,
+        received_at=received_at, report_count=count,
+        graph_release=route.get("graph_release"), elevated=False)
+
+
+def packet_sha256(packet: RedactedPacketView) -> str:
+    return hashlib.sha256(
+        json.dumps(asdict(packet), sort_keys=True).encode()).hexdigest()
+
+
+def _seal(cur, tenant_id, card_id, literal, payload):
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload) VALUES (%s, %s, %s, %s)",
+        (tenant_id, card_id, literal, json.dumps(payload)))
+
+
+def _move(conn, *, tenant_id, wo_id, card_id, expect, to, literal, payload):
+    """One state move + its seal, one transaction, CAS on the expected
+    state — a concurrent mover makes this fail loudly rather than
+    write over whatever it was doing."""
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.work_orders SET state = %s, "
+                "updated_at = now() WHERE tenant_id = %s AND wo_id = %s "
+                "AND state = %s", (to, tenant_id, wo_id, expect))
+            if cur.rowcount != 1:
+                raise ValueError(
+                    f"work order {wo_id} was not in {expect!r}: something "
+                    "else moved it, and this path must not write over "
+                    "whatever that was")
+            _seal(cur, tenant_id, card_id, literal, payload)
+
+
+def draft_work_order(conn, *, tenant_id: str, card_id: str,
+                     port) -> tuple[str, Created | Refused] | Refused:
+    """Draft under the LEASE, then offer the packet to the port.
+
+    Returns ``(wo_id, port_outcome)`` — or a bare ``Refused(in_flight)``
+    when the lease already has a live holder for this card.
+
+    THE LEASE IS THE SCHEMA (0040): the partial unique index makes the
+    INSERT simultaneously the pre-write search and the lease
+    acquisition. 100 concurrent callers on one correlation key produce
+    exactly one row and 99 of these refusals — AC-10's founder leg,
+    proven in `test_workorder.py` at the full floor number.
+    """
+    packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+    sha = packet_sha256(packet)
+    try:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                # The GENERATION is read inside the inserting
+                # transaction: the count of this card's CLOSED work
+                # orders. Concurrent racers read the same count and
+                # mint the same key — and then the lease admits one.
+                cur.execute(
+                    "SELECT count(*) FROM spine.work_orders WHERE "
+                    "tenant_id = %s AND card_id = %s AND state = 'closed'",
+                    (tenant_id, card_id))
+                key = idempotency_key(tenant_id, card_id,
+                                      generation=cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                    "idempotency_key, packet_sha256) VALUES (%s, %s, %s, %s) "
+                    "RETURNING wo_id", (tenant_id, card_id, key, sha))
+                wo_id = str(cur.fetchone()[0])
+                _seal(cur, tenant_id, card_id, "workorder.drafted", {
+                    "wo_id": wo_id, "packet_sha256": sha,
+                    "idempotency_key": key,
+                    "contract_version": CONTRACT_VERSION,
+                    "elevated_minimal": packet.elevated,
+                    "absent_fields": list(packet.absent_fields),
+                    **_actor("workorder.draft"),
+                })
+    except psycopg.errors.UniqueViolation:
+        # The lease refused a second writer. Typed, never silent —
+        # and never a crash: a refusal is an OUTCOME of this contract.
+        # (The key is recomputed for the refusal: the loser's aborted
+        # transaction owns nothing.)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.work_orders WHERE "
+                "tenant_id = %s AND card_id = %s AND state = 'closed'",
+                (tenant_id, card_id))
+            gen = cur.fetchone()[0]
+        return Refused(cause="in_flight",
+                       idempotency_key=idempotency_key(
+                           tenant_id, card_id, generation=gen))
+
+    outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
+    if isinstance(outcome, Created):
+        _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
+              expect="draft", to="pushed", literal="workorder.pushed",
+              payload={"wo_id": wo_id, "idempotency_key": key,
+                       "packet_sha256": sha, **_actor("workorder.push")})
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.work_orders SET state = 'linked', "
+                    "their_ref = %s, updated_at = now() WHERE tenant_id = %s "
+                    "AND wo_id = %s AND state = 'pushed'",
+                    (outcome.their_ref, tenant_id, wo_id))
+                if cur.rowcount != 1:
+                    raise ValueError(
+                        f"work order {wo_id} left 'pushed' before linking")
+                _seal(cur, tenant_id, card_id, "workorder.linked", {
+                    "wo_id": wo_id, "their_ref": outcome.their_ref,
+                    **_actor("workorder.link")})
+    else:
+        # **THE WIRE DID NOT CONVEY, AND THE RECORD SAYS SO.** The
+        # closed vocabulary has no `push_failed` literal; the outage
+        # seals `workorder.sync_degraded` with its cause — the
+        # interpretive choice stated in the ledger. The row's state IS
+        # `push_failed` (visible, never silent), and past the retry
+        # budget the manual-entry packet is the never-decommissioned
+        # path (§5.3).
+        _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
+              expect="draft", to="push_failed",
+              literal="workorder.sync_degraded",
+              payload={"wo_id": wo_id, "cause": outcome.cause,
+                       "packet_sha256": outcome.packet_sha256,
+                       "idempotency_key": outcome.idempotency_key,
+                       "manual_entry_available": True,
+                       **_actor("workorder.push")})
+    return wo_id, outcome
+
+
+def close_work_order(conn, *, tenant_id: str, wo_id: str,
+                     reason: str) -> None:
+    """`closed` is the ONLY state that releases the lease (0040), and a
+    close is a recorded act with a reason — never a silent vanish. The
+    move and its `workorder.closed` seal share one transaction. Closing
+    from `linked` is the lawful path today; status_synced closes arrive
+    with poll-to-track's live half (declared not-landing)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT card_id FROM spine.work_orders WHERE "
+                    "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no work order {wo_id}")
+    card_id = str(row[0])
+    _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
+          expect="linked", to="closed", literal="workorder.closed",
+          payload={"wo_id": wo_id, "reason": reason,
+                   **_actor("workorder.close")})
+
+
+class OwnStore:
+    """Phase 1's system of record. `create` answers with our row's own
+    id as `their_ref` — for a no-CMMS campus, we ARE their system, and
+    the projection interface is identical to a vendor's so proof never
+    forks."""
+
+    def __init__(self, conn, tenant_id: str):
+        self._conn = conn
+        self._tenant = tenant_id
+
+    def create(self, request: CreateRequest) -> Created | Refused:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT wo_id FROM spine.work_orders WHERE tenant_id = %s "
+                "AND idempotency_key = %s", (self._tenant,
+                                             request.idempotency_key))
+            row = cur.fetchone()
+        if row is None:
+            # NOT a refusal: for the own-store port the drafted row IS
+            # the record being "created", so its absence here means the
+            # caller skipped the lease path entirely. Labeling that
+            # `in_flight` would teach the caller a lease lie — loud
+            # beats mislabeled.
+            raise ValueError(
+                f"no drafted work order carries key "
+                f"{request.idempotency_key!r}: OwnStore.create answers "
+                "for rows the lease admitted, and nothing else")
+        return Created(their_ref=str(row[0]))
+
+    def poll(self, their_ref: str) -> PollResult:
+        with self._conn.cursor() as cur:
+            cur.execute(
+                "SELECT state FROM spine.work_orders WHERE tenant_id = %s "
+                "AND wo_id = %s", (self._tenant, their_ref))
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError(f"no work order {their_ref} in the store")
+        return PollResult(their_ref=their_ref, status=row[0])
+
+
+def manual_entry_packet(conn, *, tenant_id: str, wo_id: str) -> dict:
+    """§5.3's never-decommissioned path: `push_failed` past its budget
+    surfaces a FORMATTED packet for the operator to key into the CMMS
+    by hand. The operator SCREEN is AC-7 debt (named); this is the
+    typed content it will render. The packet is re-composed through the
+    same shield — the manual path may not carry one byte more than the
+    wire may. Its §5.0(iii) cadence on an elevated card is declared
+    not-landing with the live adapter (W8-P3b), and the composition
+    here is already the minimal form for elevated cards."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT card_id, state, idempotency_key FROM spine.work_orders "
+            "WHERE tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no work order {wo_id}")
+    card_id, state, key = str(row[0]), row[1], row[2]
+    if state != "push_failed":
+        raise ValueError(
+            f"work order {wo_id} is {state!r}, not push_failed — the "
+            "manual path exists for a wire that did not convey, and "
+            "offering it elsewhere invites double entry")
+    packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+    return {"work_order": wo_id, "correlation_key": key,
+            "packet": asdict(packet)}

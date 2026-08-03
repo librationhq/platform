@@ -25,8 +25,13 @@ def start_db() -> None:
     _run("docker", "rm", "-f", CONTAINER)
     # timeout 600: a cold CI runner's first image pull rides this call
     # (the pass-1 door's F6).
+    # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
+    # create races on one correlation key, each on its own connection —
+    # the default 100 cap (minus reserved slots) would make the witness
+    # flake on connect instead of measuring the lease.
     r = _run("docker", "run", "-d", "--name", CONTAINER,
              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
+             "-c", "max_connections=150",
              timeout=600)
     if r.returncode != 0:
         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
