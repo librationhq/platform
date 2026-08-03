@@ -80,7 +80,23 @@ class _World:
         self.seed = seed
         self.rng = random.Random(seed)
         self.tenant = str(uuid.uuid4())
-        self.release = f"prop-graph-{seed}/v0"
+        # **A PER-WORLD ID PREFIX, because without it a cross-tenant
+        # leak is UNNAMEABLE.** Every world used to call its seats
+        # `seat-0`, `seat-1` — so if routing returned another tenant's
+        # `seat-0`, `p19`'s `names − own` was empty and the property
+        # passed. A door said so: the isolation properties could not
+        # detect the leak they are named for; RLS was the only real
+        # guard. With a prefix, "belongs to this world" becomes a fact
+        # about the STRING, and p19 can simply demand it.
+        self.prefix = f"w{seed}-"
+        # **TWO RELEASES, because `_release_in_force` picks the highest
+        # id and NOTHING exercised that.** One release per world meant
+        # `ORDER BY release_id DESC` was never a choice — an ASC/DESC
+        # inversion would have been invisible to the whole suite. The
+        # older release routes the same entity to a DIFFERENT seat, so
+        # picking the wrong one is observable rather than merely wrong.
+        self.old_release = f"prop-graph-{seed}/v0"
+        self.release = f"prop-graph-{seed}/v1"
         self.entities = []
         self.seats = []          # seats routing MAY resolve
         self.all_seats = []      # every seat, quarantined or not
@@ -146,7 +162,7 @@ class _World:
                 klass = ("hypothesis" if roll < 0.25
                          else "derived_fact" if roll < 0.35
                          else "asserted_fact")
-                nid = f"asset-{i}"
+                nid = f"{self.prefix}asset-{i}"
                 nodes.append((nid, "asset", klass))
                 (self.hypothesis_nodes if klass == "hypothesis"
                  else self.entities).append(nid)
@@ -161,18 +177,19 @@ class _World:
                 # property 7 would pass over a world where the bug is
                 # unreachable — vacuous in the exact place it matters.
                 klass = "hypothesis" if rng.random() < 0.2 else "asserted_fact"
-                nodes.append((f"seat-{i}", "duty_seat", klass))
-                self.classes[f"seat-{i}"] = klass
+                nodes.append((f"{self.prefix}seat-{i}", "duty_seat", klass))
+                self.classes[f"{self.prefix}seat-{i}"] = klass
                 if klass == "hypothesis":
-                    self.hypothesis_nodes.append(f"seat-{i}")
+                    self.hypothesis_nodes.append(f"{self.prefix}seat-{i}")
                 else:
-                    self.seats.append(f"seat-{i}")
-                self.all_seats.append(f"seat-{i}")
-            nodes.append(("policy-0", "escalation_policy", "asserted_fact"))
-            nodes.append(("cal-business_hours", "calendar_window",
+                    self.seats.append(f"{self.prefix}seat-{i}")
+                self.all_seats.append(f"{self.prefix}seat-{i}")
+            nodes.append((f"{self.prefix}policy-0", "escalation_policy",
                           "asserted_fact"))
-            nodes.append(("cal-after_hours", "calendar_window",
-                          "asserted_fact"))
+            nodes.append((f"{self.prefix}cal-business_hours",
+                          "calendar_window", "asserted_fact"))
+            nodes.append((f"{self.prefix}cal-after_hours",
+                          "calendar_window", "asserted_fact"))
             for nid, ntype, klass in nodes:
                 # §6.1's companions, now enforced by `0036`: a
                 # non-asserted assertion must say HOW it was produced and
@@ -197,7 +214,8 @@ class _World:
                              '{"emergency": 30, "urgent": 240, '
                              '"normal": 1440}}')
                 elif ntype == "calendar_window":
-                    attrs = '{"window": "%s"}' % nid.removeprefix("cal-")
+                    attrs = ('{"window": "%s"}'
+                             % nid.removeprefix(self.prefix + "cal-"))
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -258,11 +276,13 @@ class _World:
                                         if s != seat])
                     edges.append(("backup_to", seat, other, "{}"))
                 if rng.random() < 0.7:
-                    edges.append(("governed_by", seat, "policy-0", "{}"))
+                    edges.append(("governed_by", seat,
+                                  f"{self.prefix}policy-0", "{}"))
                 # AXIS: rota present / absent / partial.
                 if rng.random() < 0.6:
                     win = rng.choice(["business_hours", "after_hours"])
-                    edges.append(("scheduled_at", seat, f"cal-{win}", "{}"))
+                    edges.append(("scheduled_at", seat,
+                                  f"{self.prefix}cal-{win}", "{}"))
             seen = set()
             for etype, src, dst, attrs in edges:
                 if (etype, src, dst) in seen:
@@ -275,6 +295,58 @@ class _World:
                     "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
                     (self.tenant, self.release, ONTOLOGY, etype, src, dst,
                      prov, attrs))
+
+            self._build_the_superseded_release(cur, prov)
+
+    def _build_the_superseded_release(self, cur, prov):
+        """The OLDER release, whose only job is to be REJECTED.
+
+        `_release_in_force` picks `ORDER BY release_id DESC` and every
+        world had exactly one release, so **the ordering was never a
+        choice** — invert it to ASC and the whole suite stayed green. A
+        door said so, and the cure is not a test of the query text but a
+        world where picking wrong is VISIBLE.
+
+        So this release routes EVERY entity to one stale seat that
+        exists nowhere else. If selection ever inverts, the owner is
+        `…-seat-SUPERSEDED` — a name that appears in no other release,
+        in no other world, and cannot be confused with a real answer.
+        The rota is deliberately absent so the stale seat answers in
+        every window: a decoy that only loses on release order must not
+        also lose on the calendar, or the property would pass for the
+        wrong reason.
+        """
+        stale = f"{self.prefix}seat-SUPERSEDED"
+        cur.execute(
+            "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+            "ratified_at, note) VALUES (%s,'graph','property-harness',"
+            "'2026-08-02','superseded') ON CONFLICT DO NOTHING",
+            (self.old_release,))
+        cur.execute(
+            "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+            "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+            (self.tenant, self.old_release, ONTOLOGY,
+             f'{{"generated_from_seed": {self.seed}, "superseded": true}}'))
+        cur.execute(
+            "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+            "ontology_release, node_id, node_type, label, epistemic_class, "
+            "provenance, attrs) VALUES "
+            "(%s,%s,%s,%s,'duty_seat',%s,'asserted_fact',%s,'{}')",
+            (self.tenant, self.old_release, ONTOLOGY, stale, stale, prov))
+        for nid in self.entities:
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,%s,'asset',%s,'asserted_fact',%s,'{}')",
+                (self.tenant, self.old_release, ONTOLOGY, nid, nid, prov))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',%s,'{}')",
+                (self.tenant, self.old_release, ONTOLOGY, nid, stale, prov))
+        self.stale_seat = stale
 
     def _make_case(self):
         """**ONE CASE PER WORLD, DRAWN ONCE — and running the suite is
@@ -295,7 +367,7 @@ class _World:
         starting that I expected to get wrong.** It was.
         """
         rng = self.rng
-        pool = self.entities + self.hypothesis_nodes + ["asset-not-in-release"]
+        pool = self.entities + self.hypothesis_nodes + [f"{self.prefix}asset-not-in-release"]
         # **THE CASE IS BIASED TOWARD THE WORLD IT IS ASKED ABOUT, and
         # the outcome-floor guard is what forced this.** A uniformly
         # random `issue_class` matches a given edge's class about one
@@ -316,6 +388,28 @@ class _World:
         picks = (rng.sample(known, k=min(len(known), rng.randint(1, 2)))
                  if rng.random() < 0.75
                  else rng.sample(pool, k=min(len(pool), rng.randint(1, 2))))
+        # **THE MIXED CASE — a report naming something real AND something
+        # the release has never heard of — and the generator could not
+        # produce it.** Every pick was drawn from one pool or the other,
+        # so a case either resolved with all entities known or failed
+        # with all entities suspect. That single missing axis is why
+        # deleting `unknown_entities` from `Assignment` SURVIVED my own
+        # sabotage: the property had nothing to see.
+        #
+        # It is also the case a person actually files — "the elevator in
+        # Cedar and the door by the loading dock", where one of the two
+        # is not in the graph — and the one where dropping the bucket
+        # does real harm, because the card looks fully handled.
+        # **DERIVED FROM THE SEED, NOT DRAWN — and that is not a style
+        # choice.** A `rng.random()` here consumes a number from the
+        # world's stream and shifts every draw after it, so adding this
+        # axis silently re-rolled the urgency and the calendar window of
+        # all 24 worlds and pushed the resolved count from 6 to 5. The
+        # outcome-floor guard caught it immediately, which is the second
+        # time that guard has paid for itself. Keying the axis to the
+        # seed leaves the existing stream byte-identical.
+        if self.seed % 2 == 0:
+            picks = list(picks) + [f"{self.prefix}asset-not-in-release"]
         return {
             "issue_class": issue,
             "entities": picks,
@@ -406,6 +500,40 @@ class RoutePropertyTest(unittest.TestCase):
             f"only {refused} of {len(kinds)} generated cases were REFUSED "
             f"(floor {floor}); the exception-branch properties are "
             "barely exercised")
+
+    def test_the_generator_produces_RESOLVED_cases_that_ALSO_name_an_UNKNOWN(self):
+        """**THE VACUITY GUARD FOR THE BUCKET THE SUCCESS PATH DROPPED.**
+
+        Deleting `unknown_entities` from `Assignment` survived sabotage
+        cleanly — not because the property was weak, but because no
+        generated case ever resolved WHILE naming an entity the release
+        does not contain. **A generator that cannot produce the defect
+        makes its property vacuous**, and this is the third time that
+        lesson has landed in this suite.
+
+        The floor is the raised one — `max(3, n // 4)` — because a guard
+        that only forbids zero asks the wrong question: the point is not
+        whether the shape occurred but whether it occurred often enough
+        to mean anything."""
+        outs = [out for _w, _c, out in self._each()]
+        resolved = [o for o in outs if isinstance(o, Assignment)]
+        mixed = [o for o in resolved if o.unknown_entities]
+        # **THE DENOMINATOR IS THE RESOLVING CORPUS, and saying why
+        # matters, because moving a denominator is exactly how a fired
+        # guard gets quietly tuned into agreement.** This shape is a
+        # CONJUNCTION — resolved AND naming something absent — so the
+        # population that can exhibit it is the population that
+        # resolves. Measuring it against all 24 worlds would demand that
+        # nearly every resolving case carry an unknown entity, which
+        # would starve the clean-resolution side that `p10`'s other half
+        # needs. The axis itself was raised (every second world) rather
+        # than the bar lowered.
+        floor = max(3, len(resolved) // 2)
+        self.assertGreaterEqual(
+            len(mixed), floor,
+            f"only {len(mixed)} of {len(resolved)} RESOLVED cases also "
+            f"named an entity outside the release (floor {floor}). The "
+            "success path's unknown-entity bucket is untested below this.")
 
     def test_the_generator_actually_produces_QUARANTINED_nodes(self):
         """Property 7 needs `hypothesis` rows to exist. Without them it
@@ -565,9 +693,15 @@ class RoutePropertyTest(unittest.TestCase):
                                   self._because(world, case))
 
     def test_p10_every_named_entity_lands_in_EXACTLY_ONE_bucket(self):
+        """**THIS SKIPPED EVERY ASSIGNMENT, and that skip was the
+        defect.** The law says EVERY named entity lands in exactly one
+        bucket; the property said it only of refusals, because
+        `Assignment` carried no buckets to check. Writing `p18` honestly
+        is what exposed it — the resolver computed `unknown` and dropped
+        it on the success path, so a card naming an asset the release
+        does not contain routed clean and said nothing. The skip is
+        gone, and it is the resolver that changed to meet the law."""
         for world, case, out in self._each():
-            if not isinstance(out, RoutingException):
-                continue
             both = set(out.reached) & set(out.unknown_entities)
             self.assertEqual(both, set(),
                              "an entity is both reached and unknown"
@@ -609,12 +743,67 @@ class RoutePropertyTest(unittest.TestCase):
                             "nothing to the operator it lands on"
                             + self._because(world, case))
 
-    def test_p12_the_partial_path_edges_are_all_real(self):
+    def _assert_the_path_IS_THE_WALK(self, path, world, case, what):
+        """The recorded path is the walk that was actually taken.
+
+        **NOTHING PINNED THIS, and a door proved it by padding a path
+        with a DUPLICATE REAL HOP: every property stayed green.** `p5`
+        asks whether each recorded edge EXISTS — a set question — so a
+        path could contain real edges in an impossible order, the same
+        edge twice, or an edge from a node the walk never reached, and
+        the suite would call it a reason. §5.2 says the rule path is
+        RECORDED so the decision can be replayed; a bag of real edges
+        replays nothing.
+
+        Two clauses, and both are true of a walk and false of a bag:
+        **no hop repeats** (the resolver only walks simple paths — see
+        `_chain`'s visited set), and **every hop starts where the walk
+        had already arrived** — at a named entity, or at the destination
+        of an earlier hop. The second is stated as "an EARLIER hop"
+        rather than "the PREVIOUS hop" because `_one_hop` re-departs
+        from the owner after the backup chain has walked away from it;
+        demanding strict adjacency would fail correct paths, and a
+        property that mis-states the law is a false alarm.
+        """
+        seen = set()
+        arrived = set(case["entities"])
+        for hop in path:
+            src, _etype, dst = hop
+            self.assertNotIn(hop, seen,
+                             f"{what} records the same hop twice, so it is "
+                             f"not the walk that was taken: {hop}"
+                             + self._because(world, case))
+            seen.add(hop)
+            self.assertIn(src, arrived,
+                          f"{what} departs from {src}, which the walk had "
+                          "not reached — the path is a bag of edges, not a "
+                          "route" + self._because(world, case))
+            arrived.add(dst)
+
+    def test_p12_the_partial_path_is_a_GENUINE_PREFIX_of_the_walk(self):
+        """**WAS DECORATIVE, and a door said so.** It asserted only
+        `isinstance(partial_path, tuple)` — a fact about the dataclass,
+        true before the resolver ran. Its design intent (class 12) is
+        that the partial path is "a genuine prefix of the walk that was
+        attempted, not a reconstruction", and that is what it now
+        measures. Edge EXISTENCE stays `p5`'s job for both branches;
+        this one is about ORDER and REACHABILITY, which existence
+        cannot see."""
         for world, case, out in self._each():
             if not isinstance(out, RoutingException):
                 continue
-            self.assertIsInstance(out.partial_path, tuple,
-                                  self._because(world, case))
+            self._assert_the_path_IS_THE_WALK(
+                out.partial_path, world, case, "the partial path")
+
+    def test_p5b_the_rule_path_IS_THE_WALK_not_a_bag_of_real_edges(self):
+        """Class 2 — "the rule path replays" — as a property. `p5` had
+        the assignment branch covered for existence only; this is the
+        half that makes a recorded reason replayable."""
+        for world, case, out in self._each():
+            if not isinstance(out, Assignment):
+                continue
+            self._assert_the_path_IS_THE_WALK(
+                out.rule_path, world, case, "the rule path")
 
     # ------------------------------- clocks (13-16) ---------------------
 
@@ -681,16 +870,39 @@ class RoutePropertyTest(unittest.TestCase):
                               "a seat with a rota was assigned outside it"
                               + self._because(world, case))
 
-    def test_p18_the_window_changes_WHO_never_WHETHER_it_was_resolvable(self):
+    def test_p18_the_window_changes_WHO_answers_never_WHAT_the_release_HOLDS(self):
+        """**THE NAME PROMISED A LAW THAT IS NOT TRUE, and the body
+        asserted one another property already guaranteed.**
+
+        A door made a WHOLE WINDOW unresolvable and all 22 properties
+        stayed green. This was why: the old name said the window never
+        changes WHETHER a report resolves — which is simply false, since
+        a rota may legitimately leave a window uncovered — and the body,
+        knowing that, retreated to `day.release_id == night.release_id`,
+        which is exactly `p20`. **A property that dares not assert its
+        own name is a property that asserts nothing.**
+
+        So it now measures the invariant that IS true: the calendar
+        selects among ANSWERERS, and cannot touch what the release
+        CONTAINS. `unknown_entities` is that content question — an
+        entity absent from the release is absent at 3am and at noon —
+        and it is the field an operator reads to know what the system
+        could not see. If the window can change it, the calendar is
+        reaching into the graph."""
         for world, case, _out in self._each():
             day = self._run(world, {**case, "calendar_window": "business_hours"})
             night = self._run(world, {**case, "calendar_window": "after_hours"})
-            # Not asserted: that both resolve. A rota can legitimately
-            # leave a window uncovered, and pretending otherwise would
-            # make this property a lie about the graph rather than about
-            # the resolver.
             self.assertEqual(day.release_id, night.release_id,
                              self._because(world, case))
+            self.assertEqual(
+                set(day.unknown_entities), set(night.unknown_entities),
+                "the calendar changed WHICH ENTITIES the release was found "
+                "to contain — a window may pick a different answerer, never "
+                "a different graph" + self._because(world, case))
+            self.assertEqual(
+                set(day.reached), set(night.reached),
+                "the calendar changed which entities were reached"
+                + self._because(world, case))
 
     # ------------------------------- isolation (19-20) [H] --------------
 
@@ -704,11 +916,24 @@ class RoutePropertyTest(unittest.TestCase):
                 names |= {n for s, _e, d in out.rule_path for n in (s, d)}
             else:
                 names |= {n for s, _e, d in out.partial_path for n in (s, d)}
-            stray = {n for n in names
-                     if not n.startswith(("policy-", "cal-"))} - own
+            # **THE PREFIX IS WHAT MAKES A LEAK NAMEABLE.** Until this
+            # commit every world called its seats `seat-0`, so another
+            # tenant's `seat-0` subtracted cleanly against `own` and
+            # this property could not detect the leak it is named for.
+            # Now membership is a fact about the STRING: two clauses,
+            # because `own` alone would miss a foreign node that
+            # happened to share a name, and the prefix alone would miss
+            # a node of THIS world that is not in the release.
+            stray = {n for n in names if not n.startswith(world.prefix)}
             self.assertEqual(stray, set(),
-                             f"nodes from outside this tenant's release "
+                             f"nodes carrying another world's prefix "
                              f"appeared: {stray}" + self._because(world, case))
+            foreign = {n for n in names
+                       if not n.startswith((f"{world.prefix}policy-",
+                                            f"{world.prefix}cal-"))} - own
+            self.assertEqual(foreign, set(),
+                             f"nodes from outside this tenant's release "
+                             f"appeared: {foreign}" + self._because(world, case))
 
     def test_p20_every_returned_node_belongs_to_the_reported_release(self):
         for world, case, out in self._each():
@@ -716,6 +941,33 @@ class RoutePropertyTest(unittest.TestCase):
                 out.release_id, world.release,
                 "the outcome reports a release other than the one in force"
                 + self._because(world, case))
+
+    def test_p21_the_NEWER_release_is_the_one_in_force(self):
+        """**RELEASE SELECTION HAD ZERO COVERAGE**, which a door found
+        by inverting `_release_in_force`'s `ORDER BY release_id DESC` to
+        ASC and watching the suite stay green. One release per world
+        meant there was never a choice to get wrong.
+
+        Each world now carries a superseded release routing EVERY entity
+        to a seat that exists nowhere else, so the inversion has a name
+        rather than a symptom. Two assertions, because either alone can
+        be satisfied by an accident: the release in force is the newer
+        one, and the stale seat never appears anywhere in the outcome —
+        an owner, a backup, or a hop."""
+        for world, case, out in self._each():
+            self.assertEqual(
+                out.release_id, world.release,
+                "the SUPERSEDED release was taken as the one in force"
+                + self._because(world, case))
+            path = (out.rule_path if isinstance(out, Assignment)
+                    else out.partial_path)
+            names = {n for s, _e, d in path for n in (s, d)}
+            if isinstance(out, Assignment):
+                names |= {out.owner_ref, *out.backups}
+            self.assertNotIn(
+                world.stale_seat, names,
+                "a seat that exists only in the SUPERSEDED release was "
+                "returned" + self._because(world, case))
 
     # ------------------------------- the honest gap ---------------------
 

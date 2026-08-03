@@ -1,0 +1,306 @@
+# G-16 · THE ACCESS MATRIX — AC-16's "GENERATED from the live role +
+# surface registries (100% × 100%, CANNOT STALE)".
+#
+# **THE CRUX IS NOT THE GENERATION.** Enumerating every role × every
+# surface and asking the privilege system for each cell is the easy half,
+# and it genuinely cannot miss a surface. The hard half is what you
+# ASSERT about a cell — and the tempting design, "each surface declares
+# its intended access and the test checks reality matches", is **a
+# hand-maintained list wearing a generated matrix's clothes**. It goes
+# stale the first time someone adds a surface and forgets to declare it,
+# and the test passes because there is nothing to compare against. That
+# is this campaign's own recurring defect, and building it here would
+# have made the cure an instance of the disease.
+#
+# **So the assertion is CHANGE-DETECTION over a generated corpus:**
+#
+#   - the matrix is GENERATED, so coverage is total by construction — a
+#     new surface or role appears in it whether or not anyone remembers;
+#   - every GRANTED cell is pinned WITH A REASON, so a new grant cannot
+#     appear silently and adding one costs a sentence;
+#   - **the TOTALS are pinned**, so a new surface carrying NO grants
+#     still moves a number. This is the part that earns "cannot stale":
+#     an ungranted surface is exactly the one a hand-written list omits
+#     and never notices.
+#
+# **WHAT THIS CANNOT DO — stated here, before the green.**
+#
+#   1. It proves WHO MAY REACH a surface, never WHAT THE SURFACE SHOWS.
+#      `console.queue`'s shield and `graph.edges`' quarantine are
+#      read-time logic; this matrix would be equally green if a view
+#      began projecting a reporter's name, so long as the same roles
+#      could read it. Those are guarded elsewhere and must stay guarded
+#      elsewhere.
+#   2. It is CATALOG-SCOPED: it sees GRANTS, not RLS POLICIES. A table
+#      with a grant and a correct policy and one with a grant and a
+#      broken policy look identical here. The FORCE-RLS census in the
+#      apply harness is the sibling guard and neither substitutes for
+#      the other.
+#   3. `has_table_privilege` answers at TABLE granularity. `0028`'s
+#      COLUMN-level `input_refs` exclusion is invisible to this file,
+#      and **the per-column privilege tests must stay.** Saying this
+#      matters: a matrix that looks total invites the belief that it
+#      covers everything underneath it.
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+
+PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE")
+
+#: Every GRANTED cell, with the reason it exists. `(role, schema.object,
+#: privilege) -> why`. **The reason is not decoration.** The failure mode
+#: this file must survive is the approval test that becomes a rubber
+#: stamp — "it went red, update the expected value, move on" — and a cell
+#: you cannot write a sentence for is a cell you should not be adding.
+GRANTED = {
+    ("spine_graph_owner", "spine.ontology_types", "SELECT"):
+        "0033: the DEFINER views run as this owner, and `graph."
+        "edge_expansion` projects the ontology's expansion law — the "
+        "owner must be able to read the table its own view selects from.",
+    ("spine_routing_reader", "graph.nodes", "SELECT"):
+        "0031: routing enumerates entities through the gated view. The "
+        "base table is deliberately NOT granted, which is what makes the "
+        "epistemic-class gate a privilege rather than a filter.",
+    ("spine_routing_reader", "graph.edges", "SELECT"):
+        "0031/0033: routing reaches an owner THROUGH an edge, and this "
+        "view is where the quarantine is enforced for both endpoints.",
+    ("spine_routing_reader", "graph.releases", "SELECT"):
+        "0033: routing must pick the release in force, and read it from "
+        "`graph` — reading `spine.graph_releases` meant the code could "
+        "only ever have run as something more privileged than the role "
+        "the gate describes.",
+    ("spine_routing_reader", "graph.edge_expansion", "SELECT"):
+        "0033: the traversable edge set is DERIVED from the ratified "
+        "ontology's `expands = routing_never` mark, never hardcoded, so "
+        "routing needs to read the mark.",
+    ("spine_graph_owner", "spine.graph_nodes", "SELECT"):
+        "0031: `graph.nodes` is a DEFINER view and runs as this owner, "
+        "so the owner must read the base table the view filters. **The "
+        "owner therefore SEES the quarantine, and that is the design**: "
+        "the class gate is enforced in the view's predicate, and the "
+        "role that must not see through it is the routing reader — "
+        "asserted separately below.",
+    ("spine_graph_owner", "spine.graph_edges", "SELECT"):
+        "0031/0033: same — `graph.edges` runs as this owner and its "
+        "both-endpoints-visible predicate is evaluated with the owner's "
+        "privileges.",
+    ("spine_graph_owner", "spine.graph_releases", "SELECT"):
+        "0033: `graph.releases` was added so routing could pick the "
+        "release in force without USAGE on `spine`; its DEFINER runs as "
+        "this owner.",
+    ("spine_console_reader", "console.queue", "SELECT"):
+        "0026: the operator queue, the console's primary surface. What "
+        "it SHOWS — the minimization shield over reporter identity — is "
+        "read-time logic this matrix cannot see and does not claim to.",
+    ("spine_console_reader", "console.card_evidence", "SELECT"):
+        "0028: evidence for one card. Its COLUMN-level exclusion of "
+        "`input_refs` is invisible here (`has_table_privilege` is "
+        "table-granular), which is why the per-column tests stay.",
+    ("spine_console_reader", "console.intake_backlog", "SELECT"):
+        "0030: the backlog counter the damper's operator view reads.",
+}
+
+
+class AccessMatrixTest(unittest.TestCase):
+    """The whole role × surface × privilege space, asked of the catalog."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.roles = cls._roles()
+        cls.surfaces = cls._surfaces()
+        cls.matrix = cls._matrix()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    # ------------------------------------------------ the two registries
+
+    @classmethod
+    def _roles(cls):
+        """Every application role. **Derived, and the exclusions are
+        derived too** — `rolsuper` rather than a bootstrap username, and
+        PostgreSQL's own predefined roles by their documented `pg_`
+        prefix rather than by listing the ones this build happens to
+        ship. "I will forget `pg_*` roles exist and the count will be
+        wrong on a different PostgreSQL build" was written down before
+        this file as something I expected to get wrong."""
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "SELECT rolname FROM pg_roles WHERE NOT rolsuper "
+                "AND rolname NOT LIKE 'pg\\_%' ORDER BY rolname")
+            return [r[0] for r in cur.fetchall()]
+
+    @classmethod
+    def _surfaces(cls):
+        """Every table and view in every non-system schema.
+
+        **BOTH TABLES AND VIEWS**, because a DEFINER view is precisely
+        the surface that grants access its base table denies — a matrix
+        that skipped views would be blind to the entire console and
+        graph read paths, which are the only way those roles reach
+        anything at all.
+
+        **THE SCHEMA LIST COMES FROM THE CATALOG.** "I will enumerate
+        schemas by name and a future schema will be invisible" was the
+        second thing written down as a predicted mistake; excluding
+        `pg_*` and `information_schema` is the whole filter."""
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.nspname, c.relname, c.relkind, c.relowner::regrole "
+                "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.relkind IN ('r','v','m','p') "
+                "AND n.nspname NOT LIKE 'pg\\_%' "
+                "AND n.nspname <> 'information_schema' "
+                "ORDER BY n.nspname, c.relname")
+            return [(f"{s}.{r}", kind, str(owner))
+                    for s, r, kind, owner in cur.fetchall()]
+
+    @classmethod
+    def _matrix(cls):
+        """role × surface × privilege, asked of the PRIVILEGE SYSTEM.
+
+        **Never a query shape.** Whether a role can read a table is a
+        question only the catalog can answer honestly; running a SELECT
+        and seeing rows conflates the grant with the policy, and running
+        one and seeing none conflates a denial with an empty table."""
+        cells = {}
+        with cls.conn.cursor() as cur:
+            for role in cls.roles:
+                for surface, _kind, _owner in cls.surfaces:
+                    for priv in PRIVILEGES:
+                        cur.execute(
+                            "SELECT has_table_privilege(%s, %s, %s)",
+                            (role, surface, priv))
+                        cells[(role, surface, priv)] = cur.fetchone()[0]
+        return cells
+
+    # ------------------------------------------------ the assertions
+
+    def test_the_matrix_is_NOT_VACUOUS(self):
+        """A matrix computed over an empty registry passes every other
+        check in this file. By now this guard is not optional — and it
+        asserts a real FRACTION, not merely non-zero, because a guard
+        that only forbids zero asks the wrong question."""
+        self.assertGreaterEqual(len(self.roles), 4,
+                                f"only {len(self.roles)} application roles "
+                                "found — the role registry is not being read")
+        self.assertGreaterEqual(len(self.surfaces), 40,
+                                f"only {len(self.surfaces)} surfaces found — "
+                                "the surface registry is not being read")
+        self.assertEqual(
+            len(self.matrix),
+            len(self.roles) * len(self.surfaces) * len(PRIVILEGES),
+            "the matrix is not the full product — some cell was skipped, "
+            "which is exactly the hole a generated matrix exists to close")
+
+    def test_every_GRANTED_cell_is_PINNED_with_a_reason(self):
+        """The granted set, exactly. A new grant cannot appear silently,
+        and removing one cannot pass unnoticed either — both directions,
+        because a one-sided check is not a security test."""
+        live = {cell for cell, ok in self.matrix.items() if ok
+                and not self._is_owner(cell)}
+        pinned = set(GRANTED)
+        appeared = live - pinned
+        vanished = pinned - live
+        self.assertEqual(
+            appeared, set(),
+            f"NEW GRANTS appeared that nobody wrote a reason for: "
+            f"{sorted(appeared)}. If they are intended, add each to "
+            "GRANTED with the sentence that justifies it.")
+        self.assertEqual(
+            vanished, set(),
+            f"PINNED GRANTS are gone: {sorted(vanished)}. Either a "
+            "migration revoked access something depends on, or the pin "
+            "outlived its reason — say which.")
+
+    def test_the_TOTALS_are_pinned_so_an_UNGRANTED_surface_still_MOVES_one(self):
+        """**THIS IS THE CLAUSE THAT EARNS "CANNOT STALE".**
+
+        The granted-set check above is blind to a surface nobody granted
+        anything on — and that is precisely the surface a hand-written
+        list omits and never notices. Pinning the counts means a new
+        table moves a number even when its grant list is empty, so it
+        cannot enter the system unremarked.
+
+        The failure message says what a change MEANS rather than
+        printing a diff, because the rubber-stamp failure mode is the
+        one this file most has to survive."""
+        self.assertEqual(
+            len(self.surfaces), 60,
+            f"the surface count moved to {len(self.surfaces)}. A table or "
+            "view entered or left the system. If a migration added it: "
+            "confirm which roles may reach it (usually NONE — it should "
+            "appear in no GRANTED cell), then move this number.")
+        self.assertEqual(
+            len(self.roles), 4,
+            f"the role count moved to {len(self.roles)}. A role is the "
+            "widest possible change to who can reach anything; it does "
+            "not move without a decision record.")
+        # **FOUR, AND THE DESIGN NOTE SAID FIVE.** I wrote "today that is
+        # five, created across 0015, 0017 and 0031" from memory while
+        # designing this file, and the catalog says four. That is the
+        # whole argument for generating the matrix instead of declaring
+        # it: the first number I asserted about the role registry, in a
+        # document written to be careful, was wrong.
+
+    def test_NO_application_role_may_WRITE_anywhere(self):
+        """Every application role in this system is a READER. A writer
+        would be a design change, not a grant — the write paths run as
+        the migration/owner identity, and nothing that serves a request
+        holds INSERT, UPDATE or DELETE on anything.
+
+        **Ownership is derived from `pg_class.relowner`, not from a name
+        list**, because an owner holds every privilege implicitly and
+        excluding owners by naming them would re-introduce the
+        hand-maintained list this file exists to avoid."""
+        writes = {cell for cell, ok in self.matrix.items()
+                  if ok and cell[2] != "SELECT" and not self._is_owner(cell)}
+        self.assertEqual(
+            writes, set(),
+            f"application roles hold WRITE privileges: {sorted(writes)}. "
+            "Every role here is a reader; a writable cell is a design "
+            "change that needs a decision, not a GRANT.")
+
+    def test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through(self):
+        """The matrix's own witness that the gate is structural.
+
+        Generated coverage proves a cell was ASKED; it does not prove
+        the answer means anything. This asserts the one shape the whole
+        graph design rests on: the routing role reaches `graph.*` and
+        **cannot** reach the `spine.graph_*` tables underneath — so the
+        epistemic-class quarantine is a privilege, not a filter it might
+        merely have declined to walk around."""
+        base = [s for s, _k, _o in self.surfaces
+                if s.startswith("spine.graph_")]
+        self.assertGreaterEqual(len(base), 3,
+                                "the base graph tables were not found, so "
+                                "this test proves nothing")
+        for surface in base:
+            for priv in PRIVILEGES:
+                self.assertFalse(
+                    self.matrix[("spine_routing_reader", surface, priv)],
+                    f"the routing role holds {priv} on {surface} — the "
+                    "class gate would be a filter it agreed to respect")
+
+    # ------------------------------------------------ helpers
+
+    @classmethod
+    def _owners(cls):
+        return {surface: owner for surface, _kind, owner in cls.surfaces}
+
+    def _is_owner(self, cell):
+        role, surface, _priv = cell
+        return self._owners().get(surface) == role
+
+
+if __name__ == "__main__":
+    unittest.main()

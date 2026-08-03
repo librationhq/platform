@@ -60,6 +60,24 @@ class Assignment:
     #: WHICH EDGES, in order, with their types — §5.2's "rule path is
     #: recorded … so every routing is explainable and replayable".
     rule_path: tuple[tuple[str, str, str], ...]
+    #: **THE SUCCESS PATH USED TO THROW THESE AWAY**, and a property
+    #: found it: `_partition_known` computes both buckets before
+    #: routing, `RoutingException` carried them, and `Assignment`
+    #: carried neither. So a report naming two assets — one owned, one
+    #: the release has never heard of — resolved to an owner, sealed
+    #: clean, and told nobody that half the report was invisible. **A
+    #: successful routing that silently drops a named entity is the
+    #: presumed-versus-confirmed defect at the routing layer**: the card
+    #: looks fully handled and one of the things a person reported was
+    #: never seen at all.
+    #:
+    #: The property that caught it (class 10, "every named entity lands
+    #: in exactly one bucket") had been written to SKIP assignments,
+    #: because the dataclass could not answer for them. **A property
+    #: narrowed to what the implementation can answer measures the
+    #: implementation, not the law.**
+    reached: tuple[str, ...] = field(default_factory=tuple)
+    unknown_entities: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)
@@ -158,7 +176,8 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     return Assignment(
         owner_ref=owner, backups=tuple(backups), accepted_sla=sla,
         ack_deadline=now + ack, release_id=release_id,
-        rule_path=tuple(path))
+        rule_path=tuple(path), reached=tuple(reached),
+        unknown_entities=tuple(unknown))
 
 
 def _partition_known(cur, release_id, entities):

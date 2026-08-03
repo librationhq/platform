@@ -465,6 +465,42 @@ class RouteSealAndStateTest(unittest.TestCase):
                         "SEALED — a reason that lives only in a return value "
                         "explains nothing to whoever reads the record later")
 
+    def test_a_SUCCESSFUL_route_seals_the_entity_it_COULD_NOT_SEE(self):
+        """**THE SEALED SUCCESS RECORD CLAIMED A COMPLETENESS IT DID NOT
+        HAVE**, and a property suite found it by asking an honest
+        question about calendars.
+
+        `_partition_known` splits the named entities into what the
+        release contains and what it does not, before routing. The
+        refusal branch always sealed both halves. The success branch
+        sealed NEITHER — so a report naming one owned asset and one the
+        release has never heard of routed cleanly, moved the card, and
+        sealed a record saying nothing about the second. In a table that
+        forbids repair.
+
+        The card then looks fully handled to everyone downstream, and
+        the person who reported the invisible asset is the one who
+        pays. *Presumed* is not *confirmed*: "this was routed" and "the
+        part of this we could see was routed" are different sentences,
+        and only one of them was true."""
+        card = self._triaged_card()
+        out = route_card(self.conn, tenant_id=T1, card_id=card,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w",
+                                   "asset-nothing-here-knows-this"],
+                         urgency="urgent", calendar_window="business_hours",
+                         now=NOW)
+        self.assertIsInstance(out, Assignment)
+        payload = self._events(card)[0][1]
+        self.assertIn("asset-nothing-here-knows-this",
+                      payload["unknown_entities"],
+                      "the routing succeeded and the sealed record does not "
+                      "say that one of the named entities was never found")
+        self.assertIn("asset-opener-aspen-w", payload["reached"])
+        self.assertNotIn("asset-nothing-here-knows-this", payload["reached"],
+                         "an entity the release does not contain was sealed "
+                         "as REACHED")
+
     def test_an_unresolvable_route_seals_route_exception_with_its_path(self):
         card = self._triaged_card()
         out = route_card(self.conn, tenant_id=T1, card_id=card,

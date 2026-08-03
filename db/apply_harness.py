@@ -153,13 +153,28 @@ def main() -> int:
         "-e", "POSTGRES_PASSWORD=scratch", "-e", "POSTGRES_DB=spine",
         IMAGE, timeout=60)
     try:
-        for _ in range(60):
-            if run("docker", "exec", CONTAINER, "pg_isready", "-U", "postgres",
-                   check=False).returncode == 0:
+        # **`pg_isready` IS A PROXY, AND IT ANSWERED YES TOO EARLY.**
+        # The gate failed with `database "spine" does not exist` on a
+        # loaded machine: the official entrypoint runs a TEMPORARY
+        # postmaster while it bootstraps, `pg_isready` says "accepting
+        # connections" against that one, and `POSTGRES_DB=spine` has not
+        # been created yet. Nothing was wrong with the migrations — the
+        # harness asked the wrong question and believed the answer.
+        #
+        # `db_util.start_db()` papers over the same race with a
+        # `sleep(2)`, which is a bet on timing rather than a proof. So
+        # this waits for THE PROPERTY IT ACTUALLY NEEDS: that the
+        # `spine` database exists and answers a query. A readiness check
+        # that can be true while the thing you need is absent is a
+        # readiness check for something else.
+        for _ in range(90):
+            if run("docker", "exec", CONTAINER, "psql", "-U", "postgres",
+                   "-d", "spine", "-qtAc", "SELECT 1",
+                   check=False, timeout=30).returncode == 0:
                 break
             time.sleep(1)
         else:
-            print("db-apply: ✗ scratch postgres never became ready")
+            print("db-apply: ✗ the scratch `spine` database never answered")
             return 1
 
         # 1 · apply in order + 2 · reconcile shas

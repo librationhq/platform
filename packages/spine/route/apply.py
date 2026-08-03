@@ -137,6 +137,22 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             # that lives only in a return value explains nothing to
             # anyone reading the record a year later.
             "rule_path": [list(step) for step in outcome.rule_path],
+            # **THE SEALED SUCCESS RECORD USED TO CLAIM A COMPLETENESS
+            # IT DID NOT HAVE.** The refusal branch below has always
+            # sealed both buckets; this one sealed neither, so a card
+            # that named two assets — one owned, one the release has
+            # never heard of — sealed as a clean routing with no trace
+            # that half the report was invisible. In a table that
+            # forbids repair.
+            #
+            # That is *presumed versus confirmed* at the routing layer:
+            # the record reads as "this was routed" when what happened
+            # was "the part of this we could see was routed". An
+            # operator reading it a year later cannot tell the
+            # difference, and the person who reported the second asset
+            # is the one who pays.
+            "reached": list(outcome.reached),
+            "unknown_entities": list(outcome.unknown_entities),
             **_actor("route.resolve"),
         }
         _commit(conn, tenant_id, card_id, "routing_success", payload,
