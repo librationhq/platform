@@ -266,6 +266,90 @@ sorted; checked items are pruned once their proof is in the record.*
       floor still demands (20,000 at signoff · 24 axes · covering arrays
       · ≥20 edge examples · **and the four REACH classes, still owed to a
       §5.5 that does not exist**).
+- [x] **DOCKET · G-16's SECOND DOOR — ADMITTED `30cf375`.** 0 P0 · 0 new
+      P1 · 2 P2 · 2 P3, from an isolated clone. **It could not break the
+      first door's cures**: the hypothesis quarantine is closed across
+      `route_to` · `backup_to` (a quarantined backup is excluded) ·
+      `governed_by` (a quarantined policy never leaks its clocks — the
+      ungoverned TIGHTEST default holds) · `scheduled_at` (a quarantined
+      calendar window is invisible to `_rota`) · and direct reads of
+      `graph.edges` (0 rows for any edge touching the quarantine).
+      **`resolve()` now runs END TO END AS `spine_routing_reader`** —
+      the P1-B cure genuinely works — with `has_table_privilege` FALSE on
+      all four base tables. The rota rewrite **solved the omission
+      problem rather than relocating it** (a seat declaring a
+      NON-matching window yields a `RoutingException` instead of silently
+      assigning a closed desk) and **fabricates no rule-path hops**.
+      Tenant isolation intact. **No v1.20 weakening** — it graded the
+      tautology replacement a STRENGTHENING and `_clocks`'s lost
+      parameter dead-code removal. **Every number reproduced**: 385 AST
+      defs = 385 collected = "Ran 385 … OK", oracle GREEN, and the
+      `11 → 24` direct-run figure confirmed at both shas.
+      **P2-1 · `0034` WAS A SNAPSHOT, NOT A LAW — and it is the sharpest
+      finding of the pass.** Its `DO` loop hardened the internal RI
+      triggers that existed AT MIGRATION TIME. **I re-measured both
+      halves:** 26 read `A` after `0034`, and one
+      `ALTER TABLE … ADD CONSTRAINT … FOREIGN KEY` immediately produced
+      two reading `O` — so **the next migration to add an FK silently
+      re-opens replica-mode bypass.** The door also dumped and restored
+      (rc=0) and **all 26 reverted to `O`**, after which the replica-mode
+      insert landed an unratified node type. `pg_dump` DOES emit
+      `ENABLE ALWAYS` for the 19 NAMED covenant triggers — which is
+      exactly why the immutability covenant survives a restore and this
+      did not, **and why the apply harness's existing replica probes gave
+      false comfort: they exercise the dump-durable named ones.**
+      **§IX.11 again — a pin on a catalog artifact, defeated by what the
+      artifact's own DUMP does not encode.**
+      **CURED AT `0035` by stopping pinning a state and re-establishing
+      it:** `spine.harden_graph_ri()` (idempotent, what ops runs after a
+      logical restore) · an EVENT TRIGGER calling it at
+      `ddl_command_end` so a future FK hardens without anyone
+      remembering · and **the catalog TRIPWIRE the covenant triggers
+      already had and these had none — which is precisely why the
+      regression was invisible.** 3 mutants **CAUGHT 2/2** (event trigger
+      removed · function made a no-op · function scoped to one table).
+      **STILL NOT CLAIMED:** whether the event trigger fires during
+      `pg_restore` depends on dump ordering this migration does not
+      control, so **a logical restore must still run
+      `SELECT spine.harden_graph_ri();`** — the honest claim is
+      "re-establishable and self-maintaining under DDL", not "survives
+      everything". Physical replication and PITR are unaffected.
+      **THREE THINGS EXISTING GUARDS AND MY OWN TESTS TAUGHT ME MID-CURE:**
+      ① **the apply harness REFUSED my `SECURITY DEFINER`** — "these run
+      as their owner and bypass every policy" — and it was right; the
+      function only flips trigger states, which already needs ownership,
+      so INVOKER is both sufficient and the only safe choice. **A guard
+      written for someone else's mistake caught mine.** ② **F-3's
+      counting tripwire refused the string literal `'CREATE TABLE'`
+      inside `WHEN TAG IN (…)`** — a lint cannot tell a statement from a
+      quoted tag name, the **fourth** time this class has bitten. Dropping
+      the clause is also simply better: the function short-circuits, and
+      it now covers any DDL that creates an FK rather than two spellings I
+      thought of. ③ **my own first test FAILED against a working cure**:
+      one FK creates FOUR internal triggers — two on the child, two on
+      the REFERENCED table — and I asserted all four. The graph-table pair
+      hardened correctly; the `spine.tenants` pair is deliberately out of
+      scope, because widening the function to harden another table's
+      triggers so a test passes is how a cure grows blast radius nobody
+      reviewed.
+      **P2-2 · `derived_fact`** — the door reached it independently while
+      I did; already docketed below with its corrected layer.
+      **P3s:** `"0034": []` in `ALLOWED_WEAKENINGS` is a functional no-op
+      (equals the default) — kept as documentation with its reason, and
+      the door verified the lint is otherwise live. And **the door was
+      right that `30cf375` quoted `npm test`/`npm run build` numbers for
+      code the commit does not touch** — true figures, but not evidence
+      about that range; noted so the habit does not harden into a claim.
+      **WHAT IT DID NOT EXAMINE:** `npm` (out of range, no
+      `node_modules`) · `pg_upgrade --binary-upgrade` specifically ·
+      `EXPLAIN` row-estimate side channels · the post-range ledger
+      commits. **Its read-only scan of the ~300 unread tests** found the
+      corpus "unusually honest" but named loose spots for a future door:
+      broad `assertRaises(Exception)` · constant-only assertions ·
+      `TestClient` concurrency tests that may never truly overlap at the
+      DB · `test_api`'s `setUp` not clearing the damper's burst memory.
+      **→ folded into the standing §IX.3 debt.**
+
 - [ ] **FOUND BY ME 2026-08-03, reading §6.1 against the code while the
       second door held the range: `derived_fact` IS ADMITTED WITH NO
       RATIFIED DERIVATION RULE, because the mechanism does not exist.**

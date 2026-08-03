@@ -329,6 +329,19 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # allowance so the reason is in the record where the next reader
     # looks.
     "0034": [],
+    # 0035 makes 0034's hardening a LAW instead of a snapshot. A door
+    # measured both halves of the gap: a foreign key added AFTER 0034
+    # comes back `tgenabled = 'O'` (I re-measured — 26 read `A`, then one
+    # ADD CONSTRAINT produced two reading `O`), and a `pg_dump`/restore
+    # reverts all 26, after which the replica-mode insert lands an
+    # unratified node type. `pg_dump` preserves `ENABLE ALWAYS` for NAMED
+    # triggers, which is why the immutability covenant survives a restore
+    # and this did not — and why the apply harness's existing replica
+    # probes gave false comfort by exercising the durable ones.
+    # No weakening shapes: `CREATE FUNCTION` (not OR REPLACE) and
+    # `CREATE EVENT TRIGGER` only add. Listed so the reason sits where
+    # the next reader looks.
+    "0035": [],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

@@ -226,6 +226,115 @@ class GraphReleaseTest(unittest.TestCase):
             finally:
                 cur.execute("RESET session_replication_role")
 
+    def test_the_internal_RI_TRIGGERS_are_ALL_still_ALWAYS(self):
+        """**THE CATALOG TRIPWIRE THAT WAS MISSING, and its absence is
+        why the regression was invisible.**
+
+        A door proved `0034` was a SNAPSHOT rather than a law: it
+        hardened the internal `RI_ConstraintTrigger_*` triggers that
+        existed at migration time, and **a foreign key added afterwards
+        comes back `tgenabled = 'O'`** — origin-only, bypassed in replica
+        mode. I re-measured: 26 read `A` after 0034, and one
+        `ADD CONSTRAINT … FOREIGN KEY` later produced two reading `O`.
+        The door also dumped and restored, and all 26 reverted.
+
+        The sting is that the NAMED covenant triggers already had exactly
+        this test (`test_the_insert_only_triggers_are_ENABLE_ALWAYS`) —
+        and `apply_harness.py`'s replica probes exercise those, which
+        `pg_dump` DOES preserve. So the suite looked like it covered
+        replica mode while the FK hardening, the actual subject of 0034,
+        had no detector at all. *Cure a class, then walk every sibling*
+        — and a sibling with a guard is exactly where you notice the one
+        without.
+
+        `0035` makes it self-maintaining via an event trigger; this
+        asserts the result rather than trusting the mechanism.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.relname, tg.tgname, tg.tgenabled "
+                "FROM pg_trigger tg JOIN pg_class c ON c.oid = tg.tgrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'spine' AND tg.tgisinternal "
+                "AND c.relname IN ('graph_nodes','graph_edges',"
+                "'graph_releases')")
+            rows = cur.fetchall()
+        self.assertGreater(
+            len(rows), 10,
+            f"only {len(rows)} internal RI triggers found on the graph "
+            "tables — the foreign keys have gone, or this query stopped "
+            "matching, and either way the check below is vacuous")
+        weak = [(t, g, e) for t, g, e in rows if e != "A"]
+        self.assertEqual(
+            weak, [],
+            f"internal RI trigger(s) are not ENABLE ALWAYS: {weak}. Under "
+            "`session_replication_role = replica` those foreign keys stop "
+            "being enforced, and an unratified node type lands silently. "
+            "If a migration just added a foreign key, `0035`'s event "
+            "trigger should have hardened it — check that it still exists")
+
+    def test_the_hardening_is_IDEMPOTENT_and_re_establishable(self):
+        """`0035`'s answer to "a dump does not preserve this" is a
+        function an operator can re-run. A cure nobody can invoke twice
+        is a cure that fails the second time it is needed."""
+        with self.conn.cursor() as cur:
+            for _ in range(2):
+                cur.execute("SELECT spine.harden_graph_ri()")
+            cur.execute(
+                "SELECT count(*) FROM pg_trigger tg JOIN pg_class c "
+                "ON c.oid = tg.tgrelid JOIN pg_namespace n ON n.oid = "
+                "c.relnamespace WHERE n.nspname = 'spine' AND "
+                "tg.tgisinternal AND tg.tgenabled <> 'A' AND c.relname IN "
+                "('graph_nodes','graph_edges','graph_releases')")
+            self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_a_FOREIGN_KEY_ADDED_LATER_is_hardened_AUTOMATICALLY(self):
+        """**THE PROPERTY `0034` CLAIMED AND DID NOT HAVE.** A future
+        migration adding a foreign key to a graph table must not silently
+        re-open replica-mode bypass. The event trigger is what makes the
+        hardening a law rather than a moment; this proves it fires."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "ALTER TABLE spine.graph_edges ADD CONSTRAINT "
+                "later_fk_probe FOREIGN KEY (tenant_id) REFERENCES "
+                "spine.tenants (tenant_id)")
+            try:
+                # **SCOPED TO THE CHILD SIDE, and the first version of
+                # this test was not — which made it fail against a cure
+                # that works.** One foreign key creates FOUR internal
+                # triggers: two on the referencing table (`graph_edges`,
+                # enforcing the reference on INSERT/UPDATE) and two on the
+                # REFERENCED table (`spine.tenants`, enforcing it on
+                # DELETE/UPDATE of the parent). I asserted all four were
+                # `A` and measured `['O','O','A','A']` — the two on the
+                # graph table hardened exactly as intended, the two on
+                # `spine.tenants` untouched because `harden_graph_ri`
+                # deliberately scopes to the graph tables.
+                #
+                # **THE PARENT SIDE IS OUT OF SCOPE, AND SAYING SO IS THE
+                # POINT.** Those triggers guard "no deleting a tenant a
+                # graph row still references" — a real but different
+                # hazard, on a table this migration does not own. Widening
+                # the function to harden other schemas' triggers because a
+                # test was easier to write that way is how a cure grows
+                # blast radius nobody reviewed.
+                cur.execute(
+                    "SELECT tg.tgenabled FROM pg_trigger tg "
+                    "JOIN pg_class c ON c.oid = tg.tgrelid "
+                    "WHERE c.relname = 'graph_edges' AND tg.tgconstraint "
+                    "IN (SELECT oid FROM pg_constraint WHERE conname = "
+                    "'later_fk_probe')")
+                states = {r[0] for r in cur.fetchall()}
+            finally:
+                cur.execute("ALTER TABLE spine.graph_edges DROP CONSTRAINT "
+                            "later_fk_probe")
+        self.assertEqual(
+            states, {"A"},
+            f"a foreign key added after the hardening came back {states} "
+            "instead of ALWAYS on the graph table — 0035's event trigger "
+            "did not fire, so the guard is a snapshot again and the next "
+            "migration re-opens replica-mode bypass with nothing to say so")
+
     def test_the_view_is_DEFINER_and_BARRIER_after_apply(self):
         """`CREATE OR REPLACE VIEW` erases reloptions — measured on PG
         18.4 during G-15 — so this asks the catalog what is true NOW
