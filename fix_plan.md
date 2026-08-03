@@ -16,116 +16,42 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-03 ~08:25 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-03 ~10:15 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
 > door and is kept for the history, not the position.
 >
-> Head **`daa9462`** (pushed) · **342 python tests defined = collected =
-> ran** · suite exit 0 · oracle exit 0 · apply harness exit 0 ·
-> `npm test` exit 0 (10) · `npm run build` exit 0 · tree clean ·
-> migrations `0015`–`0030`.
+> Head **`1db6008`** (pushed) · **346 python defined = collected = ran** ·
+> suite exit 0 · oracle exit 0 · apply harness exit 0 · `npm test` exit 0
+> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0030`.
 >
-> **G-15's FOUR PIECES ARE ALL BUILT.** SEVEN doors have run on it;
-> **every one REFUSED and every one found a real class.** The seventh
-> was the FIRST to return **zero P0/P1** (1 P2 · 3 P3) — the convergence
-> signal the campaign's own law names.** Their cures are landed
-> and docketed below. The sixth door's P1-1 was **the EIGHTH re-creation
-> of a defect this goal had already cured** — `0029` asked whether the
-> RUN's card was shredded while every other arm walked to the ancestor
-> reports, so a run on card A with its ancestor on shredded card B served
-> the model's paraphrase of erased words plus `prompt_hash` over HTTP
-> 200. Cured at `0030`. **Two more re-creations were mine, inside that
-> same cure round**: the lease cure swapped one leg for the other (an
-> existing test caught it — deleting it to go green would have been a
-> v1.20 campaign P0), and the `Stranded` render-test cure asserted a
-> proxy (the PAGE contains 911) that the root's own header satisfied.
-> Both fixed; all eight of the door's mutants CAUGHT 2/2.
+> **✅ G-15 IS CLOSED (2026-08-03) — §6 step 3, the evidence-bearing
+> operator console, on EIGHT doors, every one REFUSED, every finding
+> cured.** Converged by the campaign's own law: doors 7 and 8 both
+> returned 0 P0/P1. The eighth's verdict, verbatim: *"G-15's behavior
+> has converged; its disclosure layer has not"* — and the disclosure
+> layer is what `44a119d` fixed. **The full closing record is the G-15
+> entry below; it leads with what is NOT done, which is the point.**
 >
-> **THE SEVENTH DOOR REFUSED, AND ITS FINDING WAS THE NINTH
-> RE-CREATION — MINE.** Curing a P3 I converted a count check to a set
-> difference; it defeated a real attack and **silently stopped catching
-> a shadowed duplicate test method**. The guard whose docstring reads
-> *"a witness that is never collected reports exactly what a witness
-> that caught everything reports: silence"* could itself be silently
-> replaced — **and the commit that did it carried, in its own message,
-> the rule against exactly that.** Cured at `daa9462` (the detector
-> split into its own method after my FIRST cure put it inside the method
-> the shadow replaces and SURVIVED 0/2), plus a skip guard that asks the
-> OBJECT, a glob aligned to `unittest discover`'s own pattern, a
-> dead-render rejection for `Stranded`, and a **TRIPWIRE** for a merge
-> that re-points a report and launders the shred (uncured on purpose —
-> the fix is the merge slice's decision).
+> **⚠ WHAT THE CLOSE SAYS IS NOT DONE — carried into G-16:** **AC-5 is
+> NOT met** (D-082; and its ratified 200-run regime does not exist) ·
+> **AC-7 cannot close in G-15 at all** (no operator screen; 72 manual
+> runs and a CDC ≥90 human pass owed) · **the a11y suite is real and
+> UNGATED** (Q-15, both wiring lines anchor-branch) · **a LIVE COVENANT
+> DEFECT is counted inside the green ON PURPOSE** — the merge re-point
+> tripwire, uncured because the fix is the merge slice's decision.
 >
-> **⚠ AN EIGHTH DOOR IS LIVE** on `70f7434..daa9462`, charged to assume
-> a TENTH re-creation, to prosecute the RATIFIED-FLOORS docket's own
-> quotations, and to answer the convergence question on evidence. It may
-> hold `door15h-` containers. Read its verdict before editing the tree.
->
-> **THE CLOSE IS DRAFTED AND NOT YET LANDED** (`<scratchpad>/
-> g15_close_v2.md`, now v3 with the seventh door folded in). It leads with what is NOT done, which is the point:
-> **AC-5 is NOT MET** (D-082 — the onset arithmetic; the tripwire asserts
-> 6.063s against a 5.0s floor) · **AC-7 CANNOT CLOSE IN G-15 AT ALL** —
-> it reads "on BOTH surfaces" and there is no operator screen · the
-> member a11y suite is real and **UNGATED** (Q-15, both wiring lines
-> anchor-branch) · jsdom cannot measure layout, so AC-7's reflow leg and
-> E15.3's degraded profile are owed and tripwired.
+> **▶ G-16 IS OPEN — §6 step 4, ROUTING FROM A RATIFIED SYNTHETIC GRAPH
+> RELEASE**, following the founder's ruled order, which outranks a
+> delegate's ranking. The eighth door's top pick — AC-16's
+> registry-GENERATED access matrix — is **absorbed into G-16 as its
+> verification spine**, because routing is exactly when new surfaces and
+> existence-scoping arrive and a hand-picked witness list stops
+> surviving.
 >
 > **⚠ STANDING, FOUNDER-FACING: do NOT run
 > `install-libration-initiation.sh` against this repo until he rules on
 > Q-16** — the documented "safe, idempotent" refresh would silently
 > un-wire all three live gates while CI kept reporting green.
-
-> **✅ THE BUILD IS OPEN — the restart gate closed 2026-07-31 (vault
-> `c7dca06`).** ① runner LOADED + TEST-paged on the vested channel
-> (pasted) with the §18 confession retired · ② v1.20 filed WITHOUT P0,
-> arc closed · ③ amended by the founder's own written word, verbatim:
-> "Continue exactly where you stopped and take this entire work to
-> completion. Do not stop until you're done, as has been the prior
-> commandment. Godspeed!" — Q-1/Q-2 remain OPEN P1s, written responses
-> due ≤2026-08-07 (the contract's stated de-facto postures operate
-> meanwhile; the 08-03 audit + the office's next report carry the
-> reminder). **G-13 CLOSED 2026-08-01 (`24db990`); G-14 CLOSED
-> 2026-08-02 (`848f835`). G-15 IS IN FLIGHT — §6 step 3, the
-> evidence-bearing operator console: PIECE 1 CLOSED on two doors, ~15
-> cure commits and eleven migrations (0015–0025), and PIECE 2's FOUR
-> LEGS ARE DONE — leg 1 landed the first card this system has ever
-> moved (`37a7483` — nothing in production had ever set `cards.base`).
-> The THIRD door's two P0s and all five P1s are cured (`8cc62cd`,
-> `8517c97`, `0a7d01f`); `0026` is the twelfth migration. Head
-> `0a7d01f` · **316/316 · oracle exit 0 · db-apply GREEN live** ·
-> tree clean.**
->
-> **⚠ A FOURTH DOOR — put on the CURES THEMSELVES, because the third
-> door said "reviewing my own findings' fixes is the one thing a door
-> cannot do independently" — returned REFUSE on 2026-08-02: 2 P1 · 8
-> P2 · 9 P3, 49 mutants at 2 runs each, zero flaky. It CONFIRMED both
-> P0 cures are real (`P7-ATOMICITY-drop-transaction` and the CAS
-> mutants all CAUGHT 2/2, all previously 0/2) and found THE FOURTH
-> RE-CREATION — twice, inside the one migration whose header names the
-> pattern. Its findings are docketed below. NEXT: G-3 FIRES 2026-08-03
-> and takes precedence the moment the date turns (the first-office
-> monthly deep witness audit — fully DRAFTED at
-> `<scratchpad>/g3_prep.md`, NOT filed: the examination happens ON the
-> date and is never backdated). Then the fourth door's cures, then
-> piece 3 (the evidence itself) and piece 4 (AC-7's floor).**
->
-> **✅ G-3 FILED 2026-08-03 ON ITS DATE** —
-> `Libration Docs/1_Truth/audits/2026-08-03_monthly.md`, vault `a0a4b9c`,
-> sha256 `c3cad70093362352…`, now the first office's chain head. Chain
-> walked genesis→head with every link recomputed; canon pins green by the
-> vault's own verifier (exit 0); the start manifest recomputed from bytes,
-> **all four members MATCH**. Verdict: the period PASSES — 1 P1, 2 P2, all
-> at the RECORD layer, none in the build work. **The P1 is new and is now
-> Q-16: the documented "safe, idempotent" refresh would silently un-wire
-> all three live gates.** Two corrections against my own prep are recorded
-> in the report: the prepared chain head was WRONG (both candidates sat
-> outside this office's chain — filing on either would have broken it at
-> the first link), and the prepared divergence finding was MISLEADING (two
-> of six hunks are asymmetric BY DESIGN and say so in their own text; I
-> had measured a difference and called it a defect without reading what it
-> was). **The Codex office's CX-quotation duty is NOT this report's — it
-> falls due 2026-08-17, and this office will look for it.** NEXT: G-15's
-> remaining P2/P3 tail, then piece 3, then piece 4.**
 
 - [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
       CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
@@ -210,8 +136,197 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Next
 
-- [ ] **G-15 · VERTICAL SLICE 3 — the EVIDENCE-BEARING OPERATOR CONSOLE**
-      [OPENED 2026-08-02 on G-14's close]. §6 Phase 1's third scope item
+- [ ] **G-16 · VERTICAL SLICE 4 — ROUTING FROM A RATIFIED SYNTHETIC
+      GRAPH RELEASE** [OPENED 2026-08-03 on G-15's close]. §6 Phase 1's
+      FOURTH scope item in the founder's ruled order, verbatim: "…
+      evidence-bearing operator console → **routing from a ratified
+      synthetic graph release** → work order in our own store…". Steps
+      1–3 closed as G-12, G-14, G-15.
+      **WHY THIS AND NOT THE EIGHTH DOOR'S TOP PICK: the ruled order is
+      the founder's, and it outranks a delegate's ranking.** The door
+      recommended building AC-16's registry-GENERATED access matrix
+      next. That recommendation is right and it is ABSORBED HERE rather
+      than deferred — **routing is precisely when the matrix earns its
+      keep.** Routing adds surfaces and roles, and G-15 already owes
+      "existence-scoping once routing lands" (tripwired). A hand-picked
+      witness list will not survive that; a matrix *generated from the
+      live role + surface registries* (D-058: "100% × 100% coverage,
+      **cannot stale**") covers each new surface the day it exists.
+      Building it BEFORE routing would guard a world about to change;
+      building it AS PART OF routing is what canon actually asks for.
+      **DECLARED AT OPENING, so no scope creep can be claimed later:** in
+      scope = the ratified synthetic graph release, the routing decision
+      and its recorded reason, existence-scoping, and the AC-16-shaped
+      generated access matrix as this slice's verification spine. OUT of
+      scope = the work order, assignment, the criteria engine,
+      composition, the three-lock approval, delivery.
+      **CARRIED IN, uncured and named:** the merge re-point tripwire
+      (owed to the merge slice) · AC-5's onset arithmetic + its absent
+      200-run regime · everything in G-15's still-open list below.
+
+- [ ] **STANDING DEBT · A CONTENT AUDIT OF THE ~300 TESTS NO DOOR HAS
+      EVER READ** (charter §IX.3). Eight doors read only the diffs they
+      were given; the eighth said so plainly in its "not examined". The
+      suite is now machine-proven to RUN everything it defines — never
+      that any of it asserts anything real, which
+      `test_suite_integrity`'s own header says out loud. Start where the
+      door pointed: `test_api` / `test_intake` (the WRITE path) and the
+      G-13 × G-15 damper-console seam. **Not a goal, a debt** — it is
+      discovery with no defined end, so it rides alongside a goal rather
+      than blocking one.
+
+- [x] **G-15 · CLOSED 2026-08-03 — §6 STEP 3 IS BUILT: the
+      EVIDENCE-BEARING OPERATOR CONSOLE, on EIGHT DOORS, every one
+      REFUSED, every finding cured.** Head `1db6008`, pushed. **346
+      python defined = collected = ran · suite exit 0 · oracle exit 0 ·
+      apply harness exit 0 · `npm test` exit 0 (10) · `npm run build`
+      exit 0**, all five re-run at head for this record. Migrations
+      `0015`–`0030`.
+
+      **WHAT IS NOT DONE. THIS COMES FIRST, DELIBERATELY** — a close is
+      the most summary-shaped document a goal produces, and every door
+      here found that a true-sounding summary is the danger. **The
+      closing draft itself carried that defect**: I quoted the ACs from
+      prep instead of the record, and both were ratified at floors
+      materially LARGER than I had written.
+      · **AC-5 IS NOT MET**, and further away than "the arithmetic is
+      wrong". A door found it, I contested it, **a blind arbiter ruled
+      against me**, and D-082 records the falsification append-only. The
+      mechanism half is cured (`_wait_alive`'s resetting window); the
+      **onset arithmetic is not** — the 4s budget bounds a ROUND, not a
+      card, so the floor breaks above ~0.9s healthy-U1 latency and at
+      **9.097s** in AC-5's own scenario. `test_AC5s_OWN_SHAPE_is_OVER_`
+      `BUDGET_and_this_is_a_TRIPWIRE` asserts it at **6.063s vs 5.0s**.
+      **And the ratified floor is a regime that does not exist**: 200
+      timed runs, two modes (onset begins breaker-CLOSED per D-055),
+      five failure shapes, **≤5.0s MAXIMUM per report — not p95**
+      ("the promise is to the individual"), zero silent loss, zero
+      tripwire/LEP priority inversion.
+      · **AC-7 CANNOT CLOSE IN THIS GOAL AT ALL.** It reads "on **both**
+      surfaces" and **there is no operator screen** — pieces 1–3 built
+      the console's data and one endpoint, never a UI; five of AC-7's
+      eight named tasks have no surface to be performed on. Its ★ floor
+      further demands a 50-row WCAG matrix · exhaustive route×state×
+      breakpoint scans · **24 journeys × 3 modalities = 72 MANUAL runs**
+      · 4 AT pairs · 6 degraded profiles · **CDC Clear Communication
+      Index ≥ 90** · 400 kbps/400 ms. **Piece 4's ten tests are a sliver
+      of the automated-scan leg alone.** What DID close: the readability
+      legs — **FK ≤ 8 and ≥ 95% of sentences ≤ 20 words were FAILING
+      when first measured (90.5%), are now met (100%, FK 4.84), and are
+      GUARDED in the gated suite.** CDC ≥ 90 stays **owed to a human
+      pass**: 20 scored items no parser discharges.
+      · **THE MEMBER a11y SUITE IS REAL AND UNGATED.** `npm test` runs
+      ten tests green and **nothing runs it**; `web/` is outside every
+      gate. Wiring it is two lines and both are ANCHOR-BRANCH, so both
+      are the founder's (**Q-15**, armed with the concrete command).
+      · **jsdom CANNOT MEASURE LAYOUT** (a 640px div measures 0 wide —
+      proved in the harness, not asserted), so AC-7's zoom/reflow leg
+      and E15.3's degraded profile are owed. **Nor can it make the
+      vendored router throw at its root**, so `errorComponent` rendering
+      `Stranded` ALONE is asserted on the path the harness CAN reach and
+      **named unproven** rather than implied.
+      · **A LIVE COVENANT DEFECT IS COUNTED INSIDE THAT GREEN, ON
+      PURPOSE.** `test_a_MERGE_that_REPOINTS_a_report_LAUNDERS_the_`
+      `shred_TRIPWIRE` asserts it: a merge that re-points a report
+      leaves the DEK on the old card, the shield's join misses, and **the
+      model's paraphrase of erased words is served again**. Uncured
+      deliberately — the two fixes (re-point the DEK with the report, or
+      re-key the shield off `report_id`) are **the merge slice's
+      decision**, and inventing merge semantics from a test file is what
+      this campaign forbids. It goes red the day merge lands.
+      · **STILL OPEN AND DOCKETED:** the COVENANT overflow-quarantine
+      one (verbatim member text reaches `spine.staging_quarantine`
+      beyond crypto-shred) · **no live intake caller of `run_pipeline`
+      and no prompt builder**, so `not_run` is every card's real state
+      today · §5.1a(iii)'s interstitial (Q-14) · existence-scoping (owed
+      once routing lands, tripwired) · `retention.shredded` unbuilt ·
+      `intake_priority` absent from the sealed payload, so the CHAIN
+      cannot prove why a card sorted where it did (the console can — a
+      different claim) · a crash between `enter_understanding` and the
+      seal strands a card off `received` · `_MAY_START` diverges from
+      the statespec.
+
+      **WHAT WAS BUILT, against the goal's own text.** **Piece 1** the
+      system's first READ path — `console.queue` + `console.intake_`
+      `backlog`, DEFINER views owned by an unprivileged role, read by
+      `spine_console_reader` which (verified per column by
+      `has_column_privilege`) can reach **nothing else in the
+      database**. **Piece 2** AC-5's degraded landing, with both of
+      §5.7's named failures witnessed on their own legs. **Piece 3**
+      evidence-bearing: all three named requirements met — rationale,
+      confidence and **pinned model id** · the tier and **why the card
+      sorted where it did** · **presumed vs confirmed never collapsed**,
+      four states each witnessed end-to-end through the real pipeline.
+      Its centre is **X-2's READ-TIME shield**: never stamped, a join
+      walking `source_refs` to each ancestor's CURRENT level, so a row
+      sealed while a report was `default` goes dark the moment
+      retro-elevation fires, with the row untouched. It **fails closed**
+      on unparseable, unresolvable, empty and non-array ancestry, on a
+      shredded card, **and since `0030` on an ancestor living on a
+      shredded card**. And it is **reachable** — until `5cdc0f2`,
+      "evidence-bearing" was true of the database and false of the
+      console. **Piece 4** the render harness `web/` never had.
+      **NO SCOPE CREEP:** routing, the work order and every approval
+      lock were declared out at opening and stayed out — *"the console
+      SHOWS; it does not yet decide."*
+
+      **THE EIGHT DOORS, AND WHAT THEY COST.** Every one refused; every
+      one found a real class; most found it inside the previous door's
+      cure. The recurring shape, stated once because it is the goal's
+      real lesson: **a guard measuring the shape of its own question
+      rather than the property.** A shield witness that ran through the
+      test file's own helper · a class guard that asked `grantee =
+      'reader'` and probed `SELECT *` · an atomicity witness blind by
+      construction · a source scan that took an unused import for a
+      render · a banner assertion really asserting the run order · a
+      belt witness on a WARM connection that could not see its own
+      `ALTER ROLE` · **a witness never collected at all**, whose
+      sabotage "caught 2/2" because invoking a missing method errors · a
+      shred test that asked about the run's OWN card while every sibling
+      arm walked to the ancestor's · and a `Stranded` scan whose regex
+      matched **the root's** safety line instead of the one it named.
+      **TEN TIMES A CURE RE-CREATED A DEFECT IT OR A SIBLING HAD JUST
+      FIXED.** The gravest: `0028` made a member's erased words readable
+      again — the paraphrase *and an unsalted digest of them* — in a
+      table that forbids repair, one migration after `0021` cured that
+      exact class next door; `0029` then cured it for the run's own card
+      only, and a door served the same harm through a **cross-card
+      ancestry at HTTP 200**.
+      **AND FOUR OF THE TEN WERE MINE, three of them in the DISCLOSURE
+      layer.** The lease cure swapped one leg for the other (**an
+      existing test failed and told me**; deleting it to go green would
+      have been a v1.20 campaign P0). The `Stranded` render cure
+      asserted a proxy the root's own header satisfied. The duplicate
+      detector went **inside the method a shadow replaces**. And three
+      commits running I stated **a ceiling larger than its measured
+      blind spot**, each time inside the cure for the previous — §IX.9
+      exactly.
+      **WHAT ACTUALLY CURED THE CLASS, every time: stop describing the
+      enemy and ask something that cannot be fooled.** A parser instead
+      of a regex. The loader's own objects instead of their source text.
+      Brace depth instead of a list of falsy spellings. The privilege
+      system instead of a query shape. **And the record had already
+      prescribed exactly this** — AC-16's ratified floor demands an
+      access matrix *GENERATED from the live role + surface registries,
+      "cannot stale"*. Not because the author is more careful, but
+      because there is nowhere left to be careless. **G-16 carries it.**
+
+      **CONVERGED BY THE CAMPAIGN'S OWN LAW:** doors 7 and 8 both
+      returned **0 P0/P1** — two consecutive waves. The eighth verified
+      every commit-message number and every floors-docket quotation as
+      TRUE from an isolated clone, re-ran every prior defeat against the
+      shipped cures (all still catch), and attacked with shapes no prior
+      door used. Its verdict, verbatim: *"G-15's behavior has converged;
+      its disclosure layer has not"* — and the disclosure layer is what
+      `44a119d` then fixed.
+      **WHAT A GREEN ORACLE ACTUALLY PROVES**, restated because it has
+      been misquoted in this campaign: four drift pins, the Card hash,
+      three GATES. **It executes NONE of its six GATE_CHECKS** — all six
+      print "command not found" — and **ORACLE=0 SUBSUMES** the unittest
+      suite and the apply harness. **One witness, not three.**
+
+- [x] **G-15 · VERTICAL SLICE 3 — the EVIDENCE-BEARING OPERATOR CONSOLE**
+      [OPENED 2026-08-02 on G-14's close; CLOSED 2026-08-03 above]. §6 Phase 1's third scope item
       in the ruled order, verbatim: "member web report → typed intake →
       U1–U8 on pinned models → **evidence-bearing operator console** →
       routing…". Steps 1 and 2 closed as G-12 and G-14.
