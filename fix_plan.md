@@ -282,13 +282,56 @@ sorted; checked items are pruned once their proof is in the record.*
       being sealed as an owner — but it is the same shape, and the same
       sentence governs both. The gate quarantines the loudest class and
       waves through the one the law conditions.
-      **CURE PREPARED, DELIBERATELY NOT LANDED YET:** narrow both
-      routing views to `epistemic_class = 'asserted_fact'` (a TIGHTENING,
-      not a weakening; the seed uses only that class, so nothing breaks)
-      plus a witness that a `derived_fact` node cannot own a card. **It
-      waits for the second door's verdict** — landing a new migration
-      into the range a door is reviewing muddies what it reports on, and
-      *do not START what cannot be FINISHED before a hard boundary.*
+      **⚠ AND MY FIRST PREPARED CURE WAS AT THE WRONG LAYER — I caught
+      that by re-reading the clause instead of my own note.** I had
+      planned to narrow the routing views to `= 'asserted_fact'`. But
+      "**releases ADMIT**" is about what a release may CONTAIN, and the
+      section ends *"**The release validator enforces the class gate.**"*
+      — the gate is at WRITE time, not read time. Narrowing the view
+      would have hidden an unratified derived fact from routing while
+      leaving it sitting inside a ratified release, which is the symptom
+      cured and the law unmet. **That is this campaign's own recurring
+      defect, aimed at my own cure: fixing where it hurts rather than
+      where it is wrong.**
+      **THE FAITHFUL CURE, PREPARED AND NOT YET LANDED:** a
+      `spine.derivation_rules` table (ratified rows only, **empty in
+      v1**) · a nullable `derivation_rule` column on nodes and edges with
+      an FK to it · a CHECK that `epistemic_class = 'derived_fact'`
+      implies `derivation_rule IS NOT NULL`. That is the sentence,
+      structurally: a `derived_fact` cannot exist without a ratified rule,
+      and today none can be created because the table is empty. When the
+      mechanism lands, rows appear in that table and nothing else has to
+      change — **the widening is a ratification, not a code edit.**
+      **It waits for the door's verdict and its containers** — the door
+      holds `spine-intake-test-pg`, so this cannot be RUN, and landing an
+      unrun migration is the same error as committing an unrun test.
+
+- [ ] **FOUND 2026-08-03 BY THE SAME RE-READING · THREE OF THE FOUR
+      COMPANIONS §6.1 REQUIRES ARE ABSENT FROM THE SCHEMA.** Verbatim:
+      *"every graph-shaped assertion carries `epistemic_class ∈
+      {asserted_fact, derived_fact, hypothesis}` **with provenance,
+      method/model, confidence, and expiry**"*. `0031` gives
+      `graph_nodes`/`graph_edges` a `provenance jsonb NOT NULL` — and
+      **no `method/model`, no `confidence`, no `expiry`.**
+      **WHY IT MATTERS MOST FOR THE CLASS THE LAW EXISTS TO HOUSE.**
+      FH-6's whole purpose is that a model's conjectures "must have
+      somewhere lawful to live that is not the deterministic graph", and
+      the section describes a hypothesis as something that "can be
+      stored, compared, challenged, and disproven as a first-class
+      claim". **None of that is possible without the method that produced
+      it, the confidence it carried, or the date it goes stale.** A
+      quarantine with nowhere to record those three is not the lawful
+      home the section describes — it is a holding pen.
+      Low harm today (the seed is entirely `asserted_fact`, where
+      provenance carries the weight), and `0031` already ADMITS both
+      other classes, so the gap is one row away from mattering.
+      **INTERPRETIVE CHOICE STATED, so the founder can correct it:** I
+      read the four as companions of the class on every assertion, with
+      `method/model` and `confidence` degenerate for a document-sourced
+      `asserted_fact` and `expiry` meaningful for all three. If the
+      intent was that the three extra companions attach only to derived
+      and hypothesis rows, the cure narrows accordingly — **that reading
+      changes the columns' nullability, not whether they must exist.**
       **WHEN THE DERIVATION-RULE MECHANISM LANDS, THE VIEW WIDENS AGAIN
       — with the rule check, not without it.** Recorded here so that
       widening is a deliberate act rather than someone noticing a filter
