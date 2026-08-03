@@ -16,37 +16,43 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-03 ~10:15 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-03 ~12:30 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
-> door and is kept for the history, not the position.
+> door of G-15 and is kept for the history, not the position.
 >
-> Head **`1db6008`** (pushed) · **346 python defined = collected = ran** ·
+> Head **`899b549`** (pushed) · **370 python defined = collected = ran** ·
 > suite exit 0 · oracle exit 0 · apply harness exit 0 · `npm test` exit 0
-> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0030`.
+> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0032`.
 >
-> **✅ G-15 IS CLOSED (2026-08-03) — §6 step 3, the evidence-bearing
-> operator console, on EIGHT doors, every one REFUSED, every finding
-> cured.** Converged by the campaign's own law: doors 7 and 8 both
-> returned 0 P0/P1. The eighth's verdict, verbatim: *"G-15's behavior
-> has converged; its disclosure layer has not"* — and the disclosure
-> layer is what `44a119d` fixed. **The full closing record is the G-15
-> entry below; it leads with what is NOT done, which is the point.**
+> **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3, the
+> evidence-bearing operator console, on EIGHT doors, every one REFUSED.
+> Its closing record is the G-15 entry below and it leads with what is
+> NOT done, which is the point.
 >
-> **⚠ WHAT THE CLOSE SAYS IS NOT DONE — carried into G-16:** **AC-5 is
-> NOT met** (D-082; and its ratified 200-run regime does not exist) ·
-> **AC-7 cannot close in G-15 at all** (no operator screen; 72 manual
-> runs and a CDC ≥90 human pass owed) · **the a11y suite is real and
-> UNGATED** (Q-15, both wiring lines anchor-branch) · **a LIVE COVENANT
-> DEFECT is counted inside the green ON PURPOSE** — the merge re-point
-> tripwire, uncured because the fix is the merge slice's decision.
+> **▶ G-16 IS IN FLIGHT — §6 step 4, ROUTING FROM A RATIFIED SYNTHETIC
+> GRAPH RELEASE. Pieces 1 and 2 are BUILT.** `0031` the graph release
+> with **the epistemic class gate as a PRIVILEGE, not a `WHERE`** ·
+> `0032` Meridian Ridge (22 nodes / 35 edges, fictional register, **seats
+> not people**) · `packages/spine/route/resolve.py`, §5.2's deterministic
+> resolution with the **rule path recorded** and `routing_exception`
+> carrying its **partial path**. The design's predicted defect did not
+> happen: routing's edge set is **DERIVED** from the ontology's
+> `routing_never` mark, proved by a FIFTH probe edge.
 >
-> **▶ G-16 IS OPEN — §6 step 4, ROUTING FROM A RATIFIED SYNTHETIC GRAPH
-> RELEASE**, following the founder's ruled order, which outranks a
-> delegate's ranking. The eighth door's top pick — AC-16's
-> registry-GENERATED access matrix — is **absorbed into G-16 as its
-> verification spine**, because routing is exactly when new surfaces and
-> existence-scoping arrive and a hand-picked witness list stops
-> surviving.
+> **⚠ PIECE 3 IS NEXT AND NOTHING OF IT EXISTS:** `route.resolved` /
+> `route.exception` are **NOT sealed to the chain** · the **calendar
+> window is accepted and ignored** (an accepted-and-unused parameter is a
+> lie in a signature — use it or remove it) · **human override with a
+> recorded reason is unbuilt** · the statespec's already-proven
+> `routing_success`/`routing_exception`/`manual_route` are **not yet
+> driven by the resolver** · **AC-11's property suite is unstarted** (its
+> ratified floor is 20 classes × 2,000 examples in CI = 40,000/run; the
+> full floor was declared at design time as NOT landing in this slice).
+>
+> **⚠ CARRIED FROM G-15, UNCURED AND NAMED:** the merge re-point tripwire
+> asserts a **LIVE COVENANT DEFECT inside the green** (owed to the merge
+> slice) · **AC-5 not met** · **AC-7 needs an operator screen** · the
+> a11y suite is real and **UNGATED** (Q-15).
 >
 > **⚠ STANDING, FOUNDER-FACING: do NOT run
 > `install-libration-initiation.sh` against this repo until he rules on
