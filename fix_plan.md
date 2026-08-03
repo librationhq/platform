@@ -550,6 +550,39 @@ sorted; checked items are pruned once their proof is in the record.*
       **NOT EXAMINED by the door:** the ~300 non-G-16 tests (§IX.3) ·
       `EXPLAIN` row-estimate inference as a side channel · multi-backup
       branch selection beyond the single-chain seed.
+      **THE ACCESS MATRIX IS DESIGNED (2026-08-03, while the third
+      door held the range; full doc `<scratchpad>/
+      g16_access_matrix_design.md`). THE CRUX IS NOT THE GENERATION.**
+      Enumerating every role × every surface is the easy half and is
+      genuinely total. **The hard half is what you ASSERT about each
+      cell** — and the tempting design, "each surface declares its
+      intended access and the test checks reality matches intent", is
+      **a hand-maintained list wearing a generated matrix's clothes**.
+      It goes stale the first time someone adds a surface and forgets to
+      declare it, and the test passes because there is nothing to compare
+      against. That is the exact class this campaign keeps finding.
+      **SO THE ASSERTION IS CHANGE-DETECTION OVER A GENERATED CORPUS,
+      NOT INTENT-MATCHING:** the matrix is generated so coverage is total
+      by construction · the GRANTED cells are pinned **with a reason
+      each**, so a new grant cannot appear silently · **and the TOTALS
+      are pinned, so a new surface with NO grants still moves a number**
+      — which is the part that earns "cannot stale", because a surface
+      nobody granted anything on is precisely the one a hand-written list
+      omits and never notices.
+      **THE FAILURE MODE DESIGNED AGAINST:** an approval test that
+      becomes a rubber stamp ("it failed, update the file, move on").
+      Two defences — every granted cell carries a REASON, so adding one
+      requires writing why; and the failure message says what the change
+      MEANS rather than printing a diff.
+      **WHAT IT CANNOT DO, said before building it:** it proves WHO may
+      reach a surface, never WHAT the surface shows — `console.queue`'s
+      shield and `graph.edges`' quarantine are read-time logic, and the
+      matrix would be equally green if a view projected a reporter's
+      name · it is catalog-scoped and sees GRANTS, not RLS policies · and
+      **`has_table_privilege` answers at TABLE granularity, so `0028`'s
+      COLUMN-level `input_refs` exclusion is invisible to it** and the
+      existing per-column tests must stay. **A matrix that looks total
+      invites the belief that it covers everything under it.**
       **⚠⚠ A DECLARED-IN-SCOPE ITEM FELL OUT OF MY OWN TRACKING, and I
       caught it by re-reading the scope line rather than my summary of
       it (2026-08-03, while the third door held the range).**
