@@ -16,16 +16,19 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-03 ~07:40 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-03 ~08:40 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
 > door and is kept for the history, not the position.
 >
-> Head **`70f7434`** · **339 python tests defined = collected = ran** ·
-> suite exit 0 · oracle exit 0 · apply harness exit 0 · `npm test` exit 0
-> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0030`.
+> Head **`daa9462`** (pushed) · **342 python tests defined = collected =
+> ran** · suite exit 0 · oracle exit 0 · apply harness exit 0 ·
+> `npm test` exit 0 (10) · `npm run build` exit 0 · tree clean ·
+> migrations `0015`–`0030`.
 >
-> **G-15's FOUR PIECES ARE ALL BUILT.** SIX doors have run on it; **every
-> one REFUSED and every one found a real class.** Their cures are landed
+> **G-15's FOUR PIECES ARE ALL BUILT.** SEVEN doors have run on it;
+> **every one REFUSED and every one found a real class.** The seventh
+> was the FIRST to return **zero P0/P1** (1 P2 · 3 P3) — the convergence
+> signal the campaign's own law names.** Their cures are landed
 > and docketed below. The sixth door's P1-1 was **the EIGHTH re-creation
 > of a defect this goal had already cured** — `0029` asked whether the
 > RUN's card was shredded while every other arm walked to the ancestor
@@ -38,13 +41,28 @@ sorted; checked items are pruned once their proof is in the record.*
 > proxy (the PAGE contains 911) that the root's own header satisfied.
 > Both fixed; all eight of the door's mutants CAUGHT 2/2.
 >
-> **⚠ A SEVENTH DOOR IS LIVE** on `8d39ac1..70f7434` — the cures
-> themselves, charged to assume a NINTH re-creation in `0030`'s CASE
-> chain. It may hold `door15g-` containers. Read its verdict before
-> editing the tree.
+> **THE SEVENTH DOOR REFUSED, AND ITS FINDING WAS THE NINTH
+> RE-CREATION — MINE.** Curing a P3 I converted a count check to a set
+> difference; it defeated a real attack and **silently stopped catching
+> a shadowed duplicate test method**. The guard whose docstring reads
+> *"a witness that is never collected reports exactly what a witness
+> that caught everything reports: silence"* could itself be silently
+> replaced — **and the commit that did it carried, in its own message,
+> the rule against exactly that.** Cured at `daa9462` (the detector
+> split into its own method after my FIRST cure put it inside the method
+> the shadow replaces and SURVIVED 0/2), plus a skip guard that asks the
+> OBJECT, a glob aligned to `unittest discover`'s own pattern, a
+> dead-render rejection for `Stranded`, and a **TRIPWIRE** for a merge
+> that re-points a report and launders the shred (uncured on purpose —
+> the fix is the merge slice's decision).
+>
+> **⚠ AN EIGHTH DOOR IS LIVE** on `70f7434..daa9462`, charged to assume
+> a TENTH re-creation, to prosecute the RATIFIED-FLOORS docket's own
+> quotations, and to answer the convergence question on evidence. It may
+> hold `door15h-` containers. Read its verdict before editing the tree.
 >
 > **THE CLOSE IS DRAFTED AND NOT YET LANDED** (`<scratchpad>/
-> g15_close_v2.md`). It leads with what is NOT done, which is the point:
+> g15_close_v2.md`, now v3 with the seventh door folded in). It leads with what is NOT done, which is the point:
 > **AC-5 is NOT MET** (D-082 — the onset arithmetic; the tripwire asserts
 > 6.063s against a 5.0s floor) · **AC-7 CANNOT CLOSE IN G-15 AT ALL** —
 > it reads "on BOTH surfaces" and there is no operator screen · the
