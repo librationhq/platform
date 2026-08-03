@@ -65,14 +65,24 @@ class GraphReleaseTest(unittest.TestCase):
                     ("zone-north", "site_zone", "North Zone", "asserted_fact"),
                     ("zone-guess", "site_zone", "A Zone The Model Inferred",
                      QUARANTINED)):
+                # **A CONJECTURE MUST SAY HOW IT WAS PRODUCED.** `0036`
+                # requires `method_model` and `confidence` on every
+                # non-`asserted_fact` row, because §6.1 promises a
+                # hypothesis can be "compared, challenged, and disproven
+                # as a first-class claim" and none of that is possible
+                # without them. This fixture used to insert a quarantined
+                # node with neither, and the new CHECK refused it — the
+                # law catching a test rather than the other way round.
+                inference = (None, None) if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001", 0.62)
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,%s,%s,%s,%s,%s)",
+                    "epistemic_class, provenance, method_model, confidence) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     (T1, RELEASE, ONTOLOGY, node_id, node_type, label, klass,
                      '{"source_document": "campus-plan.pdf", "page": 3,'
-                     ' "ingestion_run": "g16-p1"}'))
+                     ' "ingestion_run": "g16-p1"}', *inference))
             cur.execute(
                 "INSERT INTO spine.graph_edges (tenant_id, release_id, "
                 "ontology_release, edge_type, src_node, dst_node, "
@@ -158,13 +168,16 @@ class GraphReleaseTest(unittest.TestCase):
             for node_id, klass in (("q-src", QUARANTINED),
                                    ("q-dst", QUARANTINED),
                                    ("q-real", "asserted_fact")):
+                inference = (None, None) if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001", 0.55)
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,%s,'duty_seat',%s,%s,'{}') "
+                    "epistemic_class, provenance, method_model, confidence) "
+                    "VALUES (%s,%s,%s,%s,'duty_seat',%s,%s,'{}',%s,%s) "
                     "ON CONFLICT DO NOTHING",
-                    (T1, RELEASE, ONTOLOGY, node_id, node_id, klass))
+                    (T1, RELEASE, ONTOLOGY, node_id, node_id, klass,
+                     *inference))
             for src, dst in (("q-src", "q-real"), ("q-real", "q-dst")):
                 cur.execute(
                     "INSERT INTO spine.graph_edges (tenant_id, release_id, "
@@ -334,6 +347,85 @@ class GraphReleaseTest(unittest.TestCase):
             "instead of ALWAYS on the graph table — 0035's event trigger "
             "did not fire, so the guard is a snapshot again and the next "
             "migration re-opens replica-mode bypass with nothing to say so")
+
+    def test_a_DERIVED_FACT_cannot_exist_without_a_RATIFIED_RULE(self):
+        """**§6.1's parenthetical, enforced where the law puts it.**
+
+        *"v1 releases admit `asserted_fact` (and `derived_fact` **only
+        under a ratified derivation rule**) … The release **validator**
+        enforces the class gate."* Before `0036` a `derived_fact` duty
+        seat behind an asserted edge **resolved live as the owner of a
+        card** — an inference the graph never ratified, accountable for
+        someone's report. A door found it independently while I did.
+
+        **MY FIRST CURE WAS AT THE WRONG LAYER** and re-reading the
+        clause is what caught it: I had prepared a narrowing of the
+        routing views, but "releases ADMIT" governs what a release may
+        CONTAIN. A narrowed view hides the row from routing and leaves it
+        inside a ratified release — symptom cured, law unmet.
+
+        So the gate is a KEY: `spine.derivation_rules` is empty in v1,
+        and **the emptiness is the enforcement**. No filter is hiding
+        anything; there is simply nothing lawful for a derived fact to
+        reference.
+        """
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance, method_model, confidence) "
+                    "VALUES (%s,%s,%s,'derived-no-rule','duty_seat','x',"
+                    "'derived_fact','{}','some-model',0.9)",
+                    (T1, RELEASE, ONTOLOGY))
+            # And naming a rule that was never ratified is refused too —
+            # by the FOREIGN KEY, so "ratified" means a row exists, not
+            # that a string looked plausible.
+            with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance, method_model, confidence, "
+                    "derivation_rule) VALUES (%s,%s,%s,'derived-fake-rule',"
+                    "'duty_seat','x','derived_fact','{}','m',0.9,"
+                    "'a-rule-nobody-ratified')",
+                    (T1, RELEASE, ONTOLOGY))
+
+    def test_v1_ratifies_NO_derivation_rule_so_the_class_is_CLOSED(self):
+        """The emptiness IS the enforcement, so it gets asserted rather
+        than assumed. If a rule is ever ratified this test fails, which
+        is correct: that is a governance event and should not pass
+        silently."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.derivation_rules")
+            self.assertEqual(
+                cur.fetchone()[0], 0,
+                "a derivation rule exists. If that was ratified "
+                "deliberately, record it and update this test; if it "
+                "appeared by accident, `derived_fact` rows can now be "
+                "created and routed")
+
+    def test_a_CONJECTURE_must_say_how_it_was_PRODUCED(self):
+        """§6.1: every assertion carries its class *with provenance,
+        method/model, confidence, and expiry*. `0031` had provenance and
+        none of the other three.
+
+        It matters least for the seed (all `asserted_fact`, where the
+        source document IS the method) and most for the class the law
+        exists to house: FH-6 promises a hypothesis can be "stored,
+        compared, challenged, and disproven as a first-class claim", and
+        **none of that is possible without the method that produced it or
+        the confidence it carried.** A quarantine with nowhere to record
+        them is a holding pen.
+        """
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,'bare-conjecture','duty_seat','x',"
+                    "'hypothesis','{}')", (T1, RELEASE, ONTOLOGY))
 
     def test_the_view_is_DEFINER_and_BARRIER_after_apply(self):
         """`CREATE OR REPLACE VIEW` erases reloptions — measured on PG

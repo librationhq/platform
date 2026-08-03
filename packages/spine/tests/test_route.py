@@ -86,13 +86,19 @@ class RouteResolutionTest(unittest.TestCase):
             for node_id, klass, ntype in (
                     ("zz-conjectured-seat", "hypothesis", "duty_seat"),
                     ("zz-witness-asset", "asserted_fact", "asset")):
+                # `0036` requires a conjecture to carry its method and
+                # confidence; an `asserted_fact` carries them in its
+                # provenance instead.
+                inference = (None, None) if klass == "asserted_fact" else (
+                    "claude-haiku-4-5/20251001", 0.71)
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                    "epistemic_class, provenance, method_model, confidence) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "ON CONFLICT DO NOTHING",
                     (T1, "meridian-ridge-graph/v0", ONTOLOGY, node_id,
-                     ntype, node_id, klass, prov))
+                     ntype, node_id, klass, prov, *inference))
             # The edge is ASSERTED. Only its destination is quarantined —
             # which is the shape that defeated the node-level gate.
             cur.execute(

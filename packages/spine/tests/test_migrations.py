@@ -342,6 +342,19 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `CREATE EVENT TRIGGER` only add. Listed so the reason sits where
     # the next reader looks.
     "0035": [],
+    # 0036 implements §6.1's epistemic-class sentence where the law puts
+    # it. My first cure narrowed the READ views; re-reading the clause
+    # caught that "releases ADMIT" governs what a release may CONTAIN and
+    # "the release VALIDATOR enforces the class gate" — write time. A
+    # narrowed view hides an unratified derived fact from routing while
+    # leaving it inside a ratified release: symptom cured, law unmet.
+    # No weakening shapes — `CREATE TABLE`, `ADD COLUMN` and `ADD
+    # CONSTRAINT` only tighten. Listed so the reasoning sits where the
+    # next reader looks, and because the NULLABILITY is forced rather
+    # than chosen: `NOT NULL` on the three new companion columns would
+    # need `0032`'s rows backfilled, and `spine.graph_nodes` is
+    # INSERT-only at rest, so the covenant refuses the UPDATE.
+    "0036": [],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

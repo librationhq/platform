@@ -358,7 +358,7 @@ sorted; checked items are pruned once their proof is in the record.*
       DB · `test_api`'s `setUp` not clearing the damper's burst memory.
       **→ folded into the standing §IX.3 debt.**
 
-- [ ] **FOUND BY ME 2026-08-03, reading §6.1 against the code while the
+- [x] **CURED AT `0036` · FOUND BY ME 2026-08-03, reading §6.1 against the code while the
       second door held the range: `derived_fact` IS ADMITTED WITH NO
       RATIFIED DERIVATION RULE, because the mechanism does not exist.**
       §6.1, verbatim: *"v1 releases admit `asserted_fact` (and
@@ -398,7 +398,27 @@ sorted; checked items are pruned once their proof is in the record.*
       holds `spine-intake-test-pg`, so this cannot be RUN, and landing an
       unrun migration is the same error as committing an unrun test.
 
-- [ ] **FOUND 2026-08-03 BY THE SAME RE-READING · THREE OF THE FOUR
+- [x] **CURED AT `0036`, AND THE COVENANT FORCED THE SHAPE.** The three
+      companion columns are NULLABLE, which is not a preference: `NOT
+      NULL` would need `0032`'s rows backfilled, and `spine.graph_nodes`
+      is **INSERT-only at rest**, so the covenant that makes this store
+      trustworthy REFUSES the `UPDATE`. **The completeness requirement
+      and the immutability covenant genuinely conflict for rows that
+      already exist**, and the recorded resolution is: the columns exist
+      on every row · they are REQUIRED for the two classes that cannot
+      mean anything without them · rows written before `0036` keep NULLs
+      that no later migration may quietly fill · and a future release
+      supplies them **by being a new release**, which is how everything
+      else in this schema changes.
+      **AND THE NEW LAW IMMEDIATELY REFUSED AN EXISTING FIXTURE** — a
+      `hypothesis` node inserted with no method and no confidence. I
+      fixed the fixture rather than the CHECK: three test fixtures now
+      say which model produced a conjecture and how confident it was,
+      which is the point of the clause. 3 mutants CAUGHT 2/2 (the
+      derived-needs-a-rule CHECK · the derivation FK · the
+      method/confidence CHECK).
+      *(Original finding, kept:)*
+- [x] **FOUND 2026-08-03 BY THE SAME RE-READING · THREE OF THE FOUR
       COMPANIONS §6.1 REQUIRES ARE ABSENT FROM THE SCHEMA.** Verbatim:
       *"every graph-shaped assertion carries `epistemic_class ∈
       {asserted_fact, derived_fact, hypothesis}` **with provenance,
