@@ -16,51 +16,51 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-03 ~16:30 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-03 ~20:30 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER**, which narrates the fourth
 > door of G-15 and is kept for the history, not the position.
 >
-> Head **`bc5f61c`** (pushed) · **388 python defined = collected = ran** ·
-> suite exit 0 · oracle exit 0 · apply harness exit 0 · `npm test` exit 0
-> (10) · `npm run build` exit 0 · tree clean · migrations `0015`–`0035`.
+> Head **`fb7a574`** (pushed) · **415 python defined = collected = ran** ·
+> suite exit 0 · oracle exit 0 · apply harness exit 0 · tree clean ·
+> migrations `0015`–`0037`. (`npm` untouched since `1db6008`; it is not
+> evidence about any commit since.)
 >
-> **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3, the
-> evidence-bearing operator console, on EIGHT doors, every one REFUSED.
-> Its closing record leads with what is NOT done, which is the point.
+> **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
+> every one REFUSED. Its closing record leads with what is NOT done.
 >
 > **▶ G-16 IS IN FLIGHT — §6 step 4, ROUTING FROM A RATIFIED SYNTHETIC
-> GRAPH RELEASE. Pieces 1–3 built; TWO doors have run.** The FIRST
-> REFUSED and found the eleventh re-creation: **a model's conjectured
-> duty seat became the SEALED owner of a real card** — the node gate
-> filtered the class and the EDGE gate did not exist, while routing
-> reaches an owner THROUGH an edge. Cured at `0033` in the VIEW. The
-> **SECOND ADMITTED** and could not break those cures, but proved
-> **`0034` was a snapshot, not a law** — a `pg_dump`/restore reverts all
-> 26 internal RI triggers and the replica-mode bypass returns. Cured at
-> `0035`: an idempotent function, an event trigger, and the catalog
-> tripwire the covenant triggers already had and these had none.
+> GRAPH RELEASE. Pieces 1–3 built; THREE doors have run.** The FIRST
+> REFUSED — **a model's conjectured duty seat became the SEALED owner of
+> a real card** (cured at `0033`, in the VIEW). The SECOND ADMITTED but
+> proved **`0034` was a snapshot, not a law** (cured at `0035`). The
+> THIRD ADMITTED `0036`'s class gate after failing to break it, and
+> found that **`0036`'s own header enumerated three companions while its
+> CHECK enforced two** (cured at `0037`).
 >
 > **⚠ NOT DONE IN G-16 — read this before believing any green:**
-> **AC-11's property suite is DRAFTED, REVISED TWICE, AND HAS NEVER
-> RUN** (`<scratchpad>/test_route_properties.py`; it stays out of the
-> repo until it runs) · **NOTHING ROUTES A REAL CARD — no live intake
-> path calls the resolver** · existence-scoping owed · **two §6.1 cures
-> are prepared and unlanded**: `derived_fact` is admitted with no
-> ratified derivation rule, and three of the four companions §6.1
-> requires (`method/model`, `confidence`, `expiry`) are absent from the
-> schema.
+> **the AC-16-shaped generated ACCESS MATRIX (declared in scope at
+> opening, designed, NOT BUILT)** · **existence-scoping (declared in
+> scope, NOT BUILT)** · **NOTHING ROUTES A REAL CARD — no live intake
+> path calls the resolver** · **five suite defects the third door named,
+> docketed and uncured** (`p18` a mislabeled near-tautology · `p12`
+> decorative · no property pins the rule path to the ACTUAL walk ·
+> `p19`/`p20` blind to a same-named cross-tenant leak · graph-release
+> SELECTION at zero coverage) · the full AC-11 floor · **and AC-11's
+> four REACH classes CANNOT close here at all, because §5.5 does not
+> exist.**
 >
 > **⚠ CARRIED FROM G-15, UNCURED AND NAMED:** the merge re-point
-> tripwire asserts a **LIVE COVENANT DEFECT inside the green** (owed to
-> the merge slice) · **AC-5 not met** · **AC-7 needs an operator
-> screen** · the a11y suite is real and **UNGATED** (Q-15).
+> tripwire asserts a **LIVE COVENANT DEFECT inside the green** · **AC-5
+> not met** · **AC-7 needs an operator screen** · the a11y suite is real
+> and **UNGATED** (Q-15).
 >
 > **⚠ HONESTY ABOUT THE GREEN:** "suite 0 · oracle 0 · apply 0" is **ONE
 > nested witness reported three times** — the oracle's GATES literally
-> run the suite and the apply harness. And oracle-green does NOT mean
-> the six covenant GATE_CHECKS ran: all six are placeholders that never
-> execute while `checks_ok` stays true, **`pii-lint` among them, so the
-> oracle does not lint person-data.**
+> run the suite and the apply harness. Oracle-green does NOT mean the six
+> covenant GATE_CHECKS ran: all six are placeholders that never execute
+> while `checks_ok` stays true, **`pii-lint` among them, so the oracle
+> does not lint person-data.** And **a logical restore must run
+> `SELECT spine.harden_graph_ri();`** — `pg_dump` does not preserve it.
 >
 > **⚠ STANDING, FOUNDER-FACING: do NOT run
 > `install-libration-initiation.sh` against this repo until he rules on
