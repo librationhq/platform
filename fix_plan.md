@@ -16,13 +16,12 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~02:50 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~04:25 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`85d5f3c`** (pushed; the close-record commit follows it) ·
-> **ORACLE GREEN, one process: 430 python defined = collected = ran ·
-> pins ✓ · apply harness ✓ over migrations `0015`–`0039`** · tree clean
-> · remote current. (`npm` untouched since `1db6008`; it is not evidence
+> Head **`43f815f`** (pushed) · **ORACLE GREEN, one process: 442 python
+> defined = collected = ran · pins ✓ · apply harness ✓ over migrations
+> `0015`–`0040`** · tree clean · remote current. (`npm` untouched since `1db6008`; it is not evidence
 > about any commit since.)
 >
 > **✅ G-16 CLOSED 2026-08-04** — §6 step 4 on FOUR doors (two REFUSED,
@@ -33,10 +32,16 @@ sorted; checked items are pruned once their proof is in the record.*
 > §5.5 · `card_evidence` outside 0038's scoping · Q-17's same-day tie ·
 > the ~300-test content audit standing.
 >
-> **▶ G-17 IS OPEN — §6 Phase 1's FIFTH ruled scope item: WORK ORDER IN
-> OUR OWN STORE (CMMS adapter built to the contract, STUBBED AT THE
-> WIRE).** Scope must be DECLARED at the first build turn, with what
-> will NOT land named at design time, before any code.
+> **▶ G-17 IN FLIGHT — piece 1 BUILT at `43f815f` (pushed): migration
+> `0040` (the store; THE LEASE IS THE SCHEMA) · contract/v1 with two
+> honest implementations (the stub cannot return Created) ·
+> RedactedPacketView (the shield as a type; elevated minimal) · 12
+> witnesses · AC-10's founder leg met at the full 100 · a survived
+> sabotage exposed the dead-letter lease release, cured with
+> generation-scoped keys + the close path. ORACLE GREEN one process:
+> 442 defined = collected = ran · migrations `0015`–`0040`.**
+> Remaining in G-17: the slice's DOOR (none has run), then per its
+> verdict the close. Scope + not-landing list: the G-17 entry below.
 >
 > **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
 > every one REFUSED. Its closing record leads with what is NOT done.
