@@ -550,6 +550,38 @@ sorted; checked items are pruned once their proof is in the record.*
       **NOT EXAMINED by the door:** the ~300 non-G-16 tests (§IX.3) ·
       `EXPLAIN` row-estimate inference as a side channel · multi-backup
       branch selection beyond the single-chain seed.
+      **⚠⚠ A DECLARED-IN-SCOPE ITEM FELL OUT OF MY OWN TRACKING, and I
+      caught it by re-reading the scope line rather than my summary of
+      it (2026-08-03, while the third door held the range).**
+      G-16's opening declared FOUR things in scope: the graph release ·
+      the routing decision + its recorded reason · **existence-scoping**
+      · and **the AC-16-shaped registry-GENERATED access matrix as this
+      slice's VERIFICATION SPINE**. The last two are **UNBUILT**, and the
+      matrix had stopped appearing in my running "NOT DONE" list
+      entirely — several STATE blocks name existence-scoping and omit it.
+      **THE OMISSION IS WORSE THAN AN ORDINARY GAP, because I argued FOR
+      that item at length at opening.** The opening record says the
+      eighth door's top recommendation is *"ABSORBED HERE rather than
+      deferred, because routing is precisely when the matrix earns its
+      keep"* — routing adds surfaces and roles, and a hand-picked witness
+      list will not survive that. **Making that argument and then
+      quietly dropping the item means the argument was used to justify a
+      scope and then not honoured.** A close written from the summary
+      rather than the scope line would have reported G-16 complete with
+      its declared verification spine missing.
+      **WHY IT MATTERS BEYOND BOOKKEEPING:** D-058 ratifies an access
+      matrix *"GENERATED from the live role + surface registries (100% ×
+      100% coverage, **cannot stale**)"*, and this goal added **four new
+      `graph.*` surfaces and two new roles** — exactly the growth that a
+      hand-maintained list silently fails to cover. Every defect the
+      G-15 doors found was a guard that could stale, narrow, or handpick;
+      this is the canon-prescribed structural cure, and it is the piece
+      still absent.
+      **→ NOT BUILT: (a) the generated access matrix · (b)
+      existence-scoping.** Neither can start while a door holds the
+      containers; both are G-16's remaining build work, and **G-16 does
+      not close without them or without an explicit founder-facing
+      re-scope.**
       **✅ AC-11's SUITE IS BUILT, RUN AND SABOTAGED
       (`test_route_properties.py`, 22 tests).** 20 property classes named
       and defined · a seeded generative harness at CI-affordable depth
