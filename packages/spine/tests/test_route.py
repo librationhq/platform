@@ -447,6 +447,105 @@ class RouteSealAndStateTest(unittest.TestCase):
                         "ORDER BY created_at", (T1, card_id))
             return cur.fetchall()
 
+    def _elevate(self, card_id):
+        """One ELEVATED report on the card. Everything else about the
+        card stays as `_triaged_card` made it, so elevation is the only
+        discriminator between these witnesses and their siblings."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, shield_level, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'unverified', 'elevated', "
+                "'a matter under shield', '{}', 'normal')", (T1, card_id))
+
+    def _implicated_refs(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT implicated_refs FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card_id))
+            return cur.fetchone()[0]
+
+    def test_an_ELEVATED_card_is_never_HANDED_to_its_resolved_chain(self):
+        """**W6-3's existence-scoping, the routing half (0038).**
+
+        The resolved chain — owner + backups, the seats that would have
+        RECEIVED the card — is the presumptive implicated chain of an
+        elevated report. Handing the card to that chain is the maximal
+        existence leak: the implicated person learns "a report about me
+        exists" from the very console that promised care. So the machine
+        refuses, seals the reason WITH the scope and the scope's basis
+        (presumed, never confirmed), records the scope on the card for
+        the queue's read-time predicate, and leaves placement to a named
+        human — whose §5.2 override this gate deliberately cannot bind."""
+        card = self._triaged_card()
+        self._elevate(card)
+        out = route_card(self.conn, tenant_id=T1, card_id=card,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours", now=NOW)
+        self.assertIsInstance(out, RoutingException,
+                              "an elevated card was HANDED to its own "
+                              "presumptive implicated chain")
+        self.assertIn("presumptively implicated", out.reason)
+        self.assertEqual(out.partial_path, (),
+                         "the refusal's return value walks the chain hop "
+                         "by hop — the scope belongs in the sealed record, "
+                         "once, not in a return value")
+        self.assertEqual(self._card(card)[0], "routing_exception")
+        lit, payload = self._events(card)[0]
+        self.assertEqual(lit, "route.exception")
+        self.assertIn("seat-doors-access", payload["implicated_scope"],
+                      "the seat that would have received the card is not "
+                      "in the sealed scope — the scoping protects nobody")
+        self.assertEqual(payload["implicated_scope_basis"],
+                         "presumed_from_resolved_chain",
+                         "the scope is sealed as a FACT — presumed shown "
+                         "as confirmed, in the record that cannot be "
+                         "repaired")
+        refs = self._implicated_refs(card)
+        self.assertEqual(sorted(refs), payload["implicated_scope"],
+                         "the card's recorded scope and the sealed scope "
+                         "disagree — the queue will enforce one story and "
+                         "the audit will read another")
+
+    def test_a_DEFAULT_card_on_the_same_graph_still_ROUTES_with_no_scope(self):
+        """The two-sided half: elevation is the discriminator, and a
+        card carrying an ordinary report keeps the ordinary outcome. A
+        gate that refused every card would pass the witness above."""
+        card = self._triaged_card()
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, shield_level, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'unverified', 'default', "
+                "'an ordinary matter', '{}', 'normal')", (T1, card))
+        out = route_card(self.conn, tenant_id=T1, card_id=card,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours", now=NOW)
+        self.assertIsInstance(out, Assignment)
+        self.assertIsNone(self._implicated_refs(card),
+                          "a scope was recorded on a card nothing shields")
+
+    def test_an_ELEVATED_card_with_NO_owner_is_a_PLAIN_exception(self):
+        """The derivation rule's boundary: only seats that would have
+        RECEIVED the card are scoped. No owner resolved means no chain
+        would have received it — the refusal is the ordinary one, with
+        no scope invented for it."""
+        card = self._triaged_card()
+        self._elevate(card)
+        out = route_card(self.conn, tenant_id=T1, card_id=card,
+                         issue_class="condition.pest",
+                         entities=["asset-hvac-cedar"], urgency="normal",
+                         calendar_window="business_hours", now=NOW)
+        self.assertIsInstance(out, RoutingException)
+        self.assertNotIn("presumptively implicated", out.reason)
+        _lit, payload = self._events(card)[0]
+        self.assertNotIn("implicated_scope", payload)
+        self.assertIsNone(self._implicated_refs(card))
+
     def test_a_resolved_route_moves_the_card_AND_seals_its_reason(self):
         card = self._triaged_card()
         out = route_card(self.conn, tenant_id=T1, card_id=card,

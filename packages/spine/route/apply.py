@@ -67,7 +67,8 @@ def _guard_and_effect(action_name, base_now):
     return after
 
 
-def _commit(conn, tenant_id, card_id, action_name, payload, expect_base):
+def _commit(conn, tenant_id, card_id, action_name, payload, expect_base,
+            implicated_refs=None):
     """One transaction, §5.7: the card moves and its proof event stages
     together, or neither happens.
 
@@ -81,12 +82,19 @@ def _commit(conn, tenant_id, card_id, action_name, payload, expect_base):
     literal = _literal(action_name)
     with conn.transaction():
         with conn.cursor() as cur:
+            # `implicated_refs=None` means DO NOT TOUCH — the COALESCE
+            # keeps one static statement instead of a branching UPDATE.
+            # The only caller passing a value is the elevated refusal
+            # (0038): the scope rides the same CAS transaction as the
+            # state move and the seal, or none of the three happen.
             cur.execute(
                 "UPDATE spine.cards SET base = %s, resolve = %s, "
-                "protect = %s WHERE tenant_id = %s AND card_id = %s "
+                "protect = %s, "
+                "implicated_refs = COALESCE(%s, implicated_refs) "
+                "WHERE tenant_id = %s AND card_id = %s "
                 "AND base = %s",
                 (after.base.value, after.resolve.value, after.protect.value,
-                 tenant_id, card_id, expect_base))
+                 implicated_refs, tenant_id, card_id, expect_base))
             if cur.rowcount != 1:
                 cur.execute("SELECT base FROM spine.cards WHERE "
                             "tenant_id = %s AND card_id = %s",
@@ -107,6 +115,20 @@ def _actor(ref: str) -> dict:
     return {"_actor": {"type": "system_job", "ref": ref}}
 
 
+def _card_is_elevated(conn, tenant_id, card_id) -> bool:
+    """CARD-scoped, the same aggregation the queue uses. 0016 was
+    written against the mixed-scope defect — a card judged by its
+    representative row while a sibling report was elevated — and that
+    defect must not be rebuilt here: a card's shield is `bool_or` over
+    ALL its reports."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT bool_or(shield_level = 'elevated') FROM spine.reports "
+            "WHERE tenant_id = %s AND card_id = %s", (tenant_id, card_id))
+        row = cur.fetchone()
+    return bool(row and row[0])
+
+
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
                now) -> Assignment | RoutingException:
@@ -124,6 +146,44 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
         outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
                           entities=entities, urgency=urgency,
                           calendar_window=calendar_window, now=now)
+    if isinstance(outcome, Assignment) and _card_is_elevated(
+            conn, tenant_id, card_id):
+        # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
+        # resolved chain — owner + backups, the seats that would have
+        # RECEIVED the card — is the PRESUMPTIVE implicated chain of an
+        # elevated report, derived from the actual walk and never
+        # hand-picked. Handing the card to that chain is the maximal
+        # existence leak, so the machine refuses: `routing_exception`,
+        # with the reason, the scope, and the scope's BASIS sealed —
+        # presumed is never shown as confirmed, and a named human takes
+        # it from there (§5.2's override path is untouched by design:
+        # the machine binds its own power, never the human's).
+        scope = sorted({outcome.owner_ref, *outcome.backups})
+        reason = (
+            "elevated card: the resolved chain is presumptively "
+            "implicated (W6-3), and no shield-cleared assignment "
+            "surface exists yet (0015) — a named human must place this "
+            "card")
+        payload = {
+            "reason": reason,
+            "implicated_scope": scope,
+            "implicated_scope_basis": "presumed_from_resolved_chain",
+            "reached": list(outcome.reached),
+            "unknown_entities": list(outcome.unknown_entities),
+            "graph_release": outcome.release_id,
+            **_actor("route.resolve"),
+        }
+        _commit(conn, tenant_id, card_id, "routing_exception", payload,
+                expect_base="triaged", implicated_refs=scope)
+        # `partial_path=()` on purpose: returning the walk would hand
+        # the caller the chain hop by hop. The sealed record names the
+        # protected set exactly once, as `implicated_scope`, where the
+        # audit needs it — a return value is not the audit.
+        return RoutingException(
+            reason=reason, reached=outcome.reached, partial_path=(),
+            release_id=outcome.release_id,
+            unknown_entities=outcome.unknown_entities)
+
     if isinstance(outcome, Assignment):
         payload = {
             "owner_ref": outcome.owner_ref,

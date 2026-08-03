@@ -367,6 +367,33 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # compared, thresholded or calibrated — the three things it is for.
     # No weakening shapes; ADD CONSTRAINT only tightens.
     "0037": [],
+    # 0038 pays the existence-scoping debt 0015 declared and dated: an
+    # ELEVATED card's row is withheld from a reader claiming a seat in
+    # its recorded implicated chain (W6-3), the chain being the seats
+    # routing would have DELIVERED the card to — recorded by the elevated
+    # refusal in route/apply.py as a PRESUMPTION with its basis sealed.
+    # Two weakening shapes, in file order:
+    #   `GRANT` — ONE column, `spine.cards.implicated_refs`, to the
+    #   DEFINER OWNER, because the queue's new predicate reads it. It is
+    #   enforcement, not display: the view never projects it. The owner's
+    #   column reach is pinned BY NAME in test_console.py and that pin
+    #   widened in the same commit, with this reason — which is the
+    #   review this list means by "reviewed".
+    #   `CREATE OR REPLACE VIEW` — `console.queue` gains the scoping
+    #   predicate. Every term is card-level (report rows leave together,
+    #   so `report_count` cannot lie), elevation is re-checked inside the
+    #   predicate rather than trusted from the writer, and the fail
+    #   direction is chosen out loud: `COALESCE(…, false)`, so a reader
+    #   with NO seat context sees the row — 0015's aging-harm judgment
+    #   stands, and Q-13 owns making seat identity real.
+    # RE-WITNESSED LIVE in db/apply_harness.py §4b-queue (three-sided:
+    # implicated seat silent · bystander sees the SHIELDED shape ·
+    # fresh-session no-claim sees the row, which is the COALESCE's NULL
+    # path exercised for real — each psql probe is its own session) and
+    # in test_console.py + test_route.py by five sabotages, all CAUGHT,
+    # one only after the no-claim leg moved to a fresh connection
+    # because a shared session turns "never set" into "empty string".
+    "0038": ["GRANT", "CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

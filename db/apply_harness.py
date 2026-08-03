@@ -455,6 +455,57 @@ def main() -> int:
               "shape) · its own projection readable · no-context empty · "
               "empty ancestry WITHHELD live (fail-closed)")
 
+        # 4b-queue · 0038's existence-scoping, THREE-SIDED on real rows.
+        # W6-3: an elevated card's EXISTENCE is withheld from a reader
+        # claiming a seat in its recorded implicated chain. Each psql()
+        # here is its own process and therefore its own SESSION — so the
+        # no-claim probe is the GENUINE never-set case (`current_setting`
+        # returns NULL, not the empty string a shared session degrades
+        # to), which is exactly the COALESCE fail-direction the suite
+        # could only witness from a fresh connection.
+        E2 = "00000000-0000-4000-8000-0000000000e2"
+        psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+             f"('{TENANT}', '{E2}');", tenant=TENANT)
+        psql("INSERT INTO spine.reports (tenant_id, card_id, "
+             "source_channel, verification_tier, shield_level, "
+             "content_text, provenance, intake_priority) VALUES "
+             f"('{TENANT}', '{E2}', 'member_web', 'unverified', "
+             "'elevated', 'a matter under shield', '{}', 'normal');",
+             tenant=TENANT)
+        psql(f"UPDATE spine.cards SET implicated_refs = "
+             f"ARRAY['seat-facilities-lead'] WHERE card_id = '{E2}';",
+             tenant=TENANT)
+        assert psql("SET ROLE spine_console_reader;"
+                    "SET app.reader_seat = 'seat-facilities-lead';"
+                    f"SELECT count(*) FROM console.queue WHERE card_id = "
+                    f"'{E2}';", tenant=TENANT) == "0",             "the IMPLICATED seat can see the elevated card EXISTS — the "             "retaliation window W6-3 names is open on the live view"
+        assert psql("SET ROLE spine_console_reader;"
+                    "SET app.reader_seat = 'seat-grounds-night';"
+                    "SELECT content_withheld::text || ',' || "
+                    "coalesce(content_text, 'NULL') FROM console.queue "
+                    f"WHERE card_id = '{E2}';", tenant=TENANT)             == "true,NULL",             "a bystander seat lost the row (aging harm) or saw shielded "             "content through it (the worse harm)"
+        assert psql("SET ROLE spine_console_reader;"
+                    f"SELECT count(*) FROM console.queue WHERE card_id = "
+                    f"'{E2}';", tenant=TENANT) == "1",             "with NO seat context the elevated card vanished for "             "everyone — the predicate's NULL poisoned the WHERE and the "             "aging harm 0015 refused is back"
+        # **THE FIXTURE IS WITHDRAWN, and the reason is another
+        # probe's vacuity belt.** The two-tenant isolation census later
+        # in this file counts `spine.reports` WHOLE and asserts exactly
+        # the two rows it inserts itself — "both must really exist,
+        # otherwise 'sees 1' is an empty witness a failed INSERT would
+        # satisfy just as well." Leaving this elevated report in place
+        # turned that 2 into a 3 and the census red — the guard doing
+        # its job against MY fixture. Withdrawing mine keeps both
+        # witnesses meaning what they say; widening the census to
+        # absorb foreign rows would have dulled its point.
+        psql(f"DELETE FROM spine.reports WHERE card_id = '{E2}';",
+             tenant=TENANT)
+        psql(f"DELETE FROM spine.cards WHERE card_id = '{E2}';",
+             tenant=TENANT)
+        print("• queue existence-scoping (0038): implicated seat SILENT "
+              "on real rows · bystander sees the SHIELDED shape · "
+              "fresh-session no-claim sees the row (the COALESCE's NULL "
+              "path, live) · fixture withdrawn behind itself")
+
         # 5 · the sealed store's teeth — INSERT as the app role (RLS-real);
         # UPDATE/DELETE as postgres (superuser bypasses RLS and privilege but
         # NOT the trigger — which is exactly the belt the trigger is).

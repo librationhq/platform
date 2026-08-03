@@ -78,14 +78,19 @@ class ConsoleReadPathTest(unittest.TestCase):
                 (tenant, card, reporter, shield, text, priority))
         return str(card)
 
-    def _as_reader(self, sql, tenant=T1):
+    def _as_reader(self, sql, tenant=T1, seat=None):
         """Run one statement under the reduced role, returning rows or the
-        exception class name."""
+        exception class name. `seat` claims a reader seat for 0038's
+        existence-scoping predicate — a CLAIM, like the tenant GUC, and
+        LOCAL so it dies with the transaction."""
         with self.conn.transaction():
             with self.conn.cursor() as cur:
                 cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
                 cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                             (tenant,))
+                if seat is not None:
+                    cur.execute("SELECT set_config('app.reader_seat', %s, "
+                                "true)", (seat,))
                 try:
                     cur.execute(sql)
                     return cur.fetchall()
@@ -548,6 +553,85 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertFalse(by_card[self.own].content_withheld)
         self.assertIsNotNone(by_card[self.own].content_text)
 
+    def test_an_ELEVATED_cards_EXISTENCE_is_scoped_from_the_implicated_seat(self):
+        """**W6-3 / 0038, the read half.** 0015 withheld CONTENT and
+        showed the ROW, and declared existence-scoping owed the moment
+        routing could name the implicated chain. Routing now names it
+        (`spine.cards.implicated_refs`, recorded by the elevated
+        refusal — witnessed in `test_route.py`; this test sets the
+        column directly because it is the VIEW's unit, not the path's).
+
+        Three readers, three answers, all asserted:
+        the implicated seat does not learn the card EXISTS; an
+        unimplicated seat sees the shielded row; a reader claiming no
+        seat sees it too, because 0015's aging-harm judgment stands and
+        Q-13 owns making seat identity real."""
+        card = self._seed(T1, "a matter under shield", priority="normal",
+                          shield="elevated")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET implicated_refs = "
+                        "ARRAY['seat-facilities-lead'] WHERE tenant_id = %s "
+                        "AND card_id = %s", (T1, card))
+        q = f"SELECT card_id::text FROM console.queue"
+        implicated = [r[0] for r in self._as_reader(q, seat="seat-facilities-lead")]
+        self.assertNotIn(card, implicated,
+                         "the implicated seat can see that the card EXISTS "
+                         "— the retaliation window W6-3 names is open")
+        bystander = [r[0] for r in self._as_reader(q, seat="seat-grounds-night")]
+        self.assertIn(card, bystander,
+                      "an UNIMPLICATED seat lost the row — that is the "
+                      "aging harm the shield was never meant to cause")
+        # **THE NO-CLAIM LEG NEEDS A CONNECTION WHERE THE GUC HAS
+        # NEVER EXISTED.** On this class's shared connection an earlier
+        # `set_config(..., LOCAL)` DEFINES `app.reader_seat` for the
+        # session; after that transaction it reads as the empty string,
+        # not NULL — so a leg run here is an EMPTY-CLAIM reader, and the
+        # COALESCE's real fail direction (NULL poisoning the predicate
+        # and hiding the row from everyone) is unreachable. A sabotage
+        # run proved it: dropping the COALESCE survived this test until
+        # this leg moved to a fresh connection.
+        empty_claim = [r[0] for r in self._as_reader(q)]
+        self.assertIn(card, empty_claim,
+                      "a reader claiming the EMPTY seat lost the row")
+        with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
+            with fresh.transaction():
+                with fresh.cursor() as cur:
+                    cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                    cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                "true)", (T1,))
+                    cur.execute("SELECT card_id::text FROM console.queue")
+                    no_claim = [r[0] for r in cur.fetchall()]
+        self.assertIn(card, no_claim,
+                      "with NO seat context the row vanished for everyone "
+                      "— the predicate's fail direction inverted, and the "
+                      "aging harm 0015 refused is back")
+        # …and the surviving row is the SHIELDED shape, not a leak.
+        rows = self._as_reader(
+            "SELECT card_id::text, content_withheld, content_text "
+            "FROM console.queue", seat="seat-grounds-night")
+        mine = [r for r in rows if r[0] == card]
+        self.assertTrue(mine and mine[0][1] and mine[0][2] is None)
+
+    def test_the_scoping_demands_ELEVATION_not_just_a_recorded_scope(self):
+        """The belt's witness. `implicated_refs` is only ever written on
+        the elevated branch — but the VIEW must not lean on that
+        application invariant, and it re-checks elevation itself. A
+        default-shield card with a scope somehow recorded still shows:
+        hiding ordinary cards from their handling chain would break the
+        queue for exactly the people it exists to serve."""
+        card = self._seed(T1, "an ordinary matter", priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET implicated_refs = "
+                        "ARRAY['seat-facilities-lead'] WHERE tenant_id = %s "
+                        "AND card_id = %s", (T1, card))
+        rows = [r[0] for r in self._as_reader(
+            "SELECT card_id::text FROM console.queue",
+            seat="seat-facilities-lead")]
+        self.assertIn(card, rows,
+                      "a DEFAULT card was hidden — the predicate is keyed "
+                      "on the scope alone, and anything that writes "
+                      "implicated_refs can now hide ordinary work")
+
     def test_WITHHELD_is_CARD_scoped_not_representative_scoped(self):
         """0016 promoted `received_at`, `intake_priority` and
         `report_count` to card scope and LEFT THIS BEHIND at report
@@ -769,9 +853,13 @@ class ConsoleReadPathTest(unittest.TestCase):
                 "report_id", "tenant_id", "card_id", "source_channel",
                 "verification_tier", "shield_level", "content_text",
                 "occurred_at", "received_at", "intake_priority"},
+            # `implicated_refs` joined in 0038: the owner reads it
+            # inside the queue's existence-scoping predicate. It is
+            # enforcement, not display — the view never projects it.
             "spine.cards": {
                 "card_id", "tenant_id", "base", "resolve", "protect",
-                "overlay", "stale_pending", "created_at"},
+                "overlay", "stale_pending", "created_at",
+                "implicated_refs"},
             # `payload` IS here and 0018 says why: the degraded/refused
             # signals are derived from it and nothing of it reaches the
             # projection's output.
