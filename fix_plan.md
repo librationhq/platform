@@ -163,6 +163,76 @@ sorted; checked items are pruned once their proof is in the record.*
       **CARRIED IN, uncured and named:** the merge re-point tripwire
       (owed to the merge slice) · AC-5's onset arithmetic + its absent
       200-run regime · everything in G-15's still-open list below.
+      **DESIGN PASS DONE 2026-08-03, before any schema** (full doc:
+      `<scratchpad>/g16_design.md`). **E2.1: T0 sandbox, pre-cliff; tier
+      T1** — synthetic campus, fictional register, nothing here reaches a
+      person.
+      **① THE REPO HAD ALREADY DECIDED MORE THAN I'D HAVE GUESSED, and
+      checking changed the design twice.** ALREADY BUILT: `spine.releases`
+      (three founder-ratified rows, D-058) · **`spine.ontology_types` —
+      24 entity types + 24 edge types** · `spine.taxonomy_leaves` with a
+      per-leaf `routing boolean` · `0006`'s `graph_release_ref` FK, so
+      the POINTER to a graph release predates the graph · **and the
+      statespec already models all three routing actions**
+      (`routing_success` · `routing_exception` · `manual_route`) — the
+      state machine is not mine to invent, it is already law and already
+      proven. **NOT BUILT — the actual work:** the graph release ITSELF.
+      `ontology_types` is the TYPE SYSTEM; the campus INSTANCES exist in
+      no table. **Mistaking the ratified ontology for a ratified graph
+      would have built the whole slice on a category error.** Also
+      absent: `epistemic_class`, so the class gate is unbuilt.
+      **② THE ONTOLOGY HANDS ROUTING ITS EDGE SET, PRE-DERIVED.** Four
+      edge types carry `{"expands": "routing_never"}` — `route_to` ·
+      `backup_to` · `escalates_to` · `governed_by` — and `0005`'s own
+      comment says why: *"routing/policy never traversed for impact"*.
+      **The same field partitions both traversals in complementary
+      directions**: impact takes every edge EXCEPT those four; routing
+      takes EXACTLY those four. So routing must READ its edge set from
+      the ratified release at runtime — **a hardcoded tuple of four names
+      would be the could-stale/could-handpick class eight doors kept
+      finding, re-created on purpose.** Guard: assert the traversal's
+      edge set EQUALS the derived set, and sabotage by adding a fifth
+      `routing_never` edge to a test release, proving routing picks it up
+      with no code change.
+      **③ "STRUCTURALLY UNABLE TO READ" IS A PRIVILEGE CLAIM, NOT A
+      `WHERE` CLAUSE.** §6.1's epistemic-class law quarantines
+      `hypothesis` from criteria evaluation, routing and reach. G-15's
+      P1-2 already proved the difference the hard way (a reader that HAD
+      to hold `content_text`, so one query walked around the view's
+      CASE). So: base tables UNGRANTED to the routing role; a DEFINER
+      view over `epistemic_class <> 'hypothesis'` with
+      `security_barrier`; and the witness asks **`has_table_privilege`**,
+      not a query shape. **The behavioural witness that matters:** insert
+      a `hypothesis` node that WOULD resolve an owner and prove routing
+      returns `routing_exception` — a model's conjecture reaching no
+      person, proved by behaviour.
+      **④ AC-11's RATIFIED FLOOR, READ VERBATIM, AND THE SCOPE CALL MADE
+      NOW RATHER THAN AT THE CLOSE** — because twice in G-15 my memory of
+      a floor was materially SMALLER than the record and the close had to
+      be corrected both times. The ★ floor: **20 property classes ·
+      2,000 examples/property in CI · 20,000 at signoff · 24 generator
+      axes · pairwise + strength-3 covering arrays on the harm-critical 8
+      · ≥20 explicit edge examples per property.** That is **40,000
+      generated examples per CI run**. **THE FULL FLOOR WILL NOT LAND IN
+      THIS SLICE.** What will: the 20 classes NAMED AND DEFINED (the
+      shape complete even where the depth is not) · a real generative
+      harness at CI-affordable depth **with the ratified figure sitting
+      beside the constant in the source**, so the gap is visible in the
+      code and not only in a docket · the ≥20 edge examples for the
+      harm-critical properties · and **the wrong-recipient class FIRST**,
+      because that is the one whose counterexample is a person harmed.
+      Owed + TRIPWIRED: full CI depth · signoff depth · 24-axis breadth ·
+      covering arrays.
+      **⑤ WHAT I EXPECT TO GET WRONG, written before the doors because
+      the record says I will:** the traversal's depth bound will be a
+      number I invented unless the graph's shape forces it · the
+      `routing_exception` path will record the FAILURE and forget the
+      PATH SO FAR, which is the half the operator needs · the class gate
+      will come out as a `WHERE` (I have written that exact lazy version
+      before) · **a hardcoded routing edge list, after ② proved it
+      derivable — the single most likely re-creation in this slice** ·
+      and calling the ontology release a "graph release" in prose, which
+      I nearly did inside the design doc itself.
 
 - [ ] **STANDING DEBT · A CONTENT AUDIT OF THE ~300 TESTS NO DOOR HAS
       EVER READ** (charter §IX.3). Eight doors read only the diffs they
