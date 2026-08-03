@@ -36,14 +36,20 @@ class SuiteIntegrityTest(unittest.TestCase):
         loader = unittest.TestLoader()
         mismatches = []
         for path in sorted(TESTS.glob("test_*.py")):
-            defined = _DEF.findall(path.read_text())
+            defined = set(_DEF.findall(path.read_text()))
             module = f"packages.spine.tests.{path.stem}"
-            collected = loader.loadTestsFromName(module).countTestCases()
-            if len(defined) != collected:
-                orphans = sorted(set(defined) - _collected_names(loader, module))
+            # **NAMES, NOT COUNTS.** The first version compared
+            # `len(defined)` to `countTestCases()`, and a door defeated
+            # it with one balancing addition: an orphan under
+            # `if __name__ == "__main__":` PLUS one dynamically-attached
+            # method made the totals agree, and it survived 0/2. The
+            # commit had claimed "the count is the one thing none of that
+            # can fool" — false by exactly one line. A set difference
+            # cannot be balanced.
+            orphans = sorted(defined - _collected_names(loader, module))
+            if orphans:
                 mismatches.append(
-                    f"{path.name}: {len(defined)} defined, {collected} "
-                    f"collected — never runs: {orphans or '(name unknown)'}")
+                    f"{path.name}: defined but NEVER COLLECTED: {orphans}")
         self.assertEqual(
             mismatches, [],
             "a test method is DEFINED and never COLLECTED. The usual cause "

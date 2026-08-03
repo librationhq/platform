@@ -1407,6 +1407,60 @@ class ConsoleReadPathTest(unittest.TestCase):
             "in a table that forbids repair — the erasure is undone by a "
             "confirmation oracle nobody can delete")
 
+    def test_a_shredded_ancestor_on_ANOTHER_CARD_still_withholds(self):
+        """**THE EIGHTH RE-CREATION, inside the cure for the seventh.**
+
+        `0029` taught the shield about shredding and asked the wrong
+        card: its arm tested `d.card_id = a.card_id` — the RUN's card —
+        while every other arm walks `source_refs` to the ancestor
+        REPORTS. A door measured a run on card A whose ancestry is a
+        report living on card B, with B shredded: `withheld=false`,
+        the paraphrase and the digest both served, HTTP 200 from the
+        endpoint.
+
+        **The previous witness could not see it**: it used
+        `self._report_of(card)`, so the run's card and its ancestor's
+        card were always the same one. A fixture that cannot separate two
+        questions cannot tell you which one you answered.
+        """
+        from packages.spine.understand.runs import report_ref
+        from packages.spine.store.envelope import shred_envelope
+
+        # Card B holds the words. Card A holds the RUN that derived from
+        # them — a shape a merge produces, and one nothing forbids.
+        card_b = self._seed(T1, "words a member later asked us to erase",
+                            priority="normal",
+                            reporter="m.crosscard@example.edu")
+        report_b = self._report_of(card_b)
+        card_a = self._seed(T1, "a different card entirely",
+                            priority="normal")
+        self._seal_run(T1, card_a, source_refs=[report_ref(report_b)])
+        self.assertFalse(self._evidence(T1, card_a)[0][1],
+                         "the fixture is withheld BEFORE the shred, so "
+                         "the shred proves nothing")
+
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) VALUES "
+                "(%s, 'm.crosscard@example.edu', 'report_content', %s, "
+                "'\\x01', '\\x02') RETURNING dek_id", (T1, card_b))
+            dek = str(cur.fetchone()[0])
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek)
+
+        rows = self._evidence(T1, card_a)
+        self.assertEqual(len(rows), 1, "the row vanished instead of being "
+                                       "withheld")
+        _step, withheld, claim, phash = rows[0]
+        self.assertTrue(
+            withheld,
+            "the ANCESTOR's card was crypto-shredded and this run — on a "
+            "different card — still renders the model's paraphrase of "
+            "the erased words")
+        self.assertIsNone(claim)
+        self.assertIsNone(phash, "an unsalted digest of the shredded "
+                                 "prompt is still readable across cards")
+
     def test_a_NON_ARRAY_source_refs_withholds_instead_of_KILLING_the_view(self):
         """The fourth fail-closed shape, and it was fatal. `source_refs`
         is `NOT NULL DEFAULT '[]'` with no `CHECK (jsonb_typeof =

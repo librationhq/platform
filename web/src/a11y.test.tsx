@@ -60,6 +60,15 @@ describe('§5.1a leg (i) — the standing safety line', () => {
     const banner = screen.getByRole('banner')
     expect(banner.textContent).toContain('911')
     expect(banner.textContent).toContain(CAMPUS_SAFETY)
+    // **AND IT IS ACTUALLY A LANDMARK.** A door measured that
+    // `getByRole('banner')` maps every `<header>` unconditionally —
+    // aria-query carries the "scoped to the body element" constraint but
+    // testing-library implements only attribute-level constraints. So
+    // wrapping this header in a `<section>`, which per HTML-AAM demotes
+    // it to `generic` and removes it from landmark navigation — the
+    // exact regression this test exists for — SURVIVED 0/2. The role
+    // query alone asserts "an element named header exists".
+    expect(banner.closest('section,article,aside,nav,main')).toBeNull()
   })
 
   it('reaches a MATCHED route, not only the failure paths', async () => {
@@ -68,6 +77,13 @@ describe('§5.1a leg (i) — the standing safety line', () => {
     // inherited nothing.
     await at('/emergency-help')
     expect(screen.getByRole('banner').textContent).toContain('911')
+    // **PROVE THE ROUTE MATCHED.** A door renamed the path to
+    // `/emergency-help-TYPO` and this SURVIVED 0/2: `at()` waits for a
+    // `<main>`, and `Stranded` renders one, while the root header still
+    // wraps the notFound Outlet. The test could not tell a matched route
+    // from a 404 — the one thing its name claims.
+    expect(screen.getByRole('heading', { level: 1 }).textContent)
+      .toContain('danger')
   })
 })
 
@@ -105,6 +121,12 @@ describe("AC-7's two NAMED failures", () => {
     container.querySelector('form')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await waitFor(() => expect(status.textContent).not.toBe(before))
+    // **AND IT ANNOUNCES THE RESULT, not merely the transition.** A door
+    // killed only the `admitted` banner, leaving the intermediate "Not
+    // yet received", and this SURVIVED 0/2 — the text changed, so the
+    // assertion above held while AC-7's own named failure ("never
+    // announces an async approval result") went undiscriminated.
+    await waitFor(() => expect(status.textContent).toContain('Received'))
   })
 })
 
@@ -128,6 +150,44 @@ describe('axe — the necessary layer, never the sufficient one', () => {
       expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
     })
   }
+})
+
+describe('the FAILURE paths — never rendered by any test until now', () => {
+  it('the stranded page carries the line IN ITS OWN SUBTREE', async () => {
+    // **THE RENDER HARNESS NEVER MOUNTED A FAILURE PATH**, and my first
+    // attempt at this test did not discriminate either: it asserted the
+    // PAGE contains 911. The 404 renders inside the root's `<Outlet/>`,
+    // so the root's own header satisfied that — I deleted `Stranded`'s
+    // line and the test stayed green, 0/2. A proxy, not the property.
+    //
+    // The property is that `Stranded` carries the number **in its own
+    // subtree**, because the root's `errorComponent` REPLACES the root
+    // component: on a root-level crash `Stranded` renders ALONE and its
+    // own line is the only number left. jsdom cannot make the real root
+    // throw, so this asserts the same structural fact on the path it CAN
+    // reach — scoped to the `<main>` that the failure page owns.
+    const view = await at('/no-such-page-at-all')
+    const stranded = view.getByRole('heading', {level: 1}).closest('main')
+    expect(stranded).not.toBeNull()
+    expect(stranded!.textContent).toContain('911')
+    expect(stranded!.textContent).toContain(CAMPUS_SAFETY)
+  })
+})
+
+describe('§5.1a leg (ii) — the affirmative emergency control', () => {
+  it('is a real LINK, reachable by keyboard', async () => {
+    // The law: "an always-present affirmative control that routes to the
+    // safety-desk handoff regardless of keywords or model state." A door
+    // turned it into `<span onClick>` — not focusable, not in the tab
+    // order, no role — and EVERYTHING survived 0/2, axe included. The
+    // human keyboard duty is booked below, but "the control is a
+    // focusable link" is one assertion, and this file bills itself as
+    // the AUTOMATABLE layer.
+    await at('/')
+    const control = screen.getByRole('link', { name: /emergency/i })
+    expect(control.tagName).toBe('A')
+    expect(control.getAttribute('href')).toBeTruthy()
+  })
 })
 
 describe('what this harness CANNOT do', () => {

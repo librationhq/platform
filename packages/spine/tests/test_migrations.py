@@ -237,6 +237,34 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # belt tested only while RLS works is not tested at all, and psycopg
     # auto-prepares so a warm connection never sees the `ALTER ROLE`.
     "0029": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE VIEW"],
+    # 0030 cures the EIGHTH re-creation, and it is inside 0029's own cure.
+    # 0029 taught the shield about shredding and asked the WRONG CARD: its
+    # arm (0) tests `d.card_id = a.card_id` — the RUN's card — while every
+    # other arm walks `source_refs` to the ancestor REPORTS. A door
+    # measured the gap live: a run on card A whose ancestor report lives
+    # on shredded card B rendered `claim` (the model's paraphrase of
+    # erased words) AND `prompt_hash` (an unsalted digest of them), served
+    # HTTP 200 — 0029's own P1-A harm, uncured for a cross-card ancestry,
+    # in a table that forbids repair. NO new grants: the owner's
+    # `spine.dek_registry` reach is unchanged from 0021; only the JOIN's
+    # subject moves from the run's card to the ancestor's.
+    #   `CREATE OR REPLACE VIEW` — the shred test joins through
+    #   `spine.reports` to the ancestor's card, riding the arm that
+    #   already walks the array (after the non-array and empty guards,
+    #   because `jsonb_array_elements_text` raises on a non-array and the
+    #   CASE chain's ORDER is what keeps that unreachable). The own-card
+    #   arm STAYS — a card can be shredded while its ancestry is not, and
+    #   an ancestor shredded while this card is not; either means erased
+    #   bytes sit behind the row.
+    # RE-WITNESSED by `test_a_shredded_ancestor_on_ANOTHER_CARD_still_`
+    # `withholds` in test_console.py, which uses TWO cards and the real
+    # `shred_envelope` — the old witness only ever called
+    # `self._report_of(card)`, so the run's card and its ancestor's were
+    # always the same one and the fixture could not tell the two questions
+    # apart. `security_invoker = false` and `security_barrier = true` are
+    # both RE-ISSUED after the replace, because `CREATE OR REPLACE VIEW`
+    # erases reloptions (re-verified live on PG 18.4 this pass).
+    "0030": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

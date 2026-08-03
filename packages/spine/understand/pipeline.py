@@ -52,6 +52,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from psycopg import pq
+
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, ProviderStreamError, StreamTruncated)
 from packages.spine.understand.contracts import (
@@ -597,11 +599,36 @@ def _card_lease(conn, tenant_id: str, card_id: str):
     # transactions explicitly (§5.7's atomic seal is a `conn.
     # transaction()` block), which is the autocommit pattern, and every
     # caller in this repo already connects that way.
-    if not conn.autocommit:
+    # **BOTH LEGS, AND THE SECOND ONE ALMOST REPLACED THE FIRST.** The
+    # original check tested `conn.autocommit` alone, and a door measured
+    # that this is not the WHOLE hazard: an AUTOCOMMIT connection whose
+    # caller has opened a transaction passes it, poisons on the first
+    # error, leaks the lock (1 held), and then refuses every later lawful
+    # pass on that card from any connection until it is closed — verbatim
+    # the freeze this comment says the precondition prevents. The comment
+    # even named the right model — "the way `read_queue` refuses a
+    # non-IDLE connection" — and `_refuse_a_busy_connection` was factored
+    # out in the SAME COMMIT, one file over. The lease had copied the
+    # intent and not the check.
+    #
+    # **MY FIRST CURE THEN SWAPPED ONE FOR THE OTHER, WHICH IS THE SAME
+    # DEFECT WEARING THE CURE'S CLOTHES.** `transaction_status != IDLE`
+    # alone lets a NON-autocommit connection through while it is still
+    # idle — and the paragraph above records, from measurement, exactly
+    # what that connection then does: the acquire opens the implicit
+    # transaction, the first error poisons it, the `finally`'s unlock
+    # raises, the lock leaks. The existing witness for that caught me;
+    # under v1.20 taking it green by deleting it would have been a
+    # campaign P0. **Neither leg implies the other**, so both are asserted
+    # and each is named in the message it raises.
+    busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
+    if not conn.autocommit or busy:
         raise ValueError(
-            "the understand pass requires an AUTOCOMMIT connection: it "
-            "manages its own transactions (§5.7), and a caller-held "
-            "transaction makes the card LEASE unreleasable on error — "
+            "the understand pass needs an AUTOCOMMIT, IDLE connection "
+            f"(autocommit={conn.autocommit}, idle={not busy}): it manages "
+            "its own transactions (§5.7), and EITHER an implicit "
+            "transaction opened by a non-autocommit connection OR one the "
+            "caller opened makes the card LEASE unreleasable on error — "
             "the lock would survive and refuse every later pass on this "
             "card until the connection is closed")
     key = f"understand:{tenant_id}:{card_id}"

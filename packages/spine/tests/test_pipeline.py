@@ -1434,6 +1434,40 @@ class DegradedLandingTest(unittest.TestCase):
         finally:
             other.close()
 
+    def test_a_CALLER_HELD_TRANSACTION_is_refused_even_on_AUTOCOMMIT(self):
+        """**THE CASE THE `autocommit` CHECK COULD NOT SEE.**
+
+        The precondition's own comment named the hazard as "a
+        caller-held transaction", and then tested `conn.autocommit`.
+        A door measured the gap: an AUTOCOMMIT connection whose caller
+        has opened a transaction passes that check, poisons on the first
+        error, **leaks the lock (1 held), and refuses every later lawful
+        pass on that card from any connection until it is closed** —
+        verbatim the freeze the comment says the precondition prevents.
+
+        The comment even cited the right model — "the way `read_queue`
+        refuses a non-IDLE connection" — and `_refuse_a_busy_connection`
+        had been factored out in the SAME COMMIT, one file over. **The
+        lease copied the intent and not the check.** `transaction_status`
+        is the property; `autocommit` is a proxy that is wrong in exactly
+        the case that matters.
+        """
+        card = self._card()
+        with self.conn.transaction():           # AUTOCOMMIT, but IN a txn
+            self.assertTrue(self.conn.autocommit,
+                            "this connection is not autocommit, so the "
+                            "old check would have refused it anyway and "
+                            "this witness proves nothing new")
+            with self.assertRaises(ValueError) as caught:
+                P.run_pipeline(
+                    self.conn, tenant_id=db_util.TENANT, card_id=card,
+                    call=lambda s, p, o: _claim(s),
+                    prompts={s: f"prompt for {s}" for s in C.STEPS},
+                    input_refs=["report:1"],
+                    taxonomy_release="issue-taxonomy/v0",
+                    model_for=lambda s: ("claude-haiku-4-5", "20251001"))
+            self.assertIn("IDLE", str(caught.exception))
+
     def test_a_NON_AUTOCOMMIT_connection_is_REFUSED_at_the_lease(self):
         """**THE SUITE COULD NOT SEE THIS: every connection here uses
         autocommit and psycopg's DEFAULT is not.** A door measured the
@@ -1754,12 +1788,23 @@ class DegradedLandingTest(unittest.TestCase):
                                  "the refusal still wrote to the card")
                 exercised.append(state)
 
-        # The three the old list named must still be among them, or this
-        # rewrite quietly lost coverage it was supposed to widen.
-        for was_tested in ("triaged", "active", "routing_exception"):
+        # **ALL FIVE MEASURED, NOT THE OLD THREE.** Pinning only the
+        # three the handpicked list named left the widening this rewrite
+        # existed to deliver unprotected: a schema change that made
+        # `closed_not_campus` or `merged` raise a `CheckViolation` on the
+        # fixture UPDATE would move them into `unreachable`, the totals
+        # would still agree, the three would still be present, and the
+        # test would go green having quietly narrowed back toward what it
+        # replaced. A ratchet that only holds its own floor is not a
+        # ratchet. If one of these genuinely becomes unreachable, that is
+        # a real coverage loss and belongs in a decision, not in a silent
+        # pass.
+        for was_tested in ("triaged", "active", "routing_exception",
+                           "closed_not_campus", "merged"):
             self.assertIn(was_tested, exercised,
-                          "a state the previous version of this test "
-                          "exercised is no longer exercised")
+                          f"{was_tested} was EXERCISED when this test was "
+                          "written and is not now — coverage narrowed "
+                          "while the suite stayed green")
         self.assertEqual(
             len(exercised) + len(unreachable), len(excluded),
             f"states fell through the loop entirely: exercised={exercised} "

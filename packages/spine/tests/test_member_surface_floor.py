@@ -206,11 +206,35 @@ class MemberSurfaceFloorTest(unittest.TestCase):
                     "Stranded", _value(src, m.end()),
                     f"{hook} no longer renders the page that carries the "
                     "911 line — the hook is present and hollow")
-        # …and the page those hooks name must itself carry the number.
-        self.assertRegex(
-            src, r"function Stranded[\s\S]*?<SafetyLine",
+        # …and the page those hooks name must itself carry the number,
+        # **SCANNED WITHIN ITS OWN BODY.** The first version was
+        # `function Stranded[\s\S]*?<SafetyLine` — non-greedy across the
+        # WHOLE FILE, so it matched the ROOT component's `<SafetyLine`
+        # further down and passed with `Stranded`'s own line deleted. A
+        # door measured that: removing it survived 0/2 here AND 0/2 in
+        # the render harness. **It is the mirror image of the hole this
+        # file's own header says it cured** — main.tsx satisfying its
+        # check via the 404 component — re-created one commit later, in
+        # the guard written to prevent it.
+        #
+        # The failure it lets through: a ROOT-level crash, where
+        # `errorComponent` REPLACES the root component (router.tsx says
+        # so in its own comment), so `Stranded` renders alone — with no
+        # 911 number — while every gate stays green.
+        # THE BODY, not the destructured PARAMETER. `function
+        # Stranded({ what }: { what: string })` opens with a brace that
+        # is not the body — the first attempt at this bound grabbed
+        # `{ what }` and failed, which is the check refusing to pass on
+        # the wrong text rather than quietly measuring it.
+        i = src.index("function Stranded")
+        params = _group(src, src.index("(", i))
+        body = _group(src, src.index("{", src.index(params, i) + len(params)))
+        self.assertIn(
+            "<SafetyLine", body,
             "`Stranded` no longer renders the standing line, so every "
-            "failure path is a dead end for a frightened person")
+            "failure path is a dead end for a frightened person — and a "
+            "root-level crash replaces the root component entirely, so "
+            "this is the ONLY line left on that path")
 
     def test_this_guard_DISCLOSES_its_own_limit(self):
         """**This guards a DISCLOSURE, not a behaviour, and that is the

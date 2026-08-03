@@ -399,7 +399,14 @@ class EvidenceRow(BaseModel):
     latency_ms: int | None
     created_at: datetime
     evidence_withheld: bool
-    claim: dict | None
+    #: **`Any`, NOT `dict`.** `spine.ai_runs.output` is `jsonb NOT NULL`
+    #: with no object constraint, so an array or scalar is insertable —
+    #: and a door measured what `dict | None` then did: HTTP **500**, and
+    #: because `ai_runs` is immutable at rest (0007 R4) that card's
+    #: evidence 500s **forever**. This is P2-D's class one layer up: the
+    #: view was taught to WITHHOLD rather than explode, and the type
+    #: boundary above it exploded instead.
+    claim: object | None
     #: A DIGEST, and it withholds with the claim. Rendered as hex so the
     #: API layer never has to decide how to serialise bytes.
     prompt_hash: str | None

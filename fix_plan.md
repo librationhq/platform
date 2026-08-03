@@ -1456,6 +1456,93 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · the G-15 SIXTH DOOR (3 P1 · 4 P2 · 4 P3) — REFUSED, and
+      it found the EIGHTH re-creation INSIDE the seventh's cure.**
+      Reviewed `92ebaac..8d39ac1` (the fifth door's cures `daaffd8`, the
+      evidence endpoint `5cdc0f2`, the suite-integrity guard `3ea8cff`,
+      piece 4 `eaacbb1`, the P3 tail `8d39ac1`). Its verdict, verbatim:
+      *"Three defects in this range are re-creations of classes this goal
+      already cured — two of them inside the fifth door's own cures — and
+      four of the eight new web tests do not discriminate the property
+      their names claim."*
+      **P1-1 · THE EIGHTH RE-CREATION — `0029` ASKED THE WRONG CARD.**
+      Its arms (1)–(3) walk `source_refs` to the ancestor **reports**;
+      arm (0) walks nowhere — it asks whether *the run's own card* was
+      shredded. Measured live: a run on card A whose ancestor report
+      lives on shredded card B returned `withheld=false`, the model's
+      paraphrase of the erased words, **and `prompt_hash`** — served out
+      of `GET /api/console/cards/{A}/evidence` with **HTTP 200**. That is
+      `0029`'s own P1-A harm, uncured for a cross-card ancestry, in a
+      table that forbids repair. **Cured at `0030`**; the shred test now
+      rides the arm that already walks the array, the own-card arm stays
+      (both are real), and the witness uses **two cards** — the old one
+      only ever called `self._report_of(card)`, so the run's card and its
+      ancestor's were always the same one and *the fixture could not tell
+      the two questions apart, and neither could I.*
+      **P1-2 · THE LEASE COPIED THE INTENT AND NOT THE CHECK.** Its
+      comment named the hazard as "a caller-held transaction" and then
+      tested `conn.autocommit`. Measured: an AUTOCOMMIT connection whose
+      caller holds a transaction passes, poisons, **leaks the lock (1
+      held)** and freezes every later lawful pass on that card. The door:
+      *"The comment even cites the right model — 'the way `read_queue`
+      refuses a non-IDLE connection' — and `read_queue`'s guard is
+      `_refuse_a_busy_connection`"*, factored out in the SAME COMMIT one
+      file over. **AND MY FIRST CURE SWAPPED ONE LEG FOR THE OTHER** —
+      `transaction_status != IDLE` alone re-admits the non-autocommit
+      connection whose leak the docstring records from measurement. **The
+      existing witness caught me** (`ValueError not raised`); taking it
+      green by deleting it would have been a v1.20 campaign P0. Both legs
+      now assert, each named in the raise; **each sabotaged alone and
+      CAUGHT 2/2.**
+      **P1-3 · THE `Stranded` SCAN MATCHED THE ROOT'S LINE.** Non-greedy
+      across the whole file, so a `Stranded` with no `<SafetyLine/>`
+      survived **0/2 in BOTH layers** — the §5.1a defect this goal
+      already cured once. Bounded to its own body (the first attempt
+      grabbed the destructured parameter `{ what }`; fixed by skipping
+      the parameter list). **AND MY RENDER-TEST CURE WAS ITSELF A PROXY:**
+      it asserted *the page* contains 911, but the 404 renders inside the
+      root's `<Outlet/>`, so the root's header satisfied it — the mutant
+      survived my cure 0/2 too, found by my own measurement rather than a
+      door. Re-aimed at the `<main>` **`Stranded` itself owns**, which is
+      what survives the root's `errorComponent` REPLACING the root. Now
+      **CAUGHT 2/2 in both layers.**
+      **P2s cured:** the banner assertion now proves the line is not
+      inside any sectioning element (`closest('section,article,aside,nav,
+      main')` is null) · the matched-route test asserts an `<h1>`, so a
+      route that renders nothing cannot pass · the announcement test
+      asserts `toContain('Received')` rather than mere non-emptiness ·
+      §5.1a leg (ii) now has a test that the emergency control is a
+      focusable `<a>` (`ME`: a `<span onClick>` **CAUGHT 2/2**) ·
+      `EvidenceRow.claim` widened `dict | None` → `object | None`, because
+      a non-object `jsonb` output made the endpoint a permanent 500.
+      **P3s cured:** `test_suite_integrity` compares **NAMES via set
+      difference**, not counts — the door defeated the count version with
+      one balancing dynamic method (`SI_B` now **CAUGHT 2/2**) ·
+      `npm test` runs `--reporter=verbose` so the axe line actually
+      prints (`axe /: 1 rule(s) INCOMPLETE (not passes): color-contrast`)
+      · the refusal test pins **all five** measured-exercised states, not
+      the old handpicked three — a ratchet that only holds its own floor
+      is not a ratchet · `0030` enumerated in `ALLOWED_WEAKENINGS` with
+      its reason and its named re-witness.
+      **MUTANTS RE-MEASURED THIS PASS, all CAUGHT 2/2** on a baseline
+      that first proved each named test exists and passes: `MB` (root
+      `<header>` nested in a `<section>`) · `MC` (`emergencyRoute.path`
+      typo) · `MJ2` (the admitted banner's own condition broken) · `MN`
+      (both layers) · `ME` · `SI_B` · the cross-card shred arm reverted to
+      `0029` · **each lease leg dropped separately.**
+      **STANDING LESSONS ADDED:** *A CURE THAT REPLACES A CHECK INSTEAD OF
+      ADDING TO IT IS THE SAME DEFECT WEARING THE CURE'S CLOTHES — when a
+      door says a guard is incomplete, ask whether the old leg was ALSO
+      real.* · *AN EXISTING TEST FAILING AFTER YOUR CURE IS EVIDENCE
+      ABOUT THE CURE, NOT A CHORE.* · *A MALFORMED MUTANT REPORTS
+      "SURVIVED" EXACTLY LIKE A REAL GAP — read the mutant before
+      believing the verdict* (two of mine did: one inserted a dead
+      expression instead of deleting, one had a zero-count anchor).
+      **NOT MEASURED, said plainly:** whether TanStack's real
+      `errorComponent` path renders `Stranded` alone — jsdom cannot make
+      the vendored router throw at the root, so the structural fact is
+      asserted on the path it CAN reach and named as such · the door did
+      not examine the endpoint under concurrent load.
 - [ ] **DOCKET · the G-15 FIFTH DOOR (3 P1 · 2 P2 · 3 P3) — REFUSED, and
       its gravest finding is a member's ERASURE UNDONE.** Reviewed
       `9ee9551..92ebaac`; **all P1s and P2s cured at `daaffd8`
