@@ -1497,6 +1497,53 @@ sorted; checked items are pruned once their proof is in the record.*
       again. **Not a halt: a routing.** Naming this is itself a finding
       the campaign should keep, because "one more careful reading" felt
       productive four times in a row.
+- [ ] **DOCKET · THE RATIFIED AC FLOORS ARE MUCH LARGER THAN MY WORKING
+      MEMORY OF THEM — read `exchange/MERGED_FLOORS_PROPOSAL.md` BEFORE
+      claiming any AC is near.** Found 2026-08-03 while checking G-15's
+      close against the record instead of against my own prep, which is
+      the only reason it was found: **the closing document had the same
+      defect the doors kept finding in the code — a true-sounding summary
+      quietly smaller than the thing it summarizes.** `GROUNDWORK.md` §6:
+      the floors are RATIFIED (item 19, D-058) and that file "is the
+      floor of record — minima, never targets."
+      **AC-5** — not "≤5s"; it is **200 timed runs** in two modes (onset
+      begins breaker-CLOSED per D-055 canon) with five failure shapes
+      distributed across both, **≤5.0s MAXIMUM per report, not p95**
+      ("the promise is to the individual"), p95 reported, **zero silent
+      loss, zero ordering inversion of tripwire/LEP priority**. So even
+      once the onset arithmetic is cured (D-082), AC-5 still needs a
+      200-run timed harness that does not exist.
+      **AC-7** — the ★ ratified column, NOT the founder-lane "8 tasks ×
+      2 AT pairs = 16 completions" I had been quoting (the ★ note
+      ratifies the larger set: "the founder lane's 8 tasks are a subset
+      of the sealed 24 journeys; ratifying the larger set costs audit
+      hours, not architecture"). The floor: **50-row WCAG 2.1 A/AA
+      matrix** · **exhaustive automated route×state×breakpoint scans** ·
+      **24 critical journeys × 3 modalities = 72 manual runs** · **4 AT
+      pairs (NVDA/JAWS/VoiceOver/TalkBack)** · **6 degraded profiles** ·
+      **CDC Clear Communication Index ≥ 90 on every outbound template** ·
+      **FK ≤ 8 and ≥95% of sentences ≤ 20 words** · **320px / 200%** ·
+      **400 kbps / 400 ms / 1%**. Piece 4's ten tests are a sliver of the
+      "exhaustive automated scans" leg alone — two routes, one
+      breakpoint, one modality. **CHEAPEST UNCLAIMED LEG ON THE BOARD:
+      the readability floors (CDC ≥ 90 · FK ≤ 8 · ≥95% of sentences ≤ 20
+      words) are AUTOMATABLE, apply to copy that already exists on the
+      member surface, and nothing measures them today** — and they belong
+      to the frightened reader.
+      **AC-16 — AND IT ALREADY PRESCRIBES THE STRUCTURAL CURE THIS GOAL
+      SPENT EIGHT DOORS REDISCOVERING BY HAND.** Its floor demands an
+      *"Access matrix **GENERATED** from the live role + surface
+      registries (100% × 100% coverage, **cannot stale**)"* — for the
+      reporter shield, which is exactly the machinery piece 3 built.
+      Every defect the doors found was a guard that could stale, narrow,
+      or handpick: a witness using the test file's own helper · a class
+      guard naming one grantee · a negative list chosen by hand instead
+      of derived · a shred test asking about one card because the fixture
+      only ever made one · a mutant caught by a bystander. A
+      registry-generated matrix cannot do any of those — not because the
+      author was more careful, but **because there is nowhere left to be
+      careless.** That is the shape the next slice of the shield work
+      should take, and it is canon rather than my idea.
 - [ ] **DOCKET · the G-15 SIXTH DOOR (3 P1 · 4 P2 · 4 P3) — REFUSED, and
       it found the EIGHTH re-creation INSIDE the seventh's cure.**
       Reviewed `92ebaac..8d39ac1` (the fifth door's cures `daaffd8`, the
