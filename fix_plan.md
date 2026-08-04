@@ -313,14 +313,53 @@ sorted; checked items are pruned once their proof is in the record.*
       door proved the witnesses ARE real by sabotaging two constraints
       independently and getting exactly the two matching failures.
 
-      **CURE DIRECTION (not yet done): `0049` reconciles onto the
-      incumbent** — `spine.assignment_states` ALTERed per this ledger's
-      own docket, `spine.assignments` and its view withdrawn, the
-      surface **CARD-SCOPED** so individual facts are per-card or not at
-      all (which is what §5.4's sentence actually says), all four
-      timestamps governed in both directions, the two false comments
-      corrected, and the role sweep stated honestly including
-      `pg_read_all_data`.
+      **── THE CURE LANDED AND PUSHED at `a04f898` (`0049`) ──**
+      **STILL NOT DONE: nothing writes an assignment.** This commit
+      withdraws a table and a view and hardens the incumbent; it adds no
+      behaviour. **D1 cured by WITHDRAWAL, not by card-scoping** — the
+      surface was AC-7 debt I had declared out of scope and built
+      anyway, and the honest shape for a surface nobody has specified is
+      that it does not exist. **D3 cured onto the incumbent**:
+      `spine.assignment_states` now carries the docket's two constraints
+      (both directions), `assigned_by`/`assigned_at`/`acknowledged_at`/
+      `escalated_at`, the alphabet law on both name columns, **all five
+      timestamps bounded**, and ack/escalation ordered against the
+      assignment. `unassigned` stays legal there against `0048`'s
+      reasoning — on a row-based start state it is the DEFAULT, and
+      changing that is a design change, not a cure. **D2/D4 cured as
+      honesty**: `pg_read_all_data` and `pg_write_all_data` are PINNED
+      BY NAME with their reason and the residual **deployment** law
+      written down; the L6 entry says what shipped instead of what the
+      refused draft did. **D5–D7 cured as claims**: the `ack_deadline`
+      provenance comment now says plainly that **nothing enforces it
+      yet** (`routing_records.ack_deadline` is NULLABLE, so the old
+      claim could not hold in general), and the `pg_depend` witness now
+      states its own limit — views and rules only; the function reach is
+      closed by a DIFFERENT gate.
+
+      **AND THE HARNESS CAUGHT WHAT THE UNIT SUITE STRUCTURALLY COULD
+      NOT.** The live probe found `spine_app` holding both restrained
+      columns — invisible to the unit sweep because that role exists
+      only in the harness's world. It is the harness's own RLS probe
+      fixture (`GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA
+      spine`), so it is excluded BY NAME **with an anchor that proves
+      the exclusion is about the fixture's breadth**: it equally holds
+      `spine.reports.reporter_ref`, the most shielded column in the
+      system. Narrow that grant and the assert fails, forcing the
+      exclusion to be re-argued rather than inherited. **Two witnesses
+      of different kinds saw different things; neither alone was
+      enough.**
+
+      **THE STRUCTURAL CURE:** the restraint is stated over a SET, every
+      witness iterates the set, and one witness asks the CATALOG which
+      text columns the table has — so the next person-shaped column
+      cannot land outside the restraint the way `assigned_by` did.
+      **Four pins returned to measured pre-`0048` values** (FK edges
+      32→31 · RI triggers 306→298 · surfaces 63→61 · the reader's three
+      projections and the four view owners); `0049`'s `DROP TABLE`
+      declared in L6 with its reason. **ORACLE GREEN one process at
+      `a04f898`: 505 defined = 505 ran · pins ✓ · apply ✓ over 49
+      migration files `0001`–`0049`.**
 
       **ACs TOUCHED (floors to be read VERBATIM at build time, not from
       this summary):** AC-4 names *"no-ack retry"* and *"ladder"* among
