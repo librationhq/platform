@@ -70,7 +70,14 @@ class Expansion(unittest.TestCase):
                     # impact would make a manager an affected person.
                     ("escalates_to", "space-aspen-3f", "seat-facilities-mgr"),
                     # none: connects_to must not expand
-                    ("connects_to", "space-aspen-3f", "space-far-wing")):
+                    ("connects_to", "space-aspen-3f", "space-far-wing"),
+                    # BOTH WAYS to room-301: a certain `contains` and a
+                    # doubtful `adjacent_to`. Seeded here rather than
+                    # inside a test because `spine.graph_edges` is
+                    # INSERT-ONLY (0031, ENABLE ALWAYS) — a test that
+                    # mutates a ratified registry cannot clean up after
+                    # itself and poisons every sibling that follows.
+                    ("adjacent_to", "space-aspen-3f", "room-301")):
                 cur.execute(
                     "INSERT INTO spine.graph_edges (tenant_id, release_id, "
                     "ontology_release, edge_type, src_node, dst_node, "
@@ -85,7 +92,7 @@ class Expansion(unittest.TestCase):
 
     def _expand(self, seeds, depth, doubt=False):
         with self.conn.cursor() as cur:
-            return expand(cur, release_id=RELEASE,
+            return expand(cur, tenant_id=T1, release_id=RELEASE,
                           ontology_release=self.ontology, seeds=seeds,
                           max_depth=depth, doubt=doubt)
 
@@ -170,8 +177,22 @@ class Expansion(unittest.TestCase):
         full = self._expand(["space-aspen-3f"], depth=5)
         deep = [r for r in full.reached if r.node == "room-302"][0]
         self.assertEqual(deep.depth, 2)
+        # The EDGE as stored — (src, type, dst) — not the direction we
+        # walked it. A door noted a `rev` traversal recording
+        # `depends_on:route` while the row reads
+        # `route --depends_on--> elevator`, leaving an auditor unable to
+        # reconstruct the edge from the trace.
         self.assertEqual(deep.path,
-                         ("contains:space-aspen-3f", "contains:room-301"))
+                         (("space-aspen-3f", "contains", "room-301"),
+                          ("room-301", "contains", "room-302")))
+        # …and a REV traversal records the edge in its stored direction,
+        # not the walk's.
+        rev = self._expand(["asset-elevator-a"], depth=1)
+        route = [r for r in rev.reached
+                 if r.node == "route-north-accessible"][0]
+        self.assertEqual(route.path,
+                         (("route-north-accessible", "depends_on",
+                           "asset-elevator-a"),))
         self.assertIn(("contains", "fwd"), full.rules_applied,
                       "the rules actually applied are not recorded, so a "
                       "snapshot cannot say which law produced this set")
@@ -182,9 +203,113 @@ class Expansion(unittest.TestCase):
         — the silent-zero shape §5.5 forbids for `coverage_gap`."""
         with self.conn.cursor() as cur:
             with self.assertRaises(ValueError):
-                expand(cur, release_id=RELEASE,
+                expand(cur, tenant_id=T1, release_id=RELEASE,
                        ontology_release="no-such-ontology/v0",
                        seeds=["space-aspen-3f"], max_depth=2)
+
+    # ── THE INPUT BOUNDARY A DOOR FOUND MISSING ENTIRELY ─────────────
+    def test_A_SEED_THE_RELEASE_NEVER_HEARD_OF_IS_NAMED_NOT_SWALLOWED(self):
+        """**A door seeded a model's CONJECTURE and a TYPO.** Both
+        entered `reached` indistinguishable from real entities, both
+        expanded to nothing, and the result said
+        `truncated_at_depth=False` — a complete-looking assessment of a
+        campus. `0033` exists precisely to keep a `hypothesis` out of
+        criteria evaluation, and `resolve.py::_partition_known` already
+        had this check against this same gated view."""
+        got = self._expand(["space-aspen-3f", "ghost-typo-9"], depth=2)
+        self.assertEqual(got.unknown_seeds, ("ghost-typo-9",))
+        self.assertNotIn("ghost-typo-9", set(got.nodes),
+                         "a name the release never heard of is in the "
+                         "affected set, wearing an empty path")
+        self.assertIn("room-301", set(got.nodes),
+                      "the real seed stopped expanding too")
+
+    def test_A_WRONG_RELEASE_OR_TENANT_REFUSES_INSTEAD_OF_LOOKING_COMPLETE(self):
+        """`graph.*` belts on `spine.current_tenant()`, which is NULL
+        when the GUC is unset — so a forgotten `SET app.tenant_id` made
+        every edge query return zero rows while the result claimed no
+        truncation. A door measured both axes."""
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError):
+                expand(cur, tenant_id=T1, release_id="no-such-release/v9",
+                       ontology_release=self.ontology,
+                       seeds=["space-aspen-3f"], max_depth=2)
+        other = "00000000-0000-4000-8000-0000000000ff"
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError):
+                expand(cur, tenant_id=other, release_id=RELEASE,
+                       ontology_release=self.ontology,
+                       seeds=["space-aspen-3f"], max_depth=2)
+        with self.assertRaises(ValueError):
+            self._expand([], depth=2)
+
+    def test_A_MARK_THE_ENGINE_CANNOT_HONOUR_REFUSES(self):
+        """A door ratified `fwd_bidirectional` and an edge with NO mark;
+        both were silently not traversed, `rules_applied` empty, no
+        word. `0052` widened the view so a new KEY could not be silently
+        dropped — and the MARK, which is what actually decides
+        traversal, still could be.
+
+        Ratified under its OWN release id: `spine.ontology_types` is
+        INSERT-ONLY (`0005`, ENABLE ALWAYS), so a probe row cannot be
+        cleaned up and would poison every sibling test. A fresh release
+        is read by nothing else."""
+        probe = "probe-ontology-unknown-mark/v0"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'ontology','founder (G-19)',"
+                "'2026-08-04','probe: a mark the engine cannot honour') "
+                "ON CONFLICT DO NOTHING", (probe,))
+            for name, meta in (("probe_sideways", '{"expands": "sideways"}'),
+                               ("probe_unmarked", '{}')):
+                cur.execute(
+                    "INSERT INTO spine.ontology_types (release_id, kind, "
+                    "name, meta) VALUES (%s,'edge',%s,%s)",
+                    (probe, name, meta))
+            for bad in ("probe_sideways", "probe_unmarked"):
+                with self.subTest(edge_type=bad):
+                    with self.assertRaises(ValueError):
+                        expansion_rules(cur, probe)
+                        raise AssertionError("no refusal")
+            # THE ANCHOR: the REAL ontology still loads, or the refusal
+            # above is about something other than the unknown mark.
+            self.assertIn("contains", expansion_rules(cur, self.ontology))
+
+    def test_A_COMPLETE_ASSESSMENT_DOES_NOT_RAISE_A_FALSE_TRUNCATION(self):
+        """§5.5 puts the floor-4 stale-escalation clock on this marker,
+        and that clock escalates up the tenant's named chain when
+        unworked. A door found a LEAF frontier and a fully-explored
+        CYCLE both reported as truncations — an operator sent to look at
+        a complete assessment."""
+        leaf = self._expand(["room-301"], depth=1)
+        self.assertIn("room-302", set(leaf.nodes))
+        self.assertFalse(leaf.truncated_at_depth,
+                         "the bound was reported hit where nothing lay "
+                         "beyond the frontier")
+        # …and the ANCHOR: a bound that really does cut still reports.
+        self.assertTrue(self._expand(["space-aspen-3f"],
+                                     depth=1).truncated_at_depth)
+
+    def test_A_CERTAIN_PATH_IS_NOT_LABELLED_A_DOUBT_INCLUSION(self):
+        """A door found `adjacent_to` < `contains` alphabetically, so a
+        node reachable BOTH ways was always claimed by the doubt edge
+        and `seen` blocked the certain path from correcting it. An
+        entity a ratified `contains` puts in the set was presented as a
+        cautious inclusion — exactly the handle an operator narrowing
+        would grip. `room-301` is reachable both ways in the fixture."""
+        got = self._expand(["space-aspen-3f"], depth=1, doubt=True)
+        room = [r for r in got.reached if r.node == "room-301"][0]
+        self.assertFalse(
+            room.under_doubt,
+            "a ratified `contains` edge reaches this room, so it is a "
+            "CERTAIN inclusion — labelling it a doubt inclusion hands an "
+            "operator a reason to narrow")
+        self.assertEqual(room.path[0][1], "contains")
+        # …and the ANCHOR: a node reachable ONLY through doubt still
+        # carries the flag, or this witness is measuring nothing.
+        below = [r for r in got.reached if r.node == "space-aspen-2f"][0]
+        self.assertTrue(below.under_doubt)
 
     # ── the two disciplines a door taught, asserted on the SOURCE ────
     def test_THE_ENGINE_READS_GRAPH_AND_NEVER_THE_SPINE_BASE_TABLES(self):
@@ -209,8 +334,39 @@ class Expansion(unittest.TestCase):
         sql = [n.value for n in ast.walk(tree)
                if isinstance(n, ast.Constant) and isinstance(n.value, str)
                and n.value not in docstrings]
-        offenders = sorted({m for frag in sql
-                            for m in re.findall(r"\bspine\.[a-z_]+", frag)})
+        # **THE REGEX REQUIRED `[a-z_]+` AFTER THE DOT, AND A DOOR
+        # WALKED PAST IT WITH AN F-STRING** — `f"… FROM spine.{_t}"`
+        # splits into `Constant("… FROM spine.")` + `FormattedValue`, so
+        # nothing followed the dot and nothing matched. **The module's
+        # own SQL is written as interpolated f-strings**, so this was
+        # not a contrived attack; it was the file's house style. The
+        # schema name alone is the tell now.
+        offenders = sorted({frag[m.start():m.start() + 40]
+                            for frag in sql
+                            for m in re.finditer(r"\bspine\.", frag)})
+        # `spine.current_tenant()` is a FUNCTION — the tenancy anchor
+        # every RLS policy in the system calls — not a relation, and it
+        # returns no campus data. It is excluded BY NAME, which needs an
+        # anchor proving why: the CATALOG is asked whether it is a
+        # function and whether any relation wears that name. An
+        # exclusion by name without an anchor is how a base table gets
+        # waved through later under a familiar-looking prefix.
+        allowed_functions = {"spine.current_tenant"}
+        with self.conn.cursor() as cur:
+            for fn in sorted(allowed_functions):
+                cur.execute("SELECT count(*) FROM pg_proc p JOIN pg_namespace n "
+                            "ON n.oid = p.pronamespace WHERE n.nspname || '.' "
+                            "|| p.proname = %s", (fn,))
+                self.assertEqual(cur.fetchone()[0], 1,
+                                 f"{fn} is not a function, so excluding it "
+                                 "from the base-table law is unjustified")
+                cur.execute("SELECT to_regclass(%s) IS NULL", (fn,))
+                self.assertTrue(cur.fetchone()[0],
+                                f"{fn} names a RELATION as well — the "
+                                "exclusion would wave a table through")
+        offenders = [o for o in offenders
+                     if not any(o.startswith(fn + "(")
+                                for fn in allowed_functions)]
         self.assertEqual(
             [], offenders,
             f"the expansion reads {offenders} directly — read `graph.*`, "
@@ -233,9 +389,23 @@ class Expansion(unittest.TestCase):
             edge_types = [r[0] for r in cur.fetchall()]
         self.assertTrue(edge_types, "no edge types are ratified, so this "
                                     "witness cannot fail")
-        literals = {n.value for n in ast.walk(ast.parse(SOURCE))
-                    if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-        smuggled = sorted(set(edge_types) & literals)
+        # **EXACT EQUALITY LET A DOOR SMUGGLE FOUR EDGE TYPES IN ONE
+        # STRING** — `"member_of;occupies;uses_route;uses_service"
+        # .split(";")` is not EQUAL to any edge type, so the check
+        # passed while the engine skipped them by name. Containment is
+        # the law: an edge type's name has no business appearing
+        # anywhere in this module's code, however it is later chopped up.
+        # Docstrings are subtracted so prose may still explain the rules.
+        tree = ast.parse(SOURCE)
+        docstrings = {ast.get_docstring(n, clean=False)
+                      for n in ast.walk(tree)
+                      if isinstance(n, (ast.Module, ast.ClassDef,
+                                        ast.FunctionDef, ast.AsyncFunctionDef))}
+        literals = [n.value for n in ast.walk(tree)
+                    if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                    and n.value not in docstrings]
+        smuggled = sorted({e for e in edge_types
+                           for lit in literals if e in lit})
         self.assertEqual(
             [], smuggled,
             f"the engine names {smuggled} in its own source. The rules "

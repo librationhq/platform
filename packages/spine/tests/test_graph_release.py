@@ -493,21 +493,43 @@ class GraphReleaseTest(unittest.TestCase):
         """`CREATE OR REPLACE VIEW` erases reloptions — measured on PG
         18.4 during G-15 — so this asks the catalog what is true NOW
         rather than trusting that the migration said the words once."""
+        # **DERIVED OVER EVERY VIEW IN `graph`, not the two that existed
+        # when this was written.** `0052` replaced `graph.edge_expansion`
+        # and erased its `security_invoker=false` — the exact erasure
+        # this test's own docstring names — and nothing went red,
+        # because the loop was a LITERAL LIST of `("nodes", "edges")`.
+        # A door measured the NULL reloptions in the live catalog.
+        # `0053` re-issues the option; this asks the catalog about every
+        # view in the schema, so the next one added is covered the day
+        # it exists.
         with self.conn.cursor() as cur:
-            for view in ("nodes", "edges"):
-                cur.execute(
-                    "SELECT reloptions FROM pg_class c JOIN pg_namespace n "
-                    "ON n.oid = c.relnamespace WHERE n.nspname = 'graph' "
-                    "AND c.relname = %s", (view,))
-                opts = cur.fetchone()[0] or []
-                self.assertIn("security_invoker=false", opts,
-                              f"graph.{view} is INVOKER, so the reader's "
-                              "own (absent) privileges apply and the view "
-                              "returns nothing to anyone")
-                self.assertIn("security_barrier=true", opts,
-                              f"graph.{view} has no barrier, so a caller's "
-                              "cheap leaky qualifier can be pushed below "
-                              "the class filter and probe the quarantine")
+            cur.execute(
+                "SELECT c.relname, coalesce(c.reloptions, '{}') "
+                "FROM pg_class c JOIN pg_namespace n "
+                "ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'graph' AND c.relkind = 'v' "
+                "ORDER BY 1")
+            views = cur.fetchall()
+        self.assertTrue(views, "no graph views exist, so this witness "
+                               "cannot fail")
+        for view, opts in views:
+            self.assertIn("security_invoker=false", opts,
+                          f"graph.{view} is INVOKER, so the reader's "
+                          "own (absent) privileges apply and the view "
+                          "returns nothing to anyone")
+        # The BARRIER is asked of the views that project ROW data. A
+        # door noted `edge_expansion` never carried one: it projects
+        # GLOBAL platform vocabulary with no tenant belt to push a leaky
+        # qualifier below, so a barrier there guards nothing — stated
+        # rather than quietly excluded, and anchored by asserting the
+        # row-projecting views all have it.
+        row_views = [(v, o) for v, o in views if v != "edge_expansion"]
+        self.assertTrue(row_views)
+        for view, opts in row_views:
+            self.assertIn("security_barrier=true", opts,
+                          f"graph.{view} has no barrier, so a caller's "
+                          "cheap leaky qualifier can be pushed below "
+                          "the class filter and probe the quarantine")
 
     def test_NEITHER_role_can_carry_SUPERUSER_or_BYPASSRLS(self):
         """A role is the one thing in a migration that can quietly carry

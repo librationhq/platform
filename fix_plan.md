@@ -804,6 +804,102 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 539 defined = 539 ran · pins ✓ · apply
       ✓ over 52 migration files `0001`–`0052`.**
 
+      **── THE DOOR ON `181f07a` REFUSED — FIVE P1 (2026-08-04) ──**
+      It found NO defect in the traversal law itself (all 24 ratified
+      marks handled by mark not by name; all four `routing_never` edges
+      refused; `depends_on`/`group_covers` as `rev` correct; cycles,
+      self-edges, `max_depth=0` and negative depth all sane) — **and
+      it confirmed the `terminal` deferral is RIGHT, on a stronger
+      ground than the one I gave**: `0005`'s own header defines the mark
+      as *"terminal member resolution"*, so deferring it is what the
+      ontology SAYS, not a guess. Then it refused on everything AROUND
+      the graph.
+      **⚠⚠ D5 (P1, THE DECIDING ONE): BOTH SOURCE-PURITY WITNESSES WERE
+      DEFEATED BY IDIOMS THE MODULE ITSELF USES.** It put a `spine.*`
+      base-table read in via an **f-string** (`f"… FROM spine.{_t}"` —
+      the constant ends at the dot, so my `\bspine\.[a-z_]+` matched
+      nothing) **and** a hand-maintained edge-type list assembled at
+      runtime (`"member_of;occupies;…".split(";")` — not EQUAL to any
+      edge type, so exact-equality matching passed it) — **and the suite
+      said OK.** The module's own SQL is written as interpolated
+      f-strings, so this was the file's house style, not a contrived
+      attack. **That invalidated the whole "eight sabotages, all caught"
+      assurance family.** CURED at the shape: the schema name alone is
+      the tell (`\bspine\.`), and edge types are matched by
+      CONTAINMENT, not equality. **Both of the door's smuggles re-run
+      verbatim: caught as genuine `FAIL`s.**
+      **D1 (P1) — THE ENGINE HAD NO INPUT BOUNDARY.** A door seeded a
+      model's CONJECTURE and a TYPO; both entered `reached` wearing an
+      empty path, indistinguishable from real entities, and the typo
+      expanded to nothing while the result said
+      `truncated_at_depth=False`. `0033` exists to keep a `hypothesis`
+      out of exactly this computation, and
+      `route/resolve.py::_partition_known` already had the check against
+      the same gated view. **GREP FOR THE INCUMBENT — a sixth time, and
+      the sixth was a P1 I shipped.**
+      **D2/D3 (P1) — THREE MORE SILENT-ZERO AXES.** A ratified mark the
+      engine does not know (`fwd_bidirectional`) and an edge with NO
+      mark were both silently not traversed · a wrong `release_id`
+      returned a complete-looking nothing · **an unset `app.tenant_id`
+      made every edge query return zero rows** while the result claimed
+      no truncation. I had written a loud guard for the ONE narrowing
+      axis with a name and left three unnamed ones open. Cured: unknown
+      marks REFUSE, the release must exist, the tenant is a PARAMETER
+      checked against the session, an empty seed list refuses.
+      **D4 (P1) — THE INCLUSION-REASON TRACE WAS A FUNCTION OF THE QUERY
+      PLAN.** With index scans disabled the same call recorded a
+      different REASON for the same person — **the reached set was
+      identical, which is the worse failure.** `resolve.py` orders every
+      edge query; mine ordered none. Cured with `ORDER BY`, and the
+      trace now records the EDGE AS STORED `(src, type, dst)` rather
+      than the direction I happened to walk it, so an auditor can
+      reconstruct it.
+      **D6/D7 (P2) CURED:** a LEAF frontier and a fully-explored CYCLE
+      both reported as truncations — a complete assessment manufacturing
+      an operator waiting-task on the floor-4 clock that ESCALATES when
+      unworked; the frontier is now asked whether anything lies beyond
+      before the marker is set · `adjacent_to` < `contains`
+      alphabetically, so a node reachable BOTH ways was always claimed
+      by the DOUBT edge and `seen` blocked the certain path from
+      correcting it — certain edges are processed first now.
+      **D9 (P2) — `0052` ERASED `security_invoker=false` ON THE VIEW IT
+      REPLACED.** `0033`'s own comment warns that `CREATE OR REPLACE
+      VIEW` erases reloptions ("**Both re-issued**"); `0052` re-issued
+      neither. No live hole (the default is false) but **a declared
+      security property silently reverted to an implicit default**, by
+      the exact mechanism this repo had already paid to learn — and
+      nothing went red because the witness looped over a LITERAL LIST
+      `("nodes","edges")`. `0053` re-issues it; the witness is DERIVED
+      over every view in `graph` now, and sabotaging the cure away is
+      caught.
+      **NOT CURED, DOCKETED HONESTLY:** D8 — `0052`'s widening is
+      declared "necessary" but **nothing yet reads `relations`,
+      `high_need_on_blocks` or `never_subtracts`**; under `doubt=True`
+      the engine follows EVERY `adjacent_to` edge regardless of its
+      relation, so §5.5's *"water intrusion: include floor below"* is
+      NOT implemented (it errs toward inclusion, which §5.5 endorses, so
+      it is not a miss — but the claim that those keys "reached the
+      engine" is true of the plumbing and not of the law) · D10 — the
+      `terminal` hand-off is MISROUTED: `declared_depends_on` is step
+      **4**, not 3, and `uses_route`/`uses_service` have **no receiving
+      mechanism in step 3 at all** because `spine.memberships.relation`
+      is `residence|registration|role` — two edge types currently land
+      nowhere · D11 — `rules_applied` records only rules that FIRED, and
+      `Expansion` carries no rule VERSION · D12 — `Expansion.nodes`
+      re-creates the affordance the docstring says the type prevents;
+      duplicate seeds double level-1 queries; `doubt_only` is traversed
+      `fwd` by an undocumented directional guess in the module that
+      refused to guess a direction for `terminal`.
+      **AND A LESSON THE TESTS THEMSELVES TAUGHT:** two of my new
+      witnesses mutated `spine.ontology_types` and `spine.graph_edges`
+      and tried to clean up — **both are INSERT-ONLY with `ENABLE
+      ALWAYS` triggers**, so the cleanup could not run and every sibling
+      test errored. **A TEST THAT MUTATES A RATIFIED INSERT-ONLY
+      REGISTRY CANNOT CLEAN UP AND POISONS THE SUITE** — rebuilt to use
+      a fresh release id and a permanently-seeded fixture instead.
+      **ORACLE GREEN one process: 544 defined = 544 ran · pins ✓ · apply
+      ✓ over 53 migration files `0001`–`0053`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

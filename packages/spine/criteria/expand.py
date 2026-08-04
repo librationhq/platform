@@ -66,8 +66,17 @@ class Reached:
     """
     node: str
     depth: int
-    path: tuple[str, ...]
+    path: tuple[tuple[str, str, str], ...]
     under_doubt: bool = False
+
+
+#: Every mark the engine knows how to honour. A ratified mark it does
+#: NOT know is a law it cannot apply, and applying no law silently is
+#: the narrowing §5.5 forbids "in every form" — so an unknown mark
+#: REFUSES rather than skipping. A door ratified `fwd_bidirectional` and
+#: an edge with no mark at all; both were dropped without a word.
+_KNOWN_MARKS = frozenset(
+    {"fwd", "rev", "none", "terminal", "doubt_only", "routing_never"})
 
 
 @dataclass(frozen=True)
@@ -83,6 +92,18 @@ class Expansion:
     truncated_at_depth: bool
     unfollowed: tuple[str, ...] = field(default_factory=tuple)
     rules_applied: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    #: Seeds the RELEASE HAS NEVER HEARD OF. A door seeded a model's
+    #: conjecture and a typo; both entered `reached` indistinguishable
+    #: from real entities, and the typo expanded to nothing while the
+    #: result said `truncated_at_depth=False` — a complete-looking
+    #: assessment of a campus, which is the silent narrowing §5.5
+    #: forbids. `route/resolve.py::_partition_known` already had this
+    #: check, against this same gated view, for this same reason.
+    unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
+    #: The release this ran against, so the object can say which law
+    #: produced it rather than only which laws happened to fire.
+    release_id: str = ""
+    ontology_release: str = ""
 
     @property
     def nodes(self) -> tuple[str, ...]:
@@ -101,11 +122,58 @@ def expansion_rules(cur, ontology_release: str) -> dict[str, dict]:
     cur.execute(
         "SELECT edge_type, expands, rule FROM graph.edge_expansion "
         "WHERE release_id = %s", (ontology_release,))
-    return {row[0]: {"expands": row[1], **(row[2] or {})}
-            for row in cur.fetchall()}
+    # **THE SPREAD COMES FIRST, NOT LAST.** A door noted that spreading
+    # raw `meta` over the projected `expands` let the base column win —
+    # so if the view is ever hardened (a COALESCE, a CASE hiding
+    # `routing_never` from criteria) the engine would silently bypass
+    # the gate. The VIEW's column is the gated one and now wins.
+    rules = {row[0]: {**(row[2] or {}), "expands": row[1]}
+             for row in cur.fetchall()}
+    unknown = sorted({t for t, r in rules.items()
+                      if r.get("expands") not in _KNOWN_MARKS})
+    if unknown:
+        raise ValueError(
+            f"ratified edge types {unknown} carry a mark this engine "
+            "does not know how to honour (or no mark at all). Skipping "
+            "them would apply a ratified law to nothing and report a "
+            "complete assessment — the narrowing §5.5 forbids in every "
+            "form. Teach the engine the mark, or correct the ontology")
+    return rules
 
 
-def expand(cur, *, release_id: str, ontology_release: str,
+def _has_unreached_neighbours(cur, release_id, ontology_release, rules,
+                              frontier, seen, doubt) -> list[str]:
+    """Which frontier nodes actually have somewhere further to go.
+
+    §5.5 makes hitting the bound a VISIBLE narrowing that carries the
+    floor-4 clock. A marker raised where nothing was cut sends an
+    operator to look at a complete assessment, and that clock escalates
+    when unworked — so the claim is measured, not assumed.
+    """
+    left = []
+    for here in frontier:
+        for edge_type, rule in sorted(rules.items()):
+            mark = rule.get("expands")
+            if mark in _FOLLOW:
+                direction = _FOLLOW[mark]
+            elif mark == _DOUBT_ONLY and doubt:
+                direction = "fwd"
+            else:
+                continue
+            near, far = (("src_node", "dst_node") if direction == "fwd"
+                         else ("dst_node", "src_node"))
+            cur.execute(
+                f"SELECT {far} FROM graph.edges WHERE release_id = %s "
+                f"AND ontology_release = %s AND edge_type = %s "
+                f"AND {near} = %s ORDER BY {far}",
+                (release_id, ontology_release, edge_type, here.node))
+            if any(other not in seen for (other,) in cur.fetchall()):
+                left.append(here.node)
+                break
+    return sorted(set(left))
+
+
+def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
            seeds: list[str], max_depth: int, doubt: bool = False
            ) -> Expansion:
     """Breadth-first across the ratified edge rules, bounded and honest.
@@ -120,6 +188,32 @@ def expand(cur, *, release_id: str, ontology_release: str,
     """
     if max_depth < 0:
         raise ValueError("a negative depth is not a bound")
+    if not seeds:
+        raise ValueError(
+            "no affected entities were given. An empty assessment that "
+            "returns cleanly is the same silent zero an empty rule set "
+            "would be — §5.5's `no_impact_beyond_repair` is an explicit "
+            "RECORDED determination, never a default")
+    # **THE TENANT IS A PARAMETER, NOT A SESSION ACCIDENT.** `graph.*`
+    # belts on `spine.current_tenant()`, which is NULL when the GUC is
+    # unset — so a forgotten `SET app.tenant_id` made every edge query
+    # return zero rows and the result said `truncated_at_depth=False`.
+    # A door measured exactly that.
+    cur.execute("SELECT spine.current_tenant()")
+    session_tenant = cur.fetchone()[0]
+    if session_tenant is None or str(session_tenant) != str(tenant_id):
+        raise ValueError(
+            f"the session's tenant is {session_tenant!r} and this "
+            f"assessment is for {tenant_id!r}: the graph views belt on "
+            "the session's tenant, so a mismatch returns an EMPTY graph "
+            "that looks like a campus with no dependencies")
+    cur.execute("SELECT 1 FROM graph.releases WHERE release_id = %s "
+                "AND ontology_release = %s", (release_id, ontology_release))
+    if cur.fetchone() is None:
+        raise ValueError(
+            f"release {release_id!r} on ontology {ontology_release!r} is "
+            "not a graph release this tenant can see — expanding against "
+            "it returns the seeds and looks like a complete assessment")
     rules = expansion_rules(cur, ontology_release)
     if not rules:
         raise ValueError(
@@ -128,10 +222,21 @@ def expand(cur, *, release_id: str, ontology_release: str,
             "against an empty rule set would silently return the seeds "
             "and look like a complete assessment")
 
+    # **THE SEED BOUNDARY.** `route/resolve.py::_partition_known` does
+    # this against this same gated view: a name the release has never
+    # heard of is either a model's conjecture (the `hypothesis`
+    # quarantine `0033` exists to keep out of exactly this computation)
+    # or a typo, and both expand to nothing while looking complete.
+    cur.execute("SELECT node_id FROM graph.nodes WHERE release_id = %s "
+                "AND node_id = ANY(%s)", (release_id, list(seeds)))
+    known = {r[0] for r in cur.fetchall()}
+    unknown_seeds = tuple(sorted({s for s in seeds if s not in known}))
+
     seen: dict[str, Reached] = {}
     for s in seeds:
-        seen.setdefault(s, Reached(node=s, depth=0, path=()))
-    frontier = [seen[s] for s in seeds if seen[s].depth == 0]
+        if s in known:
+            seen.setdefault(s, Reached(node=s, depth=0, path=()))
+    frontier = list(seen.values())
     applied: set[tuple[str, str]] = set()
     unfollowed: list[str] = []
     truncated = False
@@ -139,16 +244,34 @@ def expand(cur, *, release_id: str, ontology_release: str,
     depth = 0
     while frontier:
         if depth >= max_depth:
-            # THE BOUND, AND ITS HONESTY. The frontier that would have
-            # been followed is reported, not dropped.
-            if frontier:
+            # THE BOUND, AND ITS HONESTY — **but only if something was
+            # actually left.** A door found a LEAF frontier and a
+            # fully-explored CYCLE both reported as truncations: a
+            # complete assessment manufacturing an operator waiting-task
+            # on the floor-4 stale-escalation clock. A false alarm on
+            # that clock is not free, so the frontier is asked whether
+            # anything lies beyond it before the marker is set.
+            beyond = _has_unreached_neighbours(
+                cur, release_id, ontology_release, rules, frontier, seen,
+                doubt)
+            if beyond:
                 truncated = True
-                unfollowed.extend(sorted({f.node for f in frontier}))
+                unfollowed.extend(beyond)
             break
         depth += 1
         nxt: list[Reached] = []
         for here in frontier:
-            for edge_type, rule in sorted(rules.items()):
+            # **CERTAIN EDGES FIRST.** A door found `adjacent_to` <
+            # `contains` alphabetically, so a node reachable BOTH ways
+            # was always claimed by the doubt edge and `seen` blocked
+            # the certain path from ever correcting the flag or the
+            # trace — an entity a ratified `contains` puts in the set
+            # was presented as a cautious inclusion, which is exactly
+            # the handle an operator narrowing would grip.
+            for edge_type, rule in sorted(
+                    rules.items(),
+                    key=lambda kv: (kv[1].get("expands") == _DOUBT_ONLY,
+                                    kv[0])):
                 mark = rule.get("expands")
                 if mark in _FOLLOW:
                     direction = _FOLLOW[mark]
@@ -164,10 +287,16 @@ def expand(cur, *, release_id: str, ontology_release: str,
                     continue
                 near, far = (("src_node", "dst_node") if direction == "fwd"
                              else ("dst_node", "src_node"))
+                # **ORDER BY, because the trace is a PROOF.** A door
+                # replayed the same call with index scans disabled and
+                # got a different recorded REASON for the same person —
+                # the reached set was identical, which is the worse
+                # failure. `route/resolve.py` orders every edge query
+                # for this reason; this one did not.
                 cur.execute(
                     f"SELECT {far} FROM graph.edges WHERE release_id = %s "
                     f"AND ontology_release = %s AND edge_type = %s "
-                    f"AND {near} = %s",
+                    f"AND {near} = %s ORDER BY {far}",
                     (release_id, ontology_release, edge_type, here.node))
                 for (other,) in cur.fetchall():
                     applied.add((edge_type, mark))
@@ -175,7 +304,15 @@ def expand(cur, *, release_id: str, ontology_release: str,
                         continue
                     step = Reached(
                         node=other, depth=depth,
-                        path=here.path + (f"{edge_type}:{here.node}",),
+                        # The EDGE as it is stored — src, type, dst —
+                        # not the direction we happened to walk it. A
+                        # door noted that a `rev` traversal recorded
+                        # `depends_on:route` while the row reads
+                        # `route --depends_on--> elevator`, so an
+                        # auditor could not reconstruct the edge.
+                        path=here.path + (
+                            (here.node, edge_type, other) if direction == "fwd"
+                            else (other, edge_type, here.node),),
                         under_doubt=here.under_doubt or mark == _DOUBT_ONLY)
                     seen[other] = step
                     nxt.append(step)
@@ -185,4 +322,7 @@ def expand(cur, *, release_id: str, ontology_release: str,
         reached=tuple(sorted(seen.values(), key=lambda r: (r.depth, r.node))),
         truncated_at_depth=truncated,
         unfollowed=tuple(sorted(set(unfollowed))),
-        rules_applied=tuple(sorted(applied)))
+        rules_applied=tuple(sorted(applied)),
+        unknown_seeds=unknown_seeds,
+        release_id=release_id,
+        ontology_release=ontology_release)
