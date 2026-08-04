@@ -280,7 +280,8 @@ class ConsoleReadPathTest(unittest.TestCase):
             owners = cur.fetchall()
         self.assertEqual(
             owners,
-            [("console.card_evidence", "spine_console_owner"),
+            [("console.card_assignment", "spine_console_owner"),
+             ("console.card_evidence", "spine_console_owner"),
              ("console.intake_backlog", "spine_console_owner"),
              ("console.queue", "spine_console_owner"),
              ("spine.card_triage_signals", "spine_console_owner")],
@@ -424,10 +425,15 @@ class ConsoleReadPathTest(unittest.TestCase):
                                   "witness would pass against a console "
                                   "that cannot work")
         rels = sorted({col.rsplit(".", 1)[0] for col in readable})
-        self.assertEqual(rels, ["console.card_evidence",
+        self.assertEqual(rels, ["console.card_assignment",
+                                "console.card_evidence",
                                 "console.intake_backlog", "console.queue"],
                          "the console reader can read a column of "
                          "something other than its own projections")
+        # `console.card_assignment` (0048) joined the list when §5.4's
+        # assignment landed. Its own restrained column never can: the
+        # OWNER is not granted `spine.assignments.assignee_ref`, so no
+        # definer view here can project it — asserted in test_assignment.
         # …and no readable column is reporter-identifying, by name. The
         # relation check above is the class guard; this is the instance
         # that matters most, kept because the two fail differently.
@@ -886,10 +892,22 @@ class ConsoleReadPathTest(unittest.TestCase):
                 "run_id", "tenant_id", "card_id", "step", "model_id",
                 "model_version", "prompt_hash", "output", "confidence",
                 "latency_ms", "source_refs", "created_at"},
+            # 0048 (§5.4). `assignee_ref` is NOT here and must never be:
+            # it is the one column Goal §11 restrains, and a definer view
+            # can project anything its owner can read — so withholding it
+            # from the OWNER is what makes cross-card per-worker
+            # aggregation a MISSING CAPABILITY rather than an unbuilt
+            # view. `assigned_by` IS here: the named human who dispatched
+            # is accountability (E13.4), which is the opposite law.
+            "spine.assignments": {
+                "assignment_id", "tenant_id", "card_id", "state",
+                "assigned_by", "assigned_at", "ack_deadline",
+                "acknowledged_at", "escalated_at"},
         }, "the definer's reach changed — widening it is a covenant edit")
         self.assertNotIn("reporter_ref", got["spine.reports"])
         self.assertNotIn("payload", got["spine.intake_overflow"])
         self.assertNotIn("person_ref", got["spine.dek_registry"])
+        self.assertNotIn("assignee_ref", got["spine.assignments"])
 
     def test_the_EXISTENCE_SCOPING_debt_has_a_tripwire(self):
         """P2-5. 0015 argued that an elevated card's ROW stays visible

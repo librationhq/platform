@@ -492,6 +492,60 @@ def main() -> int:
               "shape) · its own projection readable · no-context empty · "
               "empty ancestry WITHHELD live (fail-closed)")
 
+        # 4d · THE WORKER RESTRAINT — the re-witness L6 demands for 0048's
+        # GRANT. §5.4/Goal §11: cross-card per-worker aggregation is a
+        # **missing capability, not a setting** — no query surface, no
+        # export. The grant is column-level and `assignee_ref` is simply
+        # absent from it, so the aggregate does not return an empty set; it
+        # is REFUSED. Probed live, BOTH HALVES, because "denied" is equally
+        # true of a role holding no grant at all.
+        E4 = "00000000-0000-4000-8000-0000000000e4"
+        psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+             f"('{TENANT}', '{E4}');", tenant=TENANT)
+        psql("INSERT INTO spine.assignments (tenant_id, card_id, state,"
+             " assignee_ref, assigned_by, ack_deadline) VALUES "
+             f"('{TENANT}', '{E4}', 'assigned', 'seat-locksmith-day',"
+             " 'dispatch.rivera', now() + interval '30 minutes');",
+             tenant=TENANT)
+        for reach in ("SELECT assignee_ref FROM spine.assignments",
+                      "SELECT * FROM spine.assignments",
+                      "SELECT assignee_ref, count(*) FROM spine.assignments"
+                      " GROUP BY 1"):
+            psql(f"SET ROLE spine_console_reader; {reach};",
+                 tenant=TENANT, expect_fail=True,
+                 named="permission denied")
+        # ASKED OF THE PRIVILEGE SYSTEM, not of a query shape — 4c's own
+        # lesson: a refusal can arrive for the wrong reason. And asked of
+        # the OWNER, because the reader holding nothing on a base table is
+        # merely 0017's law; the column being withheld from the OWNER is
+        # what makes it unreachable THROUGH any definer view.
+        for role in ("spine_console_reader", "spine_console_owner"):
+            assert psql(f"SELECT has_column_privilege('{role}',"
+                        " 'spine.assignments', 'assignee_ref', "
+                        "'SELECT')::text;") == "false", \
+                f"{role} holds SELECT on the one column §5.4 restrains — " \
+                "individual timing must exist solely inside a live card's " \
+                "context, and a definer view can project anything its " \
+                "owner can read"
+        # …and the discriminator: the assignment IS readable through the
+        # reader's own projection, so the refusals above are about the
+        # COLUMN and not about a console that cannot do its job.
+        assert psql("SET ROLE spine_console_reader;"
+                    "SELECT state || ',' || assigned_by FROM "
+                    f"console.card_assignment WHERE card_id = '{E4}';",
+                    tenant=TENANT) == "assigned,dispatch.rivera", \
+            "the reader cannot see the assignment at all, so the column " \
+            "refusals prove nothing"
+        assert psql("SET ROLE spine_console_reader;"
+                    "SELECT count(*) FROM console.card_assignment;") == "0", \
+            "the assignment projection is not fail-closed without a " \
+            "tenant context"
+        print("• worker restraint (0048): reader REFUSED "
+              "`assignments.assignee_ref` on three reach shapes including "
+              "the GROUP BY · withheld from the console OWNER TOO (so no "
+              "definer view can project it) · its own projection "
+              "`console.card_assignment` readable · no-context empty")
+
         # 4b-queue · 0038's existence-scoping, THREE-SIDED on real rows.
         # W6-3: an elevated card's EXISTENCE is withheld from a reader
         # claiming a seat in its recorded implicated chain. Each psql()

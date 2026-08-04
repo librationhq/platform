@@ -31,8 +31,10 @@ sorted; checked items are pruned once their proof is in the record.*
 > still absent by design. Read it before believing any green.
 >
 > **▶ G-18 IS OPEN — §6 Phase 1's SIXTH ruled item: MANUAL ASSIGNMENT
-> + ACK/STALE CLOCKS.** Scope must be DECLARED at the first build turn,
-> with what will NOT land named at design time, before any code.
+> + ACK/STALE CLOCKS. SCOPE IS DECLARED** (2026-08-04, below, before any
+> code) — six capabilities named as NOT landing, and the gravest
+> obligation in the slice is §5.4's **worker restraint: cross-card
+> per-worker aggregation is a missing capability, not a setting.**
 > **G-17 paid for three things this slice inherits:** the statespec's
 > `resolve_ack`/`resolve_start`/`resolve_work_done` are INTERNAL_ACTIONS
 > whose "seals ride the CMMS projection" — this is the slice that makes
@@ -62,6 +64,175 @@ sorted; checked items are pruned once their proof is in the record.*
       rider exploited** — the tenancy law now governs it, and the first
       migration should be checked against `test_tenant_coherence.py`
       before it is written, not after.
+
+      **── SCOPE DECLARED 2026-08-04 16:50 IST, BEFORE ANY G-18 CODE ──**
+      Law read first, and **the repo had already decided most of it**:
+      ARCHITECTURE §5.4 whole · §5.2's typed assignment (built in G-16;
+      `route.resolved` already seals `{owner_ref, backups, accepted_sla,
+      ack_deadline}` — **G-18 READS that record, it does not recompute
+      the deadline**) · `statespec/model.py`'s four resolve actions,
+      which **exist with guards and effects** — this slice invents no
+      transition · `0002`'s closed vocabulary, where
+      **`assign.stale_escalated` is the only `assign.*` literal** and
+      five `verification.*` literals exist · `0003`'s
+      `spine.escalation_tasks` (`task_id · tenant_id · card_id · kind ·
+      opened_at · resolved_at`, tenancy-cured in `0004`) — **the
+      escalation surface is already built; the missing thing is the
+      clock that opens one.**
+
+      **⚠ THE CARRIED CAUTION WAS WRONG, AND §5.4 READ VERBATIM SAYS SO.**
+      This ledger (and the turn charter) said "assignment tables hang off
+      `work_orders.wo_id`". §5.4's first sentence: *"**Where** assignment
+      lives in the campus CMMS, we mirror it (projection states); **where
+      it lives with us**: dispatcher assigns in v1…"*, and the sub-machine
+      runs *"inside the resolve track's `acknowledged → in_progress`
+      segment"* — the resolve track is on the **CARD**. So assignment
+      hangs off `(tenant_id, card_id)`; the work order is the CMMS
+      PROJECTION of it, and mirroring is G-17's `foreign_status`, already
+      built. **CHECK THE SCOPE LINE, NOT YOUR SUMMARY** — the summary was
+      mine, it was confident, and it named the wrong parent table.
+      (`spine.cards` has carried `UNIQUE (tenant_id, card_id)` since
+      `0004`, so the lawful composite FK is available with no new key.)
+
+      **IN SCOPE.** ① `spine.assignments` — the §5.4 sub-machine
+      `unassigned → assigned → assignee_acknowledged` hanging off the
+      CARD, `unassigned` being the absence of a row. ② A DISPATCHER (a
+      named human) assigns; **no recommendation, no ranking, no
+      default** — §5.4 says the engine is "recorded, not built".
+      ③ Acknowledgment starts the work clock and drives `resolve_ack`.
+      ④ The STALE detector: `assigned` past `ack_deadline` with no ack →
+      a `spine.escalation_tasks` row + `assign.stale_escalated` naming
+      the backup owner and the manager, **idempotent — one task per
+      stale assignment, not one per sweep** (§5.3's cadence lesson, one
+      slice over). ⑤ **WORKER RESTRAINT, ENGINEERED AT THE SCHEMA** —
+      see below; it is the gravest thing in this slice.
+
+      **OUT OF SCOPE / WILL NOT LAND — named now, not discovered later.**
+      (a) The recommendation engine (§5.4: recorded, not built).
+      (b) **Verification** — the three classes, ride-back/sample sends,
+      `closed_unverified`, and the `work_done → verified_resolved` edge:
+      a governed SEND class, AC-2's territory. `resolve_verified` stays
+      unreached. (c) **The sweeper as a scheduled job** — the detector
+      lands and is witnessed; nothing in this phase runs on a timer, and
+      the same call was made for G-17's orphan sweeper and the poll
+      feed. (d) **The manager/dispatcher SCREEN** (AC-7 debt, as for
+      G-15's console and G-17's conflicts) — the seal and the task row
+      exist; no human sees them. (e) The AGGREGATE performance surfaces
+      §5.4 permits (shop/zone) — permitted is not required, and the
+      RESTRAINT is what this slice owes. (f) Real people: duty seats and
+      fictional refs only.
+
+      **THE RESTRAINT, stated as law because it shapes the tables.**
+      §5.4, from Goal §11: continuity data drives continuity, never
+      discipline by default; per-worker timing is **purpose-bound in
+      schema**; individual timing exists only inside a live card's
+      context; **cross-card per-worker aggregation is a MISSING
+      CAPABILITY, NOT A SETTING — no query surface, no export.** That is
+      not a toggle added after the tables; a filter over data that
+      already answers the question is not a missing capability. **Its
+      proof must be structural** — the catalog asked whether ANY surface
+      can produce the aggregate, DERIVED not enumerated, because G-17
+      priced what a comment saying *every* costs when the code holds a
+      list. **AND THE REPO ALREADY OWNS THE MECHANISM:** `0015`/`0017`/
+      `0018`/`0020` shield the console read path with **column-level
+      `GRANT SELECT (cols…)`**, so the reader role is simply never
+      granted `assignee_ref` — not filtered from it. §5.4's *"individual
+      timing exists solely inside a live card's context"* then becomes
+      literal: the only path to that column is a card-scoped definer
+      function that must be told WHICH card (`0017`'s idiom). A GRANT is
+      a mechanism; a comment saying "we don't build that view" is not,
+      and reaching for the comment is the failure I predicted for myself
+      before starting. §5.4's remaining clause — *individual records
+      reaching managers through a **graph-release policy flag the
+      institution ratifies*** — **WILL NOT LAND** here: it needs a
+      policy-flag surface on the release, and inventing one to look
+      complete is how a bargaining-ready promise becomes a default. **INTERPRETIVE CHOICE, STATED:** `assignee_ref` records the
+      DUTY SEAT, not a person, because the person behind the seat is
+      exactly the datum §5.4 restrains; if the founder wants a person
+      ref there, it changes what the restraint must guard.
+
+      **── PIECE 1 BUILT 2026-08-04 17:0x IST · `0048` + `test_assignment.py` ──**
+      **NOT DONE FIRST:** *nothing writes an assignment* — there is no
+      `assign_card()`, no ack call, no stale detector, and no seal; the
+      table and its restraint exist and only tests touch them. The
+      in-card read §5.4 permits (individual timing inside ONE live card,
+      via the card-scoped definer function `0017` prototyped) **is not
+      built**, so as of this piece the assignee is written and NO surface
+      reads it. **DONE:** `spine.assignments` — composite `(tenant_id,
+      card_id)` FK into `spine.cards`, the two-state sub-machine, both
+      twin CHECKs on `acknowledged_at`, the `[!-~]{1,64}` law on both
+      identifier columns (swept automatically by the catalog-wide
+      referee G-17 built — the referee earning its keep on its first new
+      table), real-world-clock bounds, RLS forced, one assignment per
+      card. **8 witnesses, RED-first — measured RED 8/8 on the missing
+      table, GREEN 8/8 after.** **SABOTAGED, BOTH DIRECTIONS:** adding
+      `assignee_ref` to the GRANT → 2 of 8 RED; building the forbidden
+      capability as a view **under an alias** (`SELECT assignee_ref AS
+      who … GROUP BY 1`) → the `pg_depend` witness named it, which a
+      scan for the column's NAME could not have. Sabotages restored from
+      a `/tmp` copy and `git status` confirmed clean after.
+      **THE GUARDS THAT GOVERN THE FILE, RUN BEFORE THE ORACLE** (the
+      rule that turned the oracle RED once in G-17): the tenancy law
+      moved **31 → 32** governed FK edges and **298 → 306** internal RI
+      triggers — **both measured, then written**, each with its reason ·
+      L6 flagged `GRANT` as an unenumerated weakening shape, now
+      declared for `0048` one entry per occurrence (the count is the
+      list, not a set — G-17's `"0046": []` lie was declaring fewer
+      shapes than the file carried) · re-witnessed live in
+      `apply_harness.py` **§4d**.
+
+      **⚠ AND THEN THE ORACLE REFUSED THE DESIGN — CORRECTLY.** The
+      first `0048` granted **`spine_console_reader` a BASE TABLE**, and
+      `test_console`'s class guard refused it: `0017` revoked the
+      reader's base-table grants on purpose, and the reader may read
+      columns of NOTHING but its own `console.*` projections. Two
+      further pins then refused the repair in turn — the definer's
+      **owner-reach** map and the **view-ownership** list, each of which
+      demands a stated reason for every widening. **Three existing laws,
+      none of which I consulted before writing the grant.** The design
+      they forced is strictly stronger than mine: the OWNER holds the
+      columns, `console.card_assignment` (a DEFINER view) projects them,
+      the reader reads only the view — and **`assignee_ref` is withheld
+      from the OWNER ITSELF**, so it is unreachable THROUGH a definer
+      view rather than merely unselected BY one. That is `0028`'s
+      `ai_runs.input_refs` lesson, and it means "no query surface" no
+      longer depends on what a future view author remembers.
+      **Consequence, stated rather than discovered later:** §5.4's
+      permitted in-card individual view cannot be a `console.*` definer
+      view either — reaching `assignee_ref` will need a function owned
+      by a role that holds it and that must be TOLD WHICH CARD, which is
+      what "solely inside a live card's context" actually means.
+      **RE-SABOTAGED against the NEW mechanism** (the old sabotages
+      tested a grant shape that no longer exists): granting the OWNER
+      the column and projecting it — the realistic "just for the
+      shop-load screen" edit — was caught by **four independent
+      witnesses** across two files. **THE LESSON, PLAINLY: I reached for
+      a mechanism the repo already had and used it at the wrong level,
+      and only a guard I did not write caught it.** Before adding a
+      grant, read what the last grant's law said.
+
+      **AC-16's ACCESS MATRIX MOVED, AS THE SCOPE DECLARATION SAID IT
+      WOULD** — the one prediction in this piece that held. Surfaces
+      **61 → 63** (`spine.assignments` + `console.card_assignment`),
+      **measured, then written**, with the reason recorded in the
+      failure message itself; and exactly ONE new GRANTED cell —
+      `(spine_console_reader, console.card_assignment, SELECT)` — which
+      that file requires a justifying SENTENCE for, now written.
+      `spine.assignments` appears in NO granted cell, which is how the
+      matrix proves a base table is ungranted to every reader. **Six
+      pinned laws moved in this piece, every number measured before it
+      was written:** FK edges 31→32 · RI triggers 298→306 · the reader's
+      readable relations · the definer's owner-reach map · the
+      view-owner list · the access matrix's 61→63 and its granted cell.
+
+      **ACs TOUCHED (floors to be read VERBATIM at build time, not from
+      this summary):** AC-4 names *"no-ack retry"* and *"ladder"* among
+      its twelve obligations — this slice owes those members, NOT the
+      ≈40-trace matrix, which spans handoff outcomes it does not build ·
+      AC-9 (every assignment move sealed) · AC-16 (the access matrix's
+      totals move as tables arrive; any grant needs a pinned reason) ·
+      **the worker-restraint law has no AC number and is the gravest
+      obligation here.**
 
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
