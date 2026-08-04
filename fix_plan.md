@@ -361,6 +361,56 @@ sorted; checked items are pruned once their proof is in the record.*
       `a04f898`: 505 defined = 505 ran · pins ✓ · apply ✓ over 49
       migration files `0001`–`0049`.**
 
+      **── PIECE 2 · THE WRITE PATH (`packages/spine/assign/store.py`) ──**
+      **NOT DONE FIRST, AND IT IS THE HALF §5.4 CALLS CONSTITUTIONAL:
+      NOTHING ESCALATES A STALE ASSIGNMENT AND NOTHING SEALS ANYTHING.**
+      Not by oversight — **Q-18**: the ratified vocabulary has no
+      literal for an assignment or an acknowledgment, and the one
+      `assign.*` literal that exists reaches no action. Three ratified
+      things collide and all three are the founder's. **I did not invent
+      a literal, did not ride an existing one, and did not pre-commit an
+      answer into `PROPOSED_LITERALS`** — the collision is written down
+      and the gap is held open by a witness
+      (`test_NOTHING_IN_THIS_MODULE_SEALS_ANYTHING_AND_THAT_IS_THE_GAP`).
+      Until it is ruled, **delay IS a quiet veto**, which is the exact
+      thing §5.4 says it must never become.
+      **BUILT:** `assign_card()` — a named-human dispatcher, **no
+      recommendation, no ranking, no default**, every parameter required
+      and used; the upsert's `WHERE` is a **compare-and-swap**, so a
+      second dispatcher REFUSES rather than quietly winning the card
+      (§5.4's sub-machine has no reassignment edge). `acknowledge()` —
+      starts the work clock, refuses when there is nobody to make the
+      statement, and takes no `acknowledged_by` because a second
+      person-column would have to enter the restraint's set (the
+      RESTRAINED-set witness would have caught it; the design avoided
+      needing to be caught). `stale_assignments()` — **DETECTS and does
+      not act**, named for what it does.
+      **THE DOOR'S P0, PRE-EMPTED ONE LAYER DOWN:** a list of (worker,
+      card) pairs across cards is a cross-card per-worker aggregation
+      whether it is assembled in SQL or in Python — Goal §11 does not
+      care which — so `Stale` carries **card ids and clocks only**,
+      asserted from `dataclasses.fields` over the same `RESTRAINED` set
+      the schema witnesses use. The escalation will resolve its people
+      one card at a time, from the card it is escalating.
+      **HONESTY ABOUT METHOD: this was written module-and-tests together,
+      not strictly RED-first.** The substitute evidence is sabotage, and
+      it is stronger: eight sabotages, seven caught by name. **THE
+      EIGHTH SURVIVED** — dropping `acknowledged_at IS NULL` from the
+      detector left the whole suite green. **A SABOTAGE THAT SURVIVES IS
+      EVIDENCE ABOUT THE WITNESS BEFORE THE CODE**, and here it was
+      evidence about the CODE: the schema's own twin CHECK
+      (`only_the_ack_state_carries_a_time`) makes that clause redundant
+      given the `state = 'assigned'` filter, so **the clause is
+      removed** rather than left as decoration a later hand deletes
+      believing it is decoration. The `escalated_at IS NULL` seam — the
+      thing that stops a re-running sweep from re-escalating, since **a
+      cadence is not a change** — was equally unwitnessed and is now
+      exercised directly. Every remaining clause re-sabotaged
+      afterwards: state filter, tenant filter, deadline comparison and
+      the seam are each load-bearing, each caught by name.
+      **ORACLE GREEN one process: 512 defined = 512 ran · pins ✓ ·
+      apply ✓ over 49 migration files.**
+
       **ACs TOUCHED (floors to be read VERBATIM at build time, not from
       this summary):** AC-4 names *"no-ack retry"* and *"ladder"* among
       its twelve obligations — this slice owes those members, NOT the
@@ -3972,6 +4022,60 @@ sorted; checked items are pruned once their proof is in the record.*
   and was not smuggled into `0039`.
   | status: **open — NOT blocking; the interim is the safer reading and
   is fully witnessed.**
+
+- 2026-08-04 | **Q-18 · §5.4 SAYS EVERY RESOLVE-TRACK TRANSITION IS
+  "CLOCKED AND SEALED". THE RATIFIED VOCABULARY HAS NO LITERAL FOR AN
+  ASSIGNMENT OR AN ACKNOWLEDGMENT.** [P1 — **BLOCKING the constitutional
+  half of G-18**; raised by G-18 piece 2 before writing a line of the
+  escalation.]
+  **Measured, not inferred.** `0002`'s closed table carries **75**
+  literals. Exactly one is `assign.*`: **`assign.stale_escalated`** —
+  ratified, and mapped to **no action** in `statespec/model.py`'s
+  `REFINEMENT`. There is no `assign.assigned` and no
+  `assign.acknowledged`.
+  **THREE RATIFIED THINGS COLLIDE, AND NONE OF THEM IS MINE TO BEND:**
+  ① ARCHITECTURE §5.4 — *"the track itself moves owner_assigned →
+  acknowledged → in_progress → work_done …, **each transition clocked
+  and sealed**"*. ② `INTERNAL_ACTIONS` — `resolve_ack` / `resolve_start`
+  / `resolve_work_done` seal nothing because *"seals ride the CMMS
+  projection"*, which is TRUE of the case `0040` built and **FALSE of
+  the case §5.4's own first sentence names — "where it lives with us" —
+  which is precisely this slice**. ③ `assign.stale_escalated` is
+  ratified and reachable by no action: the only action that could carry
+  it, `stale_escalate`, is described as the REPORT's clock and maps to
+  `report.stale_escalated`, and **every one of `REFINEMENT`'s entries is
+  exactly one literal — measured: zero multi-literal entries** — so
+  giving it a second meaning would invent a semantic the canonical
+  machine has never had.
+  **WHAT I BUILT INSTEAD OF GUESSING** (`packages/spine/assign/store.py`):
+  `assign_card()` + `acknowledge()` write the sub-machine on
+  `spine.assignment_states` — §5.4's "clocked" is TRUE (the row carries
+  `assigned_at`, `ack_deadline`, `acknowledged_at`) and its "sealed" is
+  FALSE, and a witness named
+  `test_NOTHING_IN_THIS_MODULE_SEALS_ANYTHING_AND_THAT_IS_THE_GAP`
+  holds that gap open so it stays known rather than forgotten.
+  `stale_assignments()` **DETECTS and does not act** — named for what it
+  does, because a function named for an act it does not perform is how a
+  caller comes to believe someone was told.
+  **WHAT IS THEREFORE NOT BUILT, AND IT IS THE PART §5.4 CALLS
+  CONSTITUTIONAL:** the escalation itself — the `assign.stale_escalated`
+  seal, the `spine.escalation_tasks` row, and the card's `stale_pending`
+  (which is what makes an open escalation block the terminal gate).
+  **Half of it would be worse than none**: an escalation task nobody is
+  told about, or a seal the refinement map calls by another name.
+  §5.4's promise here is *"delay never becomes a quiet veto"* — and
+  until this is ruled, delay IS a quiet veto.
+  **YOURS TO RULE:** ① ratify `assign.assigned` + `assign.acknowledged`
+  into `0002`'s closed table (a schema act — `PROPOSED_LITERALS` is the
+  repo's disclosure path for exactly this and I did **not** pre-commit
+  an answer into it), **or** amend §5.4's "each transition clocked and
+  sealed" to say the sub-machine's record is the ROW; ② how
+  `assign.stale_escalated` reaches the machine — a new `assign_stale`
+  action beside `stale_escalate`, or `stale_escalate` widened to carry
+  either literal (the first multi-literal entry `REFINEMENT` would
+  have).
+  | status: **open — BLOCKING G-18's escalation. Nothing was invented,
+  nothing was ridden, and the gap is witnessed rather than narrated.**
 
 - 2026-08-03 | **Q-16 · THE DOCUMENTED "SAFE, IDEMPOTENT" TRAVELING-PAIR
   REFRESH WOULD SILENTLY UN-WIRE ALL THREE LIVE GATES.** [**P1**, found

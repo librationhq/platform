@@ -24,6 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.assign.store import (  # noqa: E402
+    STALE_FIELDS, acknowledge, assign_card, stale_assignments)
 
 T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000000002"
@@ -286,6 +288,165 @@ class AssignmentSchema(unittest.TestCase):
             "describes a PERSON it belongs in RESTRAINED, and if it does "
             "not, say so here. 0048 shipped `assigned_by` — a named "
             "human — outside the restraint and a door refused it.")
+
+    # ── the WRITE PATH (piece 2) ──────────────────────────────────────
+    def _blank(self, tenant=T1):
+        """A card whose assignment row exists and is `unassigned` —
+        0007's design, where the start state is a ROW and not an
+        absence."""
+        card = self._card(tenant)
+        with self.conn.cursor() as cur:
+            cur.execute(f"INSERT INTO {TABLE} (tenant_id, card_id) VALUES "
+                        "(%s, %s)", (tenant, card))
+        return card
+
+    def _row(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, assignee_ref, assigned_by, "
+                        f"assigned_at, ack_deadline, acknowledged_at FROM {TABLE} "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+            return cur.fetchone()
+
+    def test_A_DISPATCHER_ASSIGNS_AND_THE_ASSIGNEE_ACKNOWLEDGES(self):
+        """§5.4's sub-machine, end to end, on a row that started
+        `unassigned` — and on one that did not exist at all, because
+        0007's default and a first write are two different paths."""
+        for card in (self._blank(), self._card()):
+            with self.subTest(existing=self._row(card) is not None):
+                assign_card(self.conn, tenant_id=T1, card_id=card,
+                            assignee_ref="seat-locksmith-day",
+                            assigned_by="dispatch.rivera",
+                            ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+                state, seat, by, at, deadline, acked = self._row(card)
+                self.assertEqual(
+                    (state, seat, by, acked),
+                    ("assigned", "seat-locksmith-day", "dispatch.rivera", None))
+                acknowledge(self.conn, tenant_id=T1, card_id=card,
+                            now=NOW + timedelta(minutes=4))
+                state, _, _, _, _, acked = self._row(card)
+                self.assertEqual(state, "assignee_acknowledged")
+                self.assertIsNotNone(acked, "the work clock never started")
+
+    def test_A_SECOND_DISPATCHER_CANNOT_QUIETLY_WIN_THE_CARD(self):
+        """The upsert's WHERE is a COMPARE-AND-SWAP. §5.4's sub-machine
+        has no reassignment edge, so the second write must REFUSE rather
+        than overwrite whoever was already told to do the work."""
+        card = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        with self.assertRaises(ValueError):
+            assign_card(self.conn, tenant_id=T1, card_id=card,
+                        assignee_ref="seat-locksmith-night",
+                        assigned_by="dispatch.okonkwo",
+                        ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        self.assertEqual(self._row(card)[1], "seat-locksmith-day",
+                         "the second dispatcher overwrote the first")
+
+    def test_AN_ACK_WITH_NOBODY_TO_MAKE_IT_IS_REFUSED(self):
+        """An ack is a statement by the person the work was given to."""
+        card = self._blank()
+        with self.assertRaises(ValueError):
+            acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        with self.assertRaises(ValueError):
+            acknowledge(self.conn, tenant_id=T1, card_id=self._card(), now=NOW)
+        # …and no second ack: the clock starts once.
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        with self.assertRaises(ValueError):
+            acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+
+    def test_the_DETECTOR_FINDS_ONLY_CLOCKS_THAT_ACTUALLY_RAN_OUT(self):
+        """Five cards, one stale — and each of the four that are not
+        stale is not-stale for a DIFFERENT reason, because a detector
+        that cannot discriminate is not a detector. The `already
+        escalated` case exercises the seam that keeps a re-running sweep
+        from re-escalating: **a cadence is not a change**, and that
+        clause was unwitnessed until a surviving sabotage said so."""
+        late = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=late,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW - timedelta(minutes=1), now=NOW)
+        early = self._blank()          # deadline has NOT passed
+        assign_card(self.conn, tenant_id=T1, card_id=early,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(hours=2), now=NOW)
+        acked = self._blank()          # past deadline but ACKNOWLEDGED
+        assign_card(self.conn, tenant_id=T1, card_id=acked,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW - timedelta(minutes=1), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=acked, now=NOW)
+        self._blank()                  # never assigned at all
+        already = self._card()         # past deadline but ALREADY escalated
+        self._assign(already, deadline=NOW - timedelta(minutes=1),
+                     escalated=NOW)
+        found = {s.card_id for s in stale_assignments(
+            self.conn, tenant_id=T1, now=NOW)}
+        self.assertIn(late, found)
+        for not_stale in (early, acked, already):
+            self.assertNotIn(not_stale, found)
+
+    def test_the_DETECTOR_CARRIES_NO_PERSON(self):
+        """**The door's P0, one layer down.** A list of (worker, card)
+        pairs across cards is a cross-card per-worker aggregation whether
+        it is assembled in SQL or in Python — Goal §11 does not care
+        which. Asserted from the TYPE, so adding a person field fails a
+        witness instead of a review, and asserted over the same
+        RESTRAINED set the schema witnesses use."""
+        for col in RESTRAINED:
+            self.assertNotIn(col, STALE_FIELDS,
+                             f"the stale detector returns {col} across "
+                             "cards — that is the roll-up §5.4 forbids")
+        self.assertEqual(STALE_FIELDS,
+                         ("card_id", "assigned_at", "ack_deadline"),
+                         "the detector's shape changed: any new field "
+                         "must be ruled person-shaped or not, here")
+
+    def test_NOTHING_IN_THIS_MODULE_SEALS_ANYTHING_AND_THAT_IS_THE_GAP(self):
+        """**A witness for what is MISSING.** §5.4 says every resolve-track
+        transition is "clocked and sealed"; `0002` has no literal for an
+        assignment or an acknowledgment, and inventing one is a schema
+        act. So the write path stages NO event — and this test exists so
+        that stays a KNOWN gap rather than a forgotten one. When the
+        founder rules Q-18, this witness is what must change."""
+        card = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual([], cur.fetchall(),
+                             "the write path sealed something — if a "
+                             "literal was ratified, map it in REFINEMENT "
+                             "and rewrite this witness to demand it")
+        # …and the ratified literal that DOES exist is still mapped to no
+        # action, which is why the escalation is blocked and not merely
+        # unwritten.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_literals WHERE "
+                        "literal = 'assign.stale_escalated'")
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "assign.stale_escalated left the closed table")
+
+    def test_AN_ASSIGNMENT_WRITE_CANNOT_CROSS_A_TENANT(self):
+        """The write path, not just the schema: `assign_card` takes a
+        tenant and a card and must not be able to pair them wrongly."""
+        theirs = self._card(T2)
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            assign_card(self.conn, tenant_id=T1, card_id=theirs,
+                        assignee_ref="seat-locksmith-day",
+                        assigned_by="dispatch.rivera",
+                        ack_deadline=NOW + timedelta(minutes=30), now=NOW)
 
 
 if __name__ == "__main__":
