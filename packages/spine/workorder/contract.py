@@ -29,12 +29,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol
 
 CONTRACT_VERSION = "contract/v1"
 
 #: **A PATTERN IS THE WRONG TOOL FOR THE SHIELD, AND A RIDER PROVED IT
-#: TWICE.** The first version matched `^[a-z0-9._-]{0,63}$` and called
+#: TWICE.** The first version matched `^[a-z0-9][a-z0-9._-]{0,63}$` and called
 #: itself structural; a rider crossed 53 characters of lowercase prose
 #: with hyphens for spaces. **Any alphabet big enough to spell a node
 #: id is big enough to spell a sentence.** The shield is therefore not
@@ -58,13 +59,40 @@ CONTRACT_VERSION = "contract/v1"
 #: it character-for-character. Widening it is one edit in two places,
 #: together, because that is what "one law" means.
 _NAME = re.compile(r"^[!-~]{1,64}\Z")
-#: `received_at` is a timestamp, not a name: it carries a `T` and a `Z`
-#: that `_NAME` refuses, so it gets its own law rather than an
-#: exemption — an exempted field is where the next leak lives. Explicit
-#: `[0-9]`, never `\d`: a rider constructed a packet whose timestamp
-#: was written in Arabic-Indic digits, which `\d` admits.
-_STAMP = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}"
-                    r"T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+#: `received_at` gets its own law rather than an exemption — an
+#: exempted field is where the next leak lives.
+#:
+#: **AND THE REASON IS THE OPPOSITE OF WHAT THIS COMMENT USED TO SAY.**
+#: It claimed `_NAME` "refuses the `T` and the `Z`". It does not:
+#: `[!-~]` is U+0021–U+007E and contains both, so `is_name_shaped` says
+#: yes to `'2026-08-04T04:00:00Z'` — and equally to `'banana'` and to a
+#: five-digit year. A name law is too WEAK here, not too strong. A
+#: justification that is false in its own direction is worse than none,
+#: because it retires the question.
+#:
+#: Explicit `[0-9]`, never `\d`: a rider built a packet whose timestamp
+#: was in Arabic-Indic digits, which `\d` admits. This is a SHAPE law;
+#: the RANGE law (a real-world clock) lives on `spine.reports` in
+#: migration `0045`, where the value is made.
+def _is_stamp(value: str) -> bool:
+    """A REAL UTC INSTANT, in the exact shape the composer emits.
+
+    **THIS WAS A REGEX AND MY OWN NEW WITNESS CAUGHT IT** admitting
+    `2026-13-45T99:99:99Z` — a shape law wearing a time law's clothes,
+    which a fourth rider had flagged as an observation and the test then
+    proved live. A pattern can describe the characters of a timestamp
+    and cannot describe an instant, so this parses instead: exactly
+    twenty characters, `Z`-terminated, and a date the calendar admits.
+    Refusing a five-digit year, Arabic-Indic digits and a
+    space-separated rendering falls out of that rather than being
+    enumerated."""
+    if len(value) != 20 or not value.endswith("Z"):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
 
 
 #: The D-047 fields this phase cannot compose, named so the packet
@@ -147,15 +175,20 @@ class RedactedPacketView:
         for name in self.__dataclass_fields__:
             value = getattr(self, name)
             if name == "received_at":
-                if value is not None and not _STAMP.match(value):
+                if value is not None and not _is_stamp(value):
                     raise ValueError(
                         f"a work-order packet's received_at is not a "
                         f"timestamp: {value!r}")
                 continue
-            candidates = ((value,) if isinstance(value, str)
-                          else value if isinstance(value, tuple) else ())
-            for item in candidates:
-                if isinstance(item, str) and not is_name_shaped(item):
+            # **THE FIELDS WERE DERIVED AND THE CONTAINERS WERE
+            # ENUMERATED**, which a rider walked straight through: this
+            # read `str` or `tuple`, so a plain `list` of prose
+            # constructed cleanly and reached `packet_sha256`. `tuple`
+            # is as much an enumeration as the three field names it
+            # replaced. Anything holding strings is walked now, at any
+            # depth.
+            for item in _every_string(value):
+                if not is_name_shaped(item):
                     raise ValueError(
                         f"a work-order packet's {name} carries something "
                         f"that is not a name: {item!r}. Every field that "
@@ -189,6 +222,12 @@ class Refused:
       outage seal can record them.
     * ``in_flight`` — the per-card create LEASE refused a second
       writer (§5.3, cures B-15).
+    * ``their_ref_not_a_name`` — a port answered with something that is
+      not an identifier a wire can poll on. **A foreign system is the
+      less trusted side, not the more**, and its bad answer is an
+      operational outcome: the row lands `push_failed`, the outage
+      seals with its cause, and the manual path opens — rather than an
+      exception leaving the card's lease held and the record silent.
     """
     cause: str
     packet_sha256: str | None = None
@@ -230,6 +269,20 @@ class WorkOrderPort(Protocol):
     def create(self, request: CreateRequest) -> Created | Refused: ...
 
     def poll(self, their_ref: str) -> PollResult: ...
+
+
+def _every_string(value):
+    """Every string reachable inside a packet field, at any depth.
+
+    Written because the shield derived its FIELDS and enumerated its
+    CONTAINERS — `str` or `tuple`, so a `list` of prose walked through
+    the exact field the original leak came from. A container check is
+    an enumeration like any other."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (tuple, list, set, frozenset)):
+        for item in value:
+            yield from _every_string(item)
 
 
 def is_name_shaped(token: str) -> bool:

@@ -36,6 +36,12 @@ T1 = db_util.TENANT
 NOW = datetime(2026, 8, 4, 4, 0, tzinfo=timezone.utc)
 
 
+class _RollbackProbe(Exception):
+    """Raised to roll a probe back. `spine.releases` is INSERT-only at
+    rest, so a witness that inserts must never keep what it inserted —
+    and DELETE is not available to it."""
+
+
 class WorkOrderTest(unittest.TestCase):
 
     @classmethod
@@ -381,29 +387,70 @@ class WorkOrderTest(unittest.TestCase):
         This walks every disputed character through BOTH engines and
         requires them to agree, so a future widening of one half fails
         here rather than in a ratified release."""
+        # **THIS WITNESS USED TO BE THE THIRD COPY OF THE LAW.** It
+        # compared Python against a pattern typed into this file, so it
+        # proved "Python agrees with a literal I wrote" — not "Python
+        # agrees with the constraint the registry carries". A rider
+        # widened ONLY the SQL half by NEL (U+0085), one of the seven
+        # characters the migration names, and this test stayed GREEN
+        # while the registry admitted the id and the packet died
+        # uncaught. **A test that restates a law cannot referee it.**
+        #
+        # So the pattern is READ FROM THE LIVE CONSTRAINT, and the
+        # disputed set is driven through a real INSERT — the registry's
+        # own answer, not a re-derivation of it.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conname = 'releases_release_id_is_a_name'")
+            installed = cur.fetchone()[0]
+        self.assertIn("[!-~]", installed,
+                      f"the installed law is {installed!r} and this "
+                      "witness no longer knows what it is testing")
+
         disputed = ["\x1c", "\x1d", "\x1e", "\x1f", "\x85",
-                    "\xa0", "\u202f", " ", "\t", "\n", "é", "字"]
-        with self.conn.cursor() as cur:
-            for ch in disputed:
-                candidate = f"asset-a{ch}b"
-                cur.execute("SELECT %s ~ '^[!-~]{1,64}$'", (candidate,))
-                postgres_admits = cur.fetchone()[0]
-                python_admits = is_name_shaped(candidate)
-                self.assertEqual(
-                    postgres_admits, python_admits,
-                    f"the two halves disagree on {ch!r}: postgres="
-                    f"{postgres_admits} python={python_admits}. One law "
-                    "stated twice must be stated identically, or a "
-                    "ratified release admits what the composer refuses "
-                    "and dies uncaught.")
-                self.assertFalse(python_admits,
-                                 f"{ch!r} is admitted as an identifier")
-        # two-sided: an ordinary id is admitted by both.
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT %s ~ '^[!-~]{1,64}$'",
-                        ("asset-opener-aspen-w",))
-            self.assertTrue(cur.fetchone()[0])
+                    "\xa0", "\u202f", " ", "\t", "\n", "é", "字",
+                    "\u200b", "\ufeff", "\u3000", "\u00ad"]
+        for ch in disputed:
+            candidate = f"probe-a{ch}b/v0"
+            python_admits = is_name_shaped(candidate)
+            self.assertFalse(python_admits,
+                             f"{ch!r} is admitted as an identifier")
+            # the REGISTRY's answer, by attempting the act itself
+            postgres_admits = True
+            try:
+                with self.conn.transaction():
+                    with self.conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO spine.releases (release_id, "
+                            "kind, ratified_by, ratified_at, note) "
+                            "VALUES (%s,'graph','probe','2026-08-04',"
+                            "'two-engine law witness')", (candidate,))
+                        raise _RollbackProbe
+            except _RollbackProbe:
+                pass
+            except psycopg.errors.CheckViolation:
+                postgres_admits = False
+            self.assertEqual(
+                postgres_admits, python_admits,
+                f"the two halves disagree on {ch!r}: the registry "
+                f"admits={postgres_admits}, python admits="
+                f"{python_admits}. One law stated twice must be stated "
+                "identically — and `spine.releases` is INSERT-only at "
+                "rest, so what it admits it keeps.")
+        # two-sided: an ordinary id is admitted by both engines.
         self.assertTrue(is_name_shaped("asset-opener-aspen-w"))
+        try:
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.releases (release_id, kind, "
+                        "ratified_by, ratified_at, note) VALUES "
+                        "('probe-lawful/v0','graph','probe',"
+                        "'2026-08-04','two-engine law witness')")
+                    raise _RollbackProbe
+        except _RollbackProbe:
+            pass
 
     def test_a_CONTROL_CHARACTER_cannot_enter_the_REGISTRY_or_the_GRAPH(self):
         """The live half of the same law: the two places a bad
@@ -448,9 +495,13 @@ class WorkOrderTest(unittest.TestCase):
             def poll(self, their_ref):
                 raise NotImplementedError
         card = self._routed_card()
-        with self.assertRaises(ValueError):
-            draft_work_order(self.conn, tenant_id=T1, card_id=card,
-                             port=_LyingPort())
+        # The OUTCOME shape changed when a rider pointed out that a
+        # crash here strands the lease (see the sibling witness); the
+        # PROPERTY this test guards did not, and is asserted harder:
+        # nothing of that sentence reaches the store or the record.
+        _wo, outcome = draft_work_order(self.conn, tenant_id=T1,
+                                        card_id=card, port=_LyingPort())
+        self.assertIsInstance(outcome, Refused)
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
                         "tenant_id = %s AND card_id = %s AND "
@@ -458,6 +509,9 @@ class WorkOrderTest(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 0,
                              "a sentence was sealed as the record of "
                              "record")
+        for _lit, payload in self._seals(card):
+            self.assertNotIn("Rowan", json.dumps(payload),
+                             "the sentence reached the sealed record")
 
     def test_the_MANUAL_ENTRY_names_its_human_ON_THE_ROW_and_is_ONE_WAY(self):
         """`0044` put WHETHER a crossing was human-asserted on the row
@@ -523,6 +577,174 @@ class WorkOrderTest(unittest.TestCase):
                 cur.execute("DELETE FROM spine.work_orders WHERE "
                             "idempotency_key = 'me-4'")
 
+    def test_the_SHIELD_walks_EVERY_CONTAINER_not_just_tuples(self):
+        """**THE FIELDS WERE DERIVED AND THE CONTAINERS ENUMERATED.**
+        The check read `str` or `tuple`, so a plain `list` of prose
+        constructed cleanly and reached `packet_sha256` — through
+        `locations`, the exact field the original leak came from.
+        `tuple` is as much an enumeration as the three field names it
+        replaced."""
+        prose = "call 555-0164 — Rowan said so"
+        ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
+                  priority="normal", received_at="2026-08-04T04:00:00Z",
+                  report_count=1, graph_release="g/v0", elevated=False)
+        for field, container in (("locations", [prose]),
+                                 ("locations", ((prose,),)),
+                                 ("absent_fields", [prose]),
+                                 ("absent_fields", {prose})):
+            with self.assertRaises(
+                    ValueError,
+                    msg=f"{field} accepted prose inside a "
+                        f"{type(container).__name__}"):
+                RedactedPacketView(**{**ok, field: container})
+        # two-sided: lawful containers of lawful names still construct.
+        RedactedPacketView(**{**ok, "locations": ["asset-a", "asset-b"]})
+
+    def test_the_RECEIVED_AT_CLOCK_LAW_is_witnessed(self):
+        """**THREE LAWS SHIPPED WITHOUT WITNESSES** and a rider dropped
+        one from the live database — no migration file, so no text lint
+        fired — and the whole suite stayed green. This is the third and
+        fourth time in this slice that enforcing a law and witnessing it
+        came apart."""
+        with self.conn.cursor() as cur:
+            card = self._routed_card()
+            for bad in ("1999-12-31T23:59:59Z", "2100-01-01T00:00:00Z",
+                        "12026-08-04T04:00:00Z"):
+                with self.assertRaises(psycopg.errors.CheckViolation,
+                                       msg=f"a report dated {bad} landed"):
+                    with self.conn.transaction():
+                        with self.conn.cursor() as w:
+                            w.execute(
+                                "INSERT INTO spine.reports (tenant_id, "
+                                "card_id, source_channel, "
+                                "verification_tier, shield_level, "
+                                "content_text, provenance, "
+                                "intake_priority, received_at) VALUES "
+                                "(%s, %s, 'member_web', 'unverified', "
+                                "'default', 'clock probe', '{}', "
+                                "'normal', %s)", (T1, card, bad))
+            # two-sided: both boundaries are admitted, and rolled back.
+            for good in ("2000-01-01T00:00:00Z", "2099-12-31T23:59:59Z"):
+                try:
+                    with self.conn.transaction():
+                        with self.conn.cursor() as w:
+                            w.execute(
+                                "INSERT INTO spine.reports (tenant_id, "
+                                "card_id, source_channel, "
+                                "verification_tier, shield_level, "
+                                "content_text, provenance, "
+                                "intake_priority, received_at) VALUES "
+                                "(%s, %s, 'member_web', 'unverified', "
+                                "'default', 'clock probe', '{}', "
+                                "'normal', %s)", (T1, card, good))
+                            raise _RollbackProbe
+                except _RollbackProbe:
+                    pass
+
+    def test_the_STAMP_LAW_refuses_what_a_NAME_LAW_would_admit(self):
+        """`_STAMP` had no witness of its own: every `received_at` case
+        the suite tested was prose-with-spaces, which the generic name
+        law refuses anyway, so deleting the timestamp branch left the
+        suite green. These are the cases where the two laws differ —
+        the only ones that measure `_STAMP` at all."""
+        ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
+                  priority="normal", received_at="2026-08-04T04:00:00Z",
+                  report_count=1, graph_release="g/v0", elevated=False)
+        # The DISCRIMINATING cases: `_NAME` admits each of these, so
+        # only `_STAMP` can refuse them. Without these the timestamp
+        # branch could be deleted entirely and the suite stay green —
+        # which is exactly what a rider measured.
+        for discriminating in ("banana", "12026-08-04T04:00:00Z",
+                               "2026-13-45T99:99:99Z"):
+            self.assertTrue(
+                is_name_shaped(discriminating),
+                f"{discriminating!r} does not discriminate the two laws, "
+                "so it measures nothing about _STAMP")
+            with self.assertRaises(ValueError,
+                                   msg=f"received_at accepted "
+                                       f"{discriminating!r}"):
+                RedactedPacketView(**{**ok,
+                                      "received_at": discriminating})
+        # …and these are refused by BOTH laws — kept as coverage, and
+        # NOT claimed as discriminating, because saying so would be the
+        # false-justification shape this slice keeps finding.
+        for either_law in ("2026-08-04 04:00:00+00",
+                           "٢٠٢٦-٠٨-٠٤T٠٤:٠٠:٠٠Z"):
+            with self.assertRaises(ValueError):
+                RedactedPacketView(**{**ok, "received_at": either_law})
+
+    def test_ENTERED_BY_and_THEIR_REF_are_governed_AT_REST(self):
+        """A rider wrote `entered_by = 'Rowan Hale, reachable on
+        555-0164'` straight into the table: validated in code, ungoverned
+        at rest. `0044` §① says the law goes where the fact is made, and
+        these are facts made in a table — one of them the id a wire will
+        poll on."""
+        card = self._routed_card()
+        base = ("INSERT INTO spine.work_orders (tenant_id, card_id, "
+                "idempotency_key, packet_sha256, state, manually_entered, "
+                "entered_by, their_ref) VALUES (%s, %s, %s, 'sha', "
+                "'linked', %s, %s, %s)")
+        prose = "Rowan Hale, reachable on 555-0164"
+        for key, manual, by, ref in (("at-rest-1", True, prose, "CMMS-1"),
+                                     ("at-rest-2", False, None, prose)):
+            with self.assertRaises(psycopg.errors.CheckViolation,
+                                   msg=f"prose landed in {key}"):
+                with self.conn.transaction():
+                    with self.conn.cursor() as cur:
+                        cur.execute(base, (T1, card, key, manual, by, ref))
+
+    def test_a_WIRE_LINKED_row_cannot_be_RELABELLED_as_HUMAN_KEYED(self):
+        """**THE STATED LAW AND THE ENFORCED LAW WERE TWO DIFFERENT
+        THINGS, on the soul law.** `0045` says the flag may move
+        false→true "only in the same statement that records the
+        crossing" — and the trigger checked only that `their_ref` was
+        non-NULL afterwards. So a row a WIRE had confirmed could be
+        flipped to human-asserted, with its id untouched and no seal
+        written, and the same trigger then made that false attribution
+        permanent."""
+        card = self._routed_card()
+        wo, out = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                   port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out, Created)
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.work_orders SET manually_entered = "
+                        "true, entered_by = 'ops.kim' WHERE tenant_id = %s "
+                        "AND wo_id = %s", (T1, wo))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT manually_entered FROM spine.work_orders "
+                        "WHERE tenant_id = %s AND wo_id = %s", (T1, wo))
+            self.assertFalse(cur.fetchone()[0],
+                             "a machine's confirmation now reads as a "
+                             "named human's assertion")
+
+    def test_a_PORTS_BAD_ANSWER_is_an_OUTCOME_not_a_CRASH(self):
+        """The module's own ratio: a caller error is loud, an
+        operational outcome is a typed refusal. Raising left the draft
+        committed, the card's LEASE HELD, and no `sync_degraded` seal —
+        the outage invisible in the record and the card recoverable only
+        by an explicit abandonment."""
+        class _LyingPort:
+            def create(self, request):
+                return Created(their_ref="Rowan said call 555-0164")
+            def poll(self, their_ref):
+                raise NotImplementedError
+        card = self._routed_card()
+        wo, outcome = draft_work_order(self.conn, tenant_id=T1,
+                                       card_id=card, port=_LyingPort())
+        self.assertIsInstance(outcome, Refused)
+        self.assertEqual(outcome.cause, "their_ref_not_a_name")
+        state, their_ref, _ = self._wo_row(wo)
+        self.assertEqual(state, "push_failed")
+        self.assertIsNone(their_ref)
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual(lit, "workorder.sync_degraded")
+        self.assertEqual(payload["cause"], "their_ref_not_a_name")
+        self.assertTrue(payload["manual_entry_available"],
+                        "the outage left no way forward")
+
     def test_the_SHIELD_is_DERIVED_from_the_dataclass_not_ENUMERATED(self):
         """A rider walked in through `absent_fields` — the ninth field,
         same annotation as `locations`, unguarded — while the comment
@@ -544,21 +766,37 @@ class WorkOrderTest(unittest.TestCase):
         # failed because the call sat at 2100. A guard whose reach is
         # an arbitrary offset measures the file's formatting, not its
         # behaviour.
+        # **ALL THREE CALLERS THE DOCSTRING NAMES, and the path is
+        # `__file__`-relative.** The first version asserted one of the
+        # three and reached for a cwd-relative path — measuring the
+        # runner's working directory, the same species as the "2000
+        # characters after the function name" mistake it replaced. A
+        # docstring that names its callers must be checked against the
+        # import graph; naming two of them on trust is the gap that
+        # produced this test.
         import ast as _ast
-        tree = _ast.parse(pathlib.Path(
-            "packages/spine/workorder/contract.py").read_text())
-        called = set()
-        for node in _ast.walk(tree):
-            if (isinstance(node, _ast.FunctionDef)
-                    and node.name == "__post_init__"):
-                called = {n.func.id for n in _ast.walk(node)
-                          if isinstance(n, _ast.Call)
-                          and isinstance(n.func, _ast.Name)}
-        self.assertIn("is_name_shaped", called,
-                      "the type validates with its own copy of the law "
-                      "instead of the shared predicate its docstring "
-                      "names — the docstring has named a caller it did "
-                      "not have twice already")
+        root = pathlib.Path(__file__).resolve().parents[3]
+        wanted = {
+            "contract.py": ["__post_init__"],
+            "store.py": ["record_manual_entry", "draft_work_order"],
+        }
+        for filename, functions in wanted.items():
+            tree = _ast.parse(
+                (root / "packages/spine/workorder" / filename).read_text())
+            for func in functions:
+                called = set()
+                for node in _ast.walk(tree):
+                    if (isinstance(node, _ast.FunctionDef)
+                            and node.name == func):
+                        called = {n.func.id for n in _ast.walk(node)
+                                  if isinstance(n, _ast.Call)
+                                  and isinstance(n.func, _ast.Name)}
+                self.assertIn(
+                    "is_name_shaped", called,
+                    f"{filename}:{func} does not call the shared "
+                    "predicate its docstring names as a caller — the "
+                    "docstring has claimed callers it did not have twice "
+                    "already")
 
     def test_the_TYPE_refuses_PROSE_IN_ANY_naming_field(self):
         """A rider built a packet whose `priority` held a reporter's

@@ -143,83 +143,37 @@ class TenantCoherenceTest(unittest.TestCase):
             "made it a law. Use FOREIGN KEY (tenant_id, card_id) "
             "REFERENCES spine.cards (tenant_id, card_id).")
 
-    def test_ANY_FK_ON_card_id_CARRIES_TENANCY_AND_TENANCY_IS_NOT_NULL(self):
-        """**TWO ESCAPES A RIDER EXPLOITED LIVE, both outside the
-        previous law's reach.**
+    def test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY(self):
+        """**THE LAW WAS ABOUT CARDS AND THE HARM IS ABOUT TENANTS.**
 
-        ① *Transitive.* `leaf.card_id → hub.card_id`, where `hub`
-        carries the composite key. The leaf holds a `card_id`, an FK on
-        it, and no `tenant_id` — so it references nothing named
-        `cards` and neither branch of the governed set saw it. The
-        cross-tenant attach succeeded. **And renaming that column to
-        `parent_card` escaped even the law written for it** — a third
-        rider did exactly that and attached a T1 row to a T2 card with
-        all four of these tests green. The governed set is now REACHED
-        from `spine.cards` by recursive closure, so no name and no
-        depth matters.
+        Three riders escaped three successive statements of this law:
+        by a transitive hop, by renaming the column, and finally — a
+        fourth — through a SURROGATE PRIMARY KEY. `spine.work_orders`
+        has `wo_id uuid PRIMARY KEY`, which is not card-identifying, so
+        a table referencing `work_orders(wo_id)` was invisible to a
+        closure seeded at `spine.cards`. The rider planted exactly that
+        and landed a T1 row on T2's work order, which is itself bound
+        to T2's card. **And that is the shape G-17's own remaining
+        scope produces**: notes, conflicts, status history all hang off
+        `wo_id`.
 
-        ② *Nullable tenancy.* A textbook composite
-        `FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards`, with
-        `tenant_id` NULLABLE. The column list matches, so the previous
-        law blessed it — and MATCH SIMPLE switches the whole constraint
-        OFF when any column is NULL. The attach succeeded.
+        Each previous statement chased the instance. The general fact
+        is simpler: **RI checks bypass RLS, so any foreign key into a
+        TENANT-SCOPED table must carry tenancy in the key.** Not cards,
+        not card-identifying columns, not any name — every table that
+        has a `tenant_id` is a table whose rows belong to someone, and
+        an edge into it that does not name the tenant is an edge across
+        tenants waiting to be written.
 
-        Both dissolve under one law stated at the right level: **any
-        foreign key that constrains a `card_id` must constrain a
-        `tenant_id` beside it, and that column must be NOT NULL.** It
-        does not care what the FK points at, so a hub, a leaf, or a
-        table invented next year is covered the same way — and a
-        composite key whose tenancy can go NULL is not a composite key,
-        it is a single-column key with extra ceremony.
-
-        **THE LAW IS ABOUT TENANCY, NOT ABOUT EVERY KEY COLUMN — and
-        running it is what taught me the difference.** My first
-        statement demanded NOT NULL on the whole key and immediately
-        indicted three existing tables, `spine.dek_registry` among
-        them. Its `card_id` is nullable BY DESIGN (0007's NULL-card
-        slice: a key envelope can exist before any card does), and a
-        NULL `card_id` is not a hole — it means the row is attached to
-        no card, so there is nothing to attach across a tenant. A NULL
-        `tenant_id` beside a REAL `card_id` is the hole, because that
-        is the one MATCH SIMPLE switches off while a card is genuinely
-        referenced. A guard that indicts a lawful design is a guard
-        that will be loosened by whoever meets it next."""
+        `spine.tenants` is the one exception and it is not a carve-out:
+        it IS the tenant registry, so `tenant_id REFERENCES
+        spine.tenants (tenant_id)` is the law being obeyed, not
+        escaped."""
         offenders = []
         with self.conn.cursor() as cur:
-            # **THE GOVERNED SET IS REACHED FROM `spine.cards`, NOT
-            # MATCHED BY A COLUMN NAME.** The previous law selected FKs
-            # whose key contained a column CALLED `card_id`; a rider
-            # renamed it to `parent_card`, planted a lawful hub, and
-            # attached a T1 row to a T2 card while all four tests
-            # stayed green. Its docstring had claimed the law "does not
-            # care what the FK points at" — it cared entirely what the
-            # column was called. **The alphabet was narrowed and the
-            # class was not**, which is this slice's own sentence,
-            # turned on its own guard.
-            #
-            # So: a recursive closure. `spine.cards.card_id` is
-            # card-identifying; any column with a foreign key into a
-            # card-identifying column becomes card-identifying too.
-            # Names are irrelevant, depth is irrelevant, and a table
-            # invented next year is covered by construction.
             cur.execute(
-                "WITH RECURSIVE identifying(relid, attnum) AS ( "
-                "  SELECT c.oid, a.attnum FROM pg_class c "
-                "    JOIN pg_namespace n ON n.oid = c.relnamespace "
-                "    JOIN pg_attribute a ON a.attrelid = c.oid "
-                "  WHERE n.nspname = 'spine' AND c.relname = 'cards' "
-                "    AND a.attname = 'card_id' "
-                "  UNION "
-                "  SELECT con.conrelid, k.att "
-                "  FROM pg_constraint con "
-                "  JOIN unnest(con.conkey) WITH ORDINALITY k(att, ord) "
-                "    ON true "
-                "  JOIN unnest(con.confkey) WITH ORDINALITY f(att, ord) "
-                "    ON f.ord = k.ord "
-                "  JOIN identifying i ON i.relid = con.confrelid "
-                "                    AND i.attnum = f.att "
-                "  WHERE con.contype = 'f') "
                 "SELECT n.nspname, c.relname, con.conname, "
+                "  fn.nspname, f.relname, "
                 "  (SELECT array_agg(a.attname ORDER BY k.ord) "
                 "   FROM unnest(con.conkey) WITH ORDINALITY k(att, ord) "
                 "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
@@ -232,28 +186,134 @@ class TenantCoherenceTest(unittest.TestCase):
                 "FROM pg_constraint con "
                 "JOIN pg_class c ON c.oid = con.conrelid "
                 "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "JOIN pg_class f ON f.oid = con.confrelid "
+                "JOIN pg_namespace fn ON fn.oid = f.relnamespace "
                 "WHERE con.contype = 'f' "
                 "AND n.nspname NOT LIKE 'pg\\_%' "
                 "AND n.nspname <> 'information_schema' "
-                "AND EXISTS (SELECT 1 FROM identifying i "
-                "  JOIN unnest(con.confkey) f(att) ON f.att = i.attnum "
-                "  WHERE i.relid = con.confrelid)")
-            for schema, table, conname, cols, tenancy_notnull in cur.fetchall():
+                # the REFERENCED table is tenant-scoped …
+                "AND EXISTS (SELECT 1 FROM pg_attribute a "
+                "  WHERE a.attrelid = f.oid AND a.attname = 'tenant_id' "
+                "  AND NOT a.attisdropped) "
+                # … and is not the tenant registry itself
+                "AND NOT (fn.nspname = 'spine' AND f.relname = 'tenants')")
+            for (schema, table, conname, fschema, ftable, cols,
+                 tenancy_notnull) in cur.fetchall():
+                where = f"{schema}.{table}.{conname} -> {fschema}.{ftable}"
                 if "tenant_id" not in cols:
-                    offenders.append(
-                        (f"{schema}.{table}", conname, cols,
-                         "no tenancy in the key"))
+                    offenders.append((where, cols, "no tenancy in the key"))
                 elif not tenancy_notnull:
                     offenders.append(
-                        (f"{schema}.{table}", conname, cols,
-                         "tenancy in the key is NULLABLE — MATCH SIMPLE "
-                         "disables the constraint on NULL"))
+                        (where, cols, "tenancy in the key is NULLABLE — "
+                                      "MATCH SIMPLE disables the "
+                                      "constraint on NULL"))
         self.assertEqual(
             offenders, [],
-            "a foreign key constrains a card_id without NOT-NULL "
-            f"tenancy beside it: {offenders}. RI checks bypass RLS by "
-            "design, so these admit a cross-tenant attach — whether the "
-            "key points at spine.cards or at something that does.")
+            "a foreign key reaches into a TENANT-SCOPED table without "
+            f"NOT-NULL tenancy in its key: {offenders}. RI checks bypass "
+            "RLS by design, so each of these admits a row in one tenant "
+            "pointing at another tenant's row.")
+
+    def test_the_TENANCY_LAW_is_NOT_VACUOUS(self):
+        """**THE CLOSURE HAD NO FLOOR AND A RIDER EMPTIED IT.** Seeding
+        the previous law's recursive query with a column name matching
+        nothing made it return zero rows — and all four tests stayed
+        green. This file's FIRST test exists because "a law computed
+        over an empty set passes every check below", and it guarded the
+        other query only.
+
+        The floor is measured, not guessed: the schema carries this
+        many governed edges today, and a change that halves them is a
+        derivation that broke, not a schema that shrank."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM pg_constraint con "
+                "JOIN pg_class c ON c.oid = con.conrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "JOIN pg_class f ON f.oid = con.confrelid "
+                "JOIN pg_namespace fn ON fn.oid = f.relnamespace "
+                "WHERE con.contype = 'f' "
+                "AND n.nspname NOT LIKE 'pg\\_%' "
+                "AND n.nspname <> 'information_schema' "
+                "AND EXISTS (SELECT 1 FROM pg_attribute a "
+                "  WHERE a.attrelid = f.oid AND a.attname = 'tenant_id' "
+                "  AND NOT a.attisdropped) "
+                "AND NOT (fn.nspname = 'spine' AND f.relname = 'tenants')")
+            governed = cur.fetchone()[0]
+        self.assertGreaterEqual(
+            governed, 12,
+            f"only {governed} foreign keys reach a tenant-scoped table — "
+            "the derivation is not finding the governed set, and the law "
+            "above is passing over an empty room")
+
+    def test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE(self):
+        """**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.**
+
+        `0035` hardened internal RI triggers to `ENABLE ALWAYS` so a
+        composite key survives `session_replication_role = replica` —
+        and named three tables. `0046` derives that set instead. But my
+        own sabotage of `0046` SURVIVED: re-naming the tables and
+        un-hardening `spine.work_orders` left the whole suite green,
+        because the only replica-mode witness enumerates graph tables.
+        **A derived law guarded by an enumerated witness is a law
+        nobody checks**, which is the same sentence one level over.
+
+        So this walks the catalog: every tenant-scoped table's internal
+        RI triggers must read `tgenabled = 'A'`. And then it proves the
+        consequence live, in replica mode, on the table that was
+        actually open — because a catalog flag and a refused write are
+        different facts."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.relname, tg.tgname, tg.tgenabled "
+                "FROM pg_trigger tg "
+                "JOIN pg_class c ON c.oid = tg.tgrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'spine' AND tg.tgisinternal "
+                "AND EXISTS (SELECT 1 FROM pg_attribute a "
+                "  WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' "
+                "  AND NOT a.attisdropped) ORDER BY 1, 2")
+            triggers = cur.fetchall()
+        soft = [(t_, g) for t_, g, e in triggers if e != "A"]
+        self.assertEqual(
+            soft, [],
+            f"internal RI triggers on tenant-scoped tables are not "
+            f"ENABLE ALWAYS: {soft}. `session_replication_role = "
+            "replica` switches them off, and a composite key that is "
+            "off is not a key.")
+        self.assertGreaterEqual(
+            len(triggers), 20,
+            f"only {len(triggers)} internal RI triggers found on "
+            "tenant-scoped tables — the derivation is not finding them "
+            "and this assertion is passing over an empty room")
+
+        # …and live, on the table the enumerated law had left open.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, 'replica-probe', 'Replica probe', "
+                "true) ON CONFLICT DO NOTHING", (T2,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T2,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s, 'triaged') RETURNING card_id", (T2,))
+            foreign_card = str(cur.fetchone()[0])
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        with self.assertRaises(
+                psycopg.errors.ForeignKeyViolation,
+                msg="in REPLICA mode a T1 work order attached itself to "
+                    "another tenant's card — the composite key was "
+                    "switched off"):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute("SET LOCAL session_replication_role = "
+                                "'replica'")
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, "
+                        "card_id, idempotency_key, packet_sha256) VALUES "
+                        "(%s, %s, 'replica-probe', 'sha')",
+                        (T1, foreign_card))
 
     def test_the_law_REFUSES_a_cross_tenant_attach_LIVE(self):
         """The catalog shape and a live refusal are different proofs.

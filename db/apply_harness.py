@@ -260,10 +260,17 @@ def main() -> int:
         # What this still does NOT cover, stated so nobody rests on it:
         # **THIS DISCLOSURE WAS FALSE IN ALL THREE OF ITS CLAIMS**, three
         # lines above the code it described — a rider checked each. Step
-        # 3 now sees `('r','p')`, so partitioned tables ARE covered; a
-        # definer view over `spine.reports` IS caught, by the
-        # anti-witness, measured; and "only ordinary tables exist today"
-        # was untrue of a schema carrying seven views. A comment is a
+        # 3 now sees `('r','p')`; a definer view over `spine.reports` IS
+        # caught, by the anti-witness, measured; and "only ordinary
+        # tables exist today" was untrue of a system carrying EIGHT
+        # views (console ×3, graph ×4, spine ×1 — a later count of
+        # "seven" was also wrong, which is why this one is stated as
+        # measured on the date below rather than remembered).
+        # **AND THE `'p'` HALF IS TRUE OF THE CODE AND VACUOUS IN
+        # FACT**: there are zero partitioned tables today, so that
+        # widening is a guard against a future, not a hole it closed.
+        # Measured 2026-08-04: 53 tables, 8 views, 0 matviews, 0
+        # partitioned, 0 foreign tables. A comment is a
         # specification, and this one had rotted into a false alibi for
         # the exact holes it named.
         #

@@ -214,7 +214,7 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
 
     outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
     if isinstance(outcome, Created) and not is_name_shaped(
-            outcome.their_ref or ""):
+            outcome.their_ref or ""):  # noqa: E501 — see the block below
         # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
         # checked the id a human types; this path wrote whatever a PORT
         # answered with, straight into the store and the seal. A rider
@@ -223,11 +223,15 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
         # watched it land in both — in the cure whose own comment says
         # `their_ref` is "precisely the field a Phase-2 wire polls on".
         # A foreign system is the LESS trusted of the two, not the more.
-        raise ValueError(
-            f"a port answered with a their_ref that is not a name: "
-            f"{outcome.their_ref!r}. The record of record is an "
-            "identifier a wire can poll on; sealing a sentence as one "
-            "would make every later lookup a guess")
+        # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
+        # (`_refuse_a_foreign_contract`): a caller error is loud, an
+        # operational outcome is a refusal. A foreign system answering
+        # badly is an operational outcome, and raising here left the
+        # draft row committed, the card's lease HELD, and no
+        # `sync_degraded` seal — the outage invisible in the record and
+        # the card recoverable only by an explicit abandonment.
+        outcome = Refused(cause="their_ref_not_a_name",
+                          packet_sha256=sha, idempotency_key=key)
     if isinstance(outcome, Created):
         _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
               expect="draft", to="pushed", literal="workorder.pushed",

@@ -525,6 +525,36 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # RE-WITNESSED in test_workorder.py by a both-engines character
     # walk, the live registry/graph refusals, and the one-way trigger.
     "0045": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # 0046 answers a FOURTH rider. **I NAMED THE TWO `CREATE OR REPLACE
+    # FUNCTION` SHAPES IN THIS COMMENT AND THEN DECLARED AN EMPTY
+    # ALLOWANCE** — a summary quietly smaller than the thing it
+    # summarizes, and the lint refused it. It was right to: replacing a
+    # function body can weaken a law invisibly, which is precisely what
+    # both of these do to laws that were too weak. Enumerated now, in
+    # file order, with the reason each:
+    #   `spine.harden_graph_ri()` STOPS NAMING ITS TABLES. 0035 made
+    #   replica-mode RI hardening "a law instead of a snapshot" and
+    #   wrote `relname IN ('graph_nodes','graph_edges','graph_releases')`
+    #   — a law that lists its subjects. `spine.work_orders` arrived in
+    #   0040 and its internal RI triggers still read `tgenabled='O'`:
+    #   the rider set `session_replication_role = replica` and landed a
+    #   T1 row on a T2 card, straight through the composite key 0041
+    #   added to stop it. The set is derived from the catalog now
+    #   (every tenant-scoped table), and 0035's DDL event trigger
+    #   already re-runs it — the trigger was right, the function was not.
+    #   `manual_entry_is_a_one_way_fact` ENFORCES WHAT 0045 STATED. It
+    #   checked only that `their_ref` ended up non-NULL, so a row a WIRE
+    #   had confirmed could be relabelled as a named human's assertion,
+    #   with no seal and no change to the id — and the same trigger then
+    #   made that permanent. On the soul law.
+    #   Two `ADD CONSTRAINT`s give `entered_by` and `their_ref` the same
+    #   `[!-~]` law at rest that their setters apply in code: 0044 §①'s
+    #   own ratio (the law goes where the fact is made), unapplied to
+    #   0045's own new column.
+    # RE-WITNESSED in test_workorder.py by the wire-relabelling refusal,
+    # the at-rest prose refusals, and (for the hardening) the coherence
+    # law's live replica-mode leg.
+    "0046": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE FUNCTION"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
