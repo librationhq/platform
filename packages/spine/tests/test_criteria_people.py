@@ -16,7 +16,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.criteria.expand import Reached  # noqa: E402
 from packages.spine.criteria.people import (  # noqa: E402
-    Audience, Recipient, resolve_people)
+    Audience, Recipient, parse_relation_law, resolve_people)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -154,12 +154,21 @@ class ResolvePeople(unittest.TestCase):
         class it exists to warn about."""
         self._member("space-e", relation="residence")
         got = self._resolve(self._reach("space-e"))
-        self.assertIn("role", got.coverage_gap)
-        self.assertNotIn("residence", got.coverage_gap)
+        gaps = dict(got.coverage_gap)
+        self.assertIn("role", gaps)
+        self.assertNotIn("residence", gaps)
+        # **`since` IS CARRIED** — a door found it dropped, and it is
+        # exactly what §5.5's floor-4 clock measures from: without it
+        # the escalation the law mandates is not computable from this
+        # output. Honestly derived, since no history table exists: the
+        # moment this tenant's mirror began.
+        self.assertIsNotNone(gaps["role"],
+                             "the gap has no `since`, so the clock §5.5 "
+                             "hangs on it has nothing to measure from")
         # …and a class that gets populated leaves the gap.
         self._member("space-e", relation="role", source="sis.hr")
-        self.assertNotIn("role",
-                         self._resolve(self._reach("space-e")).coverage_gap)
+        self.assertNotIn(
+            "role", dict(self._resolve(self._reach("space-e")).coverage_gap))
 
     def test_AN_ENTITY_NOBODY_LIVES_IN_IS_NAMED_NOT_DROPPED(self):
         """The difference between "asked and nobody was there" and
@@ -315,6 +324,85 @@ class ResolvePeople(unittest.TestCase):
                          "one person is counted twice — dedupe (§5.5 "
                          "step 5) is declared unbuilt, and this is the "
                          "fact it must fix")
+
+    def test_AN_ACTIVE_CARD_MEANS_A_CARD_THAT_EXISTS_AND_IS_NOT_CLOSED(self):
+        """**"ACTIVE" MEANT NON-EMPTY-STRING AND A DOOR SAID SO** — it
+        passed `'not-a-card-at-all'`, a nonexistent uuid, and a single
+        SPACE, all accepted, on the guard that cures the
+        where-will-this-person-be map. `card_id` was never used in a
+        query. Derived from the ratified `TERMINALS`, so §5.9 adding one
+        tightens this the same day."""
+        from packages.spine.statespec.model import TERMINALS
+        self._member("space-card")
+        exp = self._reach("space-card")
+        for bad in (" ", "00000000-0000-4000-8000-0000dead0001"):
+            with self.subTest(card=bad), self.assertRaises(ValueError):
+                with self.conn.cursor() as cur:
+                    resolve_people(cur, tenant_id=T1, card_id=bad,
+                                   expansion=exp, window_start=W0,
+                                   window_end=W1, now=NOW,
+                                   freshness_threshold=FRESH)
+        tracks = {"resolved": ("verified_resolved", "protect_complete"),
+                  "closed_unverified": ("closed_unverified", "none"),
+                  "closed_not_campus": ("none", "none"),
+                  "merged": ("none", "none")}
+        self.assertEqual(sorted(tracks), sorted(b.value for b in TERMINALS),
+                         "a terminal was added or removed in §5.9")
+        for base, (resolve, protect) in sorted(tracks.items()):
+            with self.conn.cursor() as cur:
+                cur.execute("INSERT INTO spine.cards (tenant_id, base, "
+                            "resolve, protect) VALUES (%s,%s,%s,%s) "
+                            "RETURNING card_id", (T1, base, resolve, protect))
+                closed = str(cur.fetchone()[0])
+            with self.subTest(base=base), self.assertRaises(ValueError):
+                with self.conn.cursor() as cur:
+                    resolve_people(cur, tenant_id=T1, card_id=closed,
+                                   expansion=exp, window_start=W0,
+                                   window_end=W1, now=NOW,
+                                   freshness_threshold=FRESH)
+        # THE ANCHOR: the live card still works, or "refuses everything"
+        # would pass this.
+        self.assertTrue(self._resolve(exp).recipients)
+
+    def test_A_CASE_SKEWED_REF_IS_A_NAMED_MISS_NOT_A_SILENT_ONE(self):
+        """Nothing gives `graph.nodes.node_id` and
+        `spine.memberships.entity_ref` a SHARED normalization law, so a
+        case-skewed mirror row degraded into "nobody lives there". Named
+        now — **without inventing a normalization rule nobody
+        ratified**, because joining case-insensitively would silently
+        change who is notified."""
+        self._member("Space-Case")
+        got = self._resolve(self._reach("space-case"))
+        self.assertEqual(got.recipients, ())
+        self.assertEqual(got.possible_ref_case_mismatch, ("space-case",))
+        self.assertEqual(got.entities_without_people, ("space-case",))
+
+    def test_A_RESHAPED_RELATION_LAW_REFUSES_INSTEAD_OF_GOING_QUIET(self):
+        """**THE ANTI-SILENT-ZERO MECHANISM MUST NOT BECOME A SILENT
+        ZERO.** A door measured three ways to break this parser
+        invisibly: a class named outside `[a-z_]+` DROPPED, an unrelated
+        `AND` clause inventing a PHANTOM class, and a retyped column
+        returning `()` — taking the whole `coverage_gap` warning offline
+        while raising nothing.
+
+        Witnessed on hand-written constraint text, because reshaping the
+        live ratified constraint would mutate the schema and poison
+        every sibling test — and my first sabotage of this SURVIVED for
+        exactly that reason: no fixture could reach it."""
+        good = ("CHECK ((relation = ANY (ARRAY['residence'::text,"
+                "'registration'::text,'role'::text])))")
+        self.assertEqual(parse_relation_law(good),
+                         ("registration", "residence", "role"))
+        for bad, why in (
+                ("CHECK ((relation = ANY (ARRAY['a'::text])) AND "
+                 "(source <> 'unknown'::text))", "an extra AND clause"),
+                ("CHECK (((relation)::text = ANY ((ARRAY['a'::character "
+                 "varying])::text[])))", "the column retyped"),
+                ("CHECK ((relation IN ('a', 'b')))", "a different spelling"),
+                ("CHECK ((relation = ANY (ARRAY[lower('A')::text])))",
+                 "a computed member")):
+            with self.subTest(shape=why), self.assertRaises(ValueError):
+                parse_relation_law(bad)
 
     # ── the input boundary, which is where two doors found the defect ─
     def test_EVERY_INPUT_THAT_COULD_SILENTLY_SHORTEN_THE_ANSWER_REFUSES(self):

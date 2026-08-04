@@ -1142,6 +1142,70 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 568 defined = 568 ran · pins ✓ · apply
       ✓ over 53 migration files `0001`–`0053`.**
 
+      **── THE REPLACEMENT DOOR'S DOCKET, CLEARED (2026-08-05 ~03:5x) ──**
+      All five, before building step 4.
+      **① `coverage_gap` CARRIES `since` NOW** — a door noted it was
+      dropped, and it is exactly what §5.5's floor-4 clock measures
+      from, so the escalation the law mandates was not computable from
+      this output. Honestly derived, since **no history table exists**:
+      the moment this tenant's mirror BEGAN (earliest `mirrored_at`),
+      i.e. *"this class has never appeared since we started mirroring"*;
+      `None` when nothing has ever been mirrored, a louder fact than any
+      one gap. **AND THE READING §5.5 ASKS FOR IS NOT DERIVABLE AND IS
+      SAID SO:** it wants any *REFERENCED* class; this reports every
+      RATIFIED unpopulated class, so a campus that never mirrors `role`
+      gets a gap on every card — a permanent alarm that trains an
+      operator to dismiss the mechanism. Narrowing to "referenced" needs
+      an issue-class → expected-classes mapping that **does not exist**
+      (measured; the same shape as the absent doubt-rule registry).
+      **The over-report stands and is NAMED rather than invented away.**
+      **② THE ANTI-SILENT-ZERO MECHANISM CAN NO LONGER BECOME A SILENT
+      ZERO.** The class derivation is a regex over
+      `pg_get_constraintdef`, and a door measured three invisible
+      breaks: a class named outside `[a-z_]+` DROPPED · an unrelated
+      `AND` clause inventing a PHANTOM class · a retyped column
+      returning `()` and **taking the whole warning offline while
+      raising nothing.** The parser now verifies the constraint's SHAPE
+      and refuses anything it does not fully understand.
+      **③ "ACTIVE CARD CONTEXT" WAS A NON-EMPTY-STRING CHECK.** A door
+      passed `'not-a-card-at-all'`, a nonexistent uuid, and a single
+      SPACE — all accepted, on the guard that cures the
+      where-will-this-person-be map, with `card_id` never used in a
+      query. It is used now: the card must EXIST, be THIS TENANT's, and
+      not be a §5.9 TERMINAL — derived from the ratified `TERMINALS`.
+      **④ THE TENANCY GUARD** raises `ValueError` naming `app.tenant_id`
+      on a malformed GUC (it was leaking `InvalidTextRepresentation`
+      from a cast, in a message that never named the setting), and
+      compares tenants as UUIDs so a non-canonical id is no longer
+      **spuriously refused** — a guard that indicts a lawful call is a
+      guard that gets loosened.
+      **⑤ A CASE-SKEWED REF IS A NAMED MISS.** Nothing gives
+      `graph.nodes.node_id` and `spine.memberships.entity_ref` a SHARED
+      normalization law, so a case-skewed mirror row degraded into
+      "nobody lives there". Reported as `possible_ref_case_mismatch` —
+      **without joining case-insensitively, because that would silently
+      change who is notified under a rule nobody ratified.**
+
+      **⚠⚠ AND THE TURN'S REAL LESSON: FIVE SABOTAGES SURVIVED BEFORE
+      THE WITNESSES BIT, AND EVERY ONE WAS A FIXTURE THAT COULD NOT
+      REACH ITS CONDITION.** ② could not be reached because reshaping a
+      ratified constraint would mutate the live schema and poison every
+      sibling — cured by extracting the parse as a PURE function of the
+      constraint TEXT, so the defect is reachable by hand-written string
+      instead of DDL. ④ survived THREE times: first nothing passed a
+      non-canonical id; then **`T1.upper()` is a NO-OP because that uuid
+      has no hex letters**; then a witness of `_canonical` could not see
+      a sabotage of its CALLER — **a witness of a helper is not a
+      witness of its use.** Reached at last by setting the GUC to the
+      lower-case form and passing the upper-case one, which needs no
+      tenant row because `spine.current_tenant()` only CASTS.
+      **THE STANDING LESSON EARNS A SHARPER EDGE: a sabotage that
+      survives is not first evidence about the CODE — it is evidence
+      that my fixture cannot see, and the fastest way to find out is to
+      ask what value would actually differ.**
+      **ORACLE GREEN one process: 572 defined = 572 ran · pins ✓ · apply
+      ✓ over 53 migration files `0001`–`0053`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

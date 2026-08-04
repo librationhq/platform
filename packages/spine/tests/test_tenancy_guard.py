@@ -15,7 +15,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine.tenancy import assert_session_tenant  # noqa: E402
+from packages.spine.tenancy import (  # noqa: E402
+    _canonical, assert_session_tenant)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -86,6 +87,43 @@ class TenancyGuard(unittest.TestCase):
                           "setting that is missing, so an operator reads "
                           "a message about a tenant called None")
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_A_NON_CANONICAL_UUID_IS_THE_SAME_TENANT(self):
+        """A door passed an UPPER-CASE uuid and got a SPURIOUS refusal
+        while PostgreSQL matched the row fine. **A guard that indicts a
+        lawful call is a guard that gets loosened.**
+
+        Two of my fixtures for this failed to reach the condition: the
+        first because nothing ever passed a non-canonical id, and the
+        second because **`T1.upper()` is a NO-OP — that uuid has no hex
+        letters.** So the property is witnessed where it lives, on a
+        value that actually differs by case."""
+        upper = "0000ABCD-0000-4000-8000-00000000000F"
+        self.assertNotEqual(upper, upper.lower(),
+                            "the probe value does not differ by case, so "
+                            "this witness cannot reach its condition")
+        self.assertEqual(_canonical(upper), _canonical(upper.lower()))
+        # …and a genuinely different tenant is still different, or
+        # "everything is equal" would pass this.
+        self.assertNotEqual(_canonical(T1), _canonical(T2))
+        # …and a value that is not a uuid at all still compares, rather
+        # than raising inside the guard.
+        self.assertEqual(_canonical("not-a-uuid"), "not-a-uuid")
+        # **AND THE GUARD ITSELF, NOT JUST THE HELPER.** Sabotaging the
+        # caller back to a string compare survived a witness that only
+        # exercised `_canonical` — **a witness of a helper is not a
+        # witness of its use.** `spine.current_tenant()` only CASTS the
+        # setting, so no tenant row is needed to reach the condition:
+        # the session claims the lower-case form, the caller passes the
+        # upper-case one, and they are the same tenant.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (upper.lower(),))
+            try:
+                assert_session_tenant(cur, upper)
+            finally:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
 
     def test_THE_HOLE_IS_REAL_FOR_A_ROLE_THAT_IS_NOT_A_SUPERUSER(self):
         """**The measurement this suite structurally cannot make from

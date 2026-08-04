@@ -78,7 +78,7 @@ class Audience:
     #: empty class can never compute as a silent zero and seal as
     #: 'assessed'"*. DERIVED from the relation classes the schema
     #: ratifies, not from a list here.
-    coverage_gap: tuple[str, ...] = field(default_factory=tuple)
+    coverage_gap: tuple[tuple[str, object], ...] = field(default_factory=tuple)
     #: Sources with AT LEAST ONE assertion past the caller's threshold.
     #: **The docstring used to say "freshest" and the code has always
     #: said "any"** — a door measured a source with one 9-day row and
@@ -98,6 +98,14 @@ class Audience:
     #: distinguish *asked-and-empty* from *never-asked* could not
     #: distinguish *asked, people ARE there, my predicate dropped them*.
     entities_without_people: tuple[str, ...] = field(default_factory=tuple)
+    #: Entities with no exact-match membership whose ref differs from a
+    #: mirrored one ONLY BY CASE. `0050`'s `[!-~]` law already makes
+    #: whitespace impossible, but nothing gives `graph.nodes.node_id`
+    #: and `spine.memberships.entity_ref` a SHARED normalization law, so
+    #: a case-skewed mirror row degrades into "nobody lives there". A
+    #: door found it; naming it turns a silent miss into a visible one
+    #: **without inventing a normalization rule nobody ratified.**
+    possible_ref_case_mismatch: tuple[str, ...] = field(default_factory=tuple)
     #: Entities that DO have membership rows, every one of which this
     #: assessment's predicates excluded — the third case, which has no
     #: business hiding inside either of the other two. §5.5: narrowing
@@ -120,7 +128,18 @@ def _relation_classes(cur) -> tuple[str, ...]:
     A literal list here would drift the day a class is ratified, and
     `coverage_gap` would then be silent about exactly the new class it
     exists to warn about.
+
+    **BUT A DOOR SHOWED THE DERIVATION COULD GO SILENT TOO.** It is a
+    regex over `pg_get_constraintdef`, and it measured three ways to
+    break it invisibly: a class named outside `[a-z_]+` was DROPPED, an
+    unrelated `AND` clause invented a PHANTOM class, and a retyped
+    column returned `()` — **taking the whole warning offline while
+    raising nothing.** The anti-silent-zero mechanism becoming a silent
+    zero is the worst shape in this repo. So the SHAPE of the
+    constraint is verified before it is trusted: anything this parser
+    does not fully understand REFUSES.
     """
+    import re
     cur.execute(
         "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
         "WHERE conrelid = 'spine.memberships'::regclass "
@@ -131,8 +150,45 @@ def _relation_classes(cur) -> tuple[str, ...]:
             "the memberships relation law is missing from the catalog, so "
             "the ratified class set cannot be derived and `coverage_gap` "
             "would be silent about every class")
+    return parse_relation_law(row[0])
+
+
+def parse_relation_law(definition: str) -> tuple[str, ...]:
+    """The parse, split out as a PURE function of the constraint text.
+
+    Not a refactor for tidiness: a sabotage of the refusal below
+    SURVIVED, because no fixture could reshape a ratified constraint
+    without mutating the live schema and poisoning every sibling test.
+    **A sabotage is only a proof if a fixture exists that could show the
+    defect** — so the defect is made reachable by hand-written text
+    instead of by DDL.
+    """
     import re
-    return tuple(sorted(re.findall(r"'([a-z_]+)'::text", row[0])))
+    # The exact shape this parser understands, and nothing else. A
+    # reshaped constraint is LOUD now instead of empty.
+    shape = re.fullmatch(
+        r"CHECK \(\(relation = ANY \(ARRAY\[(?P<items>[^\]]+)\]\)\)\)",
+        definition.strip())
+    if shape is None:
+        raise ValueError(
+            "the memberships relation law is no longer a plain "
+            f"`relation = ANY (ARRAY[...])`: {definition!r}. This parser "
+            "would return a WRONG or EMPTY class set and `coverage_gap` "
+            "would go quiet — the anti-silent-zero mechanism becoming a "
+            "silent zero. Teach it the new shape deliberately")
+    items = [i.strip() for i in shape.group("items").split(",")]
+    classes = []
+    for item in items:
+        one = re.fullmatch(r"'([^']*)'::text", item)
+        if one is None:
+            raise ValueError(
+                f"a member of the relation law is not a plain literal: "
+                f"{item!r}. Dropping it would make `coverage_gap` silent "
+                "about that class")
+        classes.append(one.group(1))
+    if not classes:
+        raise ValueError("the relation law ratifies no class at all")
+    return tuple(sorted(classes))
 
 
 def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
@@ -159,7 +215,7 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
             "a freshness threshold of zero or less makes every "
             "membership stale, which is inclusion-bias by accident "
             "rather than by a rule somebody chose")
-    if not card_id:
+    if not card_id or not card_id.strip():
         raise ValueError(
             "§5.5: person-membership reads happen inside an ACTIVE CARD "
             "CONTEXT. This one has none")
@@ -169,6 +225,28 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
     # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
     # GUC set → 1.
     assert_session_tenant(cur, tenant_id)
+    # **"ACTIVE" MEANT NON-EMPTY-STRING, AND A DOOR SAID SO.** It passed
+    # `'not-a-card-at-all'`, a card id that does not exist, and a single
+    # space — all accepted, on the guard that cures the
+    # where-will-this-person-be map. `card_id` was never used in a
+    # query. It is now: the card must EXIST, be THIS TENANT's, and not
+    # be a §5.9 TERMINAL. Derived from the ratified terminal set, so
+    # §5.9 adding one tightens this the same day.
+    from packages.spine.statespec.model import TERMINALS
+    cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s", (tenant_id, card_id))
+    card = cur.fetchone()
+    if card is None:
+        raise ValueError(
+            f"card {card_id!r} does not exist in this tenant, so this "
+            "person-membership read has no card context at all — §5.5 "
+            "makes reads outside one an access-logged anomaly")
+    if card[0] in {b.value for b in TERMINALS}:
+        raise ValueError(
+            f"card {card_id!r} is {card[0]!r}, a §5.9 TERMINAL: an "
+            "assessment of who is affected is not something a closed "
+            "card asks for, and §5.5 says these reads happen inside an "
+            "ACTIVE card context")
     reached = {r.node: r for r in expansion.reached}
     if not reached:
         raise ValueError(
@@ -218,6 +296,18 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         (tenant_id, sorted(reached)))
     has_any_row = {r[0] for r in cur.fetchall()}
 
+    # ⑤ a ref that matches only when case is ignored — reported, never
+    # silently joined on, because normalizing here would invent a law.
+    missing = sorted(set(reached) - has_any_row)
+    case_skew = ()
+    if missing:
+        cur.execute(
+            "SELECT DISTINCT m.entity_ref FROM spine.memberships m "
+            "WHERE m.tenant_id = %s AND lower(m.entity_ref) = ANY(%s) "
+            "ORDER BY 1", (tenant_id, [e.lower() for e in missing]))
+        skewed = {r[0].lower() for r in cur.fetchall()}
+        case_skew = tuple(e for e in missing if e.lower() in skewed)
+
     # §5.5's coverage gap: a ratified class whose mirror is unpopulated
     # can never compute as a silent zero.
     classes = _relation_classes(cur)
@@ -225,12 +315,17 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         "SELECT DISTINCT relation FROM spine.memberships "
         "WHERE tenant_id = %s AND superseded_at IS NULL", (tenant_id,))
     populated = {r[0] for r in cur.fetchall()}
+    cur.execute("SELECT min(mirrored_at) FROM spine.memberships "
+                "WHERE tenant_id = %s", (tenant_id,))
+    mirroring_began = cur.fetchone()[0]
     return Audience(
         recipients=tuple(recipients),
-        coverage_gap=tuple(c for c in classes if c not in populated),
+        coverage_gap=tuple((c, mirroring_began) for c in classes
+                           if c not in populated),
         stale_sources=tuple(sorted(stale_sources)),
         freshness_threshold_seconds=int(freshness_threshold.total_seconds()),
-        entities_without_people=tuple(sorted(set(reached) - has_any_row)),
+        entities_without_people=tuple(missing),
+        possible_ref_case_mismatch=case_skew,
         entities_whose_people_were_all_excluded=tuple(
             sorted((has_any_row - with_people))),
         # §5.5's visible narrowings from step 1, carried rather than

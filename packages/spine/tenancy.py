@@ -25,20 +25,43 @@ it is "an answer about a different campus, or about none".
 from __future__ import annotations
 
 
+def _canonical(value) -> str:
+    """Compare tenants as UUIDs, not as strings a caller happened to
+    type. A door passed an upper-case UUID and got a SPURIOUS refusal
+    while PostgreSQL matched the row fine — a guard that indicts a
+    lawful call is a guard that gets loosened."""
+    from uuid import UUID
+    try:
+        return str(UUID(str(value)))
+    except (ValueError, AttributeError, TypeError):
+        return str(value)
+
+
 def assert_session_tenant(cur, tenant_id: str) -> None:
     """Refuse loudly when the session cannot see the tenant it is asked
     about. Called by every read that computes a SET from a tenant-scoped
     table, because that is the shape where zero rows is mistaken for
     good news."""
-    cur.execute("SELECT spine.current_tenant()")
-    session_tenant = cur.fetchone()[0]
+    # `spine.current_tenant()` CASTS the GUC to uuid, so a malformed
+    # setting raised `InvalidTextRepresentation` from inside the guard —
+    # a psycopg error whose message never named `app.tenant_id`, which
+    # is the one thing an operator needs to know. A door measured it.
+    try:
+        cur.execute("SELECT spine.current_tenant()")
+        session_tenant = cur.fetchone()[0]
+    except Exception as exc:  # the cast, or anything else asking
+        raise ValueError(
+            "this session's `app.tenant_id` is not a readable tenant id "
+            f"({exc.__class__.__name__}): every tenant-scoped read would "
+            "fail or return EMPTY, and a set-computing caller reads "
+            "empty as 'nothing to do'") from exc
     if session_tenant is None:
         raise ValueError(
             "this session has no tenant context (`app.tenant_id` unset), "
             "so row-level security matches nothing and every "
             "tenant-scoped read returns EMPTY — which a set-computing "
             "caller reads as 'nobody is affected' or 'nothing is stale'")
-    if str(session_tenant) != str(tenant_id):
+    if _canonical(session_tenant) != _canonical(tenant_id):
         raise ValueError(
             f"the session's tenant is {session_tenant!r} and this work is "
             f"for {tenant_id!r}: row-level security applies the SESSION's, "
