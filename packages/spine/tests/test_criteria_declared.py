@@ -305,18 +305,46 @@ class DeclaredDependencies(unittest.TestCase):
                 "dependency and never the diagnosis precisely because "
                 "the pair implies one; it may not be queryable")
 
+    # **WHAT THIS GUARD DOES NOT COVER, SAID PLAINLY RATHER THAN
+    # IMPLIED.** The mirror's copy of this witness carries a 17-line
+    # disclosure naming the residual: a `SECURITY INVOKER` FUNCTION is
+    # not a relation, so no `pg_depend` predicate reaches it — and a
+    # door rebuilt exactly that attack here and it was NOT caught.
+    # **I copied the query and not one word of the disclosure, and the
+    # migration comment then stated the law as settled.** That is
+    # `0051`'s own stated horror: *"the next reviewer reads the label
+    # and stops looking."* The residual is part of the law; a witness
+    # copied without it is a smaller law wearing a bigger name.
+    #
+    # The ELEVATING case is closed by a different gate (the apply
+    # harness refuses `SECURITY DEFINER` in every non-system schema);
+    # the non-elevating one is bounded only by who may read the table,
+    # which is the witness below.
+
     def test_NO_DEPLOYMENT_ROLE_READS_A_DECLARATION(self):
         with self.conn.cursor() as cur:
+            # **NAMED, NOT FILTERED.** The mirror's witness sweeps EVERY
+            # role, skips a pinned set, and asserts the pin is IN the
+            # swept set — otherwise the exclusion could go vacuous and
+            # nobody would know. My copy filtered them out in SQL, so it
+            # could not have told me if `pg_read_all_data` stopped being
+            # the residual. `0051` makes that role the named DEPLOYMENT
+            # law: it must never be conferred on a campus login.
+            unavoidable = {"pg_read_all_data", "pg_write_all_data"}
             cur.execute("SELECT rolname FROM pg_roles WHERE NOT rolsuper "
-                        "AND rolname NOT IN ('pg_read_all_data',"
-                        "'pg_write_all_data') AND rolname <> (SELECT "
+                        "AND rolname <> (SELECT "
                         "relowner::regrole::text FROM pg_class WHERE oid = "
                         "'spine.declared_dependencies'::regclass)")
             roles = [r[0] for r in cur.fetchall()]
             self.assertTrue(roles, "no unprivileged role exists, so this "
                                    "witness cannot fail")
+            self.assertTrue(unavoidable & set(roles),
+                            "the pinned unavoidable roles are not in the "
+                            "swept set, so pinning them proves nothing")
             exposed = []
             for role in roles:
+                if role in unavoidable:
+                    continue
                 for col in LOCATING:
                     cur.execute("SELECT has_column_privilege(%s, "
                                 "'spine.declared_dependencies', %s, "
@@ -378,6 +406,106 @@ class DeclaredDependencies(unittest.TestCase):
                          "a column landed on the declarations: if it "
                          "records WHY a member depends on something, "
                          "D-047 forbids it outright")
+
+
+    # ── `0054`'s CHECKs, which had NO witness at all ─────────────────
+    def test_EVERY_CONSTRAINT_0054_ADDED_IS_WITNESSED(self):
+        """A door deleted `0054`'s entire five-constraint block and the
+        suite stayed green. **Enforcing a law and witnessing it are two
+        acts** — and the mirror witnesses its equivalents."""
+        far = datetime(2999, 1, 1, tzinfo=timezone.utc)
+        old = datetime(1900, 1, 1, tzinfo=timezone.utc)
+        cases = [
+            ("member has a space", dict(member="not an identifier")),
+            ("target has a space", dict(target_bad="not an identifier")),
+            ("placed_at in 1900", dict(placed=old)),
+            ("placed_at in 2999", dict(placed=far)),
+            ("revoked before placed", dict(revoked_before=True)),
+        ]
+        for why, kw in cases:
+            with self.subTest(case=why), self.assertRaises(
+                    psycopg.errors.CheckViolation):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.declared_dependencies "
+                        "(tenant_id, member_ref, target_ref, target_kind, "
+                        "relation, placed_at, revoked_at) VALUES "
+                        "(%s,%s,%s,'asset','I depend on this',%s,%s)",
+                        (T1,
+                         kw.get("member", "member-chk"),
+                         kw.get("target_bad", "asset-chk"),
+                         kw.get("placed", NOW - timedelta(days=5)),
+                         (NOW - timedelta(days=9))
+                         if kw.get("revoked_before") else None))
+        # …and a 2999 REVOCATION is refused by 0055's trigger, not by a
+        # CHECK — the coarse bound admits it and the trigger is where
+        # the real law lives, exactly as `0051` placed its own.
+        ref = self._declare("asset-chk-live")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "revoked_at = %s WHERE member_ref = %s",
+                            (far, ref))
+
+    def test_ONE_LIVE_DECLARATION_PER_THING_BUT_REVOKE_AND_REPLACE_WORKS(self):
+        """`0051` gave the mirror a natural key because a duplicate
+        double-counts a recipient against §5.5's >5%/>25 magnitude
+        bands. This table had only its surrogate `dep_id`. **Partial on
+        the LIVE rows**, because a member may lawfully revoke and place
+        again — a full key would refuse their second act."""
+        ref = self._declare("asset-dup", member="member-dup")
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._declare("asset-dup", member="member-dup")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.declared_dependencies SET revoked_at "
+                        "= now() WHERE member_ref = %s", ("member-dup",))
+        # …and now they may place it again. E10.6 working.
+        self._declare("asset-dup", member="member-dup")
+        got = self._union(self._reach("asset-dup"))
+        self.assertEqual(len(got.recipients), 1,
+                         "the re-placed declaration double-counted the "
+                         "member the anomaly bands are measured against")
+
+    def test_STEP_4_APPLIES_THE_RELEASE_THE_EXPANSION_PINNED(self):
+        """§5.5 pins the release for the whole assessment. A door ran
+        step 4 under one ontology while the expansion had pinned
+        another — so `high_need` would come from a law the reached set
+        was never computed under."""
+        self._declare("asset-pinned")
+        other = Expansion(
+            reached=(Reached(node="asset-pinned", depth=1,
+                             path=(("asset-pinned", "contains",
+                                    "asset-pinned"),)),),
+            truncated_at_depth=False,
+            ontology_release="a-totally-different-ontology/v9")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError) as caught:
+                union_declared_dependencies(
+                    cur, tenant_id=T1, card_id=CARD, expansion=other,
+                    audience=Audience(recipients=()),
+                    ontology_release=self.ontology)
+            self.assertIn("pinned", str(caught.exception))
+
+    def test_AN_ENTITY_WHOSE_DECLARATIONS_WERE_ALL_REVOKED_IS_NAMED(self):
+        """"Nobody declared a dependency on this elevator" and "everyone
+        who did has withdrawn" are different facts. The sibling already
+        had this third case; step 4 did not."""
+        self._declare("asset-allgone", revoked=NOW)
+        got = self._union(self._reach("asset-allgone", "asset-never"))
+        self.assertEqual(got.recipients, ())
+        self.assertEqual(got.entities_whose_declarations_were_all_revoked,
+                         ("asset-allgone",))
+
+    def test_A_DECLARATION_CARRIES_ITS_OWN_PLACED_AT(self):
+        """`placed_at` was thrown away for a hardcoded `None`. `stale`
+        stays False and that is STATED: a member's own standing
+        statement does not age out the way a batch mirror does — only
+        they revoke it."""
+        self._declare("asset-stamp")
+        r = self._union(self._reach("asset-stamp")).recipients[0]
+        self.assertIsNotNone(r.as_of, "the declaration's own currency "
+                                      "stamp is discarded")
+        self.assertFalse(r.stale)
 
 
 if __name__ == "__main__":

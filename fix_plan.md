@@ -1327,6 +1327,72 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 588 defined = 588 ran · pins ✓ · apply
       ✓ over 55 migration files `0001`–`0055`.**
 
+      **── THE FOURTH DOOR'S DOCKET, CLEARED (2026-08-05 ~06:3x) ──**
+      **⑨ FIRST, THE CLAIM I OVERSTATED AND NOW CORRECT.** My commit
+      said `0006`'s promise *"member-visible and revocable (E10.6)"*
+      **"is enforced"**. **Only REVOCABLE is.** E10.6 is also a SEE
+      right — *"the affected may see their own record"* — and there is
+      **no member-visible read path: no view, no reader, no API** —
+      while `0054`'s own relation-closure law forecloses the obvious way
+      to build one. **The unbuilt half was claimed as landed. It is
+      not, and this is the correction.**
+      **① THE DISCLOSURE I DROPPED WHEN I COPIED A WITNESS.** The
+      mirror's copy carries seventeen lines headed *"WHAT THIS GUARD
+      DOES NOT COVER, SAID PLAINLY"* — naming the `SECURITY INVOKER`
+      function residual a `pg_depend` predicate cannot reach. **I copied
+      the query and not one word of the disclosure**, and the migration
+      comment then stated the law as settled. A door rebuilt that attack
+      and it was NOT caught. **`0051`'s own horror: "the next reviewer
+      reads the label and stops looking."** The residual is part of the
+      law; a witness copied without it is a smaller law wearing a bigger
+      name. Restored.
+      **② `0054`'s FIVE CHECKs HAD NO WITNESS** — a door deleted the
+      whole block and the suite stayed green. Witnessed now, each case
+      separately, plus the 2999 revocation which is refused by `0055`'s
+      TRIGGER rather than a CHECK (the coarse bound admits it; the
+      trigger is where the real law lives, exactly as `0051` placed its
+      own).
+      **③ STEP 4 APPLIED WHATEVER ONTOLOGY THE CALLER HANDED IT** and
+      never checked the release the EXPANSION PINNED — so step 1 and
+      step 4 could lawfully disagree about which law was in force, and
+      **every holder's `high_need` would come from the unpinned one.**
+      §5.5 pins the release for the whole assessment.
+      **④ THE THIRD CASE, which the sibling already had:** *"nobody
+      declared a dependency on this elevator"* and *"everyone who did
+      has withdrawn"* are different facts, and the second is worth
+      seeing before an operator narrows.
+      **⑤ `target_kind`'s SILENT IGNORE IS NOW A RECORDED DECISION.**
+      The door checked whether ignoring it can notify the WRONG person
+      and found it **cannot today** — `graph_nodes`' primary key makes
+      one ref one entity within a release — so it is a TRANSPARENCY
+      defect, not a P0. Joining it would need a mapping from `0006`'s
+      four-value domain onto the ontology's entity types that **nobody
+      ratified**. Written in the docstring where a reader finds it.
+      **⑥ THE ROLE SWEEP FILTERED WHAT THE MIRROR NAMES.** Mine excluded
+      the `pg_` roles in SQL, so it could not have told me if
+      `pg_read_all_data` stopped being the residual. It sweeps every
+      role now, skips a PINNED set, and **asserts the pin is in the
+      swept set** — otherwise the exclusion could go vacuous unseen.
+      **⑦ `placed_at` WAS THROWN AWAY** for a hardcoded `None`. Carried
+      now — and **`stale=False` is a STATED reading, not an oversight:
+      a member's own standing statement does not age out the way a batch
+      SIS mirror does; only they revoke it. A freshness threshold here
+      would expire a person's own request on a clock nobody told them
+      about.**
+      **⑧ A RE-PLACED DECLARATION WAS TWO RECIPIENTS** — inflating the
+      audience §5.5's >5%/>25 magnitude bands are measured against, on
+      the class flagged `high_need`. `0056` adds a **PARTIAL** unique
+      index on the LIVE rows only, because **a member may lawfully
+      revoke and place again — that is E10.6 working, and a full key
+      would refuse their second act.**
+      **FIVE SABOTAGES, ALL CAUGHT.** And one edit did not land while my
+      script printed success — **it had no anchor assertion.** Caught by
+      the witness it was supposed to satisfy, and re-applied with the
+      anchor asserted. **A SCRIPT THAT REPORTS SUCCESS WITHOUT CHECKING
+      ITS ANCHOR IS A FALSE PROOF IN A TOOL.**
+      **ORACLE GREEN one process: 593 defined = 593 ran · pins ✓ · apply
+      ✓ over 56 migration files `0001`–`0056`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

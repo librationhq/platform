@@ -122,6 +122,13 @@ class Audience:
     #: door found it; naming it turns a silent miss into a visible one
     #: **without inventing a normalization rule nobody ratified.**
     possible_ref_case_mismatch: tuple[str, ...] = field(default_factory=tuple)
+    #: Entities whose declarations were ALL revoked — the third case
+    #: for step 4, which the sibling already had for step 3. "Nobody
+    #: declared a dependency on this elevator" and "everyone who did has
+    #: withdrawn" are different facts, and the second is worth seeing
+    #: before an operator narrows.
+    entities_whose_declarations_were_all_revoked: tuple[str, ...] = field(
+        default_factory=tuple)
     #: Entities that DO have membership rows, every one of which this
     #: assessment's predicates excluded — the third case, which has no
     #: business hiding inside either of the other two. §5.5: narrowing
@@ -391,6 +398,18 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     revocation something the system cannot undo. Revocation is checked
     here as a live filter, not as a nicety.
 
+    **`target_kind` IS DELIBERATELY NOT IN THE WHERE CLAUSE, AND THAT
+    DECISION IS RECORDED HERE RATHER THAN LEFT TO BE INFERRED.** It is
+    `0006`'s four-value type domain (`asset|route|space|service`), and
+    the ontology's entity types are a different, larger vocabulary —
+    joining them would need a mapping **nobody ratified**. A door
+    checked whether ignoring it can notify the wrong person and found it
+    **cannot today**: `spine.graph_nodes`' primary key makes one ref one
+    entity within a release, so a declaration on `service X` and a space
+    reached as `X` cannot both exist. The residual is honest and small:
+    a declaration asserting a kind the release contradicts is accepted
+    as a hit, and that is a transparency defect, not a mis-notification.
+
     **`high_need` IS READ FROM THE ONTOLOGY, NOT DECIDED HERE.** §5.5
     says holders are flagged where *the declaration says the failure
     blocks them*, and the ratified `declared_depends_on` rule carries
@@ -407,6 +426,17 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
             "the expansion reached nothing, so no declaration can be "
             "unioned — an empty union returned cleanly is a silent zero")
 
+    # **§5.5 PINS THE RELEASE PER ASSESSMENT.** A door ran step 4 under
+    # one ontology while the expansion had pinned another — so step 1
+    # and step 4 could lawfully disagree about which law was in force,
+    # and every holder's `high_need` would come from the unpinned one.
+    pinned = getattr(expansion, "ontology_release", "")
+    if pinned and pinned != ontology_release:
+        raise ValueError(
+            f"the expansion pinned ontology {pinned!r} and this union "
+            f"was handed {ontology_release!r}: §5.5 pins the release for "
+            "the whole assessment, and `high_need` would come from a "
+            "law the reached set was never computed under")
     rules = expansion_rules(cur, ontology_release)
     rule = rules.get("declared_depends_on")
     if rule is None:
@@ -426,7 +456,7 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     blocks = bool(rule["high_need_on_blocks"])
 
     cur.execute(
-        "SELECT target_ref, member_ref, relation FROM "
+        "SELECT target_ref, member_ref, relation, placed_at FROM "
         "spine.declared_dependencies "
         "WHERE tenant_id = %s AND target_ref = ANY(%s) "
         "  AND revoked_at IS NULL "
@@ -434,13 +464,22 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         (tenant_id, sorted(reached)))
     added = []
     hit = set()
-    for target_ref, member_ref, relation in cur.fetchall():
+    for target_ref, member_ref, relation, placed_at in cur.fetchall():
         hit.add(target_ref)
         step = reached[target_ref]
         added.append(Recipient(
             member_ref=member_ref, entity_ref=target_ref,
             entity_path=step.path, relation=relation,
-            source="member.declaration", as_of=None,
+            source="member.declaration",
+            # **`placed_at` IS the declaration's currency stamp**
+            # and was being thrown away for a hardcoded `None`.
+            # `stale` stays False, and that is a STATED reading:
+            # a member's own standing statement does not age out
+            # of truth the way a batch SIS mirror does — **only
+            # they revoke it** (E10.6). A freshness threshold
+            # here would expire a person's own request on a clock
+            # nobody told them about.
+            as_of=placed_at,
             stale=False, high_need=blocks, declared=True,
             under_doubt=step.under_doubt))
     # **THE SAME SILENT MISS THE SIBLING ALREADY REPORTS.** Nothing
@@ -449,6 +488,15 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     # member who ASKED to be told — with zero signal — on the very class
     # §5.5 flags `high_need`. Reported, never joined case-insensitively.
     unmatched = sorted(set(reached) - hit)
+    # ④ which of those have declarations that were ALL revoked, asked
+    # WITHOUT the revocation predicate — the same shape step 3 uses.
+    all_revoked = ()
+    if unmatched:
+        cur.execute(
+            "SELECT DISTINCT target_ref FROM spine.declared_dependencies "
+            "WHERE tenant_id = %s AND target_ref = ANY(%s) ORDER BY 1",
+            (tenant_id, unmatched))
+        all_revoked = tuple(r[0] for r in cur.fetchall())
     skew = ()
     if unmatched:
         cur.execute(
@@ -462,4 +510,5 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         audience,
         recipients=audience.recipients + tuple(added),
         possible_ref_case_mismatch=tuple(
-            sorted(set(audience.possible_ref_case_mismatch) | set(skew))))
+            sorted(set(audience.possible_ref_case_mismatch) | set(skew))),
+        entities_whose_declarations_were_all_revoked=all_revoked)
