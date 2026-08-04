@@ -225,6 +225,103 @@ sorted; checked items are pruned once their proof is in the record.*
       readable relations · the definer's owner-reach map · the
       view-owner list · the access matrix's 61→63 and its granted cell.
 
+      **── THE DOOR ON `faf2a20` REFUSED (2026-08-04 ~17:55) ──**
+      Source-only charter, maker≠checker, report-only. **10 findings:
+      1 P0 · 3 P1 · 3 P2 · 3 P3.** It verified the `assignee_ref` shield
+      itself holds (swept every non-superuser role live, confirmed the
+      OWNER lacks it so no definer view can project it, confirmed the
+      `pg_depend` witness catches aliased/aggregated views, confirmed
+      all four RI triggers read `tgenabled='A'`, confirmed all six moved
+      pins are exact and **none was relaxed to make a red thing green**).
+      Then it refused on what the piece is FOR.
+
+      **D1 (P0) — THE VIEW I SHIPPED SUPPLIES THE CAPABILITY THE
+      MIGRATION DECLARES MISSING, FOR A NAMED HUMAN.** Run live as the
+      console reader through `console.card_assignment`:
+      `SELECT assigned_by, count(*), count(*) FILTER (WHERE escalated_at
+      IS NOT NULL) … GROUP BY 1` — a **dispatcher discipline report**:
+      cards dispatched, escalation rate, first and last assignment.
+      Tenant-wide, card-agnostic. **I engineered the restraint onto
+      `assignee_ref` — which my own comment calls "the DUTY SEAT, never
+      a person" — and left it off `assigned_by`, which my own comment
+      calls "a named human".** §5.4's closing sentence is exact: proof
+      carries *per-card* assignment facts and **"no cross-card worker
+      roll-ups"**; individual-timing views exist *"solely inside a live
+      card's context"* and mine is tenant-wide. It is also **the first
+      named-human column any console reader can reach in this system** —
+      `console.queue`, `card_evidence`, `intake_backlog` project none,
+      and `test_console`'s forbidden-column instance guard was never
+      extended to consider it. **THE CAMPAIGN'S OWN DEFECT CLASS, AGAIN:
+      I cured the instance the law named and left the sibling.**
+
+      **D3 (P1) — `spine.assignment_states` HAS EXISTED SINCE `0007`
+      AND I BUILT A RIVAL.** Same `assignment_id · tenant_id · card_id ·
+      state · assignee_ref · ack_deadline`, the same three-state
+      vocabulary, the same composite FK to `spine.cards` — plus
+      `mirrored_from_cmms`, which is §5.4's "where assignment lives in
+      the CMMS we mirror it" already built, and which my `0048` header
+      claims `0040`'s `foreign_status` is. **And THIS LEDGER carries an
+      OPEN DOCKET for it** (`assignment_states needs UNIQUE(tenant_id,
+      card_id) + an assigned⇒assignee_ref honesty CHECK → next spine
+      ALTER slice`) — **this IS that slice, and it built a rival instead
+      of the ALTER.** Two live tables answering "who owes this card",
+      neither referencing the other, contradicting each other on law
+      (`0007` admits a row saying `unassigned`; `0048` calls such a row
+      a defect). My turn charter said **CHECK WHETHER THE REPO ALREADY
+      DECIDED IT**; I checked ARCHITECTURE, the statespec, `0002` and
+      `0003`, and not `0007`'s tables — and not this file's own docket.
+
+      **D2 (P1) — A FALSE CLAIM IN A SHIPPED `COMMENT ON COLUMN`.**
+      It says *"no role is granted SELECT on it, not even the console
+      OWNER"*. Measured: `has_column_privilege('pg_read_all_data',
+      'spine.assignments','assignee_ref','SELECT')` → **true**. That
+      role exists in every PG14+ cluster and confers table-level SELECT
+      that column-level withholding cannot override — so
+      `GRANT pg_read_all_data TO <the campus BI login>` restores the
+      forbidden capability **with one setting and no schema change**,
+      which is the precise thing "missing capability, not a setting" is
+      supposed to deny. Worse, the witness that boasts *"DERIVED OVER
+      EVERY ROLE THE CLUSTER HAS — a list of the roles I thought of is a
+      hand-maintained list wearing a law's clothes"* excludes them **by
+      name pattern** (`rolname NOT LIKE 'pg\_%'`). A derived law behind
+      an enumerated witness, in the one docstring that claims otherwise.
+
+      **D4 (P1) — the L6 weakening entry misstates its own grantee and
+      count**: it opens *"0048 grants `spine_console_reader` … ONE
+      GRANT"* — the refused FIRST DRAFT's text, left in place — then
+      contradicts itself fifteen lines later with the truth. That file's
+      whole purpose is that a weakening costs a TRUE sentence.
+
+      **D5–D7 (P2):** `ack_deadline` "sealed by routing, never
+      recomputed" is structural NOWHERE — no FK, no trigger, no
+      reference to `spine.routing_records` (which exists, `0004`, and
+      whose `ack_deadline` is NULLABLE, so the claim cannot even hold in
+      general) · **`acknowledged_at` and `escalated_at` are entirely
+      ungoverned** — an ack BEFORE the assignment, an escalation in
+      1900, an escalation before the deadline passed, all ADMITTED live;
+      I spent the both-directions lesson on one column of two, in a
+      section titled *"clocks that cannot rot silently"* · the
+      `pg_depend` witness proves "no query surface" for VIEWS only — a
+      function body creates no rewrite dependency (that gap is closed,
+      but by a DIFFERENT gate, the harness's `SECURITY DEFINER` ban,
+      which also means §5.4's permitted in-card read is currently
+      **unbuildable** without changing a gate). **D8–D10 (P3):** "duty
+      seat, never a person" is unenforced (`alice.chen@example.edu`
+      admitted) · no `security_barrier` on the new definer view (house
+      drift; `console.queue` lacks it too) · "8/8 red on the missing
+      table" is true of any eight tests touching a missing table — the
+      door proved the witnesses ARE real by sabotaging two constraints
+      independently and getting exactly the two matching failures.
+
+      **CURE DIRECTION (not yet done): `0049` reconciles onto the
+      incumbent** — `spine.assignment_states` ALTERed per this ledger's
+      own docket, `spine.assignments` and its view withdrawn, the
+      surface **CARD-SCOPED** so individual facts are per-card or not at
+      all (which is what §5.4's sentence actually says), all four
+      timestamps governed in both directions, the two false comments
+      corrected, and the role sweep stated honestly including
+      `pg_read_all_data`.
+
       **ACs TOUCHED (floors to be read VERBATIM at build time, not from
       this summary):** AC-4 names *"no-ack retry"* and *"ladder"* among
       its twelve obligations — this slice owes those members, NOT the

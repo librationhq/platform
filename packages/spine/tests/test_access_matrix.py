@@ -109,15 +109,6 @@ GRANTED = {
         "IN FORCE is the most recently RATIFIED one (a door measured "
         "the id sort inverting at v10). The registry is global — ids, "
         "kinds, dates; nothing tenant- or person-shaped.",
-    ("spine_console_reader", "console.card_assignment", "SELECT"):
-        "0048: §5.4's assignment as an operator sees it — state, the "
-        "named human who dispatched it (E13.4 accountability), and the "
-        "clocks. The reader holds NOTHING on `spine.assignments` itself, "
-        "per 0017's law that it reads only its own projections. The one "
-        "column Goal §11 restrains, `assignee_ref`, is withheld from the "
-        "view's OWNER too, so no definer view here can ever project it — "
-        "cross-card per-worker aggregation is a missing capability, not "
-        "a setting.",
 }
 
 
@@ -249,14 +240,16 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 63,
+            len(self.surfaces), 61,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (60→61 was 0040's "
             "spine.work_orders — ungranted to every reader, which this "
-            "matrix proves by its absence from GRANTED. 61→63 was "
-            "0048: `spine.assignments`, likewise ungranted to every "
-            "READER, plus its definer projection "
-            "`console.card_assignment`.) If a migration added it: "
+            "matrix proves by its absence from GRANTED. 61→62→61 is "
+            "0048/0049 net: `spine.assignments` and its console view "
+            "came and went — a door refused the view for carrying a "
+            "NAMED HUMAN tenant-wide — leaving §5.4's assignment on "
+            "0007's `spine.assignment_states`, ungranted to every role "
+            "and projected by nothing.) If a migration added it: "
             "confirm which roles may reach it (usually NONE — it should "
             "appear in no GRANTED cell), then move this number.")
         self.assertEqual(

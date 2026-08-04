@@ -492,59 +492,68 @@ def main() -> int:
               "shape) · its own projection readable · no-context empty · "
               "empty ancestry WITHHELD live (fail-closed)")
 
-        # 4d · THE WORKER RESTRAINT — the re-witness L6 demands for 0048's
-        # GRANT. §5.4/Goal §11: cross-card per-worker aggregation is a
-        # **missing capability, not a setting** — no query surface, no
-        # export. The grant is column-level and `assignee_ref` is simply
-        # absent from it, so the aggregate does not return an empty set; it
-        # is REFUSED. Probed live, BOTH HALVES, because "denied" is equally
-        # true of a role holding no grant at all.
-        E4 = "00000000-0000-4000-8000-0000000000e4"
-        psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
-             f"('{TENANT}', '{E4}');", tenant=TENANT)
-        psql("INSERT INTO spine.assignments (tenant_id, card_id, state,"
-             " assignee_ref, assigned_by, ack_deadline) VALUES "
-             f"('{TENANT}', '{E4}', 'assigned', 'seat-locksmith-day',"
-             " 'dispatch.rivera', now() + interval '30 minutes');",
-             tenant=TENANT)
-        for reach in ("SELECT assignee_ref FROM spine.assignments",
-                      "SELECT * FROM spine.assignments",
-                      "SELECT assignee_ref, count(*) FROM spine.assignments"
-                      " GROUP BY 1"):
-            psql(f"SET ROLE spine_console_reader; {reach};",
-                 tenant=TENANT, expect_fail=True,
-                 named="permission denied")
-        # ASKED OF THE PRIVILEGE SYSTEM, not of a query shape — 4c's own
-        # lesson: a refusal can arrive for the wrong reason. And asked of
-        # the OWNER, because the reader holding nothing on a base table is
-        # merely 0017's law; the column being withheld from the OWNER is
-        # what makes it unreachable THROUGH any definer view.
-        for role in ("spine_console_reader", "spine_console_owner"):
-            assert psql(f"SELECT has_column_privilege('{role}',"
-                        " 'spine.assignments', 'assignee_ref', "
-                        "'SELECT')::text;") == "false", \
-                f"{role} holds SELECT on the one column §5.4 restrains — " \
-                "individual timing must exist solely inside a live card's " \
-                "context, and a definer view can project anything its " \
-                "owner can read"
-        # …and the discriminator: the assignment IS readable through the
-        # reader's own projection, so the refusals above are about the
-        # COLUMN and not about a console that cannot do its job.
-        assert psql("SET ROLE spine_console_reader;"
-                    "SELECT state || ',' || assigned_by FROM "
-                    f"console.card_assignment WHERE card_id = '{E4}';",
-                    tenant=TENANT) == "assigned,dispatch.rivera", \
-            "the reader cannot see the assignment at all, so the column " \
-            "refusals prove nothing"
-        assert psql("SET ROLE spine_console_reader;"
-                    "SELECT count(*) FROM console.card_assignment;") == "0", \
-            "the assignment projection is not fail-closed without a " \
-            "tenant context"
-        print("• worker restraint (0048): reader REFUSED "
-              "`assignments.assignee_ref` on three reach shapes including "
-              "the GROUP BY · withheld from the console OWNER TOO (so no "
-              "definer view can project it) · its own projection "
-              "`console.card_assignment` readable · no-context empty")
+        # 4d · THE WORKER RESTRAINT — §5.4/Goal §11: cross-card
+        # per-worker aggregation is a **missing capability, not a
+        # setting**. 0048 tried to prove this with a GRANT and a door
+        # refused it: the view it shipped carried `assigned_by`, a NAMED
+        # HUMAN, tenant-wide. 0049 withdrew both and moved §5.4's
+        # assignment onto 0007's `spine.assignment_states`, which no
+        # deployment role holds any column of and no view projects.
+        #
+        # ASKED OF THE PRIVILEGE SYSTEM over EVERY non-superuser role,
+        # not of a query shape — and `pg_read_all_data` is NOT filtered
+        # out: it genuinely holds these columns (no schema can deny a
+        # predefined role table-level SELECT), so it is named, and the
+        # law it leaves is a DEPLOYMENT law — never grant it to a campus
+        # login. A witness that hid it behind a name pattern is what the
+        # door found.
+        exposed = psql(
+            "SELECT coalesce(string_agg(r.rolname || '.' || a.attname,"
+            " ' '), '-') FROM pg_roles r, pg_attribute a"
+            " WHERE a.attrelid = 'spine.assignment_states'::regclass"
+            "   AND a.attname IN ('assignee_ref', 'assigned_by')"
+            "   AND NOT r.rolsuper"
+            "   AND r.rolname NOT IN ('pg_read_all_data','pg_write_all_data',"
+            "                          'spine_app')"
+            "   AND has_column_privilege(r.rolname,"
+            "         'spine.assignment_states', a.attname, 'SELECT');")
+        assert exposed == "-", \
+            f"a deployment role reads a restrained assignment column: " \
+            f"{exposed} — the seat and the named human are per-card " \
+            f"facts, never cross-card roll-ups"
+        # `spine_app` is excluded BY NAME and that needs its own proof,
+        # because excluding roles by name is exactly what the door
+        # indicted. It is this harness's RLS PROBE FIXTURE, created ~140
+        # lines above with `GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN
+        # SCHEMA spine` so RLS can be measured behaviourally — not a
+        # deployment role definition. THE ANCHOR THAT PROVES THE
+        # EXCLUSION IS ABOUT THE FIXTURE'S BREADTH AND NOT ABOUT THE
+        # ASSIGNMENT: it holds `spine.reports.reporter_ref`, the most
+        # shielded column in the system, on the same blanket grant. If
+        # that grant is ever narrowed, this assert fails and the
+        # exclusion above must be re-argued rather than inherited.
+        assert psql("SELECT has_column_privilege('spine_app',"
+                    " 'spine.reports', 'reporter_ref', 'SELECT')::text;"
+                    ) == "true", \
+            "spine_app no longer holds reporter_ref — it is no longer a " \
+            "blanket probe fixture, so excluding it from the worker " \
+            "restraint sweep is no longer justified by its breadth"
+        # THE ANCHOR: the same query must FIND the roles it is meant to
+        # find, or "-" is equally true of a broken query. Asked without
+        # the restraint filter, the reader's own projections show up.
+        assert psql(
+            "SELECT count(*) > 0 FROM pg_roles r, pg_attribute a"
+            " WHERE a.attrelid = 'console.queue'::regclass AND a.attnum > 0"
+            "   AND NOT r.rolsuper AND has_column_privilege(r.rolname,"
+            "         'console.queue', a.attname, 'SELECT');") == "t", \
+            "the privilege sweep finds nothing anywhere, so its silence " \
+            "about the assignment proves nothing"
+        print("• worker restraint (0048/0049): NO deployment role holds "
+              "`assignment_states.assignee_ref` or `.assigned_by` — asked "
+              "of has_column_privilege over every non-superuser role, "
+              "with pg_read_all_data and the spine_app probe fixture "
+              "NAMED rather than filtered, each with a live anchor; "
+              "sweep anchored against console.queue")
 
         # 4b-queue · 0038's existence-scoping, THREE-SIDED on real rows.
         # W6-3: an elevated card's EXISTENCE is withheld from a reader

@@ -581,31 +581,39 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # census, exact measured counts) and test_workorder.py (the
     # rewrite refusals).
     "0047": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE FUNCTION"],
-    # 0048 grants `spine_console_reader` COLUMN-level SELECT on
-    # `spine.assignments` — ONE `GRANT`, the whole change, and the shape
-    # is flagged because a grant widens reach. **This one is the
-    # narrowing**: §5.4/Goal §11 make cross-card per-worker aggregation a
-    # MISSING CAPABILITY, NOT A SETTING, and the mechanism is that
-    # `assignee_ref` is absent from the granted column list — so
-    # `SELECT assignee_ref, count(*) … GROUP BY 1` raises 42501 instead
-    # of returning rows.
-    # Re-witnessed live in db/apply_harness.py §4d BY NAME: three reach
-    # shapes (the bare column, `SELECT *`, and the GROUP BY aggregate)
-    # each refused with named="permission denied", `has_column_privilege`
-    # read back false, and the DISCRIMINATOR — `state` + `assigned_by`
-    # still readable — because "denied" alone is equally true of a role
-    # with no grant at all. The unit suite adds what a live probe cannot:
-    # `test_NO_ROLE_ANYWHERE_CAN_SELECT_THE_WORKER_COLUMN` sweeps EVERY
-    # non-superuser role from `pg_roles`, and
-    # `test_NO_QUERY_SURFACE_ANYWHERE_DEPENDS_ON_THE_WORKER_COLUMN` asks
-    # `pg_depend` (alias-proof, unlike a scan for the column's name).
-    # TWO grants, one per occurrence, because this lint compares the LIST:
-    # (1) column-level SELECT to `spine_console_owner` — the OWNER, not
-    # the reader, since `0017` revoked the reader's base-table grants and
-    # `test_console`'s class guard enforces it (my first draft granted the
-    # reader directly and that guard refused it); (2) SELECT on the
-    # DEFINER view `console.card_assignment` to the reader.
+    # 0048 created `spine.assignments` and granted TWO things: (1)
+    # column-level SELECT on it to `spine_console_owner` — the OWNER,
+    # never the reader, since 0017 revoked the reader's base-table
+    # grants and test_console's class guard enforces it; (2) SELECT on
+    # the definer view `console.card_assignment` to the reader.
+    # **A DOOR THEN REFUSED THAT VIEW (P0)**: it carried `assigned_by` —
+    # a NAMED HUMAN — tenant-wide and card-agnostic, so
+    # `SELECT assigned_by, count(*) … GROUP BY 1` was a dispatcher
+    # discipline report, which is the cross-card worker roll-up Goal §11
+    # forbids and the object's own comment said did not exist.
+    # 0049 DROPS both the view and the table, moving §5.4's assignment
+    # onto 0007's incumbent `spine.assignment_states`, which no role
+    # holds any column of. Both grants died with their objects; the
+    # entry stays because the SHAPES landed in 0048's file and this lint
+    # reads files, not the live catalog.
     "0048": ["GRANT", "GRANT"],
+    # 0049 DROPS `spine.assignments` and `console.card_assignment` —
+    # the rival table 0048 built without looking for the incumbent
+    # `spine.assignment_states` (0007, same columns, same state
+    # vocabulary, same composite FK, plus `mirrored_from_cmms`), and
+    # the view a door refused as a P0 for carrying a NAMED HUMAN
+    # tenant-wide. A DROP is the flagged shape here and it is the
+    # right one to flag: this is a withdrawal, and withdrawing a
+    # shipped object must cost a written reason.
+    # RE-WITNESSED: db/apply_harness.py §4d now probes the incumbent
+    # over EVERY non-superuser role (pg_read_all_data NAMED, not
+    # filtered) with an anchor proving the sweep can find grants at
+    # all; the access matrix returns to 61 surfaces with the
+    # assignment in no GRANTED cell; test_console returns to three
+    # reader-readable projections. `DROP VIEW` is not a flagged
+    # spelling and is named here anyway so this entry reads as the
+    # whole change.
+    "0049": ["DROP TABLE"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

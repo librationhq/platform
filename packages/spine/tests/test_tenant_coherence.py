@@ -282,9 +282,9 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 32,
+            governed, 31,
             f"the governed foreign-key count moved to {governed} (was "
-            "32, measured 2026-08-04 · 0048's assignments→cards edge). If a migration added or removed "
+            "31, measured 2026-08-04 · 0048 added an edge and 0049 withdrew the table that carried it; §5.4's assignment lives on 0007's assignment_states, whose edges were always counted here). If a migration added or removed "
             "an edge into a tenant-scoped table, confirm the law above "
             "still covers it and move this number with the reason. If "
             "it DROPPED sharply, the derivation broke and the law above "
@@ -341,10 +341,10 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 306,
+            len(triggers), 298,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(was 306, measured 2026-08-04 · +8 for 0048's two FKs). A "
-            "migration that adds a "
+            "(was 298, measured 2026-08-04 · 0048's +8 went back out "
+            "with 0049's DROP). A migration that adds a "
             "foreign key to a tenant-scoped table moves this; a "
             "derivation that narrows back to a named list drops it far, "
             "which is exactly what this number exists to show.")
