@@ -54,10 +54,20 @@ sorted; checked items are pruned once their proof is in the record.*
 > Dropping the terminal guard survived because the CAS also refuses —
 > two belts — so the witness asserts the MESSAGE, the guard's whole
 > value being to tell a reader that a closed work order is finished.
-> And `expect=state` vs `expect=POLLABLE_STATES` proved EQUIVALENT
-> given that guard; no witness separates them without a concurrency
-> race, so it is recorded in the code rather than papered over with a
-> contrived test.
+> **⚠⚠ AND I WROTE A FALSE PROOF INTO THIS LEDGER.** I recorded that
+> `expect=state` and `expect=POLLABLE_STATES` were "proved
+> EQUIVALENT". A rider ran the race I had only reasoned about: with
+> the source-set form, two concurrent polls of one row both succeed
+> **12/12** — two `workorder.status_changed` seals for ONE change, in
+> a store that forbids repair, which is verbatim the harm the same
+> commit cured for the cadence case. The strict form refuses loudly
+> 12/12. **A sabotage that "survived" felt like evidence of
+> equivalence when it was only evidence that my witnesses could not
+> tell two forms apart.** Cured at `(state,)` — the signature still
+> states a source set, the set is the one lawful state — and
+> re-measured after the cure: **doubles 0/12, refused 12/12.** A false
+> proof in the permanent record is the one defect this campaign cannot
+> metabolise, and this is its correction.
 >
 > **⏳ A RIDER IS IN FLIGHT on those cures.** G-17's CLOSE waits on its
 > verdict — that is the only thing between here and the close.

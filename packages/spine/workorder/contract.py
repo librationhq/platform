@@ -337,9 +337,15 @@ def is_name_shaped(token: str) -> bool:
     validation, which was calling `_NAME.match` directly. A docstring
     is a specification, and one that names its own callers must be
     checked against the import graph, not against intent. It is called
-    by `RedactedPacketView.__post_init__`, by
-    `store.record_manual_entry`, and by `store.draft_work_order` — and
-    a test asserts exactly that, so the third miss goes red.
+    by `RedactedPacketView.__post_init__`, `store.draft_work_order`,
+    `store.record_manual_entry` and `store.record_poll` — and a test
+    asserts exactly that against the import graph.
+
+    **THAT LIST HAS NOW BEEN WRONG THREE TIMES**: dead, then naming a
+    caller it lacked, then missing `record_poll`, which the same commit
+    that wrote "must be checked against the import graph, not against
+    intent" had just added. The test's own list is the thing to update
+    when a caller appears — and it is what fails if you forget.
 
     Migration `0045` states the same range character-for-character.
     Deliberately NOT the shield: shape cannot tell a node id from a

@@ -13,6 +13,7 @@
 import concurrent.futures
 import json
 import re
+import threading
 import pathlib
 import sys
 import unittest
@@ -905,7 +906,8 @@ class WorkOrderTest(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parents[3]
         wanted = {
             "contract.py": ["__post_init__"],
-            "store.py": ["record_manual_entry", "draft_work_order"],
+            "store.py": ["record_manual_entry", "draft_work_order",
+                         "record_poll"],
         }
         for filename, functions in wanted.items():
             tree = _ast.parse(
@@ -1429,6 +1431,38 @@ class WorkOrderTest(unittest.TestCase):
                         result=PollResult(their_ref=ref, status="nope"))
         self.assertEqual(self._card_tracks(card), before,
                          "a refused poll moved the card")
+        # **THE TWO BRANCHES THE SAME COMMIT ADDED.** A rider measured
+        # this guard covering five of nine exits — and the two it
+        # missed were the two its own cure created. `unchanged` is the
+        # branch §5.3 calls the NORMAL case; the terminal refusal is
+        # the one a Phase-2 poller will hit on every closed row.
+        card2, wo2, ref2 = self._linked()
+        answer = PollResult(their_ref=ref2, status="in_progress")
+        record_poll(self.conn, tenant_id=T1, wo_id=wo2, result=answer)
+        tracks = self._card_tracks(card2)
+        self.assertEqual(record_poll(self.conn, tenant_id=T1, wo_id=wo2,
+                                     result=answer), "unchanged")
+        self.assertEqual(self._card_tracks(card2), tracks,
+                         "the UNCHANGED branch moved the card")
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo2,
+                         reason="closed by the calling test")
+        tracks = self._card_tracks(card2)
+        with self.assertRaises(ValueError):
+            record_poll(self.conn, tenant_id=T1, wo_id=wo2, result=answer)
+        self.assertEqual(self._card_tracks(card2), tracks,
+                         "the TERMINAL refusal moved the card")
+        # …and the two pre-poll refusals, which return before any read.
+        card3 = self._routed_card()
+        wo3, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card3,
+                                  port=StubbedVendor())
+        tracks = self._card_tracks(card3)
+        for bad in (PollResult(their_ref="x", status="nope"),
+                    PollResult(their_ref="a b", status="in_progress"),
+                    PollResult(their_ref="X", status="in_progress")):
+            with self.assertRaises(ValueError):
+                record_poll(self.conn, tenant_id=T1, wo_id=wo3, result=bad)
+            self.assertEqual(self._card_tracks(card3), tracks,
+                             f"a refusal on {bad.status!r} moved the card")
 
     def test_the_OWN_STORE_speaks_the_TRANSLATED_vocabulary(self):
         """**"Each adapter translates" was false of BOTH adapters.**
@@ -1471,6 +1505,191 @@ class WorkOrderTest(unittest.TestCase):
                                           assignee="seat-grounds-night")),
             "status_synced")
         self.assertEqual(len(self._seals(card)), before + 1)
+
+    def test_the_FIVE_POLL_LAWS_NOTHING_HELD(self):
+        """**FIVE CURES SHIPPED WITHOUT WITNESSES** and a rider's
+        mutants walked through all of them. Each behaved correctly the
+        day it landed; none was held. Enforcing a law and witnessing it
+        are two acts — this slice has now owed the second one five
+        times, and this is the sweep rather than the fifth instance."""
+        card, wo, ref = self._linked()
+        # ① the foreign status is not echoed into the message a log
+        #    will carry, while `pii-lint` is an unwired GATE_CHECK.
+        with self.assertRaises(ValueError) as caught:
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(
+                            their_ref=ref,
+                            status="Rowan said 555-0164 closed it"))
+        self.assertNotIn("Rowan", str(caught.exception))
+        self.assertNotIn("555-0164", str(caught.exception))
+        self.assertIn("characters", str(caught.exception),
+                      "the refusal no longer reports the length, so an "
+                      "adapter author has nothing to debug with")
+        # ② `_already_recorded` compares the WORK ORDER, not just the
+        #    answer. **THE FIXTURE HAS TO MAKE THAT LOAD-BEARING** — my
+        #    first version closed the old order by hand, whose seal
+        #    carries no `their_status`, so dropping the `wo_id`
+        #    comparison changed nothing and the mutant survived. The
+        #    old order is closed BY POLL here, so its last seal says
+        #    `their_status = 'closed'` and the new order's identical
+        #    first answer collides with it.
+        record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                    result=PollResult(their_ref=ref, status="closed"))
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual((lit, payload["their_status"]),
+                         ("workorder.closed", "closed"))
+        # ③ …and that poll-close carries its reason, like every other
+        #    close: a close with no reason is a silent vanish.
+        self.assertIn("reason", payload)
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created)
+        before = len(self._seals(card))
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo2,
+                        result=PollResult(their_ref=out2.their_ref,
+                                          status="closed")),
+            "closed",
+            "a NEW work order's first answer was suppressed because "
+            "the PREVIOUS one had said the same thing")
+        self.assertEqual(len(self._seals(card)), before + 1)
+        self.assertEqual(self._wo_row(wo2)[0], "closed")
+        # ④ the own store refuses to answer about a row that never
+        #    crossed, rather than inventing a foreign record.
+        card3 = self._routed_card()
+        wo3, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card3,
+                                  port=StubbedVendor())
+        with self.assertRaises(ValueError):
+            OwnStore(self.conn, T1).poll(wo3)
+        # ⑤ the uncrossed refusal says WHICH belt fired — the same
+        #    two-belt problem cured for the terminal guard and not
+        #    swept to its sibling.
+        with self.assertRaises(ValueError) as caught:
+            record_poll(self.conn, tenant_id=T1, wo_id=wo3,
+                        result=PollResult(their_ref="CMMS-1",
+                                          status="in_progress"))
+        self.assertIn("has not crossed", str(caught.exception))
+
+    def test_TWO_CONCURRENT_POLLS_SEAL_ONE_CHANGE(self):
+        """**THE WITNESS WHOSE ABSENCE LET ME WRITE A FALSE PROOF.**
+
+        I claimed `expect=state` and `expect=POLLABLE_STATES` were
+        equivalent, because a mutant swapping them survived — and put
+        "proved EQUIVALENT" into the permanent ledger. A rider ran the
+        race I had only reasoned about: with the source-set form both
+        writers succeed, sealing TWO `workorder.status_changed` events
+        for ONE change, in a store that forbids repair. **The mutant
+        survived because nothing here exercised concurrency, not
+        because the forms agree** — and a sabotage that survives is
+        evidence about the WITNESS before it is evidence about the code.
+
+        `_move`'s docstring has always promised that "a concurrent
+        mover makes this fail loudly rather than write over whatever it
+        was doing". This is that promise, measured."""
+        card, wo, ref = self._linked()
+        answer = PollResult(their_ref=ref, status="in_progress")
+        gate = threading.Barrier(2)
+        outcomes = []
+
+        def poll():
+            with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                "false)", (T1,))
+                gate.wait(timeout=20)
+                try:
+                    outcomes.append(record_poll(conn, tenant_id=T1,
+                                                wo_id=wo, result=answer))
+                except ValueError:
+                    outcomes.append("refused")
+
+        threads = [threading.Thread(target=poll) for _ in range(2)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join(timeout=30)
+        sealed = [lit for lit, _ in self._seals(card)
+                  if lit == "workorder.status_changed"]
+        self.assertEqual(
+            len(sealed), 1,
+            f"two concurrent polls sealed {len(sealed)} change events "
+            "for ONE change — in a store that forbids repair. This is "
+            "the harm the cadence suppression cures, arriving by the "
+            "other door.")
+        self.assertEqual(
+            outcomes.count("refused"), 1,
+            f"outcomes were {outcomes}: the loser must be refused "
+            "LOUDLY, which is what _move's docstring promises and what "
+            "a widened CAS silently stops doing")
+
+    def test_BOTH_POLL_PATHS_NAME_THE_SAME_ACTOR_and_the_ABSENT_TRACKER(self):
+        """**A rider found this cured at one call site of two**, and my
+        re-sweep cured the second and still wrote no witness — the
+        fifth time in this slice that enforcing a law and witnessing it
+        came apart. Both paths now say a system job RECORDED a
+        caller-supplied result, and both name the tracker as absent,
+        because nothing in this phase polls anything."""
+        card, wo, ref = self._linked()
+        record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                    result=PollResult(their_ref=ref, status="in_progress"))
+        card2, wo2, ref2 = self._linked()
+        record_poll(self.conn, tenant_id=T1, wo_id=wo2,
+                    result=PollResult(their_ref=ref2, status="canceled"))
+        seen = []
+        for c in (card, card2):
+            lit, payload = self._seals(c)[-1]
+            seen.append(lit)
+            self.assertEqual(payload["_actor"]["ref"],
+                             "workorder.record_poll",
+                             f"{lit} claims a poll happened; nothing in "
+                             "this phase polls anything")
+            self.assertIn("absent", payload["tracker"])
+        self.assertEqual(seen, ["workorder.status_changed",
+                                "workorder.conflict_detected"],
+                         "this witness is not covering both paths")
+
+    def test_EVERY_PRE_CROSSING_STATE_CAN_BE_ABANDONED(self):
+        """**`pushed` WAS A FOURTH ONE-WAY STREET** — the window
+        between `draft_work_order`'s two transactions, which is the
+        very crash window `abandon_draft` exists for. Every exit
+        refused a row parked there and the lease was held forever.
+
+        The set is checked against migration `0040`'s own
+        `work_orders_linked_carries_their_ref` CHECK, which names the
+        pre-crossing states: a phrase like "both" was true when it was
+        written and false one commit later, so this asks the catalog."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conname = "
+                "'work_orders_a_claimed_crossing_carries_its_id'")
+            definition = cur.fetchone()[0]
+        for state in ("draft", "pushed", "push_failed"):
+            self.assertIn(f"'{state}'", definition,
+                          f"{state} is not a pre-crossing state in 0040's "
+                          "CHECK, so this test's set has drifted from the "
+                          "schema's")
+            card = self._routed_card()
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                    "idempotency_key, packet_sha256, state) VALUES "
+                    "(%s, %s, %s, 'sha', %s) RETURNING wo_id",
+                    (T1, card, f"abandon-{state}", state))
+                wo = str(cur.fetchone()[0])
+            self.assertIsInstance(
+                draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=OwnStore(self.conn, T1)), Refused,
+                f"a {state} row did not hold the lease, so this test is "
+                "not measuring the trap")
+            abandon_draft(self.conn, tenant_id=T1, wo_id=wo,
+                          reason=f"parked in {state}")
+            self.assertEqual(self._wo_row(wo)[0], "closed")
+            _wo2, out2 = draft_work_order(self.conn, tenant_id=T1,
+                                          card_id=card,
+                                          port=OwnStore(self.conn, T1))
+            self.assertIsInstance(out2, Created,
+                                  f"a card is still trapped in {state}")
 
     def test_the_POLL_VOCABULARIES_are_PINNED(self):
         """`FOREIGN_STATUS` could grow silently, and the return values

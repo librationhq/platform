@@ -324,10 +324,13 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
             # gets sealed, because it is reached exactly when it
             # differs from the stored, governed one.
             raise ValueError(
-                f"a port answered with a {field} that is not a name. "
-                "Owners are duty SEATS, never people (§10 "
-                "minimization), and a sentence sealed as one cannot be "
-                "un-sealed")
+                f"a port answered with a {field} that is not a name, "
+                "and a sentence sealed into an append-only store cannot "
+                "be un-sealed. **This is the BELT, not the shield**: "
+                "shape cannot tell a duty seat from a person, so "
+                "`rowan.hale@example.edu` passes it. §10's "
+                "minimization is enforced by what we ASK a vendor for, "
+                "not by this check")
     with conn.cursor() as cur:
         cur.execute("SELECT card_id, state, their_ref FROM "
                     "spine.work_orders WHERE tenant_id = %s AND wo_id = %s",
@@ -387,18 +390,29 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         payload["reason"] = (
             f"their record reports {result.status!r}; the projection "
             "follows their work-order fields (§5.3)")
-    # **`expect=POLLABLE_STATES`, and a sabotage says it is EQUIVALENT
-    # to `expect=state` here — which is worth recording rather than
-    # papering over.** The terminal guard above already restricts the
-    # reachable states to exactly this pair, so both forms admit the
-    # same writes and no witness can tell them apart without a
-    # concurrency race. The source-set form is kept because it states
-    # the LAW (this arc departs from these states) where the other
-    # states an accident of what the row happened to say — and that
-    # accident is precisely what resurrected a closed work order
-    # before the guard existed.
+    # **I CLAIMED THESE TWO FORMS WERE EQUIVALENT AND I WAS WRONG —
+    # AND I PUT THE CLAIM IN THE PERMANENT LEDGER AS "PROVED".**
+    #
+    # A rider measured the race I had reasoned about instead of
+    # running: two concurrent polls of one `linked` row, twelve
+    # iterations. With `expect=POLLABLE_STATES` both writers succeed
+    # 12/12 — two `workorder.status_changed` seals for ONE change, in a
+    # store that forbids repair, which is verbatim the harm this same
+    # commit cured for the cadence case. With the row's own state, the
+    # second writer is refused loudly 12/12, which is exactly what
+    # `_move`'s docstring promises.
+    #
+    # `(state,)` keeps both: the signature still states a SOURCE SET
+    # rather than an accident, and the set is the one state this write
+    # may lawfully depart from. The terminal guard above has already
+    # proved `state` is in `POLLABLE_STATES`.
+    #
+    # **A FALSE PROOF IN THE RECORD IS THE ONE DEFECT THIS CAMPAIGN
+    # CANNOT METABOLISE**, and I wrote one because a sabotage that
+    # "survived" felt like evidence of equivalence when it was only
+    # evidence that my witnesses could not tell two forms apart.
     _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
-          expect=POLLABLE_STATES, to=to, literal=literal, payload=payload)
+          expect=(state,), to=to, literal=literal, payload=payload)
     return to
 
 
@@ -433,7 +447,10 @@ def _seal_conflict(conn, tenant_id, card_id, wo_id, result, reason):
                 "their_assignee": result.assignee,
                 "reason": reason,
                 "operator_task_surface": "absent (AC-7)",
-                **_actor("workorder.poll")})
+                # The same label as its sibling at the sync branch: a
+                # rider found this cured at one call site of two.
+                "tracker": "absent — the caller supplied this result",
+                **_actor("workorder.record_poll")})
 
 
 def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
@@ -521,9 +538,17 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
     **AND `push_failed` IS THE SAME TRAP ONE STATE OVER.** A rider
     found that the operator may also decide NOT to key a failed push
     into the CMMS by hand — and had no way to say so, so the card
-    stayed consumed. Both pre-crossing states release here; nothing
-    that CROSSED does, because a released work order is one that never
-    reached anyone.
+    stayed consumed. **And `pushed` was a FOURTH trap** — the window
+    between `draft_work_order`'s two transactions, which is the very
+    crash window this function exists for: a rider parked a row there
+    and every exit refused it, so the lease was held forever.
+    Migration `0040`'s own `work_orders_linked_carries_their_ref` CHECK
+    names THREE pre-crossing states and this released two.
+    **Every pre-crossing state releases here** — the phrase is "every",
+    and it is checked against `0040`'s CHECK by a witness, because
+    "both" was true when it was written and false one commit later.
+    Nothing that CROSSED releases this way: a released work order is
+    one that never reached anyone.
 
     So the release is an explicit, RECORDED act with a reason — never
     a silent sweep, and never a timeout heuristic that guesses a crash
@@ -549,7 +574,8 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
             cur.execute(
                 "UPDATE spine.work_orders SET state = 'closed', "
                 "abandoned = true, updated_at = now() WHERE tenant_id = %s "
-                "AND wo_id = %s AND state IN ('draft', 'push_failed')",
+                "AND wo_id = %s AND state IN ('draft', 'pushed', "
+                "'push_failed')",
                 (tenant_id, wo_id))
             if cur.rowcount != 1:
                 raise ValueError(
@@ -566,9 +592,14 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str,
                      reason: str) -> None:
     """`closed` is the ONLY state that releases the lease (0040), and a
     close is a recorded act with a reason — never a silent vanish. The
-    move and its `workorder.closed` seal share one transaction. Closing
-    from `linked` is the lawful path today; status_synced closes arrive
-    with poll-to-track's live half (declared not-landing)."""
+    move and its `workorder.closed` seal share one transaction.
+
+    **BOTH CROSSED STATES CLOSE HERE.** This used to read "status_synced
+    closes arrive with poll-to-track's live half (declared
+    not-landing)" — three lines above the comment announcing that they
+    had arrived. A rider found the docstring saying the opposite of its
+    own code, which is why the sentence now names what the code
+    admits rather than what was true when it was written."""
     with conn.cursor() as cur:
         cur.execute("SELECT card_id FROM spine.work_orders WHERE "
                     "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
