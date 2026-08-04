@@ -16,12 +16,19 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~04:25 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~08:05 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`43f815f`** (pushed) · **ORACLE GREEN, one process: 442 python
+> Head **`08a1c7b`** (pushed) · **ORACLE GREEN, one process: 451 python
 > defined = collected = ran · pins ✓ · apply harness ✓ over migrations
-> `0015`–`0040`** · tree clean · remote current. (`npm` untouched since `1db6008`; it is not evidence
+> `0015`–`0042`** · tree clean · remote current.
+>
+> **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
+> "464 defined". **The true count is 451** (ast census and
+> `unittest discover` agree, exit 0). I wrote the number before
+> measuring it — the exact lesson standing in my own list — and the
+> message is left as it was written rather than force-rewritten, with
+> the correction recorded here where the ledger is read. (`npm` untouched since `1db6008`; it is not evidence
 > about any commit since.)
 >
 > **✅ G-16 CLOSED 2026-08-04** — §6 step 4 on FOUR doors (two REFUSED,
@@ -32,16 +39,35 @@ sorted; checked items are pruned once their proof is in the record.*
 > §5.5 · `card_evidence` outside 0038's scoping · Q-17's same-day tie ·
 > the ~300-test content audit standing.
 >
-> **▶ G-17 IN FLIGHT — piece 1 BUILT at `43f815f` (pushed): migration
-> `0040` (the store; THE LEASE IS THE SCHEMA) · contract/v1 with two
-> honest implementations (the stub cannot return Created) ·
-> RedactedPacketView (the shield as a type; elevated minimal) · 12
-> witnesses · AC-10's founder leg met at the full 100 · a survived
-> sabotage exposed the dead-letter lease release, cured with
-> generation-scoped keys + the close path. ORACLE GREEN one process:
-> 442 defined = collected = ran · migrations `0015`–`0040`.**
-> Remaining in G-17: the slice's DOOR (none has run), then per its
-> verdict the close. Scope + not-landing list: the G-17 entry below.
+> **▶ G-17 IN FLIGHT — piece 1 built (`43f815f`) and its FIRST DOOR RUN
+> AND CURED (`08a1c7b`). The door REFUSED on two P1s.**
+>
+> **⚠ THE GRAVER FINDING, because it is a RE-CREATION:** `0040` shipped
+> the work-order store with a SINGLE-COLUMN card FK — the shape `0004`
+> was written to destroy and slice-4's door F-1 raised to a CLASS LAW —
+> and the door proved the cross-tenant attach LIVE. Cured at `0041`,
+> **but the migration is half the cure**: the law had been witnessed
+> per edge BY NAME in the apply harness, and a guard that enumerates
+> the tables it knows cannot see a table it has never heard of.
+> `test_tenant_coherence.py` now derives the governed set from the
+> CATALOG — total by construction, sabotage-proven against a brand-new
+> table nobody enumerated. The second P1: the packet shield's
+> structural claim was FALSE — routing's `unknown_entities` flowed
+> unfiltered into the wire field, and the door crossed a reporter's
+> name and phone number through it. Cured in the TYPE
+> (`__post_init__` refuses a non-ref-shaped location), not in the
+> composer's memory. Also cured: the 100-race proved the outcome but
+> isolated neither belt (two isolation witnesses now do) · the
+> orphaned-draft TRAP (an explicit reasoned `abandon_draft`, and its
+> head-on collision with `0040`'s CHECK recorded in `0042` rather than
+> glossed) · an accepted-and-ignored `contract_version`. Sabotage
+> 7/7 KILLED.
+>
+> Remaining in G-17: **a RIDER on these cures** (the first door
+> refused; discharge is unverified by anyone but the maker), then
+> `workorder.conflict_detected` + `status_synced` coverage, then the
+> close. Scope + the not-landing list: the G-17 entry below, which is
+> law for this slice.
 >
 > **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
 > every one REFUSED. Its closing record leads with what is NOT done.
