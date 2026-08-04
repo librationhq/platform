@@ -28,6 +28,7 @@ the wire exactly as everywhere else.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -274,13 +275,28 @@ class WorkOrderPort(Protocol):
 def _every_string(value):
     """Every string reachable inside a packet field, at any depth.
 
-    Written because the shield derived its FIELDS and enumerated its
-    CONTAINERS — `str` or `tuple`, so a `list` of prose walked through
-    the exact field the original leak came from. A container check is
-    an enumeration like any other."""
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, (tuple, list, set, frozenset)):
+    **THIS HAD A TYPE LIST AND A RIDER WALKED A `dict` THROUGH IT** —
+    in the cure written for the same defect one type over. `tuple` had
+    become `(tuple, list, set, frozenset)`, which is widening an
+    enumeration, not leaving it, under a comment claiming "anything
+    holding strings is walked now, at any depth".
+
+    So there is no list. A string yields; a mapping recurses through
+    its keys AND its values; anything else iterable recurses; anything
+    else is not a string container. **Adding `dict` to the tuple would
+    have been the fourth instance of this class in six rounds** — the
+    reviewer who found it said so, and the shape of the cure is the
+    whole point."""
+    if isinstance(value, (str, bytes)):
+        if isinstance(value, str):
+            yield value
+        return
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            yield from _every_string(key)
+            yield from _every_string(item)
+        return
+    if isinstance(value, Iterable):
         for item in value:
             yield from _every_string(item)
 

@@ -12,6 +12,7 @@
 #     proves nothing about a leak.
 import concurrent.futures
 import json
+import re
 import pathlib
 import sys
 import unittest
@@ -399,14 +400,61 @@ class WorkOrderTest(unittest.TestCase):
         # So the pattern is READ FROM THE LIVE CONSTRAINT, and the
         # disputed set is driven through a real INSERT — the registry's
         # own answer, not a re-derivation of it.
+        # **EVERY COPY OF THE LAW, REFEREED — and the copy count was
+        # the real problem.** The campaign named "one law stated twice
+        # is two laws that agree by luck" and then cured each instance
+        # by adding a statement: `[!-~]{1,64}` now lives in the type,
+        # in four CHECKs, and (until this rewrite) in a literal here.
+        # Only one copy was refereed. A rider widened an unrefereed one
+        # and the suite stayed green.
+        #
+        # So this finds them ALL from the catalog and drives one
+        # codepoint sweep through each against the Python half. Copies
+        # seven and eight are refereed on the day they are written,
+        # which is the only version of this that stops recurring.
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
-                "WHERE conname = 'releases_release_id_is_a_name'")
-            installed = cur.fetchone()[0]
-        self.assertIn("[!-~]", installed,
-                      f"the installed law is {installed!r} and this "
-                      "witness no longer knows what it is testing")
+                "SELECT n.nspname || '.' || c.relname, con.conname, "
+                "       pg_get_constraintdef(con.oid) "
+                "FROM pg_constraint con "
+                "JOIN pg_class c ON c.oid = con.conrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE con.contype = 'c' "
+                "AND pg_get_constraintdef(con.oid) LIKE '%~%{1,64}%' "
+                "ORDER BY 1, 2")
+            copies = cur.fetchall()
+        self.assertGreaterEqual(
+            len(copies), 4,
+            f"only {len(copies)} identifier-shape CHECKs found — the "
+            "catalog sweep is not finding the copies it exists to "
+            "referee")
+
+        # The BOUNDARIES of the range, which no hand-typed list had:
+        # `!` (U+0021) and `~` (U+007E) are IN, DEL (U+007F) is OUT, and
+        # every previous witness drove only characters far outside.
+        sweep = ["!", "~", "\x7f", "\x20", "\x1c", "\x85", "\xa0",
+                 "\u202f", "\u200b", "é", "字", "A", "0", "_", "/"]
+        for relation, conname, definition in copies:
+            for ch in sweep:
+                candidate = f"a{ch}b"
+                # The pattern is EXTRACTED, not reconstructed: string
+                # surgery on a catalog rendering is the brittle-clever
+                # shape that breaks silently later.
+                match = re.search(r"~ '([^']*)'", definition)
+                self.assertIsNotNone(
+                    match, f"{relation}.{conname} has no readable "
+                           f"pattern in {definition!r}")
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT %s ~ %s",
+                                (candidate, match.group(1)))
+                    sql_admits = cur.fetchone()[0]
+                self.assertEqual(
+                    sql_admits, is_name_shaped(candidate),
+                    f"{relation}.{conname} and the Python half disagree "
+                    f"on {ch!r}: sql={sql_admits} "
+                    f"python={is_name_shaped(candidate)}. One law "
+                    "stated six times must be stated identically six "
+                    "times.")
 
         disputed = ["\x1c", "\x1d", "\x1e", "\x1f", "\x85",
                     "\xa0", "\u202f", " ", "\t", "\n", "é", "字",
@@ -576,6 +624,75 @@ class WorkOrderTest(unittest.TestCase):
                     "'CMMS-11')", (T1, card2))
                 cur.execute("DELETE FROM spine.work_orders WHERE "
                             "idempotency_key = 'me-4'")
+
+    def test_the_SHIELD_walks_a_MAPPING_and_ANY_iterable(self):
+        """**A rider walked a `dict` of prose into the packet bytes and
+        the seal** — through `locations`, the field the original leak
+        came from, in the cure written for the same defect one type
+        over. `_every_string` had no type list now; this is the witness
+        that says so, and it exists because dropping the Mapping branch
+        SURVIVED my own battery. Enforcing a law and witnessing it are
+        two acts, and this slice has now owed the second one four
+        times."""
+        from collections import deque
+        prose = "Rowan Hale said the west door was propped, call 555-0164"
+        ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
+                  priority="normal", received_at="2026-08-04T04:00:00Z",
+                  report_count=1, graph_release="g/v0", elevated=False)
+        for field, container in (("locations", {"west": prose}),
+                                 ("locations", {prose: "west"}),
+                                 ("locations", deque([prose])),
+                                 ("absent_fields", [{"k": (prose,)}])):
+            with self.assertRaises(
+                    ValueError,
+                    msg=f"{field} accepted prose inside a "
+                        f"{type(container).__name__}"):
+                RedactedPacketView(**{**ok, field: container})
+        # two-sided: a lawful mapping of lawful names still constructs.
+        RedactedPacketView(**{**ok, "locations": {"a": "asset-a"}})
+
+    def test_a_WIRE_CONFIRMED_row_may_NOT_NAME_a_human(self):
+        """`work_orders_manual_entry_names_its_human` said a manual
+        entry has a human; nothing said a WIRE-confirmed row has none.
+        So a row could read `manually_entered = false, entered_by =
+        'ops.kim'` — and stay freely reassignable, because the
+        immutability clause only fires when the OLD row was manual.
+        `0042` shipped two CHECKs and `0044` shipped one; this is that
+        shape, one column over — and dropping the twin SURVIVED my own
+        battery before this witness existed."""
+        card = self._routed_card()
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                        "idempotency_key, packet_sha256, state, "
+                        "manually_entered, entered_by, their_ref) VALUES "
+                        "(%s, %s, 'twin-1', 'sha', 'linked', false, "
+                        "'ops.kim', 'VENDOR-1')", (T1, card))
+
+    def test_the_ID_a_HUMAN_KEYED_IN_is_NOT_REWRITABLE(self):
+        """`0045` made `manually_entered` one-way and `entered_by`
+        unreassignable because they are recorded historical facts —
+        and left the thing they actually ASSERTED freely rewritable. A
+        bare UPDATE left a row saying a named human keyed in an id they
+        never typed."""
+        card = self._routed_card()
+        wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=StubbedVendor())
+        record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                            their_ref="CMMS-1", actor_ref="ops.kim")
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.work_orders SET their_ref = "
+                        "'SOMEONE-ELSES-ID' WHERE tenant_id = %s AND "
+                        "wo_id = %s", (T1, wo))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT their_ref FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND wo_id = %s", (T1, wo))
+            self.assertEqual(cur.fetchone()[0], "CMMS-1")
 
     def test_the_SHIELD_walks_EVERY_CONTAINER_not_just_tuples(self):
         """**THE FIELDS WERE DERIVED AND THE CONTAINERS ENUMERATED.**

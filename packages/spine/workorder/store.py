@@ -214,7 +214,7 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
 
     outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
     if isinstance(outcome, Created) and not is_name_shaped(
-            outcome.their_ref or ""):  # noqa: E501 — see the block below
+            outcome.their_ref or ""):
         # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
         # checked the id a human types; this path wrote whatever a PORT
         # answered with, straight into the store and the seal. A rider

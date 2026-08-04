@@ -555,6 +555,32 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the at-rest prose refusals, and (for the hardening) the coherence
     # law's live replica-mode leg.
     "0046": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE FUNCTION"],
+    # 0047 answers a FIFTH rider, and the finding is 0046's own defect
+    # one level up: **0046 stopped naming its TABLES and kept naming
+    # its SCHEMA** (`nspname = 'spine'`), while its header claimed
+    # "every table carrying tenant_id in a non-system schema" and its
+    # COMMENT claimed "every tenant-scoped table". A lawfully-keyed
+    # `intake_meta` table landed its RI triggers at `tgenabled='O'`,
+    # the witness reported zero soft triggers while two existed, and
+    # replica mode put a T1 row on a T2 card — verbatim the harm 0046
+    # cured, through the key 0041 added to stop it. Adding
+    # `'intake_meta'` would have been the fourth instance of this class
+    # in six rounds; the predicate is the one the tenancy law and the
+    # RLS census already use, with no name anywhere.
+    # `CREATE OR REPLACE FUNCTION` ×2, both tightenings, in file order:
+    #   `harden_graph_ri` — the schema name removed.
+    #   `manual_entry_is_a_one_way_fact` — `their_ref`, the record of
+    #   record, was the one recorded fact still freely rewritable: a
+    #   bare UPDATE left a row saying a named human keyed in an id they
+    #   never typed. 0045's own reasoning, applied to everything except
+    #   the thing they actually asserted.
+    #   `ADD CONSTRAINT` is the missing twin — 0042 shipped two CHECKs
+    #   and 0044 shipped one, and this is that shape one column over: a
+    #   WIRE-confirmed row could name a human, and reassign them.
+    # RE-WITNESSED in test_tenant_coherence.py (schema-agnostic trigger
+    # census, exact measured counts) and test_workorder.py (the
+    # rewrite refusals).
+    "0047": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE FUNCTION"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

@@ -105,43 +105,51 @@ class TenantCoherenceTest(unittest.TestCase):
             "the catalog query is not finding the governed set, and "
             "every assertion below is vacuous")
 
-    def test_EVERY_card_edge_carries_TENANCY_IN_THE_KEY(self):
-        """The class law, over the derived set, in one place.
+    def test_the_CARD_EDGE_COROLLARY_holds_through_the_MAPPING(self):
+        """The card-edge case, which is where this law started —
+        restated through the mapping so it is TRUE.
 
-        A table may reference `spine.cards` compositely, or not at all
-        (some carry `card_id` as a nullable scope hint with no FK —
-        `event_staging`, `events`). What it may NOT do is reference
-        `cards` by `card_id` alone: that is the shape RI-bypasses-RLS
-        turns into a cross-tenant attach."""
+        **THIS TEST WAS THE SUPERSEDED NAME-KEYED LAW, AND IT INDICTED
+        A LAWFUL DESIGN.** It required a column literally called
+        `tenant_id`, so a composite `(org_id, card_id) ->
+        cards(tenant_id, card_id)` — safe, correctly keyed — was
+        refused. Its sibling above now asks which column is MAPPED onto
+        the parent's tenancy, which is the question that was always
+        meant. A superseded law left standing beside its successor is
+        the one that gets loosened by whoever meets it next, so this
+        keeps the card-specific claim and drops the name."""
         offenders = []
         with self.conn.cursor() as cur:
-            for schema, table in self._governed_tables():
-                cur.execute(
-                    "SELECT con.conname, "
-                    "  (SELECT array_agg(a.attname ORDER BY k.ord) "
-                    "   FROM unnest(con.conkey) WITH ORDINALITY k(att, ord) "
-                    "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
-                    "                     AND a.attnum = k.att) "
-                    "FROM pg_constraint con "
-                    "JOIN pg_class c ON c.oid = con.conrelid "
-                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                    "JOIN pg_class f ON f.oid = con.confrelid "
-                    "JOIN pg_namespace fn ON fn.oid = f.relnamespace "
-                    "WHERE n.nspname = %s AND c.relname = %s "
-                    "AND con.contype = 'f' AND fn.nspname = 'spine' "
-                    "AND f.relname = 'cards'",
-                    (schema, table))
-                for conname, cols in cur.fetchall():
-                    if sorted(cols) != ["card_id", "tenant_id"]:
-                        offenders.append((f"{schema}.{table}", conname, cols))
+            cur.execute(
+                "SELECT n.nspname || '.' || c.relname, con.conname, "
+                "  (SELECT a.attnotnull FROM "
+                "     unnest(con.conkey) WITH ORDINALITY k(att, ord) "
+                "   JOIN unnest(con.confkey) WITH ORDINALITY "
+                "        fk(att, ord) ON fk.ord = k.ord "
+                "   JOIN pg_attribute fa ON fa.attrelid = con.confrelid "
+                "                       AND fa.attnum = fk.att "
+                "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
+                "                      AND a.attnum = k.att "
+                "   WHERE fa.attname = 'tenant_id') AS tenancy_notnull "
+                "FROM pg_constraint con "
+                "JOIN pg_class c ON c.oid = con.conrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "JOIN pg_class f ON f.oid = con.confrelid "
+                "JOIN pg_namespace fn ON fn.oid = f.relnamespace "
+                "WHERE con.contype = 'f' AND fn.nspname = 'spine' "
+                "AND f.relname = 'cards'")
+            rows = cur.fetchall()
+            for where, conname, tenancy_notnull in rows:
+                if not tenancy_notnull:
+                    offenders.append((where, conname))
         self.assertEqual(
             offenders, [],
-            "a card edge references spine.cards WITHOUT tenancy in the "
-            f"key: {offenders}. RI checks bypass RLS by design, so a "
-            "session in one tenant can attach these rows to another "
-            "tenant's card. 0004 cured this class; slice-4's door F-1 "
-            "made it a law. Use FOREIGN KEY (tenant_id, card_id) "
-            "REFERENCES spine.cards (tenant_id, card_id).")
+            f"a card edge does not map a NOT-NULL column onto "
+            f"spine.cards.tenant_id: {offenders}")
+        self.assertGreaterEqual(
+            len(rows), 8,
+            f"only {len(rows)} card edges found — the corollary is "
+            "passing over an empty room")
 
     def test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY(self):
         """**THE LAW WAS ABOUT CARDS AND THE HARM IS ABOUT TENANTS.**
@@ -178,11 +186,25 @@ class TenantCoherenceTest(unittest.TestCase):
                 "   FROM unnest(con.conkey) WITH ORDINALITY k(att, ord) "
                 "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
                 "                     AND a.attnum = k.att) AS cols, "
-                "  (SELECT bool_and(a.attnotnull) "
-                "   FROM unnest(con.conkey) k(att) "
+                # **THE MAPPING, NOT THE NAME.** The previous statement
+                # asked whether a column CALLED `tenant_id` appeared in
+                # the key — so an FK mapping `(tenant_id, card_id)` onto
+                # a parent's `(slot, card_id)` looked compliant and
+                # attached across tenants live, and a lawful
+                # `(org_id, card_id) -> cards(tenant_id, card_id)` was
+                # indicted for a name it does not use. This finds the
+                # POSITION of the referenced tenant column and asks
+                # about the column mapped ONTO it.
+                "  (SELECT a.attnotnull FROM "
+                "     unnest(con.conkey) WITH ORDINALITY k(att, ord) "
+                "   JOIN unnest(con.confkey) WITH ORDINALITY "
+                "        fk(att, ord) ON fk.ord = k.ord "
+                "   JOIN pg_attribute fa ON fa.attrelid = con.confrelid "
+                "                       AND fa.attnum = fk.att "
                 "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
-                "                     AND a.attnum = k.att "
-                "   WHERE a.attname = 'tenant_id') AS tenancy_notnull "
+                "                      AND a.attnum = k.att "
+                "   WHERE fa.attname = 'tenant_id') AS tenancy_notnull, "
+                "  con.confmatchtype "
                 "FROM pg_constraint con "
                 "JOIN pg_class c ON c.oid = con.conrelid "
                 "JOIN pg_namespace n ON n.oid = c.relnamespace "
@@ -198,15 +220,25 @@ class TenantCoherenceTest(unittest.TestCase):
                 # … and is not the tenant registry itself
                 "AND NOT (fn.nspname = 'spine' AND f.relname = 'tenants')")
             for (schema, table, conname, fschema, ftable, cols,
-                 tenancy_notnull) in cur.fetchall():
+                 tenancy_notnull, matchtype) in cur.fetchall():
                 where = f"{schema}.{table}.{conname} -> {fschema}.{ftable}"
-                if "tenant_id" not in cols:
-                    offenders.append((where, cols, "no tenancy in the key"))
-                elif not tenancy_notnull:
+                if tenancy_notnull is None:
                     offenders.append(
-                        (where, cols, "tenancy in the key is NULLABLE — "
-                                      "MATCH SIMPLE disables the "
-                                      "constraint on NULL"))
+                        (where, cols, "the parent's tenant_id is not in "
+                                      "the key at all"))
+                elif not tenancy_notnull and matchtype != "f":
+                    # MATCH FULL is all-or-nothing on NULL, so a
+                    # nullable tenancy cannot switch the check off
+                    # there. Saying "MATCH SIMPLE disables it" about a
+                    # MATCH FULL constraint was a false reason — and a
+                    # guard that indicts a lawful design with a false
+                    # reason is one that gets loosened by whoever meets
+                    # it next.
+                    offenders.append(
+                        (where, cols, "the column mapped onto the "
+                                      "parent's tenant_id is NULLABLE — "
+                                      "MATCH SIMPLE disables the whole "
+                                      "constraint when it is NULL"))
         self.assertEqual(
             offenders, [],
             "a foreign key reaches into a TENANT-SCOPED table without "
@@ -240,11 +272,23 @@ class TenantCoherenceTest(unittest.TestCase):
                 "  AND NOT a.attisdropped) "
                 "AND NOT (fn.nspname = 'spine' AND f.relname = 'tenants')")
             governed = cur.fetchone()[0]
-        self.assertGreaterEqual(
-            governed, 12,
-            f"only {governed} foreign keys reach a tenant-scoped table — "
-            "the derivation is not finding the governed set, and the law "
-            "above is passing over an empty room")
+        # **THE EXACT MEASURED COUNT, because "measured" was a claim
+        # this docstring made and the number did not keep.** It
+        # asserted 12 while the schema carried 31 — so a derivation
+        # that lost two-thirds of its subjects passed, in the floor
+        # added because a rider emptied a closure. A floor set far
+        # below reality is the shape of the defect it guards against.
+        #
+        # Pinned exactly, like the access matrix's totals: a lawful
+        # migration moves this number and says so in the same commit.
+        self.assertEqual(
+            governed, 31,
+            f"the governed foreign-key count moved to {governed} (was "
+            "31, measured 2026-08-04). If a migration added or removed "
+            "an edge into a tenant-scoped table, confirm the law above "
+            "still covers it and move this number with the reason. If "
+            "it DROPPED sharply, the derivation broke and the law above "
+            "is passing over an emptier room than it thinks.")
 
     def test_EVERY_TENANT_SCOPED_TABLES_RI_SURVIVES_REPLICA_MODE(self):
         """**THE LAW WAS DERIVED AND THE WITNESS WAS NOT.**
@@ -265,11 +309,21 @@ class TenantCoherenceTest(unittest.TestCase):
         different facts."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT c.relname, tg.tgname, tg.tgenabled "
+                "SELECT n.nspname || '.' || c.relname, tg.tgname, "
+                "       tg.tgenabled "
                 "FROM pg_trigger tg "
                 "JOIN pg_class c ON c.oid = tg.tgrelid "
                 "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                "WHERE n.nspname = 'spine' AND tg.tgisinternal "
+                # **THE SAME PREDICATE THE LAW USES.** This said
+                # `nspname = 'spine'` while the law it guards said
+                # "every tenant-scoped table" — so a rider hardened
+                # nothing in `intake_meta`, this reported zero soft
+                # triggers while two existed, and replica mode put a T1
+                # row on a T2 card. A derived law behind a
+                # schema-scoped witness is the same defect one level up.
+                "WHERE n.nspname NOT LIKE 'pg\\_%' "
+                "AND n.nspname <> 'information_schema' "
+                "AND tg.tgisinternal "
                 "AND EXISTS (SELECT 1 FROM pg_attribute a "
                 "  WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' "
                 "  AND NOT a.attisdropped) ORDER BY 1, 2")
@@ -281,11 +335,18 @@ class TenantCoherenceTest(unittest.TestCase):
             f"ENABLE ALWAYS: {soft}. `session_replication_role = "
             "replica` switches them off, and a composite key that is "
             "off is not a key.")
-        self.assertGreaterEqual(
-            len(triggers), 20,
-            f"only {len(triggers)} internal RI triggers found on "
-            "tenant-scoped tables — the derivation is not finding them "
-            "and this assertion is passing over an empty room")
+        # Exact, and for a sharper reason than the other floor: the
+        # old `>= 20` sat BELOW the 30 that `0035`'s three-table
+        # enumeration produces — so a witness re-enumerated back to
+        # exactly the pre-cure list would have passed the floor added
+        # to make that visible.
+        self.assertEqual(
+            len(triggers), 298,
+            f"the internal RI trigger count moved to {len(triggers)} "
+            "(was 298, measured 2026-08-04). A migration that adds a "
+            "foreign key to a tenant-scoped table moves this; a "
+            "derivation that narrows back to a named list drops it far, "
+            "which is exactly what this number exists to show.")
 
         # …and live, on the table the enumerated law had left open.
         with self.conn.cursor() as cur:
