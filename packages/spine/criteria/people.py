@@ -35,9 +35,10 @@ threshold and this function records it in the result.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
+from packages.spine.criteria.expand import expansion_rules
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -57,12 +58,27 @@ class Recipient:
     entity_path: tuple[tuple[str, str, str], ...]
     relation: str
     source: str
-    as_of: datetime
+    as_of: object
     #: The membership's data is older than the caller's freshness
     #: threshold. §5.5 makes staleness ITS OWN DOUBT AXIS — stale data
     #: triggers inclusion-bias. **The bias itself is step 2's decision
     #: and step 2 is unbuilt**, so this marks and does not act.
     stale: bool = False
+    #: §5.5 step 4: *"their holders are flagged `high_need` where the
+    #: declaration says the failure blocks them"*. **Derived from the
+    #: ontology's own `declared_depends_on` rule**, which carries
+    #: `high_need_on_blocks` — never hardcoded here, and never inferred
+    #: from the declaration's free-text relation, because **no ratified
+    #: relation vocabulary for declarations exists** (measured) and
+    #: guessing which phrasings "block" would decide a person's urgency
+    #: by a rule nobody wrote.
+    high_need: bool = False
+    #: This person came from their OWN standing declaration (D-047),
+    #: not from an institutional membership. §5.5 unions the two, and an
+    #: operator narrowing the audience must be able to see which is
+    #: which — a member who asked to be told is not the same fact as a
+    #: registrar row.
+    declared: bool = False
     #: The entity was reached through a doubt edge (§5.5 step 2's
     #: margin), carried through so a later step can tell a certain
     #: inclusion from a cautious one.
@@ -333,3 +349,68 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         truncated_at_depth=bool(getattr(expansion, "truncated_at_depth", False)),
         unfollowed=tuple(getattr(expansion, "unfollowed", ())),
         unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())))
+
+
+def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
+                                expansion, audience: Audience,
+                                ontology_release: str) -> Audience:
+    """§5.5 step 4 — *"Union declared dependencies (their holders are
+    flagged `high_need` where the declaration says the failure blocks
+    them)"*.
+
+    **WHAT THIS IS NOT.** It does not dedupe (step 5 — a person reached
+    BOTH by a membership and by their own declaration appears twice, and
+    a door already pinned that duplicate); it seals nothing (step 6).
+
+    **A REVOKED DECLARATION DOES NOT NOTIFY.** E10.6 makes the
+    declaration the member's own to see and revoke, and `0054` makes the
+    revocation something the system cannot undo. Revocation is checked
+    here as a live filter, not as a nicety.
+
+    **`high_need` IS READ FROM THE ONTOLOGY, NOT DECIDED HERE.** §5.5
+    says holders are flagged where *the declaration says the failure
+    blocks them*, and the ratified `declared_depends_on` rule carries
+    `high_need_on_blocks`. The declaration's own `relation` is FREE TEXT
+    — D-047's examples are illustrations and **no ratified relation
+    vocabulary exists** — so inferring "blocks" from a member's phrasing
+    would decide their urgency by a rule nobody wrote.
+    """
+    assert_session_tenant(cur, tenant_id)
+    if not card_id or not card_id.strip():
+        raise ValueError(
+            "§5.5: a declared dependency names a PERSON and a PLACE; "
+            "reading it happens inside an active card context")
+    reached = {r.node: r for r in expansion.reached}
+    if not reached:
+        raise ValueError(
+            "the expansion reached nothing, so no declaration can be "
+            "unioned — an empty union returned cleanly is a silent zero")
+
+    rules = expansion_rules(cur, ontology_release)
+    rule = rules.get("declared_depends_on")
+    if rule is None:
+        raise ValueError(
+            f"ontology {ontology_release!r} ratifies no "
+            "`declared_depends_on` rule, so §5.5 step 4's `high_need` "
+            "flag has no law behind it and every holder would be "
+            "silently flagged NOT high-need")
+    blocks = bool(rule.get("high_need_on_blocks"))
+
+    cur.execute(
+        "SELECT target_ref, member_ref, relation FROM "
+        "spine.declared_dependencies "
+        "WHERE tenant_id = %s AND target_ref = ANY(%s) "
+        "  AND revoked_at IS NULL "
+        "ORDER BY target_ref, member_ref, relation",
+        (tenant_id, sorted(reached)))
+    added = []
+    for target_ref, member_ref, relation in cur.fetchall():
+        step = reached[target_ref]
+        added.append(Recipient(
+            member_ref=member_ref, entity_ref=target_ref,
+            entity_path=step.path, relation=relation,
+            source="member.declaration", as_of=None,
+            stale=False, high_need=blocks, declared=True,
+            under_doubt=step.under_doubt))
+    return replace(audience,
+                   recipients=audience.recipients + tuple(added))

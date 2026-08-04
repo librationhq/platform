@@ -1,0 +1,285 @@
+# G-19 piece 4 · §5.5 STEP 4 — UNION THE DECLARED DEPENDENCIES.
+#
+# **AND THE DECISION DOCKETED SINCE PIECE 1.**
+# `spine.declared_dependencies` carries the SAME person↔place pair as
+# the memberships mirror — and until `0054` it had no guard, no CHECK,
+# no reader and no witness. `0051`'s two laws are asserted here for it
+# too, because the pair is identical and the data is graver: D-047 holds
+# THE DEPENDENCY AND NEVER THE DIAGNOSIS, which is exactly why the pair
+# must not lie around — a pair the system refuses to explain is a pair
+# it may not leave queryable.
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.criteria.expand import Expansion, Reached  # noqa: E402
+from packages.spine.criteria.people import (  # noqa: E402
+    Audience, union_declared_dependencies)
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+CARD = "00000000-0000-4000-8000-00000000d001"
+NOW = datetime(2026, 8, 4, 12, 0, tzinfo=timezone.utc)
+
+#: The pair §5.5's anti-locating guard is about, on this table.
+LOCATING = ("member_ref", "target_ref")
+
+
+class DeclaredDependencies(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, card_id, base) "
+                        "VALUES (%s, %s, 'triaged')", (T1, CARD))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind = 'edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    _seq = 0
+
+    def _declare(self, target, *, relation="I depend on this elevator",
+                 revoked=None, member=None, kind="asset"):
+        type(self)._seq += 1
+        ref = member or f"member-d{type(self)._seq}"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at, "
+                "revoked_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (T1, ref, target, kind, relation, NOW - timedelta(days=5),
+                 revoked))
+        return ref
+
+    def _reach(self, *nodes):
+        return Expansion(
+            reached=tuple(Reached(node=n, depth=1,
+                                  path=((n, "contains", n),)) for n in nodes),
+            truncated_at_depth=False)
+
+    def _union(self, expansion, audience=None):
+        with self.conn.cursor() as cur:
+            return union_declared_dependencies(
+                cur, tenant_id=T1, card_id=CARD, expansion=expansion,
+                audience=audience or Audience(recipients=()),
+                ontology_release=self.ontology)
+
+    # ── §5.5 step 4 ──────────────────────────────────────────────────
+    def test_A_MEMBERS_OWN_DECLARATION_PUTS_THEM_IN_THE_AUDIENCE(self):
+        who = self._declare("asset-elevator-a")
+        got = self._union(self._reach("asset-elevator-a"))
+        self.assertEqual([r.member_ref for r in got.recipients], [who])
+        r = got.recipients[0]
+        self.assertTrue(r.declared, "the audience cannot tell a member's "
+                                    "own request from a registrar row")
+        self.assertEqual(r.source, "member.declaration")
+        self.assertEqual(r.entity_path, (("asset-elevator-a", "contains",
+                                          "asset-elevator-a"),))
+
+    def test_HIGH_NEED_COMES_FROM_THE_ONTOLOGY_NOT_FROM_THIS_CODE(self):
+        """§5.5: holders are flagged *"where the declaration says the
+        failure blocks them"*, and the ratified `declared_depends_on`
+        rule carries `high_need_on_blocks`. The declaration's own
+        `relation` is FREE TEXT — D-047's phrasings are illustrations
+        and **no ratified relation vocabulary exists** — so inferring
+        "blocks" from a member's wording would decide their urgency by a
+        rule nobody wrote."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT meta->>'high_need_on_blocks' FROM "
+                        "spine.ontology_types WHERE kind = 'edge' AND "
+                        "name = 'declared_depends_on' AND release_id = %s",
+                        (self.ontology,))
+            ratified = cur.fetchone()[0]
+        self.assertEqual(ratified, "true",
+                         "the ontology no longer ratifies the flag, so "
+                         "this witness is measuring a constant")
+        self._declare("asset-elevator-b", relation="cover me on this route")
+        self._declare("asset-elevator-b", relation="this freezer holds my work")
+        got = self._union(self._reach("asset-elevator-b"))
+        self.assertEqual([r.high_need for r in got.recipients], [True, True],
+                         "high_need varies with the member's PHRASING — "
+                         "that is a rule nobody ratified")
+
+    def test_A_REVOKED_DECLARATION_DOES_NOT_NOTIFY(self):
+        """E10.6: the member's own to see and REVOKE. A revoked
+        declaration that still notifies puts a person back into an
+        audience they removed themselves from."""
+        live = self._declare("asset-elevator-c")
+        gone = self._declare("asset-elevator-c", revoked=NOW)
+        got = {r.member_ref for r in
+               self._union(self._reach("asset-elevator-c")).recipients}
+        self.assertIn(live, got)
+        self.assertNotIn(gone, got)
+
+    def test_THE_UNION_ADDS_TO_WHAT_STEP_3_FOUND(self):
+        """§5.5 UNIONS — it does not replace. And it does not dedupe:
+        step 5 is unbuilt and a door already pinned that a person
+        reached twice appears twice."""
+        # **THE PRIOR AUDIENCE MUST CONTAIN SOMEONE**, or "adds" and
+        # "replaces" are indistinguishable — my first version passed an
+        # EMPTY tuple and the REPLACE sabotage survived it. A sabotage
+        # is only a proof if a fixture exists that could show it.
+        from packages.spine.criteria.people import Recipient
+        already = Recipient(member_ref="member-from-step-3",
+                            entity_ref="asset-elevator-d", entity_path=(),
+                            relation="residence", source="sis.housing",
+                            as_of=NOW)
+        prior = Audience(recipients=(already,),
+                         coverage_gap=(("role", None),))
+        self._declare("asset-elevator-d")
+        got = self._union(self._reach("asset-elevator-d"), audience=prior)
+        self.assertEqual(len(got.recipients), 2,
+                         "the union dropped the people step 3 had already "
+                         "found — §5.5 UNIONS, it does not replace")
+        self.assertIn("member-from-step-3",
+                      {r.member_ref for r in got.recipients})
+        self.assertEqual(got.coverage_gap, (("role", None),),
+                         "the union discarded what step 3 had already "
+                         "found out")
+
+    def test_AN_UNRATIFIED_ONTOLOGY_REFUSES_RATHER_THAN_FLAGGING_NOBODY(self):
+        """If the rule carrying `high_need_on_blocks` is absent, every
+        holder would be silently flagged NOT high-need — a person's
+        urgency quietly downgraded by a missing law."""
+        self._declare("asset-elevator-e")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError):
+                union_declared_dependencies(
+                    cur, tenant_id=T1, card_id=CARD,
+                    expansion=self._reach("asset-elevator-e"),
+                    audience=Audience(recipients=()),
+                    ontology_release="no-such-ontology/v0")
+
+    def test_THE_INPUT_BOUNDARY_REFUSES_EVERY_SILENT_ZERO(self):
+        exp = self._reach("asset-elevator-f")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError):          # no card context
+                union_declared_dependencies(
+                    cur, tenant_id=T1, card_id="  ", expansion=exp,
+                    audience=Audience(recipients=()),
+                    ontology_release=self.ontology)
+            with self.assertRaises(ValueError):          # nothing reached
+                union_declared_dependencies(
+                    cur, tenant_id=T1, card_id=CARD,
+                    expansion=Expansion(reached=(), truncated_at_depth=False),
+                    audience=Audience(recipients=()),
+                    ontology_release=self.ontology)
+
+    # ── THE DOCKETED DECISION: 0051's laws, applied here too ─────────
+    def test_NO_RELATION_ANYWHERE_DEPENDS_ON_THE_DECLARATIONS(self):
+        """`0051` forbids any relation from depending on the memberships
+        mirror at any depth. **This table carries the identical
+        person↔place pair and had no such law.** Same transitive
+        closure, same reason — and a door built that map three ways past
+        a one-hop predicate, so one hop is not asked here either."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "WITH RECURSIVE reaches AS ("
+                "  SELECT DISTINCT rw.ev_class AS rel FROM pg_depend d "
+                "  JOIN pg_rewrite rw ON rw.oid = d.objid "
+                "  WHERE d.refobjid = 'spine.declared_dependencies'::regclass "
+                "    AND d.classid = 'pg_rewrite'::regclass "
+                "  UNION SELECT rw.ev_class FROM reaches r "
+                "  JOIN pg_depend d ON d.refobjid = r.rel "
+                "  JOIN pg_rewrite rw ON rw.oid = d.objid "
+                "  WHERE d.classid = 'pg_rewrite'::regclass "
+                "    AND rw.ev_class <> r.rel) "
+                "SELECT n.nspname || '.' || c.relname FROM reaches r "
+                "JOIN pg_class c ON c.oid = r.rel "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.oid <> 'spine.declared_dependencies'::regclass")
+            self.assertEqual(
+                [], [r[0] for r in cur.fetchall()],
+                "a relation reaches the declarations — D-047 holds the "
+                "dependency and never the diagnosis precisely because "
+                "the pair implies one; it may not be queryable")
+
+    def test_NO_DEPLOYMENT_ROLE_READS_A_DECLARATION(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rolname FROM pg_roles WHERE NOT rolsuper "
+                        "AND rolname NOT IN ('pg_read_all_data',"
+                        "'pg_write_all_data') AND rolname <> (SELECT "
+                        "relowner::regrole::text FROM pg_class WHERE oid = "
+                        "'spine.declared_dependencies'::regclass)")
+            roles = [r[0] for r in cur.fetchall()]
+            self.assertTrue(roles, "no unprivileged role exists, so this "
+                                   "witness cannot fail")
+            exposed = []
+            for role in roles:
+                for col in LOCATING:
+                    cur.execute("SELECT has_column_privilege(%s, "
+                                "'spine.declared_dependencies', %s, "
+                                "'SELECT')", (role, col))
+                    if cur.fetchone()[0]:
+                        exposed.append((role, col))
+            self.assertEqual([], exposed)
+
+    # ── `0054`: the promise `0006` made and nothing kept ─────────────
+    def test_A_REVOCATION_CANNOT_BE_UNDONE_BY_THE_SYSTEM(self):
+        """E10.6 makes it the member's act. Un-revoking would put a
+        person back into an audience they removed themselves from."""
+        ref = self._declare("asset-elevator-g", revoked=NOW)
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "revoked_at = NULL WHERE member_ref = %s", (ref,))
+
+    def test_WHAT_A_MEMBER_DECLARED_IS_NOT_REWRITABLE_NOR_DELETABLE(self):
+        ref = self._declare("asset-elevator-h")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "target_ref = 'asset-elsewhere' WHERE "
+                            "member_ref = %s", (ref,))
+        with self.conn.cursor() as cur:
+            # **THE MESSAGE, NOT JUST THE EXCEPTION.** Removing the
+            # DELETE branch left this green: `NEW` is NULL in a DELETE
+            # trigger, so the REWRITABILITY branch fired instead and the
+            # test passed for the wrong reason. A refusal that arrives
+            # from somewhere other than the law it claims is an empty
+            # witness — the harness's own `named=` discipline, applied.
+            with self.assertRaises(psycopg.errors.RaiseException) as caught:
+                cur.execute("DELETE FROM spine.declared_dependencies "
+                            "WHERE member_ref = %s", (ref,))
+            self.assertIn("revoked, never deleted", str(caught.exception))
+        # …and the member's OWN revocation still lands.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.declared_dependencies SET revoked_at "
+                        "= %s WHERE member_ref = %s", (NOW, ref))
+            self.assertEqual(cur.rowcount, 1)
+
+    def test_THE_DECLARATION_CARRIES_NO_DIAGNOSIS_COLUMN(self):
+        """D-047, asked of the CATALOG: *"the dependency, NEVER the
+        diagnosis — no reason/condition/diagnosis column exists by
+        design"*. A promise in a comment is not a promise."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT a.attname FROM pg_attribute a WHERE a.attrelid = "
+                "'spine.declared_dependencies'::regclass AND a.attnum > 0 "
+                "AND NOT a.attisdropped ORDER BY a.attnum")
+            columns = [r[0] for r in cur.fetchall()]
+        # MEASURED, not read off `0006`: `target_kind` was added by a
+        # LATER statement in that same migration and I missed it —
+        # **grep for the incumbent means the ALTERs too.**
+        self.assertEqual(columns, ["dep_id", "tenant_id", "member_ref",
+                                   "target_ref", "relation", "placed_at",
+                                   "revoked_at", "target_kind"],
+                         "a column landed on the declarations: if it "
+                         "records WHY a member depends on something, "
+                         "D-047 forbids it outright")
+
+
+if __name__ == "__main__":
+    unittest.main()

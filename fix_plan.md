@@ -1206,6 +1206,63 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 572 defined = 572 ran · pins ✓ · apply
       ✓ over 53 migration files `0001`–`0053`.**
 
+      **── PIECE 4 BUILT · §5.5 STEP 4 + THE DOCKETED DECISION MADE ──**
+      **NOT DONE FIRST:** step 5's dedupe and step 6's seal are unbuilt,
+      **nothing seals `impact.assessed`**, and no caller invokes any of
+      it. A person reached BOTH by a membership and by their own
+      declaration still appears twice — pinned, not hidden.
+      **THE DECISION DOCKETED SINCE PIECE 1, MADE AND LANDED (`0054`).**
+      `spine.declared_dependencies` carried **the same person↔place pair
+      as the mirror** with **no guard, no CHECK, no reader and not one
+      witness** — measured before deciding. **The same law applies, and
+      for a graver reason:** `0006`'s own comment states D-047 —
+      *"the dependency, NEVER the diagnosis"* — and that restraint is
+      exactly why the PAIR matters more here. **A pair the system
+      refuses to explain is not a pair it may leave queryable.**
+      `0051`'s two laws are witnessed for it now (no relation depends on
+      it at any depth; no deployment role holds its person columns), and
+      **the promise `0006` made with nothing keeping it** — *"member-
+      visible and revocable (E10.6)"* — is enforced: revoked never
+      deleted, **a revocation the system cannot undo**, and what a
+      member DECLARED not rewritable. Plus a catalog witness that
+      D-047's no-diagnosis rule is true of the COLUMNS, not just of a
+      comment.
+      **BUILT (step 4):** `union_declared_dependencies` — a revoked
+      declaration does not notify · **`high_need` is READ FROM THE
+      ONTOLOGY's `high_need_on_blocks`, never decided here and never
+      inferred from the member's free-text phrasing** (that would decide
+      a person's urgency by a rule nobody wrote) · an unratified
+      ontology REFUSES rather than silently flagging every holder
+      not-high-need · the union ADDS to what step 3 found · a declared
+      holder carries the same inclusion-reason trace, and `declared`
+      marks them, because a member who ASKED to be told is not the same
+      fact as a registrar row.
+      **⚠ MY OWN NEW LAW WOULD HAVE REFUSED THE PERSON IT PROTECTS.** I
+      gave `relation` the identifier alphabet `[!-~]{1,64}` — and it
+      immediately refused **D-047's own example, *"I depend on this
+      elevator"*, because that sentence has SPACES.** `0050`'s header
+      already draws the line (*"Labels, notes and content… are text
+      meant for people and carry no shape law"*) and I drew it on the
+      wrong side of the field. **A guard that indicts a lawful design
+      gets loosened — this one would have indicted a member's true
+      declaration on day one.** Removed, with the reason in the file.
+      **AND I MISSED AN INCUMBENT AGAIN — AN `ALTER` IN THE SAME
+      MIGRATION.** `target_kind` is added by a later statement in `0006`
+      and my fixture did not set it. **GREP FOR THE INCUMBENT MEANS THE
+      ALTERs TOO**, not just the `CREATE TABLE`.
+      **SEVEN SABOTAGES, ALL CAUGHT — BUT THREE ONLY AFTER THE WITNESS
+      WAS FIXED**, and each failure was the same shape as last turn's:
+      the union test passed an EMPTY prior audience, so "adds" and
+      "replaces" were indistinguishable · one anchor was wrong and the
+      harness REFUSED rather than skipping · and the deletion witness
+      **passed for the WRONG REASON** — `NEW` is NULL in a DELETE
+      trigger, so removing the delete branch let the REWRITABILITY
+      branch fire and the test stayed green. Now it asserts the
+      MESSAGE. **A refusal that arrives from somewhere other than the
+      law it claims is an empty witness.**
+      **ORACLE GREEN one process: 583 defined = 583 ran · pins ✓ · apply
+      ✓ over 54 migration files `0001`–`0054`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of
