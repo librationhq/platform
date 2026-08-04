@@ -16,228 +16,51 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~16:35 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~18:10 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`f739155`** (pushed) · **ORACLE GREEN, one process: 483 python
+> Head **`6832d71`** (pushed) · **ORACLE GREEN, one process: 490 python
 > defined = collected = ran (measured before writing) · pins ✓ · apply
 > harness ✓ over ALL 47 migration files `0001`–`0047`** · tree clean ·
 > remote current.
 >
-> **▶ THE LAST IN-SCOPE PIECE IS BUILT (`f739155`): poll-to-track's
-> conflict seal and the `status_synced` move.** Their record wins
-> work-order fields; the CARD's three tracks are untouched on every
-> branch (§5.4 — resolve-track advances ride assignment, declared
-> not-landing). §5.3's three divergence cases seal
-> `workorder.conflict_detected` and sync NOTHING; a poll answering for
-> a different `their_ref` is its own conflict. The status vocabulary
-> is OURS and each adapter translates into it — guessing a vendor's
-> spelling would be a hand-picked list of someone else's words. The
-> operator-task surface §5.3 asks for does not exist (AC-7), and every
-> conflict seal says so in its own payload. Sabotage 6/6 — **and one
-> of my own witnesses was VACUOUS: it iterated `DIVERGENT_STATUS`, so
-> emptying that tuple made the loop body never run.** It names §5.3's
-> three words literally now.
+> **▶ THE LAST IN-SCOPE PIECE IS BUILT AND ITS DOOR HAS RUN. The door
+> REFUSED with six P1s; all cured at `6832d71`, sabotage 8/8.**
 >
-> **⏳ A DOOR IS IN FLIGHT on that piece** (source-only, maker≠checker,
-> licensed to refuse). G-17's CLOSE waits on its verdict — that is the
-> only thing between here and the close.
+> **Its one-line summary was exactly right: "`expect=state` is not a
+> state machine, and the four branches were guarded as one."**
+> ① A poll RESURRECTED a closed work order — back inside the per-card
+> lease, with the generation counter running BACKWARDS, so the card
+> could never lawfully open another and the refusal it got was
+> mislabelled. ② `status_synced` was a ONE-WAY STREET — **the third
+> time this module built one**, after `draft` and `push_failed`, both
+> cured in earlier rounds. ③/④ `assignee` was governed NOWHERE while
+> `their_ref` was governed three ways, and the mismatch branch is the
+> one place a foreign `their_ref` gets sealed — reached exactly when
+> it differs from the governed one. ⑤ The card-tracks guard covered
+> ONE branch of four: the branch that exists BECAUSE a foreign system
+> disagrees with us was the one where it could not fire. ⑥ "Each
+> adapter translates" was false of BOTH adapters, so §5.3's "same
+> projection interface, so proof never forks" **forked**.
+> Also cured: a duplicate `workorder.closed` with no reason · an
+> unchanged answer sealing a change every cadence, forever, in a store
+> that forbids repair · `card_tracks_untouched: True`, a self-attested
+> claim nothing derived — DELETED, because a claim with no mechanism
+> is worse than silence · an actor saying a poll happened when nothing
+> polls · an untrusted foreign word echoed into a log while `pii-lint`
+> is unwired.
 >
-> **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
-> "464 defined". **The true count is 451** (ast census and
-> `unittest discover` agree, exit 0). I wrote the number before
-> measuring it — the exact lesson standing in my own list — and the
-> message is left as it was written rather than force-rewritten, with
-> the correction recorded here where the ledger is read. (`npm` untouched since `1db6008`; it is not evidence
-> about any commit since.)
+> **⚠ MY OWN BATTERY: one survivor and one EQUIVALENT mutant.**
+> Dropping the terminal guard survived because the CAS also refuses —
+> two belts — so the witness asserts the MESSAGE, the guard's whole
+> value being to tell a reader that a closed work order is finished.
+> And `expect=state` vs `expect=POLLABLE_STATES` proved EQUIVALENT
+> given that guard; no witness separates them without a concurrency
+> race, so it is recorded in the code rather than papered over with a
+> contrived test.
 >
-> **✅ G-16 CLOSED 2026-08-04** — §6 step 4 on FOUR doors (two REFUSED,
-> both cure-sets landed and the fourth's rider-CONFIRMED; two ADMITTED
-> with their P2s cured). The close record leads with what is NOT done —
-> read it before believing any green: **nothing routes a real card** ·
-> AC-11's ratified depth tripwired, its four REACH classes awaiting
-> §5.5 · `card_evidence` outside 0038's scoping · Q-17's same-day tie ·
-> the ~300-test content audit standing.
->
-> **▶ G-17 IN FLIGHT — piece 1 built (`43f815f`) and its FIRST DOOR RUN
-> AND CURED (`08a1c7b`). The door REFUSED on two P1s.**
->
-> **⚠ THE GRAVER FINDING, because it is a RE-CREATION:** `0040` shipped
-> the work-order store with a SINGLE-COLUMN card FK — the shape `0004`
-> was written to destroy and slice-4's door F-1 raised to a CLASS LAW —
-> and the door proved the cross-tenant attach LIVE. Cured at `0041`,
-> **but the migration is half the cure**: the law had been witnessed
-> per edge BY NAME in the apply harness, and a guard that enumerates
-> the tables it knows cannot see a table it has never heard of.
-> `test_tenant_coherence.py` now derives the governed set from the
-> CATALOG — total by construction, sabotage-proven against a brand-new
-> table nobody enumerated. The second P1: the packet shield's
-> structural claim was FALSE — routing's `unknown_entities` flowed
-> unfiltered into the wire field, and the door crossed a reporter's
-> name and phone number through it. Cured in the TYPE
-> (`__post_init__` refuses a non-ref-shaped location), not in the
-> composer's memory. Also cured: the 100-race proved the outcome but
-> isolated neither belt (two isolation witnesses now do) · the
-> orphaned-draft TRAP (an explicit reasoned `abandon_draft`, and its
-> head-on collision with `0040`'s CHECK recorded in `0042` rather than
-> glossed) · an accepted-and-ignored `contract_version`. Sabotage
-> 7/7 KILLED.
->
-> **THE RIDER RAN AND REFUSED: 4 of 5 discharged, P1-B NOT, plus seven
-> new findings (two P1). All cured at `56c7aad`, sabotage 9/9.**
->
-> **The two that matter.** ① **My shield cure narrowed the ALPHABET,
-> not the class** — any pattern admitting `asset-opener-aspen-w`
-> admits 53 characters of lowercase prose with hyphens for spaces, and
-> the rider crossed a name and a phone number through it. Shape was
-> the wrong tool: **a location is a place the ratified release
-> CONTAINS**, so no unknown entity crosses at all and the count says
-> how many were unrecognised. ② **`push_failed` was the same trap one
-> state over — and it is where Phase 1's vendor adapter ALWAYS lands**,
-> so every stubbed draft permanently consumed its card's lease, and my
-> own suite CODIFIED that instead of catching it. §5.3's manual path
-> is completed (`record_manual_entry`, human actor) and abandonment
-> releases both pre-crossing states.
-> Also cured: the class guard had traded a table list for a SCHEMA
-> list (a `graph`-schema card edge passed the whole harness green) ·
-> `0042`'s two CHECKs were unwitnessed · a ratified release could
-> carry prose in an id position and crash the manual path · `0042`'s
-> column comment credited its cure to `0041` (the §IX.11 species
-> `0041`'s own header names) · `retry_count` was written and read by
-> nothing · the type belt guarded one field of eight.
-> **⚠ ONE SABOTAGE SURVIVED MY OWN FIRST BATTERY — the node-id law —
-> AND I HAD PREDICTED AND LABELLED IT**, which means I shipped a law
-> knowing it had no witness. Written now; the mutant dies.
->
-> **THE SECOND RIDER RAN: 8 of 9 DISCHARGED, N9 honestly docketed —
-> and it found two P2s + eight P3s. All cured at `1419019`, sabotage
-> 8/8 with every anchor landing.**
->
-> **The finding that matters, and it is about me.** `0043` §① says
-> *"the filter was on the untrusted half and the crash on the trusted
-> one"* — and **the same commit re-created that defect one field
-> over**: it gave the packet's `graph_release` a hard shape
-> REQUIREMENT and gave the release registry no law, so a release
-> lawfully named `'meridian ridge graph v1'` became the release IN
-> FORCE and killed composition AND the manual fallback with an
-> uncaught error. `0044` puts the law where a release is made. Second:
-> **`linked` had come to mean two things on the row** — a human
-> ASSERTING they keyed a work order in and a wire CONFIRMING it were
-> indistinguishable without joining the seal, which is `0042`'s own
-> ratio unapplied to its sibling, on the soul law itself.
-> **And my `received_at` cure ONLY MOVED THE CRASH** — handing the
-> DateStyle dependency to the driver, which refuses to parse at all
-> under `SQL, DMY`. Running it is what showed me. Formatted in SQL
-> now, so neither the GUC nor the parser is in the path.
-> Also cured: two card-edge shapes still escaped the coherence law
-> (transitive edges; composite keys with NULLABLE tenancy, which MATCH
-> SIMPLE switches off) — one law at the right level replaces both, and
-> stating it too broadly first indicted three LAWFUL tables · **the
-> gate still carried my own N3 defect** (`nspname IN (…)` and
-> `relkind='r'`), so an RLS-less `graph` table printed GREEN; widened
-> and re-proven against the rider's exact planting · `their_ref`/
-> `actor_ref` took free prose · the shared predicate was DEAD with a
-> docstring naming callers it lacked · `$` vs `\Z` made the two
-> enforcement halves agree by luck · the elevated tally widened
-> silently while its sibling stayed withheld.
->
-> **THE THIRD RIDER REFUSED, and the recursion held: the cure set
-> re-created four of the classes it names.** All cured at `a199e06`,
-> sabotage 9/9.
->
-> **The headline is a sentence turned on its author.** `0044` wrote
-> *"one law stated twice must be stated identically, or it is two laws
-> that agree by luck"* — then fixed the ANCHOR and left the ALPHABET.
-> Postgres reads `\S` as `[^[:space:]]`, Python reads a Unicode
-> property, and they disagree on seven characters. The registry
-> ADMITTED `'meridian-ridge-graph<FS>v2'`, it became the release IN
-> FORCE, and composition died uncaught — **and `spine.releases` is
-> INSERT-only at rest, so the bad id could never be withdrawn**, while
-> NBSP is what a paste from a document produces (invisible where the
-> original was not). The law is an explicit codepoint range now,
-> stated character-for-character in both halves, with a witness that
-> walks every disputed character through BOTH engines.
-> Also cured: **the coherence law keyed on a column NAME** and the
-> rider escaped it by renaming (`parent_card`) and attaching a T1 row
-> to a T2 card with all four tests green — replaced by a recursive
-> closure from `spine.cards` itself · **a MATERIALIZED VIEW leaked
-> every tenant while the gate printed GREEN** (RLS cannot govern a
-> snapshot; the anti-witness that enumerates `'m'` probes content
-> against a canary planted after the snapshot) — matviews are refused
-> outright now · `their_ref` was guarded on the trusted half and
-> unguarded on the untrusted one · `manually_entered` was missing its
-> twin CHECK, was flippable in BOTH directions, and left WHO in the
-> seal · `received_at` had a hard shape and no law on its producer ·
-> the shield had WIDENED its enumeration instead of leaving it, and
-> the rider walked in through the ninth field · the harness's
-> disclosure comment was false in all three claims.
->
-> **⚠ TWO OF MY OWN PROCESS FAILURES, recorded because they repeat:**
-> dropping the `entered_by` CHECK left the suite GREEN in my first
-> battery — **the second time in this slice that a law was enforced
-> and not witnessed** — and one probe sliced 2000 characters after a
-> function name, measuring the file's formatting rather than its
-> behaviour; it asks a parser now.
->
-> **THE FIFTH RIDER REFUSED on two P2s — and delivered the recursion
-> assessment. All cured at `c953aa2`, sabotage 12/12.**
->
-> **It attached a condition to its own judgement, and that condition
-> shaped the cures:** cure these at the SHAPE and a seventh reading
-> finds P3s; cure them as three more instances — a `dict` branch, an
-> `intake_meta` branch, a bumped constant — and the seventh finds the
-> fourth instance, *"and the recursion is the decomposition rather
-> than the review."* So: `_every_string`'s TYPE LIST is GONE rather
-> than extended (a `dict` of prose had reached the packet bytes and
-> the seal, under a comment claiming it could not) · `0047`'s
-> hardening uses the same schema predicate the tenancy law already
-> uses, with no name anywhere (`0046` stopped naming its TABLES and
-> kept naming its SCHEMA; a lawful `intake_meta` table let replica
-> mode put a T1 row on a T2 card, through the key `0041` added to stop
-> it) · the tenancy law asks the MAPPING, not a column name — closing
-> a live cross-tenant attach AND ending its indictment of a lawful
-> `org_id` design carrying a false reason · **the alphabet law now has
-> ONE referee for ALL its copies**: the witness finds every
-> identifier-shape CHECK in the catalog and sweeps codepoints,
-> including the boundaries no hand-typed list had, so copies seven and
-> eight are refereed the day they are written · the floors said
-> "measured" and asserted 12 and 20 where reality is 31 and 298 (the
-> trigger floor sat BELOW what the pre-cure enumeration produces) ·
-> `their_ref`, the record of record, was the one recorded fact still
-> freely rewritable · the twin CHECK was missing a third time.
->
-> **⚠ MY OWN BATTERY LEFT TWO SURVIVORS — the same lesson a FOURTH
-> time:** I cured `_every_string` and the twin CHECK and wrote no
-> witness for either. Both written; both mutants now die.
->
-> **⚠ THE RECURSION, AS THE FIFTH RIDER MEASURED IT.** Findings by
-> round: 5 · 8 · 10 · 10 · 14 · 13. **P1s: 2 · 2 · 0 · 1 · 0 · 0** —
-> gone and staying gone. P2s: 2 · 2 · 2 · 4 · 5 · **2**. And the KIND
-> changed: the early P2s were open on the shipped schema unaided (a
-> live cross-tenant attach; a reporter's phone number crossing the
-> wire); the last two need a caller mistake or a future migration. Its
-> structural read, which I accept: the guard architecture is
-> restatement-shaped and each cure added a statement; the
-> derive/enumerate fix kept being applied one level at a time, always
-> at the level the last rider attacked; and the round checklist was
-> "each finding has a witness" rather than "each cure's own claim is
-> true". **Its judgement, which I also accept: cure these, then close
-> — the residue is below a close-blocking bar.**
->
-> Remaining in G-17: `workorder.conflict_detected` + `status_synced`
-> coverage (in scope, unwitnessed), a door on it, then the CLOSE.
-> **No sixth rider is planned on the cure set** — the fifth's verdict
-> was "cure these at the shape, then close", the shape was obeyed, and
-> re-reading indefinitely is its own kind of dishonesty. Scope +
-> not-landing list: the G-17 entry below, law for this slice.
->
-> **⚠ CARRIED AS RESIDUE, founder-visible, none close-blocking:** the
-> two-engine witness looks a constraint up by NAME rather than
-> table+name (a same-named constraint elsewhere makes it ambiguous —
-> it fails RED, not green) · `INHERITS` drops foreign keys entirely
-> and nothing in the repo uses it · eight further P3s the fifth rider
-> graded below the bar, all witness-reach or comment-accuracy.
-
+> **⏳ A RIDER IS IN FLIGHT on those cures.** G-17's CLOSE waits on its
+> verdict — that is the only thing between here and the close.
 
 - [ ] **G-17 · VERTICAL SLICE 5 — WORK ORDER IN OUR OWN STORE (CMMS
       ADAPTER BUILT TO THE CONTRACT, STUBBED AT THE WIRE)** [OPENED
