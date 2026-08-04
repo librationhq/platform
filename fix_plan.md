@@ -16,13 +16,14 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~13:40 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~15:10 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`70488f4`** (pushed) · **ORACLE GREEN, one process: 475 python
+> Head **`c953aa2`** (pushed) · **ORACLE GREEN, one process: 478 python
 > defined = collected = ran (measured before writing) · pins ✓ · apply
-> harness ✓ over migrations `0015`–`0046`** · tree clean · remote
-> current.
+> harness ✓ over ALL 47 migration files `0001`–`0047`** (the banner
+> used to say `0015`–, understating its own coverage) · tree clean ·
+> remote current.
 >
 > **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
 > "464 defined". **The true count is 451** (ast census and
@@ -160,175 +161,65 @@ sorted; checked items are pruned once their proof is in the record.*
 > function name, measuring the file's formatting rather than its
 > behaviour; it asks a parser now.
 >
-> **THE FOURTH RIDER REFUSED — 14 findings, four re-creating classes
-> the cure set names. All cured at `70488f4`, sabotage 10/10.**
+> **THE FIFTH RIDER REFUSED on two P2s — and delivered the recursion
+> assessment. All cured at `c953aa2`, sabotage 12/12.**
 >
-> **The sharpest was inside a witness.** N1's own test compared Python
-> against a pattern typed into the test file — so it proved "Python
-> agrees with a literal I wrote", not "Python agrees with the
-> constraint the registry carries". Widening ONLY the SQL half by NEL
-> left it GREEN while the registry admitted the id and the packet died
-> uncaught. **A test that restates a law cannot referee it**; it reads
-> `pg_get_constraintdef` and drives real INSERTs now.
-> Also: the closure escaped through a SURROGATE PRIMARY KEY — and that
-> is the shape G-17's own remaining scope produces — so the law is
-> restated at the level that actually holds (**any FK into a
-> tenant-scoped table carries NOT-NULL tenancy**) with the vacuity
-> floor it never had · `0035`'s replica hardening named three tables
-> and `work_orders` arrived five migrations later, so replica mode
-> landed a T1 row on a T2 card **through the composite key `0041`
-> added to stop it** · the one-way trigger enforced less than `0045`
-> stated, letting a WIRE-confirmed row be relabelled as a human's
-> assertion, permanently, **on the soul law** · the shield derived its
-> fields and enumerated its CONTAINERS, so a plain `list` of prose
-> walked in.
+> **It attached a condition to its own judgement, and that condition
+> shaped the cures:** cure these at the SHAPE and a seventh reading
+> finds P3s; cure them as three more instances — a `dict` branch, an
+> `intake_meta` branch, a bumped constant — and the seventh finds the
+> fourth instance, *"and the recursion is the decomposition rather
+> than the review."* So: `_every_string`'s TYPE LIST is GONE rather
+> than extended (a `dict` of prose had reached the packet bytes and
+> the seal, under a comment claiming it could not) · `0047`'s
+> hardening uses the same schema predicate the tenancy law already
+> uses, with no name anywhere (`0046` stopped naming its TABLES and
+> kept naming its SCHEMA; a lawful `intake_meta` table let replica
+> mode put a T1 row on a T2 card, through the key `0041` added to stop
+> it) · the tenancy law asks the MAPPING, not a column name — closing
+> a live cross-tenant attach AND ending its indictment of a lawful
+> `org_id` design carrying a false reason · **the alphabet law now has
+> ONE referee for ALL its copies**: the witness finds every
+> identifier-shape CHECK in the catalog and sweeps codepoints,
+> including the boundaries no hand-typed list had, so copies seven and
+> eight are refereed the day they are written · the floors said
+> "measured" and asserted 12 and 20 where reality is 31 and 298 (the
+> trigger floor sat BELOW what the pre-cure enumeration produces) ·
+> `their_ref`, the record of record, was the one recorded fact still
+> freely rewritable · the twin CHECK was missing a third time.
 >
-> **⚠ THREE OF MY OWN PROCESS FAILURES THIS ROUND:** ① my sabotage of
-> the derived hardening SURVIVED — a derived law sitting behind an
-> ENUMERATED witness; ② `_STAMP` admitted `2026-13-45T99:99:99Z` and
-> **my own new witness caught it** (it parses now, rather than
-> matching); ③ **the lint caught me mid-cure**: I named `0046`'s two
-> `CREATE OR REPLACE FUNCTION` shapes in the registry comment and then
-> declared an empty allowance, because I never re-ran the lint
-> governing the file I had just changed. The oracle went RED and said
-> so.
+> **⚠ MY OWN BATTERY LEFT TWO SURVIVORS — the same lesson a FOURTH
+> time:** I cured `_every_string` and the twin CHECK and wrote no
+> witness for either. Both written; both mutants now die.
 >
-> **⚠ THE RECURSION IS THE FINDING NOW.** Four consecutive readings,
-> four refusals, and every one located real live defects inside the
-> previous round's cures — several of them the same class the cure set
-> had just named in its own header. Each round's cures are genuinely
-> narrower than the last, and the rate is not yet zero. Remaining in
-> G-17: `workorder.conflict_detected` + `status_synced` coverage (in
-> scope, unwitnessed), then the close — **and a fifth reading before
-> it**, on the same evidence as the fourth. Scope + not-landing list:
-> the G-17 entry below, law for this slice.
+> **⚠ THE RECURSION, AS THE FIFTH RIDER MEASURED IT.** Findings by
+> round: 5 · 8 · 10 · 10 · 14 · 13. **P1s: 2 · 2 · 0 · 1 · 0 · 0** —
+> gone and staying gone. P2s: 2 · 2 · 2 · 4 · 5 · **2**. And the KIND
+> changed: the early P2s were open on the shipped schema unaided (a
+> live cross-tenant attach; a reporter's phone number crossing the
+> wire); the last two need a caller mistake or a future migration. Its
+> structural read, which I accept: the guard architecture is
+> restatement-shaped and each cure added a statement; the
+> derive/enumerate fix kept being applied one level at a time, always
+> at the level the last rider attacked; and the round checklist was
+> "each finding has a witness" rather than "each cure's own claim is
+> true". **Its judgement, which I also accept: cure these, then close
+> — the residue is below a close-blocking bar.**
 >
-> **⚠ DOCKETED, not cured (rider N9):** two concurrent test runs on one
-> machine corrupt each other's scratch database — `db_util` uses a
-> fixed container name and port, and the collision surfaces as a
-> bogus migration failure (`relation "schema_migrations" already
-> exists`). A real hazard for any shared CI runner; the fix is a
-> per-run container identity, and it belongs to whoever wires CI
-> parallelism rather than to this slice.
+> Remaining in G-17: `workorder.conflict_detected` + `status_synced`
+> coverage (in scope, unwitnessed), a door on it, then the CLOSE.
+> **No sixth rider is planned on the cure set** — the fifth's verdict
+> was "cure these at the shape, then close", the shape was obeyed, and
+> re-reading indefinitely is its own kind of dishonesty. Scope +
+> not-landing list: the G-17 entry below, law for this slice.
 >
-> **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
-> every one REFUSED. Its closing record leads with what is NOT done.
->
-> **▶ G-16 IN FLIGHT — §6 step 4. ALL FOUR DECLARED-IN-SCOPE ITEMS ARE
-> NOW BUILT** (graph release + routing decision/reason: three doors ran,
-> two REFUSED, cures at `0033`/`0035`/`0037` · **the generated ACCESS
-> MATRIX built at `2423cd4`** — catalog-derived 4 roles × 60 surfaces ×
-> 4 privs, granted cells pinned with reasons, TOTALS pinned, sabotage
-> 4/4 · **EXISTENCE-SCOPING built at `96bd623`/migration `0038`** — the
-> elevated refusal seals scope AS PRESUMED and the queue withholds the
-> row from implicated-seat claims, sabotage 5/5 after the no-claim leg
-> moved to a fresh connection). **The five suite defects the third door
-> named are CURED at `2423cd4`** — and curing them found a RESOLVER
-> defect (Assignment silently dropped `unknown_entities`; now carried
-> AND sealed) plus a generator hole (no resolving case ever named an
-> unknown entity). **429 tests; suite integrity census agrees.**
-> Remaining: **④ G-16's CLOSING DOOR.**
->
-> **⚠ CARRIED FROM G-15, UNCURED AND NAMED:** the merge re-point
-> tripwire asserts a **LIVE COVENANT DEFECT inside the green** · **AC-5
-> not met** · **AC-7 needs an operator screen** · the a11y suite is real
-> and **UNGATED** (Q-15).
->
-> **⚠ HONESTY ABOUT THE GREEN:** "suite 0 · oracle 0 · apply 0" is **ONE
-> nested witness reported three times** — the oracle's GATES literally
-> run the suite and the apply harness. Oracle-green does NOT mean the six
-> covenant GATE_CHECKS ran: all six are placeholders that never execute
-> while `checks_ok` stays true, **`pii-lint` among them, so the oracle
-> does not lint person-data.** And **a logical restore must run
-> `SELECT spine.harden_graph_ri();`** — `pg_dump` does not preserve it.
->
-> **⚠ STANDING, FOUNDER-FACING: do NOT run
-> `install-libration-initiation.sh` against this repo until he rules on
-> Q-16** — the documented "safe, idempotent" refresh would silently
-> un-wire all three live gates while CI kept reporting green.
+> **⚠ CARRIED AS RESIDUE, founder-visible, none close-blocking:** the
+> two-engine witness looks a constraint up by NAME rather than
+> table+name (a same-named constraint elsewhere makes it ambiguous —
+> it fails RED, not green) · `INHERITS` drops foreign keys entirely
+> and nothing in the repo uses it · eight further P3s the fifth rider
+> graded below the bar, all witness-reach or comment-accuracy.
 
-- [x] **G-8 · CLOSED 2026-07-31 on the door's CONFIRMED + rider
-      CONFIRMED (`d99af8c` + `c7abfb6`, both pushed).** §8c item 3
-      executed to its own words: AC-1..16 as a 16-row table in §6 (ID ·
-      property proven · negative test · source cure) + the normativity
-      line (the table indexes; the statements stay the law) + narrative
-      demoted to footnotes. ZERO-LOSS proven twice (maker + checker
-      independently): the 96 statement lines byte-identical under the
-      declared 16-prefix transform, empty diff. Door round 1 CONFIRMED
-      with 1 P2 + 3 P3 cell-tightens (the AC-15 confession-ordering red
-      was missing from the index cell — the law itself never forked);
-      all four discharged same-hour in the rider, re-read CONFIRMED
-      with zero new findings. Oracle GREEN throughout. §8c items 1–3
-      now done; 4–12 open as G-9+. Prune next pass.
-- [x] **G-9 · CLOSED 2026-07-31 on the door's CONFIRMED (`2f01917`
-      pushed).** §8c items 4+5 to their own words: §5.6 sub-headed into
-      the six demanded blocks IN THE DEMANDED ORDER (two byte-identical
-      paragraph moves — dispatch+provider 2540B, audience-restraint
-      658B — were necessary, not gratuitous) · §5.1a extracted whole
-      (the 1634B D-026 floor span, all four legs, byte-identical; the
-      U1 cell cites it and still reads). ZERO-LOSS proven FOUR ways
-      (maker script + checker's frame-corrected rerun + line-multiset
-      accounting + span-identity/splice); both placement judgment calls
-      graded FAITHFUL (restraint→envelope/caps/coherence; after-hours→
-      freeze&corrections, S3-8 being W3-1's own composition partner);
-      semantic-fork sweep clean ("below"/"here"/"this stage" all still
-      true; §5.6a refs repo-wide all resolve). Door residues banked:
-      F1 P2 → proof scripts pin their old-ref to an explicit sha from
-      G-10 on (house sha-pinning) · P3s: §5.1a's one-line body may
-      rewrap later under its own word-level proof · compliance-posture
-      nesting noted defensible · the quiet-hours/X-4 weld → item 8's
-      normalization pass. Prune next pass.
-- [x] **G-10 · CLOSED 2026-07-31 on the door's CONFIRMED (`418f1f2`
-      pushed).** §8c items 6+7: §5.7 sub-headed into the six demanded
-      blocks (weld split at its sentence boundary · three byte-identical
-      moves 1137/331/505B · six headings · an ADDITIVE six-step restore
-      ceremony index — the prose stays the law) · §5.9's four long
-      guards (1150/845/342/1083B) moved byte-identically to Guard notes
-      G-1..G-4 beneath the table, cells citing them, four consumed
-      joiner bytes enumerated. ZERO-LOSS proven twice in OPPOSITE
-      directions (maker forward + checker reverse reconstruction),
-      old-ref pinned 2796f54 per G-9's F1. THE D-059 EXEMPTION graded
-      CORRECT: the closed_unverified row's guard stays in-row because
-      its own text ("stated here in the row…") forbids extraction —
-      specific in-row law beats the item's blanket instruction. **The
-      checker's F1 P2, presented for the founder per its required
-      response: item 6 says "ceremonies as numbered checklistS" —
-      what landed is ONE numbered checklist (restore, 6 steps, each
-      verified against the prose) + a TRUE pointer to the
-      retention-pause/hold + tenant-exit ceremonies, whose law lives
-      interwoven in the confession block (W7-1/W8-1) and could not be
-      checklist-ified without a lossy rewrite this phase does not
-      license. PARKED: a follow-up ADDITIVE index for the exit/
-      retention-hold ceremonies (same discipline, purely additive) —
-      rides any later §5.7 touch or the founder's word.** P3 polish
-      candidates banked: a bridging header phrase for G-1's mid-sentence
-      note body · one-clause notes-intro precision — both later
-      declared passes. Statespec verified unaffected (cites cure-IDs,
-      never cell positions; 27/27). Prune next pass.
-- [x] **G-11 · CLOSED 2026-07-31 on the door's CONFIRMED (`0f909fa`
-      pushed; the door's two P3s folded into the close per its own
-      prescription — the toll-free/short-code re-wrap + the §4 sibling
-      row's CLASS-EDIT pointer).** §8c's small tail: item 10 — the six
-      CSP bake-off criteria consolidated as ONE list at the Phase-2
-      reading site, checker-proven WORD-FAITHFUL to both sources
-      (D-019's five + D-037.6's sixth; both records 0-byte untouched,
-      append-only law; the W10-4 "pointing record" ruling honored) ·
-      item 11 VERIFIED in place (the binding-form note at
-      GROUNDWORK_VERIFICATION 203–204) · item 12 VERIFIED with exact
-      citations — (b) P0 channel VESTED 2026-07-30 (vault §18:1288,
-      receipt confirmed) · (c) stall runner SEATED 2026-07-31 (vault
-      §18:1250, confession+cure one record) · (a) VOID check docked to
-      the Phase-1 product-oracle slice (the Notes stub). **RULED-ORDER
-      JUDGMENT at this close (charter §C line: "Then §6's eight steps
-      as vertical slices until one ADA report walks the whole loop and
-      AC-1..16 hold"): the restructure queue yields — THE FIRST
-      VERTICAL SLICE opens as G-12. §8c items 8 (cure-attribution
-      wholesale; NOT purely zero-loss, needs its own declared-transform
-      design) and 9 (generative counts; code+doc) PARK in Next,
-      un-numbered until opened.** Prune next pass.
-
-
-## Next
 
 - [ ] **G-17 · VERTICAL SLICE 5 — WORK ORDER IN OUR OWN STORE (CMMS
       ADAPTER BUILT TO THE CONTRACT, STUBBED AT THE WIRE)** [OPENED
