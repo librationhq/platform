@@ -16,12 +16,12 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~12:20 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~13:40 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`a199e06`** (pushed) · **ORACLE GREEN, one process: 467 python
+> Head **`70488f4`** (pushed) · **ORACLE GREEN, one process: 475 python
 > defined = collected = ran (measured before writing) · pins ✓ · apply
-> harness ✓ over migrations `0015`–`0045`** · tree clean · remote
+> harness ✓ over migrations `0015`–`0046`** · tree clean · remote
 > current.
 >
 > **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
@@ -160,12 +160,48 @@ sorted; checked items are pruned once their proof is in the record.*
 > function name, measuring the file's formatting rather than its
 > behaviour; it asks a parser now.
 >
-> Remaining in G-17: `workorder.conflict_detected` + `status_synced`
-> coverage (in scope, unwitnessed), then the close. **A FOURTH
-> reading is owed before the close**: three consecutive riders have
-> each found real P1/P2s inside the previous round's cures, and the
-> last one found the class re-created four times over. Scope +
-> not-landing list: the G-17 entry below, law for this slice.
+> **THE FOURTH RIDER REFUSED — 14 findings, four re-creating classes
+> the cure set names. All cured at `70488f4`, sabotage 10/10.**
+>
+> **The sharpest was inside a witness.** N1's own test compared Python
+> against a pattern typed into the test file — so it proved "Python
+> agrees with a literal I wrote", not "Python agrees with the
+> constraint the registry carries". Widening ONLY the SQL half by NEL
+> left it GREEN while the registry admitted the id and the packet died
+> uncaught. **A test that restates a law cannot referee it**; it reads
+> `pg_get_constraintdef` and drives real INSERTs now.
+> Also: the closure escaped through a SURROGATE PRIMARY KEY — and that
+> is the shape G-17's own remaining scope produces — so the law is
+> restated at the level that actually holds (**any FK into a
+> tenant-scoped table carries NOT-NULL tenancy**) with the vacuity
+> floor it never had · `0035`'s replica hardening named three tables
+> and `work_orders` arrived five migrations later, so replica mode
+> landed a T1 row on a T2 card **through the composite key `0041`
+> added to stop it** · the one-way trigger enforced less than `0045`
+> stated, letting a WIRE-confirmed row be relabelled as a human's
+> assertion, permanently, **on the soul law** · the shield derived its
+> fields and enumerated its CONTAINERS, so a plain `list` of prose
+> walked in.
+>
+> **⚠ THREE OF MY OWN PROCESS FAILURES THIS ROUND:** ① my sabotage of
+> the derived hardening SURVIVED — a derived law sitting behind an
+> ENUMERATED witness; ② `_STAMP` admitted `2026-13-45T99:99:99Z` and
+> **my own new witness caught it** (it parses now, rather than
+> matching); ③ **the lint caught me mid-cure**: I named `0046`'s two
+> `CREATE OR REPLACE FUNCTION` shapes in the registry comment and then
+> declared an empty allowance, because I never re-ran the lint
+> governing the file I had just changed. The oracle went RED and said
+> so.
+>
+> **⚠ THE RECURSION IS THE FINDING NOW.** Four consecutive readings,
+> four refusals, and every one located real live defects inside the
+> previous round's cures — several of them the same class the cure set
+> had just named in its own header. Each round's cures are genuinely
+> narrower than the last, and the rate is not yet zero. Remaining in
+> G-17: `workorder.conflict_detected` + `status_synced` coverage (in
+> scope, unwitnessed), then the close — **and a fifth reading before
+> it**, on the same evidence as the fourth. Scope + not-landing list:
+> the G-17 entry below, law for this slice.
 >
 > **⚠ DOCKETED, not cured (rider N9):** two concurrent test runs on one
 > machine corrupt each other's scratch database — `db_util` uses a
