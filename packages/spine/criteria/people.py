@@ -38,6 +38,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from packages.spine.tenancy import assert_session_tenant
+
 
 @dataclass(frozen=True)
 class Recipient:
@@ -137,6 +139,11 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
             "§5.5: person-membership reads happen inside an ACTIVE CARD "
             "CONTEXT. This one has none")
 
+    # **THE SIBLING I DID NOT SWEEP.** A door cured this axis in step 1
+    # and I did not carry it here — where an empty result is NOBODY
+    # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
+    # GUC set → 1.
+    assert_session_tenant(cur, tenant_id)
     reached = {r.node: r for r in expansion.reached}
     if not reached:
         raise ValueError(

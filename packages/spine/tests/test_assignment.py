@@ -495,10 +495,21 @@ class AssignmentSchema(unittest.TestCase):
                          "assignment")
         # …and the ANCHOR: that row really is stale by every other
         # clause, so its absence is the TENANT filter and nothing else.
-        self.assertIn(theirs, {s.card_id for s in stale_assignments(
-            self.conn, tenant_id=T2, now=NOW)},
-            "the T2 row is not stale at all, so excluding it from the T1 "
-            "sweep proves nothing about the tenant filter")
+        # The session must CLAIM T2 to ask about T2 — the tenancy guard
+        # refuses a sweep whose session tenant differs from the one it
+        # is asked about, because RLS applies the SESSION's and the
+        # answer would be about a different campus.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+        try:
+            self.assertIn(theirs, {s.card_id for s in stale_assignments(
+                self.conn, tenant_id=T2, now=NOW)},
+                "the T2 row is not stale at all, so excluding it from the "
+                "T1 sweep proves nothing about the tenant filter")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
 
     def test_A_TERMINAL_CARD_TAKES_NO_ASSIGNMENT(self):
         """§5.9 confines the sub-machine to `acknowledged → in_progress`.

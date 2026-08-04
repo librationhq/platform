@@ -29,6 +29,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from packages.spine.tenancy import assert_session_tenant
+
 #: The marks that CONTINUE a traversal, and the direction each follows.
 #: Derived from the ratified vocabulary rather than chosen here: `fwd`
 #: follows src→dst, `rev` follows dst→src.
@@ -240,14 +242,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     # unset — so a forgotten `SET app.tenant_id` made every edge query
     # return zero rows and the result said `truncated_at_depth=False`.
     # A door measured exactly that.
-    cur.execute("SELECT spine.current_tenant()")
-    session_tenant = cur.fetchone()[0]
-    if session_tenant is None or str(session_tenant) != str(tenant_id):
-        raise ValueError(
-            f"the session's tenant is {session_tenant!r} and this "
-            f"assessment is for {tenant_id!r}: the graph views belt on "
-            "the session's tenant, so a mismatch returns an EMPTY graph "
-            "that looks like a campus with no dependencies")
+    assert_session_tenant(cur, tenant_id)
     cur.execute("SELECT 1 FROM graph.releases WHERE release_id = %s "
                 "AND ontology_release = %s", (release_id, ontology_release))
     if cur.fetchone() is None:

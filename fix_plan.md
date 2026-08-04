@@ -1013,6 +1013,55 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 560 defined = 560 ran · pins ✓ · apply
       ✓ over 53 migration files `0001`–`0053`.**
 
+      **── ⚠ THE DOOR ON `8f46799` FAILED. THAT COMMIT IS UNREVIEWED. ──**
+      The delegate terminated on an API error mid-response, so **there
+      is no verdict on piece 3** and none is claimed. §X: liveness is
+      the completion NOTIFICATION, and this one said `failed`. One
+      fragment survived — *"what a real non-superuser app role does with
+      an unset tenant GUC"* — treated as a LEAD, never as a finding.
+
+      **── THE LEAD WAS REAL, AND IT WAS A SIBLING I DID NOT SWEEP ──**
+      **MEASURED, TWO-SIDED, as a genuine NOSUPERUSER role:** with
+      `app.tenant_id` UNSET a live in-window membership returns **0
+      rows**; with it set, **1**. Every tenant-scoped table is FORCE-RLS
+      on `tenant_id = spine.current_tenant()`, which is NULL when the
+      GUC is unset — **and a superuser bypasses RLS entirely, so this
+      whole suite was structurally blind to it.** That is how the hole
+      reached three modules.
+      **THE SHAPE:** for a read that LOOKS UP one thing, zero rows
+      becomes a typed refusal and the caller is told. **The danger is a
+      read that computes a SET, where zero rows means "nothing to do"
+      and the caller believes it.** Exactly three such readers exist:
+      **`criteria/people.py` — an empty audience is NOBODY NOTIFIED** ·
+      **`assign/store.py::stale_assignments` — zero stale means nothing
+      escalates, and §5.4's promise is that *delay never becomes a quiet
+      veto*** · `criteria/expand.py`, which a door had already made me
+      cure INLINE — and **I did not carry that cure to its siblings.
+      WHEN YOU CURE, SWEEP EVERY SIBLING**, a lesson already on the
+      standing list, violated two pieces later.
+      **CURED AS ONE GUARD, NOT A THIRD COPY:** `packages/spine/
+      tenancy.py::assert_session_tenant`, called by all three, with
+      `expand.py`'s inline copy removed so there is ONE of it. Witnessed
+      live **as a real NOSUPERUSER role** — the measurement this suite
+      cannot make from its own connection — plus a source-level witness
+      that every one of the three calls it and none carries a private
+      copy.
+      **AND A SABOTAGE SURVIVED, WHICH IS EVIDENCE ABOUT THE WITNESS.**
+      Removing the unset-context branch left the suite green: the
+      mismatch check subsumes it (`str(None) != tenant_id`). The
+      branch's real contribution is its MESSAGE — one that names the
+      GUC an operator must set, instead of reporting a tenant called
+      "None" — so **that is what the witness asserts now**, and
+      re-sabotaging it is caught. An unwitnessed branch is decoration a
+      later hand deletes.
+      **A SECOND SABOTAGE ANCHOR FAILED AND THE SCRIPT REFUSED RATHER
+      THAN SKIPPING** (wrong indentation in the mutant). *A failed
+      sabotage anchor is evidence, not a pass* — the harness now says so
+      out loud instead of reporting a silent zero of its own.
+      **ORACLE GREEN one process: 563 defined = 563 ran · pins ✓ · apply
+      ✓ over 53 migration files `0001`–`0053`.** **`8f46799` AND THIS
+      CURE BOTH REMAIN UNREVIEWED BY A DOOR.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

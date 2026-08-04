@@ -1,0 +1,45 @@
+"""One guard for the silent-zero a forgotten tenant context produces.
+
+Every tenant-scoped table is `FORCE ROW LEVEL SECURITY` with the policy
+`tenant_id = spine.current_tenant()`, and `current_tenant()` is NULL
+when `app.tenant_id` is unset. **Measured, two-sided, as a real
+NOSUPERUSER role: with the GUC unset a live in-window row returns 0;
+with it set, 1.** A superuser bypasses RLS entirely, so the test suite
+cannot see this — which is why it reached three modules unnoticed.
+
+For a read that LOOKS UP one thing, zero rows becomes a typed refusal
+and the caller is told. **The danger is a read that computes a SET,
+where zero rows means "nothing to do" and the caller believes it:**
+
+  * `criteria/people.py` — an empty audience is NOBODY NOTIFIED.
+  * `assign/store.py::stale_assignments` — zero stale assignments means
+    nothing escalates, and §5.4's promise is that *delay never becomes
+    a quiet veto*.
+  * `criteria/expand.py` — already carried this check inline after a
+    door found it; the check lives here now so there is ONE of it.
+
+The parameter is the assessment's tenant; the session's is what RLS
+will actually apply. When they disagree the answer is not "fewer rows",
+it is "an answer about a different campus, or about none".
+"""
+from __future__ import annotations
+
+
+def assert_session_tenant(cur, tenant_id: str) -> None:
+    """Refuse loudly when the session cannot see the tenant it is asked
+    about. Called by every read that computes a SET from a tenant-scoped
+    table, because that is the shape where zero rows is mistaken for
+    good news."""
+    cur.execute("SELECT spine.current_tenant()")
+    session_tenant = cur.fetchone()[0]
+    if session_tenant is None:
+        raise ValueError(
+            "this session has no tenant context (`app.tenant_id` unset), "
+            "so row-level security matches nothing and every "
+            "tenant-scoped read returns EMPTY — which a set-computing "
+            "caller reads as 'nobody is affected' or 'nothing is stale'")
+    if str(session_tenant) != str(tenant_id):
+        raise ValueError(
+            f"the session's tenant is {session_tenant!r} and this work is "
+            f"for {tenant_id!r}: row-level security applies the SESSION's, "
+            "so the answer would be about a different campus")

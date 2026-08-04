@@ -61,6 +61,8 @@ found this exact shape one layer up; it is not rebuilt here.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+
+from packages.spine.tenancy import assert_session_tenant
 from datetime import datetime
 
 from packages.spine.statespec.model import TERMINALS
@@ -247,6 +249,11 @@ def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:
     """
     _require_an_instant(now, "the stale sweep's clock")
     with conn.cursor() as cur:
+        # THE SAME SHAPE, THIRD INSTANCE: with no tenant context RLS
+        # matches nothing, this returns zero stale assignments, and
+        # §5.4's promise that *delay never becomes a quiet veto* is
+        # broken by an unset session variable.
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT card_id, assigned_at, ack_deadline "
             "FROM spine.assignment_states "
