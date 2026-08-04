@@ -1,0 +1,288 @@
+# G-19 piece 3 · §5.5 STEP 3 — ENTITIES → PEOPLE. RED-FIRST.
+#
+# Two doors have now taught the same thing twice: **the defect is never
+# in the law I implemented, it is in the axis I did not name.** So the
+# witnesses here are weighted toward the ways this answer can be SHORT
+# without saying so — a superseded belief counted, a window edge, a
+# stale source, an unpopulated class, an entity nobody lives in.
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.criteria.expand import Reached  # noqa: E402
+from packages.spine.criteria.people import (  # noqa: E402
+    Audience, Recipient, resolve_people)
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+T2 = "00000000-0000-4000-8000-000000000002"
+CARD = "00000000-0000-4000-8000-00000000c001"
+NOW = datetime(2026, 8, 4, 12, 0, tzinfo=timezone.utc)
+W0 = NOW - timedelta(hours=2)
+W1 = NOW + timedelta(hours=6)
+FRESH = timedelta(days=2)
+
+
+class _Expansion:
+    """The step-1 result, as step 3 consumes it. A real `Expansion`
+    needs a seeded graph; step 3 only reads `.reached`, so the seam is
+    exercised with the real `Reached` type and no graph fixture."""
+
+    def __init__(self, reached):
+        self.reached = reached
+
+
+class ResolvePeople(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, card_id, base) "
+                        "VALUES (%s, %s, 'triaged')", (T1, CARD))
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, "
+                        "'cedar-hollow', 'Cedar Hollow College', true) "
+                        "ON CONFLICT DO NOTHING", (T2,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    _seq = 0
+
+    def _member(self, entity, *, relation="residence", source="sis.housing",
+                valid_from=None, valid_to=None, as_of=None, superseded=None):
+        type(self)._seq += 1
+        ref = f"member-{3000 + type(self)._seq}"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, valid_to, source, as_of, "
+                "mirrored_at, superseded_at) VALUES "
+                "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (T1, ref, entity, relation,
+                 valid_from or NOW - timedelta(days=30), valid_to, source,
+                 as_of or NOW - timedelta(hours=1), NOW, superseded))
+        return ref
+
+    def _reach(self, *nodes, doubt=False, path=None):
+        return _Expansion(tuple(
+            Reached(node=n, depth=1,
+                    path=path or ((n, "contains", n),), under_doubt=doubt)
+            for n in nodes))
+
+    def _resolve(self, expansion, **kw):
+        with self.conn.cursor() as cur:
+            return resolve_people(
+                cur, tenant_id=T1, card_id=CARD, expansion=expansion,
+                window_start=kw.get("w0", W0), window_end=kw.get("w1", W1),
+                now=kw.get("now", NOW),
+                freshness_threshold=kw.get("fresh", FRESH))
+
+    # ── the resolution itself ────────────────────────────────────────
+    def test_A_PERSON_IS_REACHED_THROUGH_A_MEMBERSHIP_VALID_IN_THE_WINDOW(self):
+        who = self._member("space-a")
+        got = self._resolve(self._reach("space-a"))
+        self.assertEqual([r.member_ref for r in got.recipients], [who])
+        r = got.recipients[0]
+        self.assertEqual((r.entity_ref, r.relation, r.source),
+                         ("space-a", "residence", "sis.housing"))
+        self.assertEqual(r.entity_path, (("space-a", "contains", "space-a"),),
+                         "the recipient cannot say which entity path put "
+                         "them here")
+
+    def test_A_MEMBERSHIP_OUTSIDE_THE_WINDOW_IS_NOT_REACHED_BOTH_EDGES(self):
+        """§5.5 resolves memberships **as-valid-in-the-window**. Both
+        edges, because a one-sided window test passes against a filter
+        that ignores one of its own bounds."""
+        gone = self._member("space-b", valid_from=NOW - timedelta(days=60),
+                            valid_to=W0 - timedelta(minutes=1))
+        future = self._member("space-b",
+                              valid_from=W1 + timedelta(minutes=1))
+        here = self._member("space-b")
+        got = {r.member_ref for r in self._resolve(self._reach("space-b")).recipients}
+        self.assertIn(here, got)
+        self.assertNotIn(gone, got)
+        self.assertNotIn(future, got)
+
+    def test_A_SUPERSEDED_BELIEF_IS_NOT_A_PERSON_IN_THE_AUDIENCE(self):
+        """`0051` made a correction a NEW row plus a supersession stamp,
+        so the belief history survives. Counting the superseded row too
+        would notify someone on a fact the source has withdrawn — and
+        double-count them besides."""
+        old = self._member("space-c", superseded=NOW)
+        current = self._member("space-c")
+        got = {r.member_ref for r in self._resolve(self._reach("space-c")).recipients}
+        self.assertIn(current, got)
+        self.assertNotIn(old, got, "a withdrawn belief still notifies")
+
+    # ── every way this answer can be SHORT ───────────────────────────
+    def test_STALENESS_IS_MARKED_AND_ITS_SOURCE_NAMED(self):
+        """§5.5 makes staleness its OWN DOUBT AXIS: data past its
+        freshness threshold triggers inclusion-bias. **The bias is step
+        2's decision and step 2 is unbuilt**, so this marks and does not
+        act — and says which SOURCE went stale, because "some data is
+        old" is not an operator's actionable fact."""
+        self._member("space-d", source="sis.batch-registrar",
+                     as_of=NOW - timedelta(days=9))
+        self._member("space-d", source="sis.housing")
+        got = self._resolve(self._reach("space-d"))
+        stale = {r.member_ref for r in got.recipients if r.stale}
+        self.assertEqual(len(stale), 1)
+        self.assertEqual(got.stale_sources, ("sis.batch-registrar",))
+        self.assertEqual(got.freshness_threshold_seconds,
+                         int(FRESH.total_seconds()),
+                         "the threshold this ran against is not recorded, "
+                         "so a sealed audience cannot be replayed")
+
+    def test_AN_UNPOPULATED_CLASS_IS_A_COVERAGE_GAP_NOT_A_SILENT_ZERO(self):
+        """§5.5: *"an empty class can never compute as a silent zero and
+        seal as 'assessed'"*. DERIVED from the classes the SCHEMA
+        ratifies, so a class ratified tomorrow is warned about the same
+        day — a literal list here would go silent about exactly the new
+        class it exists to warn about."""
+        self._member("space-e", relation="residence")
+        got = self._resolve(self._reach("space-e"))
+        self.assertIn("role", got.coverage_gap)
+        self.assertNotIn("residence", got.coverage_gap)
+        # …and a class that gets populated leaves the gap.
+        self._member("space-e", relation="role", source="sis.hr")
+        self.assertNotIn("role",
+                         self._resolve(self._reach("space-e")).coverage_gap)
+
+    def test_AN_ENTITY_NOBODY_LIVES_IN_IS_NAMED_NOT_DROPPED(self):
+        """The difference between "asked and nobody was there" and
+        "never asked" — which this system has been caught failing to
+        distinguish before."""
+        self._member("space-f")
+        got = self._resolve(self._reach("space-f", "hallway-empty"))
+        self.assertEqual(got.entities_without_people, ("hallway-empty",))
+
+    def test_THE_DOUBT_MARGIN_RIDES_THROUGH_TO_THE_PERSON(self):
+        """An entity reached at the margin makes a CAUTIOUS recipient. A
+        later step must be able to tell them from a certain one; §5.5
+        lets an operator narrow with a recorded reason, and this is the
+        handle such a narrowing grips."""
+        self._member("space-g")
+        got = self._resolve(self._reach("space-g", doubt=True))
+        self.assertTrue(got.recipients[0].under_doubt)
+        self._member("space-h")
+        self.assertFalse(
+            self._resolve(self._reach("space-h")).recipients[0].under_doubt)
+
+    def test_ANOTHER_TENANTS_PERSON_IS_NEVER_IN_THIS_AUDIENCE(self):
+        """**THE FIXTURE THAT MAKES THE TENANT FILTER FALSIFIABLE.** In
+        G-18 I recorded in a permanent ledger that a sweep's tenant
+        filter was sabotage-proven; a door neutered it and the suite
+        stayed green, because **no other-tenant row had ever been
+        created in that file**. A sabotage is only a proof if a fixture
+        exists that could show the defect."""
+        mine = self._member("space-shared")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,'member-cedar-1','space-shared',"
+                "'residence',%s,'sis.housing',%s,%s)",
+                (T2, NOW - timedelta(days=30), NOW - timedelta(hours=1), NOW))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        got = {r.member_ref for r in
+               self._resolve(self._reach("space-shared")).recipients}
+        self.assertIn(mine, got)
+        self.assertNotIn("member-cedar-1", got,
+                         "another campus's resident is in this campus's "
+                         "audience")
+        # THE ANCHOR: that row really is live and in-window, so its
+        # absence is the TENANT filter and nothing else.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute("SELECT count(*) FROM spine.memberships WHERE "
+                        "member_ref = 'member-cedar-1' AND superseded_at "
+                        "IS NULL AND valid_from <= %s", (W1,))
+            live = cur.fetchone()[0]
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertEqual(live, 1, "the T2 row is not live in-window, so "
+                                  "excluding it proves nothing")
+
+    # ── the input boundary, which is where two doors found the defect ─
+    def test_EVERY_INPUT_THAT_COULD_SILENTLY_SHORTEN_THE_ANSWER_REFUSES(self):
+        """**GUARD EVERY NARROWING AXIS, NOT THE ONE THAT HAS A NAME.**
+        A door found three unnamed silent-zero axes in step 1 after I
+        had carefully guarded the one with a name."""
+        naive = datetime(2026, 8, 4, 12, 0)
+        with self.assertRaises(ValueError):      # backwards window
+            self._resolve(self._reach("space-a"), w0=W1, w1=W0)
+        with self.assertRaises(TypeError):       # naive clock
+            self._resolve(self._reach("space-a"), now=naive)
+        with self.assertRaises(TypeError):
+            self._resolve(self._reach("space-a"), w0=naive)
+        with self.assertRaises(ValueError):      # threshold that makes all stale
+            self._resolve(self._reach("space-a"), fresh=timedelta(0))
+        with self.assertRaises(ValueError):      # nothing reached
+            self._resolve(_Expansion(()))
+
+    def test_A_PERSON_MEMBERSHIP_READ_REQUIRES_AN_ACTIVE_CARD(self):
+        """§5.5's anti-locating guard, third clause: *"person-membership
+        reads outside an active card context are access-logged
+        anomalies (§7.4)"*. This repo had built NONE of that clause. The
+        signature now cannot be called without a card — the half that is
+        enforceable. **The other half is still missing: there is no
+        access log and no anomaly surface in this schema**, so a read by
+        some other path is logged nowhere. Said, not implied."""
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError):
+                resolve_people(cur, tenant_id=T1, card_id="",
+                               expansion=self._reach("space-a"),
+                               window_start=W0, window_end=W1, now=NOW,
+                               freshness_threshold=FRESH)
+            # THE ANCHOR for the missing half: no access/anomaly surface
+            # exists, so this witness is not quietly standing in for one.
+            cur.execute(
+                "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON "
+                "n.oid = c.relnamespace WHERE n.nspname = 'spine' AND "
+                "c.relkind = 'r' AND (c.relname LIKE '%%access%%' OR "
+                "c.relname LIKE '%%anomal%%' OR c.relname LIKE '%%audit%%')")
+            self.assertEqual(
+                cur.fetchone()[0], 0,
+                "an access/anomaly surface now exists — §7.4's half of "
+                "the guard is buildable, so build it and rewrite this")
+
+    def test_THE_AUDIENCE_IS_NOT_A_STORED_PERSON_LOCATION_SURFACE(self):
+        """A `Recipient` carries a person AND a place, which is the map
+        §5.5 forbids as a QUERY SURFACE — and which §5.5 simultaneously
+        REQUIRES as an inclusion-reason trace. The reconciliation is
+        that this one is computed inside a card and stored nowhere:
+        `0051`'s law still holds after this module runs."""
+        self._member("space-i")
+        self._resolve(self._reach("space-i"))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "WITH RECURSIVE reaches AS ("
+                "  SELECT DISTINCT rw.ev_class AS rel FROM pg_depend d "
+                "  JOIN pg_rewrite rw ON rw.oid = d.objid "
+                "  WHERE d.refobjid = 'spine.memberships'::regclass "
+                "    AND d.classid = 'pg_rewrite'::regclass "
+                "  UNION SELECT rw.ev_class FROM reaches r "
+                "  JOIN pg_depend d ON d.refobjid = r.rel "
+                "  JOIN pg_rewrite rw ON rw.oid = d.objid "
+                "  WHERE d.classid = 'pg_rewrite'::regclass "
+                "    AND rw.ev_class <> r.rel) "
+                "SELECT count(*) FROM reaches r JOIN pg_class c "
+                "ON c.oid = r.rel "
+                "WHERE c.oid <> 'spine.memberships'::regclass")
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "step 3 left a relation depending on the "
+                             "mirror — the map became queryable")
+
+
+if __name__ == "__main__":
+    unittest.main()

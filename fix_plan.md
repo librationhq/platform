@@ -952,6 +952,67 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 549 defined = 549 ran · pins ✓ · apply
       ✓ over 53 migration files `0001`–`0053`.**
 
+      **── PIECE 3 BUILT · §5.5 STEP 3, ENTITIES → PEOPLE ──**
+      **NOT DONE FIRST:** step 4 (union declared dependencies +
+      `high_need`) and step 5 (dedupe) are unbuilt, **nothing seals
+      `impact.assessed`**, and **no caller invokes any of it**. Step 2's
+      doubt DECISION is not built either and was not attempted: measured
+      again, **no doubt-rule registry exists anywhere in this repo**, so
+      the caller chooses and the engine validates.
+      **BUILT** (`packages/spine/criteria/people.py`): memberships valid
+      in the window (**both edges witnessed**, because a one-sided test
+      passes against a filter that ignores one of its own bounds) ·
+      **superseded beliefs excluded** (`0051`'s supersession; counting
+      them would notify someone on a fact the source has WITHDRAWN, and
+      double-count them besides) · each recipient carrying §5.5's full
+      inclusion-reason trace — the entity PATH, the membership, the
+      SOURCE and its `as_of` · **staleness marked with the SOURCE
+      named**, because "some data is old" is not an operator's
+      actionable fact — and **the bias itself is step 2's decision, so
+      this marks and does not act** · the freshness threshold RECORDED
+      in the result (a sealed audience that cannot say what threshold it
+      ran against cannot be replayed) · **`coverage_gap` DERIVED from
+      the relation classes the SCHEMA ratifies**, read from
+      `pg_constraint`, so a class ratified tomorrow is warned about the
+      same day — a literal list would go silent about exactly the new
+      class it exists to warn about · and `entities_without_people`,
+      which is the difference between *"asked and nobody was there"* and
+      *"never asked"*.
+      **§5.5's ANTI-LOCATING GUARD, THIRD CLAUSE — HALF BUILT, HALF
+      SAID.** *"Person-membership reads outside an active card context
+      are access-logged anomalies (§7.4)"* — this repo had built NONE of
+      it. **`card_id` is now REQUIRED by the signature**, so this reader
+      cannot run outside a card context: the half that is enforceable.
+      **THE OTHER HALF IS STILL MISSING AND IS WITNESSED AS MISSING** —
+      measured: no `spine` table named for access, audit or anomaly
+      exists, and a test ANCHORS that fact so the day one appears, the
+      witness demands the clause be finished. **Building an anomaly log
+      to satisfy a sentence would be inventing a surface ahead of the
+      §7.4 work that owns it.**
+      **THE TWO LAWS THAT COLLIDE HERE, RECONCILED IN THE OPEN:** a
+      `Recipient` carries a person AND a place — the map §5.5 forbids as
+      a QUERY SURFACE and simultaneously REQUIRES as an inclusion-reason
+      trace. The reconciliation is that this one is computed inside a
+      card and **stored nowhere**, and a witness re-runs `0051`'s
+      transitive-closure law after step 3 to prove the map did not
+      become queryable.
+      **METHOD, HONESTLY: the witnesses went green on the first run, so
+      RED-FIRST was NOT observed.** The substitute is sabotage and it is
+      stronger: **ten sabotages, all ten caught as genuine `FAIL`s**,
+      each mutant PARSED before its exit was believed — superseded rows
+      counted · each window bound dropped separately · **the TENANT
+      filter dropped** · staleness never marked · coverage gap emptied ·
+      entities-without-people hidden · the doubt margin not carried ·
+      the active-card requirement removed · the threshold not recorded.
+      **AND THE TENANT SABOTAGE IS ONLY A PROOF BECAUSE I BUILT THE
+      FIXTURE FIRST** — a real T2 membership on the same entity, with an
+      anchor proving that row is live and in-window so its absence is
+      the tenant filter and nothing else. **In G-18 I recorded that same
+      claim as proven when no such fixture existed; a door falsified it.
+      That is the correction, applied before a door had to make it.**
+      **ORACLE GREEN one process: 560 defined = 560 ran · pins ✓ · apply
+      ✓ over 53 migration files `0001`–`0053`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

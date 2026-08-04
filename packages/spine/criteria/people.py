@@ -1,0 +1,186 @@
+"""§5.5 step 3 — resolve reached entities to PEOPLE, through memberships
+valid in the impact window.
+
+**WHAT THIS IS NOT.** It does not union declared dependencies (step 4,
+which owns `declared_depends_on` and its `high_need_on_blocks` flag), it
+does not dedupe into a final recipient set (step 5), and it seals
+nothing (step 6). `spine.impact_snapshots` is untouched.
+
+**IT READS `spine.memberships` DIRECTLY, AND THAT IS THE LAW, NOT A
+LAPSE.** `expand.py` is forbidden the `spine` base tables because the
+graph's epistemic-class gate lives in `graph.*` DEFINER views. The
+mirror has the opposite shape: `0051` forbids **any relation anywhere**
+from depending on it at any depth, precisely so that the only path is
+the criteria engine's typed joins — *this* module. A view here would
+break the law; a direct read is the law.
+
+**AN ACTIVE CARD IS A REQUIRED PARAMETER.** §5.5's anti-locating guard
+has three clauses and this repo had built one: *"person-membership reads
+outside an active card context are access-logged anomalies (§7.4)"* was
+absent everywhere. **`card_id` is now required by the signature**, so
+this reader cannot run outside a card context at all — the strongest
+half. **THE OTHER HALF IS STILL MISSING AND IS SAID HERE RATHER THAN
+IMPLIED: there is no access log and no anomaly surface in this
+schema** (measured: no `spine.*` table named for access, audit or
+anomaly exists), so a read that happens by some other path is logged
+nowhere. Building an anomaly log to satisfy a sentence would be
+inventing a surface ahead of the §7.4 work that owns it.
+
+**NOTHING HERE IS A REGISTRY I INVENTED.** Measured before building:
+there is no freshness-threshold registry and no doubt-rule registry
+anywhere in this repo — and `spine.impact_snapshots.threshold_versions`
+shows the ratified shape, which is that thresholds are **recorded per
+assessment**, not looked up. So the caller supplies the freshness
+threshold and this function records it in the result.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+
+@dataclass(frozen=True)
+class Recipient:
+    """A person the assessment reaches, and the whole reason why.
+
+    §5.5 step 5: *"each recipient carrying an inclusion-reason trace
+    (edge path + membership source + rule versions)"*. All three halves
+    are here — the entity path that reached their place, the membership
+    that attached them to it, and the source that asserted it — because
+    a recipient who cannot say why they were notified is a recipient
+    nobody can defend.
+    """
+    member_ref: str
+    entity_ref: str
+    entity_path: tuple[tuple[str, str, str], ...]
+    relation: str
+    source: str
+    as_of: datetime
+    #: The membership's data is older than the caller's freshness
+    #: threshold. §5.5 makes staleness ITS OWN DOUBT AXIS — stale data
+    #: triggers inclusion-bias. **The bias itself is step 2's decision
+    #: and step 2 is unbuilt**, so this marks and does not act.
+    stale: bool = False
+    #: The entity was reached through a doubt edge (§5.5 step 2's
+    #: margin), carried through so a later step can tell a certain
+    #: inclusion from a cautious one.
+    under_doubt: bool = False
+
+
+@dataclass(frozen=True)
+class Audience:
+    """The people, and every way this answer could be short."""
+    recipients: tuple[Recipient, ...]
+    #: §5.5: *"the criteria engine emits a `coverage_gap{class, since}`
+    #: warning for any referenced class whose mirror is unpopulated — an
+    #: empty class can never compute as a silent zero and seal as
+    #: 'assessed'"*. DERIVED from the relation classes the schema
+    #: ratifies, not from a list here.
+    coverage_gap: tuple[str, ...] = field(default_factory=tuple)
+    #: Sources whose freshest assertion is past the caller's threshold.
+    stale_sources: tuple[str, ...] = field(default_factory=tuple)
+    freshness_threshold_seconds: int = 0
+    #: Entities that reached NO membership at all. Not a coverage gap by
+    #: itself — a hallway has no residents — but it is the difference
+    #: between "asked and nobody was there" and "never asked", which
+    #: this system has been caught failing to distinguish before.
+    entities_without_people: tuple[str, ...] = field(default_factory=tuple)
+
+
+def _relation_classes(cur) -> tuple[str, ...]:
+    """The membership classes the SCHEMA ratifies, asked of the catalog.
+
+    A literal list here would drift the day a class is ratified, and
+    `coverage_gap` would then be silent about exactly the new class it
+    exists to warn about.
+    """
+    cur.execute(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = 'spine.memberships'::regclass "
+        "AND conname = 'memberships_relation_is_a_named_sis_relation'")
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError(
+            "the memberships relation law is missing from the catalog, so "
+            "the ratified class set cannot be derived and `coverage_gap` "
+            "would be silent about every class")
+    import re
+    return tuple(sorted(re.findall(r"'([a-z_]+)'::text", row[0])))
+
+
+def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
+                   window_start: datetime, window_end: datetime,
+                   now: datetime, freshness_threshold: timedelta) -> Audience:
+    """Entities → people, as-valid-in-the-window, with every gap named.
+
+    `card_id` is required and unused by the query on purpose: it is the
+    ACTIVE CARD CONTEXT §5.5's anti-locating guard demands this read
+    happen inside. A signature that cannot be called without one is the
+    half of that clause this repo can actually enforce today.
+    """
+    if window_end <= window_start:
+        raise ValueError("an impact window runs forward")
+    for name, clock in (("now", now), ("window_start", window_start),
+                        ("window_end", window_end)):
+        if not isinstance(clock, datetime) or clock.tzinfo is None:
+            raise TypeError(
+                f"{name} must be a timezone-AWARE datetime: a naive one "
+                "is compared in whatever timezone the session carries, "
+                "and the comparison silently changes answer")
+    if freshness_threshold <= timedelta(0):
+        raise ValueError(
+            "a freshness threshold of zero or less makes every "
+            "membership stale, which is inclusion-bias by accident "
+            "rather than by a rule somebody chose")
+    if not card_id:
+        raise ValueError(
+            "§5.5: person-membership reads happen inside an ACTIVE CARD "
+            "CONTEXT. This one has none")
+
+    reached = {r.node: r for r in expansion.reached}
+    if not reached:
+        raise ValueError(
+            "the expansion reached nothing, so there is no entity to "
+            "resolve people through — an empty audience returned "
+            "cleanly is the silent zero §5.5 forbids")
+
+    # ORDERED, because the trace is a PROOF: a door replayed a sibling
+    # query with index scans disabled and got a different recorded
+    # REASON for the same person.
+    cur.execute(
+        "SELECT entity_ref, member_ref, relation, source, as_of "
+        "FROM spine.memberships "
+        "WHERE tenant_id = %s AND entity_ref = ANY(%s) "
+        "  AND superseded_at IS NULL "
+        "  AND valid_from <= %s "
+        "  AND (valid_to IS NULL OR valid_to > %s) "
+        "ORDER BY entity_ref, member_ref, relation, source",
+        (tenant_id, sorted(reached), window_end, window_start))
+    rows = cur.fetchall()
+
+    recipients, stale_sources, with_people = [], set(), set()
+    for entity_ref, member_ref, relation, source, as_of in rows:
+        stale = (now - as_of) > freshness_threshold
+        if stale:
+            stale_sources.add(source)
+        with_people.add(entity_ref)
+        step = reached[entity_ref]
+        recipients.append(Recipient(
+            member_ref=member_ref, entity_ref=entity_ref,
+            entity_path=step.path, relation=relation, source=source,
+            as_of=as_of, stale=stale, under_doubt=step.under_doubt))
+
+    # §5.5's coverage gap: a ratified class whose mirror is unpopulated
+    # can never compute as a silent zero.
+    classes = _relation_classes(cur)
+    cur.execute(
+        "SELECT DISTINCT relation FROM spine.memberships "
+        "WHERE tenant_id = %s AND superseded_at IS NULL", (tenant_id,))
+    populated = {r[0] for r in cur.fetchall()}
+    return Audience(
+        recipients=tuple(recipients),
+        coverage_gap=tuple(c for c in classes if c not in populated),
+        stale_sources=tuple(sorted(stale_sources)),
+        freshness_threshold_seconds=int(freshness_threshold.total_seconds()),
+        entities_without_people=tuple(
+            sorted(set(reached) - with_people)))
