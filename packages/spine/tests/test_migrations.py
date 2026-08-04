@@ -451,6 +451,27 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # becomes a fact of the ROW so an auditor can tell a completed close
     # from a released one without joining the event record.
     "0042": ["DROP CONSTRAINT"],
+    # 0043 lands one law and two corrections a rider found in the cures
+    # for the first door. `DROP COLUMN` is the flagged shape and it is
+    # a REMOVAL of dead weight, not a widening: `retry_count` was
+    # written by no code and read by no code while 0040's header staked
+    # behaviour on it — the accepted-and-ignored shape the first door
+    # refused in `contract_version`, one table over. A retry budget
+    # belongs with the retry loop, and the loop belongs with the live
+    # wire (Phase 2, declared not-landing).
+    #   `ADD CONSTRAINT` on `spine.graph_nodes.node_id` only tightens:
+    #   a ratified release may not carry prose in an id position. A
+    #   rider seeded `node_id = 'Aspen West Door'` and watched
+    #   `compose_packet` and the never-decommissioned manual path both
+    #   die with an uncaught ValueError. Measured before landing:
+    #   every id in 0032, the ontology, and the property harness is
+    #   space-free, so this refuses no existing fixture.
+    #   `COMMENT ON COLUMN` corrects 0042's own §IX.11 slip — it
+    #   credited the abandonment cure to 0041, which contains no such
+    #   cure, in the comment a DBA reads from `\d+`.
+    # RE-WITNESSED in test_workorder.py by the node-id composition
+    # path and the two CHECK witnesses 0042 shipped without.
+    "0043": ["DROP COLUMN"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

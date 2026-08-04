@@ -659,6 +659,65 @@ class GraphReleaseTest(unittest.TestCase):
                            "the seeded campus has almost no edges, so no "
                            "traversal it claims to exercise is real")
 
+    def test_a_RATIFIED_RELEASE_cannot_carry_PROSE_in_an_ID_POSITION(self):
+        """**0043's law, and it exists because a rider crashed the wire
+        with it.** `spine.graph_nodes.node_id` was `text NOT NULL` with
+        no shape, so "the graph guarantees its ids are ids" was an
+        assumption. A release seeded with `node_id = 'Aspen West Door'`
+        made `compose_packet` — and the never-decommissioned manual
+        path — die with an uncaught ValueError: zero rows, no typed
+        refusal, on the path an operator falls back to.
+
+        The cure is at the release, not the reader: a store that
+        ratifies releases refuses prose in an id position at WRITE
+        time. **This witness is written because the law shipped without
+        one and my own sabotage proved it — enforcing a law and
+        witnessing it are two acts.**"""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+        insert = (
+            "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+            "ontology_release, node_id, node_type, label, "
+            "epistemic_class, provenance, attrs) VALUES "
+            "(%s, %s, %s, %s, 'asset', 'probe', 'asserted_fact', %s, '{}')")
+        prov = '{"source": "the node-id law witness"}'
+        for prose in ("Aspen West Door", "asset with a space",
+                      "x" * 65):
+            with self.assertRaises(psycopg.errors.CheckViolation,
+                                   msg=f"a release admitted {prose!r} as "
+                                       "a node id"):
+                with self.conn.transaction():
+                    with self.conn.cursor() as cur:
+                        cur.execute(insert, (T1, SEEDED, ONTOLOGY, prose,
+                                             prov))
+        # Two-sided: a lawful id is ADMITTED, or the CHECK is simply
+        # refusing everything and proves nothing about shape.
+        #
+        # **ROLLED BACK, NOT DELETED** — and the difference is a law:
+        # `spine.graph_nodes` is INSERT-only at rest, so the covenant
+        # refuses the cleanup a lesser fixture would reach for. The
+        # probe proves admission by getting past the CHECK; the
+        # rollback leaves the ratified release exactly as it was.
+        class _Rollback(Exception):
+            pass
+
+        try:
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(insert, (T1, SEEDED, ONTOLOGY,
+                                         "asset-node-id-law-probe", prov))
+                raise _Rollback
+        except _Rollback:
+            pass
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.graph_nodes WHERE "
+                        "tenant_id = %s AND node_id = "
+                        "'asset-node-id-law-probe'", (T1,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the probe row survived its rollback and is "
+                             "now part of a ratified release")
+
     def test_the_seed_has_a_class_that_routes_NOWHERE(self):
         """`routing_exception` must be a reachable, tested path with a
         partial path shown (§5.2). A fixture in which everything resolves

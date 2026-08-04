@@ -33,12 +33,28 @@ from typing import Protocol
 
 CONTRACT_VERSION = "contract/v1"
 
-#: What a location may LOOK LIKE. Graph node ids are lowercase,
-#: hyphenated, space-free refs (`asset-opener-aspen-w`,
-#: `seat-doors-access`). Prose is not: it has spaces, capitals, `@`,
-#: digits in phone shapes. **This pattern is the difference between a
-#: type that DOCUMENTS a shield and one that ENFORCES it.**
-_REF = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+#: **A PATTERN IS THE WRONG TOOL, AND A RIDER PROVED IT.** The first
+#: version of this shield matched `^[a-z0-9][a-z0-9._-]{0,63}$` and
+#: called itself structural. A rider composed a real packet carrying
+#: `rowan-hale-said-the-west-door-was-propped-open-at-2am` — 53
+#: characters of lowercase prose with hyphens for spaces — plus
+#: `555-0164` and `rowan.hale`. **The cure had narrowed the ALPHABET,
+#: not the class.** Any alphabet large enough to spell a node id is
+#: large enough to spell a sentence.
+#:
+#: So the real shield is not shape at all: **a location is a place the
+#: ratified release CONTAINS** (see `store.compose_packet`), which is a
+#: membership question the graph answers, not a guess a regex makes.
+#:
+#: What remains here is a BELT, and its law is the one the release
+#: itself now enforces on `spine.graph_nodes.node_id` (migration 0043):
+#: a name has no whitespace and is bounded. One law, two enforcement
+#: points — and the database's makes this one unreachable in practice.
+_NAME = re.compile(r"^\S{1,64}$")
+#: `received_at` is a timestamp, not a name: PostgreSQL renders it with
+#: a space (`2026-08-04 04:00:00+00`), so it gets its own shape rather
+#: than an exemption. An exempted field is where the next leak lives.
+_STAMP = re.compile(r"^[0-9:+\- .]{1,40}$")
 
 #: The D-047 fields this phase cannot compose, named so the packet
 #: carries its own gaps. A field leaves this tuple by being COMPOSED,
@@ -90,13 +106,29 @@ class RedactedPacketView:
         ref-shaped or the packet cannot be built at all. Now the
         composer's discipline is not what protects the reporter — the
         type is, exactly as the docstring always claimed."""
-        for loc in self.locations:
-            if not _REF.match(loc):
+        # **EVERY NAMING FIELD, not just `locations`.** A rider
+        # constructed a packet whose `priority` held a reporter's
+        # sentence and whose `graph_release` held an email address:
+        # the shield guarded one field of eight, BY NAME, which is the
+        # enumeration shape this very slice was refused for elsewhere.
+        for field_name in ("card_id", "priority", "graph_release"):
+            value = getattr(self, field_name)
+            if value is not None and not _NAME.match(value):
                 raise ValueError(
-                    f"a work-order packet location is not ref-shaped: "
-                    f"{loc!r}. Locations cross the wire; prose does not. "
-                    "An unresolved token that does not look like a graph "
-                    "ref is counted in `unresolved_count`, never carried.")
+                    f"a work-order packet's {field_name} is not a name: "
+                    f"{value!r}. Every field that crosses a wire carries "
+                    "a name, a number, or a timestamp — never prose.")
+        for loc in self.locations:
+            if not _NAME.match(loc):
+                raise ValueError(
+                    f"a work-order packet location is not a name: "
+                    f"{loc!r}. Locations are places the ratified release "
+                    "CONTAINS; an unrecognised token is counted in "
+                    "`unresolved_count`, never carried.")
+        if self.received_at is not None and not _STAMP.match(self.received_at):
+            raise ValueError(
+                f"a work-order packet's received_at is not a timestamp: "
+                f"{self.received_at!r}")
 
 
 @dataclass(frozen=True)
@@ -166,11 +198,13 @@ class WorkOrderPort(Protocol):
     def poll(self, their_ref: str) -> PollResult: ...
 
 
-def is_ref_shaped(token: str) -> bool:
-    """Is this token a graph ref rather than prose? The shield's
-    predicate, exported so the composer and the type share ONE
-    definition — a second copy is a second thing to keep true."""
-    return bool(_REF.match(token))
+def is_name_shaped(token: str) -> bool:
+    """The BELT's predicate — no whitespace, bounded — exported so the
+    type, the composer and migration 0043's CHECK state ONE law. It is
+    deliberately NOT the shield: shape cannot tell a node id from a
+    sentence in the same alphabet. Membership does, and that lives in
+    `store.compose_packet`."""
+    return bool(_NAME.match(token))
 
 
 def idempotency_key(tenant_id: str, card_id: str, generation: int = 0) -> str:

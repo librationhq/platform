@@ -18,7 +18,7 @@ import psycopg
 from packages.spine.route.apply import _actor, _card_is_elevated
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
-    Refused, idempotency_key, is_ref_shaped)
+    Refused, idempotency_key)
 
 
 def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
@@ -60,17 +60,25 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
         received_at, count, rank = cur.fetchone()
     priority = {0: "tripwire_lexicon", 1: "lep_low_confidence",
                 2: "normal"}.get(rank)
-    # **`unknown_entities` IS NOT TRUSTED INPUT.** `reached` are node
-    # ids the release itself contained; `unknown_entities` are the
-    # caller's tokens that resolved to nothing — the likeliest place
-    # for raw report text to be sitting. Ref-shaped ones are real
-    # locations an operator needs ("we could not find asset-x"); the
-    # rest are counted, never carried. The type refuses either way; this
-    # keeps a lawful packet composable instead of raising on live data.
-    unknown = tuple(route.get("unknown_entities", []))
-    carriable = tuple(u for u in unknown if is_ref_shaped(u))
-    unresolved = len(unknown) - len(carriable)
-    locations = tuple(route.get("reached", [])) + carriable
+    # **A LOCATION IS A PLACE THE RELEASE CONTAINS. Nothing else.**
+    #
+    # `reached` is exactly that set — `_partition_known` computed it by
+    # asking `graph.nodes` which named entities the release in force
+    # actually holds. `unknown_entities` is its complement: caller
+    # tokens that resolved to NOTHING, which is precisely why raw
+    # report text ends up there.
+    #
+    # My first cure let ref-SHAPED unknowns through, reasoning that an
+    # operator needs to know which asset was missing. A rider destroyed
+    # it: `rowan-hale-said-the-west-door-was-propped-open-at-2am` is
+    # ref-shaped by any pattern that admits `asset-opener-aspen-w`.
+    # **The alphabet was narrowed; the class was not.** So no unknown
+    # crosses. The operator still learns that something unrecognised
+    # was reported — `unresolved_count` is an integer, and an integer
+    # cannot carry a name — and learns WHAT it was from the card,
+    # inside the shield, where reporter-adjacent text belongs.
+    unresolved = len(route.get("unknown_entities", []))
+    locations = tuple(route.get("reached", []))
     if elevated:
         return RedactedPacketView(
             card_id=card_id, locations=locations, priority=priority,
@@ -223,9 +231,61 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
     return wo_id, outcome
 
 
+def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
+                        their_ref: str, actor_ref: str) -> None:
+    """§5.3's NEVER-DECOMMISSIONED MANUAL PATH, completed — a rider's P1.
+
+    `push_failed` was a one-way street, and it is the state Phase 1's
+    vendor adapter ALWAYS lands in: `StubbedVendor.create` can only
+    refuse, so every draft through it permanently consumed its card's
+    lease. Nothing moved a row out — `close_work_order` wanted
+    `linked`, `abandon_draft` wanted `draft`, and `manual_entry_packet`
+    rendered a packet and moved nothing. **The suite CODIFIED the trap
+    instead of catching it.** A card could be worked on exactly once,
+    ever, and then never again.
+
+    §5.3 already names the exit: a `push_failed` past its retry budget
+    "surfaces a formatted manual-entry packet for the operator to key
+    into the CMMS by hand", and "their work-order ID is the record of
+    record". Keying it in is what makes it real, so recording that id
+    is what closes the loop: the row becomes `linked` and seals
+    `workorder.linked`, exactly as a machine push would — because from
+    the record's point of view the same thing happened. A NAMED HUMAN
+    did it, and `actor_ref` says who; the machine never invents this
+    transition for itself."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT card_id FROM spine.work_orders WHERE "
+                    "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no work order {wo_id}")
+    if not their_ref or not their_ref.strip():
+        raise ValueError(
+            "a manual entry must record THEIR work-order id — it is the "
+            "record of record (§5.3), and a blank one would seal a link "
+            "to nothing")
+    card_id = str(row[0])
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.work_orders SET state = 'linked', "
+                "their_ref = %s, updated_at = now() WHERE tenant_id = %s "
+                "AND wo_id = %s AND state = 'push_failed'",
+                (their_ref, tenant_id, wo_id))
+            if cur.rowcount != 1:
+                raise ValueError(
+                    f"work order {wo_id} is not in push_failed: the manual "
+                    "path exists for a wire that did not convey, and "
+                    "offering it elsewhere invites double entry")
+            _seal(cur, tenant_id, card_id, "workorder.linked", {
+                "wo_id": wo_id, "their_ref": their_ref,
+                "manual_entry": True,
+                "_actor": {"type": "human", "ref": actor_ref}})
+
+
 def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
-    """Release the lease from a draft that never reached a port — a
-    door's Finding D.
+    """Release the lease from a work order that never reached a CMMS —
+    a door's Finding D, widened by a rider's P1.
 
     `draft_work_order` COMMITS the draft row and its seal before
     calling the port (it must: the lease has to exist before anything
@@ -234,6 +294,13 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
     nothing could release it: a re-draft hit the lease, `close` wanted
     `linked`, the manual packet wanted `push_failed`. **The card could
     never get a work order again.** Visible and honest, but a trap.
+
+    **AND `push_failed` IS THE SAME TRAP ONE STATE OVER.** A rider
+    found that the operator may also decide NOT to key a failed push
+    into the CMMS by hand — and had no way to say so, so the card
+    stayed consumed. Both pre-crossing states release here; nothing
+    that CROSSED does, because a released work order is one that never
+    reached anyone.
 
     So the release is an explicit, RECORDED act with a reason — never
     a silent sweep, and never a timeout heuristic that guesses a crash
@@ -259,12 +326,14 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
             cur.execute(
                 "UPDATE spine.work_orders SET state = 'closed', "
                 "abandoned = true, updated_at = now() WHERE tenant_id = %s "
-                "AND wo_id = %s AND state = 'draft'", (tenant_id, wo_id))
+                "AND wo_id = %s AND state IN ('draft', 'push_failed')",
+                (tenant_id, wo_id))
             if cur.rowcount != 1:
                 raise ValueError(
-                    f"work order {wo_id} is not a DRAFT: abandonment "
-                    "releases the pre-port window and must not become a "
-                    "shortcut around the reasoned close")
+                    f"work order {wo_id} has CROSSED (or does not exist): "
+                    "abandonment releases a work order that never reached "
+                    "anyone, and must not become a shortcut around the "
+                    "reasoned close")
             _seal(cur, tenant_id, card_id, "workorder.closed",
                   {"wo_id": wo_id, "abandoned": True, "reason": reason,
                    **_actor("workorder.abandon")})

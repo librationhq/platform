@@ -28,7 +28,8 @@ from packages.spine.workorder.contract import (  # noqa: E402
     idempotency_key)
 from packages.spine.workorder.store import (  # noqa: E402
     OwnStore, abandon_draft, close_work_order, compose_packet,
-    draft_work_order, manual_entry_packet, packet_sha256)
+    draft_work_order, manual_entry_packet, packet_sha256,
+    record_manual_entry)
 from packages.spine.workorder.stub import StubbedVendor  # noqa: E402
 
 T1 = db_util.TENANT
@@ -326,21 +327,31 @@ class WorkOrderTest(unittest.TestCase):
                     "partial_path": [], "graph_release": "g",
                     "unknown_entities": [
                         "call 555-0164 — Rowan in facilities said so",
+                        "555-0164", "rowan.hale",
+                        "rowan-hale-said-the-west-door-was-propped-"
+                        "open-at-2am",
                         "asset-a-real-looking-ref"]})))
         packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
         raw = json.dumps(packet.__dict__, default=str)
-        self.assertNotIn("555-0164", raw,
-                         "an unresolved token carried a phone number "
-                         "onto the wire")
-        self.assertNotIn("Rowan", raw,
-                         "an unresolved token carried a person's name "
-                         "onto the wire")
-        self.assertEqual(packet.unresolved_count, 1,
-                         "the operator was not told that something "
-                         "unrecognisable was reported")
-        # …and the ref-shaped unknown IS still carried: an operator
-        # needs to know WHICH asset the release could not find.
-        self.assertIn("asset-a-real-looking-ref", packet.locations)
+        for leak in ("555-0164", "Rowan", "rowan.hale",
+                     "rowan-hale-said-the-west-door-was-propped-open"):
+            self.assertNotIn(leak, raw,
+                             f"an unresolved token carried {leak!r} onto "
+                             "the wire")
+        # **NO unknown crosses, ref-shaped or not** — a rider proved a
+        # pattern cannot tell a node id from a sentence in the same
+        # alphabet. Every unrecognised token is counted; the count is
+        # an integer and an integer cannot carry a name.
+        self.assertEqual(packet.unresolved_count, 5,
+                         "the operator was not told how much was "
+                         "unrecognisable")
+        self.assertNotIn("asset-a-real-looking-ref", packet.locations,
+                         "an unknown entity crossed because it LOOKED "
+                         "like a ref — the alphabet was narrowed and "
+                         "the class was not")
+        # …and what the release DOES contain is still carried, or the
+        # packet would be uselessly empty rather than safely so.
+        self.assertIn("asset-opener-aspen-w", packet.locations)
 
     def test_the_TYPE_ITSELF_refuses_a_prose_location(self):
         """The shield is enforced at construction, not by the
@@ -356,6 +367,25 @@ class WorkOrderTest(unittest.TestCase):
             card_id="c", locations=("asset-opener-aspen-w",),
             priority="normal", received_at=None, report_count=None,
             graph_release=None, elevated=False)
+
+    def test_the_TYPE_refuses_PROSE_IN_ANY_naming_field(self):
+        """A rider built a packet whose `priority` held a reporter's
+        sentence and whose `graph_release` held an email address: the
+        belt guarded ONE field of eight, by name — the enumeration
+        shape this slice was refused for elsewhere. Every naming field
+        now carries the same law."""
+        ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
+                  priority="normal", received_at="2026-08-04 04:00:00+00",
+                  report_count=1, graph_release="g/v0", elevated=False)
+        RedactedPacketView(**ok)  # the lawful shape constructs
+        for field, prose in (
+                ("priority", "call 555-0164 — Rowan said so"),
+                ("graph_release", "mallory.witness@example.edu wrote in"),
+                ("card_id", "the card about Rowan"),
+                ("received_at", "Rowan said it was 2am")):
+            with self.assertRaises(ValueError,
+                                   msg=f"{field} accepted prose"):
+                RedactedPacketView(**{**ok, field: prose})
 
     def test_the_LEASE_alone_refuses_a_second_live_order(self):
         """**Finding C: the 100-race proves the OUTCOME, not either
@@ -391,6 +421,99 @@ class WorkOrderTest(unittest.TestCase):
                         "INSERT INTO spine.work_orders (tenant_id, card_id, "
                         "idempotency_key, packet_sha256) VALUES "
                         "(%s, %s, %s, 'sha')", (T1, card_b, key))
+
+    def test_the_ABANDONMENT_CHECKS_refuse_a_contradictory_row(self):
+        """**0042's two CHECKs were UNWITNESSED — a rider dropped both
+        and the suite stayed 18/18 green.** Enforcing a law and
+        witnessing it are two acts, and the second one had not
+        happened. Both directions, by direct insert, because the
+        application paths cannot construct these rows at all."""
+        card = self._routed_card()
+        base = ("INSERT INTO spine.work_orders (tenant_id, card_id, "
+                "idempotency_key, packet_sha256, state, abandoned, "
+                "their_ref) VALUES (%s, %s, %s, 'sha', %s, %s, %s)")
+        # a claimed crossing with no id — 0042's first CHECK
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(base, (T1, card, "chk-1", "closed",
+                                       False, None))
+        # an abandonment that carries a crossing's id — the second
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(base, (T1, card, "chk-2", "closed",
+                                       True, "THEIR-123"))
+        # two-sided: both lawful shapes are admitted
+        for key, abandoned, ref in (("chk-3", True, None),
+                                    ("chk-4", False, "THEIR-456")):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(base, (T1, card, key, "closed",
+                                       abandoned, ref))
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.work_orders WHERE "
+                        "idempotency_key LIKE 'chk-%%'")
+
+    def test_a_PUSH_FAILED_order_can_be_KEYED_IN_and_the_card_recovers(self):
+        """**§5.3's never-decommissioned manual path, completed — a
+        rider's P1.** `push_failed` is where Phase 1's vendor adapter
+        ALWAYS lands (the stub can only refuse), and nothing moved a
+        row out of it, so every draft through the vendor permanently
+        consumed its card's lease. The exit §5.3 already names: the
+        operator keys it into the CMMS by hand and THEIR id becomes the
+        record of record."""
+        card = self._routed_card()
+        wo, outcome = draft_work_order(self.conn, tenant_id=T1,
+                                       card_id=card, port=StubbedVendor())
+        self.assertIsInstance(outcome, Refused)
+        # the lease legitimately holds while the order is live…
+        self.assertIsInstance(
+            draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                             port=OwnStore(self.conn, T1)), Refused)
+        # …and a blank id may not stand in for a crossing.
+        with self.assertRaises(ValueError):
+            record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                                their_ref="  ", actor_ref="ops.kim")
+        record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                            their_ref="CMMS-88421", actor_ref="ops.kim")
+        state, their_ref, _ = self._wo_row(wo)
+        self.assertEqual((state, their_ref), ("linked", "CMMS-88421"))
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual(lit, "workorder.linked")
+        self.assertTrue(payload["manual_entry"])
+        self.assertEqual(payload["_actor"]["type"], "human",
+                         "a human keyed this in and the record says a "
+                         "machine did")
+        self.assertEqual(payload["_actor"]["ref"], "ops.kim")
+        # and the manual path is not a back door into an already-linked
+        # order: keying twice would mint a second foreign record.
+        with self.assertRaises(ValueError):
+            record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                                their_ref="CMMS-99999", actor_ref="ops.kim")
+
+    def test_a_PUSH_FAILED_order_can_also_be_ABANDONED(self):
+        """The other exit: the operator may decide NOT to key it in.
+        Without this the card stayed consumed forever — and only a
+        work order that never CROSSED may be released this way."""
+        card = self._routed_card()
+        wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=StubbedVendor())
+        abandon_draft(self.conn, tenant_id=T1, wo_id=wo,
+                      reason="duplicate of an existing campus ticket")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, abandoned FROM spine.work_orders "
+                        "WHERE tenant_id = %s AND wo_id = %s", (T1, wo))
+            self.assertEqual(cur.fetchone(), ("closed", True))
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created,
+                              "the card is still consumed after the "
+                              "operator declined to key it in")
+        # a CROSSED order is not releasable this way.
+        with self.assertRaises(ValueError):
+            abandon_draft(self.conn, tenant_id=T1, wo_id=wo2,
+                          reason="should refuse")
 
     def test_an_ORPHANED_DRAFT_can_be_ABANDONED_and_the_card_recovers(self):
         """**Finding D: the draft window was a trap.** A crash between
@@ -502,12 +625,15 @@ class WorkOrderTest(unittest.TestCase):
         a = idempotency_key(T1, "11111111-0000-4000-8000-000000000001")
         b = idempotency_key(T1, "11111111-0000-4000-8000-000000000001")
         self.assertEqual(a, b)
+        # A real timestamp: 0043's law says `received_at` is a
+        # timestamp, and this fixture used to say "t".
+        stamp = "2026-08-04 04:00:00+00"
         p1 = RedactedPacketView(card_id="c", locations=("x",),
-                                priority="normal", received_at="t",
+                                priority="normal", received_at=stamp,
                                 report_count=1, graph_release="g",
                                 elevated=False)
         p2 = RedactedPacketView(card_id="c", locations=("x", "y"),
-                                priority="normal", received_at="t",
+                                priority="normal", received_at=stamp,
                                 report_count=2, graph_release="g",
                                 elevated=False)
         self.assertNotEqual(packet_sha256(p1), packet_sha256(p2))

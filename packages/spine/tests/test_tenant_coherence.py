@@ -50,25 +50,48 @@ class TenantCoherenceTest(unittest.TestCase):
         cls.conn.close()
 
     def _governed_tables(self):
-        """Every `spine` table carrying BOTH `tenant_id` and `card_id`.
+        """Every table in ANY non-system schema that references
+        `spine.cards` — plus every one carrying both `tenant_id` and
+        `card_id`, whether it references cards yet or not.
 
-        DERIVED, never listed — that derivation is the whole point of
-        this file. `spine.cards` itself is excluded: it is the
-        referenced side, not an edge into it."""
+        **THE FIRST VERSION TRADED A TABLE LIST FOR A SCHEMA LIST, and
+        a rider proved it.** It read `nspname = 'spine'` and
+        `relkind = 'r'`, so three shapes walked straight through: a
+        card edge in the `graph` schema (which passed the ENTIRE apply
+        harness green, RLS-less, and was even counted in its relation
+        census), a PARTITIONED edge whose parent is `relkind = 'p'`,
+        and a table carrying `card_id` with no `tenant_id` at all —
+        which is the single-column FK's purest form. **Enumerating
+        schemas is the same defect as enumerating tables, one level
+        up**, and it is the defect this whole file exists to end.
+        So: every non-system schema, every table-ish relkind, and the
+        governed set is the UNION of "carries both columns" and
+        "references cards" — because a table that references cards
+        WITHOUT a tenant column cannot possibly carry tenancy in the
+        key, and must be caught by name rather than skipped for
+        lacking the column that would have made it visible."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT c.relname FROM pg_class c "
+                "SELECT n.nspname, c.relname FROM pg_class c "
                 "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                "WHERE n.nspname = 'spine' AND c.relkind = 'r' "
-                "AND c.relname <> 'cards' "
-                "AND EXISTS (SELECT 1 FROM pg_attribute a WHERE "
-                "  a.attrelid = c.oid AND a.attname = 'tenant_id' "
-                "  AND NOT a.attisdropped) "
-                "AND EXISTS (SELECT 1 FROM pg_attribute a WHERE "
-                "  a.attrelid = c.oid AND a.attname = 'card_id' "
-                "  AND NOT a.attisdropped) "
-                "ORDER BY c.relname")
-            return [r[0] for r in cur.fetchall()]
+                "WHERE n.nspname NOT LIKE 'pg\\_%' "
+                "AND n.nspname <> 'information_schema' "
+                "AND c.relkind IN ('r', 'p') "
+                "AND NOT (n.nspname = 'spine' AND c.relname = 'cards') "
+                "AND ( "
+                "  (EXISTS (SELECT 1 FROM pg_attribute a WHERE "
+                "     a.attrelid = c.oid AND a.attname = 'tenant_id' "
+                "     AND NOT a.attisdropped) "
+                "   AND EXISTS (SELECT 1 FROM pg_attribute a WHERE "
+                "     a.attrelid = c.oid AND a.attname = 'card_id' "
+                "     AND NOT a.attisdropped)) "
+                "  OR EXISTS (SELECT 1 FROM pg_constraint con "
+                "     JOIN pg_class f ON f.oid = con.confrelid "
+                "     JOIN pg_namespace fn ON fn.oid = f.relnamespace "
+                "     WHERE con.conrelid = c.oid AND con.contype = 'f' "
+                "     AND fn.nspname = 'spine' AND f.relname = 'cards') "
+                ") ORDER BY n.nspname, c.relname")
+            return [(s, r) for s, r in cur.fetchall()]
 
     def test_the_governed_set_is_NOT_VACUOUS(self):
         """A law computed over an empty set passes every check below.
@@ -92,7 +115,7 @@ class TenantCoherenceTest(unittest.TestCase):
         turns into a cross-tenant attach."""
         offenders = []
         with self.conn.cursor() as cur:
-            for table in self._governed_tables():
+            for schema, table in self._governed_tables():
                 cur.execute(
                     "SELECT con.conname, "
                     "  (SELECT array_agg(a.attname ORDER BY k.ord) "
@@ -103,12 +126,14 @@ class TenantCoherenceTest(unittest.TestCase):
                     "JOIN pg_class c ON c.oid = con.conrelid "
                     "JOIN pg_namespace n ON n.oid = c.relnamespace "
                     "JOIN pg_class f ON f.oid = con.confrelid "
-                    "WHERE n.nspname = 'spine' AND c.relname = %s "
-                    "AND con.contype = 'f' AND f.relname = 'cards'",
-                    (table,))
+                    "JOIN pg_namespace fn ON fn.oid = f.relnamespace "
+                    "WHERE n.nspname = %s AND c.relname = %s "
+                    "AND con.contype = 'f' AND fn.nspname = 'spine' "
+                    "AND f.relname = 'cards'",
+                    (schema, table))
                 for conname, cols in cur.fetchall():
                     if sorted(cols) != ["card_id", "tenant_id"]:
-                        offenders.append((table, conname, cols))
+                        offenders.append((f"{schema}.{table}", conname, cols))
         self.assertEqual(
             offenders, [],
             "a card edge references spine.cards WITHOUT tenancy in the "
