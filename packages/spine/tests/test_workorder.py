@@ -25,12 +25,13 @@ import psycopg  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
-    CONFLICT_MATRIX, Created, CreateRequest, RedactedPacketView, Refused,
+    CONFLICT_MATRIX, Created, CreateRequest, DIVERGENT_STATUS,
+    FOREIGN_STATUS, PollResult, RedactedPacketView, Refused,
     idempotency_key, is_name_shaped)
 from packages.spine.workorder.store import (  # noqa: E402
     OwnStore, abandon_draft, close_work_order, compose_packet,
     draft_work_order, manual_entry_packet, packet_sha256,
-    record_manual_entry)
+    record_manual_entry, record_poll)
 from packages.spine.workorder.stub import StubbedVendor  # noqa: E402
 
 T1 = db_util.TENANT
@@ -80,6 +81,15 @@ class WorkOrderTest(unittest.TestCase):
                    entities=["asset-opener-aspen-w"], urgency="urgent",
                    calendar_window="business_hours", now=NOW)
         return card
+
+    def _card_tracks(self, card_id):
+        """The card's three tracks — the half `CONFLICT_MATRIX` says is
+        OURS. A poll must never move these."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card_id))
+            return cur.fetchone()
 
     def _wo_row(self, wo_id):
         with self.conn.cursor() as cur:
@@ -1304,6 +1314,125 @@ class WorkOrderTest(unittest.TestCase):
             "RedactedPacketView exists to make unrepresentable")
 
     # ── the contract's honesty ────────────────────────────────────────
+    def _linked(self):
+        card = self._routed_card()
+        wo, out = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                   port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out, Created)
+        return card, wo, out.their_ref
+
+    def test_a_POLL_syncs_the_PROJECTION_and_never_the_CARD(self):
+        """§5.3's poll-to-track, as far as Phase 1 honestly reaches:
+        their record wins WORK-ORDER fields, the card owns its own
+        tracks. A foreign status moves the projection and must not
+        touch `spine.cards` — §5.4 lets a CMMS `closed` advance the
+        resolve track to `work_done` ONLY, and resolve-track advances
+        ride the assignment slice."""
+        card, wo, ref = self._linked()
+        before = self._card_tracks(card)
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref,
+                                          status="in_progress",
+                                          assignee="seat-doors-access")),
+            "status_synced")
+        state, _, _ = self._wo_row(wo)
+        self.assertEqual(state, "status_synced")
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual(lit, "workorder.status_changed")
+        self.assertEqual(payload["their_status"], "in_progress")
+        self.assertEqual(self._card_tracks(card), before,
+                         "a foreign status moved the CARD — their "
+                         "record wins work-order fields, not the "
+                         "card's tracks")
+        # …and a foreign close closes the PROJECTION, still not the card.
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status="closed")),
+            "closed")
+        self.assertEqual(self._seals(card)[-1][0], "workorder.closed")
+        self.assertEqual(self._card_tracks(card), before)
+
+    def test_DIVERGENCE_seals_a_conflict_and_syncs_NOTHING(self):
+        """§5.3: canceled/merged/reassigned "raises an operator task,
+        sealed as `workorder.conflict_detected`". Divergence is not a
+        status to adopt — "their record wins" is a rule about FIELDS,
+        not a licence for a foreign system to decide that a card nobody
+        is working on is finished. All three named cases, and the
+        projection stands where it was in each."""
+        # **THE LITERAL THREE, NOT THE CONSTANT.** My first version
+        # looped `DIVERGENT_STATUS` — so emptying that tuple made the
+        # loop body never run and the whole witness passed vacuously,
+        # which my own sabotage proved. A test that iterates the very
+        # constant it guards measures nothing about it. These are
+        # §5.3's own words; the constant is checked against them
+        # separately.
+        for status in ("canceled", "merged", "reassigned"):
+            card, wo, ref = self._linked()
+            self.assertEqual(
+                record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                            result=PollResult(their_ref=ref,
+                                              status=status)),
+                "conflict_detected", f"{status} was adopted as a status")
+            state, _, _ = self._wo_row(wo)
+            self.assertEqual(state, "linked",
+                             f"the projection SYNCED on {status}")
+            lit, payload = self._seals(card)[-1]
+            self.assertEqual(lit, "workorder.conflict_detected")
+            self.assertIn(status, payload["reason"])
+            self.assertEqual(payload["operator_task_surface"],
+                             "absent (AC-7)",
+                             "the conflict is sealed and the record "
+                             "does not say the operator cannot see it")
+
+    def test_a_POLL_ANSWERING_FOR_ANOTHER_ID_is_a_CONFLICT(self):
+        """The sharpest divergence: the join object and the record of
+        record disagree about WHICH foreign row this is. Adopting that
+        status would attach a card to someone else's work order."""
+        card, wo, _ref = self._linked()
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref="SOMEONE-ELSES",
+                                          status="in_progress")),
+            "conflict_detected")
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual(lit, "workorder.conflict_detected")
+        self.assertIn("different work-order id", payload["reason"])
+
+    def test_a_POLL_REFUSES_an_UNTRANSLATED_STATUS_and_an_UNCROSSED_ROW(self):
+        """Two-sided honesty. The status vocabulary is OURS and each
+        adapter translates its vendor's words into it — so a word we
+        cannot read is one we must not act on. And a row that never
+        crossed has no foreign record to poll; treating one as polled
+        would invent a crossing."""
+        card, wo, ref = self._linked()
+        with self.assertRaises(ValueError):
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref,
+                                          status="Werk Afgerond"))
+        uncrossed = self._routed_card()
+        wo2, _ = draft_work_order(self.conn, tenant_id=T1,
+                                  card_id=uncrossed, port=StubbedVendor())
+        with self.assertRaises(ValueError):
+            record_poll(self.conn, tenant_id=T1, wo_id=wo2,
+                        result=PollResult(their_ref="X",
+                                          status="in_progress"))
+        self.assertEqual(len(self._seals(card)), 3,
+                         "a refused poll sealed something")
+
+    def test_EVERY_DIVERGENT_STATUS_is_IN_the_translated_vocabulary(self):
+        """A divergence the vocabulary cannot express is a divergence
+        the poll path refuses before it can seal a conflict — so the
+        two sets must agree. Derived, not eyeballed."""
+        self.assertEqual(
+            set(DIVERGENT_STATUS), {"canceled", "merged", "reassigned"},
+            "the divergent set is not §5.3's three named cases — "
+            "'canceled/merged/reassigned WOs' is the sentence, and "
+            "emptying this tuple is how a divergence becomes a silent "
+            "sync")
+        self.assertTrue(set(DIVERGENT_STATUS) <= set(FOREIGN_STATUS))
+        self.assertEqual(len(set(FOREIGN_STATUS)), len(FOREIGN_STATUS))
+
     def test_the_conflict_matrix_says_THEIRS_for_WO_fields_and_CARD_for_ours(self):
         """§5.3's ownership law as data, both directions — and the
         card's three tracks must never be theirs, because a CMMS

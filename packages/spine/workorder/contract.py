@@ -247,6 +247,23 @@ class PollResult:
     assignee: str | None = None
 
 
+#: **THE STATUS VOCABULARY IS OURS, AND THE ADAPTER TRANSLATES INTO
+#: IT.** §5.3's divergence cases are "canceled/merged/reassigned WOs",
+#: and a vendor spells those a dozen ways. Guessing a foreign system's
+#: words would be a hand-picked list of someone else's vocabulary —
+#: so each adapter maps its vendor's status into this closed set, and
+#: nothing here ever pattern-matches a CMMS's spelling.
+FOREIGN_STATUS = ("in_progress", "closed", "canceled", "merged",
+                  "reassigned")
+
+#: The three §5.3 names outright: a work order that was CANCELED,
+#: MERGED into another, or REASSIGNED elsewhere has diverged from the
+#: card that believes it is being worked. Divergence raises an operator
+#: task and seals `workorder.conflict_detected` — it never silently
+#: syncs, because the card's own tracks are ours (see CONFLICT_MATRIX)
+#: and a foreign system deciding them is the thing this refuses.
+DIVERGENT_STATUS = ("canceled", "merged", "reassigned")
+
 #: §5.3's conflict matrix as data: which side owns which fields when
 #: poll-to-track finds both moved. Their record wins WO fields; ours
 #: wins the card's tracks. Divergence outside this map seals

@@ -18,7 +18,8 @@ import psycopg
 from packages.spine.route.apply import _actor, _card_is_elevated
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
-    Refused, idempotency_key, is_name_shaped)
+    DIVERGENT_STATUS, FOREIGN_STATUS, Refused, idempotency_key,
+    is_name_shaped)
 
 
 def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
@@ -267,6 +268,94 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                        "manual_entry_available": True,
                        **_actor("workorder.push")})
     return wo_id, outcome
+
+
+def record_poll(conn, *, tenant_id: str, wo_id: str,
+                result: PollResult) -> str:
+    """§5.3's POLL-TO-TRACK, as far as Phase 1 can honestly take it.
+
+    **THE FEED IS ABSENT AND THAT IS DECLARED, NOT HIDDEN.** Nothing in
+    this phase polls anything: the bulk-change damper, the unlinked-WO
+    reverse scan, and real divergence detection all need a foreign
+    system that moves, and G-17's scope entry names them not-landing.
+    What lands is what the scope entry says lands — the conflict matrix
+    as data and the path that SEALS a divergence — driven by a
+    `PollResult` the caller supplies. When Phase 2 wires a tracker, it
+    calls this; nothing else changes.
+
+    **THEIR RECORD WINS WORK-ORDER FIELDS; THE CARD OWNS ITS OWN
+    TRACKS** (`CONFLICT_MATRIX`). So a foreign status moves the
+    PROJECTION and never the card: §5.4 lets a CMMS `closed` advance
+    the resolve track to `work_done` ONLY, and resolve-track advances
+    ride the assignment slice per the statespec's own note. This
+    function does not touch `spine.cards`, and a witness asserts that.
+
+    Divergence — canceled, merged, reassigned — does not sync at all.
+    It seals `workorder.conflict_detected` and leaves the projection
+    where it stands, because "their record won" is a rule about
+    FIELDS, not a licence for a foreign system to decide that a card
+    nobody is working on is finished."""
+    if result.status not in FOREIGN_STATUS:
+        raise ValueError(
+            f"{result.status!r} is not in the translated status "
+            f"vocabulary {FOREIGN_STATUS}. An adapter maps its vendor's "
+            "words into this set; a status we cannot read is one we "
+            "must not act on")
+    with conn.cursor() as cur:
+        cur.execute("SELECT card_id, state, their_ref FROM "
+                    "spine.work_orders WHERE tenant_id = %s AND wo_id = %s",
+                    (tenant_id, wo_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no work order {wo_id}")
+    card_id, state, their_ref = str(row[0]), row[1], row[2]
+    if their_ref is None:
+        raise ValueError(
+            f"work order {wo_id} has not crossed: there is no foreign "
+            "record to poll, and treating one as polled would invent a "
+            "crossing")
+    if result.their_ref != their_ref:
+        # A poll answering about a DIFFERENT id is divergence of the
+        # sharpest kind — the join object and the record of record
+        # disagree about which foreign row this is.
+        _seal_conflict(conn, tenant_id, card_id, wo_id, result,
+                       "the poll answered for a different work-order id")
+        return "conflict_detected"
+    if result.status in DIVERGENT_STATUS:
+        _seal_conflict(conn, tenant_id, card_id, wo_id, result,
+                       f"their record reports {result.status!r}, which "
+                       "diverges from a card that believes this work is "
+                       "in hand")
+        return "conflict_detected"
+
+    to = "closed" if result.status == "closed" else "status_synced"
+    literal = ("workorder.closed" if to == "closed"
+               else "workorder.status_changed")
+    _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
+          expect=state, to=to, literal=literal,
+          payload={"wo_id": wo_id, "their_ref": their_ref,
+                   "their_status": result.status,
+                   "their_assignee": result.assignee,
+                   "card_tracks_untouched": True,
+                   **_actor("workorder.poll")})
+    return to
+
+
+def _seal_conflict(conn, tenant_id, card_id, wo_id, result, reason):
+    """Seal `workorder.conflict_detected` and leave the projection
+    standing. §5.3: divergence "raises an operator task" — and the task
+    surface is the operator screen, which is AC-7 debt. Named here so
+    the gap is visible where the code is: today the conflict is SEALED
+    and no screen shows it."""
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _seal(cur, tenant_id, card_id, "workorder.conflict_detected", {
+                "wo_id": wo_id, "their_ref": result.their_ref,
+                "their_status": result.status,
+                "their_assignee": result.assignee,
+                "reason": reason,
+                "operator_task_surface": "absent (AC-7)",
+                **_actor("workorder.poll")})
 
 
 def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
