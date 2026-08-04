@@ -16,12 +16,13 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~09:30 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~11:05 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`56c7aad`** (pushed) · **ORACLE GREEN, one process: 456 python
-> defined = collected = ran · pins ✓ · apply harness ✓ over migrations
-> `0015`–`0043`** · tree clean · remote current.
+> Head **`1419019`** (pushed) · **ORACLE GREEN, one process: 462 python
+> defined = collected = ran (measured before writing) · pins ✓ · apply
+> harness ✓ over migrations `0015`–`0044`** · tree clean · remote
+> current.
 >
 > **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
 > "464 defined". **The true count is 451** (ast census and
@@ -89,11 +90,44 @@ sorted; checked items are pruned once their proof is in the record.*
 > AND I HAD PREDICTED AND LABELLED IT**, which means I shipped a law
 > knowing it had no witness. Written now; the mutant dies.
 >
-> Remaining in G-17: **a SECOND RIDER** (this cure set is larger than
-> the first and no fresh eye has read it), then
-> `workorder.conflict_detected` + `status_synced` coverage, then the
-> close. Scope + the not-landing list: the G-17 entry below, law for
-> this slice.
+> **THE SECOND RIDER RAN: 8 of 9 DISCHARGED, N9 honestly docketed —
+> and it found two P2s + eight P3s. All cured at `1419019`, sabotage
+> 8/8 with every anchor landing.**
+>
+> **The finding that matters, and it is about me.** `0043` §① says
+> *"the filter was on the untrusted half and the crash on the trusted
+> one"* — and **the same commit re-created that defect one field
+> over**: it gave the packet's `graph_release` a hard shape
+> REQUIREMENT and gave the release registry no law, so a release
+> lawfully named `'meridian ridge graph v1'` became the release IN
+> FORCE and killed composition AND the manual fallback with an
+> uncaught error. `0044` puts the law where a release is made. Second:
+> **`linked` had come to mean two things on the row** — a human
+> ASSERTING they keyed a work order in and a wire CONFIRMING it were
+> indistinguishable without joining the seal, which is `0042`'s own
+> ratio unapplied to its sibling, on the soul law itself.
+> **And my `received_at` cure ONLY MOVED THE CRASH** — handing the
+> DateStyle dependency to the driver, which refuses to parse at all
+> under `SQL, DMY`. Running it is what showed me. Formatted in SQL
+> now, so neither the GUC nor the parser is in the path.
+> Also cured: two card-edge shapes still escaped the coherence law
+> (transitive edges; composite keys with NULLABLE tenancy, which MATCH
+> SIMPLE switches off) — one law at the right level replaces both, and
+> stating it too broadly first indicted three LAWFUL tables · **the
+> gate still carried my own N3 defect** (`nspname IN (…)` and
+> `relkind='r'`), so an RLS-less `graph` table printed GREEN; widened
+> and re-proven against the rider's exact planting · `their_ref`/
+> `actor_ref` took free prose · the shared predicate was DEAD with a
+> docstring naming callers it lacked · `$` vs `\Z` made the two
+> enforcement halves agree by luck · the elevated tally widened
+> silently while its sibling stayed withheld.
+>
+> Remaining in G-17: `workorder.conflict_detected` +
+> `status_synced` coverage (in scope, unwitnessed), then the close —
+> **and a third reading is owed on this cure set before the close, on
+> the evidence that each of the last two found real P1/P2s in the
+> one before.** Scope + not-landing list: the G-17 entry below, law
+> for this slice.
 >
 > **⚠ DOCKETED, not cured (rider N9):** two concurrent test runs on one
 > machine corrupt each other's scratch database — `db_util` uses a
