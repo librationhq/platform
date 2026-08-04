@@ -650,6 +650,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `meta` is projected WHOLE rather than key by key so the next
     # ratified key cannot be silently dropped.
     "0052": ["CREATE OR REPLACE VIEW"],
+    # 0055 REPLACES `spine.a_declaration_is_the_members_own()` after
+    # a door refused 0054 on two counts, both about a member's own
+    # record. It is a STRENGTHENING wearing the flagged shape:
+    #  · `target_kind` joins the immutability tuple — 0006 calls it
+    #    "D-047's descended type domain", i.e. HALF the member's
+    #    target, and the door landed an UPDATE of it;
+    #  · a revocation is CLOSED once made. The door moved one
+    #    BACKWARD (manufacturing the alibi that the member had
+    #    withdrawn before an incident nobody warned them about) and
+    #    FORWARD to 2099 (which drops them from TODAY's audience,
+    #    since the reader filters `revoked_at IS NULL`);
+    #  · a future-dated revocation is refused outright.
+    # The replacement REMOVES no branch: the DELETE refusal, the
+    # un-revocation refusal and the rewritability refusal all
+    # survive verbatim. RE-WITNESSED in test_criteria_declared by
+    # name, each sabotage caught: `test_A_REVOCATION_IS_MADE_ONCE_
+    # AND_NEVER_MOVED`, `test_TARGET_KIND_IS_HALF_THE_TARGET_AND_IS_
+    # NOT_REWRITABLE`, `test_A_DECLARATION_CANNOT_BE_TRUNCATED_AWAY`.
+    "0055": ["CREATE OR REPLACE FUNCTION"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

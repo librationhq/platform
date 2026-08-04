@@ -138,6 +138,51 @@ class Audience:
     unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
 
 
+def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
+    """§5.5's anti-locating guard: person-membership reads happen inside
+    an ACTIVE CARD CONTEXT.
+
+    **THIS IS ONE FUNCTION BECAUSE I WROTE THE CHECK TWICE AND GOT IT
+    WRONG THE SECOND TIME.** A door found `resolve_people` treating
+    "active" as a non-empty string; I cured it there — and then wrote
+    `union_declared_dependencies` **in the same file, one hundred lines
+    down, with the identical defect**, on the table whose own migration
+    argues it is GRAVER. A second door found that. **ONE REFEREE FOR
+    ALL COPIES OF A LAW**, and a law worth curing is worth extracting.
+
+    The card must EXIST, be THIS TENANT's, and not be a §5.9 TERMINAL —
+    derived from the ratified set, so §5.9 adding one tightens both
+    callers the same day.
+    """
+    from packages.spine.statespec.model import TERMINALS
+    if not card_id or not card_id.strip():
+        raise ValueError(
+            "§5.5: person-membership reads happen inside an ACTIVE CARD "
+            "CONTEXT. This one has none")
+    # A card id that is not a uuid makes the CAST raise a psycopg error
+    # from inside the guard — the same shape the tenancy guard was
+    # refused for, in a message that never says what was wrong.
+    try:
+        cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s", (tenant_id, card_id.strip()))
+        card = cur.fetchone()
+    except Exception as exc:
+        raise ValueError(
+            f"card {card_id!r} is not a readable card id "
+            f"({exc.__class__.__name__}), so this read has no card "
+            "context — §5.5 makes reads outside one an anomaly") from exc
+    if card is None:
+        raise ValueError(
+            f"card {card_id!r} does not exist in this tenant, so this "
+            "read has no card context at all — §5.5 makes reads outside "
+            "one an access-logged anomaly")
+    if card[0] in {b.value for b in TERMINALS}:
+        raise ValueError(
+            f"card {card_id!r} is {card[0]!r}, a §5.9 TERMINAL: who is "
+            "affected is not a question a closed card asks, and §5.5 "
+            "says these reads happen inside an ACTIVE card context")
+
+
 def _relation_classes(cur) -> tuple[str, ...]:
     """The membership classes the SCHEMA ratifies, asked of the catalog.
 
@@ -241,28 +286,7 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
     # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
     # GUC set → 1.
     assert_session_tenant(cur, tenant_id)
-    # **"ACTIVE" MEANT NON-EMPTY-STRING, AND A DOOR SAID SO.** It passed
-    # `'not-a-card-at-all'`, a card id that does not exist, and a single
-    # space — all accepted, on the guard that cures the
-    # where-will-this-person-be map. `card_id` was never used in a
-    # query. It is now: the card must EXIST, be THIS TENANT's, and not
-    # be a §5.9 TERMINAL. Derived from the ratified terminal set, so
-    # §5.9 adding one tightens this the same day.
-    from packages.spine.statespec.model import TERMINALS
-    cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
-                "AND card_id = %s", (tenant_id, card_id))
-    card = cur.fetchone()
-    if card is None:
-        raise ValueError(
-            f"card {card_id!r} does not exist in this tenant, so this "
-            "person-membership read has no card context at all — §5.5 "
-            "makes reads outside one an access-logged anomaly")
-    if card[0] in {b.value for b in TERMINALS}:
-        raise ValueError(
-            f"card {card_id!r} is {card[0]!r}, a §5.9 TERMINAL: an "
-            "assessment of who is affected is not something a closed "
-            "card asks for, and §5.5 says these reads happen inside an "
-            "ACTIVE card context")
+    assert_active_card(cur, tenant_id, card_id)
     reached = {r.node: r for r in expansion.reached}
     if not reached:
         raise ValueError(
@@ -376,10 +400,7 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     would decide their urgency by a rule nobody wrote.
     """
     assert_session_tenant(cur, tenant_id)
-    if not card_id or not card_id.strip():
-        raise ValueError(
-            "§5.5: a declared dependency names a PERSON and a PLACE; "
-            "reading it happens inside an active card context")
+    assert_active_card(cur, tenant_id, card_id)
     reached = {r.node: r for r in expansion.reached}
     if not reached:
         raise ValueError(
@@ -394,7 +415,15 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
             "`declared_depends_on` rule, so §5.5 step 4's `high_need` "
             "flag has no law behind it and every holder would be "
             "silently flagged NOT high-need")
-    blocks = bool(rule.get("high_need_on_blocks"))
+    if "high_need_on_blocks" not in rule:
+        raise ValueError(
+            "the ratified `declared_depends_on` rule carries no "
+            "`high_need_on_blocks` key, so every holder would be "
+            "silently flagged NOT high-need — a person's urgency "
+            "downgraded by a MISSING dict key. `ontology_types.meta` is "
+            "`jsonb NOT NULL DEFAULT '{}'` with no key constraint, so a "
+            "release may lawfully ratify the rule without it")
+    blocks = bool(rule["high_need_on_blocks"])
 
     cur.execute(
         "SELECT target_ref, member_ref, relation FROM "
@@ -404,7 +433,9 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         "ORDER BY target_ref, member_ref, relation",
         (tenant_id, sorted(reached)))
     added = []
+    hit = set()
     for target_ref, member_ref, relation in cur.fetchall():
+        hit.add(target_ref)
         step = reached[target_ref]
         added.append(Recipient(
             member_ref=member_ref, entity_ref=target_ref,
@@ -412,5 +443,23 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
             source="member.declaration", as_of=None,
             stale=False, high_need=blocks, declared=True,
             under_doubt=step.under_doubt))
-    return replace(audience,
-                   recipients=audience.recipients + tuple(added))
+    # **THE SAME SILENT MISS THE SIBLING ALREADY REPORTS.** Nothing
+    # gives `graph.nodes.node_id` and `declared_dependencies.target_ref`
+    # a shared normalization law, so a case-skewed declaration dropped a
+    # member who ASKED to be told — with zero signal — on the very class
+    # §5.5 flags `high_need`. Reported, never joined case-insensitively.
+    unmatched = sorted(set(reached) - hit)
+    skew = ()
+    if unmatched:
+        cur.execute(
+            "SELECT DISTINCT target_ref FROM spine.declared_dependencies "
+            "WHERE tenant_id = %s AND revoked_at IS NULL "
+            "  AND lower(target_ref) = ANY(%s) ORDER BY 1",
+            (tenant_id, [e.lower() for e in unmatched]))
+        skewed = {r[0].lower() for r in cur.fetchall()}
+        skew = tuple(e for e in unmatched if e.lower() in skewed)
+    return replace(
+        audience,
+        recipients=audience.recipients + tuple(added),
+        possible_ref_case_mismatch=tuple(
+            sorted(set(audience.possible_ref_case_mismatch) | set(skew))))

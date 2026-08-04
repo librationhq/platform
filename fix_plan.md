@@ -1263,6 +1263,70 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 583 defined = 583 ran · pins ✓ · apply
       ✓ over 54 migration files `0001`–`0054`.**
 
+      **── THE DOOR ON `7e152a1` REFUSED — P0 + FOUR P1 (2026-08-05) ──**
+      **⚠⚠ THE P0 IS THE SHARPEST INSTANCE OF THIS CAMPAIGN'S DEFECT
+      CLASS YET: I WROTE THE CURE AND THEN WROTE THE DEFECT AGAIN, IN
+      THE SAME FILE, ONE HUNDRED LINES DOWN, IN THE SAME TURN.**
+      `resolve_people` checks the card EXISTS, is THIS TENANT's and is
+      not a §5.9 TERMINAL — with a comment saying a door made me do it.
+      `union_declared_dependencies` checked that a string was non-blank.
+      The door passed `'not-a-card-at-all'` and a CLOSED card and both
+      were accepted, **on the table whose own migration argues it is
+      GRAVER**. My witness was named `..._REFUSES_EVERY_SILENT_ZERO` and
+      tested one. **CURED AS ONE REFEREE** (`assert_active_card`), used
+      by both — a law worth curing is worth extracting.
+      **D5 (P1) — A REVOCATION COULD NOT BE UNDONE, BUT IT COULD BE
+      MOVED.** The door moved one BACKWARD — **manufacturing exactly the
+      alibi `0054`'s DELETE branch exists to prevent: the record now
+      says the member had already withdrawn before an incident nobody
+      warned them about** — and FORWARD to 2099, which **drops them from
+      TODAY's audience**, because the reader filters `revoked_at IS
+      NULL` with no clock. `0055`: a revocation is MADE ONCE, never
+      moved, never future-dated, and closes the declaration.
+      **D4 (P1) — `target_kind` WAS MISSING FROM THE IMMUTABILITY
+      TUPLE**, and `0006` calls it *"D-047's descended type domain"* —
+      half the member's target. **The commit that shipped it confessed
+      the exact lesson it was breaking** (*"GREP FOR THE INCUMBENT MEANS
+      THE ALTERs TOO"*): I found the column for the column-list witness
+      and did not carry it four lines into the trigger.
+      **D3 (P1) — THE `high_need` REFUSAL WAS ONE BRANCH SHORT.** It
+      fired only when the RULE was absent; a rule ratified WITHOUT
+      `high_need_on_blocks` flagged every holder not-high-need — **a
+      person's urgency downgraded by a missing dict key**, and
+      `ontology_types.meta` is `jsonb DEFAULT '{}'` with no key
+      constraint, so that release is lawful. Refuses now, witnessed on a
+      probe ontology of its own.
+      **D2 (P1) — A MEMBER WHO ASKED TO BE TOLD WAS SILENTLY MISSED** on
+      a case-skewed ref, with zero signal, on the class §5.5 flags
+      `high_need` — while the sibling forty lines up already reports
+      exactly that. Reported now, still never joined case-insensitively.
+      **D10 (P2) — TRUNCATE ERASED EVERY DECLARATION** without firing a
+      `FOR EACH ROW` trigger; `0006` already knew to write the
+      statement-level half.
+      **SEVEN SABOTAGES, ALL CAUGHT.** And the P0's own witness needed a
+      further fix: `'not-a-card-at-all'` raised a psycopg CAST error
+      from inside the guard rather than a refusal naming the problem —
+      the same shape the tenancy guard was refused for.
+      **NOT CURED, DOCKETED:** the `SECURITY INVOKER` residual is
+      DISCLOSED for the mirror and was silently dropped from this
+      table's copy of the witness — `0051`'s own horror, *"the next
+      reviewer reads the label and stops looking"* · all five of
+      `0054`'s CHECKs have **no witness** and two are misnamed (they
+      accept 2099) · step 4 applies whatever ontology the caller hands
+      it and never checks the release the expansion PINNED · no third
+      case for "every declaration here was revoked" · `target_kind` is
+      silently ignored on read with no decision recorded (the door
+      checked and found **no wrong-notification reachable today** —
+      `graph_nodes`' PK makes one ref one entity — so it is a
+      transparency defect, not a P0) · the role witness FILTERS the
+      `pg_` roles the mirror's NAMES · `stale=False`/`as_of=None` are
+      asserted for every declared recipient though `placed_at` exists ·
+      no uniqueness, so a re-placed declaration is two recipients ·
+      **E10.6's SEE half is unbuilt while the commit said the promise
+      "is enforced" — only REVOCABLE is.**
+      **ORACLE GREEN one process: 588 defined = 588 ran · pins ✓ · apply
+      ✓ over 55 migration files `0001`–`0055`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

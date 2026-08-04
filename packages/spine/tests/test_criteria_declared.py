@@ -163,19 +163,118 @@ class DeclaredDependencies(unittest.TestCase):
                     ontology_release="no-such-ontology/v0")
 
     def test_THE_INPUT_BOUNDARY_REFUSES_EVERY_SILENT_ZERO(self):
+        """**ITS NAME SAYS EVERY AND IT TESTED ONE.** A door passed
+        `'not-a-card-at-all'` and a CLOSED card and both were accepted —
+        because this function checked that a string was non-blank while
+        its sibling ONE HUNDRED LINES UP, in the same file, already
+        checked existence, tenant and terminal state. **I wrote the cure
+        and then wrote the defect again.** Both call one referee now."""
         exp = self._reach("asset-elevator-f")
         with self.conn.cursor() as cur:
-            with self.assertRaises(ValueError):          # no card context
-                union_declared_dependencies(
-                    cur, tenant_id=T1, card_id="  ", expansion=exp,
-                    audience=Audience(recipients=()),
-                    ontology_release=self.ontology)
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,'merged','none','none') "
+                        "RETURNING card_id", (T1,))
+            closed = str(cur.fetchone()[0])
+        for bad, why in ((" ", "blank"),
+                         ("not-a-card-at-all", "not a card id at all"),
+                         ("00000000-0000-4000-8000-0000dead0002", "no such card"),
+                         (closed, "a §5.9 TERMINAL card")):
+            with self.subTest(card=why), self.assertRaises(ValueError):
+                with self.conn.cursor() as cur:
+                    union_declared_dependencies(
+                        cur, tenant_id=T1, card_id=bad, expansion=exp,
+                        audience=Audience(recipients=()),
+                        ontology_release=self.ontology)
+        with self.conn.cursor() as cur:
             with self.assertRaises(ValueError):          # nothing reached
                 union_declared_dependencies(
                     cur, tenant_id=T1, card_id=CARD,
                     expansion=Expansion(reached=(), truncated_at_depth=False),
                     audience=Audience(recipients=()),
                     ontology_release=self.ontology)
+
+    def test_A_CASE_SKEWED_DECLARATION_IS_A_NAMED_MISS(self):
+        """A member who placed their OWN standing request was dropped
+        with zero signal on a case-skewed ref — on the class §5.5 flags
+        `high_need`. The sibling already reports this; step 4 did not."""
+        self._declare("ASSET-CASE")
+        got = self._union(self._reach("asset-case"))
+        self.assertEqual(got.recipients, ())
+        self.assertEqual(got.possible_ref_case_mismatch, ("asset-case",))
+
+    def test_A_REVOCATION_IS_MADE_ONCE_AND_NEVER_MOVED(self):
+        """A door moved a revocation BACKWARD — manufacturing the alibi
+        that the member had already withdrawn before an incident they
+        were not warned about — and FORWARD to 2099, which drops them
+        from today's audience because the reader filters
+        `revoked_at IS NULL`."""
+        ref = self._declare("asset-elevator-i")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException) as c:
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "revoked_at = %s WHERE member_ref = %s",
+                            (datetime(2099, 1, 1, tzinfo=timezone.utc), ref))
+            self.assertIn("future-dated", str(c.exception))
+        with self.conn.cursor() as cur:   # the member's real revocation
+            cur.execute("UPDATE spine.declared_dependencies SET revoked_at "
+                        "= now() WHERE member_ref = %s", (ref,))
+            self.assertEqual(cur.rowcount, 1)
+        with self.conn.cursor() as cur:   # …and it is CLOSED
+            with self.assertRaises(psycopg.errors.RaiseException) as c:
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "revoked_at = %s WHERE member_ref = %s",
+                            (NOW - timedelta(days=30), ref))
+            self.assertIn("already revoked", str(c.exception))
+
+    def test_TARGET_KIND_IS_HALF_THE_TARGET_AND_IS_NOT_REWRITABLE(self):
+        """`0006` calls it *"D-047's descended type domain"*. `0054`'s
+        immutability tuple omitted it — in the commit that confessed
+        *"GREP FOR THE INCUMBENT MEANS THE ALTERs TOO"*."""
+        ref = self._declare("asset-elevator-j", kind="asset")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException) as c:
+                cur.execute("UPDATE spine.declared_dependencies SET "
+                            "target_kind = 'space' WHERE member_ref = %s",
+                            (ref,))
+            self.assertIn("not rewritable", str(c.exception))
+
+    def test_A_DECLARATION_CANNOT_BE_TRUNCATED_AWAY(self):
+        """`0054`'s trigger was FOR EACH ROW, which TRUNCATE does not
+        fire — `0006` already knew to write the statement-level half."""
+        self._declare("asset-elevator-k")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                cur.execute("TRUNCATE spine.declared_dependencies")
+
+    def test_A_RULE_WITHOUT_THE_FLAG_REFUSES(self):
+        """The refusal was one branch short: it fired only when the RULE
+        was absent. `ontology_types.meta` is `jsonb NOT NULL DEFAULT
+        '{}'` with no key constraint, so a release may lawfully ratify
+        `declared_depends_on` WITHOUT `high_need_on_blocks` — and every
+        holder would be silently flagged not-high-need by a MISSING DICT
+        KEY. Witnessed on a probe ontology of its own, because
+        `ontology_types` is INSERT-ONLY and mutating the ratified one
+        poisons the suite."""
+        probe = "probe-ontology-no-highneed/v0"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'ontology','founder (G-19)',"
+                "'2026-08-05','probe: the flag omitted') "
+                "ON CONFLICT DO NOTHING", (probe,))
+            cur.execute("INSERT INTO spine.ontology_types (release_id, kind, "
+                        "name, meta) VALUES (%s,'edge',"
+                        "'declared_depends_on','{\"expands\": \"terminal\"}')",
+                        (probe,))
+        self._declare("asset-elevator-l")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError) as c:
+                union_declared_dependencies(
+                    cur, tenant_id=T1, card_id=CARD,
+                    expansion=self._reach("asset-elevator-l"),
+                    audience=Audience(recipients=()),
+                    ontology_release=probe)
+            self.assertIn("high_need_on_blocks", str(c.exception))
 
     # ── THE DOCKETED DECISION: 0051's laws, applied here too ─────────
     def test_NO_RELATION_ANYWHERE_DEPENDS_ON_THE_DECLARATIONS(self):
