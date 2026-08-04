@@ -240,7 +240,7 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 61,
+            len(self.surfaces), 62,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (60→61 was 0040's "
             "spine.work_orders — ungranted to every reader, which this "
@@ -249,7 +249,11 @@ class AccessMatrixTest(unittest.TestCase):
             "came and went — a door refused the view for carrying a "
             "NAMED HUMAN tenant-wide — leaving §5.4's assignment on "
             "0007's `spine.assignment_states`, ungranted to every role "
-            "and projected by nothing.) If a migration added it: "
+            "and projected by nothing. 61→62 is 0050's "
+            "`spine.memberships` — §5.5's SIS mirror, GRANTED TO NO "
+            "ROLE AT ALL because the only lawful reader is the criteria "
+            "engine's typed joins, which this matrix proves by its "
+            "absence from every GRANTED cell.) If a migration added it: "
             "confirm which roles may reach it (usually NONE — it should "
             "appear in no GRANTED cell), then move this number.")
         self.assertEqual(

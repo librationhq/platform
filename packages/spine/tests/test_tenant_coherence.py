@@ -341,10 +341,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 298,
+            len(triggers), 302,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(was 298, measured 2026-08-04 · 0048's +8 went back out "
-            "with 0049's DROP). A migration that adds a "
+            "(was 302, measured 2026-08-04 · 0050's memberships "
+            "mirror adds +4 for its one tenant FK). A migration that "
+            "adds a "
             "foreign key to a tenant-scoped table moves this; a "
             "derivation that narrows back to a named list drops it far, "
             "which is exactly what this number exists to show.")

@@ -556,6 +556,75 @@ sorted; checked items are pruned once their proof is in the record.*
       AI-proposed expansion `impact.expanded` (an operator ratification
       flow needing the console) · the operator screens (AC-7 debt) ·
       `impact.danger_flagged` (§5.5's danger class rides §5.8).
+      **── PIECE 1 BUILT · `0050` THE MEMBERSHIPS MIRROR ──**
+      **NOT DONE FIRST: the criteria engine does not exist.** This piece
+      is the mirror it will read and the guard that governs it; nothing
+      resolves an entity to a person yet, nothing writes a membership,
+      and no caller exists. **Meeting times/locations are NOT MODELLED
+      by decision** — §5.5 names them and they are the gravest half of
+      the where-will-this-person-be map; a half-built timetable would
+      put a person's schedule in a table before the guard covering it
+      was designed for timetables. Declared, not forgotten, and the
+      catalog witness is what stops one landing later.
+      **BUILT:** bitemporal — VALID time (`valid_from`/`valid_to`) and
+      ASSERTION time (`as_of`/`mirrored_at`), because §5.5 makes
+      staleness its own DOUBT AXIS and freshness is measurable only from
+      the row · the SIS relation set closed to `residence` /
+      `registration` / `role` · the alphabet law on all three name
+      columns · all four clocks bounded · **a source may not claim
+      freshness from the FUTURE** (`as_of <= mirrored_at`) because a
+      future `as_of` makes stale data look infinitely fresh and
+      **silently switches the doubt-expansion OFF — the one direction
+      that narrows an audience with nobody deciding to.** Interpretive
+      choice stated WITH ITS COST: a fast source clock fails to mirror
+      loudly rather than quietly aging data; if the founder prefers a
+      skew allowance it belongs in the migration as a ratified value,
+      not as a constant I picked. **`entity_ref` is a plain ref, NOT an
+      FK into `graph_nodes`** — the incumbent `declared_dependencies`
+      idiom, and right: graph nodes are RELEASE-scoped, so an FK would
+      orphan every membership the day a release ratifies.
+      **THE ANTI-LOCATING GUARD, AND ITS SHAPE DIFFERS FROM §5.4's.**
+      Neither column locates anyone alone — `member_ref` is a person,
+      `entity_ref` is a place — **the PAIR is the map**, so the law is
+      stated over the pair and every witness iterates it. No role is
+      granted anything (the absence IS the mechanism; §5.5 says the only
+      lawful path is the engine's typed joins), swept over EVERY role
+      with `pg_read_all_data` NAMED not filtered; and no view or rule
+      anywhere may depend on BOTH columns, asked of `pg_depend` so an
+      alias cannot hide it.
+      **8 witnesses, RED-first (measured RED on the missing table, GREEN
+      after). SIX SABOTAGES, ALL SIX CAUGHT AS GENUINE `FAIL`s** — and
+      the KIND was checked, not just the exit code, because that is
+      precisely how I put a false proof in this ledger one slice ago.
+      The two that matter: a locating view built **under aliases**
+      (`member_ref AS who, entity_ref AS whereabouts`) — caught by
+      `pg_depend`, which a name scan could not have — and **a
+      `meeting_room` column landing outside the LOCATING set**, which is
+      G-18's exact defect, pre-empted rather than paid for again.
+      **I REMOVED A WITNESS I HAD WRITTEN, AND SAID WHY.** My
+      cross-tenant test FAILED BY PASSING: a T2 row landed while the
+      session claimed T1, because this suite connects as a SUPERUSER and
+      **a superuser bypasses RLS entirely** — the witness could never
+      reach its own condition. Granting a probe role INSERT would make
+      it pass for PRIVILEGE instead, the empty-witness trap. **The law
+      is proven where it CAN be: the apply harness, live, as a
+      non-superuser, deriving over every non-global table — and I
+      MEASURED that it picked this table up rather than assuming: 53 →
+      54 tables, 45 → 46 policies carrying the tenant predicate on both
+      read and write.** A third restatement here would be the
+      restatement-shaped guard architecture G-17 was refused for.
+      **PINS MOVED, EACH MEASURED THEN WRITTEN:** RI triggers 298 → 302
+      (+4, the one tenant FK) · access-matrix surfaces 61 → 62, with
+      `spine.memberships` in NO granted cell — which is how that matrix
+      proves a table is ungranted to every role. **L6 flagged a `GRANT`
+      that does not exist** — the lint is case-insensitive and matched
+      the word inside my own COMMENT prose. I reworded the prose rather
+      than declare a grant that is not there or loosen a tripwire that
+      was being correctly conservative, and said so in the file so
+      nobody "improves" it back.
+      **ORACLE GREEN one process: 525 defined = 525 ran · pins ✓ · apply
+      ✓ over 50 migration files `0001`–`0050`.**
+
       **⚠ THE RISK, CHECKED BEFORE BUILDING RATHER THAN AFTER — and it
       RESOLVES, which is why it was worth an hour and not an assumption.**
       §5.5 says `coverage_gap` and `truncated_at_depth` carry *"the same
