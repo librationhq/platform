@@ -28,13 +28,16 @@ W1 = NOW + timedelta(hours=6)
 FRESH = timedelta(days=2)
 
 
-class _Expansion:
-    """The step-1 result, as step 3 consumes it. A real `Expansion`
-    needs a seeded graph; step 3 only reads `.reached`, so the seam is
-    exercised with the real `Reached` type and no graph fixture."""
+from packages.spine.criteria.expand import Expansion as _RealExpansion  # noqa: E402
 
-    def __init__(self, reached):
-        self.reached = reached
+
+def _Expansion(reached, **kw):
+    """**THE REAL TYPE, NOT A STUB.** The stub defined only `.reached`,
+    so step 1's `truncated_at_depth` / `unfollowed` / `unknown_seeds`
+    dying at their first consumer was structurally invisible to every
+    test here — a door found exactly that. A fake that is narrower than
+    the real type hides the integration it exists to exercise."""
+    return _RealExpansion(reached=reached, truncated_at_depth=False, **kw)
 
 
 class ResolvePeople(unittest.TestCase):
@@ -212,6 +215,106 @@ class ResolvePeople(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         self.assertEqual(live, 1, "the T2 row is not live in-window, so "
                                   "excluding it proves nothing")
+
+    def test_STEP_ONES_VISIBLE_NARROWINGS_SURVIVE_INTO_THE_AUDIENCE(self):
+        """§5.5 makes hitting the depth bound a VISIBLE narrowing that
+        carries the floor-4 clock, and `unknown_seeds` are entities the
+        release never heard of. **Both reached step 3 and died there** —
+        the inseparability property step 1 was built for, broken by its
+        first caller. A stub `Expansion` with only `.reached` is what
+        made that invisible."""
+        self._member("space-carry")
+        got = self._resolve(_Expansion(
+            self._reach("space-carry").reached,
+            unfollowed=("space-BEYOND",), unknown_seeds=("space-TYPO",)))
+        self.assertEqual(got.unfollowed, ("space-BEYOND",))
+        self.assertEqual(got.unknown_seeds, ("space-TYPO",))
+
+    def test_AN_ENTITY_WHOSE_PEOPLE_WERE_EXCLUDED_IS_NOT_CALLED_EMPTY(self):
+        """**The field built to distinguish honestly was stating a
+        FALSEHOOD.** `with_people` came only from rows the WHERE clause
+        returned, so an entity mid-SIS-re-mirror — old belief
+        superseded, replacement not landed — reported byte-identically
+        to a broom closet. Three cases, three answers."""
+        self._member("space-real")                       # people, included
+        self._member("space-excluded", superseded=NOW)   # people, all excluded
+        got = self._resolve(self._reach("space-real", "space-excluded",
+                                        "hallway-truly-empty"))
+        self.assertEqual(got.entities_without_people, ("hallway-truly-empty",))
+        self.assertEqual(got.entities_whose_people_were_all_excluded,
+                         ("space-excluded",),
+                         "an entity whose people were dropped by MY "
+                         "predicates is being reported as empty")
+
+    def test_THE_WINDOW_BOUNDARY_CONVENTION_IS_DECLARED_AND_WITNESSED(self):
+        """**A door found BOTH equalities unwitnessed and two sabotages
+        surviving.** The pair is coherent under exactly one convention —
+        **half-open validity `[valid_from, valid_to)` × closed window
+        `[start, end]`** — which was stated nowhere, so the obvious
+        future tidy-up (normalizing the comparators) ships green in
+        either direction: `>=` widens the audience, `<` narrows it.
+        Declared here and pinned at both points."""
+        ends_at_start = self._member("space-edge1", valid_to=W0)
+        starts_at_end = self._member("space-edge2", valid_from=W1)
+        got1 = {r.member_ref for r in
+                self._resolve(self._reach("space-edge1")).recipients}
+        got2 = {r.member_ref for r in
+                self._resolve(self._reach("space-edge2")).recipients}
+        self.assertNotIn(ends_at_start, got1,
+                         "validity is HALF-OPEN: a membership ending "
+                         "exactly at the window start is already over")
+        self.assertIn(starts_at_end, got2,
+                      "the window is CLOSED: a membership starting "
+                      "exactly at the window end is inside it")
+
+    def test_A_TIED_SORT_KEY_PRODUCES_INDISTINGUISHABLE_RECIPIENTS(self):
+        """**THE HONEST RESULT OF CHASING A DOOR'S FINDING TO ITS END.**
+
+        It observed that the sort key omitted `valid_from` — which IS in
+        `0051`'s natural key — so two legal in-window rows for the same
+        person/place/relation/source (consecutive housing terms; a
+        re-mirror with a corrected start) tie on the WHOLE key, and
+        predicted the replay-instability it had proved on a sibling
+        query: same call, a different recorded REASON.
+
+        `valid_from` is in the sort now, and the SQL is a total order.
+        **But three sabotages of that change survived, and chasing why
+        is the finding:** the first had no tie to see, the second used a
+        plan flip that cannot discriminate at this table size, and the
+        third — the honest one — showed the effect is UNOBSERVABLE from
+        the public result, because `Recipient` carries no `valid_from`,
+        so two tied rows produce **byte-identical recipients**.
+
+        So the ordering fix is real and harmless, and **the instability
+        the door predicted is not reachable through this API.** What IS
+        reachable is that the same person appears twice, identically —
+        which is the door's separate finding that a "recipient" is a
+        membership row and not a person. §5.5 step 5's dedupe is
+        declared unbuilt; this pins the duplicate so that when dedupe
+        lands, it lands against a witnessed fact. **I am not claiming a
+        proof I could not produce.**"""
+        ref = "member-terms-1"
+        with self.conn.cursor() as cur:
+            for vf in (NOW - timedelta(days=20), NOW - timedelta(days=200)):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'space-terms','residence',"
+                    "%s,'sis.housing',%s,%s)",
+                    (T1, ref, vf, NOW - timedelta(hours=1), NOW))
+        got = self._resolve(self._reach("space-terms"))
+        rows = [r for r in got.recipients if r.member_ref == ref]
+        self.assertEqual(len(rows), 2,
+                         "the tie was not built, so this witness sees "
+                         "nothing")
+        self.assertEqual(rows[0], rows[1],
+                         "the tied rows are distinguishable after all — "
+                         "then the ordering DOES affect the recorded "
+                         "reason and this needs a real ordering witness")
+        self.assertEqual(len({r.member_ref for r in rows}), 1,
+                         "one person is counted twice — dedupe (§5.5 "
+                         "step 5) is declared unbuilt, and this is the "
+                         "fact it must fix")
 
     # ── the input boundary, which is where two doors found the defect ─
     def test_EVERY_INPUT_THAT_COULD_SILENTLY_SHORTEN_THE_ANSWER_REFUSES(self):

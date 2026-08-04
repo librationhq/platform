@@ -22,14 +22,34 @@ T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000000002"
 NOW = datetime(2026, 8, 4, 12, 0, tzinfo=timezone.utc)
 
-#: The READ paths that compute a SET from a tenant-scoped table — the
-#: shape where zero rows is mistaken for "nothing to do" instead of
-#: becoming a typed refusal. A single-row lookup is NOT in this class:
-#: it raises and the caller is told.
-GUARDED = ("packages/spine/criteria/expand.py",
-           "packages/spine/criteria/people.py",
-           "packages/spine/assign/store.py")
-
+#: **EXEMPT, EACH WITH ITS REASON.** Everything else in the package that
+#: computes a SET from a tenant-scoped table must call the one guard.
+#: The previous version of this witness was a THREE-ELEMENT LITERAL LIST
+#: of the modules I had already fixed — so a fourth reader was invisible
+#: by construction, and a door found one: `triage/order.py` carried its
+#: own private copy of the law and emitted the exact message
+#: (`the session context is None`) this guard exists to replace.
+#: **DERIVE, NEVER ENUMERATE** — the list below is the exemptions, not
+#: the subjects.
+EXEMPT = {
+    # MEASURED, not guessed: these are the modules the sweep below
+    # actually finds and that do NOT call the guard. Each needs a
+    # reason, and the reason has to be true.
+    #
+    # `_connect` sets the GUC and says why — but `drain_tick(conn, …)`
+    # is public and takes any connection. A REAL residual, docketed in
+    # fix_plan.md rather than waved through here.
+    "packages/spine/intake/worker.py":
+        "connect-time context; the public drain_tick(conn) residual is docketed",
+    # Reads `graph.*` DEFINER views, not `spine` base tables, and
+    # refuses when no release is in force.
+    "packages/spine/route/resolve.py":
+        "reads graph.* views and raises when no release is in force",
+    # `head_seq, head_hash = cur.fetchone()` raises TypeError on None —
+    # loud BY ACCIDENT, not by design. Docketed.
+    "packages/spine/store/fold.py":
+        "loud by accident (unpacking None), not by design; docketed",
+}
 
 class TenancyGuard(unittest.TestCase):
     @classmethod
@@ -116,24 +136,82 @@ class TenancyGuard(unittest.TestCase):
                 cur.execute("DROP ROLE IF EXISTS probe_engine_role")
 
     def test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD(self):
-        """**ONE REFEREE FOR ALL COPIES OF A LAW.** `expand.py` carried
-        this check inline; the sibling in `people.py` was never swept
-        and `assign/store.py` had the same hole a third time. Asserted
-        against each module's SOURCE so a fourth copy — or a deletion —
-        is visible."""
+        """**DERIVED OVER THE PACKAGE, NOT OVER A LIST I MAINTAIN.**
+
+        The first version of this witness looped over three module paths
+        — the three I had already fixed — so a fourth reader was
+        invisible by construction. A door found `triage/order.py`
+        carrying its own copy of the law, emitting the exact message
+        this guard replaced. **The ledger recorded "exactly three such
+        readers exist" and that was false.**
+
+        The subjects are found now: any module that both computes a SET
+        (`fetchall`) and filters on `tenant_id` must call the guard, or
+        be EXEMPT with a written reason. A new one is caught the day it
+        lands."""
         repo = pathlib.Path(__file__).resolve().parents[3]
-        for rel in GUARDED:
-            src = (repo / rel).read_text()
-            with self.subTest(module=rel):
-                self.assertIn("assert_session_tenant(cur, tenant_id)", src,
-                              f"{rel} computes a set from a tenant-scoped "
-                              "table without asserting the session can see "
-                              "that tenant — zero rows would read as "
-                              "'nothing to do'")
-                self.assertNotIn(
-                    'cur.execute("SELECT spine.current_tenant()")', src,
-                    f"{rel} carries its OWN copy of the check instead of "
-                    "calling the one guard")
+        pkg = repo / "packages" / "spine"
+        offenders = []
+        subjects = 0
+        for f in sorted(pkg.rglob("*.py")):
+            rel = str(f.relative_to(repo))
+            if "/tests/" in rel or rel.endswith("tenancy.py"):
+                continue
+            src = f.read_text()
+            if "fetchall()" not in src or "tenant_id = %s" not in src:
+                continue
+            subjects += 1
+            if rel in EXEMPT:
+                continue
+            if "assert_session_tenant(cur, tenant_id)" not in src:
+                offenders.append(rel)
+        # ANCHORS: the sweep must find subjects, and must find some it
+        # does NOT exempt — otherwise "no offenders" is equally true of
+        # a sweep that matches nothing or exempts everything.
+        self.assertGreater(subjects, 0, "the sweep found no subject at "
+                                        "all, so it is measuring nothing")
+        self.assertGreater(subjects - len(EXEMPT), 0,
+                           "every subject is exempt, so this witness "
+                           "cannot fail")
+        self.assertEqual(
+            [], offenders,
+            f"{offenders} compute a set from a tenant-scoped table "
+            "without asserting the session can see that tenant — with "
+            "the GUC unset RLS returns EMPTY and the caller reads it as "
+            "'nothing to do'. Call the guard, or add an EXEMPT entry "
+            "with the reason it is safe")
+
+    def test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW(self):
+        """`triage/order.py` read the GUC itself and compared it by hand.
+        One referee for all copies of a law.
+
+        **ASKED OF THE CODE, NOT THE PROSE** — the first version scanned
+        raw text and indicted two modules for EXPLAINING the guard in
+        their comments. That is the third time this exact false positive
+        has appeared (L6's `GRANT`, expand.py's `spine.*`), so it is
+        written down here as a shape: a law about what code DOES must be
+        asked of the AST, with docstrings subtracted and comments never
+        entering it at all."""
+        import ast as _ast
+        repo = pathlib.Path(__file__).resolve().parents[3]
+        private = []
+        for f in sorted((repo / "packages" / "spine").rglob("*.py")):
+            rel = str(f.relative_to(repo))
+            if "/tests/" in rel or rel.endswith("tenancy.py"):
+                continue
+            tree = _ast.parse(f.read_text())
+            docs = {_ast.get_docstring(n, clean=False) for n in _ast.walk(tree)
+                    if isinstance(n, (_ast.Module, _ast.ClassDef,
+                                      _ast.FunctionDef, _ast.AsyncFunctionDef))}
+            sql = [n.value for n in _ast.walk(tree)
+                   if isinstance(n, _ast.Constant)
+                   and isinstance(n.value, str) and n.value not in docs]
+            if any("current_setting('app.tenant_id'" in q
+                   or "spine.current_tenant()" in q for q in sql):
+                private.append(rel)
+        self.assertEqual([], private,
+                         f"{private} read the tenant context directly "
+                         "instead of calling the one guard")
 
 
 if __name__ == "__main__":

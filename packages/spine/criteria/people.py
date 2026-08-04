@@ -79,14 +79,39 @@ class Audience:
     #: 'assessed'"*. DERIVED from the relation classes the schema
     #: ratifies, not from a list here.
     coverage_gap: tuple[str, ...] = field(default_factory=tuple)
-    #: Sources whose freshest assertion is past the caller's threshold.
+    #: Sources with AT LEAST ONE assertion past the caller's threshold.
+    #: **The docstring used to say "freshest" and the code has always
+    #: said "any"** — a door measured a source with one 9-day row and
+    #: one 1-hour row reported stale. `any` is the inclusion-biased
+    #: reading and §5.5 wants inclusion at the margin, so the CODE is
+    #: right and the word was wrong; step 2 is unbuilt and will consume
+    #: this, so it is corrected before it has a reader.
     stale_sources: tuple[str, ...] = field(default_factory=tuple)
     freshness_threshold_seconds: int = 0
-    #: Entities that reached NO membership at all. Not a coverage gap by
-    #: itself — a hallway has no residents — but it is the difference
-    #: between "asked and nobody was there" and "never asked", which
-    #: this system has been caught failing to distinguish before.
+    #: Entities with NO membership row at all — a hallway has no
+    #: residents. **This is now asked WITHOUT the window and
+    #: supersession predicates**, because a door proved the first
+    #: version stated a FALSEHOOD: `with_people` was built only from
+    #: rows the WHERE clause returned, so an entity mid-SIS-re-mirror
+    #: (old belief superseded, replacement not yet landed) reported
+    #: byte-identically to a broom closet. The field built to
+    #: distinguish *asked-and-empty* from *never-asked* could not
+    #: distinguish *asked, people ARE there, my predicate dropped them*.
     entities_without_people: tuple[str, ...] = field(default_factory=tuple)
+    #: Entities that DO have membership rows, every one of which this
+    #: assessment's predicates excluded — the third case, which has no
+    #: business hiding inside either of the other two. §5.5: narrowing
+    #: without an operator act is forbidden HERE IN EVERY FORM.
+    entities_whose_people_were_all_excluded: tuple[str, ...] = field(
+        default_factory=tuple)
+    #: §5.5 makes hitting step 1's depth bound a VISIBLE narrowing
+    #: carrying the floor-4 clock, and `unknown_seeds` are entities the
+    #: release never heard of. **Both reached step 3 and DIED THERE** —
+    #: a door found the inseparability property piece 2 was built for
+    #: broken by its first caller. They ride through now.
+    truncated_at_depth: bool = False
+    unfollowed: tuple[str, ...] = field(default_factory=tuple)
+    unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
 
 
 def _relation_classes(cur) -> tuple[str, ...]:
@@ -153,20 +178,26 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
 
     # ORDERED, because the trace is a PROOF: a door replayed a sibling
     # query with index scans disabled and got a different recorded
-    # REASON for the same person.
+    # REASON for the same person. **`valid_from` IS IN THE SORT** — it
+    # is in `0051`'s natural key and was missing here, so two legal
+    # in-window rows for the same person/place/relation/source (
+    # consecutive housing terms; a re-mirror with a corrected start)
+    # tied on the WHOLE key and their order was planner-dependent. The
+    # instability this comment claims to have cured was still reachable
+    # through the ordinary SIS shape.
     cur.execute(
-        "SELECT entity_ref, member_ref, relation, source, as_of "
+        "SELECT entity_ref, member_ref, relation, source, as_of, valid_from "
         "FROM spine.memberships "
         "WHERE tenant_id = %s AND entity_ref = ANY(%s) "
         "  AND superseded_at IS NULL "
         "  AND valid_from <= %s "
         "  AND (valid_to IS NULL OR valid_to > %s) "
-        "ORDER BY entity_ref, member_ref, relation, source",
+        "ORDER BY entity_ref, member_ref, relation, source, valid_from",
         (tenant_id, sorted(reached), window_end, window_start))
     rows = cur.fetchall()
 
     recipients, stale_sources, with_people = [], set(), set()
-    for entity_ref, member_ref, relation, source, as_of in rows:
+    for entity_ref, member_ref, relation, source, as_of, _vf in rows:
         stale = (now - as_of) > freshness_threshold
         if stale:
             stale_sources.add(source)
@@ -176,6 +207,16 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
             member_ref=member_ref, entity_ref=entity_ref,
             entity_path=step.path, relation=relation, source=source,
             as_of=as_of, stale=stale, under_doubt=step.under_doubt))
+
+    # **THE THIRD CASE, asked WITHOUT this assessment's predicates.**
+    # Which entities have ANY membership row at all, live or not — the
+    # only way to tell "nobody lives here" from "my window and my
+    # supersession filter dropped everyone who does".
+    cur.execute(
+        "SELECT DISTINCT entity_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND entity_ref = ANY(%s) ORDER BY 1",
+        (tenant_id, sorted(reached)))
+    has_any_row = {r[0] for r in cur.fetchall()}
 
     # §5.5's coverage gap: a ratified class whose mirror is unpopulated
     # can never compute as a silent zero.
@@ -189,5 +230,11 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         coverage_gap=tuple(c for c in classes if c not in populated),
         stale_sources=tuple(sorted(stale_sources)),
         freshness_threshold_seconds=int(freshness_threshold.total_seconds()),
-        entities_without_people=tuple(
-            sorted(set(reached) - with_people)))
+        entities_without_people=tuple(sorted(set(reached) - has_any_row)),
+        entities_whose_people_were_all_excluded=tuple(
+            sorted((has_any_row - with_people))),
+        # §5.5's visible narrowings from step 1, carried rather than
+        # dropped at their first consumer.
+        truncated_at_depth=bool(getattr(expansion, "truncated_at_depth", False)),
+        unfollowed=tuple(getattr(expansion, "unfollowed", ())),
+        unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())))

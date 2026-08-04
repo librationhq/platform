@@ -946,9 +946,18 @@ class ConsoleReadPathTest(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (self.T2,))
         try:
-            with self.assertRaises(RuntimeError) as caught:
+            # The refusal is unchanged; its TYPE and its wording moved
+            # when `triage/order.py` stopped keeping a private copy of
+            # the tenancy law. A door found that copy emitting "the
+            # session context is None" — the message
+            # `packages/spine/tenancy.py` exists to replace, because a
+            # message about a tenant called None does not tell an
+            # operator which SETTING to fix. What must stay true is that
+            # a mismatch REFUSES rather than answering with an empty
+            # queue that reads as a quiet morning.
+            with self.assertRaises(ValueError) as caught:
                 triage_order(self.conn, tenant_id=T1)
-            self.assertIn("EMPTY QUEUE", str(caught.exception))
+            self.assertIn("different campus", str(caught.exception))
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",

@@ -64,6 +64,7 @@ reports (`min` over the law-order position). That is not de-duplication
 """
 from __future__ import annotations
 
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.intake.intake import PRIORITY_ORDER
 
 #: THE RULE NOW LIVES IN ONE PLACE — `spine.card_triage_signals` and
@@ -121,16 +122,15 @@ def triage_order(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
     # is faithful"; they are proof on every axis except the one it
     # changed. So the divergence is refused HERE, loudly, rather than
     # answered with silence.
+    # **THIS CARRIED ITS OWN COPY OF THE LAW AND A DOOR FOUND IT.** With
+    # the GUC UNSET this said "the session context is None" — verbatim
+    # the message `packages/spine/tenancy.py` was built to replace,
+    # because a message about a tenant called None does not tell an
+    # operator which SETTING to fix. The reasoning above is unchanged
+    # and still right; only the refusal is shared now, so there is ONE
+    # of it. An empty triage queue still reads as a quiet morning.
     with conn.cursor() as cur:
-        cur.execute("SELECT current_setting('app.tenant_id', true)")
-        ctx = cur.fetchone()[0]
-    if ctx != tenant_id:
-        raise RuntimeError(
-            f"triage_order was asked for tenant {tenant_id} while the "
-            f"session context is {ctx!r}. Since 0018 the floor reads a "
-            "definer view that RLS filters by the session context, so a "
-            "mismatch returns an EMPTY QUEUE rather than the wrong one — "
-            "and an empty triage queue reads as a quiet morning.")
+        assert_session_tenant(cur, tenant_id)
     with conn.cursor() as cur:
         cur.execute(_ORDER_SQL, (tenant_id, limit))
         return [{"card_id": str(card_id),

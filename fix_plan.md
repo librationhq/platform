@@ -1062,6 +1062,86 @@ sorted; checked items are pruned once their proof is in the record.*
       ✓ over 53 migration files `0001`–`0053`.** **`8f46799` AND THIS
       CURE BOTH REMAIN UNREVIEWED BY A DOOR.**
 
+      **── THE REPLACEMENT DOOR REFUSED — 12 FINDINGS (2026-08-05) ──**
+      **⚠⚠ D4 FALSIFIED A COMPLETENESS CLAIM I HAD JUST PUT IN THIS
+      LEDGER.** I wrote *"exactly three set-computing readers exist"* and
+      guarded it with a witness that looped over **a three-element
+      literal list of the modules I had already fixed** — so a fourth
+      was invisible BY CONSTRUCTION. `triage/order.py` is that fourth:
+      the §5.1a safety queue, keeping its own private copy of the law
+      and emitting **"the session context is None"** — verbatim the
+      message `tenancy.py` exists to replace. **THE CURE DID NOT REACH
+      THE 2 AM QUEUE, and the lesson it was named for — SWEEP EVERY
+      SIBLING — was broken in the commit that names it, one file away.**
+      Cured: `triage/order.py` calls the one guard, and **the witness is
+      DERIVED over the package** (any module with `fetchall()` and a
+      `tenant_id` filter must call it or be EXEMPT with a written
+      reason), with the exemptions **measured, not guessed**.
+      **D1 (P1) — `entities_without_people` STATED A FALSEHOOD.**
+      `with_people` was built only from rows the WHERE clause returned,
+      so an entity mid-SIS-re-mirror (old belief superseded, replacement
+      not landed) reported **byte-identically to a broom closet**. The
+      field built to distinguish *asked-and-empty* from *never-asked*
+      could not distinguish *asked, people ARE there, my predicate
+      dropped them*. Cured with a third answer,
+      `entities_whose_people_were_all_excluded`, asked WITHOUT this
+      assessment's predicates.
+      **D2 (P1) — STEP 1's VISIBLE NARROWINGS DIED AT THEIR FIRST
+      CONSUMER.** `truncated_at_depth`, `unfollowed` and `unknown_seeds`
+      reached step 3 and were dropped — **the inseparability property
+      piece 2 was built for, broken by its first caller** — and **the
+      test's FAKE `_Expansion` stub, which defined only `.reached`, is
+      what made it structurally invisible.** Cured: they ride through,
+      and the fixture uses the REAL `Expansion` type. **A fake narrower
+      than the real type hides the integration it exists to exercise.**
+      **D3 (P2) — BOTH WINDOW BOUNDARY EQUALITIES WERE UNWITNESSED and
+      two sabotages survived.** The pair is coherent under exactly one
+      convention — **half-open validity `[valid_from, valid_to)` ×
+      closed window `[start, end]`** — stated NOWHERE, so the obvious
+      tidy-up ships green in either direction: `>=` widens the audience,
+      `<` narrows it. Declared and pinned at both points; both of the
+      door's survivors now caught.
+      **D8/D9 (P2) CURED:** `stale_sources` said "freshest" and computed
+      "any" — the code is the inclusion-biased reading §5.5 wants, so
+      the WORD was wrong and is corrected before step 2 has a reader ·
+      `valid_from` is in the sort key (it is in `0051`'s natural key and
+      was missing).
+      **⚠ AND CHASING D9 TO ITS END PRODUCED THE TURN'S HONEST
+      NEGATIVE.** THREE sabotages of the sort-key fix survived: the
+      first had no tie to see; the second used the door's own plan-flip
+      technique, which **I measured cannot discriminate at this table
+      size**; the third revealed why — **`Recipient` carries no
+      `valid_from`, so two tied rows produce byte-identical recipients
+      and the ordering is UNOBSERVABLE through this API.** The fix is
+      real and harmless; **the instability the door predicted is not
+      reachable here, and I am not claiming a proof I could not
+      produce.** What IS reachable is the duplicate itself — D10, that a
+      "recipient" is a membership row and not a person — now pinned so
+      §5.5 step 5's dedupe lands against a witnessed fact.
+      **AND THE SAME LESSON BIT TWICE IN ONE TURN:** unifying the
+      refusal type turned the ORACLE RED — a console witness expected
+      the old `RuntimeError` from `triage/order.py`'s private copy.
+      **Sweeping a law and not sweeping its callers' expectations is the
+      same defect one layer up.** Swept; the refusal is unchanged, only
+      its type and wording moved.
+      **NOT CURED, DOCKETED:** D5 — `coverage_gap` drops §5.5's `since`
+      (which is exactly what the floor-4 clock measures from) and fires
+      on classes this assessment never REFERENCED, a permanent alarm
+      that trains operators to ignore it · D6 — `_relation_classes`
+      parses `pg_get_constraintdef` with a regex: a reshaped constraint
+      returns `()` and takes the whole warning offline **silently**,
+      which is the anti-silent-zero mechanism becoming a silent zero ·
+      D7 — the "ACTIVE card context" is a **non-empty-string check**; a
+      whitespace card id is accepted and nothing checks existence,
+      tenant or state, so *"cannot run outside a card context"*
+      overclaims what a string does · D11 — `assert_session_tenant`
+      raises `InvalidTextRepresentation` (not `ValueError`) on a
+      malformed GUC, and a non-canonical UUID spuriously refuses ·
+      D12 — `entity_ref` matching is exact-text with no shared
+      normalization law against `graph.nodes.node_id`.
+      **ORACLE GREEN one process: 568 defined = 568 ran · pins ✓ · apply
+      ✓ over 53 migration files `0001`–`0053`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of
