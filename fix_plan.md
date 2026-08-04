@@ -625,6 +625,90 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 525 defined = 525 ran · pins ✓ · apply
       ✓ over 50 migration files `0001`–`0050`.**
 
+      **── THE DOOR ON `9820482` REFUSED — P0 + FOUR P1 (2026-08-04) ──**
+      **⚠⚠ D1 (P0): THE ANTI-LOCATING GUARD DID NOT HOLD. THE DOOR BUILT
+      §5.5's FORBIDDEN MAP THREE WAYS WITH THE GATE GREEN.** (a) two
+      SIBLING views — `v_person(membership_id, member_ref)` and
+      `v_place(membership_id, entity_ref)` — **joined on the row id I
+      handed out**; neither carries both columns so neither half of my
+      predicate tripped. (b) a view built ON those two: `pg_depend` rows
+      against the mirror were **zero**, because I asked only for DIRECT
+      dependents. (c) a `SECURITY INVOKER` function — not a relation at
+      all. **My guard caught exactly the one shape I had tried myself,
+      which is worse than no guard: a green gate certifying "no ad-hoc
+      person-location query surface exists anywhere in the system" while
+      two ordinary `CREATE VIEW` statements build one, and the next
+      reviewer reads the label and stops looking.**
+      **CURED AT THE SHAPE, NOT THE THREE INSTANCES** (`0051`): the law
+      is no longer about which columns. §5.5's only lawful path is the
+      criteria engine's typed joins — application code, not a view — so
+      **NO RELATION ANYWHERE MAY DEPEND ON THIS TABLE AT ALL, at any
+      depth, on any column**, computed as the TRANSITIVE closure of
+      `pg_depend`. Re-attacked with the door's own two bypasses plus two
+      I invented (a single view exposing one column + the row id; a
+      MATERIALIZED view of the pair): **all four caught as genuine
+      `FAIL`s.** **AND WHAT IT STILL DOES NOT COVER IS WRITTEN DOWN**:
+      an invoker FUNCTION is indistinguishable in the catalog from the
+      engine's own typed joins, so the residual is bounded only by who
+      may read the table — which is D2.
+      **D2 (P1): "no role is granted anything on this table" WAS FALSE**
+      — `apply_harness.py` runs `GRANT … ON ALL TABLES IN SCHEMA spine
+      TO spine_app`, so the application role holds both columns. **My
+      unit witness passed only because it runs in a cluster where that
+      role does not exist** — the same "a witness that cannot reach its
+      own condition" defect I had written down as a lesson EARLIER THE
+      SAME TURN, one layer over. §5.4's guard was forced to name and
+      anchor `spine_app`; mine never had to make the argument. The
+      `COMMENT ON TABLE` is corrected in `0051` rather than left to be
+      re-read as true.
+      **D3 (P1): `as_of <= mirrored_at` REFUSED NOTHING** — both values
+      are writer-supplied, so the door landed `as_of = mirrored_at =
+      2099`. My "INTERPRETIVE CHOICE, STATED, WITH ITS COST" passage
+      argued the cost of a restraint that was not there. The real law is
+      `as_of <= now()`, now a trigger.
+      **D4 (P1): the catalog witness filtered `= 'text'`** — so
+      `meeting_at timestamptz`, `schedule jsonb`, `room_id uuid`,
+      `room_ref varchar(64)` and `rooms text[]` all landed clean, **both
+      of the docstring's own named examples among them**, and
+      `SELECT member_ref, meeting_at` was a literal
+      where-will-this-person-be surface passing both guards. **My
+      sabotage had picked the one type my own filter covered** — what a
+      sabotage written by the hand that wrote the filter will do. The
+      column set is pinned WHOLE and TYPE-BLIND now.
+      **D5 (P1): "BITEMPORAL" named a property the schema did not have**
+      — no uniqueness (a re-run batch, the ORDINARY case for an SIS
+      mirror, double-counted a recipient against the very magnitude
+      bands §5.5 sets) and no supersession (a correction could only
+      overwrite or delete, destroying the belief history that makes
+      `impact_snapshots.memberships_digest` — sealed immutable —
+      reproducible). `0051` adds the natural key, `superseded_at`, and
+      an `ENABLE ALWAYS` trigger: **a belief is superseded, never
+      rewritten or deleted.**
+      **D6/D10 (P2) CURED:** the two BELIEF clocks were **alibiing each
+      other** (each subtest set the sibling to the same bad value, so
+      either constraint alone satisfied a generic `assertRaises`) — each
+      is now driven with its sibling lawful · **I had overwritten the
+      RI-pin's movement record with an arithmetic contradiction**
+      ("was 302 … adds +4" while asserting 302); the 298 → 302 history
+      is restored, which is the discipline the pin exists to enforce.
+      **D12 (P3) CURED:** the three alphabet CHECKs had NO witness — the
+      door dropped all three and every test stayed green while the
+      ledger listed them under BUILT beside "8 witnesses". **Enforcing a
+      law and witnessing it are two acts.**
+      **NOT CURED, DOCKETED:** D8 — §5.5's anti-locating guard has THREE
+      clauses and I built part of one; *"person-membership reads outside
+      an active card context are access-logged anomalies (§7.4)"* is
+      absent everywhere, and I applied the declared-absence discipline
+      loudly to meeting times and not at all to this · D9 — a CHECK
+      violation prints the person↔place pair to the client and the
+      server log, and my "with its cost" passage named the loud refusal
+      without naming that channel · D11 —
+      `spine.declared_dependencies` (`0006`) already carries the same
+      person↔place pair with no guard at all, so the SYSTEM-WIDE claim
+      was false before this slice touched it.
+      **ORACLE GREEN one process: 530 defined = 530 ran · pins ✓ · apply
+      ✓ over 51 migration files `0001`–`0051`.**
+
       **⚠ THE RISK, CHECKED BEFORE BUILDING RATHER THAN AFTER — and it
       RESOLVES, which is why it was worth an hour and not an assumption.**
       §5.5 says `coverage_gap` and `truncated_at_depth` carry *"the same

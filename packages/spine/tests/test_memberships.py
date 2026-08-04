@@ -42,6 +42,10 @@ LOCATING = ("member_ref", "entity_ref")
 #: filtered out of sight by a `pg_%` pattern — the shape a door caught.
 UNAVOIDABLE = {"pg_read_all_data", "pg_write_all_data"}
 
+#: "not supplied" must stay distinguishable from an explicit
+#: NULL, or the NOT NULL witness silently tests nothing.
+_UNSET = object()
+
 
 class MembershipsMirror(unittest.TestCase):
     @classmethod
@@ -60,10 +64,18 @@ class MembershipsMirror(unittest.TestCase):
         cls.conn.close()
         db_util.stop_db()
 
-    def _mirror(self, *, tenant=T1, member="member-2201",
+    _seq = 0
+
+    def _mirror(self, *, tenant=T1, member=_UNSET,
                 entity="space-aspen-hall-3f", relation="residence",
                 valid_from=NOW - timedelta(days=30), valid_to=None,
                 source="sis.housing", as_of=NOW, mirrored_at=NOW):
+        if member is _UNSET:
+            # DISTINCT per call: 0051's natural key makes a re-mirrored
+            # assertion a UniqueViolation, which is the point — a test
+            # that wants a duplicate passes the same `member` twice.
+            type(self)._seq += 1
+            member = f"auto-{type(self)._seq}"
         with self.conn.cursor() as cur:
             cur.execute(
                 f"INSERT INTO {TABLE} (tenant_id, member_ref, entity_ref, "
@@ -116,25 +128,20 @@ class MembershipsMirror(unittest.TestCase):
         with self.assertRaises(psycopg.errors.CheckViolation):
             self._mirror(as_of=NOW + timedelta(seconds=1), mirrored_at=NOW)
 
-    def test_EVERY_CLOCK_ON_THIS_TABLE_IS_A_REAL_WORLD_CLOCK(self):
-        """`0045`'s lesson, on a table whose clocks decide who is warned:
-        a requirement without a law behind it is a crash waiting for
-        lawful data."""
+    def test_THE_WORLD_CLOCKS_ARE_REAL_WORLD_CLOCKS(self):
+        """`0045`'s lesson on a table whose clocks decide who is warned.
+        The two BELIEF clocks have their own witness below, because a
+        door proved they were alibiing each other here."""
         far = datetime(2999, 1, 1, tzinfo=timezone.utc)
         old = datetime(1900, 1, 1, tzinfo=timezone.utc)
-        for field in ("valid_from", "valid_to", "as_of", "mirrored_at"):
-            for bad in (far, old):
-                with self.subTest(field=field, year=bad.year):
-                    with self.assertRaises(psycopg.errors.CheckViolation):
-                        kw = {field: bad}
-                        # keep the other invariants satisfiable
-                        if field == "valid_from":
-                            kw["valid_to"] = None
-                        if field == "as_of":
-                            kw["mirrored_at"] = bad
-                        if field == "mirrored_at":
-                            kw["as_of"] = old
-                        self._mirror(**kw)
+        for bad in (far, old):
+            with self.subTest(field="valid_from", year=bad.year):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    self._mirror(valid_from=bad, valid_to=None)
+            with self.subTest(field="valid_to", year=bad.year):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    self._mirror(valid_from=old if bad is far else far,
+                                 valid_to=bad)
 
     def test_THE_RELATION_IS_A_CLOSED_SET(self):
         """§5.5 names the SIS relations: residence, registration, roles.
@@ -172,36 +179,70 @@ class MembershipsMirror(unittest.TestCase):
     # was refused for.
 
     # ── §5.5's ANTI-LOCATING GUARD ───────────────────────────────────
-    def test_NO_QUERY_SURFACE_ANYWHERE_JOINS_A_PERSON_TO_A_PLACE(self):
-        """**THE LAW OF THIS TABLE.** §5.5: membership data is queryable
-        *"only through the criteria engine's typed joins"* — *"no ad-hoc
-        person-location query surface exists anywhere in the system"*.
+    def test_NO_RELATION_ANYWHERE_DEPENDS_ON_THIS_TABLE_AT_ANY_DEPTH(self):
+        """**THE LAW OF THIS TABLE, restated after a door built the
+        forbidden map THREE WAYS past the first version.**
 
-        Neither column locates anyone alone; **a relation depending on
-        BOTH is the map.** Asked of `pg_depend`, which records a view's
-        rewrite dependency per COLUMN, so `SELECT member_ref AS who,
-        entity_ref AS where` is caught where a scan for column NAMES
-        would not be. Any schema, any name, any time."""
+        `0050` asked: does any relation depend on BOTH `member_ref` and
+        `entity_ref`? A door answered it with two SIBLING views —
+        `v_person(membership_id, member_ref)` and
+        `v_place(membership_id, entity_ref)` — joined on the row id I
+        had handed out. Neither carries both, so neither half tripped.
+        Then it built a view ON those views: `pg_depend` rows against
+        `spine.memberships` were ZERO, because my query asked only for
+        DIRECT dependents.
+
+        **So the law is no longer about which columns.** §5.5's only
+        lawful path is the criteria engine's typed joins — application
+        code, not a view — so **NO RELATION ANYWHERE MAY DEPEND ON THIS
+        TABLE AT ALL, at any depth, on any column.** That needs no list
+        of shapes to enumerate, and every one of the door's relational
+        attacks fails it. The closure is computed here, not assumed."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT dependent.relname, "
-                "       array_agg(DISTINCT a.attname ORDER BY a.attname) "
-                "FROM pg_depend d "
-                "JOIN pg_rewrite rw ON rw.oid = d.objid "
-                "JOIN pg_class dependent ON dependent.oid = rw.ev_class "
-                "JOIN pg_attribute a ON a.attrelid = d.refobjid "
-                "                   AND a.attnum = d.refobjsubid "
-                f"WHERE d.refobjid = '{TABLE}'::regclass "
-                "  AND d.classid = 'pg_rewrite'::regclass "
-                "  AND a.attname = ANY (%s) "
-                "GROUP BY 1", (list(LOCATING),))
-            locating = [rel for rel, cols in cur.fetchall()
-                        if set(cols) == set(LOCATING)]
-        self.assertEqual(
-            [], locating,
-            "a query surface joins a person to a place — that is the "
-            "where-will-this-person-be map §5.5 says exists nowhere in "
-            "this system")
+                "WITH RECURSIVE reaches AS ("
+                "  SELECT DISTINCT rw.ev_class AS rel "
+                "  FROM pg_depend d JOIN pg_rewrite rw ON rw.oid = d.objid "
+                f"  WHERE d.refobjid = '{TABLE}'::regclass "
+                "    AND d.classid = 'pg_rewrite'::regclass "
+                "  UNION "
+                "  SELECT rw.ev_class "
+                "  FROM reaches r "
+                "  JOIN pg_depend d ON d.refobjid = r.rel "
+                "  JOIN pg_rewrite rw ON rw.oid = d.objid "
+                "  WHERE d.classid = 'pg_rewrite'::regclass "
+                "    AND rw.ev_class <> r.rel) "
+                "SELECT n.nspname || '.' || c.relname FROM reaches r "
+                "JOIN pg_class c ON c.oid = r.rel "
+                f"JOIN pg_namespace n ON n.oid = c.relnamespace "
+                f"WHERE c.oid <> '{TABLE}'::regclass")
+            self.assertEqual(
+                [], [r[0] for r in cur.fetchall()],
+                "a relation reaches the memberships mirror. §5.5: "
+                "membership data is queryable ONLY through the criteria "
+                "engine's typed joins — a view is not a typed join, and "
+                "two views sharing a row id are a person-location map "
+                "assembled at query time")
+
+    # **WHAT THIS GUARD DOES NOT COVER, SAID PLAINLY RATHER THAN
+    # IMPLIED.** The door's third attack was a `SECURITY INVOKER`
+    # FUNCTION, and no catalog predicate here reaches it: a function is
+    # not a relation, and an invoker function is indistinguishable in
+    # the catalog from the criteria engine's own typed joins — both are
+    # code that reads the table with the caller's privileges. The
+    # harness bans `SECURITY DEFINER` in every non-system schema, which
+    # closes the ELEVATING case; the non-elevating one is bounded only
+    # by who may read the table at all.
+    #
+    # And that is the second thing `0050` got wrong: it said "no role is
+    # granted anything on this table", which is FALSE of a real
+    # deployment — the application role holds SELECT on every table in
+    # `spine`, because that is how the engine reads it. `0051` corrects
+    # the COMMENT rather than leaving it to be re-read as true. The
+    # residual is honest and small: an operator who can already run
+    # application code can already read the mirror; what CANNOT exist is
+    # a stored surface a human queries ad hoc, and that is what the
+    # closure above forbids.
 
     def test_NO_ROLE_A_DEPLOYMENT_CREATES_READS_THIS_TABLE_AT_ALL(self):
         """Derived over EVERY role the cluster has, `pg_` roles INCLUDED
@@ -234,27 +275,114 @@ class MembershipsMirror(unittest.TestCase):
                              "only lawful reader is the criteria engine's "
                              "typed joins")
 
-    def test_THE_LOCATING_SET_COVERS_EVERY_COLUMN_THAT_COULD_LOCATE(self):
-        """**The gap this file's shape leaves, named — G-18's lesson
-        applied in advance.** `LOCATING` is a literal pair, and §5.4's
-        restraint failed exactly because a person-column landed outside
-        such a literal. So the CATALOG is asked which text columns this
-        table actually has: a new one must be ruled here, by a human,
-        before it can land. `meeting_at` / `room_ref` / any schedule
-        column is the case this exists to stop."""
+    def test_EVERY_COLUMN_ON_THIS_TABLE_IS_RULED_ON_WHATEVER_ITS_TYPE(self):
+        """**`0050`'s version filtered `format_type(...) = 'text'`, and a
+        door landed both of the examples its own docstring named.**
+        `meeting_at timestamptz`, `schedule jsonb`, `room_id uuid`,
+        `room_ref varchar(64)` and `rooms text[]` all passed clean, and
+        `SELECT member_ref, meeting_at FROM spine.memberships` was a
+        literal where-will-this-person-be surface that satisfied both
+        guards. **My sabotage had picked the one type the filter
+        covered** — which is what a sabotage written by the same hand
+        that wrote the filter will do.
+
+        So the column set is now pinned WHOLE and TYPE-BLIND: every
+        column, whatever its type, must be listed here, which forces a
+        human to rule on any addition — a schedule column most of
+        all."""
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT a.attname FROM pg_attribute a "
                 f"WHERE a.attrelid = '{TABLE}'::regclass AND a.attnum > 0 "
-                "  AND NOT a.attisdropped "
-                "  AND format_type(a.atttypid, a.atttypmod) = 'text'")
-            text_columns = {r[0] for r in cur.fetchall()}
+                "  AND NOT a.attisdropped ORDER BY a.attnum")
+            columns = [r[0] for r in cur.fetchall()]
         self.assertEqual(
-            text_columns, {"relation", "source", *LOCATING},
-            "a new text column landed on the memberships mirror: if it "
-            "names, places or SCHEDULES a person it belongs in LOCATING "
-            "— §5.5 calls residence + registration + meeting schedules a "
-            "where-will-this-person-be map, and v1 models no schedules")
+            columns,
+            ["membership_id", "tenant_id", "member_ref", "entity_ref",
+             "relation", "valid_from", "valid_to", "source", "as_of",
+             "mirrored_at", "superseded_at"],
+            "a column landed on the memberships mirror. If it names, "
+            "places or SCHEDULES a person it belongs in LOCATING and the "
+            "guard above must cover it — §5.5 calls residence + "
+            "registration + meeting schedules a where-will-this-person-be "
+            "map, and v1 models no schedules")
+
+    # ── the laws a door found unwitnessed ────────────────────────────
+    def test_EACH_ASSERTION_CLOCK_IS_WITNESSED_ALONE(self):
+        """A door proved `0050`'s clock witness let either belief clock
+        be dropped: each subtest set the SIBLING field to the same bad
+        value, so one surviving constraint satisfied a generic
+        `assertRaises`. **The two alibied each other.** Each is driven
+        here with its sibling LAWFUL and every other invariant
+        satisfiable, so only the named constraint can refuse."""
+        far = datetime(2999, 1, 1, tzinfo=timezone.utc)
+        old = datetime(1900, 1, 1, tzinfo=timezone.utc)
+        # `mirrored_at` alone: far future keeps `as_of <= mirrored_at`
+        # true and `as_of <= now()` true, so only its own clock can fire.
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            self._mirror(as_of=NOW, mirrored_at=far)
+        # `as_of` alone: 1900 is in the past, so 0051's future-freshness
+        # trigger cannot intercept, and `as_of <= mirrored_at` holds.
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            self._mirror(as_of=old, mirrored_at=NOW)
+
+    def test_THE_ALPHABET_LAW_BINDS_ALL_THREE_NAME_COLUMNS(self):
+        """A door dropped all three `_is_a_name` CHECKs and every test
+        stayed green — the ledger listed them under BUILT beside "8
+        witnesses". Enforcing a law and witnessing it are two acts."""
+        for field in ("member", "entity", "source"):
+            for bad in ("has a space", "x" * 65, "", "tab\there"):
+                with self.subTest(field=field, value=bad[:12]):
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        self._mirror(**{field: bad})
+
+    def test_A_RE_RUN_BATCH_DOES_NOT_DOUBLE_COUNT_A_PERSON(self):
+        """§5.5's magnitude-anomaly bands (>5% / >25 members) are counted
+        against this data, and **a re-run batch is the ORDINARY case for
+        an SIS mirror** — a door found nothing at rest preventing the
+        same membership from landing twice and inflating an audience."""
+        self._mirror(member="member-2201", entity="space-aspen-hall-3f")
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._mirror(member="member-2201", entity="space-aspen-hall-3f")
+        # …a DIFFERENT source asserting the same fact is a distinct
+        # belief, not a duplicate, and must still land.
+        self._mirror(member="member-2201", entity="space-aspen-hall-3f",
+                     source="sis.registrar")
+
+    def test_A_BELIEF_IS_SUPERSEDED_NEVER_REWRITTEN_OR_DELETED(self):
+        """`impact_snapshots.memberships_digest` is sealed IMMUTABLE
+        (`0006`), so an audience must stay reproducible against what we
+        BELIEVED. A door found rows freely UPDATE-able and DELETE-able,
+        under a comment saying BITEMPORAL — which promises exactly the
+        belief history an overwrite destroys."""
+        mid = self._mirror(member="member-3301")
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                cur.execute(f"UPDATE {TABLE} SET entity_ref = 'space-elsewhere' "
+                            "WHERE membership_id = %s", (mid,))
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                cur.execute(f"DELETE FROM {TABLE} WHERE membership_id = %s",
+                            (mid,))
+        # the lawful correction: supersede, then mirror the new belief.
+        with self.conn.cursor() as cur:
+            cur.execute(f"UPDATE {TABLE} SET superseded_at = %s WHERE "
+                        "membership_id = %s", (NOW, mid))
+            self.assertEqual(cur.rowcount, 1)
+        self._mirror(member="member-3301", entity="space-elsewhere")
+
+    def test_A_SOURCE_CANNOT_CLAIM_FRESHNESS_FROM_THE_FUTURE_FOR_REAL(self):
+        """`0050` wrote `CHECK (as_of <= mirrored_at)` and a header
+        arguing the COST of refusing a fast clock. **Both values are
+        writer-supplied**, so a door landed `as_of = mirrored_at =
+        2099` — the refusal refused nothing and the cost passage argued
+        for a restraint that was not there. The law is `as_of <= now()`."""
+        soon = datetime.now(timezone.utc) + timedelta(days=30)
+        with self.assertRaises(psycopg.errors.RaiseException):
+            self._mirror(as_of=soon, mirrored_at=soon)
+        # and the lawful backfill — historical belief-time — still lands.
+        old = datetime.now(timezone.utc) - timedelta(days=400)
+        self._mirror(member="member-4401", as_of=old, mirrored_at=old)
 
 
 if __name__ == "__main__":
