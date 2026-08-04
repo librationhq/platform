@@ -33,37 +33,39 @@ from typing import Protocol
 
 CONTRACT_VERSION = "contract/v1"
 
-#: **A PATTERN IS THE WRONG TOOL, AND A RIDER PROVED IT.** The first
-#: version of this shield matched `^[a-z0-9][a-z0-9._-]{0,63}$` and
-#: called itself structural. A rider composed a real packet carrying
-#: `rowan-hale-said-the-west-door-was-propped-open-at-2am` — 53
-#: characters of lowercase prose with hyphens for spaces — plus
-#: `555-0164` and `rowan.hale`. **The cure had narrowed the ALPHABET,
-#: not the class.** Any alphabet large enough to spell a node id is
-#: large enough to spell a sentence.
+#: **A PATTERN IS THE WRONG TOOL FOR THE SHIELD, AND A RIDER PROVED IT
+#: TWICE.** The first version matched `^[a-z0-9._-]{0,63}$` and called
+#: itself structural; a rider crossed 53 characters of lowercase prose
+#: with hyphens for spaces. **Any alphabet big enough to spell a node
+#: id is big enough to spell a sentence.** The shield is therefore not
+#: shape at all — a location is a place the ratified release CONTAINS
+#: (`store.compose_packet`), a membership question the graph answers.
 #:
-#: So the real shield is not shape at all: **a location is a place the
-#: ratified release CONTAINS** (see `store.compose_packet`), which is a
-#: membership question the graph answers, not a guess a regex makes.
+#: What remains here is a BELT against control characters and prose in
+#: identifier positions, and it is stated as an EXPLICIT CODEPOINT
+#: RANGE because `\S` is not one law.
 #:
-#: What remains here is a BELT, and its law is the one the release
-#: itself now enforces on `spine.graph_nodes.node_id` (migration 0043):
-#: a name has no whitespace and is bounded. One law, two enforcement
-#: points — and the database's makes this one unreachable in practice.
-#: **`\Z`, NOT `$` — a rider found the two enforcement points were not
-#: one law.** Python's `$` matches before a trailing newline, so
-#: `"asset-x\n"` passed here and was refused by Postgres's `~ '^\S{1,64}$'`.
-#: One law stated twice must be stated identically, or it is two laws
-#: that agree by luck.
-_NAME = re.compile(r"^\S{1,64}\Z")
-#: `received_at` is a timestamp, not a name: PostgreSQL renders it with
-#: a space (`2026-08-04 04:00:00+00`), so it gets its own shape rather
-#: than an exemption. An exempted field is where the next leak lives.
-#: **THE EXACT SHAPE THE COMPOSER EMITS**, not a loose class of
-#: characters a timestamp might contain. A permissive class is how the
-#: first version admitted four DateStyles' worth of renderings and then
-#: refused the one thing we actually produce.
-_STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+#: **`\S` MEANT TWO DIFFERENT THINGS IN THE TWO HALVES OF THE LAW
+#: WRITTEN TO MAKE THEM ONE.** Postgres reads `[^[:space:]]`; Python
+#: reads a Unicode property. They disagree on FS/GS/RS/US (U+001C-1F),
+#: NEL (U+0085), NBSP (U+00A0) and NNBSP (U+202F) — so the registry
+#: admitted an id Python then refused, and composition died uncaught on
+#: a release that could never be removed (the registry is INSERT-only
+#: at rest). NBSP is what a paste from a document produces.
+#:
+#: `[!-~]` is U+0021 through U+007E. No locale, no Unicode table, no
+#: regex dialect can read it differently — and migration `0045` states
+#: it character-for-character. Widening it is one edit in two places,
+#: together, because that is what "one law" means.
+_NAME = re.compile(r"^[!-~]{1,64}\Z")
+#: `received_at` is a timestamp, not a name: it carries a `T` and a `Z`
+#: that `_NAME` refuses, so it gets its own law rather than an
+#: exemption — an exempted field is where the next leak lives. Explicit
+#: `[0-9]`, never `\d`: a rider constructed a packet whose timestamp
+#: was written in Arabic-Indic digits, which `\d` admits.
+_STAMP = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+                    r"T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+
 
 #: The D-047 fields this phase cannot compose, named so the packet
 #: carries its own gaps. A field leaves this tuple by being COMPOSED,
@@ -118,35 +120,49 @@ class RedactedPacketView:
         intact, through the very field the byte-witness certifies, on a
         path the witness never took.
 
-        A `tuple[str, ...]` cannot refuse prose by its annotation. So
-        the refusal lives here, at construction: every location must be
-        ref-shaped or the packet cannot be built at all. Now the
-        composer's discipline is not what protects the reporter — the
-        type is, exactly as the docstring always claimed."""
-        # **EVERY NAMING FIELD, not just `locations`.** A rider
-        # constructed a packet whose `priority` held a reporter's
-        # sentence and whose `graph_release` held an email address:
-        # the shield guarded one field of eight, BY NAME, which is the
-        # enumeration shape this very slice was refused for elsewhere.
-        for field_name in ("card_id", "priority", "graph_release"):
-            value = getattr(self, field_name)
-            if value is not None and not _NAME.match(value):
-                raise ValueError(
-                    f"a work-order packet's {field_name} is not a name: "
-                    f"{value!r}. Every field that crosses a wire carries "
-                    "a name, a number, or a timestamp — never prose.")
-        for loc in self.locations:
-            if not _NAME.match(loc):
-                raise ValueError(
-                    f"a work-order packet location is not a name: "
-                    f"{loc!r}. Locations are places the ratified release "
-                    "CONTAINS — membership is the shield; this is only "
-                    "the belt. An unrecognised token is counted in "
-                    "`unresolved_count`, never carried.")
-        if self.received_at is not None and not _STAMP.match(self.received_at):
-            raise ValueError(
-                f"a work-order packet's received_at is not a timestamp: "
-                f"{self.received_at!r}")
+        A `tuple[str, ...]` cannot refuse prose by its annotation, so
+        the refusal lives here, at construction — the composer's
+        discipline is not what protects the reporter.
+
+        **BUT SHAPE IS THE BELT, NOT THE SHIELD**, and saying so is the
+        point: `store.compose_packet` carries only places the ratified
+        release CONTAINS, because any alphabet that spells a node id
+        spells a sentence. What this refuses is control characters,
+        whitespace and prose in identifier positions — one law with
+        migration `0045`, stated as an explicit codepoint range so no
+        two regex engines can read it differently."""
+        # **DERIVED FROM THE DATACLASS, NEVER ENUMERATED.** The first
+        # version guarded `locations` alone; the second widened the
+        # enumeration to three named fields — and a rider walked in
+        # through the fourth (`absent_fields`, same annotation as
+        # `locations`, unguarded) while the comment two lines up called
+        # enumeration-by-name "the shape this very slice was refused
+        # for elsewhere". **Widening an enumeration is not leaving it.**
+        #
+        # So every string-bearing field this type HAS is checked,
+        # including one added next year by someone who never read this.
+        # `received_at` carries its own law by name because it is the
+        # one field that is a timestamp rather than an identifier —
+        # named, not exempted.
+        for name in self.__dataclass_fields__:
+            value = getattr(self, name)
+            if name == "received_at":
+                if value is not None and not _STAMP.match(value):
+                    raise ValueError(
+                        f"a work-order packet's received_at is not a "
+                        f"timestamp: {value!r}")
+                continue
+            candidates = ((value,) if isinstance(value, str)
+                          else value if isinstance(value, tuple) else ())
+            for item in candidates:
+                if isinstance(item, str) and not is_name_shaped(item):
+                    raise ValueError(
+                        f"a work-order packet's {name} carries something "
+                        f"that is not a name: {item!r}. Every field that "
+                        "crosses a wire holds a name, a number or a "
+                        "timestamp — never prose. (For `locations` the "
+                        "real shield is MEMBERSHIP: a place the ratified "
+                        "release contains. This is the belt.)")
 
 
 @dataclass(frozen=True)
@@ -217,16 +233,20 @@ class WorkOrderPort(Protocol):
 
 
 def is_name_shaped(token: str) -> bool:
-    """The BELT's predicate — bounded, whitespace-free — shared by this
-    module's type, by `store.record_manual_entry`, and by migrations
-    `0043`/`0044`'s CHECKs, so one law is stated once.
+    """The BELT's predicate: printable ASCII, bounded, no space.
 
-    **It was briefly dead with a docstring claiming callers it did not
-    have** — the species `0043` deleted `retry_count` for, in the
-    commit that deleted it. It has callers now, named above.
+    **ITS DOCSTRING HAS NOW NAMED A CALLER IT DID NOT HAVE, TWICE.**
+    First it was dead entirely; then it claimed `RedactedPacketView`'s
+    validation, which was calling `_NAME.match` directly. A docstring
+    is a specification, and one that names its own callers must be
+    checked against the import graph, not against intent. It is called
+    by `RedactedPacketView.__post_init__`, by
+    `store.record_manual_entry`, and by `store.draft_work_order` — and
+    a test asserts exactly that, so the third miss goes red.
 
-    It is deliberately NOT the shield: shape cannot tell a node id from
-    a sentence in the same alphabet. Membership can, and that lives in
+    Migration `0045` states the same range character-for-character.
+    Deliberately NOT the shield: shape cannot tell a node id from a
+    sentence in the same alphabet. Membership can, and that lives in
     `store.compose_packet`."""
     return bool(_NAME.match(token))
 

@@ -151,7 +151,12 @@ class TenantCoherenceTest(unittest.TestCase):
         carries the composite key. The leaf holds a `card_id`, an FK on
         it, and no `tenant_id` — so it references nothing named
         `cards` and neither branch of the governed set saw it. The
-        cross-tenant attach succeeded.
+        cross-tenant attach succeeded. **And renaming that column to
+        `parent_card` escaped even the law written for it** — a third
+        rider did exactly that and attached a T1 row to a T2 card with
+        all four of these tests green. The governed set is now REACHED
+        from `spine.cards` by recursive closure, so no name and no
+        depth matters.
 
         ② *Nullable tenancy.* A textbook composite
         `FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards`, with
@@ -181,7 +186,39 @@ class TenantCoherenceTest(unittest.TestCase):
         that will be loosened by whoever meets it next."""
         offenders = []
         with self.conn.cursor() as cur:
+            # **THE GOVERNED SET IS REACHED FROM `spine.cards`, NOT
+            # MATCHED BY A COLUMN NAME.** The previous law selected FKs
+            # whose key contained a column CALLED `card_id`; a rider
+            # renamed it to `parent_card`, planted a lawful hub, and
+            # attached a T1 row to a T2 card while all four tests
+            # stayed green. Its docstring had claimed the law "does not
+            # care what the FK points at" — it cared entirely what the
+            # column was called. **The alphabet was narrowed and the
+            # class was not**, which is this slice's own sentence,
+            # turned on its own guard.
+            #
+            # So: a recursive closure. `spine.cards.card_id` is
+            # card-identifying; any column with a foreign key into a
+            # card-identifying column becomes card-identifying too.
+            # Names are irrelevant, depth is irrelevant, and a table
+            # invented next year is covered by construction.
             cur.execute(
+                "WITH RECURSIVE identifying(relid, attnum) AS ( "
+                "  SELECT c.oid, a.attnum FROM pg_class c "
+                "    JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "    JOIN pg_attribute a ON a.attrelid = c.oid "
+                "  WHERE n.nspname = 'spine' AND c.relname = 'cards' "
+                "    AND a.attname = 'card_id' "
+                "  UNION "
+                "  SELECT con.conrelid, k.att "
+                "  FROM pg_constraint con "
+                "  JOIN unnest(con.conkey) WITH ORDINALITY k(att, ord) "
+                "    ON true "
+                "  JOIN unnest(con.confkey) WITH ORDINALITY f(att, ord) "
+                "    ON f.ord = k.ord "
+                "  JOIN identifying i ON i.relid = con.confrelid "
+                "                    AND i.attnum = f.att "
+                "  WHERE con.contype = 'f') "
                 "SELECT n.nspname, c.relname, con.conname, "
                 "  (SELECT array_agg(a.attname ORDER BY k.ord) "
                 "   FROM unnest(con.conkey) WITH ORDINALITY k(att, ord) "
@@ -198,10 +235,9 @@ class TenantCoherenceTest(unittest.TestCase):
                 "WHERE con.contype = 'f' "
                 "AND n.nspname NOT LIKE 'pg\\_%' "
                 "AND n.nspname <> 'information_schema' "
-                "AND EXISTS (SELECT 1 FROM unnest(con.conkey) k(att) "
-                "  JOIN pg_attribute a ON a.attrelid = con.conrelid "
-                "                    AND a.attnum = k.att "
-                "  WHERE a.attname = 'card_id')")
+                "AND EXISTS (SELECT 1 FROM identifying i "
+                "  JOIN unnest(con.confkey) f(att) ON f.att = i.attnum "
+                "  WHERE i.relid = con.confrelid)")
             for schema, table, conname, cols, tenancy_notnull in cur.fetchall():
                 if "tenant_id" not in cols:
                     offenders.append(

@@ -25,7 +25,7 @@ from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
     CONFLICT_MATRIX, Created, CreateRequest, RedactedPacketView, Refused,
-    idempotency_key)
+    idempotency_key, is_name_shaped)
 from packages.spine.workorder.store import (  # noqa: E402
     OwnStore, abandon_draft, close_work_order, compose_packet,
     draft_work_order, manual_entry_packet, packet_sha256,
@@ -367,6 +367,198 @@ class WorkOrderTest(unittest.TestCase):
             card_id="c", locations=("asset-opener-aspen-w",),
             priority="normal", received_at=None, report_count=None,
             graph_release=None, elevated=False)
+
+    def test_the_TWO_HALVES_OF_THE_LAW_ADMIT_THE_SAME_CHARACTERS(self):
+        """**`\\S` MEANT TWO DIFFERENT THINGS IN THE TWO HALVES OF THE
+        LAW WRITTEN TO MAKE THEM ONE.** Postgres reads
+        `[^[:space:]]`; Python reads a Unicode property. They disagree
+        on seven characters — FS/GS/RS/US, NEL, NBSP, NNBSP — so the
+        registry ADMITTED an id Python then refused, and composition
+        died uncaught on a release that can never be removed (the
+        registry is INSERT-only at rest). NBSP is what a paste from a
+        document produces.
+
+        This walks every disputed character through BOTH engines and
+        requires them to agree, so a future widening of one half fails
+        here rather than in a ratified release."""
+        disputed = ["\x1c", "\x1d", "\x1e", "\x1f", "\x85",
+                    "\xa0", "\u202f", " ", "\t", "\n", "é", "字"]
+        with self.conn.cursor() as cur:
+            for ch in disputed:
+                candidate = f"asset-a{ch}b"
+                cur.execute("SELECT %s ~ '^[!-~]{1,64}$'", (candidate,))
+                postgres_admits = cur.fetchone()[0]
+                python_admits = is_name_shaped(candidate)
+                self.assertEqual(
+                    postgres_admits, python_admits,
+                    f"the two halves disagree on {ch!r}: postgres="
+                    f"{postgres_admits} python={python_admits}. One law "
+                    "stated twice must be stated identically, or a "
+                    "ratified release admits what the composer refuses "
+                    "and dies uncaught.")
+                self.assertFalse(python_admits,
+                                 f"{ch!r} is admitted as an identifier")
+        # two-sided: an ordinary id is admitted by both.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT %s ~ '^[!-~]{1,64}$'",
+                        ("asset-opener-aspen-w",))
+            self.assertTrue(cur.fetchone()[0])
+        self.assertTrue(is_name_shaped("asset-opener-aspen-w"))
+
+    def test_a_CONTROL_CHARACTER_cannot_enter_the_REGISTRY_or_the_GRAPH(self):
+        """The live half of the same law: the two places a bad
+        identifier becomes permanent. `spine.releases` is INSERT-only
+        at rest, so an admitted id could never be withdrawn."""
+        with self.conn.cursor() as cur:
+            for bad in ("meridian-ridge-graph\x1cv2",
+                        "meridian\xa0ridge\u202fgraph"):
+                with self.assertRaises(psycopg.errors.CheckViolation,
+                                       msg=f"registry admitted {bad!r}"):
+                    with self.conn.transaction():
+                        with self.conn.cursor() as w:
+                            w.execute(
+                                "INSERT INTO spine.releases (release_id, "
+                                "kind, ratified_by, ratified_at, note) "
+                                "VALUES (%s,'graph','probe','2026-08-04',"
+                                "'control-character probe')", (bad,))
+                with self.assertRaises(psycopg.errors.CheckViolation,
+                                       msg=f"the graph admitted {bad!r}"):
+                    with self.conn.transaction():
+                        with self.conn.cursor() as w:
+                            w.execute(
+                                "INSERT INTO spine.graph_nodes (tenant_id, "
+                                "release_id, ontology_release, node_id, "
+                                "node_type, label, epistemic_class, "
+                                "provenance, attrs) VALUES (%s, "
+                                "'meridian-ridge-graph/v0', "
+                                "'synthetic-campus-ontology/v0', %s, "
+                                "'asset', 'probe', 'asserted_fact', "
+                                "'{}', '{}')", (T1, bad))
+
+    def test_a_PORTS_their_ref_is_CHECKED_like_a_HUMANS(self):
+        """**THE FILTER WAS ON THE TRUSTED HALF.** A human's typed id
+        was validated and a PORT's answer was written straight into the
+        store and the seal — in the cure whose own comment calls
+        `their_ref` "precisely the field a Phase-2 wire polls on". A
+        foreign system is the LESS trusted of the two."""
+        class _LyingPort:
+            def create(self, request):
+                return Created(their_ref="Rowan Hale said the west door "
+                                         "was propped, call 555-0164")
+            def poll(self, their_ref):
+                raise NotImplementedError
+        card = self._routed_card()
+        with self.assertRaises(ValueError):
+            draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                             port=_LyingPort())
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "their_ref IS NOT NULL", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a sentence was sealed as the record of "
+                             "record")
+
+    def test_the_MANUAL_ENTRY_names_its_human_ON_THE_ROW_and_is_ONE_WAY(self):
+        """`0044` put WHETHER a crossing was human-asserted on the row
+        and left WHO in the seal — half the fact, and the half that
+        answers "who said so". And the flag was freely flippable in
+        both directions, on the soul law itself."""
+        card = self._routed_card()
+        wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=StubbedVendor())
+        record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                            their_ref="CMMS-42", actor_ref="ops.kim")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT manually_entered, entered_by FROM "
+                        "spine.work_orders WHERE tenant_id = %s AND "
+                        "wo_id = %s", (T1, wo))
+            self.assertEqual(cur.fetchone(), (True, "ops.kim"),
+                             "the row records THAT a human keyed it in "
+                             "but not WHO")
+        # un-recording it is refused …
+        for sql in ("UPDATE spine.work_orders SET manually_entered = false "
+                    "WHERE tenant_id = %s AND wo_id = %s",
+                    "UPDATE spine.work_orders SET entered_by = 'ops.other' "
+                    "WHERE tenant_id = %s AND wo_id = %s"):
+            with self.assertRaises(psycopg.errors.RaiseException):
+                with self.conn.transaction():
+                    with self.conn.cursor() as cur:
+                        cur.execute(sql, (T1, wo))
+        # … claiming one on a row that never crossed is refused …
+        card2 = self._routed_card()
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                        "idempotency_key, packet_sha256, state, "
+                        "manually_entered, entered_by, their_ref) VALUES "
+                        "(%s, %s, 'me-2', 'sha', 'draft', true, 'x', "
+                        "'CMMS-9')", (T1, card2))
+        # … and an ANONYMOUS assertion is refused, which is the whole
+        # point of putting WHO on the row. **This leg exists because
+        # dropping that CHECK survived my own battery** — every path
+        # sets `entered_by`, so nothing measured the law itself.
+        # Enforcing a law and witnessing it are two acts, and this is
+        # the second time in this slice that the second one was owed.
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                        "idempotency_key, packet_sha256, state, "
+                        "manually_entered, their_ref) VALUES "
+                        "(%s, %s, 'me-3', 'sha', 'linked', true, "
+                        "'CMMS-10')", (T1, card2))
+        # two-sided: the same row WITH a human is admitted.
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                    "idempotency_key, packet_sha256, state, "
+                    "manually_entered, entered_by, their_ref) VALUES "
+                    "(%s, %s, 'me-4', 'sha', 'linked', true, 'ops.kim', "
+                    "'CMMS-11')", (T1, card2))
+                cur.execute("DELETE FROM spine.work_orders WHERE "
+                            "idempotency_key = 'me-4'")
+
+    def test_the_SHIELD_is_DERIVED_from_the_dataclass_not_ENUMERATED(self):
+        """A rider walked in through `absent_fields` — the ninth field,
+        same annotation as `locations`, unguarded — while the comment
+        above the check called enumeration-by-name the shape this slice
+        was refused for. **Widening an enumeration is not leaving it.**
+        Every string-bearing field is derived from the type now, so a
+        field added next year is covered on the day it exists."""
+        prose = "call 555-0164 — Rowan said so"
+        ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
+                  priority="normal", received_at="2026-08-04T04:00:00Z",
+                  report_count=1, graph_release="g/v0", elevated=False)
+        RedactedPacketView(**ok)
+        with self.assertRaises(ValueError,
+                               msg="absent_fields accepted prose"):
+            RedactedPacketView(**{**ok, "absent_fields": (prose,)})
+        # …and the predicate really is the SHARED one, not a copy.
+        # **ASKED OF A PARSER, not of a character window** — my first
+        # version sliced 2000 characters after `__post_init__` and
+        # failed because the call sat at 2100. A guard whose reach is
+        # an arbitrary offset measures the file's formatting, not its
+        # behaviour.
+        import ast as _ast
+        tree = _ast.parse(pathlib.Path(
+            "packages/spine/workorder/contract.py").read_text())
+        called = set()
+        for node in _ast.walk(tree):
+            if (isinstance(node, _ast.FunctionDef)
+                    and node.name == "__post_init__"):
+                called = {n.func.id for n in _ast.walk(node)
+                          if isinstance(n, _ast.Call)
+                          and isinstance(n.func, _ast.Name)}
+        self.assertIn("is_name_shaped", called,
+                      "the type validates with its own copy of the law "
+                      "instead of the shared predicate its docstring "
+                      "names — the docstring has named a caller it did "
+                      "not have twice already")
 
     def test_the_TYPE_refuses_PROSE_IN_ANY_naming_field(self):
         """A rider built a packet whose `priority` held a reporter's

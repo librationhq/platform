@@ -197,6 +197,21 @@ def main() -> int:
             " WHERE n.nspname NOT LIKE 'pg\\_%'"
             "   AND n.nspname <> 'information_schema'"
             "   AND c.relkind IN ('r','p');")
+        # ── matviews: refused, not audited ──────────────────────────
+        matviews = psql(
+            "SELECT n.nspname || '.' || c.relname FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE c.relkind = 'm' AND n.nspname NOT LIKE 'pg\\_%' "
+            "AND n.nspname <> 'information_schema';")
+        if matviews.strip():
+            print("db-apply: ✗ MATERIALIZED VIEW(S) present, and RLS "
+                  "cannot apply to a snapshot: "
+                  f"{matviews.split()}. A rider read every tenant's "
+                  "reports through one while this harness printed GREEN. "
+                  "If a matview is genuinely needed, that is a decision "
+                  "with a recorded reason, not a migration.")
+            return 1
+
         bad = []
         for line in rows.splitlines():
             name, rls, force, npol = line.split("|")
@@ -243,11 +258,24 @@ def main() -> int:
         # imagined. So the anchor's body is pinned here too.
         #
         # What this still does NOT cover, stated so nobody rests on it:
-        # step 3 only sees `relkind='r'`, so a partitioned table or a
-        # VIEW is outside every check in this harness — and a view over
-        # `spine.reports` without `security_invoker` would be a full RLS
-        # bypass none of this would see. Docketed; only ordinary tables
-        # exist today.
+        # **THIS DISCLOSURE WAS FALSE IN ALL THREE OF ITS CLAIMS**, three
+        # lines above the code it described — a rider checked each. Step
+        # 3 now sees `('r','p')`, so partitioned tables ARE covered; a
+        # definer view over `spine.reports` IS caught, by the
+        # anti-witness, measured; and "only ordinary tables exist today"
+        # was untrue of a schema carrying seven views. A comment is a
+        # specification, and this one had rotted into a false alibi for
+        # the exact holes it named.
+        #
+        # THE ONE REAL REMAINING HOLE, named because it is real: a
+        # MATERIALIZED VIEW. It holds rows, RLS cannot apply to it, and
+        # the anti-witness — which does enumerate `'m'` — probes ROW
+        # CONTENT against a canary planted after the matview's snapshot
+        # was taken, so it sees nothing. Two checks, one blind spot
+        # each. The census below therefore refuses matviews outright
+        # rather than pretending to guard them: a snapshot of a
+        # tenant-scoped table is a copy no policy governs, and if one is
+        # ever genuinely needed that is a decision, not a migration.
         anchor = psql(
             "SELECT coalesce(prosrc,'<no body>') || ' | ' ||"
             " coalesce(proconfig::text,'<no config>') || ' | ' || prosecdef"

@@ -213,6 +213,21 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                            tenant_id, card_id, generation=gen))
 
     outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
+    if isinstance(outcome, Created) and not is_name_shaped(
+            outcome.their_ref or ""):
+        # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
+        # checked the id a human types; this path wrote whatever a PORT
+        # answered with, straight into the store and the seal. A rider
+        # returned `Created(their_ref="Rowan Hale said the west door was
+        # propped, call 555-0164")` from a contract-conformant port and
+        # watched it land in both — in the cure whose own comment says
+        # `their_ref` is "precisely the field a Phase-2 wire polls on".
+        # A foreign system is the LESS trusted of the two, not the more.
+        raise ValueError(
+            f"a port answered with a their_ref that is not a name: "
+            f"{outcome.their_ref!r}. The record of record is an "
+            "identifier a wire can poll on; sealing a sentence as one "
+            "would make every later lookup a guess")
     if isinstance(outcome, Created):
         _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
               expect="draft", to="pushed", literal="workorder.pushed",
@@ -306,9 +321,9 @@ def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
             cur.execute(
                 "UPDATE spine.work_orders SET state = 'linked', "
                 "their_ref = %s, manually_entered = true, "
-                "updated_at = now() WHERE tenant_id = %s "
+                "entered_by = %s, updated_at = now() WHERE tenant_id = %s "
                 "AND wo_id = %s AND state = 'push_failed'",
-                (their_ref, tenant_id, wo_id))
+                (their_ref, actor_ref, tenant_id, wo_id))
             if cur.rowcount != 1:
                 raise ValueError(
                     f"work order {wo_id} is not in push_failed: the manual "

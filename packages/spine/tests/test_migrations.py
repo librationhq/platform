@@ -500,6 +500,31 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # RE-WITNESSED in test_workorder.py by the release-id law, the
     # DateStyle probe, the human-vs-wire row witness, and the CHECK.
     "0044": [],
+    # 0045 answers a THIRD rider, and the headline is that 0044's own
+    # sentence — "one law stated twice must be stated identically, or
+    # it is two laws that agree by luck" — was false of 0044. It fixed
+    # the ANCHOR (`$`→`\Z`) and left the ALPHABET: Postgres reads `\S`
+    # as `[^[:space:]]`, Python reads a Unicode property, and they
+    # disagree on seven characters (FS/GS/RS/US, NEL, NBSP, NNBSP). The
+    # registry ADMITTED `'meridian-ridge-graph<FS>v2'`, it became the
+    # release IN FORCE, and composition died uncaught — the exact
+    # defect, on the exact field, by the law written to end it. Worse
+    # than the original: `spine.releases` is INSERT-only at rest so the
+    # bad id cannot be withdrawn, and NBSP is invisible on screen.
+    # `DROP CONSTRAINT` ×2 is the flagged shape and both are REPLACED
+    # in the same transaction by strictly narrower ones — an explicit
+    # codepoint range `[!-~]`, stated character-for-character here and
+    # in `contract.py`, which no locale or regex dialect can read
+    # differently. Everything else only tightens: a real-world-clock
+    # bound on `spine.reports.received_at` (a five-digit year killed
+    # the composer AND the manual path uncaught — a requirement with no
+    # law behind it), `entered_by` + two CHECKs + a one-way trigger for
+    # the manual-entry fact (0044 recorded WHETHER a human asserted a
+    # crossing and left WHO in the seal, and the flag was freely
+    # flippable in both directions — on the soul law).
+    # RE-WITNESSED in test_workorder.py by a both-engines character
+    # walk, the live registry/graph refusals, and the one-way trigger.
+    "0045": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The
