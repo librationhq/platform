@@ -18,8 +18,8 @@ import psycopg
 from packages.spine.route.apply import _actor, _card_is_elevated
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
-    DIVERGENT_STATUS, FOREIGN_STATUS, Refused, idempotency_key,
-    is_name_shaped)
+    DIVERGENT_STATUS, FOREIGN_STATUS, POLLABLE_STATES, Refused,
+    idempotency_key, is_name_shaped)
 
 
 def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
@@ -142,16 +142,24 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 def _move(conn, *, tenant_id, wo_id, card_id, expect, to, literal, payload):
     """One state move + its seal, one transaction, CAS on the expected
     state — a concurrent mover makes this fail loudly rather than
-    write over whatever it was doing."""
+    write over whatever it was doing.
+
+    `expect` is a state, or a tuple of the states this arc may LAWFULLY
+    depart from. **It is never "whatever the row happens to say."** A
+    door found `record_poll` passing the state it had just read, which
+    turns a state-machine guard into "move it from wherever it is" and
+    resurrected a `closed` work order back into the per-card lease.
+    Every other caller passed a literal; now every caller must."""
+    sources = (expect,) if isinstance(expect, str) else tuple(expect)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.work_orders SET state = %s, "
                 "updated_at = now() WHERE tenant_id = %s AND wo_id = %s "
-                "AND state = %s", (to, tenant_id, wo_id, expect))
+                "AND state = ANY(%s)", (to, tenant_id, wo_id, list(sources)))
             if cur.rowcount != 1:
                 raise ValueError(
-                    f"work order {wo_id} was not in {expect!r}: something "
+                    f"work order {wo_id} was not in {sources!r}: something "
                     "else moved it, and this path must not write over "
                     "whatever that was")
             _seal(cur, tenant_id, card_id, literal, payload)
@@ -296,11 +304,30 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
     FIELDS, not a licence for a foreign system to decide that a card
     nobody is working on is finished."""
     if result.status not in FOREIGN_STATUS:
+        # The foreign word is NOT echoed: it is untrusted input and this
+        # message reaches logs, where `pii-lint` is an unwired
+        # GATE_CHECK. Its length is enough to debug an adapter.
         raise ValueError(
-            f"{result.status!r} is not in the translated status "
-            f"vocabulary {FOREIGN_STATUS}. An adapter maps its vendor's "
-            "words into this set; a status we cannot read is one we "
-            "must not act on")
+            f"a status of {len(result.status)} characters is not in the "
+            f"translated vocabulary {FOREIGN_STATUS}. An adapter maps "
+            "its vendor's words into this set; a status we cannot read "
+            "is one we must not act on")
+    for field in ("their_ref", "assignee"):
+        value = getattr(result, field)
+        if value is not None and not is_name_shaped(value):
+            # **BOTH FOREIGN STRINGS, NOT JUST THE FAMILIAR ONE.**
+            # `their_ref` was governed three ways and `assignee` — the
+            # other foreign-supplied string, whose only consumer this
+            # path creates — in none, so a sentence with a phone number
+            # landed verbatim in the append-only store. And the
+            # mismatch branch is the ONE place a foreign `their_ref`
+            # gets sealed, because it is reached exactly when it
+            # differs from the stored, governed one.
+            raise ValueError(
+                f"a port answered with a {field} that is not a name. "
+                "Owners are duty SEATS, never people (§10 "
+                "minimization), and a sentence sealed as one cannot be "
+                "un-sealed")
     with conn.cursor() as cur:
         cur.execute("SELECT card_id, state, their_ref FROM "
                     "spine.work_orders WHERE tenant_id = %s AND wo_id = %s",
@@ -314,10 +341,18 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
             f"work order {wo_id} has not crossed: there is no foreign "
             "record to poll, and treating one as polled would invent a "
             "crossing")
+    if state not in POLLABLE_STATES:
+        # **`closed` IS TERMINAL.** A door polled a closed row and
+        # watched it return to `status_synced` — back inside the
+        # per-card lease, with the generation counter running
+        # BACKWARDS, so the card could never lawfully open another work
+        # order and the refusal it got was mislabelled `in_flight`.
+        raise ValueError(
+            f"work order {wo_id} is {state!r}, which is not a state a "
+            f"poll may depart from ({POLLABLE_STATES}). A closed work "
+            "order is finished; reopening one on a foreign system's "
+            "say-so would put it back inside the per-card lease")
     if result.their_ref != their_ref:
-        # A poll answering about a DIFFERENT id is divergence of the
-        # sharpest kind — the join object and the record of record
-        # disagree about which foreign row this is.
         _seal_conflict(conn, tenant_id, card_id, wo_id, result,
                        "the poll answered for a different work-order id")
         return "conflict_detected"
@@ -327,18 +362,61 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
                        "diverges from a card that believes this work is "
                        "in hand")
         return "conflict_detected"
+    if _already_recorded(conn, tenant_id, card_id, wo_id, result):
+        # **A CADENCE IS NOT A CHANGE.** §5.3 polls "on per-campus
+        # cadence", so an unchanged answer is the NORMAL case — and
+        # sealing `status_changed` for it would write one false change
+        # event per interval, forever, into a store that forbids repair.
+        return "unchanged"
 
     to = "closed" if result.status == "closed" else "status_synced"
     literal = ("workorder.closed" if to == "closed"
                else "workorder.status_changed")
+    payload = {"wo_id": wo_id, "their_ref": their_ref,
+               "their_status": result.status,
+               "their_assignee": result.assignee,
+               # `card_tracks_untouched: True` used to sit here. **A
+               # self-attested "I did not do X" with no mechanism
+               # behind it is worse than silence** — a door flipped it
+               # to False and nothing noticed, then wrote the card and
+               # watched the seal still claim otherwise. Witnesses
+               # assert the property on every branch instead.
+               "tracker": "absent — the caller supplied this result",
+               **_actor("workorder.record_poll")}
+    if to == "closed":
+        payload["reason"] = (
+            f"their record reports {result.status!r}; the projection "
+            "follows their work-order fields (§5.3)")
+    # **`expect=POLLABLE_STATES`, and a sabotage says it is EQUIVALENT
+    # to `expect=state` here — which is worth recording rather than
+    # papering over.** The terminal guard above already restricts the
+    # reachable states to exactly this pair, so both forms admit the
+    # same writes and no witness can tell them apart without a
+    # concurrency race. The source-set form is kept because it states
+    # the LAW (this arc departs from these states) where the other
+    # states an accident of what the row happened to say — and that
+    # accident is precisely what resurrected a closed work order
+    # before the guard existed.
     _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
-          expect=state, to=to, literal=literal,
-          payload={"wo_id": wo_id, "their_ref": their_ref,
-                   "their_status": result.status,
-                   "their_assignee": result.assignee,
-                   "card_tracks_untouched": True,
-                   **_actor("workorder.poll")})
+          expect=POLLABLE_STATES, to=to, literal=literal, payload=payload)
     return to
+
+
+def _already_recorded(conn, tenant_id, card_id, wo_id, result) -> bool:
+    """Has this exact answer already been sealed for this work order?"""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal IN ('workorder.status_changed', "
+            "'workorder.closed') ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, card_id))
+        row = cur.fetchone()
+    if row is None:
+        return False
+    last = row[0]
+    return (last.get("wo_id") == wo_id
+            and last.get("their_status") == result.status
+            and last.get("their_assignee") == result.assignee)
 
 
 def _seal_conflict(conn, tenant_id, card_id, wo_id, result, reason):
@@ -498,8 +576,14 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str,
     if row is None:
         raise ValueError(f"no work order {wo_id}")
     card_id = str(row[0])
+    # **`status_synced` WAS A ONE-WAY STREET** — the third time this
+    # module built one, after `draft` and `push_failed`. A door
+    # measured it: `close_work_order` wanted `linked`, `abandon_draft`
+    # wants a pre-crossing state, and a synced work order whose CMMS
+    # went quiet held its card's lease forever.
     _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
-          expect="linked", to="closed", literal="workorder.closed",
+          expect=("linked", "status_synced"), to="closed",
+          literal="workorder.closed",
           payload={"wo_id": wo_id, "reason": reason,
                    **_actor("workorder.close")})
 
@@ -534,6 +618,17 @@ class OwnStore:
                 "for rows the lease admitted, and nothing else")
         return Created(their_ref=str(row[0]))
 
+    #: **THIS STORE IS AN ADAPTER TOO, AND IT MUST TRANSLATE.** It
+    #: used to answer with OUR row state (`linked`, `push_failed`…),
+    #: which `record_poll` cannot read — so the claim "each adapter
+    #: maps its vendor's status into this closed set" was false of
+    #: BOTH adapters, and §5.3's "campuses with no CMMS use our own
+    #: work-order store — SAME PROJECTION INTERFACE, so proof never
+    #: forks" forked: a CMMS campus could reach `status_synced` and a
+    #: no-CMMS campus could not.
+    _AS_FOREIGN = {"linked": "in_progress", "status_synced": "in_progress",
+                   "closed": "closed"}
+
     def poll(self, their_ref: str) -> PollResult:
         with self._conn.cursor() as cur:
             cur.execute(
@@ -542,7 +637,14 @@ class OwnStore:
             row = cur.fetchone()
         if row is None:
             raise ValueError(f"no work order {their_ref} in the store")
-        return PollResult(their_ref=their_ref, status=row[0])
+        state = row[0]
+        if state not in self._AS_FOREIGN:
+            raise ValueError(
+                f"work order {their_ref} is {state!r}, which has not "
+                "crossed: this store answers as a foreign system only "
+                "about records a foreign system could have")
+        return PollResult(their_ref=their_ref,
+                          status=self._AS_FOREIGN[state])
 
 
 def manual_entry_packet(conn, *, tenant_id: str, wo_id: str) -> dict:

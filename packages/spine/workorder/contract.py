@@ -256,6 +256,17 @@ class PollResult:
 FOREIGN_STATUS = ("in_progress", "closed", "canceled", "merged",
                   "reassigned")
 
+#: The states a poll may lawfully depart FROM. `closed` is terminal —
+#: §5.3's lifecycle ends there and names no arc out — and the
+#: pre-crossing states have no foreign record to poll at all.
+POLLABLE_STATES = ("linked", "status_synced")
+
+#: What `record_poll` answers with. Three of these four are OUTCOMES,
+#: not states: naming them stops a caller inferring a state machine
+#: from a return value.
+POLL_OUTCOMES = ("status_synced", "closed", "conflict_detected",
+                 "unchanged")
+
 #: The three §5.3 names outright: a work order that was CANCELED,
 #: MERGED into another, or REASSIGNED elsewhere has diverged from the
 #: card that believes it is being worked. Divergence raises an operator

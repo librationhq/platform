@@ -26,8 +26,8 @@ from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
     CONFLICT_MATRIX, Created, CreateRequest, DIVERGENT_STATUS,
-    FOREIGN_STATUS, PollResult, RedactedPacketView, Refused,
-    idempotency_key, is_name_shaped)
+    FOREIGN_STATUS, POLLABLE_STATES, POLL_OUTCOMES, PollResult,
+    RedactedPacketView, Refused, idempotency_key, is_name_shaped)
 from packages.spine.workorder.store import (  # noqa: E402
     OwnStore, abandon_draft, close_work_order, compose_packet,
     draft_work_order, manual_entry_packet, packet_sha256,
@@ -1321,6 +1321,171 @@ class WorkOrderTest(unittest.TestCase):
         self.assertIsInstance(out, Created)
         return card, wo, out.their_ref
 
+    def test_a_CLOSED_work_order_cannot_be_RESURRECTED_by_a_poll(self):
+        """**A door polled a closed row and watched it return to
+        `status_synced`** — back inside the per-card lease, with the
+        generation counter running BACKWARDS, so the card could never
+        lawfully open another work order and the refusal it got was
+        mislabelled `in_flight`. §5.3's lifecycle ends at `closed`.
+
+        The cause was `expect=state`: a CAS on whatever the row
+        happened to say, which is not a state machine."""
+        card, wo, ref = self._linked()
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                         reason="verified by the calling test")
+        # **TWO BELTS HOLD THIS, and the message is how they are told
+        # apart.** The CAS's source set refuses the write; the explicit
+        # terminal check refuses it EARLIER and says why. Dropping the
+        # explicit one leaves the row safe and the reader stranded —
+        # my own sabotage proved the suite could not tell, so the
+        # assertion is on the sentence a person actually reads.
+        with self.assertRaises(ValueError) as caught:
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref,
+                                          status="in_progress"))
+        self.assertIn("not a state a poll may depart from",
+                      str(caught.exception),
+                      "the refusal came from the CAS rather than the "
+                      "terminal-state guard, so nothing tells the "
+                      "reader that a closed work order is finished")
+        self.assertIn("lease", str(caught.exception))
+        state, _, _ = self._wo_row(wo)
+        self.assertEqual(state, "closed",
+                         "a poll reopened a finished work order")
+        # …and the card can still lawfully open its NEXT one, which is
+        # what the resurrection destroyed.
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created)
+        _s, _r, key2 = self._wo_row(wo2)
+        self.assertTrue(key2.endswith(":g1"),
+                        "the generation ran backwards and the next "
+                        "lifecycle re-minted a spent correlation key")
+
+    def test_a_SYNCED_work_order_can_still_be_CLOSED(self):
+        """**THE THIRD ONE-WAY STREET.** `draft` and `push_failed` each
+        trapped a card until a door found them; `status_synced` was
+        built with no exit at all — `close_work_order` wanted `linked`
+        and `abandon_draft` wants a pre-crossing state, so a synced
+        work order whose CMMS went quiet held the lease forever."""
+        card, wo, ref = self._linked()
+        record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                    result=PollResult(their_ref=ref, status="in_progress"))
+        self.assertEqual(self._wo_row(wo)[0], "status_synced")
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                         reason="the campus finished it by hand")
+        self.assertEqual(self._wo_row(wo)[0], "closed")
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created,
+                              "the card is still trapped in status_synced")
+
+    def test_a_FOREIGN_STRING_never_reaches_the_SEALED_RECORD(self):
+        """`their_ref` was governed three ways and `assignee` — the
+        other foreign-supplied string, whose only consumer the poll
+        path creates — in none. A door sealed a sentence with a phone
+        number verbatim into the append-only store. And the MISMATCH
+        branch is the one place a foreign `their_ref` gets sealed,
+        because it is reached exactly when it differs from the stored,
+        governed one."""
+        card, wo, ref = self._linked()
+        prose = "Rowan Hale said the west door was propped, 555-0164"
+        for result in (PollResult(their_ref=ref, status="in_progress",
+                                  assignee=prose),
+                       PollResult(their_ref=prose, status="in_progress"),
+                       PollResult(their_ref=ref, status="canceled",
+                                  assignee=prose)):
+            with self.assertRaises(ValueError):
+                record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                            result=result)
+        for _lit, payload in self._seals(card):
+            self.assertNotIn("Rowan", json.dumps(payload))
+            self.assertNotIn("555-0164", json.dumps(payload))
+        self.assertEqual(self._wo_row(wo)[0], "linked",
+                         "a refused poll moved the projection")
+
+    def test_NO_BRANCH_of_a_poll_touches_the_CARD(self):
+        """**The guard covered one branch of four.** A door advanced
+        `cards.resolve` inside `_seal_conflict` and the whole module
+        stayed green — the branch that exists BECAUSE a foreign system
+        disagrees with us was the branch where the resolve-track guard
+        could not fire, and resolve-track advances are declared
+        NOT-LANDING in this slice's scope."""
+        for result_of in ("canceled", "merged", "reassigned"):
+            card, wo, ref = self._linked()
+            before = self._card_tracks(card)
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status=result_of))
+            self.assertEqual(self._card_tracks(card), before,
+                             f"a {result_of} conflict moved the card")
+        card, wo, ref = self._linked()
+        before = self._card_tracks(card)
+        record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                    result=PollResult(their_ref="OTHER", status="in_progress"))
+        self.assertEqual(self._card_tracks(card), before,
+                         "an id-mismatch conflict moved the card")
+        with self.assertRaises(ValueError):
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status="nope"))
+        self.assertEqual(self._card_tracks(card), before,
+                         "a refused poll moved the card")
+
+    def test_the_OWN_STORE_speaks_the_TRANSLATED_vocabulary(self):
+        """**"Each adapter translates" was false of BOTH adapters.**
+        `OwnStore.poll` answered with OUR row state, so feeding it to
+        `record_poll` raised — and §5.3 says a no-CMMS campus uses this
+        store through the *same projection interface, so proof never
+        forks*. It forked: a CMMS campus could reach `status_synced`
+        and a no-CMMS campus could not."""
+        card, wo, ref = self._linked()
+        result = OwnStore(self.conn, T1).poll(wo)
+        self.assertIn(result.status, FOREIGN_STATUS,
+                      f"the own store answered {result.status!r}, which "
+                      "no adapter-facing path can read")
+        self.assertEqual(result.their_ref, ref)
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo, result=result),
+            "status_synced")
+
+    def test_an_UNCHANGED_ANSWER_seals_NOTHING(self):
+        """§5.3 polls "on per-campus cadence", so an unchanged answer is
+        the NORMAL case — and sealing `status_changed` for it would
+        write one false change event per interval, forever, into a
+        store that forbids repair."""
+        card, wo, ref = self._linked()
+        answer = PollResult(their_ref=ref, status="in_progress",
+                            assignee="seat-doors-access")
+        self.assertEqual(record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                                     result=answer), "status_synced")
+        before = len(self._seals(card))
+        for _ in range(3):
+            self.assertEqual(record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                                         result=answer), "unchanged")
+        self.assertEqual(len(self._seals(card)), before,
+                         "a cadence sealed a change that did not happen")
+        # …and a REAL change still seals.
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref,
+                                          status="in_progress",
+                                          assignee="seat-grounds-night")),
+            "status_synced")
+        self.assertEqual(len(self._seals(card)), before + 1)
+
+    def test_the_POLL_VOCABULARIES_are_PINNED(self):
+        """`FOREIGN_STATUS` could grow silently, and the return values
+        were an undeclared fourth vocabulary. Both pinned: a word added
+        to either is a reviewed act."""
+        self.assertEqual(set(FOREIGN_STATUS),
+                         {"in_progress", "closed", "canceled", "merged",
+                          "reassigned"})
+        self.assertEqual(set(POLL_OUTCOMES),
+                         {"status_synced", "closed", "conflict_detected",
+                          "unchanged"})
+        self.assertEqual(set(POLLABLE_STATES), {"linked", "status_synced"})
+        self.assertNotIn("closed", POLLABLE_STATES,
+                         "closed is terminal — §5.3 names no arc out")
+
     def test_a_POLL_syncs_the_PROJECTION_and_never_the_CARD(self):
         """§5.3's poll-to-track, as far as Phase 1 honestly reaches:
         their record wins WORK-ORDER fields, the card owns its own
@@ -1398,6 +1563,8 @@ class WorkOrderTest(unittest.TestCase):
         lit, payload = self._seals(card)[-1]
         self.assertEqual(lit, "workorder.conflict_detected")
         self.assertIn("different work-order id", payload["reason"])
+        self.assertEqual(self._wo_row(wo)[0], "linked",
+                         "the projection SYNCED on an id mismatch")
 
     def test_a_POLL_REFUSES_an_UNTRANSLATED_STATUS_and_an_UNCROSSED_ROW(self):
         """Two-sided honesty. The status vocabulary is OURS and each
@@ -1419,11 +1586,21 @@ class WorkOrderTest(unittest.TestCase):
                                           status="in_progress"))
         self.assertEqual(len(self._seals(card)), 3,
                          "a refused poll sealed something")
+        # …and the OTHER refusal, whose guard sits AFTER a DB read —
+        # the half a door found unproven.
+        self.assertEqual(
+            [lit for lit, _ in self._seals(uncrossed)],
+            ["workorder.drafted", "workorder.sync_degraded"],
+            "the uncrossed-row refusal sealed something")
 
     def test_EVERY_DIVERGENT_STATUS_is_IN_the_translated_vocabulary(self):
         """A divergence the vocabulary cannot express is a divergence
         the poll path refuses before it can seal a conflict — so the
-        two sets must agree. Derived, not eyeballed."""
+        two sets must agree. **The first assertion is a hand-typed
+        literal ON PURPOSE** — §5.3 names these three words, and a
+        constant checked against itself checks nothing; the sentence
+        used to claim it was derived, which was false in its own
+        direction."""
         self.assertEqual(
             set(DIVERGENT_STATUS), {"canceled", "merged", "reassigned"},
             "the divergent set is not §5.3's three named cases — "
