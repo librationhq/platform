@@ -491,6 +491,148 @@ sorted; checked items are pruned once their proof is in the record.*
       **the worker-restraint law has no AC number and is the gravest
       obligation here.**
 
+- [ ] **G-19 · VERTICAL SLICE 7 — CRITERIA ENGINE v1** [OPENED
+      2026-08-04 when G-18 parked at Q-18]. §6 Phase 1's SEVENTH ruled
+      item, read verbatim from GROUNDWORK.md:211-212 — *"… manual
+      assignment + ack/stale clocks → **criteria engine v1
+      (deterministic, synthetic memberships incl. declared
+      dependencies)** → composition + the three-lock approval invariant
+      …"*. **The ruled ORDER is the founder's and outranks any
+      delegate's ranking; G-18's remainder is blocked on Q-18 and this
+      is the next item, not a detour.**
+
+      **── THE INCUMBENT SWEEP, RUN BEFORE ANY DESIGN ──** (G-18 was
+      right THREE times about this and I paid for missing it once.)
+      **ALREADY BUILT — do not rebuild:**
+      · `spine.impact_snapshots` (`0005`/`0007`) already carries every
+      field §5.5 step 6 demands: `criteria_version`, `graph_release_ref`
+      (**§5.5's B-6 cure — the pinned release — is already schema**),
+      `memberships_digest`, `threshold_versions`, `recipient_count`,
+      `inclusion_traces`.
+      · `spine.impact_deltas` — `kind IN (reassessed, expanded)`,
+      `direction IN (addition, removal)`, and a `removal_is_ratified`
+      CHECK: **§5.5's "`ratified_by` mandatory on every removal" is
+      already enforced at rest.**
+      · `spine.declared_dependencies` — `{member_ref, target_ref,
+      relation, placed_at, revoked_at}`, which is D-047's shape
+      including the member's own revocation.
+      · `spine.audiences`, `graph.nodes`/`graph.edges`/`graph.releases`
+      (`0031`/`0033`), and the routing views.
+      **VOCABULARY — AND UNLIKE §5.4 IT IS NOT BLOCKED:** four ratified
+      `impact.*` literals (`assessed`, `reassessed`, `expanded`,
+      `danger_flagged`), and **two are already mapped to actions**
+      (`no_impact_determination`, `impact_estimated_` → `impact.assessed`).
+      **MISSING, and therefore this slice's real work:** there is **no
+      memberships table** (§5.5's bitemporal SIS mirror carrying *source
+      + as-of freshness*), and **no criteria module** at all
+      (`packages/spine/` has no `criteria`).
+
+      **SCOPE — DECLARED BEFORE ANY CODE.** IN: the synthetic
+      memberships mirror (bitemporal, source + freshness); the engine's
+      deterministic steps — expand across typed dependency edges with
+      per-edge-type rules and a **bounded depth whose truncation is
+      VISIBLE, never silent**; versioned doubt-expansions with
+      **inclusion as the default at the margin** and **staleness as its
+      own doubt axis**; entities → people through memberships valid in
+      the window; union declared dependencies with `high_need`; dedupe
+      to a recipient set where **each recipient carries an
+      inclusion-reason trace**; snapshot into `impact.assessed`.
+      **AND THE ANTI-LOCATING GUARD, ENGINEERED FROM THE FIRST
+      MIGRATION** — §5.5: residence + registration + meeting schedules
+      are *"a where-will-this-person-be map"*, membership data is
+      queryable **only through the criteria engine's typed joins**, and
+      **"no ad-hoc person-location query surface exists anywhere in the
+      system"**. That is the same MISSING-CAPABILITY shape as §5.4's
+      worker restraint — **and G-18 proved how it fails: I restrained
+      the column the law NAMED and shipped its sibling. So the guard is
+      stated over a SET of person-locating columns from the first line,
+      every witness iterates the set, and a witness asks the CATALOG
+      which columns exist so a new one cannot land outside it.**
+      **OUT — NAMED NOW, NOT DISCOVERED LATER:** the LIVING AUDIENCE
+      (recompute on delta + cadence, asymmetric autonomy, the magnitude
+      anomaly guard, calendar-aware bands) — it needs an ACTIVE NOTICE
+      and §5.6 is unbuilt · the endpoint-invalidation law (delivery) ·
+      real SIS adapters (the ruled line says **synthetic**) ·
+      AI-proposed expansion `impact.expanded` (an operator ratification
+      flow needing the console) · the operator screens (AC-7 debt) ·
+      `impact.danger_flagged` (§5.5's danger class rides §5.8).
+      **⚠ RISK TO CHECK BEFORE BUILDING, NOT AFTER:** §5.5 says
+      `coverage_gap` and `truncated_at_depth` markers carry *"the same
+      floor-4 stale-escalation clock as waiting card states"* — **that
+      is the same clock machinery Q-18 ② is blocked on.** Establish
+      whether those markers can be sealed and clocked with today's
+      ratified vocabulary and actions **before** writing them, or the
+      slice will park in the same place twice.
+
+      **── G-18 PARKED 2026-08-04 20:2x IST AT ITS HONEST STOP ──**
+      **NOT CLOSED. PARKED**, because the remainder is blocked on a
+      founder ruling (Q-18) that cannot arrive from me, and calling that
+      "closed" would be the same overclaim the second door refused.
+
+      **WHAT IS NOT DONE — FIRST, AND IT INCLUDES THE PART §5.4 CALLS
+      CONSTITUTIONAL:**
+      ① **NOTHING ESCALATES A STALE ASSIGNMENT.** §5.4's promise is
+      *"delay never becomes a quiet veto"* — the repair-side analog of
+      floor 4. **Until Q-18 ② is ruled, delay IS a quiet veto here.**
+      The detector finds stale assignments and tells nobody.
+      ② **NOTHING SEALS AN ASSIGNMENT OR AN ACKNOWLEDGMENT** — the
+      vocabulary has no literal, and Q-18 ① is where that is decided.
+      §5.4's "clocked" is true of the row; its "sealed" is false.
+      ③ **NO CALLER ANYWHERE INVOKES `assign_card`/`acknowledge`.**
+      Measured: `grep -rn "spine.assign" --include=*.py` finds the test
+      module and nothing else. No live path assigns anything, exactly
+      as no live path routes or drafts.
+      ④ **§5.4's permitted IN-CARD individual read is unbuilt AND
+      currently UNBUILDABLE** without changing a gate: the apply harness
+      refuses `SECURITY DEFINER` in every non-system schema, and an
+      invoker function cannot read a column its caller is not granted.
+      **I did not widen the gate to make my own next step easier.**
+      ⑤ **THE FULL §5.9 CONTAINMENT IS UNENFORCEABLE.** The sub-machine
+      belongs inside the resolve track's `acknowledged → in_progress`
+      segment; `resolve_ack` — the edge that reaches it — is Q-18's
+      unbuilt INTERNAL_ACTION, so **no card can reach the segment at
+      all**. Only the airtight half is enforced (a terminal card takes
+      no assignment). The guard is narrower than the law, and says so.
+      ⑥ `ack_deadline`'s provenance is a CALLER'S PROMISE, not a key —
+      `spine.routing_records` holds the sealed value, nothing joins
+      them, and its column is nullable.
+      ⑦ The operator/dispatcher SCREEN does not exist (AC-7 debt), and
+      `model.py`'s `CLOSED_LITERALS` is one behind `0002` — pre-existing,
+      docketed as Q-18 ③, **not mine to cure**.
+
+      **WHAT IS DONE:** the schema and its restraint on the INCUMBENT
+      `spine.assignment_states` (`0049`, after `0048` built a rival and
+      a door refused it); the write path — dispatcher-assigns with no
+      recommendation, a genuine compare-and-swap a door proved with 16
+      threads × 6 rounds × both races, an ack that starts the work
+      clock, a detector that is named for what it does and returns no
+      person; §5.4's worker restraint engineered so that **no
+      deployment-created role holds either restrained column** and no
+      view depends on one, with `pg_read_all_data` named rather than
+      filtered and the residual DEPLOYMENT law written down.
+
+      **WHAT IT COST: TWO DOORS, BOTH REFUSED — 21 findings, 5 of them
+      P1-or-worse, and the two gravest were the same defect twice.**
+      A P0: I restrained the column the law NAMED (`assignee_ref`) and
+      shipped its sibling (`assigned_by`, a named human) tenant-wide
+      through a console view **my own scope declaration had forbidden**.
+      A P1: **I put a FALSE PROOF in the permanent ledger — the same
+      shape as G-17's gravest finding, one slice later.** I claimed the
+      sweep's tenant filter was sabotage-proven; the door neutered it
+      and the suite stayed green, because **no T2 assignment row existed
+      in the file**. My mutant had ERRORED on type inference and I read
+      the non-zero exit as a catch. **The method changed: every sabotage
+      now reports its failure KIND, and a sabotage is only a proof if a
+      fixture exists that could show the defect.**
+
+      **THE FOUR STANDING LESSONS THIS SLICE BOUGHT:** grep for the
+      incumbent before you build (right THREE times — the rival table,
+      `stale_escalate`'s idempotency guard, the `TERMINALS` set) · a law
+      about persons is stated over a SET and every witness iterates it ·
+      when you copy an idiom, copy ALL of it (I cited `route/apply.py`
+      by name and took its swap without its guard) · state a blocker at
+      its TRUE SIZE — I called a nameable design choice a wall.
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
