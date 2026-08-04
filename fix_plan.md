@@ -709,6 +709,57 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 530 defined = 530 ran · pins ✓ · apply
       ✓ over 51 migration files `0001`–`0051`.**
 
+      **── PIECE 2's DESIGN FOUNDATION — THE INCUMBENT SWEEP'S FIFTH AND
+      BIGGEST WIN (recorded before writing a line) ──**
+      **§5.5's "per-edge-type rules" ARE ALREADY RATIFIED, in the
+      ontology, and `route/resolve.py` already reads them the lawful
+      way.** `graph.edge_expansion` projects `spine.ontology_types WHERE
+      kind='edge'` as `(release_id, edge_type, expands)`, and routing
+      derives its traversable set from it rather than from a literal —
+      with a door's lesson attached: **read `graph.*`, never the `spine`
+      base tables**, because the routing role holds no USAGE on `spine`,
+      so base-table reads meant the code could only ever run as
+      something more privileged and the "class gate as a PRIVILEGE" was
+      a true fact about a role NOTHING ROUTES AS.
+      **THE MEASURED VOCABULARY** (from the seed, not from my summary):
+      `fwd` — contains · segment_of_route · serves · supplies ·
+      `rev` — depends_on · group_covers ·
+      `none` — located_in · part_of · connects_to · alternate_for ·
+      **`doubt_only` — adjacent_to**, carrying
+      `relations: [below, above, shares_wall, shares_chase,
+      same_surface]` — **this IS §5.5's "water intrusion: include the
+      floor below" doubt-expansion, ratified, and I was about to invent
+      a rules table for it** ·
+      `terminal` — member_of · occupies · uses_route · uses_service ·
+      **declared_depends_on**, which carries `high_need_on_blocks: true`
+      — §5.5 step 4's `high_need` flag, also already ratified ·
+      `routing_never` — route_to · backup_to · escalates_to ·
+      governed_by.
+      **A FORK DISSOLVED BY READING THE DATA INSTEAD OF ASSUMING.** I
+      was going to ask whether IMPACT may traverse `routing_never`
+      edges, since §5.5 makes inclusion the default at the margin. The
+      four that carry it are **ownership/escalation edges** — traversing
+      `escalates_to` for impact would pull a MANAGER in as an affected
+      person. They are org-chart edges, not physical-dependency ones, so
+      impact does not traverse them either, and no founder question is
+      needed. **Measure the data before raising a fork.**
+      **AND A REAL GAP FOR PIECE 2, FOUND NOW RATHER THAN MID-BUILD:**
+      `graph.edge_expansion` projects only `(release_id, edge_type,
+      expands)` — it **DROPS** `relations`, `source_kinds`,
+      `high_need_on_blocks` and `never_subtracts`, every one of which
+      the criteria engine needs. So piece 2 must either widen that
+      definer view (a governed change — L6 flags `CREATE OR REPLACE
+      VIEW`, and `0016`'s entry is the precedent for how that gets
+      justified) or read `spine.ontology_types` directly, **which the
+      door's lesson above says is the wrong answer.** Widening the view
+      is the lawful path and it is a DECLARED change, not a quiet one.
+      **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
+      [residence, registration, schedule, role]` — my mirror models
+      residence/registration/role and **declared schedules out of
+      scope**; the ontology anticipates them and the mirror does not yet
+      carry them, which is exactly the declared-absence I recorded, not
+      a contradiction.
+
       **⚠ THE RISK, CHECKED BEFORE BUILDING RATHER THAN AFTER — and it
       RESOLVES, which is why it was worth an hour and not an assumption.**
       §5.5 says `coverage_gap` and `truncated_at_depth` carry *"the same
