@@ -614,6 +614,33 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # spelling and is named here anyway so this entry reads as the
     # whole change.
     "0049": ["DROP TABLE"],
+    # 0052 REPLACES `graph.edge_expansion` to project the ratified
+    # rule WHOLE (`meta AS rule`) alongside the `expands` mark. The
+    # shape is flagged for exactly the right reason — 0016's entry
+    # records that replacing a view can WIDEN a projection — so the
+    # widening is stated here: the view gains one column, `rule`,
+    # carrying the ontology's own `meta`.
+    # WHY IT IS NOT A PERSON-SURFACE WIDENING: the ontology is
+    # GLOBAL PLATFORM VOCABULARY (0005's tenancy note, restated in
+    # this view's original comment) — edge-type names and rule
+    # metadata, nothing tenant-shaped and nothing person-shaped.
+    # The grantee set is UNCHANGED (`spine_routing_reader` already
+    # held SELECT); 0052 adds no grantee and no GRANT.
+    # WHY IT WAS NECESSARY: §5.5 step 1 needs the rest of the
+    # ratified rule — `adjacent_to`'s `relations` (the floor-below
+    # doubt-expansion), `declared_depends_on`'s
+    # `high_need_on_blocks`, `alternate_for`'s `never_subtracts` —
+    # and the ONLY alternative was reading `spine.ontology_types`
+    # directly, which a door refused on `route/resolve.py`: base
+    # reads in `spine` mean the code can only run as something more
+    # privileged than the role its gate is claimed for.
+    # RE-WITNESSED: `test_criteria_expand` asserts the whole rule
+    # reaches the engine (`relations` and `high_need_on_blocks` by
+    # name) and — against the module's own AST, docstrings
+    # subtracted — that it reads `graph.*` and never `spine.*`.
+    # `meta` is projected WHOLE rather than key by key so the next
+    # ratified key cannot be silently dropped.
+    "0052": ["CREATE OR REPLACE VIEW"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

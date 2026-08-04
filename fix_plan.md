@@ -753,6 +753,57 @@ sorted; checked items are pruned once their proof is in the record.*
       justified) or read `spine.ontology_types` directly, **which the
       door's lesson above says is the wrong answer.** Widening the view
       is the lawful path and it is a DECLARED change, not a quiet one.
+      **── PIECE 2 BUILT · §5.5 STEP 1, THE EXPANSION ──**
+      **NOT DONE FIRST: this is step 1 of six.** It does not resolve
+      entities to people, does not union declared dependencies, does not
+      dedupe, and **seals nothing** — `spine.impact_snapshots` is
+      untouched and no caller exists. Steps 2–6 are unbuilt.
+      **BUILT:** `packages/spine/criteria/expand.py` — breadth-first
+      across the RATIFIED marks, with `0052` widening
+      `graph.edge_expansion` to carry the whole rule (`meta AS rule`)
+      because the mark alone is half a law: `adjacent_to`'s `relations`
+      and `declared_depends_on`'s `high_need_on_blocks` never reached
+      the engine before. **`meta` is projected WHOLE, not key by key** —
+      a listed projection silently drops the next ratified key and the
+      engine silently stops applying a rule nobody knows is missing.
+      **THE TRUNCATION IS VISIBLE** (§5.5 curing B-P3a): `Expansion`
+      carries `truncated_at_depth` AND `unfollowed` — the frontier that
+      was not followed, named — and they ride WITH the reached set as
+      one object, so a caller cannot read the set without reading that
+      it is short.
+      **AN INTERPRETIVE CHOICE STATED RATHER THAN GUESSED:** the five
+      `terminal` edges (`member_of`, `occupies`, `uses_route`,
+      `uses_service`, `declared_depends_on`) are **not traversed by step
+      1**. They are the PERSON-ATTACHING edges and belong to step 3, and
+      the alternative was to guess a DIRECTION the ontology never
+      states — all five are written person→thing, so reaching a person
+      from a space means traversing them in REVERSE, an inference about
+      semantics the mark itself does not make. **Guessing it would put a
+      person in the entity set through a rule nobody ratified.**
+      **EIGHT SABOTAGES, ALL EIGHT CAUGHT AS GENUINE `FAIL`s**, kind
+      checked: `routing_never` made traversable (which would make a
+      MANAGER an affected person) · `doubt_only` traversed with doubt
+      off · `rev` followed forwards · truncation silently swallowed ·
+      the inclusion-reason trace dropped · the whole rule narrowed back
+      to just the mark · an empty rule set silently returning the seeds
+      · **a literal edge type smuggled into the engine's source**, which
+      two witnesses caught.
+      **AND MY OWN SOURCE-PURITY WITNESS INDICTED MY PROSE.** It scanned
+      raw text for `spine.*` and caught this module's DOCSTRINGS
+      explaining why it does not read those tables — the same
+      false-positive shape as L6's case-insensitive `GRANT`, and the
+      same right answer: **a law about what the CODE reads must be asked
+      of the code.** It now walks the AST with docstrings subtracted
+      (comments never enter the AST), so what remains is the SQL, plus
+      an anchor proving it really does read the graph views.
+      **L6:** `0052`'s `CREATE OR REPLACE VIEW` declared with what
+      widened (one column, `rule`), why it is not a person-surface
+      widening (the ontology is GLOBAL platform vocabulary; the grantee
+      set is unchanged and no `GRANT` is added), why it was necessary,
+      and where it is re-witnessed.
+      **ORACLE GREEN one process: 539 defined = 539 ran · pins ✓ · apply
+      ✓ over 52 migration files `0001`–`0052`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of
