@@ -57,44 +57,51 @@ class Expansion(unittest.TestCase):
                     "epistemic_class, provenance) VALUES "
                     "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s)",
                     (T1, RELEASE, cls.ontology, node, node, prov))
-            for etype, src, dst in (
+            # `attrs->>'relation'` is where an adjacency says WHICH
+            # adjacency it is — the ontology's `relations` key lists the
+            # legal values, the EDGE carries the actual one.
+            for etype, src, dst, attrs in (
                     # fwd: contains
-                    ("contains", "space-aspen-3f", "room-301"),
-                    ("contains", "room-301", "room-302"),
+                    ("contains", "space-aspen-3f", "room-301", "{}"),
+                    ("contains", "room-301", "room-302", "{}"),
                     # doubt_only: adjacent_to — §5.5's floor below
-                    ("adjacent_to", "space-aspen-3f", "space-aspen-2f"),
+                    ("adjacent_to", "space-aspen-3f", "space-aspen-2f",
+                     '{"relation": "below"}'),
                     # rev: depends_on is followed dst→src
                     ("depends_on", "route-north-accessible",
-                     "asset-elevator-a"),
+                     "asset-elevator-a", "{}"),
                     # routing_never: an OWNERSHIP edge. Traversing it for
                     # impact would make a manager an affected person.
-                    ("escalates_to", "space-aspen-3f", "seat-facilities-mgr"),
+                    ("escalates_to", "space-aspen-3f", "seat-facilities-mgr", "{}"),
                     # none: connects_to must not expand
-                    ("connects_to", "space-aspen-3f", "space-far-wing"),
+                    ("connects_to", "space-aspen-3f", "space-far-wing", "{}"),
                     # BOTH WAYS to room-301: a certain `contains` and a
                     # doubtful `adjacent_to`. Seeded here rather than
                     # inside a test because `spine.graph_edges` is
                     # INSERT-ONLY (0031, ENABLE ALWAYS) — a test that
                     # mutates a ratified registry cannot clean up after
                     # itself and poisons every sibling that follows.
-                    ("adjacent_to", "space-aspen-3f", "room-301")):
+                    ("adjacent_to", "space-aspen-3f", "room-301",
+                     '{"relation": "shares_wall"}')):
                 cur.execute(
                     "INSERT INTO spine.graph_edges (tenant_id, release_id, "
                     "ontology_release, edge_type, src_node, dst_node, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s)",
-                    (T1, RELEASE, cls.ontology, etype, src, dst, prov))
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',%s,%s)",
+                    (T1, RELEASE, cls.ontology, etype, src, dst, prov,
+                     attrs))
 
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
         db_util.stop_db()
 
-    def _expand(self, seeds, depth, doubt=False):
+    def _expand(self, seeds, depth, doubt=False, doubt_relations=None):
         with self.conn.cursor() as cur:
             return expand(cur, tenant_id=T1, release_id=RELEASE,
                           ontology_release=self.ontology, seeds=seeds,
-                          max_depth=depth, doubt=doubt)
+                          max_depth=depth, doubt=doubt,
+                          doubt_relations=doubt_relations)
 
     # ── the ratified marks, each doing what it says ──────────────────
     def test_THE_RULES_COME_FROM_THE_ONTOLOGY_NOT_FROM_THIS_MODULE(self):
@@ -310,6 +317,71 @@ class Expansion(unittest.TestCase):
         # carries the flag, or this witness is measuring nothing.
         below = [r for r in got.reached if r.node == "space-aspen-2f"][0]
         self.assertTrue(below.under_doubt)
+
+    def test_A_DOUBT_MARGIN_NOBODY_RATIFIED_IS_REFUSED(self):
+        """§5.5's worked example is *"water intrusion: include floor
+        below"*, and `adjacent_to` carries `relations: [below, above,
+        shares_wall, shares_chase, same_surface]`. **That key is the
+        LEGAL SET, not a per-issue rule** — the issue-class → relations
+        mapping exists NOWHERE in this repo, so the caller supplies the
+        relations its rule chose and the engine refuses one the ontology
+        never ratified. A margin nobody ratified is an audience widened
+        by a rule that does not exist."""
+        with self.assertRaises(ValueError):
+            self._expand(["space-aspen-3f"], depth=1, doubt=True,
+                         doubt_relations=("underneath-ish",))
+        # …and a RATIFIED one is accepted, or the refusal proves nothing.
+        self._expand(["space-aspen-3f"], depth=1, doubt=True,
+                     doubt_relations=("below",))
+
+    def test_THE_DOUBT_MARGIN_NARROWS_TO_THE_RELATIONS_ASKED_FOR(self):
+        """`0052` widened the view to carry `relations`, and a door
+        found NOTHING READ IT — the engine followed every `adjacent_to`
+        edge regardless. The L6 entry's "necessary" was true of the
+        plumbing and not of the law. It is read now."""
+        got = self._expand(["space-aspen-3f"], depth=1, doubt=True,
+                           doubt_relations=("shares_wall",))
+        self.assertNotIn("space-aspen-2f", set(got.nodes),
+                         "the floor BELOW came in on a shares_wall "
+                         "margin — the relations filter is not applied")
+        below = self._expand(["space-aspen-3f"], depth=1, doubt=True,
+                             doubt_relations=("below",))
+        self.assertIn("space-aspen-2f", set(below.nodes))
+        # …and no filter at all keeps §5.5's inclusion-at-the-margin.
+        self.assertIn("space-aspen-2f",
+                      set(self._expand(["space-aspen-3f"], depth=1,
+                                       doubt=True).nodes))
+
+    def test_A_DOUBT_EDGE_IS_TRAVERSED_BOTH_WAYS(self):
+        """Stated, not guessed: an adjacency relates two spaces whichever
+        way the row was written, and §5.5 makes inclusion the default at
+        the margin. The first version walked doubt edges `fwd` by an
+        undocumented guess — in the module that refused to guess a
+        direction for `terminal`."""
+        got = self._expand(["space-aspen-2f"], depth=1, doubt=True)
+        self.assertIn("space-aspen-3f", set(got.nodes),
+                      "the adjacency is only reachable from the end the "
+                      "row happens to be written from")
+
+    def test_THE_LAW_IS_RECORDED_NOT_ONLY_THE_OUTCOME(self):
+        """A door found `rules_applied` empty on every silent-narrowing
+        case: the object could say which laws FIRED and not which law
+        produced it. A snapshot needs both, plus the releases."""
+        got = self._expand(["space-aspen-3f"], depth=1)
+        self.assertIn(("contains", "fwd"), got.rules_applied)
+        considered = dict(got.rules_considered)
+        self.assertIn("escalates_to", considered,
+                      "the record of the law in force is empty")
+        self.assertEqual(considered["escalates_to"], "routing_never",
+                         "a rule in force is missing from the record")
+        self.assertNotIn("escalates_to", dict(got.rules_applied))
+        self.assertEqual(got.release_id, RELEASE)
+        self.assertEqual(got.ontology_release, self.ontology)
+
+    def test_A_REPEATED_SEED_IS_ONE_SEED(self):
+        once = self._expand(["space-aspen-3f"], depth=2)
+        twice = self._expand(["space-aspen-3f", "space-aspen-3f"], depth=2)
+        self.assertEqual(once.reached, twice.reached)
 
     # ── the two disciplines a door taught, asserted on the SOURCE ────
     def test_THE_ENGINE_READS_GRAPH_AND_NEVER_THE_SPINE_BASE_TABLES(self):

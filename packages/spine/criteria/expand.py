@@ -37,17 +37,30 @@ _FOLLOW = {"fwd": "fwd", "rev": "rev"}
 #: `terminal` marks the five PERSON-ATTACHING edges — `member_of`,
 #: `occupies`, `uses_route`, `uses_service`, `declared_depends_on`.
 #:
-#: **STEP 1 DOES NOT TRAVERSE THEM, AND THAT IS AN INTERPRETIVE CHOICE
-#: I AM STATING RATHER THAN GUESSING.** §5.5 step 1 expands *entities*
-#: across typed dependency edges; step 3 resolves *entities → people*.
-#: These five are the edges that leave the entity graph and arrive at a
-#: person, so they are step 3's business. The alternative was to guess a
-#: DIRECTION the ontology does not state: all five are written
-#: person→thing (`member occupies space`), so reaching a person from a
-#: space means traversing them in REVERSE — an inference about semantics
-#: the mark itself never makes. Guessing it here would put a person in
-#: the entity set through a rule nobody ratified. If the founder means
-#: step 1 to traverse them, the ontology should carry the direction.
+#: **STEP 1 DOES NOT TRAVERSE THEM.** A door confirmed this is right and
+#: gave a stronger ground than the one I first argued: **`0005`'s own
+#: ontology header defines the mark as "terminal MEMBER RESOLUTION"**,
+#: so deferring it out of entity-expansion is what the ontology SAYS,
+#: not an inference from a missing direction. (My original argument —
+#: that the mark states no direction, and all five are written
+#: person→thing so reaching a person means reversing them — is true and
+#: is why guessing would have been wrong; it is just the weaker reason.)
+#:
+#: **BUT THE HAND-OFF I NAMED WAS WRONG, AND A DOOR CAUGHT THAT TOO.**
+#: These five do NOT all belong to step 3:
+#:   * `member_of` and `occupies` → step 3 (entities → people through
+#:     memberships), and `spine.memberships.relation` carries
+#:     `residence` / `registration` / `role` to receive them.
+#:   * `declared_depends_on` → **step 4**, "Union declared dependencies",
+#:     with its own `high_need_on_blocks` flag and its own table
+#:     (`spine.declared_dependencies`). Not step 3 at all.
+#:   * `uses_route` and `uses_service` → **NOTHING RECEIVES THEM TODAY.**
+#:     `spine.memberships.relation` has no route or service member, so
+#:     these two ratified edge types currently land NOWHERE. Recorded in
+#:     `fix_plan.md` as a real gap rather than papered over by widening
+#:     the relation set ahead of the step that would use it — inventing
+#:     a receiver before its consumer exists is how a mechanism arrives
+#:     with nobody to say what it means.
 _TERMINAL = "terminal"
 
 #: `doubt_only` edges are traversed ONLY under a doubt-expansion —
@@ -84,14 +97,23 @@ class Expansion:
     """The reached set AND the honesty about its edges.
 
     **`truncated_at_depth` and `unfollowed` ride WITH the result**, not
-    beside it: §5.5 makes hitting the bound a visible narrowing, and a
-    caller that can read `reached` without reading these would be the
-    silent miss the law names.
+    beside it: §5.5 makes hitting the bound a visible narrowing, so no
+    call can produce the reached set without also producing the fact
+    that it is short.
+
+    **THE STRONGER CLAIM I FIRST WROTE HERE WAS FALSE AND A DOOR SAID
+    SO:** "a caller cannot read `reached` without reading these" — a
+    Python type cannot force that, and `Expansion.nodes` right below it
+    was the counter-example. What the type CAN do is make the honesty
+    inseparable from the answer, and that is what it does.
     """
     reached: tuple[Reached, ...]
     truncated_at_depth: bool
     unfollowed: tuple[str, ...] = field(default_factory=tuple)
     rules_applied: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    #: EVERY ratified rule in force for this run, fired or not — the law
+    #: that produced the set, as distinct from the outcome.
+    rules_considered: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     #: Seeds the RELEASE HAS NEVER HEARD OF. A door seeded a model's
     #: conjecture and a typo; both entered `reached` indistinguishable
     #: from real entities, and the typo expanded to nothing while the
@@ -174,14 +196,33 @@ def _has_unreached_neighbours(cur, release_id, ontology_release, rules,
 
 
 def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
-           seeds: list[str], max_depth: int, doubt: bool = False
-           ) -> Expansion:
+           seeds: list[str], max_depth: int, doubt: bool = False,
+           doubt_relations: tuple[str, ...] | None = None) -> Expansion:
     """Breadth-first across the ratified edge rules, bounded and honest.
 
     `doubt` turns on §5.5 step 2's expansions at the margin — the
     `doubt_only` edges. It is a PARAMETER and not a default because the
     caller (step 2) decides from the staleness and issue-class axes;
     this function does not guess.
+
+    `doubt_relations` narrows WHICH margin. §5.5's worked example is
+    *"water intrusion: include floor below"*, and the ontology's
+    `adjacent_to` rule carries `relations: [below, above, shares_wall,
+    shares_chase, same_surface]`. **That key is the LEGAL SET, not a
+    per-issue rule** — the issue-class → relations mapping ("water
+    intrusion → below") exists nowhere in this repo, and inventing a
+    registry for it here would be exactly the fabrication this campaign
+    keeps paying for. So the caller passes the relations its (step 2,
+    unbuilt) rule chose, and **this function validates them against the
+    ontology's legal set and refuses an unratified one.** `None` means
+    every relation follows — inclusion is the default at the margin.
+
+    **DOUBT EDGES ARE TRAVERSED IN BOTH DIRECTIONS, STATED.** The first
+    version walked them `fwd` by an undocumented guess, in the module
+    that refused to guess a direction for `terminal`. An adjacency
+    relates two spaces whichever way the row happens to be written, and
+    §5.5 makes inclusion the default at the margin — so both, and the
+    choice is on the record rather than in the code.
 
     `max_depth` is required and unbounded traversal is not offered: §5.5
     says the depth is bounded and that hitting the bound is VISIBLE.
@@ -215,6 +256,18 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             "not a graph release this tenant can see — expanding against "
             "it returns the seeds and looks like a complete assessment")
     rules = expansion_rules(cur, ontology_release)
+    if doubt_relations is not None:
+        # The ontology's `relations` key is the LEGAL SET for a doubt
+        # edge; the caller's rule chooses from it. A margin nobody
+        # ratified is an audience widened by a rule that does not exist.
+        lawful = {r for rule in rules.values()
+                  if rule.get("expands") == _DOUBT_ONLY
+                  for r in rule.get("relations", ())}
+        unratified = sorted(set(doubt_relations) - lawful)
+        if unratified:
+            raise ValueError(
+                f"doubt relations {unratified} are not in the ontology's "
+                f"ratified set {sorted(lawful)}")
     if not rules:
         raise ValueError(
             f"ontology release {ontology_release!r} ratifies no edge "
@@ -233,11 +286,17 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     unknown_seeds = tuple(sorted({s for s in seeds if s not in known}))
 
     seen: dict[str, Reached] = {}
-    for s in seeds:
+    for s in seeds:  # dict-keyed, so a repeated seed is one frontier entry
         if s in known:
             seen.setdefault(s, Reached(node=s, depth=0, path=()))
     frontier = list(seen.values())
     applied: set[tuple[str, str]] = set()
+    # **EVERY RULE CONSIDERED, not only those that happened to fire.** A
+    # door noted `rules_applied` was empty on every silent-narrowing
+    # case, so the object could not say which law produced it — only
+    # which laws found an edge. The considered set is the law; the
+    # applied set is the outcome, and a snapshot needs both.
+    considered = tuple(sorted((t, r.get("expands")) for t, r in rules.items()))
     unfollowed: list[str] = []
     truncated = False
 
@@ -274,9 +333,9 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                                     kv[0])):
                 mark = rule.get("expands")
                 if mark in _FOLLOW:
-                    direction = _FOLLOW[mark]
+                    directions = (_FOLLOW[mark],)
                 elif mark == _DOUBT_ONLY and doubt:
-                    direction = "fwd"
+                    directions = ("fwd", "rev")  # see the docstring
                 else:
                     # `none`; `routing_never`; `terminal`; and
                     # `doubt_only` with doubt off. `routing_never` marks
@@ -285,37 +344,44 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                     # IMPACT would make a manager an affected person.
                     # `terminal` is step 3's, per the note above.
                     continue
-                near, far = (("src_node", "dst_node") if direction == "fwd"
-                             else ("dst_node", "src_node"))
-                # **ORDER BY, because the trace is a PROOF.** A door
-                # replayed the same call with index scans disabled and
-                # got a different recorded REASON for the same person —
-                # the reached set was identical, which is the worse
-                # failure. `route/resolve.py` orders every edge query
-                # for this reason; this one did not.
-                cur.execute(
-                    f"SELECT {far} FROM graph.edges WHERE release_id = %s "
-                    f"AND ontology_release = %s AND edge_type = %s "
-                    f"AND {near} = %s ORDER BY {far}",
-                    (release_id, ontology_release, edge_type, here.node))
-                for (other,) in cur.fetchall():
-                    applied.add((edge_type, mark))
-                    if other in seen:
-                        continue
-                    step = Reached(
-                        node=other, depth=depth,
-                        # The EDGE as it is stored — src, type, dst —
-                        # not the direction we happened to walk it. A
-                        # door noted that a `rev` traversal recorded
-                        # `depends_on:route` while the row reads
-                        # `route --depends_on--> elevator`, so an
-                        # auditor could not reconstruct the edge.
-                        path=here.path + (
-                            (here.node, edge_type, other) if direction == "fwd"
-                            else (other, edge_type, here.node),),
-                        under_doubt=here.under_doubt or mark == _DOUBT_ONLY)
-                    seen[other] = step
-                    nxt.append(step)
+                for direction in directions:
+                    near, far = (("src_node", "dst_node") if direction == "fwd"
+                                 else ("dst_node", "src_node"))
+                    # **ORDER BY, because the trace is a PROOF.** A door
+                    # replayed the same call with index scans disabled and
+                    # got a different recorded REASON for the same person —
+                    # the reached set was identical, which is the worse
+                    # failure. `route/resolve.py` orders every edge query
+                    # for this reason; this one did not.
+                    rel_filter = ""
+                    params = [release_id, ontology_release, edge_type, here.node]
+                    if mark == _DOUBT_ONLY and doubt_relations is not None:
+                        rel_filter = " AND attrs->>'relation' = ANY(%s)"
+                        params.append(list(doubt_relations))
+                    cur.execute(
+                        f"SELECT {far} FROM graph.edges WHERE release_id = %s "
+                        f"AND ontology_release = %s AND edge_type = %s "
+                        f"AND {near} = %s{rel_filter} ORDER BY {far}",
+                        params)
+                    for (other,) in cur.fetchall():
+                        applied.add((edge_type, mark))
+
+                        if other in seen:
+                            continue
+                        step = Reached(
+                            node=other, depth=depth,
+                            # The EDGE as it is stored — src, type, dst —
+                            # not the direction we happened to walk it. A
+                            # door noted that a `rev` traversal recorded
+                            # `depends_on:route` while the row reads
+                            # `route --depends_on--> elevator`, so an
+                            # auditor could not reconstruct the edge.
+                            path=here.path + (
+                                (here.node, edge_type, other) if direction == "fwd"
+                                else (other, edge_type, here.node),),
+                            under_doubt=here.under_doubt or mark == _DOUBT_ONLY)
+                        seen[other] = step
+                        nxt.append(step)
         frontier = nxt
 
     return Expansion(
@@ -323,6 +389,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         truncated_at_depth=truncated,
         unfollowed=tuple(sorted(set(unfollowed))),
         rules_applied=tuple(sorted(applied)),
+        rules_considered=considered,
         unknown_seeds=unknown_seeds,
         release_id=release_id,
         ontology_release=ontology_release)

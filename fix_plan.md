@@ -900,6 +900,58 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 544 defined = 544 ran · pins ✓ · apply
       ✓ over 53 migration files `0001`–`0053`.**
 
+      **── THE SECOND DOOR'S DOCKET, CLEARED (2026-08-05 ~00:10) ──**
+      Cleared BEFORE building further, because these were cheap now and
+      expensive later — and because leaving a door's uncured findings to
+      rot is how a docket becomes a graveyard.
+      **① THE `relations` KEY IS READ NOW, AND THE L6 CLAIM IS TRUE.**
+      `0052`'s entry said the widening was "necessary" while **nothing
+      read `relations`** — the engine followed every `adjacent_to` edge
+      regardless. `expand()` takes `doubt_relations`, **VALIDATES them
+      against the ontology's ratified set** (a margin nobody ratified is
+      an audience widened by a rule that does not exist), and filters
+      the doubt margin by the edge's own `attrs->>'relation'`.
+      **WHAT I DID NOT DO, AND WHY:** §5.5's *"water intrusion: include
+      floor below"* needs an ISSUE-CLASS → RELATIONS mapping, and
+      **measured: no such registry exists anywhere in this repo.** The
+      ontology's `relations` key is the LEGAL SET, not a per-issue rule.
+      So the caller (step 2, unbuilt) chooses and this function
+      validates — **inventing a doubt-rule registry here would be the
+      fabrication this campaign keeps paying for.** `high_need_on_blocks`
+      is still unread: it is step 4's flag and step 4 is unbuilt, now
+      said in the L6 entry instead of hidden under the word "necessary".
+      **② THE MISROUTED HAND-OFF, CORRECTED IN THE MODULE.** `member_of`
+      and `occupies` → step 3 (and `spine.memberships.relation` receives
+      them). **`declared_depends_on` → step 4**, not 3. **`uses_route`
+      and `uses_service` → NOTHING RECEIVES THEM TODAY** — two ratified
+      edge types landing nowhere, recorded as the gap it is rather than
+      papered over by widening the relation set ahead of the step that
+      would use it. **Inventing a receiver before its consumer exists is
+      how a mechanism arrives with nobody to say what it means.**
+      **③ THE LAW IS RECORDED, NOT ONLY THE OUTCOME.** `rules_applied`
+      held only rules that FIRED — empty on every silent-narrowing case
+      — so the object could not say which law produced it.
+      `rules_considered` carries every rule in force, and the release
+      ids ride on `Expansion`.
+      **④ THE SMALL ONES.** The docstring claimed a Python type could
+      force a caller to read `truncated_at_depth`; it cannot, and
+      `Expansion.nodes` was the counter-example — **the overclaim is
+      corrected rather than the affordance removed**, because what the
+      type CAN do (make the honesty inseparable from the answer) is
+      true and worth saying · duplicate seeds are one frontier entry ·
+      **`doubt_only` is traversed BOTH WAYS, stated**: an adjacency
+      relates two spaces whichever way the row was written and §5.5
+      makes inclusion the default at the margin — replacing an
+      undocumented `fwd` guess in the module that had refused to guess a
+      direction for `terminal`.
+      **FIVE SABOTAGES, ALL FIVE CAUGHT**, each mutant PARSED before its
+      exit code was believed (the malformed-mutant lesson, applied):
+      the relations filter dropped · an unratified margin admitted ·
+      doubt edges walked one way · the law recorded only as an outcome ·
+      the release ids dropped.
+      **ORACLE GREEN one process: 549 defined = 549 ran · pins ✓ · apply
+      ✓ over 53 migration files `0001`–`0053`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

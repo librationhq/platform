@@ -638,6 +638,15 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # reaches the engine (`relations` and `high_need_on_blocks` by
     # name) and — against the module's own AST, docstrings
     # subtracted — that it reads `graph.*` and never `spine.*`.
+    # **CORRECTION (a door): when this entry was written, NOTHING READ
+    # those keys** — the engine followed every `adjacent_to` edge
+    # regardless of its relation, so the "necessary" above was true of
+    # the plumbing and not of the law. It is true now: `expand()` takes
+    # `doubt_relations`, VALIDATES them against the ontology's ratified
+    # `relations` set, and filters the doubt margin by the edge's own
+    # `attrs->>'relation'`. `high_need_on_blocks` is still unread —
+    # it is §5.5 step 4's flag and step 4 is unbuilt, which is stated
+    # here rather than left implied by the word "necessary".
     # `meta` is projected WHOLE rather than key by key so the next
     # ratified key cannot be silently dropped.
     "0052": ["CREATE OR REPLACE VIEW"],
