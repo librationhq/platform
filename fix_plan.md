@@ -411,6 +411,77 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 512 defined = 512 ran · pins ✓ ·
       apply ✓ over 49 migration files.**
 
+      **── THE SECOND DOOR REFUSED PIECE 2 (2026-08-04 ~19:55) ──**
+      11 findings: 4 P1 · 4 P2 · 3 P3. It CONFIRMED the central claim —
+      it read all 75 literals itself and could construct no honest seal
+      for an assignment or an acknowledgment, and confirmed the CAS is
+      genuine (16 threads × 6 rounds × both races: exactly one winner,
+      15 refusals, zero deadlocks), the CHECKs fire on the ON CONFLICT
+      branch, and the eighth-sabotage story is true. Then it refused.
+
+      **⚠⚠ F2 IS THE GRAVEST AND IT IS MINE: I PUT A FALSE PROOF IN A
+      PERMANENT RECORD, AGAIN.** I wrote — in the commit message AND in
+      this ledger — *"every remaining clause re-sabotaged: state filter,
+      **tenant filter**, deadline comparison, seam — each load-bearing,
+      each caught by name."* **The door neutered the tenant filter and
+      the suite stayed green. Exit 0.** The reason is structural: **no
+      T2 assignment row is ever created in that test file** — both
+      cross-tenant witnesses assert an exception and leave nothing
+      behind, so a tenant-blind sweep had nothing to over-return. My own
+      mutant had errored on a psycopg type-inference failure and **I
+      read the non-zero exit as a catch without asking WHY it failed** —
+      violating my own standing lesson, **A FAILED SABOTAGE ANCHOR IS
+      EVIDENCE, NOT A PASS**, in the same turn I recited it. G-17's
+      gravest finding was the same shape. **CURED:** a real T2 stale
+      assignment now exists, with an anchor proving that row IS stale
+      by every other clause so its absence is the TENANT filter and
+      nothing else; re-sabotaged and CAUGHT as a genuine `FAIL`. **And
+      the method changed: every sabotage now reports its failure KIND,
+      because `ERROR` and `FAIL` mean different things and I had been
+      reading only the exit code.**
+
+      **F1 (P1) — §5.9's containment was unenforced.** The door landed
+      assignments on all four TERMINALS (`resolved`, `merged`,
+      `closed_unverified`, `closed_not_campus`) and then found the stale
+      sweep handing back cards the statespec's own `stale_escalate`
+      guard forbids escalating — so the escalation, once built, would
+      page a backup owner and a manager about a card that closed. My
+      `assign_card` docstring cites `route/apply.py` BY NAME for the CAS
+      idiom and **took the swap without the guard**. **CURED at the
+      shape:** both writers refuse a terminal card, derived from the
+      ratified `TERMINALS` set so §5.9 adding one tightens the guard the
+      same day — and the sibling `acknowledge()` swept in the same
+      breath. **STATED HONESTLY: the FULL §5.9 containment (resolve ∈
+      `acknowledged`/`in_progress`) still cannot be enforced**, because
+      `resolve_ack` is the unbuilt INTERNAL_ACTION of Q-18 — no card can
+      reach the segment, so demanding it would refuse every lawful call.
+
+      **F3 (P1) — the witness holding the whole unsealed-write decision
+      open proved ONE of the two things its comment claimed.** The door
+      mapped `assign.stale_escalated` in `REFINEMENT` and the witness
+      stayed green; the count-check under that comment is near-vacuous
+      besides (a PRIMARY KEY on an insert-only table can only be 0 or 1).
+      **CURED:** the witness now asserts the literal reaches no action,
+      and says what to do when it does.
+      **F4 (P1) — the escalation's blocker was mis-stated** in a
+      permanent docstring: see Q-18's correction above.
+      **F5–F7, F9–F10 (P2/P3) CURED:** the sweep's own clock was the one
+      clock nothing bounded — a naive datetime is read in the session's
+      timezone and the door measured a card three hours in the FUTURE
+      reported stale under `America/Chicago`, a stale one vanishing
+      under `Asia/Kolkata`, `'now'` substituting the database's clock
+      and `'infinity'` making every row stale; all three entry points
+      now require a timezone-aware instant · `acknowledge()`'s refusal
+      said *"there is nobody to make it"* on the already-acknowledged
+      shape, where somebody had · a docstring counted four
+      discriminations where the code asserted three · the deadline
+      BOUNDARY (`==` now is not past) was unwitnessed. **F8 (P2) NOT
+      CURED — docketed into Q-18 ③:** the model's `CLOSED_LITERALS` is
+      one behind `0002`, which is the statespec and the founder's.
+
+      **23 witnesses, all green; five cured clauses re-sabotaged and all
+      five caught as genuine FAILs.**
+
       **ACs TOUCHED (floors to be read VERBATIM at build time, not from
       this summary):** AC-4 names *"no-ack retry"* and *"ladder"* among
       its twelve obligations — this slice owes those members, NOT the
@@ -4065,15 +4136,41 @@ sorted; checked items are pruned once their proof is in the record.*
   told about, or a seal the refinement map calls by another name.
   §5.4's promise here is *"delay never becomes a quiet veto"* — and
   until this is ruled, delay IS a quiet veto.
+  **⚠ CORRECTED 2026-08-04 BY THE SECOND DOOR — I OVERSTATED THIS.** The
+  first version said the ESCALATION was blocked by the same vocabulary
+  collision. **It is not, and the difference matters because it made a
+  small nameable decision look like a wall.** Measured myself after the
+  door said so: **50 of the model's 74 closed literals are mapped to no
+  action** — unmapped is the NORM — and `workorder/store.py` seals its
+  literals straight into `event_staging` while consulting `REFINEMENT`
+  **zero** times. `spine.escalation_tasks` and `spine.cards.stale_pending`
+  both already exist. So:
+  **① THE WRITE PATH's seals are genuinely blocked** — the door read all
+  75 literals independently and could construct no honest substitute,
+  and confirmed that sealing the one `assign.*` literal (which means
+  *escalated*) for an assignment would be a lie in an INSERT-only store.
+  **② THE ESCALATION is blocked by an unmade §5.9 DESIGN CHOICE, not by
+  vocabulary** — which action carries the already-ratified
+  `assign.stale_escalated`.
   **YOURS TO RULE:** ① ratify `assign.assigned` + `assign.acknowledged`
   into `0002`'s closed table (a schema act — `PROPOSED_LITERALS` is the
-  repo's disclosure path for exactly this and I did **not** pre-commit
-  an answer into it), **or** amend §5.4's "each transition clocked and
-  sealed" to say the sub-machine's record is the ROW; ② how
-  `assign.stale_escalated` reaches the machine — a new `assign_stale`
-  action beside `stale_escalate`, or `stale_escalate` widened to carry
-  either literal (the first multi-literal entry `REFINEMENT` would
-  have).
+  repo's disclosure path and I did **not** pre-commit an answer into it;
+  the door notes its only precedent, `card.proof_finalized`, WAS
+  proposed by the typist and ratified by you, so tell me if proposing is
+  mine to do), **or** amend §5.4's "each transition clocked and sealed"
+  to say the sub-machine's record is the ROW; ② which action carries
+  `assign.stale_escalated` — a new `assign_stale` beside
+  `stale_escalate`, or `stale_escalate` widened (which would be
+  `REFINEMENT`'s first multi-literal entry; measured: it has none).
+  **③ SEPARATE DEFECT THE DOOR FOUND WHILE CHECKING THIS, PRE-EXISTING
+  AND NOT MINE:** `0002` carries **75** literals and `model.py`'s
+  `CLOSED_LITERALS` carries **74** — `card.proof_finalized` was ratified
+  into `0002` and never added to the model's copy, so
+  `PROPOSED_LITERALS` still advertises as *proposed* a literal that
+  landed, and `test_proposals_disjoint_from_table` passes only because
+  it compares against the stale copy. **I have not touched it** — it is
+  the statespec, and a fourth thing to rule on rather than a cure to
+  slip in.
   | status: **open — BLOCKING G-18's escalation. Nothing was invented,
   nothing was ridden, and the gap is witnessed rather than narrated.**
 

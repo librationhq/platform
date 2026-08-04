@@ -10,9 +10,26 @@ does not exist).
 Measured, not assumed — `0002` carries 75 literals and exactly one
 `assign.*`:
 
-  * `assign.stale_escalated` — RATIFIED, and mapped to **no action** in
-    the statespec's `REFINEMENT`. It exists and waits for this slice.
   * there is **no** `assign.assigned` and **no** `assign.acknowledged`.
+    Nothing in the other 74 honestly covers "a dispatcher assigned this
+    card" or "the assignee acknowledged". **This is the real blocker,
+    and it blocks only the WRITE PATH's seals.**
+  * `assign.stale_escalated` — RATIFIED, and reached by no action.
+
+**A DOOR CORRECTED AN EARLIER VERSION OF THIS PARAGRAPH AND IT MATTERS.**
+It said the ESCALATION was blocked by the same vocabulary collision.
+It is not. Measured: **50 of the model's 74 closed literals are mapped to
+no action** — being unmapped is the NORM, not a bar — and
+`workorder/store.py` seals its literals straight into `event_staging`
+while consulting `REFINEMENT` **zero** times. `spine.escalation_tasks`
+(`0003`) and `spine.cards.stale_pending` (`0003`) both exist.
+**So the escalation is blocked by an unmade DESIGN choice in §5.9's
+canonical machine, not by ratified vocabulary**: either a new
+`assign_stale` action beside `stale_escalate`, or `stale_escalate`
+widened to carry either literal — which would be `REFINEMENT`'s first
+multi-literal entry (measured: it has none). That choice is the
+founder's under Q-18, and stating it as "the vocabulary blocks it" made
+a small, nameable decision look like a wall.
 
 And §5.4 says of the resolve track *"each transition clocked and
 sealed"*, while `statespec/model.py`'s `INTERNAL_ACTIONS` says
@@ -44,6 +61,26 @@ found this exact shape one layer up; it is not rebuilt here.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+from datetime import datetime
+
+from packages.spine.statespec.model import TERMINALS
+
+#: §5.9 confines the assignment sub-machine to the resolve track's
+#: `acknowledged → in_progress` segment. **THAT CANNOT BE ENFORCED IN
+#: FULL TODAY** and saying so is the point: `resolve_ack` — the edge that
+#: puts a card in `acknowledged` — is an INTERNAL_ACTION nobody builds,
+#: which is Q-18's territory, so NO card can currently reach the segment
+#: at all. A guard demanding it would refuse every lawful call.
+#:
+#: So this enforces the half that is airtight and needs no reading of
+#: prose: **a terminal card takes no assignment.** A door measured the
+#: absence — assignments landing on `merged`, `resolved`,
+#: `closed_unverified` and `closed_not_campus`, and the stale detector
+#: then handing back cards the statespec's own `stale_escalate` guard
+#: (`base in {RECEIVED, ROUTING_EXCEPTION, TRIAGE_REVIEW, ACTIVE}`)
+#: forbids escalating. Derived from the ratified set, never re-listed:
+#: adding a terminal to §5.9 tightens this guard the same day.
+_TERMINAL_BASES = tuple(sorted(b.value for b in TERMINALS))
 
 
 @dataclass(frozen=True)
@@ -53,8 +90,42 @@ class Stale:
     from `dataclasses.fields`, so adding one fails a witness rather than
     a review."""
     card_id: str
-    assigned_at: object
-    ack_deadline: object
+    assigned_at: datetime
+    ack_deadline: datetime
+
+
+def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str) -> None:
+    """§5.9's containment, in the half that can be enforced today."""
+    cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s AND "
+                "card_id = %s FOR SHARE", (tenant_id, card_id))
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError(
+            f"{act} names a card that does not exist in this tenant")
+    if row[0] in _TERMINAL_BASES:
+        raise ValueError(
+            f"{act} refused: the card is {row[0]!r}, a §5.9 TERMINAL. "
+            "Assignment is a sub-machine inside the resolve track's "
+            "`acknowledged → in_progress` segment, and live work cannot "
+            "be handed to a card that has closed — the escalation would "
+            "page a backup owner and a manager about it")
+
+
+def _require_an_instant(now, what: str) -> datetime:
+    """A naive datetime is compared in the SESSION's timezone, which
+    silently moves the verdict by hours — a door measured a card three
+    hours in the FUTURE reported stale under `America/Chicago`, and a
+    genuinely stale card vanishing under `Asia/Kolkata`. A string is
+    worse: `'now'` substitutes the database's clock for the caller's and
+    `'infinity'` makes every row stale. §5.4 is titled "clocks that
+    cannot rot silently"; 0049 bounded all five clocks ON THE ROW and
+    left the one they are compared against unbounded."""
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        raise TypeError(
+            f"{what} must be a timezone-AWARE datetime: a naive one is "
+            "read in whatever timezone the session happens to carry, "
+            "and the comparison silently changes answer")
+    return now
 
 
 def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
@@ -78,8 +149,10 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
     dispatchers racing the same card produce one assignment and one
     refusal, not a lost write.
     """
+    _require_an_instant(now, "assign_card's clock")
     with conn.transaction():
         with conn.cursor() as cur:
+            _refuse_a_terminal_card(cur, tenant_id, card_id, "assignment")
             cur.execute(
                 "INSERT INTO spine.assignment_states "
                 "  (tenant_id, card_id, state, assignee_ref, assigned_by, "
@@ -116,8 +189,11 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     schema refuses the state without the time and the time without the
     state, so this cannot half-land.
     """
+    _require_an_instant(now, "acknowledge's clock")
     with conn.transaction():
         with conn.cursor() as cur:
+            _refuse_a_terminal_card(cur, tenant_id, card_id,
+                                    "acknowledgment")
             cur.execute(
                 "UPDATE spine.assignment_states "
                 "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
@@ -129,11 +205,15 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
                             "WHERE tenant_id = %s AND card_id = %s",
                             (tenant_id, card_id))
                 found = cur.fetchone()
+                state = found[0] if found else None
+                why = ("this card was already acknowledged and the work "
+                       "clock has already started"
+                       if state == "assignee_acknowledged" else
+                       "an ack is a statement by the person the work was "
+                       "given to, and nobody has been given it")
                 raise ValueError(
                     f"acknowledgment expected an assigned card and found "
-                    f"{(found[0] if found else None)!r}: an ack is a "
-                    "statement by the person the work was given to, and "
-                    "there is nobody to make it")
+                    f"{state!r}: {why}")
 
 
 def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:
@@ -142,8 +222,9 @@ def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:
     **THIS DETECTS AND DOES NOT ACT.** §5.4's escalation — *"visible
     escalation to backup owner + manager (`assign.stale_escalated`)"*, the
     repair-side analog of floor 4 where *"delay never becomes a quiet
-    veto"* — is blocked on the vocabulary collision this module's header
-    records. Naming this `stale_assignments` rather than `escalate_stale`
+    veto"* — is blocked on the §5.9 DESIGN choice this module's header
+    records (which action carries the ratified literal), **not on the
+    vocabulary**. Until it is made, delay IS a quiet veto here. Naming this `stale_assignments` rather than `escalate_stale`
     is deliberate: a function named for an act it does not perform is how
     a caller comes to believe someone was told.
 
@@ -164,6 +245,7 @@ def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:
     proven where it lives (that CHECK has its own two-sided witness)
     and not restated here.
     """
+    _require_an_instant(now, "the stale sweep's clock")
     with conn.cursor() as cur:
         cur.execute(
             "SELECT card_id, assigned_at, ack_deadline "

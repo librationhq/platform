@@ -383,14 +383,14 @@ class AssignmentSchema(unittest.TestCase):
                     assigned_by="dispatch.rivera",
                     ack_deadline=NOW - timedelta(minutes=1), now=NOW)
         acknowledge(self.conn, tenant_id=T1, card_id=acked, now=NOW)
-        self._blank()                  # never assigned at all
+        never = self._blank()          # a row that was never assigned
         already = self._card()         # past deadline but ALREADY escalated
         self._assign(already, deadline=NOW - timedelta(minutes=1),
                      escalated=NOW)
         found = {s.card_id for s in stale_assignments(
             self.conn, tenant_id=T1, now=NOW)}
         self.assertIn(late, found)
-        for not_stale in (early, acked, already):
+        for not_stale in (early, acked, already, never):
             self.assertNotIn(not_stale, found)
 
     def test_the_DETECTOR_CARRIES_NO_PERSON(self):
@@ -432,6 +432,20 @@ class AssignmentSchema(unittest.TestCase):
         # …and the ratified literal that DOES exist is still mapped to no
         # action, which is why the escalation is blocked and not merely
         # unwritten.
+        # …and the ratified literal that DOES exist reaches no action.
+        # THE COMMENT USED TO SAY THIS AND THE CODE NEVER ASSERTED IT — a
+        # door mapped the literal in REFINEMENT and the witness stayed
+        # green. (The count check below is near-vacuous on its own:
+        # `literal` is a PRIMARY KEY on an insert-only table, so it can
+        # only be 0 or 1. It is kept as the anchor that the literal still
+        # exists at all.)
+        from packages.spine.statespec.model import REFINEMENT
+        self.assertNotIn(
+            "assign.stale_escalated",
+            {lit for lits in REFINEMENT.values() for lit in lits},
+            "assign.stale_escalated is now mapped to an action — the "
+            "escalation is no longer blocked, so BUILD it and rewrite "
+            "this witness to demand the seal")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_literals WHERE "
                         "literal = 'assign.stale_escalated'")
@@ -440,13 +454,145 @@ class AssignmentSchema(unittest.TestCase):
 
     def test_AN_ASSIGNMENT_WRITE_CANNOT_CROSS_A_TENANT(self):
         """The write path, not just the schema: `assign_card` takes a
-        tenant and a card and must not be able to pair them wrongly."""
+        tenant and a card and must not be able to pair them wrongly.
+        BOTH LAYERS — the function refuses by name, and the raw insert
+        underneath it is still refused by the composite FK, so the
+        function's guard is defence in depth and not a replacement."""
         theirs = self._card(T2)
-        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+        with self.assertRaises(ValueError):
             assign_card(self.conn, tenant_id=T1, card_id=theirs,
                         assignee_ref="seat-locksmith-day",
                         assigned_by="dispatch.rivera",
                         ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            self._assign(theirs, tenant=T1)
+        with self.assertRaises(ValueError):
+            acknowledge(self.conn, tenant_id=T1, card_id=theirs, now=NOW)
+
+    def test_THE_SWEEP_NEVER_RETURNS_ANOTHER_TENANTS_STALE_CARD(self):
+        """**A door falsified my own sabotage claim here.** I recorded in
+        a permanent commit message that the sweep's tenant filter was
+        "caught by name"; it was not, because NO T2 ASSIGNMENT ROW HAD
+        EVER BEEN CREATED in this file — the two cross-tenant witnesses
+        both assert an exception and leave nothing behind, so a
+        tenant-blind sweep had nothing to over-return. My mutant errored
+        on a type-inference failure and I read the non-zero exit as a
+        catch. **A FAILED SABOTAGE ANCHOR IS EVIDENCE, NOT A PASS** — my
+        own standing lesson, violated by not asking WHY it failed. This
+        fixture is what makes the clause falsifiable."""
+        mine = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=mine,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW - timedelta(minutes=5), now=NOW)
+        theirs = self._card(T2)
+        self._assign(theirs, tenant=T2, deadline=NOW - timedelta(minutes=5))
+        found = {s.card_id for s in stale_assignments(
+            self.conn, tenant_id=T1, now=NOW)}
+        self.assertIn(mine, found)
+        self.assertNotIn(theirs, found,
+                         "the sweep returned another tenant's stale "
+                         "assignment")
+        # …and the ANCHOR: that row really is stale by every other
+        # clause, so its absence is the TENANT filter and nothing else.
+        self.assertIn(theirs, {s.card_id for s in stale_assignments(
+            self.conn, tenant_id=T2, now=NOW)},
+            "the T2 row is not stale at all, so excluding it from the T1 "
+            "sweep proves nothing about the tenant filter")
+
+    def test_A_TERMINAL_CARD_TAKES_NO_ASSIGNMENT(self):
+        """§5.9 confines the sub-machine to `acknowledged → in_progress`.
+        A door measured assignments landing on every terminal, and the
+        stale sweep then handing back cards the statespec's own
+        `stale_escalate` guard forbids escalating — so the escalation, if
+        it existed, would page a backup owner and a manager about a card
+        that closed. Derived from the ratified `TERMINALS`, so §5.9
+        adding one tightens this the same day."""
+        from packages.spine.statespec.model import TERMINALS
+        self.assertTrue(TERMINALS, "the terminal set is empty")
+        # `0003`'s honesty CHECKs bind the tracks together — a
+        # `closed_unverified` base demands a `closed_unverified` resolve
+        # and `resolved` demands `verified_resolved` + `protect_complete`
+        # — so the fixture must build a LAWFUL terminal card or the
+        # refusal below could come from the constraint instead of the
+        # guard. Read from the constraints, not invented.
+        tracks = {"resolved": ("verified_resolved", "protect_complete"),
+                  "closed_unverified": ("closed_unverified", "none"),
+                  "closed_not_campus": ("none", "none"),
+                  "merged": ("none", "none")}
+        self.assertEqual(sorted(tracks), sorted(b.value for b in TERMINALS),
+                         "a terminal was added or removed in §5.9: give "
+                         "it a lawful track pairing here")
+        for base in sorted(b.value for b in TERMINALS):
+            card = self._card()
+            resolve, protect = tracks[base]
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.cards SET base = %s, resolve = %s, "
+                            "protect = %s WHERE tenant_id = %s AND card_id = %s",
+                            (base, resolve, protect, T1, card))
+            with self.subTest(base=base):
+                with self.assertRaises(ValueError):
+                    assign_card(self.conn, tenant_id=T1, card_id=card,
+                                assignee_ref="seat-locksmith-day",
+                                assigned_by="dispatch.rivera",
+                                ack_deadline=NOW + timedelta(minutes=30),
+                                now=NOW)
+        # THE ANCHOR: a NON-terminal card takes one, or this witness is
+        # measuring a function that refuses everything.
+        assign_card(self.conn, tenant_id=T1, card_id=self._card(),
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+
+    def test_A_TERMINAL_CARD_TAKES_NO_ACKNOWLEDGMENT_EITHER(self):
+        """The sibling. When I cure, I sweep every sibling — the door
+        found this class of half-application twice in G-17."""
+        card = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'merged' WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+        with self.assertRaises(ValueError):
+            acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+
+    def test_EVERY_CLOCK_THIS_MODULE_ACCEPTS_MUST_BE_AN_INSTANT(self):
+        """A naive datetime is compared in the SESSION's timezone. A door
+        measured a card three hours in the FUTURE reported stale under
+        `America/Chicago`, and a genuinely stale one vanishing under
+        `Asia/Kolkata`; `now='now'` substituted the database's clock for
+        the caller's and `'infinity'` made every row stale. 0049 bounded
+        all five clocks ON THE ROW and left the one they are compared
+        against unbounded."""
+        naive = datetime(2026, 8, 4, 4, 0)
+        card = self._blank()
+        for bad in (naive, "now", "infinity", None):
+            with self.subTest(clock=repr(bad)):
+                with self.assertRaises(TypeError):
+                    stale_assignments(self.conn, tenant_id=T1, now=bad)
+                with self.assertRaises(TypeError):
+                    assign_card(self.conn, tenant_id=T1, card_id=card,
+                                assignee_ref="seat-locksmith-day",
+                                assigned_by="dispatch.rivera",
+                                ack_deadline=NOW, now=bad)
+                with self.assertRaises(TypeError):
+                    acknowledge(self.conn, tenant_id=T1, card_id=card,
+                                now=bad)
+
+    def test_THE_DEADLINE_BOUNDARY_IS_PAST_NOT_PRESENT(self):
+        """§5.4 escalates a deadline that has PASSED. Exactly-now is not
+        past. The door found the direction witnessed and the boundary
+        not."""
+        card = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera", ack_deadline=NOW, now=NOW)
+        self.assertNotIn(card, {s.card_id for s in stale_assignments(
+            self.conn, tenant_id=T1, now=NOW)})
+        self.assertIn(card, {s.card_id for s in stale_assignments(
+            self.conn, tenant_id=T1, now=NOW + timedelta(microseconds=1))})
 
 
 if __name__ == "__main__":
