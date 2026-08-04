@@ -16,14 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~15:10 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~16:35 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`c953aa2`** (pushed) · **ORACLE GREEN, one process: 478 python
+> Head **`f739155`** (pushed) · **ORACLE GREEN, one process: 483 python
 > defined = collected = ran (measured before writing) · pins ✓ · apply
-> harness ✓ over ALL 47 migration files `0001`–`0047`** (the banner
-> used to say `0015`–, understating its own coverage) · tree clean ·
+> harness ✓ over ALL 47 migration files `0001`–`0047`** · tree clean ·
 > remote current.
+>
+> **▶ THE LAST IN-SCOPE PIECE IS BUILT (`f739155`): poll-to-track's
+> conflict seal and the `status_synced` move.** Their record wins
+> work-order fields; the CARD's three tracks are untouched on every
+> branch (§5.4 — resolve-track advances ride assignment, declared
+> not-landing). §5.3's three divergence cases seal
+> `workorder.conflict_detected` and sync NOTHING; a poll answering for
+> a different `their_ref` is its own conflict. The status vocabulary
+> is OURS and each adapter translates into it — guessing a vendor's
+> spelling would be a hand-picked list of someone else's words. The
+> operator-task surface §5.3 asks for does not exist (AC-7), and every
+> conflict seal says so in its own payload. Sabotage 6/6 — **and one
+> of my own witnesses was VACUOUS: it iterated `DIVERGENT_STATUS`, so
+> emptying that tuple made the loop body never run.** It names §5.3's
+> three words literally now.
+>
+> **⏳ A DOOR IS IN FLIGHT on that piece** (source-only, maker≠checker,
+> licensed to refuse). G-17's CLOSE waits on its verdict — that is the
+> only thing between here and the close.
 >
 > **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
 > "464 defined". **The true count is 451** (ast census and
