@@ -16,63 +16,115 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~18:10 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~19:45 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`6832d71`** (pushed) · **ORACLE GREEN, one process: 490 python
+> Head **`6850a5a`** (pushed) · **ORACLE GREEN, one process: 494 python
 > defined = collected = ran (measured before writing) · pins ✓ · apply
-> harness ✓ over ALL 47 migration files `0001`–`0047`** · tree clean ·
+> harness ✓ over all 47 migration files `0001`–`0047`** · tree clean ·
 > remote current.
 >
-> **▶ THE LAST IN-SCOPE PIECE IS BUILT AND ITS DOOR HAS RUN. The door
-> REFUSED with six P1s; all cured at `6832d71`, sabotage 8/8.**
+> **✅ G-17 CLOSED 2026-08-04** — §6 Phase 1's fifth ruled item, on TWO
+> DOORS AND SIX RIDERS, every one REFUSED. Its close record leads with
+> what is NOT done: **nothing routes a real card and nothing drafts
+> one**, and seven capabilities declared not-landing at opening are
+> still absent by design. Read it before believing any green.
 >
-> **Its one-line summary was exactly right: "`expect=state` is not a
-> state machine, and the four branches were guarded as one."**
-> ① A poll RESURRECTED a closed work order — back inside the per-card
-> lease, with the generation counter running BACKWARDS, so the card
-> could never lawfully open another and the refusal it got was
-> mislabelled. ② `status_synced` was a ONE-WAY STREET — **the third
-> time this module built one**, after `draft` and `push_failed`, both
-> cured in earlier rounds. ③/④ `assignee` was governed NOWHERE while
-> `their_ref` was governed three ways, and the mismatch branch is the
-> one place a foreign `their_ref` gets sealed — reached exactly when
-> it differs from the governed one. ⑤ The card-tracks guard covered
-> ONE branch of four: the branch that exists BECAUSE a foreign system
-> disagrees with us was the one where it could not fire. ⑥ "Each
-> adapter translates" was false of BOTH adapters, so §5.3's "same
-> projection interface, so proof never forks" **forked**.
-> Also cured: a duplicate `workorder.closed` with no reason · an
-> unchanged answer sealing a change every cadence, forever, in a store
-> that forbids repair · `card_tracks_untouched: True`, a self-attested
-> claim nothing derived — DELETED, because a claim with no mechanism
-> is worse than silence · an actor saying a poll happened when nothing
-> polls · an untrusted foreign word echoed into a log while `pii-lint`
-> is unwired.
->
-> **⚠ MY OWN BATTERY: one survivor and one EQUIVALENT mutant.**
-> Dropping the terminal guard survived because the CAS also refuses —
-> two belts — so the witness asserts the MESSAGE, the guard's whole
-> value being to tell a reader that a closed work order is finished.
-> **⚠⚠ AND I WROTE A FALSE PROOF INTO THIS LEDGER.** I recorded that
-> `expect=state` and `expect=POLLABLE_STATES` were "proved
-> EQUIVALENT". A rider ran the race I had only reasoned about: with
-> the source-set form, two concurrent polls of one row both succeed
-> **12/12** — two `workorder.status_changed` seals for ONE change, in
-> a store that forbids repair, which is verbatim the harm the same
-> commit cured for the cadence case. The strict form refuses loudly
-> 12/12. **A sabotage that "survived" felt like evidence of
-> equivalence when it was only evidence that my witnesses could not
-> tell two forms apart.** Cured at `(state,)` — the signature still
-> states a source set, the set is the one lawful state — and
-> re-measured after the cure: **doubles 0/12, refused 12/12.** A false
-> proof in the permanent record is the one defect this campaign cannot
-> metabolise, and this is its correction.
->
-> **⏳ A RIDER IS IN FLIGHT on those cures.** G-17's CLOSE waits on its
-> verdict — that is the only thing between here and the close.
+> **▶ G-18 IS OPEN — §6 Phase 1's SIXTH ruled item: MANUAL ASSIGNMENT
+> + ACK/STALE CLOCKS.** Scope must be DECLARED at the first build turn,
+> with what will NOT land named at design time, before any code.
+> **G-17 paid for three things this slice inherits:** the statespec's
+> `resolve_ack`/`resolve_start`/`resolve_work_done` are INTERNAL_ACTIONS
+> whose "seals ride the CMMS projection" — this is the slice that makes
+> that true · a foreign `closed` advances the resolve track to
+> `work_done` ONLY (§5.4) · **assignment tables hang off
+> `work_orders.wo_id`, the exact surrogate-PK shape a rider exploited**
+> — check the first migration against `test_tenant_coherence.py` before
+> writing it, not after.
 
-- [ ] **G-17 · VERTICAL SLICE 5 — WORK ORDER IN OUR OWN STORE (CMMS
+
+- [ ] **G-18 · VERTICAL SLICE 6 — MANUAL ASSIGNMENT + ACK/STALE CLOCKS**
+      [OPENED 2026-08-04 on G-17's close]. §6 Phase 1's SIXTH ruled
+      scope item, verbatim: "… work order in our own store (CMMS adapter
+      built to the contract, stubbed at the wire) → **manual assignment
+      + ack/stale clocks** → criteria engine v1 …". The ruled order is
+      the founder's and outranks any delegate's ranking. Scope to be
+      DECLARED at the first build turn — in scope · OUT of scope · what
+      will NOT land, named at design time, before any code — with the
+      ACs it touches read VERBATIM from the floors file.
+      **CARRIED IN, and G-17 paid for each of these:** `resolve_ack` /
+      `resolve_start` / `resolve_work_done` are INTERNAL_ACTIONS whose
+      "seals ride the CMMS projection" — this is the slice that makes
+      that true · a foreign `closed` may advance the resolve track to
+      `work_done` ONLY (§5.4), and G-17 deliberately left that arc
+      unbuilt · **the assignment slice adds tables hanging off
+      `work_orders.wo_id`, which is exactly the surrogate-PK shape a
+      rider exploited** — the tenancy law now governs it, and the first
+      migration should be checked against `test_tenant_coherence.py`
+      before it is written, not after.
+
+- [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
+      REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
+      defined = collected = ran, 47 migration files `0001`–`0047`).
+      **NOT DONE, FIRST — what this close does NOT claim:**
+      **NOTHING ROUTES A REAL CARD AND NOTHING DRAFTS ONE** — no live
+      intake path calls the resolver or the work-order store; every
+      path in this slice is exercised by tests and by nothing else.
+      **DECLARED NOT-LANDING AT OPENING AND STILL ABSENT:** the live
+      CMMS wire (Phase 2) · §5.0(iii) timing decorrelation for elevated
+      pushes and the manual packet's cadence · the foreign FEED — the
+      bulk-change damper, the unlinked-WO reverse scan, real divergence
+      detection (nothing polls; a caller supplies the `PollResult`) ·
+      manual assignment + ack/stale clocks (now G-18) · resolve-track
+      advances · U7's full packet field list (fields needing
+      U-pipeline/§5.5 outputs are NAMED absent, not invented) · the
+      automatic orphan sweeper. **ALSO NOT DONE:** the operator-task
+      surface §5.3 asks for on a conflict does not exist (AC-7 debt) —
+      every conflict seal says so in its own payload · nothing
+      distinguishes "polled 400 times, unchanged" from "nobody polled"
+      (no `last_polled_at`) · `sync_degraded` is a legal row state
+      nothing writes · the N9 concurrent-run scratch-DB collision is
+      docketed, not fixed.
+      **RESIDUE, founder-visible, none close-blocking:** the two-engine
+      witness looks a constraint up by NAME rather than table+name (it
+      fails RED, not green) · `INHERITS` drops foreign keys entirely
+      and nothing in the repo uses it · `OwnStore._AS_FOREIGN`'s
+      `closed` mapping has no reachable consumer · eight further P3s a
+      rider graded below the bar.
+      **WHAT CLOSED:** all five declared-in-scope items — the store
+      (`0040`; **the per-card create LEASE is the schema**, proven at
+      AC-10's founder floor: 100 concurrent creates on one correlation
+      key, one row, 99 typed refusals) · `contract/v1` with two honest
+      implementations, the stubbed vendor unable to return `Created` ·
+      `RedactedPacketView`, the shield as a TYPE · §5.3's manual path
+      complete (`record_manual_entry`, human actor, `entered_by` and
+      `manually_entered` on the ROW) · poll-to-track's conflict seal
+      and the `status_synced` move, with the card's tracks untouched on
+      every one of nine exits.
+      **THE REVIEW HISTORY, HONESTLY.** Two doors and six riders, all
+      REFUSED. Findings 5 · 8 · 10 · 10 · 14 · 13 · 16 · 12.
+      **P1s: 2 · 2 · 0 · 1 · 0 · 0 · 6 · 0.** Migrations `0040`–`0047`
+      are almost entirely cures. The gravest single finding was mine:
+      **I wrote a FALSE PROOF into this ledger** — "proved EQUIVALENT"
+      about a safety property I had reasoned about and never run; the
+      race says 12/12 against me. It is corrected, witnessed, and the
+      blind spot that produced it (no concurrency witness on the poll
+      path) is closed.
+      **THE STRUCTURAL READ, from the fifth rider and accepted:** the
+      guard architecture was restatement-shaped and each cure added a
+      statement (one alphabet law reached SIX copies with one refereed;
+      there is now one catalog-wide referee) · the derive/enumerate fix
+      kept being applied one level at a time, always at the level the
+      last reviewer attacked (tables → schemas → column names →
+      container types) · and the round checklist was "each finding has
+      a witness" rather than **"each cure's own claim is true"**. The
+      sixth rider's sharper version, which is about me and is carried
+      forward as a standing check: **when this maker cures, the sweep
+      stops at the instance the reviewer pointed at.** Grep every
+      sibling call site, branch, and docstring before declaring a cure.
+
+      *(The opening record, kept as history:)*
+      **G-17 · VERTICAL SLICE 5 — WORK ORDER IN OUR OWN STORE (CMMS
       ADAPTER BUILT TO THE CONTRACT, STUBBED AT THE WIRE)** [OPENED
       2026-08-04 on G-16's close]. §6 Phase 1's FIFTH scope item in the
       founder's ruled order, verbatim: "… routing from a ratified
