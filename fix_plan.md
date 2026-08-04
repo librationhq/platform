@@ -16,12 +16,12 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~08:05 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~09:30 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`08a1c7b`** (pushed) · **ORACLE GREEN, one process: 451 python
+> Head **`56c7aad`** (pushed) · **ORACLE GREEN, one process: 456 python
 > defined = collected = ran · pins ✓ · apply harness ✓ over migrations
-> `0015`–`0042`** · tree clean · remote current.
+> `0015`–`0043`** · tree clean · remote current.
 >
 > **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
 > "464 defined". **The true count is 451** (ast census and
@@ -63,11 +63,45 @@ sorted; checked items are pruned once their proof is in the record.*
 > glossed) · an accepted-and-ignored `contract_version`. Sabotage
 > 7/7 KILLED.
 >
-> Remaining in G-17: **a RIDER on these cures** (the first door
-> refused; discharge is unverified by anyone but the maker), then
+> **THE RIDER RAN AND REFUSED: 4 of 5 discharged, P1-B NOT, plus seven
+> new findings (two P1). All cured at `56c7aad`, sabotage 9/9.**
+>
+> **The two that matter.** ① **My shield cure narrowed the ALPHABET,
+> not the class** — any pattern admitting `asset-opener-aspen-w`
+> admits 53 characters of lowercase prose with hyphens for spaces, and
+> the rider crossed a name and a phone number through it. Shape was
+> the wrong tool: **a location is a place the ratified release
+> CONTAINS**, so no unknown entity crosses at all and the count says
+> how many were unrecognised. ② **`push_failed` was the same trap one
+> state over — and it is where Phase 1's vendor adapter ALWAYS lands**,
+> so every stubbed draft permanently consumed its card's lease, and my
+> own suite CODIFIED that instead of catching it. §5.3's manual path
+> is completed (`record_manual_entry`, human actor) and abandonment
+> releases both pre-crossing states.
+> Also cured: the class guard had traded a table list for a SCHEMA
+> list (a `graph`-schema card edge passed the whole harness green) ·
+> `0042`'s two CHECKs were unwitnessed · a ratified release could
+> carry prose in an id position and crash the manual path · `0042`'s
+> column comment credited its cure to `0041` (the §IX.11 species
+> `0041`'s own header names) · `retry_count` was written and read by
+> nothing · the type belt guarded one field of eight.
+> **⚠ ONE SABOTAGE SURVIVED MY OWN FIRST BATTERY — the node-id law —
+> AND I HAD PREDICTED AND LABELLED IT**, which means I shipped a law
+> knowing it had no witness. Written now; the mutant dies.
+>
+> Remaining in G-17: **a SECOND RIDER** (this cure set is larger than
+> the first and no fresh eye has read it), then
 > `workorder.conflict_detected` + `status_synced` coverage, then the
-> close. Scope + the not-landing list: the G-17 entry below, which is
-> law for this slice.
+> close. Scope + the not-landing list: the G-17 entry below, law for
+> this slice.
+>
+> **⚠ DOCKETED, not cured (rider N9):** two concurrent test runs on one
+> machine corrupt each other's scratch database — `db_util` uses a
+> fixed container name and port, and the collision surfaces as a
+> bogus migration failure (`relation "schema_migrations" already
+> exists`). A real hazard for any shared CI runner; the fix is a
+> per-run container identity, and it belongs to whoever wires CI
+> parallelism rather than to this slice.
 >
 > **✅ G-15 CLOSED 2026-08-03 (`6f26544`)** — §6 step 3 on EIGHT doors,
 > every one REFUSED. Its closing record leads with what is NOT done.
