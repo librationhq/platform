@@ -27,7 +27,11 @@ class StubbedVendor:
         self.would_have_crossed: list[CreateRequest] = []
 
     def create(self, request: CreateRequest) -> Created | Refused:
-        from packages.spine.workorder.store import packet_sha256
+        from packages.spine.workorder.store import (
+            _refuse_a_foreign_contract, packet_sha256)
+        # Both implementations check, or the check is a fact about one
+        # port rather than about the contract.
+        _refuse_a_foreign_contract(request)
         self.would_have_crossed.append(request)
         return Refused(cause="wire_stubbed",
                        packet_sha256=packet_sha256(request.packet),

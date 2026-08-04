@@ -422,6 +422,35 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # per-card create LEASE (cures B-15), proven at AC-10's founder
     # leg: 100 concurrent creates on one key, exactly one row.
     "0040": [],
+    # 0041 cures G-17's first door Finding A: `0040` shipped
+    # `spine.work_orders` with a SINGLE-COLUMN card FK — the exact shape
+    # `0004` (G5S3-1) was written to destroy and slice-4's door F-1
+    # raised to a class law, because RI checks bypass RLS by design and
+    # a session in one tenant could attach rows to another tenant's
+    # card. The door proved the attach LIVE. `DROP CONSTRAINT` is the
+    # flagged shape and it is a TIGHTENING: the single-column FK is
+    # dropped and the composite one added in the same transaction.
+    # The COMMENT re-issue corrects the lease index's overclaim
+    # (Finding C): the 100-race proves the OUTCOME, not either belt.
+    # RE-WITNESSED STRUCTURALLY, and this is the half that matters:
+    # `test_tenant_coherence.py` DERIVES from the catalog every spine
+    # table carrying tenant_id + card_id and requires each reference to
+    # spine.cards to be composite — so a table added next year is
+    # covered the day it exists. The law had been witnessed per edge BY
+    # NAME in the apply harness, and a guard that enumerates cannot see
+    # a table it has never heard of.
+    "0041": ["DROP CONSTRAINT"],
+    # 0042 resolves a collision between two laws this slice wrote:
+    # 0040's "a row that claims to have crossed carries the crossing's
+    # id" and 0041's cure for the orphaned-draft trap (Finding D), which
+    # closes a row that never crossed. Postgres refused the abandonment
+    # live, on the first run of its own witness. `DROP CONSTRAINT` is
+    # the flagged shape and the replacement is STRICTLY TIGHTER: the
+    # same rule over three cases instead of two, PLUS a second CHECK
+    # that an abandoned row never carries a their_ref. `abandoned`
+    # becomes a fact of the ROW so an auditor can tell a completed close
+    # from a released one without joining the event record.
+    "0042": ["DROP CONSTRAINT"],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

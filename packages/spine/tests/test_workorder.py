@@ -27,8 +27,8 @@ from packages.spine.workorder.contract import (  # noqa: E402
     CONFLICT_MATRIX, Created, CreateRequest, RedactedPacketView, Refused,
     idempotency_key)
 from packages.spine.workorder.store import (  # noqa: E402
-    OwnStore, close_work_order, compose_packet, draft_work_order,
-    manual_entry_packet, packet_sha256)
+    OwnStore, abandon_draft, close_work_order, compose_packet,
+    draft_work_order, manual_entry_packet, packet_sha256)
 from packages.spine.workorder.stub import StubbedVendor  # noqa: E402
 
 T1 = db_util.TENANT
@@ -307,6 +307,162 @@ class WorkOrderTest(unittest.TestCase):
         self.assertNotIn("555-0199", raw)
         self.assertNotIn("supervisor", raw)
 
+    def test_an_UNKNOWN_ENTITY_carrying_PROSE_never_reaches_the_wire(self):
+        """**A door's P1: the shield's structural claim was false.**
+
+        `unknown_entities` is whatever the caller named that resolved to
+        nothing — the least-trusted tokens in the system — and the
+        composer poured them straight into `locations`, the field the
+        byte-witness certifies. The door proved an unknown entity
+        reading like a reporter's sentence crossed intact, on a path no
+        witness took. This is that path, taken."""
+        card = self._routed_card(content="handled elsewhere")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'route.exception', %s)",
+                (T1, card, json.dumps({
+                    "reason": "probe", "reached": ["asset-opener-aspen-w"],
+                    "partial_path": [], "graph_release": "g",
+                    "unknown_entities": [
+                        "call 555-0164 — Rowan in facilities said so",
+                        "asset-a-real-looking-ref"]})))
+        packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        raw = json.dumps(packet.__dict__, default=str)
+        self.assertNotIn("555-0164", raw,
+                         "an unresolved token carried a phone number "
+                         "onto the wire")
+        self.assertNotIn("Rowan", raw,
+                         "an unresolved token carried a person's name "
+                         "onto the wire")
+        self.assertEqual(packet.unresolved_count, 1,
+                         "the operator was not told that something "
+                         "unrecognisable was reported")
+        # …and the ref-shaped unknown IS still carried: an operator
+        # needs to know WHICH asset the release could not find.
+        self.assertIn("asset-a-real-looking-ref", packet.locations)
+
+    def test_the_TYPE_ITSELF_refuses_a_prose_location(self):
+        """The shield is enforced at construction, not by the
+        composer's memory. A future composer written by someone who
+        never read this file still cannot build a leaking packet."""
+        with self.assertRaises(ValueError):
+            RedactedPacketView(
+                card_id="c", locations=("the west door, per Rowan",),
+                priority="normal", received_at=None, report_count=None,
+                graph_release=None, elevated=False)
+        # two-sided: a ref-shaped location constructs fine
+        RedactedPacketView(
+            card_id="c", locations=("asset-opener-aspen-w",),
+            priority="normal", received_at=None, report_count=None,
+            graph_release=None, elevated=False)
+
+    def test_the_LEASE_alone_refuses_a_second_live_order(self):
+        """**Finding C: the 100-race proves the OUTCOME, not either
+        BELT.** Each belt alone keeps that race green, so neither was
+        isolated. This isolates the LEASE: a direct insert carrying a
+        DIFFERENT idempotency key — so the key's UNIQUE cannot be what
+        refuses — for a card that already holds a live order."""
+        card = self._routed_card()
+        draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                         port=OwnStore(self.conn, T1))
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                        "idempotency_key, packet_sha256) VALUES "
+                        "(%s, %s, 'a-DIFFERENT-key-entirely', 'sha')",
+                        (T1, card))
+
+    def test_the_KEY_alone_refuses_a_reused_correlation(self):
+        """…and this isolates the KEY: a different CARD — so the
+        per-card lease cannot be what refuses — reusing a correlation
+        key that already exists."""
+        card_a = self._routed_card()
+        card_b = self._routed_card()
+        wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card_a,
+                                 port=OwnStore(self.conn, T1))
+        _s, _r, key = self._wo_row(wo)
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                        "idempotency_key, packet_sha256) VALUES "
+                        "(%s, %s, %s, 'sha')", (T1, card_b, key))
+
+    def test_an_ORPHANED_DRAFT_can_be_ABANDONED_and_the_card_recovers(self):
+        """**Finding D: the draft window was a trap.** A crash between
+        the draft commit and the port call leaves a row in `draft`
+        holding the lease, and nothing could release it — the card
+        could never get a work order again. Abandonment is explicit and
+        recorded; after it, drafting works and the correlation is new."""
+        card = self._routed_card()
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                "idempotency_key, packet_sha256) VALUES (%s, %s, %s, 'sha') "
+                "RETURNING wo_id",
+                (T1, card, idempotency_key(T1, card)))
+            orphan = str(cur.fetchone()[0])
+        blocked = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                   port=OwnStore(self.conn, T1))
+        self.assertIsInstance(blocked, Refused,
+                              "the orphan did not hold the lease, so "
+                              "this test is not measuring the trap")
+        abandon_draft(self.conn, tenant_id=T1, wo_id=orphan,
+                      reason="orphaned before the port answered")
+        state, _, _ = self._wo_row(orphan)
+        self.assertEqual(state, "closed")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT abandoned, their_ref FROM spine.work_orders "
+                        "WHERE tenant_id = %s AND wo_id = %s", (T1, orphan))
+            abandoned, their_ref = cur.fetchone()
+        self.assertTrue(abandoned,
+                        "the ROW cannot tell a released work order from "
+                        "a completed one — an auditor would have to "
+                        "join the event record to learn which happened")
+        self.assertIsNone(their_ref)
+        sealed = [p for lit, p in self._seals(card)
+                  if lit == "workorder.closed"]
+        self.assertTrue(sealed and sealed[-1]["abandoned"] is True,
+                        "an abandonment sealed as an ordinary close — "
+                        "the record cannot tell the two apart")
+        self.assertIn("orphaned", sealed[-1]["reason"])
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created,
+                              "the card is still trapped after an "
+                              "explicit abandonment")
+        # …and abandoning a LINKED order is refused: only the draft
+        # window is a trap, and the release must not become a shortcut
+        # around the reasoned close.
+        with self.assertRaises(ValueError):
+            abandon_draft(self.conn, tenant_id=T1, wo_id=wo2,
+                          reason="should refuse")
+
+    def test_a_FOREIGN_CONTRACT_VERSION_is_REFUSED_by_BOTH_ports(self):
+        """**Finding E: an accepted-and-ignored parameter is a lie in a
+        signature.** `contract_version` rode every request and no port
+        read it. Both check now, or the check is a fact about one port
+        rather than about the contract."""
+        packet = RedactedPacketView(
+            card_id="c", locations=("asset-opener-aspen-w",),
+            priority="normal", received_at=None, report_count=None,
+            graph_release=None, elevated=False)
+        foreign = CreateRequest(idempotency_key="k", packet=packet,
+                                contract_version="contract/v99")
+        for port in (OwnStore(self.conn, T1), StubbedVendor()):
+            with self.assertRaises(ValueError):
+                port.create(foreign)
+        # two-sided: the CURRENT version is not refused for its version
+        # (the stub still refuses it for having no wire, which is the
+        # point of the stub, not of the version check).
+        native = CreateRequest(idempotency_key="k", packet=packet)
+        self.assertEqual(StubbedVendor().create(native).cause,
+                         "wire_stubbed")
+
     def test_the_packet_TYPE_has_no_field_a_secret_could_live_in(self):
         """The shield is the TYPE, asked structurally: the dataclass's
         field names contain nothing reporter- or content-shaped. A
@@ -316,7 +472,8 @@ class WorkOrderTest(unittest.TestCase):
         self.assertEqual(
             fields,
             {"card_id", "locations", "priority", "received_at",
-             "report_count", "graph_release", "elevated", "absent_fields"},
+             "report_count", "graph_release", "elevated",
+             "unresolved_count", "absent_fields"},
             "the packet type grew a field — if it can hold reporter "
             "identity or narrative content, it is the leak §5.3's "
             "RedactedPacketView exists to make unrepresentable")

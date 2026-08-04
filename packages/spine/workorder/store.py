@@ -18,7 +18,7 @@ import psycopg
 from packages.spine.route.apply import _actor, _card_is_elevated
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
-    Refused, idempotency_key)
+    Refused, idempotency_key, is_ref_shaped)
 
 
 def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
@@ -60,22 +60,48 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
         received_at, count, rank = cur.fetchone()
     priority = {0: "tripwire_lexicon", 1: "lep_low_confidence",
                 2: "normal"}.get(rank)
-    locations = tuple(route.get("reached", [])) \
-        + tuple(route.get("unknown_entities", []))
+    # **`unknown_entities` IS NOT TRUSTED INPUT.** `reached` are node
+    # ids the release itself contained; `unknown_entities` are the
+    # caller's tokens that resolved to nothing — the likeliest place
+    # for raw report text to be sitting. Ref-shaped ones are real
+    # locations an operator needs ("we could not find asset-x"); the
+    # rest are counted, never carried. The type refuses either way; this
+    # keeps a lawful packet composable instead of raising on live data.
+    unknown = tuple(route.get("unknown_entities", []))
+    carriable = tuple(u for u in unknown if is_ref_shaped(u))
+    unresolved = len(unknown) - len(carriable)
+    locations = tuple(route.get("reached", [])) + carriable
     if elevated:
         return RedactedPacketView(
             card_id=card_id, locations=locations, priority=priority,
             received_at=None, report_count=None, graph_release=None,
-            elevated=True)
+            elevated=True, unresolved_count=unresolved)
     return RedactedPacketView(
         card_id=card_id, locations=locations, priority=priority,
         received_at=received_at, report_count=count,
-        graph_release=route.get("graph_release"), elevated=False)
+        graph_release=route.get("graph_release"), elevated=False,
+        unresolved_count=unresolved)
 
 
 def packet_sha256(packet: RedactedPacketView) -> str:
     return hashlib.sha256(
         json.dumps(asdict(packet), sort_keys=True).encode()).hexdigest()
+
+
+def _refuse_a_foreign_contract(request: CreateRequest) -> None:
+    """**AN ACCEPTED-AND-IGNORED PARAMETER IS A LIE IN A SIGNATURE** —
+    a door's Finding E. `CreateRequest` carried `contract_version` and
+    no implementation ever read it, teaching every caller that the
+    field mattered when nothing checked it. A version the port does not
+    speak is a caller error, not an operational outcome, so it is loud
+    rather than a typed refusal: a `Refused` would invite a retry loop
+    against a port that can never accept."""
+    if request.contract_version != CONTRACT_VERSION:
+        raise ValueError(
+            f"this port speaks {CONTRACT_VERSION!r}; the request "
+            f"declares {request.contract_version!r}. A packet composed "
+            "under a different contract may mean different things field "
+            "for field, and guessing which is how a wire starts lying")
 
 
 def _seal(cur, tenant_id, card_id, literal, payload):
@@ -197,6 +223,53 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
     return wo_id, outcome
 
 
+def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
+    """Release the lease from a draft that never reached a port — a
+    door's Finding D.
+
+    `draft_work_order` COMMITS the draft row and its seal before
+    calling the port (it must: the lease has to exist before anything
+    crosses). If the process dies in that window the row sits in
+    `draft`, which is `<> 'closed'`, so it HOLDS the lease — and
+    nothing could release it: a re-draft hit the lease, `close` wanted
+    `linked`, the manual packet wanted `push_failed`. **The card could
+    never get a work order again.** Visible and honest, but a trap.
+
+    So the release is an explicit, RECORDED act with a reason — never
+    a silent sweep, and never a timeout heuristic that guesses a crash
+    from a clock. **INTERPRETIVE CHOICE, STATED:** the closed
+    vocabulary has no `workorder.abandoned`, so this seals
+    `workorder.closed` with an `abandoned: true` payload naming why; a
+    dedicated literal would be a `0002` ratification, the founder's act.
+    **NOT LANDING (named):** the automatic sweeper that would find
+    orphans without a human looking — that is crash-recovery, Phase 2,
+    and inventing it here would be a scheduler nobody asked for."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT card_id FROM spine.work_orders WHERE "
+                    "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no work order {wo_id}")
+    card_id = str(row[0])
+    # `abandoned` on the ROW, not only in the seal (0042): an auditor
+    # reading the store must tell a completed close from a released one
+    # without joining to the record.
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.work_orders SET state = 'closed', "
+                "abandoned = true, updated_at = now() WHERE tenant_id = %s "
+                "AND wo_id = %s AND state = 'draft'", (tenant_id, wo_id))
+            if cur.rowcount != 1:
+                raise ValueError(
+                    f"work order {wo_id} is not a DRAFT: abandonment "
+                    "releases the pre-port window and must not become a "
+                    "shortcut around the reasoned close")
+            _seal(cur, tenant_id, card_id, "workorder.closed",
+                  {"wo_id": wo_id, "abandoned": True, "reason": reason,
+                   **_actor("workorder.abandon")})
+
+
 def close_work_order(conn, *, tenant_id: str, wo_id: str,
                      reason: str) -> None:
     """`closed` is the ONLY state that releases the lease (0040), and a
@@ -228,6 +301,7 @@ class OwnStore:
         self._tenant = tenant_id
 
     def create(self, request: CreateRequest) -> Created | Refused:
+        _refuse_a_foreign_contract(request)
         with self._conn.cursor() as cur:
             cur.execute(
                 "SELECT wo_id FROM spine.work_orders WHERE tenant_id = %s "

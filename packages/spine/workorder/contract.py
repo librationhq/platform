@@ -27,10 +27,18 @@ the wire exactly as everywhere else.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Protocol
 
 CONTRACT_VERSION = "contract/v1"
+
+#: What a location may LOOK LIKE. Graph node ids are lowercase,
+#: hyphenated, space-free refs (`asset-opener-aspen-w`,
+#: `seat-doors-access`). Prose is not: it has spaces, capitals, `@`,
+#: digits in phone shapes. **This pattern is the difference between a
+#: type that DOCUMENTS a shield and one that ENFORCES it.**
+_REF = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 #: The D-047 fields this phase cannot compose, named so the packet
 #: carries its own gaps. A field leaves this tuple by being COMPOSED,
@@ -57,7 +65,38 @@ class RedactedPacketView:
     report_count: int | None
     graph_release: str | None
     elevated: bool
+    #: How many named entities the release did not contain and whose
+    #: tokens were NOT ref-shaped. A COUNT, because a count cannot
+    #: carry bytes: the operator still learns "something we could not
+    #: recognise was reported", and the something never crosses.
+    unresolved_count: int = 0
     absent_fields: tuple[str, ...] = UNCOMPOSABLE_V1
+
+    def __post_init__(self):
+        """**THE SHIELD, ENFORCED BY THE TYPE — a door's P1.**
+
+        The claim above ("no field exists that could hold [reporter
+        identity or raw content]") was FALSE for `locations`. Routing's
+        `unknown_entities` is whatever the caller named that failed to
+        resolve — the least-trusted, most-likely-to-be-raw-text tokens
+        in the system — and the composer poured it straight into
+        `locations`. The door proved it: an unknown entity reading
+        `"call 555-0142 Mallory the reporter said"` crossed the wire
+        intact, through the very field the byte-witness certifies, on a
+        path the witness never took.
+
+        A `tuple[str, ...]` cannot refuse prose by its annotation. So
+        the refusal lives here, at construction: every location must be
+        ref-shaped or the packet cannot be built at all. Now the
+        composer's discipline is not what protects the reporter — the
+        type is, exactly as the docstring always claimed."""
+        for loc in self.locations:
+            if not _REF.match(loc):
+                raise ValueError(
+                    f"a work-order packet location is not ref-shaped: "
+                    f"{loc!r}. Locations cross the wire; prose does not. "
+                    "An unresolved token that does not look like a graph "
+                    "ref is counted in `unresolved_count`, never carried.")
 
 
 @dataclass(frozen=True)
@@ -125,6 +164,13 @@ class WorkOrderPort(Protocol):
     def create(self, request: CreateRequest) -> Created | Refused: ...
 
     def poll(self, their_ref: str) -> PollResult: ...
+
+
+def is_ref_shaped(token: str) -> bool:
+    """Is this token a graph ref rather than prose? The shield's
+    predicate, exported so the composer and the type share ONE
+    definition — a second copy is a second thing to keep true."""
+    return bool(_REF.match(token))
 
 
 def idempotency_key(tenant_id: str, card_id: str, generation: int = 0) -> str:
