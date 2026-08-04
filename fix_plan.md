@@ -16,12 +16,12 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱ CURRENT STATE — 2026-08-04 ~11:05 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-04 ~12:20 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`1419019`** (pushed) · **ORACLE GREEN, one process: 462 python
+> Head **`a199e06`** (pushed) · **ORACLE GREEN, one process: 467 python
 > defined = collected = ran (measured before writing) · pins ✓ · apply
-> harness ✓ over migrations `0015`–`0044`** · tree clean · remote
+> harness ✓ over migrations `0015`–`0045`** · tree clean · remote
 > current.
 >
 > **⚠ CORRECTION TO THE RECORD:** `08a1c7b`'s commit message states
@@ -122,12 +122,50 @@ sorted; checked items are pruned once their proof is in the record.*
 > enforcement halves agree by luck · the elevated tally widened
 > silently while its sibling stayed withheld.
 >
-> Remaining in G-17: `workorder.conflict_detected` +
-> `status_synced` coverage (in scope, unwitnessed), then the close —
-> **and a third reading is owed on this cure set before the close, on
-> the evidence that each of the last two found real P1/P2s in the
-> one before.** Scope + not-landing list: the G-17 entry below, law
-> for this slice.
+> **THE THIRD RIDER REFUSED, and the recursion held: the cure set
+> re-created four of the classes it names.** All cured at `a199e06`,
+> sabotage 9/9.
+>
+> **The headline is a sentence turned on its author.** `0044` wrote
+> *"one law stated twice must be stated identically, or it is two laws
+> that agree by luck"* — then fixed the ANCHOR and left the ALPHABET.
+> Postgres reads `\S` as `[^[:space:]]`, Python reads a Unicode
+> property, and they disagree on seven characters. The registry
+> ADMITTED `'meridian-ridge-graph<FS>v2'`, it became the release IN
+> FORCE, and composition died uncaught — **and `spine.releases` is
+> INSERT-only at rest, so the bad id could never be withdrawn**, while
+> NBSP is what a paste from a document produces (invisible where the
+> original was not). The law is an explicit codepoint range now,
+> stated character-for-character in both halves, with a witness that
+> walks every disputed character through BOTH engines.
+> Also cured: **the coherence law keyed on a column NAME** and the
+> rider escaped it by renaming (`parent_card`) and attaching a T1 row
+> to a T2 card with all four tests green — replaced by a recursive
+> closure from `spine.cards` itself · **a MATERIALIZED VIEW leaked
+> every tenant while the gate printed GREEN** (RLS cannot govern a
+> snapshot; the anti-witness that enumerates `'m'` probes content
+> against a canary planted after the snapshot) — matviews are refused
+> outright now · `their_ref` was guarded on the trusted half and
+> unguarded on the untrusted one · `manually_entered` was missing its
+> twin CHECK, was flippable in BOTH directions, and left WHO in the
+> seal · `received_at` had a hard shape and no law on its producer ·
+> the shield had WIDENED its enumeration instead of leaving it, and
+> the rider walked in through the ninth field · the harness's
+> disclosure comment was false in all three claims.
+>
+> **⚠ TWO OF MY OWN PROCESS FAILURES, recorded because they repeat:**
+> dropping the `entered_by` CHECK left the suite GREEN in my first
+> battery — **the second time in this slice that a law was enforced
+> and not witnessed** — and one probe sliced 2000 characters after a
+> function name, measuring the file's formatting rather than its
+> behaviour; it asks a parser now.
+>
+> Remaining in G-17: `workorder.conflict_detected` + `status_synced`
+> coverage (in scope, unwitnessed), then the close. **A FOURTH
+> reading is owed before the close**: three consecutive riders have
+> each found real P1/P2s inside the previous round's cures, and the
+> last one found the class re-created four times over. Scope +
+> not-landing list: the G-17 entry below, law for this slice.
 >
 > **⚠ DOCKETED, not cured (rider N9):** two concurrent test runs on one
 > machine corrupt each other's scratch database — `db_util` uses a
