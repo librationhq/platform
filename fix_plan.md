@@ -556,13 +556,32 @@ sorted; checked items are pruned once their proof is in the record.*
       AI-proposed expansion `impact.expanded` (an operator ratification
       flow needing the console) · the operator screens (AC-7 debt) ·
       `impact.danger_flagged` (§5.5's danger class rides §5.8).
-      **⚠ RISK TO CHECK BEFORE BUILDING, NOT AFTER:** §5.5 says
-      `coverage_gap` and `truncated_at_depth` markers carry *"the same
-      floor-4 stale-escalation clock as waiting card states"* — **that
-      is the same clock machinery Q-18 ② is blocked on.** Establish
-      whether those markers can be sealed and clocked with today's
-      ratified vocabulary and actions **before** writing them, or the
-      slice will park in the same place twice.
+      **⚠ THE RISK, CHECKED BEFORE BUILDING RATHER THAN AFTER — and it
+      RESOLVES, which is why it was worth an hour and not an assumption.**
+      §5.5 says `coverage_gap` and `truncated_at_depth` carry *"the same
+      floor-4 stale-escalation clock as waiting card states"*, and that
+      smelled like Q-18 ② again. Measured:
+      · **there is NO `coverage_gap` and NO `truncated_at_depth`
+        literal** in `0002` — so they cannot be their own sealed events;
+      · **but §5.5 calls them MARKERS, not events** — *"hitting the
+        depth bound **seals a `truncated_at_depth` marker**"*, and step
+        6 says *"Snapshot everything … into `impact.assessed`"*. A
+        marker in the `impact.assessed` payload needs no new literal;
+      · **and `spine.escalation_tasks.kind` is `text NOT NULL` with NO
+        CHECK — an OPEN vocabulary.** A waiting task may be opened with
+        a new `kind` without ratifying anything. (Stated as the
+        interpretive choice it is: `kind` being unconstrained is either
+        deliberate extensibility or an ungoverned column. I read it as
+        the former because `0002`'s literals are pointedly closed and
+        this one pointedly is not — **but I will say so in the migration
+        rather than rely on the reading being noticed.**)
+      **⇒ THE MARKERS AND THEIR WAITING TASKS ARE BUILDABLE TODAY.**
+      What is NOT is the clock's **escalation** half — when such a task
+      ages out, which action carries which literal is **the same
+      question as Q-18 ②**, not a new one. Declared now: this slice
+      builds the marker and the task, and the escalation waits on the
+      ruling that G-18 already waits on. **The same blocker twice is one
+      blocker; do not raise a Q-19 for it.**
 
       **── G-18 PARKED 2026-08-04 20:2x IST AT ITS HONEST STOP ──**
       **NOT CLOSED. PARKED**, because the remainder is blocked on a
