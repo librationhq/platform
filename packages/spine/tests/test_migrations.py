@@ -472,6 +472,34 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # RE-WITNESSED in test_workorder.py by the node-id composition
     # path and the two CHECK witnesses 0042 shipped without.
     "0043": ["DROP COLUMN"],
+    # 0044 cures what a SECOND rider found in 0043's own cure set — and
+    # the shape is the lesson: **the commit that cured a defect
+    # re-created it one field over.** 0043 gave `node_id` a shape law
+    # because a prose id crashed the composer, and the same commit gave
+    # the packet's `graph_release` a hard shape REQUIREMENT with no law
+    # behind it. `spine.releases.release_id` was `text PRIMARY KEY`
+    # with no CHECK: the rider ratified 'meridian ridge graph v1',
+    # watched it become the release IN FORCE, and killed composition
+    # AND the never-decommissioned manual path with an uncaught error.
+    # No weakening shapes — `ADD CONSTRAINT` ×3 and `ADD COLUMN` only
+    # tighten, and the three `COMMENT`s correct claims rather than
+    # objects. Listed with an empty allowance so the reasoning sits
+    # where the next reader looks:
+    #   `releases_release_id_is_a_name` — the law the packet already
+    #   assumed, in the registry where a release is made.
+    #   `manually_entered` + `work_orders_manual_entry_means_a_crossing`
+    #   — 0042 moved `abandoned` onto the row so an auditor could tell
+    #   a completed close from a released one WITHOUT joining the event
+    #   record, and `record_manual_entry` then made `linked` mean two
+    #   things one state over: a human ASSERTING they keyed a work
+    #   order in and a wire CONFIRMING it were identical rows. Presumed
+    #   is not confirmed, and the row says which.
+    #   Two `COMMENT`s correct overclaims — 0043's header called its
+    #   node-id CHECK a prose detector, which nothing shaped like it
+    #   can be (the rider crossed four hyphenated sentences through it).
+    # RE-WITNESSED in test_workorder.py by the release-id law, the
+    # DateStyle probe, the human-vs-wire row witness, and the CHECK.
+    "0044": [],
     # 0010 REPLACES 0008's tenant-wide claim index with a channel-scoped
     # one. No statement orders by (tenant, priority, enqueued_at) any
     # more, so the old index is a write-path cost with no reader. The

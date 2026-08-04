@@ -50,11 +50,20 @@ CONTRACT_VERSION = "contract/v1"
 #: itself now enforces on `spine.graph_nodes.node_id` (migration 0043):
 #: a name has no whitespace and is bounded. One law, two enforcement
 #: points — and the database's makes this one unreachable in practice.
-_NAME = re.compile(r"^\S{1,64}$")
+#: **`\Z`, NOT `$` — a rider found the two enforcement points were not
+#: one law.** Python's `$` matches before a trailing newline, so
+#: `"asset-x\n"` passed here and was refused by Postgres's `~ '^\S{1,64}$'`.
+#: One law stated twice must be stated identically, or it is two laws
+#: that agree by luck.
+_NAME = re.compile(r"^\S{1,64}\Z")
 #: `received_at` is a timestamp, not a name: PostgreSQL renders it with
 #: a space (`2026-08-04 04:00:00+00`), so it gets its own shape rather
 #: than an exemption. An exempted field is where the next leak lives.
-_STAMP = re.compile(r"^[0-9:+\- .]{1,40}$")
+#: **THE EXACT SHAPE THE COMPOSER EMITS**, not a loose class of
+#: characters a timestamp might contain. A permissive class is how the
+#: first version admitted four DateStyles' worth of renderings and then
+#: refused the one thing we actually produce.
+_STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 
 #: The D-047 fields this phase cannot compose, named so the packet
 #: carries its own gaps. A field leaves this tuple by being COMPOSED,
@@ -81,10 +90,18 @@ class RedactedPacketView:
     report_count: int | None
     graph_release: str | None
     elevated: bool
-    #: How many named entities the release did not contain and whose
-    #: tokens were NOT ref-shaped. A COUNT, because a count cannot
-    #: carry bytes: the operator still learns "something we could not
-    #: recognise was reported", and the something never crosses.
+    #: How many named entities the release did not contain — ALL of
+    #: them, ref-shaped or not, because shape stopped being the test.
+    #: A COUNT, because a count cannot carry a name: the operator
+    #: learns "something we could not recognise was reported" and the
+    #: something never crosses.
+    #:
+    #: **ON AN ELEVATED CARD THIS IS CLAMPED TO 0-OR-1.** `report_count`
+    #: is withheld there because "even metadata narrates", and a
+    #: precise tally of what a report named is the same kind of
+    #: metadata. So the elevated packet says WHETHER anything was
+    #: unrecognised, never how much — a rider caught this widening
+    #: silently while its sibling stayed withheld.
     unresolved_count: int = 0
     absent_fields: tuple[str, ...] = UNCOMPOSABLE_V1
 
@@ -123,7 +140,8 @@ class RedactedPacketView:
                 raise ValueError(
                     f"a work-order packet location is not a name: "
                     f"{loc!r}. Locations are places the ratified release "
-                    "CONTAINS; an unrecognised token is counted in "
+                    "CONTAINS — membership is the shield; this is only "
+                    "the belt. An unrecognised token is counted in "
                     "`unresolved_count`, never carried.")
         if self.received_at is not None and not _STAMP.match(self.received_at):
             raise ValueError(
@@ -199,10 +217,16 @@ class WorkOrderPort(Protocol):
 
 
 def is_name_shaped(token: str) -> bool:
-    """The BELT's predicate — no whitespace, bounded — exported so the
-    type, the composer and migration 0043's CHECK state ONE law. It is
-    deliberately NOT the shield: shape cannot tell a node id from a
-    sentence in the same alphabet. Membership does, and that lives in
+    """The BELT's predicate — bounded, whitespace-free — shared by this
+    module's type, by `store.record_manual_entry`, and by migrations
+    `0043`/`0044`'s CHECKs, so one law is stated once.
+
+    **It was briefly dead with a docstring claiming callers it did not
+    have** — the species `0043` deleted `retry_count` for, in the
+    commit that deleted it. It has callers now, named above.
+
+    It is deliberately NOT the shield: shape cannot tell a node id from
+    a sentence in the same alphabet. Membership can, and that lives in
     `store.compose_packet`."""
     return bool(_NAME.match(token))
 

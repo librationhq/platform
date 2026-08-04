@@ -375,7 +375,7 @@ class WorkOrderTest(unittest.TestCase):
         shape this slice was refused for elsewhere. Every naming field
         now carries the same law."""
         ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
-                  priority="normal", received_at="2026-08-04 04:00:00+00",
+                  priority="normal", received_at="2026-08-04T04:00:00Z",
                   report_count=1, graph_release="g/v0", elevated=False)
         RedactedPacketView(**ok)  # the lawful shape constructs
         for field, prose in (
@@ -492,6 +492,161 @@ class WorkOrderTest(unittest.TestCase):
             record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
                                 their_ref="CMMS-99999", actor_ref="ops.kim")
 
+    def test_a_RELEASE_NAMED_WITH_SPACES_cannot_be_RATIFIED(self):
+        """**P2-1: my own cure re-created its own defect one field
+        over, in the same commit.** `0043` gave `node_id` a shape law
+        because a prose id crashed the composer — and the same commit
+        gave `graph_release` a hard REQUIREMENT with no law behind it.
+        A rider ratified `'meridian ridge graph v1'`, watched it become
+        the release in force, and `compose_packet` died uncaught: zero
+        rows, no typed refusal, the manual fallback dead with it.
+
+        The law now lives in the registry, where a release is made."""
+        with self.conn.cursor() as cur:
+            for bad in ("meridian ridge graph v1", "x" * 65, "a\tb"):
+                with self.assertRaises(psycopg.errors.CheckViolation,
+                                       msg=f"ratified {bad!r}"):
+                    with self.conn.transaction():
+                        with self.conn.cursor() as w:
+                            w.execute(
+                                "INSERT INTO spine.releases (release_id, "
+                                "kind, ratified_by, ratified_at, note) "
+                                "VALUES (%s,'graph','probe','2026-08-04',"
+                                "'the release-id law witness')", (bad,))
+            # two-sided: a lawful id is ratified, then rolled back.
+            class _Rollback(Exception):
+                pass
+            try:
+                with self.conn.transaction():
+                    with self.conn.cursor() as w:
+                        w.execute(
+                            "INSERT INTO spine.releases (release_id, kind, "
+                            "ratified_by, ratified_at, note) VALUES "
+                            "('release-id-law-probe/v0','graph','probe',"
+                            "'2026-08-04','witness')")
+                    raise _Rollback
+            except _Rollback:
+                pass
+
+    def test_the_TIMESTAMP_survives_any_DateStyle(self):
+        """P2-1's other half: `received_at` was a RENDERING
+        (`min(received_at)::text`) validated against a pattern, so the
+        packet's composability depended on a session GUC — a rider
+        crashed it under three of the four standard `DateStyle`
+        settings. A guard on how a session PRINTS a value is a guard on
+        a GUC, not on the value; the composer formats it itself now."""
+        card = self._routed_card()
+        stamps = set()
+        try:
+            for style in ("ISO, MDY", "SQL, DMY", "Postgres, DMY",
+                          "German, DMY"):
+                with self.conn.cursor() as cur:
+                    cur.execute(f"SET DateStyle TO '{style}'")
+                packet = compose_packet(self.conn, tenant_id=T1,
+                                        card_id=card)
+                self.assertIsNotNone(packet.received_at,
+                                     f"no timestamp under {style}")
+                self.assertTrue(
+                    packet.received_at.endswith("Z")
+                    and "T" in packet.received_at,
+                    f"DateStyle {style} reached the packet: "
+                    f"{packet.received_at!r} — the value is being "
+                    "rendered by the session, not formatted by us")
+                stamps.add(packet.received_at)
+        finally:
+            # **RESTORED IN A `finally`, because the first version was
+            # not** — an error mid-loop left the session in `SQL, DMY`
+            # and poisoned an unrelated sibling test, which read as a
+            # defect in the shield rather than in this fixture.
+            with self.conn.cursor() as cur:
+                cur.execute("SET DateStyle TO 'ISO, MDY'")
+        self.assertEqual(len(stamps), 1,
+                         f"the same instant rendered four ways: {stamps}")
+
+    def test_a_HUMAN_ASSERTION_and_a_WIRE_CONFIRMATION_differ_ON_THE_ROW(self):
+        """**P2-2, and it is the soul law.** `0042` moved `abandoned`
+        onto the row because an auditor must tell a completed close
+        from a released one WITHOUT joining the event record —
+        "a `closed` that means two things is presumed-versus-confirmed
+        in a state machine's clothes". `record_manual_entry` then made
+        `linked` mean two things, one state over, in the commit citing
+        `0042`.
+
+        A human ASSERTING they keyed a work order into the campus CMMS
+        and a wire CONFIRMING it are different KINDS of fact. The row
+        says which."""
+        manual = self._routed_card()
+        wo_m, _ = draft_work_order(self.conn, tenant_id=T1,
+                                   card_id=manual, port=StubbedVendor())
+        record_manual_entry(self.conn, tenant_id=T1, wo_id=wo_m,
+                            their_ref="CMMS-77001", actor_ref="ops.kim")
+        confirmed = self._routed_card()
+        wo_c, _ = draft_work_order(self.conn, tenant_id=T1,
+                                   card_id=confirmed,
+                                   port=OwnStore(self.conn, T1))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT wo_id::text, state, manually_entered FROM "
+                        "spine.work_orders WHERE tenant_id = %s AND "
+                        "wo_id = ANY(%s)", (T1, [wo_m, wo_c]))
+            rows = {w: (s, m) for w, s, m in cur.fetchall()}
+        self.assertEqual(rows[wo_m], ("linked", True))
+        self.assertEqual(rows[wo_c], ("linked", False),
+                         "a wire's confirmation is recorded as a human's "
+                         "assertion, or the two are indistinguishable on "
+                         "the row — presumed shown as confirmed")
+        # …and the CHECK forbids claiming a manual entry with no
+        # crossing at all.
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.work_orders (tenant_id, card_id, "
+                        "idempotency_key, packet_sha256, state, "
+                        "manually_entered) VALUES (%s, %s, 'me-1', 'sha', "
+                        "'draft', true)", (T1, manual))
+
+    def test_the_MANUAL_ENTRY_refuses_PROSE_in_either_reference(self):
+        """P3-1: a rider keyed a whole sentence — with a phone number —
+        as `their_ref` and watched it land in the store and the seal
+        verbatim, in the commit that says every field crossing a wire
+        carries a name, a number or a timestamp. `their_ref` is exactly
+        the field a Phase-2 wire will poll on."""
+        card = self._routed_card()
+        wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=StubbedVendor())
+        prose = "Rowan Hale said the west door was propped, call 555-0164"
+        with self.assertRaises(ValueError):
+            record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                                their_ref=prose, actor_ref="ops.kim")
+        with self.assertRaises(ValueError):
+            record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                                their_ref="CMMS-1", actor_ref=prose)
+        # two-sided: the lawful pair still works.
+        record_manual_entry(self.conn, tenant_id=T1, wo_id=wo,
+                            their_ref="CMMS-1", actor_ref="ops.kim")
+
+    def test_an_ELEVATED_packet_says_WHETHER_not_HOW_MANY(self):
+        """P3-8: `report_count` is withheld on an elevated card because
+        even metadata narrates — and `unresolved_count` had quietly
+        widened to a precise tally of what the report named. Clamped:
+        the elevated packet says whether anything was unrecognised,
+        never how much."""
+        card = self._routed_card(shield="elevated")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'route.exception', %s)",
+                (T1, card, json.dumps({
+                    "reason": "probe", "reached": [], "partial_path": [],
+                    "graph_release": "g",
+                    "unknown_entities": ["a", "b", "c", "d", "e"]})))
+        packet = compose_packet(self.conn, tenant_id=T1, card_id=card)
+        self.assertTrue(packet.elevated)
+        self.assertEqual(packet.unresolved_count, 1,
+                         "an elevated packet carries a precise tally of "
+                         "what the report named — the metadata its "
+                         "sibling report_count is withheld for")
+
     def test_a_PUSH_FAILED_order_can_also_be_ABANDONED(self):
         """The other exit: the operator may decide NOT to key it in.
         Without this the card stayed consumed forever — and only a
@@ -596,7 +751,7 @@ class WorkOrderTest(unittest.TestCase):
             fields,
             {"card_id", "locations", "priority", "received_at",
              "report_count", "graph_release", "elevated",
-             "unresolved_count", "absent_fields"},
+             "unresolved_count", "absent_fields"},  # 0044 added no field
             "the packet type grew a field — if it can hold reporter "
             "identity or narrative content, it is the leak §5.3's "
             "RedactedPacketView exists to make unrepresentable")
@@ -627,7 +782,7 @@ class WorkOrderTest(unittest.TestCase):
         self.assertEqual(a, b)
         # A real timestamp: 0043's law says `received_at` is a
         # timestamp, and this fixture used to say "t".
-        stamp = "2026-08-04 04:00:00+00"
+        stamp = "2026-08-04T04:00:00Z"
         p1 = RedactedPacketView(card_id="c", locations=("x",),
                                 priority="normal", received_at=stamp,
                                 report_count=1, graph_release="g",

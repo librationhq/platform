@@ -18,7 +18,7 @@ import psycopg
 from packages.spine.route.apply import _actor, _card_is_elevated
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
-    Refused, idempotency_key)
+    Refused, idempotency_key, is_name_shaped)
 
 
 def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
@@ -51,13 +51,27 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
         row = cur.fetchone()
         route = row[0] if row else {}
         cur.execute(
-            "SELECT min(received_at)::text, count(*), "
+            "SELECT to_char(min(received_at) AT TIME ZONE 'UTC', "
+            "        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), count(*), "
             "       min(CASE intake_priority "
             "           WHEN 'tripwire_lexicon' THEN 0 "
             "           WHEN 'lep_low_confidence' THEN 1 ELSE 2 END) "
             "FROM spine.reports WHERE tenant_id = %s AND card_id = %s",
             (tenant_id, card_id))
         received_at, count, rank = cur.fetchone()
+    # **FORMATTED EXPLICITLY, never rendered.** This read
+    # `min(received_at)::text` and validated the result against a
+    # pattern, so composability depended on the session's `DateStyle`:
+    # a rider crashed it under three of the four standard settings.
+    #
+    # **MY FIRST CURE ONLY MOVED THE CRASH, and running it is what
+    # showed me.** Selecting the raw `timestamptz` and formatting in
+    # Python takes the GUC out of MY code and hands it to the driver —
+    # psycopg refuses outright to parse a timestamptz under
+    # `SQL, DMY` (`NotImplementedError`). A guard that relocates a
+    # failure has not removed it. `to_char` at an explicit zone is
+    # deterministic under every DateStyle and returns text, so neither
+    # the GUC nor the driver's parser is in the path at all.
     priority = {0: "tripwire_lexicon", 1: "lep_low_confidence",
                 2: "normal"}.get(rank)
     # **A LOCATION IS A PLACE THE RELEASE CONTAINS. Nothing else.**
@@ -80,10 +94,15 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
     unresolved = len(route.get("unknown_entities", []))
     locations = tuple(route.get("reached", []))
     if elevated:
+        # 0-or-1: WHETHER anything was unrecognised, never how much.
+        # `report_count` is withheld here because even metadata
+        # narrates, and a tally of what a report named is that same
+        # metadata — a rider caught this widening while its sibling
+        # stayed withheld.
         return RedactedPacketView(
             card_id=card_id, locations=locations, priority=priority,
             received_at=None, report_count=None, graph_release=None,
-            elevated=True, unresolved_count=unresolved)
+            elevated=True, unresolved_count=min(unresolved, 1))
     return RedactedPacketView(
         card_id=card_id, locations=locations, priority=priority,
         received_at=received_at, report_count=count,
@@ -259,17 +278,35 @@ def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no work order {wo_id}")
-    if not their_ref or not their_ref.strip():
+    # **BOTH REFS ARE NAMES.** A rider keyed `their_ref = "Rowan Hale
+    # said the west door was propped open at 2am, call 555-0164"` and
+    # watched it land in the store and the seal verbatim — in the
+    # commit that says every field crossing a wire carries a name, a
+    # number or a timestamp. `their_ref` is precisely the field a
+    # Phase-2 wire polls on.
+    if not is_name_shaped(their_ref or ""):
         raise ValueError(
-            "a manual entry must record THEIR work-order id — it is the "
-            "record of record (§5.3), and a blank one would seal a link "
-            "to nothing")
+            "a manual entry must record THEIR work-order id as a NAME — "
+            "bounded and whitespace-free. It is the record of record "
+            "(§5.3) and the key a wire will poll on; a blank one would "
+            "seal a link to nothing, and prose would seal a sentence as "
+            "an identifier")
+    if not is_name_shaped(actor_ref or ""):
+        raise ValueError(
+            "a manual entry names the human who keyed it in, and the "
+            "name is a reference, not a sentence")
     card_id = str(row[0])
     with conn.transaction():
         with conn.cursor() as cur:
+            # `manually_entered` on the ROW (0044): a human ASSERTING
+            # they keyed this in and a wire CONFIRMING it are different
+            # kinds of fact, and an auditor must tell them apart
+            # without joining the event record — 0042's own ratio,
+            # which this path had quietly broken one state over.
             cur.execute(
                 "UPDATE spine.work_orders SET state = 'linked', "
-                "their_ref = %s, updated_at = now() WHERE tenant_id = %s "
+                "their_ref = %s, manually_entered = true, "
+                "updated_at = now() WHERE tenant_id = %s "
                 "AND wo_id = %s AND state = 'push_failed'",
                 (their_ref, tenant_id, wo_id))
             if cur.rowcount != 1:

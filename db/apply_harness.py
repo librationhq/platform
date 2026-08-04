@@ -194,7 +194,9 @@ def main() -> int:
             " (SELECT count(*) FROM pg_policies p"
             "   WHERE p.schemaname=n.nspname AND p.tablename=c.relname)"
             " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
-            " WHERE n.nspname IN ('spine','intake_meta') AND c.relkind='r';")
+            " WHERE n.nspname NOT LIKE 'pg\\_%'"
+            "   AND n.nspname <> 'information_schema'"
+            "   AND c.relkind IN ('r','p');")
         bad = []
         for line in rows.splitlines():
             name, rls, force, npol = line.split("|")

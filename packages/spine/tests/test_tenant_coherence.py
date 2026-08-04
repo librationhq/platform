@@ -143,6 +143,82 @@ class TenantCoherenceTest(unittest.TestCase):
             "made it a law. Use FOREIGN KEY (tenant_id, card_id) "
             "REFERENCES spine.cards (tenant_id, card_id).")
 
+    def test_ANY_FK_ON_card_id_CARRIES_TENANCY_AND_TENANCY_IS_NOT_NULL(self):
+        """**TWO ESCAPES A RIDER EXPLOITED LIVE, both outside the
+        previous law's reach.**
+
+        ① *Transitive.* `leaf.card_id → hub.card_id`, where `hub`
+        carries the composite key. The leaf holds a `card_id`, an FK on
+        it, and no `tenant_id` — so it references nothing named
+        `cards` and neither branch of the governed set saw it. The
+        cross-tenant attach succeeded.
+
+        ② *Nullable tenancy.* A textbook composite
+        `FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards`, with
+        `tenant_id` NULLABLE. The column list matches, so the previous
+        law blessed it — and MATCH SIMPLE switches the whole constraint
+        OFF when any column is NULL. The attach succeeded.
+
+        Both dissolve under one law stated at the right level: **any
+        foreign key that constrains a `card_id` must constrain a
+        `tenant_id` beside it, and that column must be NOT NULL.** It
+        does not care what the FK points at, so a hub, a leaf, or a
+        table invented next year is covered the same way — and a
+        composite key whose tenancy can go NULL is not a composite key,
+        it is a single-column key with extra ceremony.
+
+        **THE LAW IS ABOUT TENANCY, NOT ABOUT EVERY KEY COLUMN — and
+        running it is what taught me the difference.** My first
+        statement demanded NOT NULL on the whole key and immediately
+        indicted three existing tables, `spine.dek_registry` among
+        them. Its `card_id` is nullable BY DESIGN (0007's NULL-card
+        slice: a key envelope can exist before any card does), and a
+        NULL `card_id` is not a hole — it means the row is attached to
+        no card, so there is nothing to attach across a tenant. A NULL
+        `tenant_id` beside a REAL `card_id` is the hole, because that
+        is the one MATCH SIMPLE switches off while a card is genuinely
+        referenced. A guard that indicts a lawful design is a guard
+        that will be loosened by whoever meets it next."""
+        offenders = []
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.nspname, c.relname, con.conname, "
+                "  (SELECT array_agg(a.attname ORDER BY k.ord) "
+                "   FROM unnest(con.conkey) WITH ORDINALITY k(att, ord) "
+                "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
+                "                     AND a.attnum = k.att) AS cols, "
+                "  (SELECT bool_and(a.attnotnull) "
+                "   FROM unnest(con.conkey) k(att) "
+                "   JOIN pg_attribute a ON a.attrelid = con.conrelid "
+                "                     AND a.attnum = k.att "
+                "   WHERE a.attname = 'tenant_id') AS tenancy_notnull "
+                "FROM pg_constraint con "
+                "JOIN pg_class c ON c.oid = con.conrelid "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE con.contype = 'f' "
+                "AND n.nspname NOT LIKE 'pg\\_%' "
+                "AND n.nspname <> 'information_schema' "
+                "AND EXISTS (SELECT 1 FROM unnest(con.conkey) k(att) "
+                "  JOIN pg_attribute a ON a.attrelid = con.conrelid "
+                "                    AND a.attnum = k.att "
+                "  WHERE a.attname = 'card_id')")
+            for schema, table, conname, cols, tenancy_notnull in cur.fetchall():
+                if "tenant_id" not in cols:
+                    offenders.append(
+                        (f"{schema}.{table}", conname, cols,
+                         "no tenancy in the key"))
+                elif not tenancy_notnull:
+                    offenders.append(
+                        (f"{schema}.{table}", conname, cols,
+                         "tenancy in the key is NULLABLE — MATCH SIMPLE "
+                         "disables the constraint on NULL"))
+        self.assertEqual(
+            offenders, [],
+            "a foreign key constrains a card_id without NOT-NULL "
+            f"tenancy beside it: {offenders}. RI checks bypass RLS by "
+            "design, so these admit a cross-tenant attach — whether the "
+            "key points at spine.cards or at something that does.")
+
     def test_the_law_REFUSES_a_cross_tenant_attach_LIVE(self):
         """The catalog shape and a live refusal are different proofs.
 
