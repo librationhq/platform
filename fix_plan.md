@@ -2136,6 +2136,79 @@ sorted; checked items are pruned once their proof is in the record.*
       Oracle GREEN: **643 tests**, pins ✓, apply ✓ over **62** migration
       files `0001`–`0062` (measured before writing).
 
+      **── THE FOURTH DOOR ON `72506a4` REFUSED — P1 + 3×P2. CURED at
+      `0858033` ──**
+      **The narrowest of the four, and it said so.** It confirmed the
+      law is TOTAL by attack — no fourth channel into `thresholds`, no
+      write between the law and the INSERT, round 3's scope gap
+      genuinely closed, the depth cap not locking out the real shape,
+      and `test_THE_ENGINES_OWN_VALUES_PASS_THE_LAW_IT_IMPOSES` called
+      *"a good, non-obvious test — the one that would have caught
+      `0061`"*. **What it refused was the CLAIMS about the law.**
+
+      **⚠⚠ F2 (P1) · I CONTRADICTED A LAW THIS REPO ALREADY WROTE
+      DOWN.** `0062` said the name alphabet *"cannot hold a sentence"*.
+      `is_name_shaped`'s OWN docstring: *"Deliberately NOT the shield:
+      **shape cannot tell a node id from a sentence in the same
+      alphabet.**"* Measured live: `shape_cannot_tell_a_node_id_from_a_
+      sentence` ✓ · `we.notified.everyone.in.the.building.at.2am` ✓ ·
+      **`AB1234` ✓ — the shape of a `member_ref`.** `[!-~]{1,64}`
+      refuses WHITESPACE and bounds LENGTH; that refuses free prose, not
+      a sentence. **And the claim was the SOLE load-bearing argument for
+      calling the citation fields "THE ONE EXCEPTION"** — so its
+      falsehood made a reader conclude the shred concern was closed
+      everywhere else. **Third false sentence in this chain, same class
+      each time**, in permanent guidance on the uncorrectable table.
+
+      **⚠ F1 (P2) · THIRD CURE IN THREE ROUNDS THAT WEAKENED
+      SOMETHING.** Making the law total meant admitting `bool` as a leaf
+      (`doubt_expansion` nests one) — which let a TOP-LEVEL
+      `magnitude_seeds: true` through, refused by the version reviewed
+      the round before. An absence of `true` says nothing about itself:
+      the defect `not_consumed()` exists to prevent, closed for `0` and
+      `False` one round earlier, **reachable again through the
+      generalisation that was supposed to close everything.** A
+      threshold is a QUANTITY or a DECLARATION, never a bare flag.
+
+      **⚠ F3 (P2) · NAMING ONE RESIDUAL IMPLIED THE REST WAS CLOSED.**
+      Three more were admitted **by the law itself, not by its
+      exception**: name-shaped PERSON REFERENCES (`AB1234`,
+      `ab1234@example.edu`, `555-0143` all pass — nothing distinguishes
+      a threshold token from a `member_ref`) · joined prose, 64 chars at
+      a time · and **the 500-char cap was PER FIELD and read as a bound
+      on quantity** — a door sealed **48,522 characters across 50 lawful
+      declarations**, every field inside its cap. `0063` names all of
+      them and adds a ROW bound. **WHAT KEEPS PERSON-CONTENT OUT OF THIS
+      COLUMN IS CALLER DISCIPLINE, NOT CONSTRUCTION** — it has no
+      reference indirection, so nothing there can shred (D-023.1) or be
+      revoked (E10.6). Said where the next reader meets it.
+      **AND THE COST OF THE BOUND, NAMED TOO:** `[!-~]` is ASCII-only,
+      so a ratified value carrying non-ASCII has **no lawful shape
+      here — including GROUNDWORK §7d row 13's own `22:00–07:00`**,
+      whose en-dash it refuses, while Registry seed 25 commits to
+      *"campus top-3 languages minimum"*. Widening the shared predicate
+      has four other call sites and belongs to its own review.
+
+      **⚠ F4 (P2) · THE ROSTER CLAIM WAS FALSE ON BOTH HALVES** — "the
+      alphabet's job is only to refuse a sentence" and "never
+      person-content" — **in the one artifact whose entire purpose is
+      that each entry be a true, deliberate claim, and which this same
+      campaign fixed for being wrong four times.** Corrected to the real
+      claim: a cheap bound is the right control here, and it is not a
+      shred-safety proof.
+
+      **⚡ A TWO-LIMB GUARD NEEDS A CASE ONLY EACH LIMB CAN CATCH.** The
+      row bound is `keys > 32 OR prose > 4000`, and my first witness
+      used 50 FAT declarations — whose prose tripped one limb before the
+      count was ever tested. Dropping the count check stayed GREEN. Both
+      limbs now have a case only they catch; both sabotages caught.
+
+      **SIX SABOTAGES, SIX CAUGHT.** Two survived first — the prose
+      limb, then the count limb.
+
+      Oracle GREEN: **645 tests**, pins ✓, apply ✓ over **63** migration
+      files `0001`–`0063` (measured before writing).
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
