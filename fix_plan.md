@@ -1393,6 +1393,50 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 593 defined = 593 ran · pins ✓ · apply
       ✓ over 56 migration files `0001`–`0056`.**
 
+      **── PIECE 5 BUILT · §5.5 STEP 5, THE DEDUPE ──**
+      **NOT DONE FIRST: step 6 is unbuilt — NOTHING SEALS
+      `impact.assessed`** — and no caller invokes any of the five steps.
+      **BUILT AS A PURE FUNCTION, deliberately.** `dedupe_recipients`
+      takes rows and returns people: no database, no card, no session.
+      **Two doors ago a defect could not be reached because provoking it
+      meant mutating ratified state; a law exercised on hand-built
+      values is a law whose sabotage is cheap** — and this one decides
+      how many people an operator is told about. The whole suite runs in
+      **0.000s**.
+      **THE MERGE RULES, EACH WITH ITS REASON:**
+      · **every reason survives, in arrival order** — §5.5 step 5 has
+        each recipient carry an inclusion-reason trace, and a merge that
+        kept the first would answer *"why was I notified?"* with half
+        the truth, the half depending on a dict's iteration.
+      · **`high_need` is OR** — §5.5 attaches it to the people most at
+        risk; if an ordinary registrar row could erase a member's own
+        declaration that the failure BLOCKS them, the flag would be
+        decided by which row arrived first.
+      · **`under_doubt` is AND** — a person reached certainly by one
+        path and at the margin by another is a CERTAIN inclusion. The
+        doubt flag is the handle an operator narrowing grips, and
+        leaving it set on someone a ratified edge reached hands them a
+        reason to remove a person who plainly belongs.
+      · **`stale` is AND** — *"this person is here only on stale data"*
+        is the operator-meaningful signal, and one fresh corroborating
+        source answers it.
+      · the raw `recipients` STAY (they are the reasons); `people` is
+        the set **§5.5's magnitude bands are measured against** —
+        `0006` gave `recipient_count` no comment saying which it counts,
+        and the bands say **">25 MEMBERS"**, not ">25 membership rows".
+      **AND ONE PLACE A SILENT ZERO IS THE TRUTH, STATED:** an empty
+      recipient set dedupes to nobody without ceremony. The refusals
+      belong at the INPUT boundary — steps 3 and 4 already refuse an
+      empty expansion — and duplicating them here would refuse a lawful
+      assessment of a campus where genuinely nobody is affected, which
+      §5.5 records as `no_impact_beyond_repair`.
+      **SEVEN SABOTAGES, ALL SEVEN CAUGHT** — OR flipped to ALL, AND
+      flipped to ANY on both flags, only the first reason kept, the
+      order handed to the dict, the reasons discarded, and a later
+      reason overwriting an earlier one.
+      **ORACLE GREEN one process: 602 defined = 602 ran · pins ✓ · apply
+      ✓ over 56 migration files `0001`–`0056`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

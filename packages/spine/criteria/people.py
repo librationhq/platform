@@ -122,6 +122,12 @@ class Audience:
     #: door found it; naming it turns a silent miss into a visible one
     #: **without inventing a normalization rule nobody ratified.**
     possible_ref_case_mismatch: tuple[str, ...] = field(default_factory=tuple)
+    #: §5.5 step 5's deduped recipient SET — ONE entry per person,
+    #: carrying every reason. Empty until `dedupe()` runs, and **that is
+    #: why `recipient_count` must be measured from HERE**: `0006` gave
+    #: that column no comment saying what it counts, and §5.5's bands
+    #: say ">25 MEMBERS", not ">25 membership rows".
+    people: tuple = field(default_factory=tuple)
     #: Entities whose declarations were ALL revoked — the third case
     #: for step 4, which the sibling already had for step 3. "Nobody
     #: declared a dependency on this elevator" and "everyone who did has
@@ -512,3 +518,74 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         possible_ref_case_mismatch=tuple(
             sorted(set(audience.possible_ref_case_mismatch) | set(skew))),
         entities_whose_declarations_were_all_revoked=all_revoked)
+
+@dataclass(frozen=True)
+class Person:
+    """§5.5 step 5's recipient: ONE PERSON, carrying EVERY reason.
+
+    A door pinned the duplicate this exists to fix — the same member
+    reached by a membership AND by their own declaration was two
+    recipients — and both `0051` and `0056` cite why it matters:
+    **§5.5's magnitude-anomaly bands (>5% of the audience, or >25
+    members) are counted against exactly this data**, so a duplicate
+    inflates the number an operator is asked to ratify.
+
+    **EVERY reason is kept, not the first one found.** §5.5 step 5 says
+    each recipient carries an inclusion-reason trace; a merge that
+    dropped the second trace would answer *"why was I notified?"* with
+    half the truth — and the half it kept would depend on iteration
+    order.
+    """
+    member_ref: str
+    #: **OR across the reasons.** §5.5 attaches `high_need` to the
+    #: people most at risk; a person flagged by ANY reason is flagged.
+    #: Anything else would let an ordinary membership row erase a
+    #: member's own declaration that the failure blocks them.
+    high_need: bool
+    #: **AND across the reasons.** A person reached CERTAINLY by one
+    #: path and at the margin by another is a CERTAIN inclusion — the
+    #: doubt flag is a handle an operator narrowing would grip, and
+    #: leaving it set on someone a ratified edge reached would hand
+    #: them a reason to remove a person who plainly belongs.
+    under_doubt: bool
+    #: **AND, for the same shape:** "this person is here only on stale
+    #: data" is the operator-meaningful signal. One fresh corroborating
+    #: source means their presence is not a staleness artefact.
+    stale: bool
+    reasons: tuple[Recipient, ...]
+
+
+def dedupe_recipients(recipients) -> tuple[Person, ...]:
+    """Step 5, as a PURE function of the rows — no database, no card,
+    no session.
+
+    Pure on purpose: two doors ago a defect could not be reached because
+    the only way to provoke it was to mutate ratified state. **A law
+    that can be exercised on hand-built values is a law whose sabotage
+    is cheap**, and this one decides how many people an operator is told
+    about.
+
+    Order is by `member_ref`, and each person's reasons keep the order
+    they arrived in — the traces are a PROOF, and a proof whose order
+    depends on a dict's iteration is not replayable.
+    """
+    by_person: dict[str, list[Recipient]] = {}
+    for r in recipients:
+        by_person.setdefault(r.member_ref, []).append(r)
+    people = []
+    for member_ref in sorted(by_person):
+        rs = tuple(by_person[member_ref])
+        people.append(Person(
+            member_ref=member_ref,
+            high_need=any(r.high_need for r in rs),
+            under_doubt=all(r.under_doubt for r in rs),
+            stale=all(r.stale for r in rs),
+            reasons=rs))
+    return tuple(people)
+
+
+def dedupe(audience: Audience) -> Audience:
+    """§5.5 step 5 on a whole audience. The raw `recipients` stay — they
+    are the reasons — and `people` is the recipient SET the magnitude
+    bands are measured against."""
+    return replace(audience, people=dedupe_recipients(audience.recipients))
