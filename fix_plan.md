@@ -535,6 +535,50 @@ sorted; checked items are pruned once their proof is in the record.*
       **the worker-restraint law has no AC number and is the gravest
       obligation here.**
 
+- [ ] **G-22 · THE PROVABLE WALKING SKELETON** [OPENED 2026-08-05, the
+      FOUNDER'S RULED ARC — ahead of G-21 delivery]. Arc: wire→hash
+      chain→Merkle+TSA→verifier→sealed export, proof REAL not simulated.
+
+      **⚠ MEASURED BEFORE DESIGNING (the locks-1/2 discipline): THE
+      SKELETON HAS MULTIPLE BREAKS, NOT ONE.**
+      · **Live today:** `POST /api/reports` → `submit_report` → a card
+        in the console queue. That is the whole live path.
+      · **`understand`'s `run_pipeline` (U1-U8) has NO production
+        caller** — `console/queue.py` says so in its own comment
+        (`assist_state` is `not_run` "the common case today").
+      · **`route/apply.py::route_card` exists** (calls `resolve()`,
+        commits a routing transition) **but nothing in the live flow
+        triggers it.**
+      · **The §5.5 criteria engine, `notify/compose`, `notify/token`,
+        `notify/dispatch` have NO caller outside tests** — every
+        "nothing calls this" residual is this one wound.
+
+      **SO ARC STEP 1 IS AN ORCHESTRATION BUILD, DECOMPOSED ONE SEAM PER
+      PIECE (door each — this is the most integration-heavy work in
+      Phase 1, where my false-careful habits are most dangerous):**
+      **1a · THE BACK SEAM (highest leverage — do first):** a routed
+      card → §5.5 criteria (sealed `impact_snapshot` audience) →
+      `compose_notice` → `record_approval` → `issue_token` → the pinned
+      `outbox` item, stopping at `proceed_to_wire` (AUTHORIZED, UNSENT).
+      **This discharges "nothing calls §5.5's six steps" AND produces
+      the proof-bearing events (snapshots, approvals, epoch) that arc
+      step 2's hash chain consumes.** The seam's real design question:
+      **what triggers "compute the affected audience" for a card, and
+      on which of the six §5.5 steps** — MEASURE each step's signature
+      before wiring; do not reconstruct.
+      **1b · THE FRONT SEAM:** card → `run_pipeline` (U1-U8) →
+      `route_card`. Discharges understand + routing's "no production
+      caller."
+      **1c · JOIN:** report → card → understand → route → [1a] as one
+      walk, witnessed end-to-end on the synthetic campus.
+      **⚠ Q-19 IS NOT EXERCISED BY THE FIRST WALK** (first approval, no
+      re-assessment). The invalidation/correction-cycle machinery the
+      Q-19 ruling now unblocks is a SEPARATE piece built ON this wire —
+      it bites at the SECOND assessment. Do not fold it into 1a.
+      **OUT:** delivery/any provider (G-21) · the proof spine (arc steps
+      2-5, after the wire) · the surface (after the proof spine).
+      **NO MIGRATION** — every stage's schema is already ratified.
+
 - [ ] **G-21 · VERTICAL SLICE 9 — DELIVERY** [OPENED 2026-08-05]. §6
       Phase 1's NINTH ruled item, verbatim from GROUNDWORK.md:214-217 —
       *"… the three-lock approval invariant → **delivery on the member
