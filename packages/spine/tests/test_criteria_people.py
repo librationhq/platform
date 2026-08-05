@@ -404,6 +404,24 @@ class ResolvePeople(unittest.TestCase):
             with self.subTest(shape=why), self.assertRaises(ValueError):
                 parse_relation_law(bad)
 
+    def test_THE_CARD_BINDING_SURVIVES_INTO_THE_AUDIENCE(self):
+        """`resolve_people` requires a card precisely to bind the read to
+        a card context (§5.5's anti-locating guard) — and a door found
+        **the binding did not survive into the value**, so a caller
+        could concatenate two assessments and dedupe them into one
+        person-set. `dedupe()` refuses an unbound audience now, which is
+        only a law if step 3 actually carries the binding: sabotaging
+        the carry survived a witness that lived in the dedupe suite,
+        because that suite never calls this function."""
+        self._member("space-bound")
+        got = self._resolve(self._reach("space-bound"))
+        self.assertEqual(got.card_id, CARD)
+        self.assertEqual(got.tenant_id, T1)
+        from packages.spine.criteria.people import dedupe
+        self.assertEqual(len(dedupe(got).people), 1,
+                         "the audience step 3 produced cannot be deduped "
+                         "— the binding it needs is missing")
+
     def test_THE_RULE_VERSIONS_SURVIVE_INTO_THE_AUDIENCE(self):
         """§5.5 step 5's trace is *"edge path + membership source + RULE
         VERSIONS"* and a door found the third dying at step 3 — so step

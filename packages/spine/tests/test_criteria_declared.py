@@ -205,10 +205,17 @@ class DeclaredDependencies(unittest.TestCase):
         sabotage survived it. A witness must call the thing it judges."""
         from packages.spine.criteria.people import dedupe, Recipient
         self._declare("asset-invalidate")
-        prior = dedupe(Audience(recipients=(Recipient(
+        # BOUND, because `dedupe()` refuses an audience that names no
+        # assessment — a person-set spliced from two cards would tell an
+        # operator how many people a campus has, not how many this
+        # failure reached. (Sweeping the law and not its callers is a
+        # defect this campaign has now paid for three times.)
+        step3 = Recipient(
             member_ref="member-from-step-3", entity_ref="asset-invalidate",
             entity_path=(), relation="residence", source="sis.housing",
-            as_of=NOW),)))
+            as_of=NOW)
+        prior = dedupe(Audience(tenant_id=T1, card_id=CARD,
+                                recipients=(step3,)))
         self.assertEqual(len(prior.people), 1)
         after = self._union(self._reach("asset-invalidate"), audience=prior)
         self.assertEqual(len(after.recipients), 2)

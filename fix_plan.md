@@ -1495,6 +1495,45 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 609 defined = 609 ran · pins ✓ · apply
       ✓ over 56 migration files `0001`–`0056`.**
 
+      **── THE FIFTH DOOR'S LAST TWO, CLEARED (2026-08-05 ~07:5x) ──**
+      **① THE CONJUNCTION NO SINGLE REASON SUPPORTS IS NAMED.** A door
+      built: reason A reached CERTAINLY on 9-month-stale housing; reason
+      B a FRESH row whose entity came in through a doubt edge. Each AND
+      is individually TRUE — *some* reason was certain, *some* was fresh
+      — but read together they say **"certainly here, on fresh data",
+      which no single reason supports**, and §5.5 does not treat the two
+      as orthogonal (*"membership staleness is itself a doubt axis"*).
+      **The conjunction is now COMPUTED rather than inferred**
+      (`corroborated_by_one_reason`: true only when ONE reason is clean
+      on BOTH axes), the two flags say they are PER-AXIS, and an
+      operator reading a sealed trace can tell *"corroborated by a
+      single clean path"* from *"assembled from two partial ones"*.
+      **No existing test set two flags on two reasons; one does now.**
+      **② THE CARD BINDING SURVIVES INTO THE VALUE.** `resolve_people`
+      requires a card precisely to bind the read to a card context
+      (§5.5's anti-locating guard) and **the binding did not survive**,
+      so a caller could concatenate two assessments of two different
+      incidents and dedupe them into one person-set with no guard at
+      all. `Audience` carries `tenant_id`/`card_id` now, step 3 sets
+      them, and **`dedupe()` refuses an audience that names no
+      assessment** — *a deduped count spliced from two cards tells an
+      operator how many people a CAMPUS has, not how many this failure
+      reached.* `dedupe_recipients` stays PURE; the law lives where the
+      assessment is.
+      **THREE SABOTAGES, TWO CAUGHT AND ONE SURVIVED — THE SAME SHAPE AS
+      LAST TURN.** Sabotaging step 3's carry survived a witness that
+      lived in the DEDUPE suite, because that suite never calls
+      `resolve_people`. **A WITNESS MUST CALL THE THING IT JUDGES** — the
+      lesson recorded one turn earlier, broken again, and now witnessed
+      in the file that calls the function.
+      **AND THE NEW GUARD TURNED THE ORACLE RED ON ITS OWN SIBLING** —
+      a step-4 witness built an unbound `Audience`. **SWEEP THE LAW AND
+      ITS CALLERS' EXPECTATIONS: three times now.**
+      **STILL NOT DONE: §5.5 STEP 6 — NOTHING SEALS `impact.assessed`**,
+      and no caller invokes any of the five steps.
+      **ORACLE GREEN one process: 612 defined = 612 ran · pins ✓ · apply
+      ✓ over 56 migration files `0001`–`0056`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

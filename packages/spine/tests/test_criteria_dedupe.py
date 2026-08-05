@@ -18,6 +18,18 @@ from packages.spine.criteria.people import (  # noqa: E402
     Audience, Person, Recipient, dedupe, dedupe_recipients)
 
 NOW = datetime(2026, 8, 4, 12, 0, tzinfo=timezone.utc)
+T1 = "00000000-0000-4000-8000-000000000001"
+CARD = "00000000-0000-4000-8000-00000000e001"
+
+
+def _aud(**kw):
+    """An audience that names its assessment. `dedupe()` refuses one
+    that does not — a person-set spliced from two cards would tell an
+    operator how many people a CAMPUS has, not how many this failure
+    reached."""
+    kw.setdefault("tenant_id", T1)
+    kw.setdefault("card_id", CARD)
+    return Audience(**kw)
 
 
 def _r(member, entity="space-a", *, high_need=False, under_doubt=False,
@@ -118,7 +130,7 @@ class Dedupe(unittest.TestCase):
         `people` is the set the magnitude bands are measured against.
         `0006` gave `recipient_count` no comment saying which it counts,
         and §5.5's bands say ">25 MEMBERS", not ">25 membership rows"."""
-        before = Audience(recipients=(_r("m"), _r("m"), _r("other")),
+        before = _aud(recipients=(_r("m"), _r("m"), _r("other")),
                           coverage_gap=(("role", None),))
         after = dedupe(before)
         self.assertEqual(len(after.recipients), 3, "the reasons were "
@@ -145,10 +157,10 @@ class Dedupe(unittest.TestCase):
         INSERT-only with an ENABLE ALWAYS trigger, so a wrong count
         would be immutable. This file had already cured exactly this for
         `entities_without_people` one field up."""
-        raw = Audience(recipients=(_r("m"),))
+        raw = _aud(recipients=(_r("m"),))
         self.assertIsNone(raw.people, "an un-deduped audience claims to "
                                       "have a recipient set")
-        self.assertEqual(dedupe(Audience(recipients=())).people, (),
+        self.assertEqual(dedupe(_aud(recipients=())).people, (),
                          "a genuinely empty campus is indistinguishable "
                          "from one nobody has assessed")
 
@@ -159,7 +171,7 @@ class Dedupe(unittest.TestCase):
         most at risk. Step 4 sets it back to `None`, and `None` is now
         distinguishable from "nobody"."""
         from dataclasses import replace as _replace
-        done = dedupe(Audience(recipients=(_r("m-1"),)))
+        done = dedupe(_aud(recipients=(_r("m-1"),)))
         self.assertEqual(len(done.people), 1)
         later = _replace(done, recipients=done.recipients + (_r("m-2"),),
                          people=None)
@@ -174,7 +186,7 @@ class Dedupe(unittest.TestCase):
         count the >5%/>25 bands measure and splitting the `high_need`
         holder off from their membership row. Named, never folded:
         folding would silently change who is notified."""
-        got = dedupe(Audience(recipients=(
+        got = dedupe(_aud(recipients=(
             _r("AB1234"), _r("ab1234", source="member.declaration"),
             _r("cd5678"))))
         self.assertEqual(len(got.people), 3, "the refs were folded — that "
@@ -183,7 +195,7 @@ class Dedupe(unittest.TestCase):
         self.assertEqual(got.possible_member_ref_case_mismatch,
                          ("AB1234", "ab1234"))
         self.assertEqual(
-            dedupe(Audience(recipients=(_r("cd5678"),))
+            dedupe(_aud(recipients=(_r("cd5678"),))
                    ).possible_member_ref_case_mismatch, (),
             "every audience reports skew, so the field says nothing")
 
@@ -196,7 +208,7 @@ class Dedupe(unittest.TestCase):
         through step 3; step 5 is the next consumer."""
         import dataclasses
         owns = {"people", "possible_member_ref_case_mismatch"}
-        before = Audience(
+        before = _aud(
             recipients=(_r("m"),), coverage_gap=(("role", None),),
             stale_sources=("sis.batch",), freshness_threshold_seconds=99,
             entities_without_people=("hallway",),
@@ -216,6 +228,43 @@ class Dedupe(unittest.TestCase):
                                  f"dedupe dropped {f.name} — §5.5's "
                                  "visible narrowings must survive their "
                                  "next consumer")
+
+    def test_AN_AUDIENCE_THAT_NAMES_NO_ASSESSMENT_IS_REFUSED(self):
+        """A door found `Person` tenant- and card-BLIND: `resolve_people`
+        requires a card precisely to bind the read to a card context,
+        and **the binding did not survive into the value**, so a caller
+        could concatenate two assessments of two different incidents and
+        dedupe them into one person-set with no guard at all."""
+        with self.assertRaises(ValueError) as caught:
+            dedupe(Audience(recipients=(_r("m"),)))
+        self.assertIn("card", str(caught.exception))
+        with self.assertRaises(ValueError):
+            dedupe(Audience(recipients=(_r("m"),), card_id=CARD))
+        # …and a bound one works, or "refuses everything" would pass.
+        self.assertEqual(len(dedupe(_aud(recipients=(_r("m"),))).people), 1)
+
+    def test_THE_CONJUNCTION_NO_SINGLE_REASON_SUPPORTS_IS_NAMED(self):
+        """**The door's own construction.** Reason A: reached CERTAINLY
+        on stale housing. Reason B: a FRESH row whose entity came in
+        through a doubt edge. Each AND is individually true — some
+        reason was certain, some was fresh — but read together they say
+        *"certainly here, on fresh data"*, which **no single reason
+        supports**. No existing test set two flags on two reasons."""
+        mixed = dedupe_recipients((
+            _r("m", stale=True),                 # certain, stale
+            _r("m", under_doubt=True)))          # fresh, at the margin
+        self.assertFalse(mixed[0].under_doubt, "the per-axis reading "
+                                               "changed")
+        self.assertFalse(mixed[0].stale, "the per-axis reading changed")
+        self.assertFalse(
+            mixed[0].corroborated_by_one_reason,
+            "the summary claims a clean single path where none exists — "
+            "an operator reads a fabricated conjunction out of a sealed "
+            "trace")
+        # …and ONE clean reason is corroboration, or the flag is a
+        # constant wearing a fact's clothes.
+        self.assertTrue(dedupe_recipients((_r("m", stale=True), _r("m")))[0]
+                        .corroborated_by_one_reason)
 
     def test_A_MEMBER_WHO_ASKED_TO_BE_TOLD_IS_VISIBLE_ON_THE_PERSON(self):
         """The one flag of four not promoted. `Recipient`'s own docstring

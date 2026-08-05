@@ -176,6 +176,15 @@ class Audience:
     #: 6 could not have filled `impact_snapshots.criteria_version` or
     #: `graph_release_ref` — both `NOT NULL` — from the value it is
     #: handed. Carried now.
+    #: **THE ASSESSMENT THIS AUDIENCE IS OF.** `resolve_people`
+    #: requires a card precisely to bind the read to a card context
+    #: (§5.5's anti-locating guard) — and a door found **the binding did
+    #: not survive into the value**, so a caller could concatenate two
+    #: assessments of two different incidents and dedupe them into one
+    #: person-set with no guard at all. It survives now, and `dedupe()`
+    #: refuses an audience that carries none.
+    tenant_id: str = ""
+    card_id: str = ""
     release_id: str = ""
     ontology_release: str = ""
     rules_applied: tuple = field(default_factory=tuple)
@@ -416,6 +425,8 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         truncated_at_depth=bool(getattr(expansion, "truncated_at_depth", False)),
         unfollowed=tuple(getattr(expansion, "unfollowed", ())),
         unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())),
+        tenant_id=str(tenant_id),
+        card_id=str(card_id),
         release_id=getattr(expansion, "release_id", ""),
         ontology_release=getattr(expansion, "ontology_release", ""),
         rules_applied=tuple(getattr(expansion, "rules_applied", ())))
@@ -595,7 +606,9 @@ class Person:
     #: inferring it from a member's free-text phrasing would decide
     #: their urgency by a rule nobody wrote.
     high_need: bool
-    #: **AND across the reasons.** A person reached CERTAINLY by one
+    #: **AND across the reasons — PER-AXIS, not a conjunction with
+    #: `stale`.** See `corroborated_by_one_reason`. A person reached
+    #: CERTAINLY by one
     #: path and at the margin by another is a CERTAIN inclusion — the
     #: doubt flag is a handle an operator narrowing would grip, and
     #: leaving it set on someone a ratified edge reached would hand
@@ -611,6 +624,23 @@ class Person:
     #: four not promoted, so a surface built on `Person`'s fields could
     #: not see it.
     declared: bool
+    #: **THE CONJUNCTION, NAMED — because the two flags above are
+    #: PER-AXIS and reading them TOGETHER fabricates a claim.** A door
+    #: built: reason A reached CERTAINLY on 9-month-stale housing
+    #: (`under_doubt=False, stale=True`); reason B a FRESH registrar row
+    #: whose entity came in through a doubt edge (`under_doubt=True,
+    #: stale=False`). Each AND is individually TRUE — *some* reason was
+    #: certain, *some* reason was fresh — but together they read
+    #: *"certainly here, on fresh data"*, **which no single reason
+    #: supports.** §5.5 does not treat these as orthogonal: *"membership
+    #: staleness is itself a doubt axis."*
+    #:
+    #: So the conjunction is computed rather than inferred: TRUE only
+    #: when ONE reason is clean on BOTH axes. The two flags stay
+    #: per-axis and now say so; an operator reading a sealed trace can
+    #: tell "corroborated by a single clean path" from "assembled from
+    #: two partial ones".
+    corroborated_by_one_reason: bool
     reasons: tuple[Recipient, ...]
 
 
@@ -640,6 +670,8 @@ def dedupe_recipients(recipients) -> tuple[Person, ...]:
             under_doubt=all(r.under_doubt for r in rs),
             stale=all(r.stale for r in rs),
             declared=any(r.declared for r in rs),
+            corroborated_by_one_reason=any(
+                not r.under_doubt and not r.stale for r in rs),
             reasons=rs))
     return tuple(people)
 
@@ -648,6 +680,18 @@ def dedupe(audience: Audience) -> Audience:
     """§5.5 step 5 on a whole audience. The raw `recipients` stay — they
     are the reasons — and `people` is the recipient SET the magnitude
     bands are measured against."""
+    # **THE BINDING MUST BE PRESENT.** An audience with no card is
+    # either hand-assembled or spliced from two assessments, and this
+    # function's whole purpose is to say how many PEOPLE one incident
+    # affects. `dedupe_recipients` stays pure — rows in, people out —
+    # so the law lives here, where the assessment is.
+    if not audience.card_id or not audience.tenant_id:
+        raise ValueError(
+            "this audience names no card and no tenant, so it is not an "
+            "assessment of one incident: §5.5 binds a person-membership "
+            "read to an active card context, and a deduped count "
+            "spliced from two cards would tell an operator how many "
+            "people a campus has, not how many this failure reached")
     people = dedupe_recipients(audience.recipients)
     # The member-ref skew, computed HERE rather than left as a field
     # nobody writes: a registrar `AB1234` and the member's own `ab1234`
