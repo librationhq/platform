@@ -60,12 +60,15 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~03:00 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~04:20 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (proof-spine step 2), on `3b3588f` (the
-> Q-14-blocker ledger note, on `36e80ae`). **Gate GREEN this turn: oracle
-> RESULT GREEN, EXIT=0** over migrations `0001`–`0065`. Clean.
+> Head = **THIS commit** (step-3 SCOPE + TSA-spike, ledger-only), on
+> `5b7fa4a` (proof-spine STEP 2 done + door-confirmed, gate GREEN oracle
+> EXIT=0 over migrations `0001`–`0065`). Clean. **Progress: 1a done ·
+> step 2 (hash chain) done + door-admitted · step 3 scoped, real RFC-3161
+> confirmed feasible — NO step-3 code yet. Front wire 1b/1c founder-blocked
+> on Q-14.**
 >
 > **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
 > OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are
@@ -117,11 +120,32 @@ sorted; checked items are pruned once their proof is in the record.*
 > tie on `created_at` → non-reproducible seq → non-reproducible row_hash.
 > **Fix with a monotonic (bigserial) tiebreak on `event_staging` BEFORE a
 > multi-event-per-txn producer (e.g. Q-19) lands.** `notice.dispatched`
-> is NOT emitted (nothing sends, G-21). **NEXT:** step 3 (per-card Merkle
-> + a REAL RFC-3161 TSA anchor into `checkpoints.tsa1_ref`/`tsa2_ref`),
-> step 4 (the STANDALONE verifier a skeptic runs against an export — the
-> crown jewel), step 5 (sealed proof-report export). Front wire (1b/1c)
-> resumes only on Q-14.
+> is NOT emitted (nothing sends, G-21).
+>
+> **▶ STEP 3 — SCOPED + TSA APPROACH SPIKED & CONFIRMED (2026-08-06 this
+> firing; NO code yet).** Per-card Merkle + a REAL RFC-3161 anchor. NO
+> migration (0002 ratifies `card_merkle`{tenant,card,event,leaf_hash} +
+> `checkpoints`{seq_from,seq_to,root_hash,tsa1_ref,tsa2_ref}); measured: no
+> existing writer AND no tripwire on that surface. **The Merkle (3a):**
+> leaf = `sha256(0x00 ‖ row_hash)`, node = `sha256(0x01 ‖ L ‖ R)` (RFC 6962
+> domain separation, so a standalone verifier recomputes it without our
+> code); per-card root over the card's events in seq order →
+> `card_merkle` leaves + a `checkpoints` row (root_hash, seq_from/to = the
+> card's event span). **The anchor (3b) — REAL RFC-3161, SPIKED &
+> CONFIRMED this firing:** `openssl ts` is present (no python crypto lib),
+> and with a LOCAL test-TSA CA it produced a genuine **2354-byte
+> TimeStampToken** over a dynamic root that `openssl ts -verify` accepts
+> OFFLINE and REJECTS on a tampered root — store it (base64) in
+> `tsa1_ref`. The PRODUCTION TSA provider (a trusted third party /
+> institutional TSA) is a later config + a FOUNDER choice (name it, don't
+> invent it — like the delivery SES domain). **Build order:** 3a Merkle
+> (pure python; a FRESH-TENANT-ISOLATED witness — `test_proof_chain`
+> asserts the WHOLE tenant chain, so a second walk needs its own tenant)
+> RED-first → gate → door; then 3b the anchor. **NEXT after 3:** step 4
+> (the STANDALONE verifier a skeptic runs against an export — the crown
+> jewel: re-derive canonical from columns, re-walk the chain, recompute
+> the Merkle root, validate the RFC-3161 token; demo tamper-detection),
+> step 5 (sealed export). Front wire (1b/1c) resumes only on Q-14.
 >
 > **▶ G-22 SEAM 1a — FIRST DOOR REFUSED, NOW CURED (this commit).** The
 > door was RIGHT. Its headline (F1): the first commit claimed "the six
