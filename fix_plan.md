@@ -2055,6 +2055,87 @@ sorted; checked items are pruned once their proof is in the record.*
       Oracle GREEN: **640 tests**, pins ✓, apply ✓ over **61** migration
       files `0001`–`0061` (measured before writing).
 
+      **── THE THIRD DOOR ON `d3f46a4` REFUSED — 2×P1. CURED at
+      `72506a4` ──**
+      It confirmed SIX of its nine were cured properly, **by attacking
+      each rather than ticking it** (it re-inverted my N3 revert and
+      watched the witness fail on the property; it mutated
+      ARCHITECTURE.md five ways against the law-parse and all five
+      failed loudly). Then it refused on one defect seen from two sides.
+
+      **⚠⚠ THE PATTERN, IN ITS WORDS — this is the finding, above any
+      single defect:** *"the guard was widened to cover the case I
+      demonstrated and stopped at exactly the boundary of my
+      demonstration."* Round 1 guarded ONE CHANNEL. Round 2 replaced
+      that with a THREE-NAME check. **Round 2 was therefore a REGRESSION
+      for any registry key outside §5.6's three — `f9f8859` was stricter
+      than `d3f46a4`. The second cure in two rounds that WEAKENED the
+      code.** It sealed arbitrary content through five paths, including
+      free text in `ontology_release` — which sits in the SAME INSERT as
+      `criteria_version`, routed through `is_name_shaped` precisely
+      because it is caller text bound for this table. **Three of the
+      seven values the ENGINE ITSELF writes were outside my whitelist.**
+
+      **⚠ AND `0061` STATED THAT WHITELIST AS UNIVERSAL LAW.** *"EVERY
+      value here — from either channel — must be a number or a
+      self-describing declared absence."* The door sealed a row through
+      my own passing fixture and classified all seven values: **three
+      are neither.** False on the HAPPY PATH, in permanent guidance, on
+      the one table that cannot be corrected — **the round-1 P1
+      recurring at step three of a correction chain whose whole subject
+      is the accuracy of the step before it.**
+
+      **THE CURE: THE LAW IS TOTAL AND RECURSIVE**, stated as the
+      general property instead of a whitelist — every leaf of every
+      value, under every key, from either channel, is a number, a
+      boolean, null, or a NAME-SHAPED token (the alphabet
+      `criteria_version` is held to, which cannot hold a sentence);
+      keys included; nesting bounded. `0062` states what the code does.
+      **And a witness now runs the law over the engine's OWN sealed
+      output — because a law that refused its own values would be the
+      defect it guards against.**
+
+      **THE ONE PROSE EXCEPTION IS NAMED AS A RESIDUAL, NOT HIDDEN:** a
+      declared absence's `ratified_value`/`why` are prose because a
+      citation must be readable, capped at 500 chars. **A caller could
+      write person-data there, in a row that can never shred.** Not
+      closable without giving up citations; no caller today; stated in
+      `0062` rather than left for a reader to find. This is the door's
+      own accepted residual and I claim no more than that.
+
+      **⚡ THE GUARD I BUILT TWO COMMITS AGO CAUGHT MY OWN NEXT CALL
+      SITE.** The oracle went **RED** after the criteria suites were
+      green: the two-sided caller-set witness saw
+      `_assert_no_free_prose` calling `is_name_shaped` and demanded it
+      be recorded DELIBERATELY. **That is the one-sided-test fix working
+      on its own author, within three commits.** Recorded with the claim
+      it makes — shape IS sufficient there, because those are thresholds
+      and provenance ids, never person-content. **AND THE PROCESS
+      LESSON: I ran the criteria suites and went straight to the oracle.
+      The guard that governs `is_name_shaped`'s callers lives in
+      `test_workorder.py`, and `people.py` had just become one of its
+      callers — RUN THE GUARD THAT GOVERNS THE FILE YOU CHANGED means
+      the guard over every symbol it newly IMPORTS, too.**
+
+      **THE REST, CURED:** the law-parse anchored on the first
+      whole-file match, so a decoy restatement earlier in
+      ARCHITECTURE.md let it pass while §5.6 said something else — now
+      anchored inside the section · the seal's comment still promised
+      *"adds only what it alone knows"* **two lines above a comment
+      explaining why that was wrong** · the missing-name refusal said
+      *"is absent"* about a value that was a number.
+
+      **SIX SABOTAGES, SIX CAUGHT.** The nesting bound survived first
+      and bought its own witness.
+
+      **NOT PROVEN, AND SAID SO:** the law-parse anchor hardening is a
+      fix whose defect needs a future canon edit to manifest. **I did
+      not mutate pinned canon to prove it, so I claim no sabotage for
+      it.**
+
+      Oracle GREEN: **643 tests**, pins ✓, apply ✓ over **62** migration
+      files `0001`–`0062` (measured before writing).
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
