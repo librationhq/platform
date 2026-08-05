@@ -556,7 +556,34 @@ sorted; checked items are pruned once their proof is in the record.*
       **SO ARC STEP 1 IS AN ORCHESTRATION BUILD, DECOMPOSED ONE SEAM PER
       PIECE (door each — this is the most integration-heavy work in
       Phase 1, where my false-careful habits are most dangerous):**
-      **1a · THE BACK SEAM (highest leverage — do first):** a routed
+      **1a · DESIGN, MEASURED AND DECLARED (2026-08-05):** a new
+      orchestrator `notify/draft.py::assess_and_draft(conn, *,
+      tenant_id, card_id, entities, now)` — **the machine's autonomous
+      half of the three-lock invariant: it assesses and DRAFTS, and
+      STOPS. The machine never approves; a named human does.** It picks
+      the release in force (the `_release_in_force` pattern from
+      `route/resolve.py` — read `graph.releases ORDER BY ratified_at
+      DESC`), then runs the six §5.5 steps on the card's `entities` as
+      seeds: `expand(max_depth=4)` → `resolve_people` →
+      `union_declared_dependencies` → `dedupe` → `seal_assessment`
+      (sealed `impact_snapshot`), then `compose_notice` (a `draft`).
+      **INPUTS, EACH NAMED (never a silent floor):** `max_depth=4`
+      (§7d row 10, RATIFIED) · `criteria_version="criteria/v1"` ·
+      `registry_thresholds` = the two `not_consumed()` declarations
+      (magnitude seeds, doubt ceiling — this computation consumes
+      neither) · **`freshness_threshold` HAS NO RATIFIED VALUE
+      (`people.py:30`) → supplied VISIBLY as 2 days and filed Q-23** ·
+      the impact WINDOW is the door-docketed residual (reaches no seal;
+      digest-verification is the durable property). `assess_and_draft`
+      ensures the `spine.audiences` row (idx 0) exists.
+      **THE 1a WITNESS drives the FULL back seam** with a FIXTURE NAMED
+      HUMAN keeping the gate real: create+route a real card →
+      `assess_and_draft` (machine) → `record_approval` (human) →
+      `issue_token` → outbox → `claim_for_send` → `proceed_to_wire`
+      (AUTHORIZED, UNSENT). Asserts the snapshot binds the audience, the
+      approval binds the snapshot, the token is live, the epoch is
+      pinned, and NOTHING sent.
+      **ORIGINAL 1a NOTE:** a routed
       card → §5.5 criteria (sealed `impact_snapshot` audience) →
       `compose_notice` → `record_approval` → `issue_token` → the pinned
       `outbox` item, stopping at `proceed_to_wire` (AUTHORIZED, UNSENT).
@@ -6820,6 +6847,21 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-23 (P2) — THE MEMBERSHIP-FRESHNESS THRESHOLD HAS NO RATIFIED
+  VALUE.** [raised 2026-08-05, G-22 seam 1a]. `criteria/people.py:30`:
+  *"there is no freshness-threshold registry."* It is *"how stale a
+  source's belief about a person's membership may be before the
+  criteria engine flags it as an audience-quality concern"* — the
+  §5.6 operator-warning line *"SIS feed stale → operator warning on
+  audience quality"*. **`assess_and_draft` supplies 2 days (172800s)
+  VISIBLY** (matching the criteria tests) rather than fabricating a
+  floor silently, and this files the number for you. It is the same
+  species as §7d's other seeds (a LIVING value that guards a floor),
+  so it likely belongs IN §7d, D-048's table. **Not urgent — nothing
+  sends, and the value only stamps an audience-quality flag, never
+  who is included** — but a founder-ratified number should replace the
+  supplied one before delivery.
 
 - **Q-22 (P1) — E9.2's BLAST-RADIUS CAP HAS NO RATIFIED VALUE, AND IT IS
   A COVENANT NUMBER.** [raised 2026-08-05, G-20 piece 3 scope pass].
