@@ -17,7 +17,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.criteria.people import (
-    NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,  # noqa: E402
+    NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,  # noqa: E402
     Audience, Recipient, dedupe, seal_assessment)
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -81,14 +81,16 @@ class SealAssessment(unittest.TestCase):
         # no step ever produced.
         kw.setdefault("thresholds", {
             "depth_bound": 3,
-            "doubt_expansion_ceiling": {"doubt": False, "relations": None}})
+            "doubt_expansion": {"doubt": False, "relations": None}})
         return Audience(recipients=recipients, **kw)
 
-    def _seal(self, audience, version="criteria/v1",
-              seeds=NO_MAGNITUDE_SEEDS):
+    def _seal(self, audience, version="criteria/v1", **registry):
+        registry.setdefault("magnitude_seeds", NO_MAGNITUDE_SEEDS)
+        registry.setdefault("doubt_expansion_ceiling",
+                            NO_DOUBT_EXPANSION_CEILING)
         return seal_assessment(self.conn, audience=audience,
                                criteria_version=version,
-                               magnitude_seeds=seeds)
+                               registry_thresholds=registry)
 
     # ── the guards a door found unwitnessed ──────────────────────────
     def test_THE_SEALED_EVENT_COUNTS_PEOPLE_NOT_ROWS(self):
@@ -150,8 +152,7 @@ class SealAssessment(unittest.TestCase):
         EQUAL and a retuned one seals DIFFERENT, whatever order the
         writer happened to build the dict in."""
         base = {"depth_bound": 3,
-                "doubt_expansion_ceiling": {"doubt": False,
-                                            "relations": None}}
+                "doubt_expansion": {"doubt": False, "relations": None}}
         shuffled = {k: base[k] for k in reversed(list(base))}
         sealed = []
         for thresholds in (base, shuffled, {**base, "depth_bound": 2}):
@@ -177,13 +178,24 @@ class SealAssessment(unittest.TestCase):
         row. `0` stays lawful for the depth bound: seeds-only is a real
         traversal."""
         aud = dedupe(self._aud((_r("member-1"),)))
-        for seeds in ({}, ""):
+        # **`0` AND `False` TOO, which a door sealed past the first
+        # version.** It exempted every name via `isinstance(x, int)` —
+        # and `isinstance(False, int)` is True in Python — so a
+        # magnitude absence of `0` or `False` sealed as an absence that
+        # says nothing about itself, in a row nobody can correct.
+        for seeds in (0, False):
             with self.assertRaises(ValueError) as caught:
-                self._seal(aud, seeds=seeds)
+                self._seal(aud, magnitude_seeds=seeds)
             self.assertIn("magnitude_seeds", str(caught.exception))
+        # …and a free-form caller payload is refused by shape: this
+        # column has no reference indirection, so anything sealed here
+        # can never shred.
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud, magnitude_seeds={"note": "arbitrary text"})
+        self.assertIn("not_consumed", str(caught.exception))
         zero = dedupe(self._aud((_r("member-1"),), thresholds={
             "depth_bound": 0,
-            "doubt_expansion_ceiling": {"doubt": False, "relations": None}}))
+            "doubt_expansion": {"doubt": False, "relations": None}}))
         self._seal(zero)  # a bound of 0 is lawful and must not be refused
 
     def test_A_RECIPIENT_WITH_NO_AS_OF_IS_REFUSED_NOT_SUBSTITUTED(self):
@@ -245,6 +257,89 @@ class SealAssessment(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 0,
                              "it refused AND still sealed a row")
 
+    def test_THE_RATIFIED_DOUBT_CEILING_IS_DECLARED_ABSENT_NOT_SUBSTITUTED(self):
+        """**A door refused the first version for filing the doubt
+        SWITCH under the ratified CEILING's name.** GROUNDWORK §7d row 9
+        ratifies *"Doubt-expansion ceiling (fraction of tenant
+        population) — 10%"* (D-048), and §5.6 states it as an expansion
+        exceeding a fraction of the tenant's population needing
+        ratification before send. Nothing in this engine measures a
+        population. Under the law's name, the switch ALSO made the
+        referee dead code for that key — the dict is always non-empty,
+        so the one threshold most needing refusal was silently
+        satisfied."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        with self.assertRaises(ValueError) as caught:
+            seal_assessment(self.conn, audience=aud,
+                            criteria_version="criteria/v1",
+                            registry_thresholds={
+                                "magnitude_seeds": NO_MAGNITUDE_SEEDS})
+        self.assertIn("doubt_expansion_ceiling", str(caught.exception))
+        self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT threshold_versions FROM "
+                        "spine.impact_snapshots WHERE card_id = %s",
+                        (aud.card_id,))
+            sealed, = cur.fetchone()
+        self.assertFalse(sealed["doubt_expansion_ceiling"]["consumed"])
+        self.assertIn("10%",
+                      sealed["doubt_expansion_ceiling"]["ratified_value"],
+                      "the declared absence does not cite the ratified "
+                      "value it is not consuming — which is how the "
+                      "first version came to claim no registry existed")
+        self.assertIn("GROUNDWORK",
+                      sealed["magnitude_seeds"]["ratified_value"])
+        self.assertIsNot(sealed["doubt_expansion"], None,
+                         "the switch this engine DID consume is gone")
+
+    def test_A_NAIVE_AS_OF_IS_REFUSED_NOT_LOCALIZED(self):
+        """A naive `datetime` HAS `astimezone`, and
+        `naive.astimezone(UTC)` reads it in the HOST's local zone — so
+        the digest this piece cured of session-timezone dependence
+        stayed host-dependent one layer down, under a comment saying no
+        session setting could move it. A door found it; a sabotage of
+        the fix then survived, because no fixture carried a naive
+        `as_of` for it to bite."""
+        naive = datetime(2026, 8, 5, 4, 0)   # no tzinfo
+        self.assertIsNone(naive.tzinfo)
+        bad = dedupe(self._aud((_r("member-1", as_of=naive),)))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(bad)
+        self.assertIn("as_of", str(caught.exception))
+
+    def test_THE_SEAL_DOES_NOT_OVERWRITE_WHAT_A_STEP_RECORDED(self):
+        """The seal's comment says it "adds only what it alone knows";
+        a door caught it calling `update()`, which overwrites. Two of
+        those four values arrive from the Expansion through the
+        Audience, so overwriting lets the seal silently replace a value
+        a step actually consumed — and the sealed row would then
+        describe a computation that did not happen."""
+        aud = dedupe(self._aud(
+            (_r("member-1"),),
+            ontology_release="what-the-seal-would-write",
+            thresholds={
+                "depth_bound": 3,
+                "doubt_expansion": {"doubt": False, "relations": None},
+                "ontology_release": "what-the-step-consumed"}))
+        self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT threshold_versions FROM "
+                        "spine.impact_snapshots WHERE card_id = %s",
+                        (aud.card_id,))
+            sealed, = cur.fetchone()
+        self.assertEqual(sealed["ontology_release"],
+                         "what-the-step-consumed",
+                         "the seal overwrote a value the step recorded")
+
+    def test_A_STEP_AND_THE_CALLER_CANNOT_BOTH_SUPPLY_A_THRESHOLD(self):
+        """If both supplied one, the seal would silently pick — and the
+        sealed row would name a threshold that may not be the one the
+        computation ran with."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud, depth_bound=9)
+        self.assertIn("depth_bound", str(caught.exception))
+
     def test_THE_DOUBT_CEILING_DISTINGUISHES_EVERY_RELATION_FROM_A_LIST(self):
         """`relations=None` means EVERY lawful relation — a materially
         wider audience than a named list. If the seal flattened the two
@@ -255,14 +350,14 @@ class SealAssessment(unittest.TestCase):
         for relations in (None, ["below"]):
             aud = dedupe(self._aud((_r("m-ceiling"),), thresholds={
                 "depth_bound": 3,
-                "doubt_expansion_ceiling": {"doubt": True,
+                "doubt_expansion": {"doubt": True,
                                             "relations": relations}}))
             self._seal(aud)
             with self.conn.cursor() as cur:
                 cur.execute("SELECT threshold_versions FROM "
                             "spine.impact_snapshots WHERE card_id = %s",
                             (aud.card_id,))
-                seen.append(cur.fetchone()[0]["doubt_expansion_ceiling"])
+                seen.append(cur.fetchone()[0]["doubt_expansion"])
         self.assertNotEqual(seen[0], seen[1],
                             "an unrestricted margin and a one-relation "
                             "margin sealed identically")

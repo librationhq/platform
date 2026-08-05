@@ -17,9 +17,17 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.criteria import expand as expand_mod  # noqa: E402
+from datetime import datetime, timedelta, timezone
+
+from packages.spine.criteria.people import (
+    NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, dedupe,
+    resolve_people, seal_assessment)
 from packages.spine.criteria.expand import expand, expansion_rules  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
+#: A fixed instant. The seal refuses a naive datetime, and
+#: `spine.memberships.as_of` is `timestamptz`.
+_NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
 T1 = db_util.TENANT
 RELEASE = "meridian-ridge-graph/v1"
 SOURCE = pathlib.Path(expand_mod.__file__).read_text()
@@ -378,6 +386,59 @@ class Expansion(unittest.TestCase):
         self.assertEqual(got.release_id, RELEASE)
         self.assertEqual(got.ontology_release, self.ontology)
 
+    def test_THE_BOUND_THE_TRAVERSAL_RAN_WITH_IS_THE_BOUND_SEALED(self):
+        """**THE SEAM A DOOR BROKE WITH A SABOTAGE THAT SURVIVED.** It
+        replaced `resolve_people`'s `thresholds=dict(expansion.thresholds)`
+        with a hardcoded set no traversal ever consumed — depth 999,
+        doubt on — and 81 tests stayed green. The seal's witnesses build
+        their thresholds BY HAND, the expand witnesses stop at what
+        `expand()` RETURNS, and nothing ran the chain, so the piece's
+        whole thesis ("the step that consumes a threshold records it")
+        rested on a link no test held.
+
+        This is that link: a real traversal, its real result carried
+        through resolution and dedupe, into the immutable row — and the
+        bound sealed must be the bound the traversal ran with."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,'member-e2e','room-301',"
+                "'residence',%s,'sis.housing',%s,%s)",
+                (T1, _NOW - timedelta(days=30), _NOW - timedelta(hours=1),
+                 _NOW))
+        for depth in (1, 2):
+            got = self._expand(["space-aspen-3f"], depth)
+            with self.conn.cursor() as cur:
+                audience = resolve_people(
+                    cur, tenant_id=T1, card_id=card, expansion=got,
+                    window_start=_NOW - timedelta(days=1),
+                    window_end=_NOW + timedelta(days=1), now=_NOW,
+                    freshness_threshold=timedelta(days=2))
+            seal_assessment(
+                self.conn, audience=dedupe(audience),
+                criteria_version="criteria/v1",
+                registry_thresholds={
+                    "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT threshold_versions FROM spine.impact_snapshots "
+                    "WHERE card_id = %s ORDER BY created_at DESC LIMIT 1",
+                    (card,))
+                sealed, = cur.fetchone()
+            self.assertEqual(
+                sealed["depth_bound"], depth,
+                "the sealed depth bound is not the one this traversal "
+                "consumed — the sealed row describes a computation that "
+                "never happened, permanently")
+            self.assertFalse(sealed["doubt_expansion"]["doubt"],
+                             "the sealed row says a doubt expansion ran "
+                             "and none did")
+
     def test_THE_RESULT_RECORDS_THE_BOUNDS_THE_TRAVERSAL_CONSUMED(self):
         """§5.6 seals *"the full Registry-threshold version set the
         computation consumed (depth bound, doubt-expansion ceiling …) —
@@ -401,24 +462,32 @@ class Expansion(unittest.TestCase):
     def test_AN_UNRESTRICTED_MARGIN_IS_NOT_AN_EMPTY_ONE(self):
         """`doubt_relations=None` means EVERY ratified relation — a
         materially wider audience than a named list, and wider still
-        than none. If the recorded ceiling flattened `None` into `[]`,
-        a margin retuned from `["below"]` to unrestricted would replay
-        bigger with the sealed row claiming the same ceiling."""
+        than none. If the record flattened `None` into `[]`, a margin
+        retuned from `["below"]` to unrestricted would replay bigger
+        with the sealed row claiming the same bound.
+
+        **This is `doubt_expansion`, NOT §5.6's "doubt-expansion
+        ceiling".** A door refused the first version for filing the
+        switch under the ratified ceiling's name: that ceiling is
+        GROUNDWORK §7d row 9 (10% of tenant population, D-048), nothing
+        here measures a population, and the misfiling silently satisfied
+        the seal's referee for a threshold that should have been refused
+        as absent."""
         wide = self._expand(["space-a"], 2, doubt=True)
         narrow = self._expand(["space-a"], 2, doubt=True,
                               doubt_relations=("below",))
         off = self._expand(["space-a"], 2)
         self.assertIsNone(
-            wide.thresholds["doubt_expansion_ceiling"]["relations"],
+            wide.thresholds["doubt_expansion"]["relations"],
             "an unrestricted margin recorded itself as a list, which "
             "reads as a narrowing nobody applied")
         self.assertEqual(
-            narrow.thresholds["doubt_expansion_ceiling"]["relations"],
+            narrow.thresholds["doubt_expansion"]["relations"],
             ["below"])
-        self.assertNotEqual(wide.thresholds["doubt_expansion_ceiling"],
-                            narrow.thresholds["doubt_expansion_ceiling"])
+        self.assertNotEqual(wide.thresholds["doubt_expansion"],
+                            narrow.thresholds["doubt_expansion"])
         self.assertFalse(
-            off.thresholds["doubt_expansion_ceiling"]["doubt"],
+            off.thresholds["doubt_expansion"]["doubt"],
             "a run with no doubt expansion recorded one")
 
     def test_A_REPEATED_SEED_IS_ONE_SEED(self):

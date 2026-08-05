@@ -735,17 +735,46 @@ def dedupe(audience: Audience) -> Audience:
 SEC_5_6_THRESHOLDS = ("depth_bound", "doubt_expansion_ceiling",
                       "magnitude_seeds")
 
-#: **MEASURED ABSENT, NOT INVENTED.** §5.6 names magnitude seeds, and
-#: there is no magnitude-seed registry anywhere in this repo — the
-#: >5%/>25 bands appear only in prose, and the guard that would consume
-#: them is §5.6 approval-side machinery that is unbuilt. A caller with
-#: no magnitude machinery passes THIS, so the sealed row says "none were
-#: consumed, and here is why" instead of going quietly short. Sealing a
-#: fabricated seed set would be worse than sealing nothing: it would
-#: make a replay verify against a threshold no computation ever used.
-NO_MAGNITUDE_SEEDS = {
-    "absent": "no magnitude-seed registry exists in this repo; this "
-              "computation consumed none"}
+def not_consumed(*, ratified: str, why: str) -> dict:
+    """A threshold §5.6 names that THIS computation did not consume,
+    recorded so the immutable row says which and why.
+
+    **THE FIRST VERSION OF THIS SAID "no magnitude-seed registry exists
+    in this repo", AND THAT WAS FALSE.** A door measured it against
+    GROUNDWORK §7d — the Registry seed table the founder ratified
+    wholesale in D-048, whose own header says these are *"LIVING
+    values: changes are sealed, versioned, founder-signed, and — where
+    a value guards a floor — re-touch the approval machinery per
+    W3-5"*, which is the exact cure §5.6's threshold sentence cites.
+    Row 6 is the magnitude guard and row 9 is the doubt-expansion
+    ceiling. They are ratified law, not prose.
+
+    That falsehood was headed for `spine.impact_snapshots`, which is
+    INSERT-only under an `ENABLE ALWAYS` trigger — **every row would
+    have carried an untrue statement about the repo that could never be
+    corrected**, and `0059`'s column comment repeated it as permanent
+    guidance to the one reader it addresses. So an absence now CITES
+    the ratified value it is not consuming. `understand/pipeline.py`
+    already carries this convention, from a door that made the same
+    correction there: a number is LAW-QUOTED or INVENTED, and calling a
+    quoted one absent is flattery in the other direction."""
+    return {"consumed": False, "ratified_value": ratified, "why": why}
+
+
+#: GROUNDWORK §7d row 6 (D-048), against §5.5/B-2.
+NO_MAGNITUDE_SEEDS = not_consumed(
+    ratified="GROUNDWORK §7d row 6 — living-audience magnitude guard, "
+             ">5% or >25 members parks (ratified wholesale, D-048)",
+    why="the B-2 magnitude guard that would consume it is §5.6 "
+        "approval-side machinery and is unbuilt; this computation "
+        "measures no audience against those bands")
+
+#: GROUNDWORK §7d row 9 (D-048), against §5.6.
+NO_DOUBT_EXPANSION_CEILING = not_consumed(
+    ratified="GROUNDWORK §7d row 9 — doubt-expansion ceiling, 10% of "
+             "tenant population (ratified wholesale, D-048)",
+    why="nothing in this engine measures an expansion against a tenant "
+        "population; §5.5 step 2, which would, is unbuilt")
 
 
 def _as_of_utc(recipient) -> str:
@@ -755,10 +784,21 @@ def _as_of_utc(recipient) -> str:
     recipient with the same gap, so the digest could not tell "we did
     not know when this was true" from "these are the same evidence".
     §5.6 wants the recipient set byte-reproducible; a silent placeholder
-    makes an unreproducible row look reproducible. `as_of` is NOT NULL
-    in `spine.memberships`, so an object without one did not come from
-    the mirror and the seal must say so rather than paper over it."""
-    if not hasattr(recipient.as_of, "astimezone"):
+    makes an unreproducible row look reproducible.
+
+    **AND A NAIVE DATETIME IS REFUSED TOO, which a door caught.** A
+    naive `datetime` HAS `astimezone`, and `naive.astimezone(UTC)`
+    interprets it in the HOST's local zone — the same timezone defect
+    one layer below the one this digest was cured for, under a comment
+    claiming no session setting could move it. Not reachable from the
+    database (`spine.memberships.as_of` and
+    `spine.declared_dependencies.placed_at` are both `timestamptz`),
+    only from a hand-built `Recipient` — which is what every test and
+    every future caller is. The sibling clock validation in
+    `resolve_people` already checks `tzinfo` explicitly; this is the
+    copy of that law that did not."""
+    if (not hasattr(recipient.as_of, "astimezone")
+            or recipient.as_of.tzinfo is None):
         raise ValueError(
             f"recipient {recipient.member_ref!r} carries no usable "
             f"`as_of` ({recipient.as_of!r}); §5.6 seals the evidence "
@@ -767,7 +807,7 @@ def _as_of_utc(recipient) -> str:
 
 
 def seal_assessment(conn, *, audience: Audience, criteria_version: str,
-                    magnitude_seeds) -> str:
+                    registry_thresholds: dict) -> str:
     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
     release, memberships-as-of — into `impact.assessed`."*
 
@@ -879,11 +919,50 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # threshold consumed by a step arrives here without an edit, while a
     # threshold the LAW names and nobody supplies is refused.
     thresholds = dict(audience.thresholds)
-    thresholds.update(
-        freshness_threshold_seconds=audience.freshness_threshold_seconds,
-        ontology_release=audience.ontology_release,
-        rules_applied=[list(x) for x in audience.rules_applied],
-        magnitude_seeds=magnitude_seeds)
+    # **`setdefault`, NOT `update` — a door caught the comment above
+    # promising one and the code doing the other.** Two of these four
+    # arrive from the Expansion through the Audience and are NOT things
+    # the seal alone knows, so overwriting them would let the seal
+    # silently replace a value a step actually consumed.
+    for key, value in (
+            ("freshness_threshold_seconds",
+             audience.freshness_threshold_seconds),
+            ("ontology_release", audience.ontology_release),
+            ("rules_applied", [list(x) for x in audience.rules_applied])):
+        thresholds.setdefault(key, value)
+    # **THE REGISTRY-SIDE THRESHOLDS ARE THE CALLER'S TO SUPPLY**, each
+    # a consumed value or a `not_consumed()` that cites the ratified one
+    # it is not using. They cannot be defaulted here: a default would be
+    # this function inventing a threshold nobody consumed, sealed into a
+    # row nobody can correct.
+    for key, value in sorted(registry_thresholds.items()):
+        # **A SHAPE LAW, because this is an unvalidated caller payload
+        # bound for an immutable row.** A door named the asymmetry: this
+        # same function routes `criteria_version` through the naming
+        # predicate precisely because it is caller text headed for this
+        # table, then opened an adjacent channel with no law at all —
+        # and §5.6 binds the SNAPSHOT, not one column. Free-form content
+        # sealed here has no reference indirection, so D-023.1's shred
+        # clock can never reach it and a member exercising E10.6
+        # revocation would stay in the row forever. Every threshold §5.6
+        # names is a NUMBER; the only other lawful shape is a declared
+        # absence. Widening this is a deliberate act that needs a reason.
+        lawful = ((isinstance(value, (int, float))
+                   and not isinstance(value, bool))
+                  or (isinstance(value, dict)
+                      and set(value) == {"consumed", "ratified_value",
+                                         "why"}))
+        if not lawful:
+            raise ValueError(
+                f"registry threshold {key!r} is neither a number nor a "
+                f"`not_consumed()` declaration; this snapshot is "
+                f"INSERT-only and content sealed here can never shred "
+                f"(§5.6, D-023.1)")
+        if key in thresholds:
+            raise ValueError(
+                f"{key} was recorded by a step AND supplied by the "
+                f"caller; the seal will not choose between them")
+        thresholds[key] = value
     # **NOT `is None`.** A door's mutant defaulted the magnitude
     # absence to `{}` and this referee accepted it — an empty mapping
     # reads as 'no seeds' and is indistinguishable from a value the
@@ -892,9 +971,18 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # `NO_MAGNITUDE_SEEDS` is for. `depth_bound` is exempt from the
     # emptiness rule alone: `0` is a lawful bound (seeds only) and a
     # falsy one.
+    # **EXEMPT BY NAME, NOT BY TYPE.** The comment said "`depth_bound`
+    # alone"; `isinstance(x, int)` exempted every name — and
+    # `isinstance(False, int)` is True in Python, so a door sealed
+    # `magnitude_seeds: 0` and `magnitude_seeds: False` as absences that
+    # say nothing about themselves, in a row that cannot be corrected.
+    # That is the exact distinction `not_consumed()` exists to make.
     missing = [n for n in SEC_5_6_THRESHOLDS
                if thresholds.get(n) is None
-               or (not thresholds[n] and not isinstance(thresholds[n], int))]
+               or (not thresholds[n]
+                   and not (n == "depth_bound"
+                            and isinstance(thresholds[n], int)
+                            and not isinstance(thresholds[n], bool)))]
     if missing:
         raise ValueError(
             f"§5.6 requires the full threshold set the computation "

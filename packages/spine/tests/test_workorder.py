@@ -924,9 +924,19 @@ class WorkOrderTest(unittest.TestCase):
                                                _ast.ClassDef))
                     if named:
                         stack.append(child.name)
-                    if (isinstance(child, _ast.Call)
-                            and isinstance(child.func, _ast.Name)
-                            and child.func.id == "is_name_shaped"):
+                    # **BARE NAME *AND* ATTRIBUTE.** A door added a
+                    # real new call site as `contract.is_name_shaped(t)`
+                    # and this walk said nothing — it only ever matched
+                    # `ast.Name`, so the "derives from the import graph"
+                    # claim held for one call style out of two. A
+                    # validation boundary can appear in either.
+                    called = (
+                        isinstance(child, _ast.Call)
+                        and ((isinstance(child.func, _ast.Name)
+                              and child.func.id == "is_name_shaped")
+                             or (isinstance(child.func, _ast.Attribute)
+                                 and child.func.attr == "is_name_shaped")))
+                    if called:
                         found.add(f"{path.stem}.{'.'.join(stack)}")
                     walk(child)
                     if named:

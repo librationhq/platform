@@ -410,7 +410,23 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             # narrowed to. `None` here means "every lawful relation",
             # which is a materially wider audience than a named list —
             # so the two cases must be distinguishable in the seal.
-            "doubt_expansion_ceiling": {
+            # **THIS IS NOT §5.6's "DOUBT-EXPANSION CEILING", AND A DOOR
+            # WAS RIGHT THAT FILING IT UNDER THAT NAME WAS WORSE THAN
+            # LEAVING IT OUT.** The ratified ceiling is GROUNDWORK §7d
+            # row 9 — *"Doubt-expansion ceiling (fraction of tenant
+            # population) — 10%"* — and §5.6 states it as *"any
+            # expansion whose resolved set exceeds a fraction of the
+            # tenant's population requires ratification before send."*
+            # Nothing in this engine measures an expansion against a
+            # population; step 2, which would, is unbuilt.
+            #
+            # What this key holds is the doubt SWITCH and the relation
+            # filter this traversal consumed — real bounds, worth
+            # sealing, and not that ceiling. Under the law's name they
+            # ALSO made the seal's referee dead code, because this dict
+            # is always non-empty: the one threshold that most needed
+            # to be refused as absent was the one silently satisfied.
+            "doubt_expansion": {
                 "doubt": doubt,
                 "relations": (sorted(doubt_relations)
                               if doubt_relations is not None else None)}})
