@@ -784,36 +784,83 @@ NO_DOUBT_EXPANSION_CEILING = not_consumed(
         "SET before send, and that machinery is unbuilt")
 
 
-def _assert_lawful_threshold(name: str, value) -> None:
-    """A threshold is a NUMBER or a self-describing declared absence.
+def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
+    """Every leaf is a number, a bool, null, or a NAME-SHAPED token.
 
-    **§5.6 binds the SNAPSHOT, not one column.** Free-form content
-    sealed into `threshold_versions` has no reference indirection, so
-    D-023.1's shred clock can never reach it and a member exercising
-    E10.6 revocation would stay in the row forever — the same defect
-    `inclusion_traces` was cured of, one column over.
+    **§5.6 binds the SNAPSHOT, not one column**, and content sealed into
+    `threshold_versions` has no reference indirection — D-023.1's shred
+    clock can never reach it, so a member exercising E10.6 revocation
+    would stay in the row forever. `criteria_version` goes through
+    `is_name_shaped` in this same INSERT for exactly that reason; this
+    is the law its neighbours in the same statement were missing.
 
-    **AND THE FIRST VERSION CHECKED KEY NAMES, NOT CONTENT.** A door
-    sealed `why` as a nested list, sealed an "absence" whose
-    `consumed` was True, and sealed `not_consumed(ratified="", why="")`
-    — an absence citing nothing, which is precisely what the helper
-    exists to prevent, and exactly the falsehood that made the first
-    door refuse this piece. A three-key dict is not a declaration."""
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
+    A name-shaped token cannot hold a sentence (no space, <=64 chars),
+    so an ontology release, an edge-type name and a rule version all
+    pass while prose does not."""
+    if depth > 4:
+        raise ValueError(
+            f"threshold {where!r} nests deeper than a threshold needs "
+            f"to; this row is INSERT-only")
+    if value is None or isinstance(value, (bool, int, float)):
         return
-    if (isinstance(value, dict)
-            and set(value) == {"consumed", "ratified_value", "why"}
-            and value["consumed"] is False
-            and all(isinstance(value[k], str) and value[k].strip()
-                    for k in ("ratified_value", "why"))
-            and all(len(value[k]) <= 500
-                    for k in ("ratified_value", "why"))):
+    if isinstance(value, str):
+        if not is_name_shaped(value):
+            raise ValueError(
+                f"threshold {where!r} holds free text ({value!r:.60}); "
+                f"a value sealed here can never shred (§5.6, D-023.1), "
+                f"so it must be a name-shaped token")
+        return
+    if isinstance(value, (list, tuple)):
+        for i, item in enumerate(value):
+            _assert_no_free_prose(f"{where}[{i}]", item, depth + 1)
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _assert_no_free_prose(f"{where}.{key}", key, depth + 1)
+            _assert_no_free_prose(f"{where}.{key}", item, depth + 1)
         return
     raise ValueError(
-        f"threshold {name!r} is neither a number nor a `not_consumed()` "
-        f"declaration citing the ratified value it is not consuming; "
-        f"this snapshot is INSERT-only and content sealed here can "
-        f"never shred (§5.6, D-023.1)")
+        f"threshold {where!r} is a {type(value).__name__}, which is not "
+        f"a shape this immutable row accepts")
+
+
+def _assert_lawful_threshold(name: str, value) -> None:
+    """The law over EVERY value sealed into `threshold_versions`.
+
+    **THE FIRST VERSION GUARDED ONE CHANNEL; THE SECOND GUARDED THREE
+    NAMES.** A door named the pattern across three rounds: *"the guard
+    was widened to cover the case I demonstrated and stopped at exactly
+    the boundary of my demonstration."* It proved a bypass on
+    `magnitude_seeds`, so I covered `magnitude_seeds` and its two named
+    siblings — leaving free content reachable through every other key,
+    **including three the engine writes itself** (`doubt_expansion`,
+    `ontology_release`, `rules_applied`) and **including registry keys
+    that the version it had ALREADY REFUSED did check.** That narrowing
+    was a regression: the second cure in two rounds that weakened the
+    code.
+
+    So the law is total — it runs over the merged dict, key by key, and
+    states the general property instead of a whitelist. The ONE prose
+    exception is a declared absence's citation, because a citation has
+    to be readable: bounded, and named as the residual it is."""
+    if (isinstance(value, dict)
+            and set(value) == {"consumed", "ratified_value", "why"}):
+        # **A DECLARED ABSENCE MUST ACTUALLY DECLARE SOMETHING.** A door
+        # sealed `why` as a nested list, sealed an "absence" claiming
+        # `consumed: True`, and sealed `not_consumed(ratified="",
+        # why="")` — an absence citing nothing, which is the exact
+        # falsehood that made the first door refuse this piece.
+        if (value["consumed"] is False
+                and all(isinstance(value[k], str) and value[k].strip()
+                        and len(value[k]) <= 500
+                        for k in ("ratified_value", "why"))):
+            return
+        raise ValueError(
+            f"threshold {name!r} is shaped like a `not_consumed()` "
+            f"declaration but does not declare anything: it must say "
+            f"consumed=False and cite the ratified value it is not "
+            f"consuming")
+    _assert_no_free_prose(name, value)
 
 
 def _as_of_utc(recipient) -> str:
@@ -952,7 +999,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
         for p in audience.people]
 
     # **THE SEAL DOES NOT DECIDE WHAT A THRESHOLD IS.** It seals what
-    # the steps recorded and adds only what it alone knows, then
+    # the steps recorded, adds what it alone knows, and then
     # REFEREES the result against §5.6's literal list. The enumeration
     # below is of the LAW's names, not of the implementation's — a new
     # threshold consumed by a step arrives here without an edit, while a
@@ -1013,23 +1060,22 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     if missing:
         raise ValueError(
             f"§5.6 requires the full threshold set the computation "
-            f"consumed and {missing} is absent: a threshold retuned "
-            f"between approval and replay must be detectable, and this "
+            f"consumed and {missing} is absent or empty: a threshold "
+            f"retuned between approval and replay must be detectable, "
+            f"and this "
             f"row is sealed immutable")
 
-    # **THE LAW GOVERNS THE CONTENT, SO IT RUNS OVER THE MERGED SET —
-    # AND A DOOR PROVED WHY.** The first version iterated
-    # `registry_thresholds` alone, and `Audience.thresholds` is a public
-    # dict on a public dataclass copied into the seal unfiltered: the
-    # SAME key with the SAME free-form payload my own test asserts is
-    # refused sealed cleanly through the sibling channel. **The test
-    # certifying the guard could not see its own bypass** — the
-    # one-sided-test root cause I had just diagnosed in
-    # `is_name_shaped`, re-created one field over, which is what
-    # `0044_the_cure_recreated_its_own_defect_one_field_over.sql` is
-    # named for. A guard belongs on the content, not on one door into it.
-    for name in SEC_5_6_THRESHOLDS:
-        _assert_lawful_threshold(name, thresholds[name])
+    # **EVERY KEY, EVERY VALUE, BOTH CHANNELS.** Three rounds of
+    # narrowing reached here — channel-scoped, then three-name-scoped —
+    # and a door named the pattern: *"the guard was widened to cover the
+    # case I demonstrated and stopped at exactly the boundary of my
+    # demonstration."* `Audience.thresholds` is a public dict copied in
+    # wholesale, and three of the values the engine writes ITSELF sat
+    # outside the whitelist. A guard belongs on the content, and on all
+    # of it — which is also what `0062` can then state as true.
+    for name, value in sorted(thresholds.items()):
+        _assert_no_free_prose("<key>", name)
+        _assert_lawful_threshold(name, value)
 
     with conn.transaction():
         with conn.cursor() as cur:

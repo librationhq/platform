@@ -17,7 +17,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.criteria.people import (
-    NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,  # noqa: E402
+    NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,
+    _assert_lawful_threshold, _assert_no_free_prose,  # noqa: E402
     Audience, Recipient, dedupe, seal_assessment)
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -192,7 +193,10 @@ class SealAssessment(unittest.TestCase):
         # can never shred.
         with self.assertRaises(ValueError) as caught:
             self._seal(aud, magnitude_seeds={"note": "arbitrary text"})
-        self.assertIn("not_consumed", str(caught.exception))
+        self.assertIn("free text", str(caught.exception))
+        self.assertIn("magnitude_seeds.note", str(caught.exception),
+                      "the refusal does not say WHERE the free text is, "
+                      "which is the whole value of a recursive law")
         zero = dedupe(self._aud((_r("member-1"),), thresholds={
             "depth_bound": 0,
             "doubt_expansion": {"doubt": False, "relations": None}}))
@@ -344,7 +348,13 @@ class SealAssessment(unittest.TestCase):
         read back out of ARCHITECTURE.md's own sentence."""
         text = (pathlib.Path(__file__).resolve().parents[3]
                 / "ARCHITECTURE.md").read_text()
-        i = text.index("full Registry-threshold version set")
+        # **ANCHORED INSIDE §5.6**, not at the first match in the
+        # file: a door inserted a decoy restatement earlier in the
+        # document and this passed while §5.6 itself said something
+        # else. A whole-file substring search binds to whichever
+        # occurrence comes first, which is not necessarily the law.
+        section = text.index("### 5.6 Notify")
+        i = text.index("full Registry-threshold version set", section)
         # The parenthetical, up to the em-dash that begins the rationale
         # — not up to the first ")", which runs on into a sentence that
         # has commas of its own and made a count-based check read 4.
@@ -356,6 +366,106 @@ class SealAssessment(unittest.TestCase):
             "the module's quotation of §5.6 no longer matches §5.6's "
             "own sentence — a threshold the law names is one the "
             "seal's referee cannot see")
+
+    def test_NO_KEY_ESCAPES_THE_CONTENT_LAW(self):
+        """**THE GUARD STOPPED AT THE BOUNDARY OF THE DEMONSTRATION,
+        TWICE.** A door proved a bypass on `magnitude_seeds`; the first
+        cure guarded that channel, the second guarded that name and its
+        two siblings — and free content stayed reachable through EVERY
+        other key, including three the engine writes itself, and
+        including registry keys an earlier refused version DID check.
+
+        So this walks the keys the whitelist missed, through both
+        channels, and it does not name §5.6's three at all — a law
+        stated over three names is what it is testing the absence of."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        prose = {"note": "arbitrary free text a caller chose",
+                 "anything": [1, {"nested": "prose"}]}
+        # ① the values the engine writes itself, each by its REACHABLE
+        #    path. `ontology_release` and `rules_applied` are overwritten
+        #    from the TYPED FIELDS, so prose reaches the row through the
+        #    field and not through the dict — which is how the door
+        #    measured it, and why attacking the dict entry proves
+        #    nothing about them.
+        bad = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": prose}))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(bad)
+        self.assertIn("doubt_expansion", str(caught.exception))
+
+        field = dedupe(self._aud(
+            (_r("member-1"),),
+            ontology_release="a release named in a whole sentence"))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(field)
+        self.assertIn("ontology_release", str(caught.exception))
+
+        rules = dedupe(self._aud(
+            (_r("member-1"),),
+            rules_applied=(("a rule named in prose", "v0"),)))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(rules)
+        self.assertIn("rules_applied", str(caught.exception))
+        # ② an EXTRA key, through either channel — the registry case is
+        #    a regression the narrowing introduced.
+        with self.assertRaises(ValueError):
+            self._seal(aud, extra_seed=prose)
+        extra = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": {"doubt": False, "relations": None},
+            "some_other_threshold": prose}))
+        with self.assertRaises(ValueError):
+            self._seal(extra)
+        # ③ a free-text KEY, not just a free-text value
+        keyed = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": {"doubt": False, "relations": None},
+            "a key with spaces in it": 1}))
+        with self.assertRaises(ValueError):
+            self._seal(keyed)
+
+    def test_A_THRESHOLD_CANNOT_NEST_WITHOUT_BOUND(self):
+        """The recursion has a depth cap and nothing witnessed it — a
+        sabotage raising it to 10,000 survived. A threshold is a bound;
+        it has no reason to be a tree, and an unbounded recursion over
+        caller-supplied structure is a way to spend the process before
+        the refusal ever lands."""
+        deep = 1
+        for _ in range(8):
+            deep = {"a": deep}
+        aud = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": {"doubt": False, "relations": None},
+            "nested": deep}))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud)
+        self.assertIn("nests deeper", str(caught.exception))
+        # …and the shapes a real threshold needs still pass: a list of
+        # [name, version] pairs is three levels down.
+        ok = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": {"doubt": True, "relations": ["below"]},
+            "pairs": [["adjacent_to", "v0"], ["contains", "v0"]]}))
+        self._seal(ok)
+
+    def test_THE_ENGINES_OWN_VALUES_PASS_THE_LAW_IT_IMPOSES(self):
+        """**A LAW THAT REFUSED THE ENGINE'S OWN OUTPUT WOULD BE THE
+        DEFECT IT GUARDS AGAINST.** Every value the seal writes itself —
+        the traversal's bounds, the ontology release, the rules applied,
+        the freshness threshold — must satisfy the law now stated over
+        all of them, or the sentence in `0062` is false again."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT threshold_versions FROM "
+                        "spine.impact_snapshots WHERE card_id = %s",
+                        (aud.card_id,))
+            sealed, = cur.fetchone()
+        self.assertGreaterEqual(len(sealed), 6)
+        for name, value in sealed.items():
+            _assert_no_free_prose("<key>", name)
+            _assert_lawful_threshold(name, value)
 
     def test_A_NAIVE_AS_OF_IS_REFUSED_NOT_LOCALIZED(self):
         """A naive `datetime` HAS `astimezone`, and

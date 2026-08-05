@@ -948,6 +948,19 @@ class WorkOrderTest(unittest.TestCase):
             "store.record_manual_entry",
             "store.record_poll",
             "people.seal_assessment",
+            # **THIS GUARD CAUGHT ITS OWN AUTHOR'S NEXT CALL SITE**, and
+            # that is what it is for. `_assert_no_free_prose` is the
+            # criteria seal's total content law: everything sealed into
+            # `threshold_versions` must be a number, a bool, null, or a
+            # name-shaped token, because that column has no reference
+            # indirection and D-023.1's shred clock cannot reach it.
+            # The claim this entry makes deliberately: **shape IS
+            # sufficient there.** These are thresholds and provenance
+            # ids, never person-content — the alphabet's job is only to
+            # refuse a sentence, and the ONE place prose is admitted (a
+            # declared absence's citation) is bounded and named as a
+            # residual rather than passed through here.
+            "people._assert_no_free_prose",
         }, "the set of functions calling the shared naming predicate "
            "changed. If a caller APPEARED, add it here deliberately — "
            "this predicate is shape-only and explicitly NOT a "
