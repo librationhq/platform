@@ -205,17 +205,35 @@ class Composition(unittest.TestCase):
                          "the audience, not a k-thresholded view of it")
         self.assertEqual(thin["sample_suppressed"], "below_k")
 
-    def test_A_NOTICE_CANNOT_BE_COMPOSED_AGAINST_ANOTHER_CARDS_AUDIENCE(self):
-        """Composing across cards would seal an approval over people
-        this card never assessed — the approver would be shown one
-        card's evidence and bind another's audience."""
-        card_a, snap_a = self._card_with_snapshot()
-        card_b, snap_b = self._card_with_snapshot()
+    def test_A_NOTICE_CANNOT_BE_DRAFTED_AGAINST_AN_UNASSESSED_CARD(self):
+        """**WHAT THE GUARD ACTUALLY BUYS, after its parameter went.**
+        It used to take a `snapshot_id` and check the card matched — but
+        once `record_approval` derived the snapshot itself, the
+        compose-time value affected nothing, and a door measured exactly
+        that. *A parameter that can no longer affect the proof is not a
+        parameter.*
+
+        What remains is smaller and real: a card with NO assessment
+        cannot be drafted against, so no draft exists that could never
+        lawfully be approved."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            unassessed = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,0)", (T1, unassessed))
         with self.assertRaises(ValueError) as caught:
-            compose_notice(self.conn, tenant_id=T1, card_id=card_a,
-                           audience_idx=0, owner_ref="ops-lead",
-                           snapshot_id=snap_b)
-        self.assertIn("never assessed", str(caught.exception))
+            compose_notice(self.conn, tenant_id=T1, card_id=unassessed,
+                           audience_idx=0, owner_ref="ops-lead")
+        self.assertIn("no sealed assessment", str(caught.exception))
+        self.assertNotIn("snapshot_id",
+                         inspect.signature(compose_notice).parameters,
+                         "the draft still takes a snapshot it does not "
+                         "bind — a caller would read it as binding")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "card_id = %s", (unassessed,))
+            self.assertEqual(cur.fetchone()[0], 0)
 
     def test_AN_APPROVAL_CARRIES_A_RECORDED_REASON(self):
         """§5.6: the approval row carries *"the recorded reason"*. A
@@ -223,8 +241,7 @@ class Composition(unittest.TestCase):
         invariant exists to prevent."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         for empty in ("", "   ", None):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
@@ -238,8 +255,7 @@ class Composition(unittest.TestCase):
         notice, so which one the worker re-verifies becomes a race."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
                         approver_ref=APPROVER, reason="the first signature")
         with self.assertRaises(ValueError) as caught:
@@ -262,8 +278,7 @@ class Composition(unittest.TestCase):
         silent zero."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id','',false)")
         try:
@@ -272,8 +287,7 @@ class Composition(unittest.TestCase):
                                                snapshot_id=snapshot),
                     lambda: compose_notice(self.conn, tenant_id=T1,
                                            card_id=card, audience_idx=0,
-                                           owner_ref="o",
-                                           snapshot_id=snapshot),
+                                           owner_ref="o"),
                     lambda: record_approval(self.conn, tenant_id=T1,
                                             notice_id=notice,
                                             approver_ref=APPROVER,
@@ -352,8 +366,7 @@ class Composition(unittest.TestCase):
         approval binds cannot diverge.**"""
         card, first = self._card_with_snapshot(people=8, prefix="early")
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=first)
+                                audience_idx=0, owner_ref="ops-lead")
         # the card is reassessed — a ratified expansion, a membership
         # delta, any re-run of the engine
         _, later = self._card_with_snapshot_on(card, people=12,
@@ -406,8 +419,7 @@ class Composition(unittest.TestCase):
         module already enforces this class."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         for nobody in ("", "   ", None):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
@@ -429,8 +441,7 @@ class Composition(unittest.TestCase):
         state read and the write."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         other = psycopg.connect(db_util.DSN, autocommit=True)
         real = compose_mod.rendering_artifact
 
@@ -548,8 +559,7 @@ class Composition(unittest.TestCase):
         from packages.spine.notify.token import snapshot_commitment
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         approval = record_approval(
             self.conn, tenant_id=T1, notice_id=notice,
             approver_ref=APPROVER, reason="the floor below is affected")
@@ -573,8 +583,7 @@ class Composition(unittest.TestCase):
         approval may move it."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                snapshot_id=snapshot)
+                                audience_idx=0, owner_ref="ops-lead")
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, approval_id FROM spine.notices "
                         "WHERE notice_id = %s", (notice,))

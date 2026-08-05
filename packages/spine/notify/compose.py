@@ -27,6 +27,14 @@ correcting that in the ledger while the code still read the old way put
 the true version in another file, and **the code is where a reader
 meets it first.** Content needs its own piece.
 
+**AND ONE STRUCTURAL GAP, NAMED HERE BECAUSE NOTHING ELSE NAMES IT:**
+the artifact is CARD-scoped while a notice is per-`audience_idx`.
+`spine.impact_snapshots` has no audience dimension, so a card with two
+audiences would show both approvers the same count — the card's whole
+assessed population rather than this notice's recipients. Latent today
+(nothing writes `audience_idx > 0`), and it is a gap in the schema, not
+a slip in this module.
+
 **ALSO NOT HERE:** the console does not exist, so S3-10's
 byte-derivability oracle has nothing to assert against; and SEC-14's
 `access.audience_viewed{by, card, approval_context}` seal fires at
@@ -145,8 +153,14 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
     # union over reasons is a sample by reason, and the bias is
     # structural rather than adversarial — a member with residence plus
     # six courses contributes seven candidates, a single-membership
-    # member one. Taking each person's first ref also keeps the empty
-    # `membership_ref` default out of a sample slot.
+    # member one. **AND THE CLAIM THAT USED TO SIT HERE WAS FALSE:** I wrote
+    # that taking the first ref "keeps the empty `membership_ref`
+    # default out of a sample slot". It does not — `if
+    # t.get("reason_refs")` tests the LIST, not the ref, so a
+    # `Recipient` built on the `membership_ref: str = ""` default puts
+    # `''` in the FIRST slot (measured). Unreachable through the engine
+    # today because both producers set the field, so the BEHAVIOUR is
+    # fine and only the sentence was wrong.
     refs = sorted(t["reason_refs"][0] for t in traces if t.get("reason_refs"))
     # **THE FLOOR KEYS ON PEOPLE, NOT REASONS.** `0057` makes
     # `recipient_count` a count of PEOPLE; one person can carry several
@@ -196,7 +210,7 @@ def artifact_hash(artifact: dict) -> bytes:
 
 
 def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
-                   owner_ref: str, snapshot_id: str) -> str:
+                   owner_ref: str) -> str:
     """Draft a notice against a §5.5 audience. **DRAFT, and no further.**
 
     `0004`'s `approval_before_flight` CHECK is lock 2 and it is already
@@ -207,18 +221,29 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        # The snapshot must exist and belong to this card: a notice
-        # composed against another card's audience would seal an
-        # approval over people this card never assessed.
-        cur.execute("SELECT card_id FROM spine.impact_snapshots WHERE "
-                    "tenant_id = %s AND snapshot_id = %s",
-                    (tenant_id, snapshot_id))
-        row = cur.fetchone()
-        if row is None or str(row[0]) != card_id:
+        # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
+        # OUTLIVED ITS OWN CAUSE.** It said the check existed because
+        # "a notice composed against another card's audience would seal
+        # an approval over people this card never assessed" — but once
+        # `record_approval` derived the snapshot itself, sealing stopped
+        # depending on what the draft was composed against, and a door
+        # measured the compose-time value having NO effect on anything.
+        # A caller reading `compose_notice(..., snapshot_id=X)` would
+        # reasonably conclude the draft was bound to X. Nothing bound it.
+        # **A parameter that can no longer affect the proof is not a
+        # parameter** — the same ruling, one function over.
+        #
+        # What the guard still buys is real and smaller: a card with NO
+        # assessment cannot be drafted against, so no draft exists that
+        # could never lawfully be approved.
+        cur.execute("SELECT 1 FROM spine.impact_snapshots WHERE "
+                    "tenant_id = %s AND card_id = %s LIMIT 1",
+                    (tenant_id, card_id))
+        if cur.fetchone() is None:
             raise ValueError(
-                f"snapshot {snapshot_id!r} does not belong to card "
-                f"{card_id!r}: composing across cards would seal an "
-                f"approval over an audience this card never assessed")
+                f"card {card_id!r} has no sealed assessment: a notice "
+                f"drafted now could never lawfully be approved, because "
+                f"§5.6 binds the approval to a recipient SET")
         cur.execute(
             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
             "state, owner_ref) VALUES (%s,%s,%s,'draft',%s) "
@@ -289,6 +314,15 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # same row, **what the approver is shown and what the approval
         # binds cannot diverge** — there is no longer a place for them
         # to disagree.
+        # **"NEWEST" HAS A CEILING, NAMED RATHER THAN LEFT TO READ AS
+        # EXACT.** `created_at` defaults to `now()`, which is the
+        # TRANSACTION timestamp — two assessments sealed for one card
+        # inside one transaction tie exactly, and the `snapshot_id`
+        # tie-break is `gen_random_uuid()`: deterministic, but arbitrary.
+        # It does not mean "later", and a door measured it choosing the
+        # EARLIER seal. No monotonic column exists to order on, so this
+        # is the best available — and `seal_assessment` has no
+        # production caller yet, so nothing reaches it today.
         cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND card_id = %s "
                     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",

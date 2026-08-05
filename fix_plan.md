@@ -740,6 +740,55 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 2 · ADMITTED on the THIRD door round. ──**
+      *"The two P0s and the P1 are dead. I re-ran my round-2 attack
+      verbatim rather than trusting your witness: composing against the
+      stale 8-person snapshot now seals count=400 and a digest binding
+      the live snapshot."* It also forced the ordering AGAINST the N3
+      fix — the heavy member's six refs sorted first — and got five
+      distinct people, and it checked my "bounded" hedge on N4 rather
+      than accepting it.
+
+      **THE THREE RESIDUALS IT WOULD HAVE CARRIED, CLOSED NOW INSTEAD:**
+      **F1 · A PARAMETER THAT CAN NO LONGER AFFECT THE PROOF IS NOT A
+      PARAMETER — THE SAME RULING, ONE FUNCTION OVER.** Deleting
+      `snapshot_id` from `record_approval` made `compose_notice`'s copy
+      VESTIGIAL: validated, discarded, stored nowhere, and measured to
+      have no effect on anything. **Its comment still said the check
+      existed because composing across cards "would seal an approval
+      over people this card never assessed" — a causal chain that no
+      longer exists**, while a caller reading
+      `compose_notice(..., snapshot_id=X)` would reasonably conclude the
+      draft was bound to X. Nothing bound it. Gone; what the guard
+      actually buys (a card with NO assessment cannot be drafted
+      against) is now what it says.
+      **F2 · "NEWEST" HAS A CEILING AND IT IS NAMED.** `created_at` is
+      the TRANSACTION timestamp, so two assessments sealed in one
+      transaction tie exactly and the `snapshot_id` tie-break is
+      `gen_random_uuid()` — deterministic but arbitrary. **A door
+      measured it choosing the EARLIER seal.** No monotonic column
+      exists; the ceiling is stated rather than left to read as exact.
+      **F3 · ONE TRUE BLOCK, ONE FALSE CLAUSE BELOW IT.** I claimed
+      taking each person's first ref *"keeps the empty `membership_ref`
+      default out of a sample slot"*. **It does not** — the test is on
+      the LIST, not the ref, so a default-built `Recipient` puts `''` in
+      the FIRST slot. Unreachable through the engine today, so the
+      behaviour was fine and only the sentence was wrong. **I asked
+      whether I had traded one wrong sentence for a subtler one; this
+      was it, one block down.**
+      **AND THE CARRIED-FORWARD STRUCTURAL GAP IS NAMED IN THE CODE:**
+      the artifact is CARD-scoped while a notice is per-`audience_idx`,
+      so a card with two audiences would show both approvers the card's
+      whole assessed population. Latent (nothing writes `audience_idx >
+      0`) and **a gap in the schema, not a slip in this module** — but
+      it was the one structural gap named nowhere, and the header is
+      where a reader meets it.
+
+      **PIECE 2's CLOSING SHAPE, in the door's words:** *"the piece
+      binds the audience the approver was shown, refuses a ceremony that
+      did not happen, refuses a signature with no name, and its
+      witnesses fail when the thing they name breaks."*
+
       **── THE DOOR REFUSED AGAIN, NARROWLY: EVERY CURE HELD AND THE
       RESIDUAL WAS THE SAME P0 ONE SNAPSHOT OVER. CURED. ──**
       It verified each cure by attack rather than by reading — the two
