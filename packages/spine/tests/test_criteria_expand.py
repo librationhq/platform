@@ -378,6 +378,49 @@ class Expansion(unittest.TestCase):
         self.assertEqual(got.release_id, RELEASE)
         self.assertEqual(got.ontology_release, self.ontology)
 
+    def test_THE_RESULT_RECORDS_THE_BOUNDS_THE_TRAVERSAL_CONSUMED(self):
+        """§5.6 seals *"the full Registry-threshold version set the
+        computation consumed (depth bound, doubt-expansion ceiling …) —
+        a threshold retuned between approval and replay must break the
+        digest, or byte-reproducibility is a fiction."*
+
+        **THESE WERE PARAMETERS THAT NEVER APPEARED IN THE RESULT**, so
+        a depth bound retuned from 3 to 2 replayed as a smaller audience
+        with nothing in the sealed row to say a threshold had moved.
+        **Two sabotages of the fix survived before this existed**: the
+        seal's witnesses build their thresholds by hand, so nothing
+        connected what `expand()` consumed to what got sealed. The step
+        that consumes a threshold is the step that must record it, and
+        this is where that is checked."""
+        for depth in (0, 2, 5):
+            got = self._expand(["space-a"], depth)
+            self.assertEqual(got.thresholds["depth_bound"], depth,
+                             "the result records a depth bound the "
+                             "traversal did not run with")
+
+    def test_AN_UNRESTRICTED_MARGIN_IS_NOT_AN_EMPTY_ONE(self):
+        """`doubt_relations=None` means EVERY ratified relation — a
+        materially wider audience than a named list, and wider still
+        than none. If the recorded ceiling flattened `None` into `[]`,
+        a margin retuned from `["below"]` to unrestricted would replay
+        bigger with the sealed row claiming the same ceiling."""
+        wide = self._expand(["space-a"], 2, doubt=True)
+        narrow = self._expand(["space-a"], 2, doubt=True,
+                              doubt_relations=("below",))
+        off = self._expand(["space-a"], 2)
+        self.assertIsNone(
+            wide.thresholds["doubt_expansion_ceiling"]["relations"],
+            "an unrestricted margin recorded itself as a list, which "
+            "reads as a narrowing nobody applied")
+        self.assertEqual(
+            narrow.thresholds["doubt_expansion_ceiling"]["relations"],
+            ["below"])
+        self.assertNotEqual(wide.thresholds["doubt_expansion_ceiling"],
+                            narrow.thresholds["doubt_expansion_ceiling"])
+        self.assertFalse(
+            off.thresholds["doubt_expansion_ceiling"]["doubt"],
+            "a run with no doubt expansion recorded one")
+
     def test_A_REPEATED_SEED_IS_ONE_SEED(self):
         once = self._expand(["space-aspen-3f"], depth=2)
         twice = self._expand(["space-aspen-3f", "space-aspen-3f"], depth=2)

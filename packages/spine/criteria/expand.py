@@ -128,6 +128,21 @@ class Expansion:
     #: produced it rather than only which laws happened to fire.
     release_id: str = ""
     ontology_release: str = ""
+    #: **THE BOUNDS THIS TRAVERSAL CONSUMED, in §5.6's own vocabulary.**
+    #: §5.6 requires an assessment to seal *"the full Registry-threshold
+    #: version set THE COMPUTATION CONSUMED (depth bound,
+    #: doubt-expansion ceiling, magnitude seeds)"*, because *"a
+    #: threshold retuned between approval and replay must break the
+    #: digest, or byte-reproducibility is a fiction."*
+    #:
+    #: `max_depth`, `doubt` and `doubt_relations` were always PARAMETERS
+    #: of `expand()` and never appeared in its RESULT — so an assessment
+    #: could be sealed without recording the bounds that produced it,
+    #: and a depth bound retuned from 3 to 2 would replay as a smaller
+    #: audience with nothing in the sealed row to say why. **The step
+    #: that consumes a threshold is the step that records it**, so the
+    #: seal never has to enumerate what the steps knew.
+    thresholds: dict = field(default_factory=dict)
 
     @property
     def nodes(self) -> tuple[str, ...]:
@@ -387,4 +402,15 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         rules_considered=considered,
         unknown_seeds=unknown_seeds,
         release_id=release_id,
-        ontology_release=ontology_release)
+        ontology_release=ontology_release,
+        thresholds={
+            "depth_bound": max_depth,
+            # The ceiling is BOTH halves: whether the margin was
+            # expanded at all, and which ratified relations it was
+            # narrowed to. `None` here means "every lawful relation",
+            # which is a materially wider audience than a named list —
+            # so the two cases must be distinguishable in the seal.
+            "doubt_expansion_ceiling": {
+                "doubt": doubt,
+                "relations": (sorted(doubt_relations)
+                              if doubt_relations is not None else None)}})

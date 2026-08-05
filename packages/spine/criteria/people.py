@@ -197,6 +197,10 @@ class Audience:
     release_id: str = ""
     ontology_release: str = ""
     rules_applied: tuple = field(default_factory=tuple)
+    #: The thresholds every step consumed, carried from the step that
+    #: consumed them. See `Expansion.thresholds` for why the seal must
+    #: not enumerate these itself.
+    thresholds: dict = field(default_factory=dict)
 
 
 def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
@@ -440,7 +444,12 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         card_id=str(card_id),
         release_id=getattr(expansion, "release_id", ""),
         ontology_release=getattr(expansion, "ontology_release", ""),
-        rules_applied=tuple(getattr(expansion, "rules_applied", ())))
+        rules_applied=tuple(getattr(expansion, "rules_applied", ())),
+        # **NOT `getattr(..., {})`.** A narrower object that reached
+        # here would silently seal an assessment with no bounds
+        # recorded, which is the exact defect §5.6 names. Direct access
+        # fails at the mistake instead of at the immutable row.
+        thresholds=dict(expansion.thresholds))
 
 
 def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
@@ -719,8 +728,46 @@ def dedupe(audience: Audience) -> Audience:
     return replace(audience, people=people,
                    possible_member_ref_case_mismatch=skew)
 
+#: §5.6, verbatim: *"the full Registry-threshold version set the
+#: computation consumed (**depth bound, doubt-expansion ceiling,
+#: magnitude seeds**)"*. This is the LAW's list — the one place an
+#: enumeration belongs, because it is a quotation and not a summary.
+SEC_5_6_THRESHOLDS = ("depth_bound", "doubt_expansion_ceiling",
+                      "magnitude_seeds")
+
+#: **MEASURED ABSENT, NOT INVENTED.** §5.6 names magnitude seeds, and
+#: there is no magnitude-seed registry anywhere in this repo — the
+#: >5%/>25 bands appear only in prose, and the guard that would consume
+#: them is §5.6 approval-side machinery that is unbuilt. A caller with
+#: no magnitude machinery passes THIS, so the sealed row says "none were
+#: consumed, and here is why" instead of going quietly short. Sealing a
+#: fabricated seed set would be worse than sealing nothing: it would
+#: make a replay verify against a threshold no computation ever used.
+NO_MAGNITUDE_SEEDS = {
+    "absent": "no magnitude-seed registry exists in this repo; this "
+              "computation consumed none"}
+
+
+def _as_of_utc(recipient) -> str:
+    """**A MISSING `as_of` USED TO DIGEST AS `""`.** That is a
+    substitution, not a reading: two recipients whose freshness is
+    unknown digested identically to each other AND to any future
+    recipient with the same gap, so the digest could not tell "we did
+    not know when this was true" from "these are the same evidence".
+    §5.6 wants the recipient set byte-reproducible; a silent placeholder
+    makes an unreproducible row look reproducible. `as_of` is NOT NULL
+    in `spine.memberships`, so an object without one did not come from
+    the mirror and the seal must say so rather than paper over it."""
+    if not hasattr(recipient.as_of, "astimezone"):
+        raise ValueError(
+            f"recipient {recipient.member_ref!r} carries no usable "
+            f"`as_of` ({recipient.as_of!r}); §5.6 seals the evidence "
+            f"a set was computed from and this row is immutable")
+    return recipient.as_of.astimezone(_UTC).isoformat()
+
+
 def seal_assessment(conn, *, audience: Audience, criteria_version: str,
-                    now) -> str:
+                    magnitude_seeds) -> str:
     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
     release, memberships-as-of — into `impact.assessed`."*
 
@@ -789,8 +836,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     #    to UTC, which no session setting can move.
     material = sorted(
         (r.member_ref, r.entity_ref, r.relation, r.source, str(r.declared),
-         r.as_of.astimezone(_UTC).isoformat()
-         if hasattr(r.as_of, "astimezone") else "")
+         _as_of_utc(r))
         for r in audience.recipients)
     digest = hashlib.sha256(
         json.dumps(material, separators=(",", ":")).encode()).digest()
@@ -826,10 +872,35 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                                for e in r.entity_path})}
         for p in audience.people]
 
-    thresholds = {
-        "freshness_threshold_seconds": audience.freshness_threshold_seconds,
-        "ontology_release": audience.ontology_release,
-        "rules_applied": [list(x) for x in audience.rules_applied]}
+    # **THE SEAL DOES NOT DECIDE WHAT A THRESHOLD IS.** It seals what
+    # the steps recorded and adds only what it alone knows, then
+    # REFEREES the result against §5.6's literal list. The enumeration
+    # below is of the LAW's names, not of the implementation's — a new
+    # threshold consumed by a step arrives here without an edit, while a
+    # threshold the LAW names and nobody supplies is refused.
+    thresholds = dict(audience.thresholds)
+    thresholds.update(
+        freshness_threshold_seconds=audience.freshness_threshold_seconds,
+        ontology_release=audience.ontology_release,
+        rules_applied=[list(x) for x in audience.rules_applied],
+        magnitude_seeds=magnitude_seeds)
+    # **NOT `is None`.** A door's mutant defaulted the magnitude
+    # absence to `{}` and this referee accepted it — an empty mapping
+    # reads as 'no seeds' and is indistinguishable from a value the
+    # caller forgot to compute. §5.6 wants the set the computation
+    # CONSUMED, so an absence has to say so about itself; that is what
+    # `NO_MAGNITUDE_SEEDS` is for. `depth_bound` is exempt from the
+    # emptiness rule alone: `0` is a lawful bound (seeds only) and a
+    # falsy one.
+    missing = [n for n in SEC_5_6_THRESHOLDS
+               if thresholds.get(n) is None
+               or (not thresholds[n] and not isinstance(thresholds[n], int))]
+    if missing:
+        raise ValueError(
+            f"§5.6 requires the full threshold set the computation "
+            f"consumed and {missing} is absent: a threshold retuned "
+            f"between approval and replay must be detectable, and this "
+            f"row is sealed immutable")
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -845,6 +916,16 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             cur.execute(
                 "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
                 "criteria_version, graph_release_ref, memberships_digest, "
+                # `threshold_versions` is `jsonb`, and **POSTGRES
+                # canonicalizes the key order, not this code** — a
+                # `sort_keys=True` here was inert decoration that
+                # credited Python for the column type's guarantee, and
+                # a sabotage removing it survived because nothing it
+                # claimed was true. Measured: jsonb stores
+                # `{"z","a","mm"}` as `a, z, mm` — LENGTH-first, then
+                # bytewise, which is neither insertion nor lexicographic
+                # order. A verifier must hash a canonical form it
+                # defines itself and never assume either.
                 "threshold_versions, recipient_count, inclusion_traces) "
                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
                 (audience.tenant_id, audience.card_id, criteria_version,

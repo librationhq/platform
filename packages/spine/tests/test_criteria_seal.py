@@ -16,7 +16,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine.criteria.people import (  # noqa: E402
+from packages.spine.criteria.people import (
+    NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,  # noqa: E402
     Audience, Recipient, dedupe, seal_assessment)
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -74,11 +75,197 @@ class SealAssessment(unittest.TestCase):
         kw.setdefault("release_id", RELEASE)
         kw.setdefault("ontology_release", "synthetic-campus-ontology/v0")
         kw.setdefault("freshness_threshold_seconds", 172800)
+        # The bounds `expand()` consumed, as it now records them. The
+        # fixture states them rather than defaulting them, because a
+        # default here would let the seal's §5.6 referee pass on a value
+        # no step ever produced.
+        kw.setdefault("thresholds", {
+            "depth_bound": 3,
+            "doubt_expansion_ceiling": {"doubt": False, "relations": None}})
         return Audience(recipients=recipients, **kw)
 
-    def _seal(self, audience, version="criteria/v1"):
+    def _seal(self, audience, version="criteria/v1",
+              seeds=NO_MAGNITUDE_SEEDS):
         return seal_assessment(self.conn, audience=audience,
-                               criteria_version=version, now=NOW)
+                               criteria_version=version,
+                               magnitude_seeds=seeds)
+
+    # ── the guards a door found unwitnessed ──────────────────────────
+    def test_THE_SEALED_EVENT_COUNTS_PEOPLE_NOT_ROWS(self):
+        """The snapshot's `recipient_count` was witnessed; **the EVENT
+        payload's was not**, and they are computed from different
+        objects. §5.5's magnitude bands say *">25 MEMBERS"*, so a
+        payload counting membership ROWS would report a person with
+        three reasons as three people — inflating an anomaly band that
+        exists to catch a poisoned feed."""
+        aud = dedupe(self._aud((
+            _r("dup-person", "space-a"), _r("dup-person", "space-b"),
+            _r("other-person", "space-a"))))
+        self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "card_id = %s AND literal = 'impact.assessed'",
+                        (aud.card_id,))
+            payload, = cur.fetchone()
+        self.assertEqual(payload["recipient_count"], 2,
+                         "the event counted membership ROWS, not PEOPLE "
+                         "— §5.5's bands are stated in members")
+
+    def test_THE_SEAL_REFUSES_WITH_NO_SESSION_TENANT(self):
+        """The seal calls `assert_session_tenant`, and nothing witnessed
+        it here. Without a session tenant the RLS policy on
+        `spine.impact_snapshots` matches nothing, so the INSERT fails on
+        a policy violation rather than announcing the real cause — and
+        on the READ side an unset tenant is the SILENT ZERO the guard
+        exists for."""
+        # **THE FIRST VERSION OF THIS WITNESS ASSERTED AGAINST A
+        # PRECONDITION IT NEVER ESTABLISHED**, in two ways at once: it
+        # named `spine.tenant_id` (the GUC is `app.tenant_id`) and it
+        # passed `true` for `is_local`, which scopes the setting to the
+        # current transaction — and in autocommit that transaction ends
+        # before the next statement. The seal ran with the tenant fully
+        # set and, correctly, did not refuse. **The witness reported a
+        # missing guard that was there all along.**
+        aud = dedupe(self._aud((_r("member-1"),)))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id','',false)")
+        try:
+            with self.assertRaises(Exception) as caught:
+                self._seal(aud)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+        self.assertIn("tenant", str(caught.exception).lower(),
+                      "it failed for some other reason, so this witness "
+                      "does not show the guard runs")
+
+    # ── §5.6's threshold set (door finding #6) ───────────────────────
+    def test_THE_SEALED_THRESHOLDS_DO_NOT_DEPEND_ON_KEY_ORDER(self):
+        """**ASSERT THE PROPERTY, NOT THE PROXY.** The proxy was
+        `json.dumps(..., sort_keys=True)`, and a sabotage removing it
+        survived — because for a `jsonb` column Postgres canonicalizes
+        key order regardless, so the Python sort was inert. What §5.6
+        actually needs is that two identical threshold sets seal
+        EQUAL and a retuned one seals DIFFERENT, whatever order the
+        writer happened to build the dict in."""
+        base = {"depth_bound": 3,
+                "doubt_expansion_ceiling": {"doubt": False,
+                                            "relations": None}}
+        shuffled = {k: base[k] for k in reversed(list(base))}
+        sealed = []
+        for thresholds in (base, shuffled, {**base, "depth_bound": 2}):
+            aud = dedupe(self._aud((_r("m-order"),), thresholds=thresholds))
+            self._seal(aud)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT threshold_versions FROM "
+                            "spine.impact_snapshots WHERE card_id = %s",
+                            (aud.card_id,))
+                sealed.append(cur.fetchone()[0])
+        self.assertEqual(sealed[0], sealed[1],
+                         "the same thresholds sealed differently because "
+                         "the writer built the dict in another order")
+        self.assertNotEqual(sealed[0], sealed[2],
+                            "a RETUNED depth bound sealed identically — "
+                            "§5.6's whole reason for recording these")
+
+    def test_AN_EMPTY_THRESHOLD_IS_REFUSED_LIKE_A_MISSING_ONE(self):
+        """**A SABOTAGE SURVIVED AND BOUGHT THIS.** The referee tested
+        `is None`, so a caller passing `{}` for the magnitude seeds
+        sealed a row whose absence said nothing about itself — which is
+        the same unreadable record as omitting the key, in an immutable
+        row. `0` stays lawful for the depth bound: seeds-only is a real
+        traversal."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        for seeds in ({}, ""):
+            with self.assertRaises(ValueError) as caught:
+                self._seal(aud, seeds=seeds)
+            self.assertIn("magnitude_seeds", str(caught.exception))
+        zero = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 0,
+            "doubt_expansion_ceiling": {"doubt": False, "relations": None}}))
+        self._seal(zero)  # a bound of 0 is lawful and must not be refused
+
+    def test_A_RECIPIENT_WITH_NO_AS_OF_IS_REFUSED_NOT_SUBSTITUTED(self):
+        """**NO FIXTURE COULD SHOW THIS, so a sabotage of the refusal
+        survived.** Digesting a missing `as_of` as `""` made two
+        unknown-freshness recipients digest identically to each other
+        and to any future one — the digest could not tell "we do not
+        know when this was true" from "this is the same evidence"."""
+        bad = dedupe(self._aud((_r("member-1", as_of="not-a-time"),)))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(bad)
+        self.assertIn("as_of", str(caught.exception))
+
+    def test_THE_SEAL_CARRIES_EVERY_THRESHOLD_SECTION_5_6_NAMES(self):
+        """§5.6: *"the full Registry-threshold version set the
+        computation consumed (depth bound, doubt-expansion ceiling,
+        magnitude seeds) — a threshold retuned between approval and
+        replay must break the digest, or byte-reproducibility is a
+        fiction."* Every one of the three was absent from the sealed
+        row: the first two because `expand()` took them as parameters
+        and never put them in its RESULT, the third because no
+        magnitude-seed registry exists to consume.
+
+        **The referee is over §5.6's LIST, not over the module's.** A
+        threshold a step starts consuming arrives in the seal without
+        an edit here; a threshold the LAW names and nobody supplies is
+        refused."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT threshold_versions FROM "
+                        "spine.impact_snapshots WHERE card_id = %s",
+                        (aud.card_id,))
+            sealed, = cur.fetchone()
+        for name in SEC_5_6_THRESHOLDS:
+            self.assertIn(name, sealed,
+                          f"§5.6 names {name} and the sealed row has no "
+                          f"such key — the row is immutable, so this is "
+                          f"unrecoverable after the fact")
+        self.assertEqual(sealed["depth_bound"], 3,
+                         "the depth bound sealed is not the one the "
+                         "traversal consumed")
+        self.assertEqual(sealed["magnitude_seeds"], NO_MAGNITUDE_SEEDS,
+                         "the absence is not RECORDED as an absence — a "
+                         "reader cannot tell 'consumed none' from 'we "
+                         "forgot to write it'")
+
+    def test_A_THRESHOLD_THE_LAW_NAMES_AND_NOBODY_SUPPLIES_IS_REFUSED(self):
+        """The referee has to REFUSE, not warn: the row is INSERT-only
+        with an `ENABLE ALWAYS` trigger, so a snapshot sealed without
+        its bounds can never be corrected."""
+        aud = dedupe(self._aud((_r("member-1"),), thresholds={}))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud)
+        self.assertIn("depth_bound", str(caught.exception))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.impact_snapshots "
+                        "WHERE card_id = %s", (aud.card_id,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "it refused AND still sealed a row")
+
+    def test_THE_DOUBT_CEILING_DISTINGUISHES_EVERY_RELATION_FROM_A_LIST(self):
+        """`relations=None` means EVERY lawful relation — a materially
+        wider audience than a named list. If the seal flattened the two
+        into one shape, a margin retuned from `["below"]` to
+        unrestricted would replay bigger with nothing in the row to say
+        a threshold moved."""
+        seen = []
+        for relations in (None, ["below"]):
+            aud = dedupe(self._aud((_r("m-ceiling"),), thresholds={
+                "depth_bound": 3,
+                "doubt_expansion_ceiling": {"doubt": True,
+                                            "relations": relations}}))
+            self._seal(aud)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT threshold_versions FROM "
+                            "spine.impact_snapshots WHERE card_id = %s",
+                            (aud.card_id,))
+                seen.append(cur.fetchone()[0]["doubt_expansion_ceiling"])
+        self.assertNotEqual(seen[0], seen[1],
+                            "an unrestricted margin and a one-relation "
+                            "margin sealed identically")
 
     # ── the seal itself ──────────────────────────────────────────────
     def test_THE_SNAPSHOT_AND_ITS_SEAL_LAND_TOGETHER(self):

@@ -894,38 +894,56 @@ class WorkOrderTest(unittest.TestCase):
         # failed because the call sat at 2100. A guard whose reach is
         # an arbitrary offset measures the file's formatting, not its
         # behaviour.
-        # **ALL THREE CALLERS THE DOCSTRING NAMES, and the path is
-        # `__file__`-relative.** The first version asserted one of the
-        # three and reached for a cwd-relative path — measuring the
-        # runner's working directory, the same species as the "2000
-        # characters after the function name" mistake it replaced. A
-        # docstring that names its callers must be checked against the
-        # import graph; naming two of them on trust is the gap that
-        # produced this test.
+        #
+        # **AND IT IS TWO-SIDED NOW, WHICH IS WHY THE LIST WAS WRONG
+        # FOUR TIMES.** Every previous version asserted only
+        # `claimed ⊆ real` — for each name in a hand-kept roster, does
+        # that function call the predicate? That test cannot fail when a
+        # caller APPEARS, which is the only way the roster ever went
+        # stale: dead, then naming a caller it lacked, then missing
+        # `record_poll`, then missing `criteria.people.seal_assessment`
+        # — a caller the same campaign added while the roster sat
+        # green. So the callers are DERIVED from the import graph across
+        # the whole package and compared as a SET.
+        #
+        # The roster also left the docstring. A specification that
+        # restates a list the test already owns is a second copy that
+        # can drift, and this one drifted four times.
         import ast as _ast
         root = pathlib.Path(__file__).resolve().parents[3]
-        wanted = {
-            "contract.py": ["__post_init__"],
-            "store.py": ["record_manual_entry", "draft_work_order",
-                         "record_poll"],
-        }
-        for filename, functions in wanted.items():
-            tree = _ast.parse(
-                (root / "packages/spine/workorder" / filename).read_text())
-            for func in functions:
-                called = set()
-                for node in _ast.walk(tree):
-                    if (isinstance(node, _ast.FunctionDef)
-                            and node.name == func):
-                        called = {n.func.id for n in _ast.walk(node)
-                                  if isinstance(n, _ast.Call)
-                                  and isinstance(n.func, _ast.Name)}
-                self.assertIn(
-                    "is_name_shaped", called,
-                    f"{filename}:{func} does not call the shared "
-                    "predicate its docstring names as a caller — the "
-                    "docstring has claimed callers it did not have twice "
-                    "already")
+        found = set()
+        for path in (root / "packages/spine").rglob("*.py"):
+            if "tests" in path.parts:
+                continue
+            stack, tree = [], _ast.parse(path.read_text())
+
+            def walk(node):
+                for child in _ast.iter_child_nodes(node):
+                    named = isinstance(child, (_ast.FunctionDef,
+                                               _ast.AsyncFunctionDef,
+                                               _ast.ClassDef))
+                    if named:
+                        stack.append(child.name)
+                    if (isinstance(child, _ast.Call)
+                            and isinstance(child.func, _ast.Name)
+                            and child.func.id == "is_name_shaped"):
+                        found.add(f"{path.stem}.{'.'.join(stack)}")
+                    walk(child)
+                    if named:
+                        stack.pop()
+            walk(tree)
+        self.assertEqual(found, {
+            "contract.RedactedPacketView.__post_init__",
+            "store.draft_work_order",
+            "store.record_manual_entry",
+            "store.record_poll",
+            "people.seal_assessment",
+        }, "the set of functions calling the shared naming predicate "
+           "changed. If a caller APPEARED, add it here deliberately — "
+           "this predicate is shape-only and explicitly NOT a "
+           "membership shield, so a new call site is a claim that shape "
+           "is sufficient there. If a caller VANISHED, a validation "
+           "boundary was removed.")
 
     def test_the_TYPE_refuses_PROSE_IN_ANY_naming_field(self):
         """A rider built a packet whose `priority` held a reporter's

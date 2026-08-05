@@ -332,20 +332,19 @@ def _every_string(value):
 def is_name_shaped(token: str) -> bool:
     """The BELT's predicate: printable ASCII, bounded, no space.
 
-    **ITS DOCSTRING HAS NOW NAMED A CALLER IT DID NOT HAVE, TWICE.**
-    First it was dead entirely; then it claimed `RedactedPacketView`'s
-    validation, which was calling `_NAME.match` directly. A docstring
-    is a specification, and one that names its own callers must be
-    checked against the import graph, not against intent. It is called
-    by `RedactedPacketView.__post_init__`, `store.draft_work_order`,
-    `store.record_manual_entry` and `store.record_poll` — and a test
-    asserts exactly that against the import graph.
+    **ITS DOCSTRING NAMED ITS OWN CALLERS, AND WAS WRONG FOUR TIMES:**
+    dead entirely; then claiming a caller that was calling `_NAME.match`
+    directly; then missing `record_poll`, added by the very commit that
+    wrote "a docstring must be checked against the import graph"; then
+    missing `criteria.people.seal_assessment`.
 
-    **THAT LIST HAS NOW BEEN WRONG THREE TIMES**: dead, then naming a
-    caller it lacked, then missing `record_poll`, which the same commit
-    that wrote "must be checked against the import graph, not against
-    intent" had just added. The test's own list is the thing to update
-    when a caller appears — and it is what fails if you forget.
+    **THE ROSTER IS GONE FROM HERE, because the roster was never the
+    defect — the ONE-SIDED test behind it was.** Every version asserted
+    that each NAMED caller calls this predicate, which cannot fail when
+    a caller appears. `test_workorder.py` now derives the caller set
+    from the import graph across the package and compares it as a SET,
+    so a new call site fails loudly and there is exactly one place to
+    update.
 
     Migration `0045` states the same range character-for-character.
     Deliberately NOT the shield: shape cannot tell a node id from a
