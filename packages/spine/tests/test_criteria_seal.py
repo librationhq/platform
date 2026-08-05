@@ -465,6 +465,23 @@ class SealAssessment(unittest.TestCase):
                 ratified="x" * 450, why="y" * 450) for i in range(6)})
         self.assertIn("characters of citation prose",
                       str(caught.exception))
+        # ③ ONE key, no citations, few keys — the volume limb alone.
+        #    A door sealed 309,764 characters this way, six times what
+        #    motivated the guard: 5,000 name-shaped leaves inside a
+        #    single key, which is neither a key the count limb sees nor
+        #    a citation the prose limb sums. **The row bound did not
+        #    bound the row.**
+        with self.assertRaises(ValueError) as caught:
+            self._seal(dedupe(self._aud((_r("member-1"),), thresholds={
+                "depth_bound": 3,
+                "doubt_expansion": {"doubt": False, "relations": None},
+                "joined": ["token_" + "x" * 50 for _ in range(5000)]})))
+        self.assertIn("serialized bytes", str(caught.exception))
+        # ④ a declaration with `ratified_value` and no `why` REFUSES —
+        #    it used to raise `KeyError` from inside the volume sum,
+        #    which fails closed but is not the refusal a caller catches.
+        with self.assertRaises(ValueError):
+            self._seal(aud, odd={"ratified_value": "AB1234"})
         # …and a handful of ordinary declarations still seals.
         self._seal(aud, extra=not_consumed(
             ratified="GROUNDWORK §7d row 7 — envelope tolerance",

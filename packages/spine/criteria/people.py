@@ -851,6 +851,22 @@ def _assert_lawful_threshold(name: str, value) -> None:
     states the general property instead of a whitelist. The ONE prose
     exception is a declared absence's citation, because a citation has
     to be readable: bounded, and named as the residual it is."""
+    # **A THING THAT LOOKS LIKE A DECLARATION MUST BE ONE.** A door
+    # found `{"ratified_value": "AB1234"}` crashing the volume sum with
+    # `KeyError`; guarding that sum with `.get` stopped the crash and
+    # made it SEAL instead, because a dict of name-shaped leaves is
+    # lawful content. Neither is right: a value carrying `consumed` or
+    # `ratified_value` is CLAIMING to be a declared absence, and a
+    # half-declaration in an uncorrectable row is the ambiguity
+    # `not_consumed()` exists to remove. Refused as what it is.
+    if (isinstance(value, dict)
+            and {"consumed", "ratified_value", "why"} & set(value)
+            and set(value) != {"consumed", "ratified_value", "why"}):
+        raise ValueError(
+            f"threshold {name!r} carries some of a `not_consumed()` "
+            f"declaration's fields and not all of them "
+            f"({sorted(value)}); a half-declaration cannot be read as "
+            f"either a value or an absence, and this row is immutable")
     if (isinstance(value, dict)
             and set(value) == {"consumed", "ratified_value", "why"}):
         # **A DECLARED ABSENCE MUST ACTUALLY DECLARE SOMETHING.** A door
@@ -1105,16 +1121,37 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # inside its cap. Same species as the depth bound: an engineering
     # limit on what an uncorrectable row can be made to hold, not a
     # ratified threshold, and stated as such.
-    prose = sum(len(v[k]) for v in thresholds.values()
+    # **`.get`, NOT `[...]` — a door hit `KeyError` here.** A dict
+    # carrying `ratified_value` without `why` passes the content law
+    # legitimately (name-shaped key, name-shaped leaf, not the
+    # three-key absence set), and this sum then indexed a key that was
+    # not there. It failed CLOSED and before the transaction, so
+    # nothing sealed — but every other refusal in this function is a
+    # `ValueError`, and a caller writing `except ValueError` around the
+    # seal would crash instead of handling a refusal. `assert_active_card`
+    # was cured of exactly this shape.
+    prose = sum(len(v.get(k, "")) for v in thresholds.values()
                 if isinstance(v, dict) and "ratified_value" in v
                 for k in ("ratified_value", "why")
-                if isinstance(v[k], str))
-    if len(thresholds) > 32 or prose > 4000:
+                if isinstance(v.get(k), str))
+    # **AND THE THIRD LIMB, BECAUSE THE ROW BOUND DID NOT BOUND THE
+    # ROW.** A door sealed 309,764 characters — six times the volume
+    # that motivated this guard — as 5,000 name-shaped leaves inside
+    # ONE key: neither a key it counted nor a citation it summed.
+    # `0063` ③ says joined prose is "unbounded in count across keys
+    # except by the row bound", so rather than correct that sentence
+    # with a sixth migration in a chain whose own defect rate is not
+    # converging, **the code is made to match the claim.** The
+    # serialized length is what actually lands in the column.
+    serialized = len(json.dumps(thresholds))
+    if len(thresholds) > 32 or prose > 4000 or serialized > 16_000:
         raise ValueError(
-            f"this assessment carries {len(thresholds)} thresholds and "
-            f"{prose} characters of citation prose; §5.6 names three "
-            f"and the row is INSERT-only, so the bound is on the ROW "
-            f"and not only on each field")
+            f"this assessment carries {len(thresholds)} thresholds, "
+            f"{prose} characters of citation prose and {serialized} "
+            f"serialized bytes; §5.6 names three thresholds and this "
+            f"row is INSERT-only, so the bound is on the ROW and not "
+            f"only on each field. These are INVENTED engineering "
+            f"limits, not ratified Registry values.")
 
     with conn.transaction():
         with conn.cursor() as cur:
