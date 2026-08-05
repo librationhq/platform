@@ -60,13 +60,48 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-04 ~19:45 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~00:40 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`6850a5a`** (pushed) · **ORACLE GREEN, one process: 494 python
-> defined = collected = ran (measured before writing) · pins ✓ · apply
-> harness ✓ over all 47 migration files `0001`–`0047`** · tree clean ·
-> remote current.
+> Head **`3c8d463`** (pushed) · tree clean · remote current. **Counts
+> RECORDED AT `3c8d463`'s commit (measured before commit; tree unchanged
+> since): 697 python tests · 65 migrations `0001`–`0065` · oracle GREEN
+> (local 3.14).** NOT re-measured this turn — a door owns the test DB.
+>
+> **▶ G-22 SEAM 1a COMMITTED, NOT YET DOOR-CONFIRMED.** `3c8d463` is the
+> FIRST end-to-end walk in the repo — a real card through §5.5's six
+> steps → §5.6 composition → a named human's `record_approval` →
+> `issue_token` → outbox → `proceed_to_wire`, stopping at
+> AUTHORIZED-BUT-UNSENT. New: `notify/draft.py::assess_and_draft` (the
+> machine assesses + drafts, STOPS — never approves) and
+> `tests/test_walking_skeleton.py`. **A governed door is reviewing it
+> now** (launched 2026-08-06 ~00:35 IST; every prior piece was refused by
+> its first door — expect findings). NOT DONE, named in the commit: the
+> front seam (understand→route, 1b), the join (1c), Q-19's machinery, the
+> proof spine (steps 2–5), delivery, surface.
+>
+> **▶ STEP-2 RECON DONE THIS TURN (read-only; the arc RE-SHAPES).** The
+> proof-chain **SCHEMA and PRODUCER ALREADY EXIST** — `0002_sealed_store`
+> ratifies `spine.events` (INSERT-only per-tenant hash chain:
+> `seq`/`prev_hash`/`row_hash`/`canonical_bytes`), `chain_state`,
+> `card_merkle`, `checkpoints` (`tsa1_ref`/`tsa2_ref` — the RFC-3161
+> columns), `anchor_supersessions`, and a closed `event_literals` that
+> already NAMES `notice.drafted`/`approved`/`dispatched`. `store/fold.py::
+> fold_staging` is the built hash-chain fold (chain_state FOR UPDATE,
+> dense seq, `row_hash = sha256(prev ‖ canonical)`, canonical bytes
+> stored, per-row SAVEPOINT poison→quarantine — "the same recomputation
+> the shipped verifier will make, D-014"). **→ STEP 2 NEEDS NO
+> MIGRATION.** The real gap: **(a)** the walk never calls `fold_staging`,
+> so its staged rows never become chained events; **(b)** the
+> notice-lifecycle literals are emitted by NOTHING — `seal_assessment`
+> stages `impact.assessed`, but compose/`record_approval`/`proceed_to_wire`
+> stage no event, so even a fold would bind the assessment and NOT the
+> draft/approval/dispatch the proof exists to bind; **(c)** no verifier
+> (fold.py defers to "the shipped verifier, D-014" — arc step 4); **(d)**
+> `card_merkle`/`checkpoints` unwritten (arc step 3). **So step 2 is
+> "make the walk EMIT into the chain and PROVE the links," not "build a
+> chain."** ⚠ Its emissions edit `compose.py`/`dispatch.py` — the SAME
+> producers the 1a door is reviewing; step 2 WAITS on the door's verdict.
 >
 > **✅ G-17 CLOSED 2026-08-04** — §6 Phase 1's fifth ruled item, on TWO
 > DOORS AND SIX RIDERS, every one REFUSED. Its close record leads with
