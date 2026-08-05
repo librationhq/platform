@@ -533,6 +533,68 @@ sorted; checked items are pruned once their proof is in the record.*
       migration for the approval machinery, I have missed something
       that already exists — check `0002`/`0004`/`0006` first.**
 
+      **── PIECE 1 · THE TYPE LOCK — LANDED at `6bd02c1`. A DOOR IS
+      REVIEWING IT; ITS VERDICT IS NOT IN AND THIS RECORD CLAIMS
+      NOTHING ABOUT IT. ──**
+      **NOT DONE FIRST:** locks 2 and 3 and composition are unbuilt ·
+      AC-2's floor stays tripwired per **Q-20** (canon enumerates
+      neither the 9 authorization mutations nor the 6 send classes) ·
+      **the graph-release leg of the commitment is UNWITNESSED** —
+      only one release is seeded, so nothing can move that axis, and
+      the test says so instead of implying coverage.
+
+      **THE CLAIM IS NARROWER THAN THE LAW'S PHRASING, AND THE MODULE
+      SAYS SO.** §5.6 says *"constructible solely from a persisted
+      approval row — unreachable states over discipline"*, and **Python
+      cannot make a state unreachable**: `object.__new__` skips
+      `__init__`, and anything willing to name a module-private can
+      forge a token. So the honest claim is that every ORDINARY path
+      fails — request data, a dict, a test shortcut, a refactor that
+      constructs one inline — **so holding a token means a row was
+      read, and a forgery must be deliberate and visible in a diff.**
+      That suffices because the type lock was never the whole defence:
+      a forged token is useless against the schema lock and the
+      worker's re-verification. **Calling it "unforgeable" would be the
+      careful-sounding falsehood that cost G-19 five rounds**, and
+      `understand/pipeline.py` already carries the convention — *"said
+      plainly rather than left to read as a live guard."*
+
+      **THE DEBT G-19's FIFTH DOOR PARKED HERE IS PAID.**
+      `snapshot_commitment` binds ALL FOUR `impact_snapshots` columns
+      (§5.6 makes `memberships_digest` a COMPONENT and the composite
+      the whole row), canonicalizes the thresholds itself rather than
+      inheriting `jsonb`'s LENGTH-first order, and LENGTH-PREFIXES every
+      field — *"ab"+"c"* and *"a"+"bc"* concatenate identically, and a
+      commitment that can collide is not one.
+
+      **THREE SABOTAGES SURVIVED AND EACH WAS ABOUT A WITNESS:**
+      **① my capability witness measured the DATACLASS SIGNATURE, not
+      the capability** — it asserted `TypeError` from a construction
+      OMITTING the capability, which raises for a missing positional
+      argument whatever `__post_init__` does. It now forges the
+      capability too, **including with a class whose `__eq__` says yes
+      to everything — the whole reason the check is `is not` and not
+      `!=`, and a sabotage swapping them survived until that class
+      existed.** **② the collision witness went through the DATABASE,
+      where the defect CANNOT BE EXPRESSED** — one seeded release, and
+      the adjacent field is a fixed-width digest, so no pair of real
+      rows can collide. `commit_fields` is extracted and tested where
+      the property lives.
+
+      **AND TWO SABOTAGES STILL SURVIVE, RECORDED AS DEFENSIVE RATHER
+      THAN DRESSED UP:** the field-count prefix (length-prefixing alone
+      already separates every pair this module can produce; the count
+      earns its place only for a caller passing commitments as parts,
+      and that caller does not exist) and `sort_keys` on the thresholds
+      (a `jsonb` value arrives with its order already fixed by
+      Postgres). **G-19 shipped exactly this `sort_keys` construct while
+      CLAIMING it made the digest canonical. The claim is not
+      repeated — the same construct, with the truth attached.**
+
+      Oracle GREEN: **651 tests**, pins ✓, apply ✓ over **63** migration
+      files `0001`–`0063` (measured before writing). No migration: the
+      schema lock was already ratified.
+
       **IN SCOPE:** ① **the TYPE LOCK** — an `ApprovalToken`
       constructible SOLELY from a persisted approval row (§5.6.1,
       *"unreachable states over discipline"*), including the
