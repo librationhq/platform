@@ -1769,6 +1769,112 @@ sorted; checked items are pruned once their proof is in the record.*
       Oracle GREEN: **622 tests**, pins ✓, apply ✓ over **58** migration
       files `0001`–`0058` (all measured before writing).
 
+      **── PIECE 7 · §5.6's THRESHOLD SET — LANDED at `f8496c9` ──**
+
+      **NOT DONE FIRST.** Door finding **#5 (P1) is still open and is
+      NOT mine**: the seal performs no domain transition and
+      double-seals freely. Filed as **Q-19 (P1)**, it blocks G-19's
+      honest close. And the standing one: **no caller invokes any of
+      §5.5's six steps**, so nothing seals in production today.
+
+      **A CORRECTION TO MY OWN HAND-OFF, BEFORE ANYTHING ELSE.** The
+      STATE block I wrote for myself said `Expansion` "drops
+      `max_depth`, `doubt`, `doubt_relations` — dropped in piece 1 on a
+      door's finding", and warned me not to undo a cure a door bought.
+      **Measured with `git log -S`: `max_depth` was NEVER a field on
+      `Expansion`. No door removed anything.** Acting on my own summary
+      would have credited a door with a decision it never made, in a
+      commit message, permanently. **THE LEDGER IS THE RESTORE POINT; A
+      HAND-OFF BLOCK IS NOT EVIDENCE** — and the charter says exactly
+      that, which is why I checked instead of proceeding.
+
+      **WHAT LANDED.** §5.6 requires an assessment to seal *"the full
+      Registry-threshold version set the computation consumed (depth
+      bound, doubt-expansion ceiling, magnitude seeds — cures W3-5: a
+      threshold retuned between approval and replay must break the
+      digest, or byte-reproducibility is a fiction)"*, and
+      `threshold_versions` held **none of the three**. The first two
+      were unreachable rather than forgotten: `expand()` took them as
+      PARAMETERS and never put them in its RESULT, so a depth bound
+      retuned 3 → 2 replayed as a smaller audience with nothing in the
+      sealed row to say a threshold had moved. **The step that consumes
+      a threshold now records it**, so the seal never enumerates what
+      the steps knew — and the seal REFUSES rather than seal a row
+      missing any of §5.6's three, because the row cannot be corrected.
+      The doubt ceiling keeps BOTH halves, and `relations=None`
+      (every lawful relation) stays distinguishable from a named list:
+      an unrestricted margin is a materially wider audience.
+
+      **MAGNITUDE SEEDS: THE FOURTH ABSENT REGISTRY NAMED, NOT
+      FABRICATED.** Measured — no magnitude-seed registry exists here,
+      the >5%/>25 bands appear only in prose, and the guard that would
+      consume them is §5.6 approval-side machinery that is unbuilt. The
+      caller must declare the absence explicitly, so the immutable row
+      distinguishes *"consumed none, and here is why"* from *"we forgot
+      to write it"*.
+
+      **THE RESIDUAL, PUT WHERE ITS READER WILL BE (`0059`).** These
+      thresholds are NOT inside `memberships_digest`, and that is
+      §5.6's own decomposition — it defines the snapshot digest as
+      *"criteria version + graph release + a memberships-as-of digest,
+      AND the full Registry-threshold version set"*, making the
+      memberships digest a COMPONENT and the composite this whole row.
+      **The ApprovalToken must hash all four columns**; a verifier
+      comparing only the column named `..._digest` would match a
+      snapshot whose thresholds were retuned. The token is the next
+      ruled item and does not exist. I read the law's decomposition
+      instead of my summary of it — my instinct was to fold the
+      thresholds into the digest, which would have contradicted §5.6.
+
+      **FOUR OF TEN SABOTAGES SURVIVED THE FIRST ROUND — ALL FOUR WERE
+      MISSING WITNESSES, NOT PASSING CODE.** The seal's tests build
+      their thresholds BY HAND, so **nothing connected what `expand()`
+      consumed to what got sealed** (two survivals → two witnesses in
+      `test_criteria_expand.py`) · no fixture carried a bad `as_of`, so
+      sabotaging that refusal had nothing to bite · the referee tested
+      `is None`, so an empty `{}` sealed an absence that said nothing
+      about itself (now refused; `0` stays lawful as a depth bound).
+
+      **AND ONE SURVIVED THE SECOND ROUND, WHICH CORRECTED A CURE OF
+      MINE.** Removing `json.dumps(..., sort_keys=True)` changed
+      nothing: for a `jsonb` column **POSTGRES canonicalizes key order**
+      — and measured, that order is **LENGTH-first then bytewise**
+      (`{"z","a","mm"}` → `a, z, mm`), neither insertion nor
+      lexicographic. My sort was inert decoration crediting Python for
+      the column type's guarantee, and `0059`'s comment would have sent
+      the token's builder to hash something other than what it thought.
+      Deleted; the real mechanism named; and **the PROPERTY witnessed
+      instead of the proxy** — identical threshold sets seal equal
+      whatever order the writer built them in, a retuned one seals
+      different.
+
+      **THE ROOT CAUSE OF A LIST THAT WAS WRONG FOUR TIMES.**
+      `is_name_shaped`'s docstring named its own callers and was wrong
+      four times — the fourth being `criteria.people.seal_assessment`,
+      which **I** added last piece while the roster sat green. **The
+      roster was never the defect: the TEST WAS ONE-SIDED**, asserting
+      only that each NAMED caller calls the predicate, which structurally
+      cannot fail when a caller APPEARS. It now derives the caller set
+      from the import graph across the package and compares it as a SET;
+      the roster left the docstring. **TWO-SIDED OR IT IS NOT A
+      SECURITY TEST — and a roster that keeps going stale is evidence
+      about the test that guards it, not about the people updating it.**
+
+      Also cured from the same docket: the event payload counts PEOPLE
+      not membership rows (§5.5's bands say *">25 MEMBERS"*) and is
+      witnessed · the seal's tenancy guard is witnessed — **its first
+      witness asserted against a precondition it never established**,
+      naming `spine.tenant_id` (the GUC is `app.tenant_id`) and passing
+      `is_local=true`, which in autocommit reverts before the next
+      statement; it reported a missing guard that was there all along ·
+      `now` was accepted and discarded by `seal_assessment` and is gone
+      · a missing `as_of` is refused rather than digested as `""`.
+
+      Oracle GREEN: **632 tests**, pins ✓, apply ✓ over **59** migration
+      files `0001`–`0059` (measured before writing). **A DOOR IS
+      REVIEWING `f8496c9` — its verdict is not in yet, and this record
+      claims nothing about it.**
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
