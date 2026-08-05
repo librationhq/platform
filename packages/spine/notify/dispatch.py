@@ -25,8 +25,14 @@ door counted it. Of the five obligations:
     all** — count, criteria version, criteria trace, sample,
     suppression, k — and every one recomputes today over storage
     `record_approval` populates. **Declaring the whole recheck blocked
-    is what left the audience-swap hole open.** The recomputable part is
-    enforced at the fence now; only the content term remains blocked.
+    is what left the audience-swap hole open.** The fence now enforces
+    snapshot IDENTITY, which is a PROXY: it covers every artifact term
+    derived from the snapshot, because snapshots are immutable. **It
+    does NOT cover `K_THRESHOLD`** — a door recomputed the artifact at
+    k=50 against a seal made at k=5 and the fence still authorized.
+    §5.6 names that class (W3-5). The audience is unaffected — only the
+    evidence view the approver was shown would differ — and closing it
+    is the one equality this sentence already describes.
   * **POLICY FLOORS — NEITHER BUILT NOR PREVIOUSLY DECLARED.** The
     word appears nowhere in this module or its tests. **A list of what
     is missing that is itself missing an item is the same defect one
@@ -61,21 +67,29 @@ Both are mechanism, not ratified values, so they are mine to build —
 they are named here rather than built because they belong with the
 §8.1 page surface, which does not exist either.
 
-**⚠ AN UNRESOLVED DESIGN FORK, RAISED BY A DOOR AND NOT SETTLED HERE.**
+**⚠ A FORK THAT LOOKED OPEN AND IS ALREADY SETTLED BY §5.7 ITSELF.**
 §5.7 also carries an ATOMICITY LAW — *"a domain-state mutation and its
 proof-event staging row commit in ONE PostgreSQL transaction"* — and a
 real dispatch worker will want to seal `notice.dispatched` with the
 `executed` transition. This module now REFUSES to run inside a caller's
 transaction, because its fail-closed release must be durable
-independently of the caller. **Those pull opposite ways, and the
-resolution is a split this module has not made:** the `executed` write
-arguably should ride the caller's transaction while `_release` must
-not. My reading is that `spine.outbox` IS the transactional outbox —
-intent and domain state committed together at ENQUEUE, so the
-`executed` transition is itself the record and needs no second event —
-**but that is a reading, not a ruling, and the worker that would seal
-`notice.dispatched` does not exist to test it against.** Named so
-whoever builds it meets the fork rather than discovering it.
+independently of the caller. **But it cannot, and the law says so
+three paragraphs later.** §5.7's provider-boundary rule states that a
+worker crashing *"between provider-accept and record"* leaves the
+projection `outcome_ambiguous` — **a sentence that only means anything
+if a crash schedule can separate the provider call from the record.**
+So the architecture has ALREADY ruled that authorization and the
+domain/proof write are different transactions, with the wire between
+them. The lawful worker is: `proceed_to_wire` with nothing open → the
+wire → *then* its own transaction for `notice → dispatching`,
+`notice.dispatched`, and the delivery projections. **`proceed_to_wire`
+is never inside the atomicity-law transaction, so this contract refuses
+no lawful caller and there is no split to build.**
+
+A door demanded that split, then withdrew the demand on this evidence.
+It is recorded as a RULING WITH ITS CITATION rather than a standing
+question, because **a fork left named is a debt that quietly never gets
+paid, and this one was decided before it was raised.**
 
 **⚠ THREE MORE THINGS THIS MODULE DOES NOT DO, each measured by a door:**
   * **A LAWFUL WITHIN-BAND RECOMPUTE IS NOW A PERMANENT, SILENT
@@ -107,6 +121,7 @@ authorizes a call it does not make.**
 from __future__ import annotations
 
 import json
+import uuid
 
 import psycopg
 
@@ -157,9 +172,22 @@ def _assert_connection_contract(conn) -> None:
     # `understand/pipeline.py` — so this was not a contrived caller.
     # The status is what the promise depends on, so the status is what
     # is asserted.
-    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+    # **NEITHER PREDICATE ALONE IS A SUPERSET OF THE OTHER, and a door
+    # showed the gap between them.** A non-autocommit connection sits at
+    # IDLE until it is used, so the status check alone ADMITTED it —
+    # and the write paths were saved only by call order (each calls
+    # `current_epoch`, whose assert sees the INTRANS that the FIRST
+    # assert's own `SHOW` created). **That is protection by accident,
+    # not by predicate**, and `current_epoch` is exported and called
+    # directly. The union is what the property needed all along.
+    status = conn.info.transaction_status
+    if not conn.autocommit or status != psycopg.pq.TransactionStatus.IDLE:
         raise ValueError(
-            "this fence must run with NO transaction open: its "
+            f"this fence needs an autocommit connection with no "
+            f"transaction open (autocommit={conn.autocommit}, "
+            f"status={status!r} — a CLOSED connection reports UNKNOWN, "
+            f"not INTRANS, so read the status before hunting a "
+            f"transaction that may not exist): its "
             "fail-closed release has to be durable independently of the "
             "caller, and inside a caller's transaction a rollback erases "
             "it — leaving a claim no reaper will ever return. See the "
@@ -297,8 +325,34 @@ def _notice_of(payload, outbox_id: str) -> str:
     an untyped crash out of a module whose whole contract is failing
     closed with a typed exception, so a caller's `except EpochStale`
     would not catch it."""
+    # **PRESENCE IS NOT A TYPE, AND THIS IS THE THIRD TIME A WITNESS OF
+    # MINE STOPPED AT THE EXACT SHAPE A DOOR DEMONSTRATED.** The first
+    # version checked only that `notice_id` was truthy, so
+    # `"not-a-uuid"`, `12345`, `{"id": ...}` and `["a"]` all sailed past
+    # and crashed UNTYPED in psycopg — `InvalidTextRepresentation`,
+    # `UndefinedFunction`, `cannot adapt type 'dict'` — escaping the
+    # `except EpochStale` this module's whole contract rests on. §5.7
+    # wants a poison event to *"quarantine and page rather than retrying
+    # forever"*, and with no dead-letter (declared) an untyped crash on
+    # a poison payload is an unbounded crash loop.
     notice_id = payload.get("notice_id") if isinstance(payload, dict) else None
-    if not notice_id:
+    # The `isinstance` is SUBSUMED by the uuid validation below — every
+    # non-string that reaches `uuid.UUID()` raises into the same except
+    # clause, so a sabotage removing this check survives (measured).
+    # Kept because refusing by INSPECTION beats refusing by exception,
+    # and said here rather than left to read as a load-bearing guard.
+    lawful = isinstance(notice_id, str) and bool(notice_id)
+    if lawful:
+        try:
+            # **A STRING IS NOT A UUID, and the type check alone let
+            # `"not-a-uuid"` through to crash in psycopg** — the exact
+            # residual a door named after the type check landed. The
+            # referee validates the SHAPE it is about to hand to the
+            # database, so the refusal is this module's own typed one.
+            uuid.UUID(notice_id)
+        except (ValueError, AttributeError, TypeError):
+            lawful = False
+    if not lawful:
         shape = (sorted(payload) if isinstance(payload, dict)
                  else type(payload).__name__)
         raise EpochStale(
@@ -307,6 +361,15 @@ def _notice_of(payload, outbox_id: str) -> str:
             f"rail carries other side effects it must not pretend to "
             f"have checked")
     return notice_id
+
+
+#: **TWO OF THE THREE CONTRACT ASSERTS ARE REDUNDANT, AND A DOOR
+#: MEASURED IT.** Removing `current_epoch`'s assert is caught; removing
+#: BOTH entry-point asserts leaves the suite green, because every write
+#: path reaches `current_epoch`. They are kept for the same reason the
+#: claimant check is: a caller meets the contract at the door it knocked
+#: on, not three frames in. **Said here rather than left to read as
+#: three independent guards.**
 
 
 def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,

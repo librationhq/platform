@@ -400,14 +400,33 @@ class AuthorizationEpoch(unittest.TestCase):
         with self.conn.transaction():
             with self.assertRaises(ValueError) as caught:
                 current_epoch(self.conn, tenant_id=T1, notice_id=notice)
-            self.assertIn("NO transaction open", str(caught.exception))
-        # ② and a non-autocommit connection, which is INTRANS as soon as
-        #    it is used at all
+            self.assertIn("no transaction open", str(caught.exception).lower())
+        # ② a non-autocommit connection. **The comment that used to sit
+        #    here gave a FALSE reason** — "INTRANS as soon as it is used
+        #    at all" — when such a connection sits at IDLE until used,
+        #    and the contract runs BEFORE it is used. The witness passed
+        #    for a different reason than the one written beside it, in
+        #    the module that treats a comment as a specification. What
+        #    refuses it is the MODE half of the predicate.
         held = psycopg.connect(db_util.DSN)
         try:
             with held.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                             (T1,))
+            with self.assertRaises(ValueError):
+                current_epoch(held, tenant_id=T1, notice_id=notice)
+            # ②b **THE DOOR'S H1 CONSTRUCTION — non-autocommit AT IDLE.**
+            #    A statement then COMMIT returns the status to IDLE while
+            #    the mode stays non-autocommit and the session GUC
+            #    survives. The status half of the predicate ADMITS this
+            #    connection; only the MODE half refuses it — so a
+            #    sabotage dropping `not conn.autocommit` survived until
+            #    this case existed. Protection by call order is not
+            #    protection by predicate.
+            held.commit()
+            self.assertFalse(held.autocommit)
+            self.assertEqual(held.info.transaction_status,
+                             psycopg.pq.TransactionStatus.IDLE)
             with self.assertRaises(ValueError):
                 current_epoch(held, tenant_id=T1, notice_id=notice)
         finally:
@@ -427,23 +446,53 @@ class AuthorizationEpoch(unittest.TestCase):
         finally:
             rr.close()
 
-    def test_A_NON_NOTICE_RAIL_ITEM_IS_REFUSED_NOT_CRASHED(self):
-        """§5.7 makes the outbox the rail for ALL external side effects.
-        A door fed it a `workorder.push` and got `KeyError: 'notice_id'`
-        — an untyped crash out of a module whose whole contract is
-        failing closed with a typed exception, so a caller's
-        `except EpochStale` would not catch it."""
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
-                "payload_ref) VALUES (%s,'workorder.push',%s) "
-                "RETURNING outbox_id",
-                (T1, json.dumps({"wo_id": "not-a-notice"})))
-            other_rail = str(cur.fetchone()[0])
-        with self.assertRaises(EpochStale) as caught:
-            claim_for_send(self.conn, tenant_id=T1, outbox_id=other_rail,
-                           claimant="worker-one", lease_seconds=60)
-        self.assertIn("not a notice dispatch", str(caught.exception))
+    def test_EVERY_MALFORMED_RAIL_PAYLOAD_IS_REFUSED_NOT_CRASHED(self):
+        """§5.7 makes the outbox the rail for ALL external side effects,
+        and this module's whole contract is failing closed with a TYPED
+        exception — so an untyped crash escapes every caller's
+        `except EpochStale`. With no dead-letter (declared), a poison
+        payload becomes an unbounded crash loop; §5.7 wants it to
+        *"quarantine and page rather than retrying forever"*.
+
+        **THIS ENUMERATES THE CLASS, NOT THE SHAPE A DOOR SHOWED ME.**
+        The first version fed exactly the payload the door fed
+        (`{"wo_id": ...}`) and every sibling shape went untested — a
+        wrong TYPE under the right key crashed in psycopg four
+        different ways. **That was the third time a witness of mine
+        stopped at the exact shape demonstrated**, so this one is
+        written over the space of things `payload_ref` can hold:
+        `jsonb NOT NULL` with nothing validating it at enqueue."""
+        shapes = [
+            {"wo_id": "not-a-notice"},          # another rail's item
+            {},                                  # empty object
+            {"notice_id": None},                 # present, null
+            {"notice_id": ""},                   # present, empty
+            {"notice_id": 0},                    # present, falsy number
+            {"notice_id": 12345},                # wrong type: number
+            {"notice_id": True},                 # wrong type: bool
+            {"notice_id": {"id": "nested"}},     # wrong type: object
+            {"notice_id": ["a"]},                # wrong type: array
+            {"notice_id": "not-a-uuid"},         # right type, not a uuid
+            ["a", "list"],                       # payload is not an object
+            "a string",                          # payload is a scalar
+            42,
+        ]
+        for shape in shapes:
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                    "payload_ref) VALUES (%s,'workorder.push',%s) "
+                    "RETURNING outbox_id", (T1, json.dumps(shape)))
+                item = str(cur.fetchone()[0])
+            with self.assertRaises(EpochStale, msg=f"payload {shape!r} "
+                                   f"escaped as an untyped crash"):
+                claim_for_send(self.conn, tenant_id=T1, outbox_id=item,
+                               claimant="worker-one", lease_seconds=60)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.outbox WHERE "
+                            "outbox_id = %s", (item,))
+                self.assertEqual(cur.fetchone()[0], "pending",
+                                 f"payload {shape!r} was claimed anyway")
 
     def test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED(self):
         """Claims are single-claimant leases. A second worker holding
