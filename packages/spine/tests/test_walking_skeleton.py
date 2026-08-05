@@ -239,8 +239,12 @@ class WalkingSkeletonBackSeam(unittest.TestCase):
         not to expand but to DISCLOSE: the draft is labeled
         certain-edge-only (`margin_expanded=False`), and that label is
         the SAME fact the seal binds — not a second story told beside
-        it (assert the property, not a proxy the return could drift
-        from)."""
+        it. **But this orchestrator only ever produces `doubt=False`, so
+        the check below is a CONSISTENCY check at that one value, not a
+        divergence proof** — a verification door showed a hardcoded
+        return survives it. The covenant rests not on this return but on
+        the seal, which the approver signs independently; a true
+        divergence witness arrives with step 2."""
         self._seed_space("space-step2-7q", "Step-Two Hall")
         card = self._card_on("space-step2-7q", people=3, prefix="s2")
         drafted = assess_and_draft(

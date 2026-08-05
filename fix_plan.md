@@ -60,15 +60,16 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~01:20 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~01:40 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (the seam-1a cure), on `dcda4e7`. **Oracle
-> GREEN — EXIT=0, measured this turn: drift ✓ · card ✓ · canon-pins ✓ ·
-> spine-statespec ✓ (the full unittest suite, run inside the oracle) ·
-> db-apply ✓ over `0001`–`0065`.** The oracle does not print `Ran N` on
-> success; the walking-skeleton file grew 2→5 witnesses (each RED→GREEN),
-> and the verification door (next) will surface the exact suite count.
+> Head = **THIS commit** (seam-1a residual close-out), on `27e32ac` (the
+> cure — oracle GREEN EXIT=0: drift · card · canon-pins · spine-statespec
+> · db-apply, over migrations `0001`–`0065`). THIS commit is comment /
+> witness-honesty ONLY (behavior identical to `27e32ac`); the affected
+> witness `test_walking_skeleton` is **5/5** (measured by the verification
+> door and re-confirmed here). The oracle's behavioral gates do not read
+> comment text, so its GREEN carries forward unchanged.
 >
 > **▶ G-22 SEAM 1a — FIRST DOOR REFUSED, NOW CURED (this commit).** The
 > door was RIGHT. Its headline (F1): the first commit claimed "the six
@@ -85,13 +86,22 @@ sorted; checked items are pruned once their proof is in the record.*
 > comments corrected. **F4** (re-run non-idempotent), **F6** (not atomic
 > across producers), **F7** (hardcoded ±1d/+7d window), and the
 > release-re-derivation suspicion are NAMED as the T0 residuals the door
-> explicitly accepts. **NOT DONE (named first):** the cure is NOT yet
-> door-confirmed (a fresh verification door is next — each cure
-> re-creates its defect one rung down); F1's `margin_expanded` is
-> bound-in-signature + returned but NOT yet legible in the human's
-> `rendering_artifact` (deferred to the console/content piece); the front
-> seam (1b), join (1c), Q-19, the proof spine (steps 2–5), delivery, and
-> surface all remain.
+> explicitly accepts. **✅ 1a IS DOOR-CONFIRMED — the verification door
+> ADMITTED** (traced the F1 binding end-to-end, proved F4-A fails closed,
+> confirmed F2 covers the all-excluded case, found no F3 bypass; 5/5). It
+> named 3 P3 residuals, ALL addressed in THIS commit (comment/witness
+> honesty): the F1 witness is a CONSISTENCY check at doubt=False, not a
+> divergence proof (a hardcoded return survives it — said so now, not
+> overclaimed); the F4 comment now names the both-newest double-send the
+> door found (benign — every send binds the current newest snapshot, no
+> unauthorized reach); `no_impact` wording made precise vs the law's
+> `no_impact_beyond_repair`. **NOT DONE (named first):** F1's
+> `margin_expanded` is bound-in-signature + returned but NOT yet legible
+> in the human's `rendering_artifact` — a LEGITIMATE T0 deferral (no
+> console exists) that **BECOMES A FRESH REFUSAL when the console lands**
+> unless the un-expanded margin is made legible to the approver there;
+> the front seam (1b), join (1c), Q-19, the proof spine (steps 2–5),
+> delivery, and surface all remain.
 >
 > **▶ STEP-2 RECON DONE THIS TURN (read-only; the arc RE-SHAPES).** The
 > proof-chain **SCHEMA and PRODUCER ALREADY EXIST** — `0002_sealed_store`

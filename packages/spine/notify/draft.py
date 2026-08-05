@@ -130,22 +130,32 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             "magnitude_seeds": NO_MAGNITUDE_SEEDS,
             "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
 
-    # **THE DISCLOSED SCOPE (F1): certain-edge-only.** Read from the SAME
-    # thresholds the seal binds, so the label the caller sees and the
-    # `doubt_expansion:{doubt:false}` the approver signs cannot diverge —
-    # a proxy the return could drift from is not a disclosure.
+    # **THE DISCLOSED SCOPE (F1): certain-edge-only.** This return and
+    # the seal derive from ONE source — `expansion.thresholds`, which
+    # `resolve_people` copies into `audience.thresholds` and
+    # `seal_assessment` seals — so they are consistent by construction.
+    # The covenant rests on the narrower, stronger fact: the value the
+    # APPROVER signs is the SEALED one (`snapshot_commitment` over
+    # `threshold_versions`), which does not read this return at all, so
+    # even a wrong `margin_expanded` here cannot corrupt the signature.
+    # A verification door noted the witness only checks this at
+    # `doubt=False` — a consistency check, not a divergence proof, since
+    # the orchestrator produces no other value until step 2's machinery
+    # exists — so it is named as that, not overclaimed.
     margin_expanded = bool(
         expansion.thresholds.get("doubt_expansion", {}).get("doubt", False))
 
     people = audience.people or ()
     recipient_count = len(people)
 
-    # **§5.5: `no_impact` IS AN EXPLICIT, RECORDED DETERMINATION, NEVER A
-    # DEFAULT.** The seal above records it — recipient_count 0, with the
-    # audience's `entities_without_people` / `..._all_excluded` saying
-    # WHY — but a notice drafted to nobody is a §5.6 artifact with no one
-    # to approve reaching, so the draft STOPS at the sealed determination.
-    # A door found the first version drafting to an empty audience anyway.
+    # **§5.5 FORBIDS A SILENT ZERO: an empty result is a RECORDED
+    # determination, never a default.** The seal above records it —
+    # recipient_count 0, with the audience's `entities_without_people` /
+    # `..._all_excluded` saying WHY — so "nobody" is an auditable fact.
+    # (§5.5's stronger disposition `no_impact_beyond_repair` is an
+    # operator judgement this orchestrator does not make; it seals the
+    # count-0 assessment and drafts NO notice to nobody.) A door found the
+    # first version drafting to an empty audience anyway.
     if recipient_count == 0:
         return {"snapshot_id": snapshot_id, "notice_id": None,
                 "recipient_count": 0, "margin_expanded": margin_expanded}
@@ -157,11 +167,19 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     # a within-band delta riding the standing approval vs. an out-of-band
     # one re-touching the approver (Q-19, RULED) — is a separate unbuilt
     # piece. This orchestrator is single-assessment; stacked drafts are a
-    # residual, not a send hazard (the dispatch fence binds the newest
-    # SIGNED snapshot, so a stale draft cannot fly). It is also not atomic
-    # across producers (F6): `seal_assessment` and `compose_notice` each
-    # commit their own transaction, so a crash between leaves a harmless
-    # orphan snapshot with no notice — nothing a re-run cannot supersede.
+    # residual, not an UNAUTHORIZED-reach hazard: a STALE draft (bound to
+    # an older snapshot) fails closed at the dispatch fence's
+    # signed-snapshot leg. **A verification door showed the narrower
+    # truth: two stacked drafts approved AFTER both snapshots exist both
+    # bind the NEWEST snapshot and both reach `executed` — a double-send
+    # of the SAME current audience.** Benign — each is a deliberate
+    # named-human approval, §5.6a delivery is at-least-once, and no one
+    # outside the current authorized set is reached — but it is a
+    # double-send the fence does not prevent; Q-19's reassessment path is
+    # where one card stops stacking drafts. It is also not atomic across
+    # producers (F6): `seal_assessment` and `compose_notice` each commit
+    # their own transaction, so a crash between leaves a harmless orphan
+    # snapshot with no notice — nothing a re-run cannot supersede.
     with conn.cursor() as cur:
         # The notice hangs off an audience slot; the assessment IS what
         # defines slot 0 for this card, so ensure it exists.
