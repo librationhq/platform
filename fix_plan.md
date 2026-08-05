@@ -2209,6 +2209,63 @@ sorted; checked items are pruned once their proof is in the record.*
       Oracle GREEN: **645 tests**, pins ✓, apply ✓ over **63** migration
       files `0001`–`0063` (measured before writing).
 
+      **── THE FIFTH DOOR ADMITTED. PIECE 7 IS DONE at `99fa987` ──**
+      It confirmed round 4's cures hold, that the bare-`bool` split is
+      coherent (**it checked all 26 GROUNDWORK §7d rows: no ratified
+      seed is a bare boolean**, so nothing lawful is locked out), and
+      that every checkable claim in `0063` is TRUE — row 13's dash is
+      U+2013, seed 25 reads *"campus top-3 languages minimum"* verbatim,
+      the three row quotes are character-exact.
+
+      **⚡⚡ ITS PROCESS FINDING IS WORTH MORE THAN ITS CODE ONES, AND I
+      TOOK IT.** Findings across five passes went **9 → 3 → 2 → 4 → 3**,
+      *"and their centre of gravity moved from code to prose to
+      qualifiers within prose. The correction chain is now `0059 → 0060
+      → 0061 → 0062 → 0063`, five migrations whose subject is the
+      accuracy of the one before, and **three of the four corrections
+      introduced a fresh error of their own. The chain has become a
+      larger risk surface than the artifact it corrects** — each
+      correction is new permanent text with its own defect rate, and
+      that rate is not converging to zero."* **THERE IS NO `0064`.**
+
+      **BUT TWO OF ITS THREE RESIDUALS WERE CODE, NOT MIGRATION TEXT** —
+      and closing them made `0063` **BECOME TRUE** instead of needing a
+      sixth correction:
+      **① THE ROW BOUND DID NOT BOUND THE ROW.** `0063` ③ says joined
+      prose is *"unbounded in count across keys except by the row
+      bound"*. It was not: the door sealed **309,764 characters — six
+      times the volume that motivated the guard** — as 5,000 name-shaped
+      leaves inside ONE key, which is neither a key the count limb sees
+      nor a citation the prose limb sums. A third limb on the serialized
+      length closes it and makes the sentence true as written. **MAKING
+      THE CODE MATCH THE CLAIM BEATS WRITING A COMMENT ABOUT A COMMENT.**
+      **② A `KeyError` WHERE EVERY OTHER REFUSAL IS A `ValueError`** —
+      the volume sum indexed `v["why"]` on a dict carrying
+      `ratified_value` without it. Failed closed and pre-transaction,
+      but a caller writing `except ValueError` would crash instead of
+      handling a refusal; `assert_active_card` was cured of this shape.
+      **③ AND CURING ② EXPOSED A THIRD ANSWER NEITHER OF US HAD.** With
+      `.get` the crash became a **SEAL**, because a dict of name-shaped
+      leaves is lawful content. Neither is right: **a value carrying
+      `consumed` or `ratified_value` is CLAIMING to be a declared
+      absence**, and a half-declaration in an uncorrectable row is
+      exactly the ambiguity `not_consumed()` exists to remove. Refused
+      as what it is. **A CURE'S FIRST CORRECT-LOOKING OUTCOME IS NOT
+      ALWAYS THE RIGHT ONE — ASK WHAT THE VALUE IS CLAIMING TO BE.**
+
+      **DEFERRED TO THE APPROVAL-TOKEN SLICE** (the next ruled item,
+      which must read and hash this column — the door's own
+      recommendation, *"carried by a change that does something rather
+      than by a comment about a comment"*): labelling 32/4000/16000 as
+      **INVENTED** in the permanent comment (the code says so; `0063`
+      does not, and it sits beside three verbatim GROUNDWORK citations)
+      · two PRE-EXISTING `or` guards whose second limb is unwitnessed
+      (`not isinstance` vs `tzinfo is None`; `not card_id` vs
+      `not card_id.strip()`, in two copies) — untouched by this work.
+
+      Oracle GREEN: **645 tests**, pins ✓, apply ✓ over **63** migration
+      files `0001`–`0063` (measured before writing).
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
