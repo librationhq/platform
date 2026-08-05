@@ -1965,6 +1965,96 @@ sorted; checked items are pruned once their proof is in the record.*
       Oracle GREEN: **637 tests**, pins ✓, apply ✓ over **60** migration
       files `0001`–`0060` (measured before writing).
 
+      **── THE SECOND DOOR ON `f9f8859` REFUSED TOO — 2×P1 + P2 NEW.
+      CURED at `d3f46a4` ──**
+      **§IX.9 WITH THE RECEIPTS: THE CURE RE-CREATED ITS OWN DEFECT
+      TWICE**, in the two places this campaign's history predicts. It
+      confirmed the first refusal's grounds are genuinely gone — the
+      rename is right, the referee is LIVE for that name, `0060`
+      corrects forward rather than editing an applied migration, and
+      **its seam sabotage re-run verbatim is CAUGHT** (`999 != 1`, a
+      FAIL on the property, not an ERROR on a type).
+
+      **⚠⚠ N3 · MY FIX MADE THE CODE WORSE — the gravest of the three.**
+      The first door raised a P3: the seal's comment promised *"adds
+      only what it alone knows"* while `update()` overwrote. **The lazy
+      correct fix was the one-word comment.** I switched to
+      `setdefault()` — and measured, **NO STEP writes any of those three
+      keys into `.thresholds`** (`expand()` writes `depth_bound` and
+      `doubt_expansion`, nothing else). So `setdefault` protected a
+      value that does not exist, and its only reachable effect was to
+      let a **caller-supplied dict entry SHADOW the typed field the step
+      actually wrote.** Under `update()` the true value won. **And the
+      witness I wrote to pin it had its fixture labels EXACTLY
+      INVERTED** — naming the typed field "what-the-seal-would-write"
+      and the caller's dict "what-the-step-consumed" — **and asserted
+      the inversion held.** `ontology_release` is the release
+      `union_declared_dependencies` refuses to let drift. **WHEN A DOOR
+      RAISES A P3 ABOUT A COMMENT, FIX THE COMMENT — A CODE CHANGE
+      "WHILE I AM IN HERE" IS A NEW, UNREVIEWED CHANGE.**
+
+      **⚠ N1 · THE GUARD WENT ON THE CHANNEL, NOT THE CONTENT, AND ON
+      ONE CHANNEL OF TWO.** The shape law iterated `registry_thresholds`
+      alone; `Audience.thresholds` is a public dict copied into the seal
+      unfiltered — **which is how every caller builds this today.** The
+      door sealed the SAME key with the SAME payload my own test asserts
+      is refused, through the sibling channel. **The test certifying the
+      guard could not see its own bypass — the ONE-SIDED-TEST root cause
+      I had diagnosed in the `is_name_shaped` roster ONE COMMIT EARLIER
+      and claimed to have generalized.** This repo already carries
+      `0044_the_cure_recreated_its_own_defect_one_field_over.sql`.
+
+      **⚠ N2 · THE END-TO-END WITNESS PINNED HALF THE VALUE IT
+      CARRIED.** It ran the chain only with `doubt=False` and asserted
+      `assertFalse(sealed["doubt_expansion"]["doubt"])` — **a NEGATIVE a
+      hardcoded constant satisfies.** Freezing the doubt half at the
+      seam left **86 tests green**: a real margin expansion sealed
+      permanently as *"no doubt expansion ran"*. §5.5 makes narrowing a
+      floor-1 verdict and `Person.under_doubt` is *"a handle an operator
+      narrowing would grip"* — **an operator reading the immutable
+      record could not tell a cautious audience from a certain one.**
+      **ASSERTING A NEGATIVE PINS NOTHING: A CONSTANT SATISFIES IT.**
+
+      **THE REST, CURED:** the shape law checked key NAMES, so `why`
+      could be a nested list, an "absence" could claim `consumed: True`,
+      and `not_consumed(ratified="", why="")` sealed an absence citing
+      NOTHING — **precisely the falsehood that made the first door
+      refuse this piece, re-created inside its own cure** · both
+      declared absences MIS-ATTRIBUTED their machinery (B-2 is §5.5's
+      living-audience guard, not §5.6's; the ceiling is §5.6's check on
+      the RESOLVED SET before send, not step 2) and that text seals into
+      rows · `SEC_5_6_THRESHOLDS` was correct but UNPINNED, its only
+      consumer iterating the constant against a row that same constant
+      produced — **the implementation checked against itself**; now read
+      back out of §5.6's own sentence, per `damper.py`'s precedent that
+      *"hand-verified once is free to drift silently"* ·
+      `Audience.thresholds`' docstring still claimed *"the thresholds
+      every step consumed"* **after the ledger had already recorded it
+      as false** · the e2e read used `ORDER BY created_at DESC` across
+      seals on one card (transaction-start time, tie-breakable) — a
+      fresh card per run needs no ordering at all.
+
+      **`0061`** restores GROUNDWORK row 10's quotation WHOLE. `0060`'s
+      own subject was quotation accuracy about that table, and it
+      dropped row 10's *"(truncation sealed + clocked)"* while keeping
+      the quoted form of the two rows that ARE verbatim. **The clause is
+      not decoration — it is the ratified obligation that hitting the
+      bound be a VISIBLE narrowing**, which is why `Expansion` carries
+      `truncated_at_depth` beside its result.
+
+      **SIX SABOTAGES, SIX CAUGHT**, including both of the door's own
+      re-run verbatim, each against a green baseline.
+
+      **THE DOOR'S OWN CREDIT, RECORDED BECAUSE IT IS EVIDENCE TOO:**
+      *"the author verified my claims against GROUNDWORK before acting
+      rather than taking them on trust, corrected an applied migration
+      forward instead of editing it, and the headline sabotage is
+      caught — I re-ran it verbatim and watched it fail on the
+      property."*
+
+      Oracle GREEN: **640 tests**, pins ✓, apply ✓ over **61** migration
+      files `0001`–`0061` (measured before writing).
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
