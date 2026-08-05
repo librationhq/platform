@@ -292,6 +292,71 @@ class SealAssessment(unittest.TestCase):
         self.assertIsNot(sealed["doubt_expansion"], None,
                          "the switch this engine DID consume is gone")
 
+    def test_THE_CONTENT_LAW_HOLDS_ON_BOTH_CHANNELS(self):
+        """**THE CURE RE-CREATED ITS OWN DEFECT ONE FIELD OVER**, which
+        this repo has a migration named for. The shape law ran over
+        `registry_thresholds` only — and `Audience.thresholds` is a
+        public dict on a public dataclass, copied into the seal
+        unfiltered. A door sealed the SAME key with the SAME free-form
+        payload my own test asserts is refused, straight through the
+        sibling channel, into an INSERT-only row. **The test certifying
+        the guard could not see its own bypass** — the one-sided-test
+        root cause I had diagnosed in `is_name_shaped` one commit
+        earlier."""
+        payload = {"note": "arbitrary free text a caller chose",
+                   "anything": [1, {"nested": "prose"}]}
+        aud = dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": {"doubt": False, "relations": None},
+            "magnitude_seeds": payload}))
+        with self.assertRaises(ValueError) as caught:
+            seal_assessment(
+                self.conn, audience=aud, criteria_version="criteria/v1",
+                registry_thresholds={
+                    "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+        self.assertIn("magnitude_seeds", str(caught.exception))
+
+    def test_A_DECLARED_ABSENCE_MUST_ACTUALLY_DECLARE_SOMETHING(self):
+        """The law checked key NAMES, so any three-key dict passed. A
+        door sealed `why` as a nested list, sealed an "absence" whose
+        `consumed` was True, and sealed `not_consumed(ratified="",
+        why="")` — an absence citing nothing, which is exactly the
+        falsehood that made the first door refuse this piece."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        for bad in (
+                {"consumed": False, "ratified_value": "x",
+                 "why": {"not": ["even", "a", "string"]}},
+                {"consumed": True, "ratified_value": "x", "why": "y"},
+                {"consumed": False, "ratified_value": "", "why": ""},
+                {"consumed": False, "ratified_value": "   ", "why": "y"}):
+            with self.assertRaises(ValueError) as caught:
+                self._seal(aud, magnitude_seeds=bad)
+            self.assertIn("magnitude_seeds", str(caught.exception))
+
+    def test_THE_LAWS_THREE_NAMES_COME_FROM_THE_LAW(self):
+        """`SEC_5_6_THRESHOLDS` is a literal list, justified as a
+        QUOTATION of §5.6 — the one place an enumeration belongs. A
+        door accepted the justification and named the gap: nothing
+        pinned it, and its only consumer iterated the constant against
+        a row that same constant produced — the implementation checked
+        against itself. `damper.py` carries the precedent: "hand-verified
+        once is free to drift silently; this is not." So the names are
+        read back out of ARCHITECTURE.md's own sentence."""
+        text = (pathlib.Path(__file__).resolve().parents[3]
+                / "ARCHITECTURE.md").read_text()
+        i = text.index("full Registry-threshold version set")
+        # The parenthetical, up to the em-dash that begins the rationale
+        # — not up to the first ")", which runs on into a sentence that
+        # has commas of its own and made a count-based check read 4.
+        listed = text[text.index("(", i) + 1:text.index("—", i)]
+        names = [n.strip().replace(" ", "_").replace("-", "_")
+                 for n in listed.replace("\n", " ").split(",")]
+        self.assertEqual(
+            list(SEC_5_6_THRESHOLDS), names,
+            "the module's quotation of §5.6 no longer matches §5.6's "
+            "own sentence — a threshold the law names is one the "
+            "seal's referee cannot see")
+
     def test_A_NAIVE_AS_OF_IS_REFUSED_NOT_LOCALIZED(self):
         """A naive `datetime` HAS `astimezone`, and
         `naive.astimezone(UTC)` reads it in the HOST's local zone — so
@@ -307,20 +372,30 @@ class SealAssessment(unittest.TestCase):
             self._seal(bad)
         self.assertIn("as_of", str(caught.exception))
 
-    def test_THE_SEAL_DOES_NOT_OVERWRITE_WHAT_A_STEP_RECORDED(self):
-        """The seal's comment says it "adds only what it alone knows";
-        a door caught it calling `update()`, which overwrites. Two of
-        those four values arrive from the Expansion through the
-        Audience, so overwriting lets the seal silently replace a value
-        a step actually consumed — and the sealed row would then
-        describe a computation that did not happen."""
+    def test_A_CALLER_DICT_CANNOT_SHADOW_WHAT_THE_STEP_RECORDED(self):
+        """**THIS WITNESS ASSERTED THE INVERSION, WITH ITS OWN FIXTURE
+        LABELS BACKWARDS.** A door found the seal's comment promising
+        "adds only what it alone knows" while `update()` overwrote, and
+        I switched to `setdefault()` — which measured, strictly WEAKENED
+        the code: no step writes these keys into `.thresholds`, so
+        `setdefault` protected nothing and its only reachable effect was
+        to let a caller-supplied dict entry SHADOW the typed field the
+        step actually wrote. The old test named the typed field
+        "what-the-seal-would-write" and the dict entry
+        "what-the-step-consumed" — exactly inverted — and asserted the
+        shadow held.
+
+        The typed field IS what the step consumed. `ontology_release` is
+        the release `union_declared_dependencies` refuses to let drift,
+        because `high_need` would otherwise "come from a law the reached
+        set was never computed under". A false one is material."""
         aud = dedupe(self._aud(
             (_r("member-1"),),
-            ontology_release="what-the-seal-would-write",
+            ontology_release="the-release-the-step-actually-ran-under",
             thresholds={
                 "depth_bound": 3,
                 "doubt_expansion": {"doubt": False, "relations": None},
-                "ontology_release": "what-the-step-consumed"}))
+                "ontology_release": "a-release-nothing-ran-under"}))
         self._seal(aud)
         with self.conn.cursor() as cur:
             cur.execute("SELECT threshold_versions FROM "
@@ -328,8 +403,9 @@ class SealAssessment(unittest.TestCase):
                         (aud.card_id,))
             sealed, = cur.fetchone()
         self.assertEqual(sealed["ontology_release"],
-                         "what-the-step-consumed",
-                         "the seal overwrote a value the step recorded")
+                         "the-release-the-step-actually-ran-under",
+                         "a caller-supplied dict entry shadowed the "
+                         "typed field the step wrote")
 
     def test_A_STEP_AND_THE_CALLER_CANNOT_BOTH_SUPPLY_A_THRESHOLD(self):
         """If both supplied one, the seal would silently pick — and the

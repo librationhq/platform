@@ -197,9 +197,15 @@ class Audience:
     release_id: str = ""
     ontology_release: str = ""
     rules_applied: tuple = field(default_factory=tuple)
-    #: The thresholds every step consumed, carried from the step that
-    #: consumed them. See `Expansion.thresholds` for why the seal must
-    #: not enumerate these itself.
+    #: Thresholds carried from the step that consumed them. **NOT
+    #: every input that step consumed:** `window_start`, `window_end`
+    #: and `now` decide who is in the set and every `stale` flag, and
+    #: reach no seal — so the computation cannot be re-run from the
+    #: sealed row. §5.6 makes digest VERIFICATION the durable proof
+    #: property rather than re-running, so nothing claims otherwise;
+    #: this said "every step consumed" until a door measured it.
+    #: See `Expansion.thresholds` for why the seal must not enumerate
+    #: these itself.
     thresholds: dict = field(default_factory=dict)
 
 
@@ -765,16 +771,49 @@ def not_consumed(*, ratified: str, why: str) -> dict:
 NO_MAGNITUDE_SEEDS = not_consumed(
     ratified="GROUNDWORK §7d row 6 — living-audience magnitude guard, "
              ">5% or >25 members parks (ratified wholesale, D-048)",
-    why="the B-2 magnitude guard that would consume it is §5.6 "
-        "approval-side machinery and is unbuilt; this computation "
-        "measures no audience against those bands")
+    why="the B-2 living-audience guard that would consume it is §5.5 "
+        "machinery and is unbuilt; this computation measures no "
+        "audience against those bands")
 
 #: GROUNDWORK §7d row 9 (D-048), against §5.6.
 NO_DOUBT_EXPANSION_CEILING = not_consumed(
     ratified="GROUNDWORK §7d row 9 — doubt-expansion ceiling, 10% of "
              "tenant population (ratified wholesale, D-048)",
     why="nothing in this engine measures an expansion against a tenant "
-        "population; §5.5 step 2, which would, is unbuilt")
+        "population; §5.6 states the ceiling as a check on the RESOLVED "
+        "SET before send, and that machinery is unbuilt")
+
+
+def _assert_lawful_threshold(name: str, value) -> None:
+    """A threshold is a NUMBER or a self-describing declared absence.
+
+    **§5.6 binds the SNAPSHOT, not one column.** Free-form content
+    sealed into `threshold_versions` has no reference indirection, so
+    D-023.1's shred clock can never reach it and a member exercising
+    E10.6 revocation would stay in the row forever — the same defect
+    `inclusion_traces` was cured of, one column over.
+
+    **AND THE FIRST VERSION CHECKED KEY NAMES, NOT CONTENT.** A door
+    sealed `why` as a nested list, sealed an "absence" whose
+    `consumed` was True, and sealed `not_consumed(ratified="", why="")`
+    — an absence citing nothing, which is precisely what the helper
+    exists to prevent, and exactly the falsehood that made the first
+    door refuse this piece. A three-key dict is not a declaration."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return
+    if (isinstance(value, dict)
+            and set(value) == {"consumed", "ratified_value", "why"}
+            and value["consumed"] is False
+            and all(isinstance(value[k], str) and value[k].strip()
+                    for k in ("ratified_value", "why"))
+            and all(len(value[k]) <= 500
+                    for k in ("ratified_value", "why"))):
+        return
+    raise ValueError(
+        f"threshold {name!r} is neither a number nor a `not_consumed()` "
+        f"declaration citing the ratified value it is not consuming; "
+        f"this snapshot is INSERT-only and content sealed here can "
+        f"never shred (§5.6, D-023.1)")
 
 
 def _as_of_utc(recipient) -> str:
@@ -919,50 +958,38 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # threshold consumed by a step arrives here without an edit, while a
     # threshold the LAW names and nobody supplies is refused.
     thresholds = dict(audience.thresholds)
-    # **`setdefault`, NOT `update` — a door caught the comment above
-    # promising one and the code doing the other.** Two of these four
-    # arrive from the Expansion through the Audience and are NOT things
-    # the seal alone knows, so overwriting them would let the seal
-    # silently replace a value a step actually consumed.
+    # **THE TYPED FIELD WINS, AND A CURE OF MINE HAD IT BACKWARDS.**
+    # A door found the comment here promising "adds only what it alone
+    # knows" while the code called `update()`, and I switched to
+    # `setdefault()` — which measured, STRICTLY WEAKENED the code. No
+    # step writes any of these three into `.thresholds` (`expand()`
+    # writes `depth_bound` and `doubt_expansion` and nothing else), so
+    # `setdefault` protected a value that does not exist and its only
+    # reachable effect was to let a caller-supplied dict entry SHADOW
+    # the typed field the step actually wrote. Under `update()` the
+    # true value won. The right fix was always the one-word comment.
+    #
+    # `ontology_release` is the release `union_declared_dependencies`
+    # refuses to let drift — sealing a false one means `high_need`
+    # "would come from a law the reached set was never computed under".
     for key, value in (
             ("freshness_threshold_seconds",
              audience.freshness_threshold_seconds),
             ("ontology_release", audience.ontology_release),
             ("rules_applied", [list(x) for x in audience.rules_applied])):
-        thresholds.setdefault(key, value)
+        thresholds[key] = value
     # **THE REGISTRY-SIDE THRESHOLDS ARE THE CALLER'S TO SUPPLY**, each
     # a consumed value or a `not_consumed()` that cites the ratified one
     # it is not using. They cannot be defaulted here: a default would be
     # this function inventing a threshold nobody consumed, sealed into a
     # row nobody can correct.
     for key, value in sorted(registry_thresholds.items()):
-        # **A SHAPE LAW, because this is an unvalidated caller payload
-        # bound for an immutable row.** A door named the asymmetry: this
-        # same function routes `criteria_version` through the naming
-        # predicate precisely because it is caller text headed for this
-        # table, then opened an adjacent channel with no law at all —
-        # and §5.6 binds the SNAPSHOT, not one column. Free-form content
-        # sealed here has no reference indirection, so D-023.1's shred
-        # clock can never reach it and a member exercising E10.6
-        # revocation would stay in the row forever. Every threshold §5.6
-        # names is a NUMBER; the only other lawful shape is a declared
-        # absence. Widening this is a deliberate act that needs a reason.
-        lawful = ((isinstance(value, (int, float))
-                   and not isinstance(value, bool))
-                  or (isinstance(value, dict)
-                      and set(value) == {"consumed", "ratified_value",
-                                         "why"}))
-        if not lawful:
-            raise ValueError(
-                f"registry threshold {key!r} is neither a number nor a "
-                f"`not_consumed()` declaration; this snapshot is "
-                f"INSERT-only and content sealed here can never shred "
-                f"(§5.6, D-023.1)")
         if key in thresholds:
             raise ValueError(
                 f"{key} was recorded by a step AND supplied by the "
                 f"caller; the seal will not choose between them")
         thresholds[key] = value
+
     # **NOT `is None`.** A door's mutant defaulted the magnitude
     # absence to `{}` and this referee accepted it — an empty mapping
     # reads as 'no seeds' and is indistinguishable from a value the
@@ -989,6 +1016,20 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             f"consumed and {missing} is absent: a threshold retuned "
             f"between approval and replay must be detectable, and this "
             f"row is sealed immutable")
+
+    # **THE LAW GOVERNS THE CONTENT, SO IT RUNS OVER THE MERGED SET —
+    # AND A DOOR PROVED WHY.** The first version iterated
+    # `registry_thresholds` alone, and `Audience.thresholds` is a public
+    # dict on a public dataclass copied into the seal unfiltered: the
+    # SAME key with the SAME free-form payload my own test asserts is
+    # refused sealed cleanly through the sibling channel. **The test
+    # certifying the guard could not see its own bypass** — the
+    # one-sided-test root cause I had just diagnosed in
+    # `is_name_shaped`, re-created one field over, which is what
+    # `0044_the_cure_recreated_its_own_defect_one_field_over.sql` is
+    # named for. A guard belongs on the content, not on one door into it.
+    for name in SEC_5_6_THRESHOLDS:
+        _assert_lawful_threshold(name, thresholds[name])
 
     with conn.transaction():
         with conn.cursor() as cur:

@@ -400,9 +400,6 @@ class Expansion(unittest.TestCase):
         through resolution and dedupe, into the immutable row — and the
         bound sealed must be the bound the traversal ran with."""
         with self.conn.cursor() as cur:
-            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
-            card = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.memberships (tenant_id, member_ref, "
                 "entity_ref, relation, valid_from, source, as_of, "
@@ -410,8 +407,34 @@ class Expansion(unittest.TestCase):
                 "'residence',%s,'sis.housing',%s,%s)",
                 (T1, _NOW - timedelta(days=30), _NOW - timedelta(hours=1),
                  _NOW))
-        for depth in (1, 2):
-            got = self._expand(["space-aspen-3f"], depth)
+        # **BOTH HALVES OF WHAT THE TRAVERSAL RECORDS, and the doubt
+        # half is here because a door's second sabotage survived the
+        # first version.** It pinned `depth_bound` and then asserted
+        # only `assertFalse(sealed["doubt_expansion"]["doubt"])` — a
+        # NEGATIVE that a hardcoded constant satisfies. Replacing the
+        # doubt half at the seam with a frozen `{"doubt": False,
+        # "relations": None}` left 86 tests green, so a real margin
+        # expansion sealed permanently as "no doubt expansion ran, no
+        # relation filter applied". §5.5 makes narrowing a floor-1
+        # verdict and `Person.under_doubt` is "a handle an operator
+        # narrowing would grip": an operator reading the immutable
+        # record could not tell a cautious audience from a certain one.
+        #
+        # **A FRESH CARD PER RUN**, so the read needs no ordering at
+        # all — the first version selected `ORDER BY created_at DESC`
+        # across seals on one card, and `created_at` is transaction-start
+        # time, which is tie-breakable in principle. A proof-witness
+        # should not depend on a planner.
+        for depth, doubt, relations in ((1, False, None),
+                                        (2, False, None),
+                                        (2, True, None),
+                                        (2, True, ("below",))):
+            with self.conn.cursor() as cur:
+                cur.execute("INSERT INTO spine.cards (tenant_id, base) "
+                            "VALUES (%s,'triaged') RETURNING card_id", (T1,))
+                card = str(cur.fetchone()[0])
+            got = self._expand(["space-aspen-3f"], depth, doubt=doubt,
+                               doubt_relations=relations)
             with self.conn.cursor() as cur:
                 audience = resolve_people(
                     cur, tenant_id=T1, card_id=card, expansion=got,
@@ -425,19 +448,22 @@ class Expansion(unittest.TestCase):
                     "magnitude_seeds": NO_MAGNITUDE_SEEDS,
                     "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
             with self.conn.cursor() as cur:
-                cur.execute(
-                    "SELECT threshold_versions FROM spine.impact_snapshots "
-                    "WHERE card_id = %s ORDER BY created_at DESC LIMIT 1",
-                    (card,))
+                cur.execute("SELECT threshold_versions FROM "
+                            "spine.impact_snapshots WHERE card_id = %s",
+                            (card,))
                 sealed, = cur.fetchone()
             self.assertEqual(
                 sealed["depth_bound"], depth,
                 "the sealed depth bound is not the one this traversal "
                 "consumed — the sealed row describes a computation that "
                 "never happened, permanently")
-            self.assertFalse(sealed["doubt_expansion"]["doubt"],
-                             "the sealed row says a doubt expansion ran "
-                             "and none did")
+            self.assertEqual(
+                sealed["doubt_expansion"],
+                {"doubt": doubt,
+                 "relations": list(relations) if relations else None},
+                "the sealed doubt expansion is not the one this "
+                "traversal ran with — an operator cannot tell a "
+                "cautious audience from a certain one")
 
     def test_THE_RESULT_RECORDS_THE_BOUNDS_THE_TRAVERSAL_CONSUMED(self):
         """§5.6 seals *"the full Registry-threshold version set the
