@@ -1534,6 +1534,49 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 612 defined = 612 ran · pins ✓ · apply
       ✓ over 56 migration files `0001`–`0056`.**
 
+      **── PIECE 6 BUILT · §5.5 STEP 6, THE SEAL — THE LAST STEP ──**
+      **NOT DONE FIRST: NO CALLER INVOKES ANY OF THE SIX STEPS.** The
+      criteria engine is complete as a set of functions and **nothing
+      runs it**; nothing writes a membership or a declaration outside
+      tests. §5.5's living-audience half remains declared out of scope.
+      **VERIFIED BEFORE BUILDING, not assumed:** `impact.assessed` IS
+      ratified AND already mapped in `REFINEMENT`
+      (`no_impact_determination`, `impact_estimated_`) — **unlike G-18
+      this step was not vocabulary-blocked** · `impact_snapshots` has
+      **no later ALTERs** (the `target_kind` lesson, applied) · it is
+      INSERT-only with an `ENABLE ALWAYS` trigger covering `UPDATE`,
+      `DELETE` **and** `TRUNCATE`.
+      **THAT IMMUTABILITY IS WHY EVERY REFUSAL EXISTS.** The seal
+      REFUSES an un-deduped audience — `people` is `None` until step 5,
+      and sealing `len(recipients)` would count one person twice for
+      having two reasons, into a row **no correction can reach**. It
+      refuses a missing graph release, a missing card binding, and an
+      unshaped `criteria_version`.
+      **`0057` GIVES THREE RATIFIED COLUMNS THE COMMENTS `0006` NEVER
+      DID**, in the migration that starts WRITING them: `recipient_count`
+      means **PEOPLE, not rows** (§5.5's bands say *">25 MEMBERS"*, and
+      a door had already pinned the duplicate) · `memberships_digest`
+      commits to the MEMBERSHIP evidence only, **declared dependencies
+      deliberately out** — they are reproducible by `0055`'s
+      immutability instead, and **the residual is stated: this digest
+      cannot DETECT a declaration change, `0055` prevents one** ·
+      `criteria_version` **has no ratified registry anywhere in this
+      repo** (measured — the third such finding, after the doubt-rule
+      registry and the freshness threshold), so the caller supplies it
+      and the engine validates its shape. **Inventing a versioning
+      scheme would be a vocabulary nobody ratified.**
+      **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL** — truncation,
+      unfollowed frontier, unknown seeds, coverage gaps, stale sources,
+      entities without people, entities whose people were all excluded,
+      entities whose declarations were all revoked, and both case-skew
+      reports. §5.5 makes each a VISIBLE narrowing, and a seal recording
+      only the count would make them un-auditable the moment the row is
+      immutable.
+      **EIGHT SABOTAGES, ALL EIGHT CAUGHT** — every mutant PARSED, every
+      run with `-B` and `__pycache__` purged.
+      **ORACLE GREEN one process: 620 defined = 620 ran · pins ✓ · apply
+      ✓ over 57 migration files `0001`–`0057`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

@@ -39,6 +39,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from packages.spine.criteria.expand import expansion_rules
+from packages.spine.workorder.contract import is_name_shaped
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -705,3 +706,119 @@ def dedupe(audience: Audience) -> Audience:
         ref for refs in by_lower.values() if len(refs) > 1 for ref in refs))
     return replace(audience, people=people,
                    possible_member_ref_case_mismatch=skew)
+
+def seal_assessment(conn, *, audience: Audience, criteria_version: str,
+                    now) -> str:
+    """§5.5 step 6 — *"Snapshot everything — criteria version, graph
+    release, memberships-as-of — into `impact.assessed`."*
+
+    **THE LAST STEP, AND THE ONLY IRREVERSIBLE ONE.**
+    `spine.impact_snapshots` is INSERT-only with an `ENABLE ALWAYS`
+    trigger covering `UPDATE`, `DELETE` **and** `TRUNCATE`, so every
+    refusal below exists because the alternative is a wrong record that
+    cannot be corrected — the number an operator is asked to ratify,
+    forever.
+
+    **IT REFUSES AN UN-DEDUPED AUDIENCE.** `people` is `None` until
+    step 5 runs, and `0057` makes `recipient_count` mean PEOPLE — §5.5's
+    bands say *">25 MEMBERS"*. Sealing `len(recipients)` would count one
+    person twice for having two reasons, which is exactly the duplicate
+    a door pinned.
+
+    **`criteria_version` COMES FROM THE CALLER, VALIDATED.** Measured:
+    **no ratified criteria-version registry exists in this repo** — the
+    same finding as the absent doubt-rule registry — so inventing a
+    versioning scheme here would be a vocabulary nobody ratified.
+
+    One transaction: the snapshot row and its seal land together or
+    neither does (§5.7, the idiom `route/apply.py` established).
+    """
+    import hashlib
+    import json
+    if audience.people is None:
+        raise ValueError(
+            "this audience has not been deduped, so `recipient_count` "
+            "would count REASONS and not PEOPLE — §5.5's magnitude bands "
+            "say '>25 MEMBERS', and this row is sealed immutable")
+    if not audience.card_id or not audience.tenant_id:
+        raise ValueError(
+            "an assessment names its card: §5.5 binds this to an active "
+            "card context and the snapshot carries a composite FK")
+    if not is_name_shaped(criteria_version):
+        raise ValueError(
+            f"criteria_version {criteria_version!r} is not a bounded "
+            "printable-ASCII name. No registry ratifies these, so the "
+            "shape is the only law there is")
+    if not audience.release_id:
+        raise ValueError(
+            "the graph release is missing, so the snapshot cannot say "
+            "which graph produced this audience — §5.5 PINS the release "
+            "per assessment and `graph_release_ref` is NOT NULL")
+
+    # **THE DIGEST COMMITS TO THE MEMBERSHIP EVIDENCE**, sorted so the
+    # same evidence digests the same however the rows arrived. Declared
+    # reasons are out by decision — see `0057`'s comment.
+    material = sorted(
+        (r.member_ref, r.entity_ref, r.relation, r.source,
+         r.as_of.isoformat() if hasattr(r.as_of, "isoformat") else "")
+        for r in audience.recipients if not r.declared)
+    digest = hashlib.sha256(
+        json.dumps(material, separators=(",", ":")).encode()).digest()
+
+    traces = [
+        {"member_ref": p.member_ref, "high_need": p.high_need,
+         "under_doubt": p.under_doubt, "stale": p.stale,
+         "declared": p.declared,
+         "corroborated_by_one_reason": p.corroborated_by_one_reason,
+         "reasons": [{"entity_ref": r.entity_ref, "relation": r.relation,
+                      "source": r.source, "path": [list(e) for e in r.entity_path]}
+                     for r in p.reasons]}
+        for p in audience.people]
+
+    thresholds = {
+        "freshness_threshold_seconds": audience.freshness_threshold_seconds,
+        "ontology_release": audience.ontology_release,
+        "rules_applied": [list(x) for x in audience.rules_applied]}
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, audience.tenant_id)
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count, inclusion_traces) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+                (audience.tenant_id, audience.card_id, criteria_version,
+                 audience.release_id, digest, json.dumps(thresholds),
+                 len(audience.people), json.dumps(traces)))
+            snapshot_id = str(cur.fetchone()[0])
+            # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
+            # makes each of these a VISIBLE narrowing; a seal that
+            # recorded only the count would make them un-auditable the
+            # moment the row is immutable.
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
+                (audience.tenant_id, audience.card_id, json.dumps({
+                    "snapshot_id": snapshot_id,
+                    "recipient_count": len(audience.people),
+                    "criteria_version": criteria_version,
+                    "graph_release_ref": audience.release_id,
+                    "truncated_at_depth": audience.truncated_at_depth,
+                    "unfollowed": list(audience.unfollowed),
+                    "unknown_seeds": list(audience.unknown_seeds),
+                    "coverage_gap": [c for c, _ in audience.coverage_gap],
+                    "stale_sources": list(audience.stale_sources),
+                    "entities_without_people":
+                        list(audience.entities_without_people),
+                    "entities_whose_people_were_all_excluded":
+                        list(audience.entities_whose_people_were_all_excluded),
+                    "entities_whose_declarations_were_all_revoked":
+                        list(audience.entities_whose_declarations_were_all_revoked),
+                    "possible_ref_case_mismatch":
+                        list(audience.possible_ref_case_mismatch),
+                    "possible_member_ref_case_mismatch":
+                        list(audience.possible_member_ref_case_mismatch),
+                    "_actor": {"type": "system_job", "ref": "criteria.assess"},
+                })))
+    return snapshot_id
