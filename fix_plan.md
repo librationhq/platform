@@ -7442,6 +7442,29 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 
 ## Notes (durable observations; prune when shipped)
 
+- **D9 MEASURED (2026-08-05, while G-21 is founder-blocked): the
+  anti-locating CHECK-violation leak is REAL, and its cure has no
+  consumer yet.** A `CheckViolation` on `spine.memberships` — measured
+  with `('AB1234','aspen-hall-3F')` — surfaces
+  `DETAIL: Failing row contains (…, AB1234, aspen-hall-3F, residence,
+  …)` in BOTH the psycopg client error (`e.diag.message_detail`, and
+  `str(e)`) AND the PostgreSQL server log. **That is the person↔place
+  pair §5.5 forbids, assembled in a log line outside the guarded
+  engine.** The pair is INHERENT to the mirror table (a membership IS
+  `(member_ref, entity_ref)`), so no schema change removes it.
+  **THE LAWFUL CURE IS A GUARDED WRITER** that (a) is the one path into
+  the person tables, (b) catches `IntegrityError` and re-raises naming
+  `e.diag.constraint_name` + the tenant, never the row, and (c) declares
+  the SERVER-LOG half as a residual no app code can close (it needs a
+  PostgreSQL logging config, because the server logs the DETAIL
+  independently of the client). **BUT THERE IS NO PYTHON WRITER TO
+  THESE TABLES TODAY** — only tests and migrations write them directly —
+  so building the sanitizer now would be a mechanism with no consumer,
+  the `uses_route`/`uses_service` anti-pattern. **It belongs with the
+  SIS-mirror slice, not before it.** Recorded here so a future pass
+  neither forgets the leak nor builds the guard prematurely.
+
+
 - 2026-07-31 (company lane, pause-lawful — the 07-21 FIX-REALITY close-out):
   Website PR #102 MERGED on green (main Deploy run success 04:42Z) · DS #21
   was already merged (main run success) · demo PR #71 MERGED 05:09Z — the
