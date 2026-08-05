@@ -1875,6 +1875,96 @@ sorted; checked items are pruned once their proof is in the record.*
       REVIEWING `f8496c9` — its verdict is not in yet, and this record
       claims nothing about it.**
 
+      **── THE DOOR ON `f8496c9` REFUSED — 9 FINDINGS, 3×P1, NO P0.
+      CURED at `f9f8859` ──**
+      Its closing: *"three of these findings write to the one table in
+      this repo that cannot be corrected. Landing and fixing forward
+      buys a permanent wrong record; refusing costs one more pass."* I
+      verified every load-bearing claim against GROUNDWORK §7d MYSELF
+      before curing — and each one held.
+
+      **⚠⚠ P1 · I DENIED A RATIFIED TABLE EXISTS, IN A ROW THAT CANNOT
+      BE CORRECTED.** `NO_MAGNITUDE_SEEDS` said *"no magnitude-seed
+      registry exists in this repo — the >5%/>25 bands appear only in
+      prose"*, and `0059` repeated it as PERMANENT guidance. **Measured:
+      GROUNDWORK §7d IS the Registry seed table, ratified wholesale by
+      the founder in D-048**, its header declaring these *"LIVING
+      values: sealed, versioned, founder-signed, and — where a value
+      guards a floor — re-touch the approval machinery per W3-5"* —
+      W3-5 being the exact cure §5.6's threshold sentence cites. Row 6
+      the magnitude guard · row 9 the doubt-expansion ceiling · row 10
+      the depth bound. **The operative half was true and the
+      JUSTIFICATION was false — and the justification is the half a
+      reader inherits**, steering the ApprovalToken's builder away from
+      the very table D-048 binds to W3-5. Absences now CITE the ratified
+      value they are not consuming. `understand/pipeline.py` already
+      carried this convention from a door that made the same correction
+      there: **a number is LAW-QUOTED or INVENTED, and calling a quoted
+      one ABSENT is flattery in the other direction.**
+
+      **⚠ P1 · I FILED THE DOUBT SWITCH UNDER THE RATIFIED CEILING'S
+      NAME.** §5.6's ceiling is row 9's 10% of tenant population;
+      nothing here measures a population (step 2, which would, is
+      unbuilt). **And under the law's name it made my own referee DEAD
+      CODE for that key** — the switch dict is never empty, so the one
+      threshold that most needed refusing as absent was the one silently
+      satisfied. **THE ASYMMETRY IS WHAT MAKES IT A DEFECT AND NOT A
+      JUDGEMENT CALL: I declared one unconsumed threshold absent,
+      correctly, and silently substituted its sibling.**
+
+      **⚠ P1 · THE PIECE'S CENTRAL PROPERTY WAS UNWITNESSED AT ITS ONE
+      SEAM.** The door replaced `thresholds=dict(expansion.thresholds)`
+      with a fabricated set (depth 999, doubt on) and **81 tests stayed
+      green**. Both my witnesses assert what `expand()` RETURNS; the
+      seal's fixtures build thresholds by hand; nothing ran the chain.
+      **The commit's whole thesis rested on a link no test held** — and
+      I had written the diagnosis of exactly this disease in that same
+      commit while curing it on the wrong side of the seam. There is now
+      an end-to-end witness (real traversal → resolution → dedupe →
+      immutable row) and **the door's sabotage, re-run verbatim, is
+      CAUGHT.**
+
+      **THE REST, ALL DEMONSTRATED, ALL CURED:** the referee exempted
+      EVERY name via `isinstance(int)` — and `isinstance(False, int)` is
+      True — so `magnitude_seeds: 0` and `: False` sealed as absences
+      saying nothing about themselves · an unvalidated FREE-FORM caller
+      payload reached the immutable row, beside a `criteria_version`
+      routed through the naming predicate for exactly that reason;
+      content sealed there has no reference indirection and can never
+      shred (§5.6, D-023.1) · the caller-set walk matched only
+      `ast.Name`, so a real `contract.is_name_shaped(t)` call site
+      appeared with the guard SILENT — **my "derives from the import
+      graph" claim held for one call style out of two** · the seal's
+      comment promised *"adds only what it alone knows"* while
+      `update()` overwrote what a step recorded · `_as_of_utc` accepted
+      a NAIVE datetime and localized it in the HOST's zone — the
+      timezone defect one layer below the one this piece cured, under a
+      comment saying no session setting could move it.
+
+      **AND I DELETED A FUNCTION MID-CURE.** The region-replace that
+      rewrote `NO_MAGNITUDE_SEEDS` swallowed `_as_of_utc`'s DEFINITION
+      while its call site survived; a later anchor failure exposed it.
+      **A REGION REPLACE IS A DELETION OF EVERYTHING IN THE REGION —
+      check what else lives between the anchors.**
+
+      **TEN SABOTAGES, TEN CAUGHT** (green baseline each time, bytecode
+      purged, failure KIND checked). Three survived first and each was a
+      missing witness: the naive `as_of`, the overwrite, the defaulted
+      ceiling.
+
+      **NOT CURED, DOCKETED:** the door's finding 7 — the impact WINDOW
+      (`window_start`/`window_end`) and `now` are consumed by step 3 and
+      reach NO seal, though they decide who is in the set and every
+      `stale` flag. §5.6's durable property survives (digest
+      verification against the sealed snapshot still works), but
+      `Audience.thresholds`' docstring claims *"the thresholds every
+      step consumed"* and the step carrying it consumes three inputs it
+      does not carry. **Re-running the computation from the sealed row
+      is not possible.**
+
+      Oracle GREEN: **637 tests**, pins ✓, apply ✓ over **60** migration
+      files `0001`–`0060` (measured before writing).
+
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
       defined = collected = ran, 47 migration files `0001`–`0047`).
