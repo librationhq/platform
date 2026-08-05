@@ -740,6 +740,57 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 3's EPOCH LEG — BUILT (uncommitted while the suite
+      runs; NOTHING PUSHES UNTIL IT REPORTS). ──**
+      **⚠⚠ LOCK 3 IS NOT COMPLETE AND THIS MODULE IS NOT IT.** Three of
+      §5.6.3's four checks are blocked on machinery that does not
+      exist — SEC-17 on CONTENT (not on a column), the kill switch on
+      storage, the cap on **Q-22's unratified value**. The module's own
+      header says this before it says anything else.
+
+      **⚠⚠ MY FIRST "FENCE" DID NOT FENCE, AND MY OWN WITNESS CAUGHT
+      IT.** I put the RECOMPUTED epoch in the UPDATE's WHERE clause and
+      compared it to the stored one — but **`claimed_epoch` never moves
+      when a token is revoked, so it can never disagree with a value
+      derived from the same read.** If the recomputation happened before
+      the revocation landed, the two matched and the send proceeded.
+      **That is check-then-hope wearing a WHERE clause — precisely what
+      §5.7 calls "a race, not a lock", in the module written to cure
+      it.** The fence now RE-DERIVES the authorization from its source
+      tables inside the statement: the notice still `approved` with this
+      approval, the LIVE token set still equal to the pinned one, the
+      graph release still equal — so a revocation landing at any point
+      before the UPDATE executes makes it match nothing.
+      **THE RED-FIRST TEST IS WHAT FOUND THIS**, one turn after a door
+      had to find the equivalent for me.
+
+      **THE EPOCH DECLARES WHAT IT CANNOT CARRY.** §5.7 names four
+      components; **two have no storage**, and an epoch that silently
+      omitted them would let a worker compare-and-proceed while unable
+      to detect a freeze or a cap change, under a comment saying it can.
+      `FREEZE_NOT_STORED` cites `0002`'s own comment (the only trace of
+      a freeze in the whole schema is the epoch's description of what it
+      pins); `POLICY_CAP_NOT_STORED` cites Q-22. **Same discipline as
+      the criteria engine's `not_consumed()`, for the same reason.**
+
+      **NINE SABOTAGES; FIVE SURVIVED THE FIRST ROUND AND THREE OF THOSE
+      WERE ONE SHAPE:** the fence caught the case, so removing the
+      EARLY check changed nothing observable — **a witness satisfied by
+      a different layer.** Cured by racing the mutation to the seam
+      where only the fence can see it (notice withdrawn after the
+      comparison; graph release moved after it), and by feeding the
+      referee an epoch short a component. **AND THE TWO THAT REMAIN ARE
+      NAMED IN THE CODE AS COURTESY, NOT LOCK:** the claimant check and
+      the notice re-read give a caller a sentence instead of a bare
+      "rowcount 0" — **the fence is what makes them unnecessary, which
+      is the right order for a lock and its courtesies.**
+
+      **NOTHING SENDS.** `proceed_to_wire` authorizes a call it does not
+      make; there is no provider. **So "zero provider calls" is
+      trivially true here and MUST NOT be reported as AC-2's worker-race
+      leg met** — that leg needs 200 trials × 2 channels against a real
+      wire.
+
       **── PIECE 3 · THE ACTION-PLANE LOCK — SCOPE DECLARED BEFORE
       CODE, AND IT IS NOT WHAT LOCKS 1 AND 2 WERE ──**
       §5.6.3 verbatim: *"the send worker independently re-verifies

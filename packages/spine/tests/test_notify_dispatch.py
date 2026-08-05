@@ -1,0 +1,331 @@
+"""§5.7's AUTHORIZATION EPOCH — lock 3's one buildable leg.
+
+*"every outbox claim pins the **authorization epoch** at claim time —
+approval row + version, kill-switch/send-freeze state version,
+policy-cap version, graph release — and the provider call is lawful
+only while that epoch is CURRENT: any revocation, freeze, cap change,
+or release change bumps the epoch, and a stale-epoch claimant **fails
+closed back to re-validation before the wire** (compare-and-proceed
+inside the claim, not check-then-hope before it)."*
+"""
+import hashlib
+import json
+import sys
+import pathlib
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.criteria.people import (  # noqa: E402
+    Audience, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, Recipient,
+    dedupe, seal_assessment)
+from packages.spine.notify.compose import (  # noqa: E402
+    compose_notice, record_approval)
+from packages.spine.notify.dispatch import (  # noqa: E402
+    EPOCH_COMPONENTS, EpochStale, claim_for_send, current_epoch,
+    proceed_to_wire)
+from packages.spine.notify.token import issue_token  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+RELEASE = "meridian-ridge-graph/v0"
+APPROVER = "dean-rivera"
+_NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
+
+
+class AuthorizationEpoch(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _approved_notice(self, *, people=8, prefix="member"):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,0)", (T1, card))
+        recipients = tuple(
+            Recipient(member_ref=f"{prefix}-{i:02d}",
+                      entity_ref=f"space-{i % 3}",
+                      entity_path=((f"space-{i % 3}", "contains",
+                                    f"space-{i % 3}"),),
+                      relation="residence", source="sis.housing",
+                      as_of=_NOW - timedelta(hours=1),
+                      membership_ref=hashlib.blake2b(
+                          f"{prefix}/{i}".encode(),
+                          digest_size=8).hexdigest())
+            for i in range(people))
+        seal_assessment(self.conn, audience=dedupe(Audience(
+            recipients=recipients, tenant_id=T1, card_id=card,
+            release_id=RELEASE,
+            ontology_release="synthetic-campus-ontology/v0",
+            freshness_threshold_seconds=172800,
+            thresholds={"depth_bound": 3,
+                        "doubt_expansion": {"doubt": False,
+                                            "relations": None}})),
+            criteria_version="criteria/v1",
+            registry_thresholds={
+                "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=0, owner_ref="ops-lead")
+        approval = record_approval(self.conn, tenant_id=T1,
+                                   notice_id=notice, approver_ref=APPROVER,
+                                   reason="the floor below is affected")
+        token = issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                            kind="case")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": notice})))
+            outbox = str(cur.fetchone()[0])
+        return card, notice, approval, token, outbox
+
+    # ── the epoch names what it cannot carry ─────────────────────────
+    def test_THE_EPOCH_CARRIES_EVERY_COMPONENT_SECTION_5_7_NAMES(self):
+        """§5.7 names FOUR: *"approval row + version, kill-switch/
+        send-freeze state version, policy-cap version, graph release"*.
+        **Two have no storage in this repo** — measured across
+        `0001`–`0065`, the only trace of a freeze is `0002`'s own comment
+        describing what the epoch pins. **An epoch that silently omitted
+        them would let a worker compare-and-proceed while unable to
+        detect a freeze or a cap change**, under a comment saying it
+        can. They are DECLARED ABSENT instead."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        epoch = current_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        for name in EPOCH_COMPONENTS:
+            self.assertIn(name, epoch,
+                          f"§5.7 names {name} and the epoch has no such "
+                          f"key — a stale-epoch claimant could not be "
+                          f"detected on that axis")
+        self.assertFalse(epoch["freeze_state"]["stored"])
+        self.assertFalse(epoch["policy_cap"]["stored"])
+        self.assertIn("0002", epoch["freeze_state"]["why"],
+                      "the absence does not cite where the repo says "
+                      "this version is expected")
+        self.assertTrue(epoch["approval"])
+        self.assertEqual(epoch["graph_release"], RELEASE)
+
+    # ── the fence itself ─────────────────────────────────────────────
+    def test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED(self):
+        """§5.7's own reason for existing: *"a worker paused after its
+        final preflight check, its approval revoked or the freeze
+        engaged, resumes and still calls the provider — checks without a
+        fence are a race, not a lock."*"""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        with self.conn.cursor() as cur:      # the revocation lands
+            cur.execute("UPDATE spine.approval_tokens SET revoked_at = now() "
+                        "WHERE token_id = %s", (token,))
+        with self.assertRaises(EpochStale) as caught:
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                            claimant="worker-one")
+        self.assertIn("approval", str(caught.exception))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, claimant FROM spine.outbox WHERE "
+                        "outbox_id = %s", (outbox,))
+            state, claimant = cur.fetchone()
+        self.assertEqual(state, "pending",
+                         "a stale-epoch claimant did not fail CLOSED back "
+                         "to re-validation — §5.7's words")
+        self.assertIsNone(claimant)
+
+    def test_AN_UNCHANGED_EPOCH_PROCEEDS(self):
+        """The fence must not refuse the lawful case, or it is the
+        defect it guards against."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                        claimant="worker-one")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                        (outbox,))
+            self.assertEqual(cur.fetchone()[0], "executed")
+
+    def test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT(self):
+        """*"compare-and-proceed inside the claim, not check-then-hope
+        before it."* The transition to `executed` carries the epoch in
+        its own WHERE clause, so a revocation landing between the
+        comparison and the write cannot slip through: the UPDATE
+        matches nothing and the claimant fails closed."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        import packages.spine.notify.dispatch as dispatch_mod
+        real = dispatch_mod.current_epoch
+
+        def race(conn, **kw):
+            epoch = real(conn, **kw)          # the worker's comparison…
+            with other.cursor() as cur:       # …then the revocation lands
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("UPDATE spine.approval_tokens SET "
+                            "revoked_at = now() WHERE token_id = %s", (token,))
+            return epoch
+
+        dispatch_mod.current_epoch = race
+        try:
+            with self.assertRaises(EpochStale):
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="worker-one")
+        finally:
+            dispatch_mod.current_epoch = real
+            other.close()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                        (outbox,))
+            self.assertEqual(
+                cur.fetchone()[0], "pending",
+                "the wire was reached with an authorization revoked "
+                "after the comparison — that is check-then-hope")
+
+    def _race(self, outbox, mutate):
+        """Land `mutate` in ANOTHER connection at the seam between the
+        worker's recomputation and its write — the interleaving §5.7
+        exists for. Returns the outbox state afterwards."""
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        import packages.spine.notify.dispatch as dispatch_mod
+        real = dispatch_mod.current_epoch
+
+        def race(conn, **kw):
+            epoch = real(conn, **kw)
+            with other.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                mutate(cur)
+            return epoch
+
+        dispatch_mod.current_epoch = race
+        try:
+            with self.assertRaises(EpochStale):
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="worker-one")
+        finally:
+            dispatch_mod.current_epoch = real
+            other.close()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                        (outbox,))
+            return cur.fetchone()[0]
+
+    def test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE(self):
+        """**THE FENCE'S OWN NOTICE LEG, witnessed where only the fence
+        can catch it.** The sibling test withdraws the notice BEFORE the
+        recomputation, so `current_epoch` refuses first and the fence's
+        `n.state = 'approved'` clause is never exercised — a sabotage of
+        it survived. This lands the withdrawal at the seam."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        state = self._race(outbox, lambda cur: cur.execute(
+            "UPDATE spine.notices SET state = 'withdrawn' "
+            "WHERE notice_id = %s", (notice,)))
+        self.assertEqual(state, "pending",
+                         "a notice withdrawn after the comparison still "
+                         "authorized a send")
+
+    def test_A_RELEASE_CHANGED_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE(self):
+        """§5.7: *"any revocation, freeze, cap change, or **release
+        change** bumps the epoch."* Nothing witnessed the release leg,
+        and a sabotage removing it from the fence survived."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        # a NEWER assessment on the same card, under a different release
+        def reassess(cur):
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count) VALUES "
+                "(%s,%s,'criteria/v1','issue-taxonomy/v0',%s,'{}',1)",
+                (T1, card, bytes(range(32))))
+        self.assertEqual(self._race(outbox, reassess), "pending",
+                         "the graph release moved after the comparison "
+                         "and the send was still authorized")
+
+    def test_AN_EPOCH_MISSING_A_COMPONENT_IS_REFUSED(self):
+        """The referee over §5.7's list, which nothing exercised: a
+        sabotage deleting it survived because `current_epoch` always
+        produces all four. **An epoch short a component would compare
+        equal on an axis it never looked at.**"""
+        card, notice, approval, token, outbox = self._approved_notice()
+        full = current_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        for missing in EPOCH_COMPONENTS:
+            short = {k: v for k, v in full.items() if k != missing}
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.outbox SET state = 'claimed', "
+                            "claimant = 'worker-one', claimed_at = now(), "
+                            "lease_expires_at = now() + interval '60 s', "
+                            "claimed_epoch = %s WHERE outbox_id = %s",
+                            (json.dumps(short), outbox))
+            with self.assertRaises(EpochStale) as caught:
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="worker-one")
+            self.assertIn(missing, str(caught.exception))
+
+    def test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED(self):
+        """Claims are single-claimant leases. A second worker holding
+        no claim must not carry someone else's to the wire."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                            claimant="worker-two")
+
+    def test_THE_WORKER_REREADS_THE_APPROVAL_RATHER_THAN_TRUSTING_THE_CLAIM(self):
+        """Lock 3 is an INDEPENDENT re-verification. A notice whose
+        approval is missing at the wire must not send because the claim
+        once said it was fine."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'withdrawn' "
+                        "WHERE notice_id = %s", (notice,))
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                            claimant="worker-one")
+
+    def test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT(self):
+        card, notice, approval, token, outbox = self._approved_notice()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id','',false)")
+        try:
+            for call in (
+                    lambda: current_epoch(self.conn, tenant_id=T1,
+                                          notice_id=notice),
+                    lambda: claim_for_send(self.conn, tenant_id=T1,
+                                           outbox_id=outbox,
+                                           claimant="w", lease_seconds=60),
+                    lambda: proceed_to_wire(self.conn, tenant_id=T1,
+                                            outbox_id=outbox, claimant="w")):
+                with self.assertRaises(Exception) as caught:
+                    call()
+                self.assertIn("row-level security matches nothing",
+                              str(caught.exception))
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+
+
+if __name__ == "__main__":
+    unittest.main()
