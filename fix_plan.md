@@ -740,6 +740,52 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 2 · COMPOSITION — BUILT (uncommitted at time of
+      writing; the suite is still running and NOTHING IS PUSHED UNTIL IT
+      FINISHES). ──**
+      **F6 IS DISCHARGED.** `snapshot_commitment` has a caller at last:
+      `record_approval` writes `approvals.snapshot_digest` from it, so
+      the four-column composite finally BINDS an approval instead of
+      existing beside one. The claim I struck two rounds ago can now be
+      made — **and only because the door refused to let me make it
+      early.**
+      **WHAT LANDED:** `rendering_artifact` builds §5.6's canonical
+      rendering artifact in the RESTRAINED form (count + criteria trace
+      + k-thresholded sample by reference), because that is the form
+      that gets STORED and HASHED — **a stored full list would be an
+      export by another name**, and §5.6 says full lists *"render only
+      inside a live approval and are never exportable"* · `artifact_hash`
+      binds refs and structure via `commit_fields`, reusing the encoding
+      a golden vector already pins rather than minting a second one
+      nobody witnesses · `compose_notice` drafts and **goes no further**
+      · `record_approval` engages **lock 2**, `0004`'s
+      `approval_before_flight`.
+      **k = 5 WAS LOOKED UP, NOT INVENTED** (GROUNDWORK §7d row 21).
+      **THE INTERPRETIVE CHOICE IS DECLARED IN THE CODE**, not buried:
+      k is read as BOTH a sample size and a floor, because a sample of 3
+      from an audience of 3 is the audience — named as the line to
+      change if the founder reads it otherwise.
+
+      **SIX SABOTAGES SURVIVED THE FIRST ROUND, ALL MISSING WITNESSES:**
+      cross-card composition · an approval with no recorded reason · a
+      notice in flight re-approved · the tenancy guard on two entry
+      points · **and the determinism witness, which is the instructive
+      one: it called `rendering_artifact` TWICE AND COMPARED, so a
+      sabotage drawing the sample from a SET survived** — set order is
+      stable within one process, and two agreeing calls prove nothing
+      about the cross-process reproducibility `rendering_hash` needs.
+      **ASSERT THE PROPERTY (the sorted first k), NOT THE PROXY.**
+
+      **NOT DONE, NAMED:** the CAS on the draft is **defensive and its
+      sabotage SURVIVES** — the `state != "draft"` check already refuses
+      a notice in flight, so the CAS earns its place only against an
+      interleaving a single-threaded test cannot create. **Said in the
+      code rather than left to read as a live guard, and the concurrency
+      witness is docketed** — G-17 paid for a FALSE PROOF about exactly
+      this kind of race. · the console's byte-derivable rendering
+      (S3-10) and SEC-14's `access.audience_viewed` seal are OUT because
+      neither surface exists · lock 3 is unbuilt · nothing sends.
+
       **── PIECE 2 · COMPOSITION — SCOPE DECLARED BEFORE CODE ──**
       **IN:** a notice drafted from a §5.5 audience · the **CANONICAL
       RENDERING ARTIFACT** §5.6 names — *"content, audience count and
