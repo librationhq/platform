@@ -740,6 +740,70 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 3 · THE ACTION-PLANE LOCK — SCOPE DECLARED BEFORE
+      CODE, AND IT IS NOT WHAT LOCKS 1 AND 2 WERE ──**
+      §5.6.3 verbatim: *"the send worker independently re-verifies
+      approval, policy floors, **blast-radius caps** (recipient count vs
+      cap → over-cap requires distinct re-approval, E9.2), and the
+      **kill switch** (tenant + global send-freeze flags, drilled)
+      before any provider call — and **re-checks
+      `approval.rendering_hash == notice.current_render_hash`** so an
+      approval can never be replayed onto a different or mutated notice
+      (cures SEC-17)."*
+
+      **⚠⚠ MEASURED BEFORE DESIGNING, AND IT CHANGES THE SHAPE OF THE
+      PIECE: NONE OF LOCK 3's STATE EXISTS.**
+      · **`notices.current_render_hash` — ABSENT.** Grepped across
+        `db/migrations/` and `packages/`: the column SEC-17's recheck
+        compares against does not exist anywhere.
+      · **KILL SWITCH / SEND-FREEZE FLAGS — ABSENT.** The only mention
+        in the whole schema is `0002`'s comment describing what the
+        epoch *pins*: *"approval row + version, freeze-state version,
+        policy-cap version, graph release"*. **The epoch names four
+        versions and the repo stores one of them.**
+      · **BLAST-RADIUS CAP STORAGE — ABSENT**, and the two ratified
+        Registry rows nearby are NOT this cap: §7d row 6 is §5.5's
+        magnitude guard and row 7 is §5.6/B-5's envelope tolerance,
+        **which is explicitly OUT of this slice's scope.** E9.2's cap
+        has no ratified value I can find.
+      · **PRESENT:** `spine.outbox.claimed_epoch` + `lease_shape`
+        (`0002`) — FX-4's epoch machinery, and only that.
+      **THIS IS THE OPPOSITE OF LOCKS 1 AND 2**, where I found the
+      schema already ratified and wrote no migration. Here the CONCEPTS
+      are ratified and the STORAGE is not.
+
+      **⚠ AND ONE DEPENDENCY IS DEEPER THAN STORAGE. SEC-17 CANNOT BE
+      BUILT YET, AND NOT BECAUSE OF A MISSING COLUMN.** The recheck
+      compares the approval's rendering hash to the NOTICE's current
+      render — but **a notice has no content** (piece 2's named gap:
+      `spine.notices` has no content column, nothing composes the eight
+      D-047 questions, `assertion_ratifications` unused since `0007`).
+      A "current render hash" of a notice with no content would be a
+      hash of nothing, and adding the column would let a reader believe
+      SEC-17 was enforced when the thing it protects does not exist.
+      **SEC-17 IS BLOCKED ON THE CONTENT PIECE, and that is a finding,
+      not a scoping preference.**
+
+      **IN SCOPE:** the worker's independent re-verification of what CAN
+      be verified today — **the approval exists and matches the notice**
+      (lock 2's row, re-read at the wire rather than trusted from the
+      claim) and **the §5.7 AUTHORIZATION EPOCH: pinned at claim time,
+      CURRENT at the wire, compare-and-proceed INSIDE the claim** — the
+      law's own words are *"not check-then-hope before it"*, and this is
+      the leg `0002` already carries state for.
+      **OUT, DECLARED NOW:** **SEC-17's render-hash recheck** (blocked
+      on content, above) · **the kill switch** and **blast-radius caps**
+      — their storage is absent AND E9.2's cap has no ratified value;
+      **inventing either would be fabricating a floor, which this
+      campaign has paid for repeatedly** · the two channels and any
+      provider · **INVALIDATION-ON-REASSESSMENT (Q-19)** · quiet hours ·
+      B-5 · §5.6a · AC-2's full floor (**Q-20**).
+      **SO LOCK 3 WILL NOT BE COMPLETE WHEN THIS PIECE CLOSES**, and the
+      close must say so in those words. Three of §5.6.3's four checks
+      are blocked on machinery that does not exist, and the fourth —
+      the epoch — is the one worth building now because its state is
+      already ratified and sitting unused.
+
       **── PIECE 2 · ADMITTED on the THIRD door round. ──**
       *"The two P0s and the P1 are dead. I re-ran my round-2 attack
       verbatim rather than trusting your witness: composing against the
