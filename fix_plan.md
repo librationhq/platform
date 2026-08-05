@@ -491,8 +491,74 @@ sorted; checked items are pruned once their proof is in the record.*
       **the worker-restraint law has no AC number and is the gravest
       obligation here.**
 
-- [ ] **G-20 · VERTICAL SLICE 8 — COMPOSITION + THE THREE-LOCK APPROVAL
-      INVARIANT** [OPENED 2026-08-05]. §6 Phase 1's EIGHTH ruled item,
+- [ ] **G-20 · THREE-LOCK APPROVAL INVARIANT — THREE PIECES BUILT AND
+      DOOR-CONFIRMED (2026-08-05). NOT CLOSED: LOCK 3 IS INCOMPLETE BY
+      DESIGN.**
+      **SAY WHAT IS NOT DONE FIRST — and this is not a residual list, it
+      is the reason the item stays open:**
+      **① LOCK 3 (the action-plane lock) HAS FOUR CHECKS + SEC-17, AND
+      ONE IS BUILT.** §5.6.3: approval · POLICY FLOORS · blast-radius
+      caps · kill switch · then SEC-17. **Built: the §5.7 authorization
+      epoch** (the approval leg, re-derived at the wire). **Blocked, and
+      why:** policy floors (no storage) · the kill switch (no storage —
+      the epoch's own `0002` comment names a "freeze-state version" the
+      repo never stores) · **E9.2's cap (Q-22, no ratified value — his)**
+      · **SEC-17's CONTENT term** (a notice has no content, so a render
+      hash of it hashes nothing; the RECOMPUTABLE part is enforced at
+      the fence). **These are three of §5.6.3's own obligations, and
+      naming them as blocked is the honest state, not a deferral I
+      chose.**
+      **② NOTHING SENDS.** `proceed_to_wire` authorizes a call it does
+      not make; there is no provider. **So AC-2's worker-race leg (200
+      trials × 2 channels against a real wire) is UNMET and MUST NOT be
+      reported as met** — the epoch is provable with zero providers,
+      which is exactly why "zero provider calls" here proves nothing
+      about that leg.
+      **③ NO REAPER, NO DEAD-LETTER** — both in §5.7's own quoted
+      sentence. A stuck claim is a notification that silently never goes
+      out (§5.6a). Named in the code, not built; they belong with the
+      §8.1 page surface, which does not exist.
+      **④ A LAWFUL WITHIN-BAND RECOMPUTE IS A PERMANENT SILENT
+      UNDELIVERABLE**, a NOTICE PAST `approved` CAN NEVER BE WORKED
+      (harm_correction re-notify lands there), and the artifact change
+      is a COMPATIBILITY BREAK on an INSERT-only table — all declared in
+      `dispatch.py`'s header.
+      **⑤ THE ARTIFACT HAS NO `content`** (its own piece), the SHRED
+      CLOCK the sampled refs ride is UNBUILT (for `high_need` a ref
+      outlives the member's own E10.6 revocation), the artifact is
+      CARD-scoped while a notice is per-`audience_idx`, and "newest"
+      ties break on `gen_random_uuid()`.
+
+      **WHAT IS BUILT, AND PROVEN:** **Lock 1 (type)** — an
+      `ApprovalToken` an ordinary caller cannot forge (`InitVar`
+      capability; the honest claim is "a forgery must be deliberate and
+      visible in a diff", never "unforgeable") binding a four-column
+      snapshot commitment. **Composition** — the canonical rendering
+      artifact in its restrained, shred-compatible form (count +
+      criteria trace + a k=5 sample BY PERSON-REFERENCE, no person
+      beside a place), `rendering_hash` over it, `snapshot_digest` bound
+      via `snapshot_commitment` (**F6's discharge — the caller it never
+      had**). **Lock 2 (schema)** — `record_approval` engaging `0004`'s
+      `approval_before_flight`, a named human + recorded reason, and the
+      approval re-read at the wire. **The §5.7 epoch** — pinned at claim
+      time, compare-and-proceed INSIDE the claim by re-deriving from
+      source tables, refusing a caller's open transaction. No migration
+      for any of it: the schema was ratified in `0002`/`0004`/`0006`.
+
+      **THE COST, HONESTLY: THREE PIECES, TEN DOOR ROUNDS, AND EVERY
+      FINDING WAS A CLAIM THAT READ AS CAREFUL AND WAS FALSE.** A fixture
+      that manufactured a world where the code worked (I sampled a field
+      the producer I wrote deliberately does not emit); an epoch that
+      compared claim-time to wire-time and never to what the human
+      SIGNED; a fence that compared two values read at the same moment;
+      a connection contract that checked the mode, not the transaction —
+      so the defect returned through the check written to prevent it; a
+      list of what was missing that was itself missing an item; a
+      concession too WIDE that left a real hole open. **Every P0 and P1
+      was mine, and every one was found by a door I could not answer
+      until it had.**
+
+      [OPENED 2026-08-05]. §6 Phase 1's EIGHTH ruled item,
       read verbatim from GROUNDWORK.md:213 — *"… criteria engine v1 … →
       **composition + the three-lock approval invariant** → delivery on
       the member web surface's inbox …"*.
