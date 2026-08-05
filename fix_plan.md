@@ -60,16 +60,43 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~01:40 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~03:00 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (seam-1a residual close-out), on `27e32ac` (the
-> cure — oracle GREEN EXIT=0: drift · card · canon-pins · spine-statespec
-> · db-apply, over migrations `0001`–`0065`). THIS commit is comment /
-> witness-honesty ONLY (behavior identical to `27e32ac`); the affected
-> witness `test_walking_skeleton` is **5/5** (measured by the verification
-> door and re-confirmed here). The oracle's behavioral gates do not read
-> comment text, so its GREEN carries forward unchanged.
+> Head = **`36e80ae`** (main, pushed, GREEN — the pre-1b tree; oracle
+> EXIT=0 at its base `e245ed6`, `36e80ae` is ledger-only on top). Clean.
+>
+> **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
+> OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are
+> built RED-first and sabotage-confirmed (2/2 in isolation: a confident
+> card walks received→understanding→triaged→routed on the seeded campus;
+> a triage_review card is left for a human; a double-seal of
+> `understand.pipeline_completed` is caught). **But walk.py is the FIRST
+> production caller of `run_pipeline`, which fires
+> `test_the_INTERSTITIAL_debt_has_a_tripwire` BY DESIGN** — §5.1a(iii)'s
+> "elevate the 911 line to a prominent interstitial under an open breaker"
+> is now DUE, and cannot be built truthfully until **Q-14 (where breaker
+> state lives) is answered by the founder.** `fix_plan.md:6517` makes
+> acting on the parked Q-14 a **campaign P0**, so 1b MUST NOT ship until he
+> rules. The built code is preserved verbatim on local branch
+> **`wip/g22-1b-blocked-q14`** (`1d702a2`); cherry-pick onto main once
+> Q-14 is ruled and the interstitial is built. **Measurement lesson: when
+> adding a caller of a function, grep its callers' guards FIRST — the 1b
+> scope missed this tripwire; the gate caught it.**
+>
+> **▶ FOUNDER — Q-14 IS NOW DUE (it gates the wire's front).** The tripwire
+> fired exactly as designed the day a production caller appeared. The
+> question: where does breaker (`ProviderHealth`) state live so a
+> long-lived caller can make `is_open` meaningful for the member intake
+> surface? Until ruled, the wire (1b, then 1c) cannot complete.
+>
+> **▶ PIVOT (unblocked, route-don't-halt): THE PROOF SPINE (arc step 2)
+> over 1a's back-seam events.** It does NOT call `run_pipeline` (no
+> tripwire), needs NO migration (0002 + `store/fold.py` ready), and proves
+> the covenant core (assessment→approval→authorization). Next: emit
+> `notice.drafted`/`approved`/`dispatched` at compose / record_approval /
+> proceed_to_wire, `fold_staging` the walk's staged events, and a witness
+> that the chain links verify (recompute `sha256(prev‖canonical)`).
 >
 > **▶ G-22 SEAM 1a — FIRST DOOR REFUSED, NOW CURED (this commit).** The
 > door was RIGHT. Its headline (F1): the first commit claimed "the six
