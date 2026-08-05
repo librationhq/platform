@@ -6463,6 +6463,34 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-22 (P1) — E9.2's BLAST-RADIUS CAP HAS NO RATIFIED VALUE, AND IT IS
+  A COVENANT NUMBER.** [raised 2026-08-05, G-20 piece 3 scope pass].
+  §5.6.3 makes the send worker check *"blast-radius caps (recipient
+  count vs cap → over-cap requires **distinct re-approval**, E9.2)"*
+  before any provider call. **Measured: no such cap exists.** GROUNDWORK
+  §7d's nearest rows are NOT it — row 6 is §5.5's living-audience
+  magnitude guard (>5%/>25, a PARKING trigger) and row 7 is §5.6/B-5's
+  approved-audience envelope tolerance (+10%/+20, a RE-TOUCH trigger).
+  E9.2's cap is a third thing: **the number of people a single named
+  human's approval may reach before a SECOND approval is required.**
+  **Why it is yours and not mine:** that number is a statement about how
+  much reach one person's signature carries — how many strangers a
+  single human can decide to interrupt at 2 a.m. on their own authority.
+  It is the same species of decision as the doubt-expansion ceiling and
+  the magnitude bands, both of which you ratified in D-048's table.
+  **Inventing it would be fabricating a floor**, and this campaign has
+  paid for that more than once; naming an absent registry rather than
+  filling it is the discipline that has held.
+  **Also absent, and cheaper — I can build these once you rule the cap,
+  or sooner if you say so:** kill-switch / send-freeze flag storage
+  (tenant + global; `0002`'s epoch comment already names "freeze-state
+  version" as something it pins, so the epoch expects a version the
+  repo does not store), and policy-cap version storage. **Neither
+  invents a value; both are mechanism.** The cap alone is the ruling.
+  **Not urgent — nothing sends** — but three of §5.6.3's four checks
+  are blocked on this and on the content piece, so lock 3 cannot be
+  completed without it.
+
 - **Q-21 (P1) — THE MERGE GATE IS RED ON A PRE-EXISTING TEST, AND I
   CANNOT REPRODUCE IT.** [raised 2026-08-05].
   `test_client.py::test_a_REFUSED_connection_is_not_dressed_as_a_timeout`
