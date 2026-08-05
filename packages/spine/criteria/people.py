@@ -794,9 +794,17 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
     `is_name_shaped` in this same INSERT for exactly that reason; this
     is the law its neighbours in the same statement were missing.
 
-    A name-shaped token cannot hold a sentence (no space, <=64 chars),
-    so an ontology release, an edge-type name and a rule version all
-    pass while prose does not."""
+    **WHAT THE ALPHABET DOES, STATED HONESTLY — because I claimed more
+    than it does and a door caught it against the predicate's OWN
+    docstring:** *"Deliberately NOT the shield: shape cannot tell a node
+    id from a sentence in the same alphabet."* `[!-~]{1,64}` refuses
+    WHITESPACE and bounds LENGTH. It does not refuse a sentence —
+    `shape_cannot_tell_a_node_id_from_a_sentence` passes, and so does
+    `AB1234`, which is exactly the shape of a `member_ref`.
+
+    So this bounds free prose and refuses the obvious paste. It does NOT
+    make the column shred-safe by construction, and `0063` names that
+    residual rather than letting this comment imply it away."""
     if depth > 4:
         raise ValueError(
             f"threshold {where!r} nests deeper than a threshold needs "
@@ -860,6 +868,21 @@ def _assert_lawful_threshold(name: str, value) -> None:
             f"declaration but does not declare anything: it must say "
             f"consumed=False and cite the ratified value it is not "
             f"consuming")
+    # **A BARE BOOLEAN IS NOT A THRESHOLD, and admitting `bool` as a
+    # universal leaf re-opened a case the previous version refused.**
+    # `bool` has to be lawful NESTED (`doubt_expansion["doubt"]`), but
+    # at top level it means `magnitude_seeds: true` seals as an absence
+    # that says nothing about itself — the exact defect `not_consumed()`
+    # exists to prevent, closed for `0` and `False` one round earlier
+    # and reachable again through `True`. **Third cure in three rounds
+    # that weakened something; the general property is that a threshold
+    # is a QUANTITY or a DECLARATION, never a bare flag.**
+    if isinstance(value, bool):
+        raise ValueError(
+            f"threshold {name!r} is a bare boolean; a threshold is a "
+            f"quantity or a `not_consumed()` declaration, and `true` "
+            f"here would seal as an absence that says nothing about "
+            f"itself in a row that cannot be corrected")
     _assert_no_free_prose(name, value)
 
 
@@ -1076,6 +1099,22 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     for name, value in sorted(thresholds.items()):
         _assert_no_free_prose("<key>", name)
         _assert_lawful_threshold(name, value)
+    # **THE 500-CHARACTER CAP WAS PER FIELD, AND READ AS A BOUND ON
+    # QUANTITY.** A door sealed 50 lawful declarations — 48,522
+    # characters of caller prose in one immutable row — every field
+    # inside its cap. Same species as the depth bound: an engineering
+    # limit on what an uncorrectable row can be made to hold, not a
+    # ratified threshold, and stated as such.
+    prose = sum(len(v[k]) for v in thresholds.values()
+                if isinstance(v, dict) and "ratified_value" in v
+                for k in ("ratified_value", "why")
+                if isinstance(v[k], str))
+    if len(thresholds) > 32 or prose > 4000:
+        raise ValueError(
+            f"this assessment carries {len(thresholds)} thresholds and "
+            f"{prose} characters of citation prose; §5.6 names three "
+            f"and the row is INSERT-only, so the bound is on the ROW "
+            f"and not only on each field")
 
     with conn.transaction():
         with conn.cursor() as cur:

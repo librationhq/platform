@@ -954,12 +954,21 @@ class WorkOrderTest(unittest.TestCase):
             # `threshold_versions` must be a number, a bool, null, or a
             # name-shaped token, because that column has no reference
             # indirection and D-023.1's shred clock cannot reach it.
-            # The claim this entry makes deliberately: **shape IS
-            # sufficient there.** These are thresholds and provenance
-            # ids, never person-content — the alphabet's job is only to
-            # refuse a sentence, and the ONE place prose is admitted (a
-            # declared absence's citation) is bounded and named as a
-            # residual rather than passed through here.
+            # **THE CLAIM THIS ENTRY MAKES, CORRECTED — the first
+            # version reasoned from something this predicate's OWN
+            # docstring denies.** It said "the alphabet's job is only to
+            # refuse a sentence" and "never person-content". Neither is
+            # true: `[!-~]{1,64}` refuses WHITESPACE and bounds LENGTH,
+            # so `shape_cannot_tell_a_node_id_from_a_sentence` passes,
+            # and so does `AB1234` — the shape of a `member_ref`.
+            #
+            # The deliberate claim is narrower and is the real one: **a
+            # cheap bound is the right control for this column.** It
+            # refuses the obvious prose paste and caps what an
+            # uncorrectable row can hold, and it is NOT a shred-safety
+            # proof. What keeps person-content out is caller discipline,
+            # named as a residual in `0063` where the next reader meets
+            # it — not asserted here as though shape enforced it.
             "people._assert_no_free_prose",
         }, "the set of functions calling the shared naming predicate "
            "changed. If a caller APPEARED, add it here deliberately — "

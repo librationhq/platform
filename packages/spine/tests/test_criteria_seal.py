@@ -18,6 +18,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.criteria.people import (
     NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,
+    not_consumed,
     _assert_lawful_threshold, _assert_no_free_prose,  # noqa: E402
     Audience, Recipient, dedupe, seal_assessment)
 from packages.spine.tests import db_util  # noqa: E402
@@ -424,6 +425,50 @@ class SealAssessment(unittest.TestCase):
             "a key with spaces in it": 1}))
         with self.assertRaises(ValueError):
             self._seal(keyed)
+
+    def test_A_BARE_BOOLEAN_IS_NOT_A_THRESHOLD(self):
+        """**A REGRESSION THE TOTAL LAW INTRODUCED.** Making the law
+        universal meant admitting `bool` as a leaf — `doubt_expansion`
+        nests one — and that let a TOP-LEVEL `magnitude_seeds: true`
+        through, which the previous version refused. An absence of
+        `true` says nothing about itself, in a row that cannot be
+        corrected; that is the defect `not_consumed()` exists to
+        prevent, closed for `0` and `False` one round earlier."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        for seeds in (True, False):
+            with self.assertRaises(ValueError) as caught:
+                self._seal(aud, magnitude_seeds=seeds)
+            self.assertIn("magnitude_seeds", str(caught.exception))
+        # …and a NESTED bool stays lawful, where a bool means something.
+        self._seal(dedupe(self._aud((_r("member-1"),), thresholds={
+            "depth_bound": 3,
+            "doubt_expansion": {"doubt": True, "relations": ["below"]}})))
+
+    def test_THE_PROSE_BOUND_IS_ON_THE_ROW_NOT_ONLY_THE_FIELD(self):
+        """The 500-character cap read as a bound on quantity and bounded
+        one field at a time: a door sealed 50 lawful declarations —
+        48,522 characters of caller prose — into one immutable row, each
+        field inside its cap."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        # ① many keys and NO prose — the count limb alone. The first
+        #    version used 50 fat declarations, whose prose tripped the
+        #    other limb first, so dropping the count check stayed green:
+        #    **a two-limb guard needs a case only each limb can catch.**
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud, **{f"seed-{i}": i for i in range(40)})
+        self.assertIn("thresholds", str(caught.exception))
+        # ② FEW keys, much prose — the limb the first version of this
+        #    witness could not see, because 50 keys tripped the COUNT
+        #    before the prose was ever summed. Two limbs, two cases.
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud, **{f"seed-{i}": not_consumed(
+                ratified="x" * 450, why="y" * 450) for i in range(6)})
+        self.assertIn("characters of citation prose",
+                      str(caught.exception))
+        # …and a handful of ordinary declarations still seals.
+        self._seal(aud, extra=not_consumed(
+            ratified="GROUNDWORK §7d row 7 — envelope tolerance",
+            why="the B-5 envelope check is approval-side and unbuilt"))
 
     def test_A_THRESHOLD_CANNOT_NEST_WITHOUT_BOUND(self):
         """The recursion has a depth cap and nothing witnessed it — a
