@@ -16,6 +16,50 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-05 ~23:3x IST. THIS
+> SUPERSEDES THE STALE BANNER BELOW AND SETS THE ARC.**
+>
+> The founder was asked the strategic forks and chose all four of my
+> recommendations. **THE ARC IS THE PROVABLE WALKING SKELETON**, in
+> this order — a NEW goal, G-22, ahead of G-21 delivery:
+>   1. **Wire a real card end-to-end** intake→U1-U8→routing→work order→
+>      assignment→§5.5 criteria→composition→record_approval→issue_token→
+>      the pinned outbox item, **stopping at `proceed_to_wire`
+>      (authorized, UNSENT)**. Needs NO blocked ruling.
+>   2. **Per-tenant hash chain** over the sealed events.
+>   3. **Per-card Merkle index + TSA anchor.**
+>   4. **Verifier v0 — a skeptic runs it against an export**, no access
+>      to our systems.
+>   5. **Sealed proof-report export.**
+> **PROOF FIDELITY: REAL, not simulated** — real RFC-3161 trusted
+> timestamps and a STANDALONE verifier. A simulated proof is not a
+> proof; this is the differentiator that convinces a skeptical
+> GC/CISO/procurement, and it is the crown jewel of "proof that earns
+> trust" (D-014).
+>
+> **Q-19 IS RULED (see Queue): it depends on what changed** — a
+> criteria/content change invalidates (event), a within-band delta
+> rides the approval, out-of-band re-touches. **This unblocks G-19's
+> close and the correction cycle; it is now mine to build**, sequenced
+> with/after arc step 1 (it bites at the SECOND assessment).
+>
+> **SURFACE NORTH STAR (ruled, sequenced AFTER the proof spine): the
+> clickable PULSE demo becomes a REAL FRONTEND on this platform** — one
+> system, the shown thing IS the real thing. Not this arc; the arc's
+> proof spine is what it will render.
+>
+> **G-21 DELIVERY IS RE-SEQUENCED to after the proof spine** — a send
+> without proof is "just another tool"; the proof of the decision is
+> the differentiator. Its fork (channel order, kill switch, SES domain)
+> and Q-22 (the cap) stay the founder's, needed only when delivery
+> starts.
+>
+> **IMMEDIATE NEXT: measure the current orchestration (what wires to
+> what) BEFORE designing arc step 1** — locks 1/2 taught that much may
+> already exist. Then declare scope, build RED-FIRST one seam at a time,
+> a door on each.
+
+
 > **⏱ CURRENT STATE — 2026-08-04 ~19:45 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
@@ -6839,6 +6883,32 @@ sorted; checked items are pruned once their proof is in the record.*
   **Not urgent** (nothing sends today), but it blocks AC-2's honest
   close, and the same question will reach whoever builds delivery.
 
+- **Q-19 — RULED BY THE FOUNDER 2026-08-05: IT DEPENDS ON WHAT
+  CHANGED.** The seal PERFORMS a real domain transition or refuses —
+  it is not an append-only observation, and it is not always an event.
+  **THE RULE, in the founder's words ("it depends on what changed"),
+  mapped to §5.6's existing language:**
+  · **A criteria or content change after approval → INVALIDATES** the
+    approval: a domain event the approver must re-see. On a
+    not-yet-dispatched notice, back to `pending_approval`; on an
+    already-active notice, a `corrected` revision with a FRESH gate
+    (never a silent rewrite). `impact_deltas`' ratified `reassessed`
+    vocabulary comes alive; the transition is a CAS like
+    `route/apply.py::_commit`.
+  · **A within-band membership delta under UNCHANGED criteria → RIDES
+    the standing approval** (§5.6/B-5, §7d row 7: +10% or +20 members).
+    `expanded`, recorded, no re-gate.
+  · **Out-of-band growth → RE-TOUCHES the approver** (a fresh gate).
+  **THIS UNBLOCKS G-19's CLOSE** (the seal's REFINEMENT-literal-no-
+  transition is the defect this ruling resolves — door finding #5) AND
+  the correction cycle (§5.6's "already-active notice" half). It is now
+  MINE TO BUILD, no longer a parked question. **Build order: it belongs
+  with or right after the walking-skeleton wire, because the seal
+  finally gets a real caller there and the transition matters at the
+  SECOND assessment, not the first.** ⚠ Sequenced after arc step 1; the
+  first pass through the loop (first approval) does not exercise it.
+
+  --- ORIGINAL FRAMING (kept for the record) ---
 - **Q-19 (P1) — IS RE-ASSESSMENT A DOMAIN EVENT, OR AN OBSERVATION?**
   [raised 2026-08-05, G-19 piece 6, door finding #5]. `seal_assessment`
   writes a `REFINEMENT`-mapped literal and mutates NO domain state, and
