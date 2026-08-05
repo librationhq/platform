@@ -580,10 +580,16 @@ sorted; checked items are pruned once their proof is in the record.*
       zero providers. The ×2-channel legs and the 6 send classes arrive
       with delivery.** The shortfall is TRIPWIRED, not quietly dropped:
       the gap is named here and must be named again in the close.
-      **AND I HAVE NOT YET MEASURED where the "9 authorization
-      mutations" and "6 governed send classes" are enumerated in canon.
-      Until I have, I will not invent either list** — the campaign has
-      paid repeatedly for a hand-made list wearing a law's clothes.
+      **AND NOW MEASURED: NEITHER LIST EXISTS IN CANON.** The phrase
+      *"9 authorization mutations"* appears exactly once — in the AC row
+      itself. Of the *"6 governed send classes"*, canon names THREE
+      (clarify sends §5.6/U6 · verification/ride-back asks BP-6 · one at
+      ARCHITECTURE.md:1322). **The counts are ratified; the members are
+      not.** Filed as **Q-20 (P2)** — naming a send class is a decision
+      about what the institution is allowed to say to a person, not a
+      fixture detail. **The floor cannot be met as written by anyone
+      until the six are named.** I build the 3-lock axis over the
+      classes that ARE named, and the shortfall stays tripwired.
 
 - [ ] **G-19 · CRITERIA ENGINE v1 — ALL SEVEN PIECES BUILT AND
       DOOR-CONFIRMED (2026-08-05). NOT CLOSED: Q-19 BLOCKS IT.**
@@ -5910,6 +5916,30 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-20 (P2) — AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS CANON NEVER
+  ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
+  reads *"the 9-mutation × 3-lock × 2-channel matrix (54) AND the
+  6-send-class × 3-lock matrix (18, deduped where cells coincide)"*.
+  **Measured across ARCHITECTURE.md, GROUNDWORK.md, DECISIONS.md,
+  GROUNDWORK_VERIFICATION.md and `exchange/*.md`: neither list exists.**
+  · **"9 authorization mutations"** — the phrase appears exactly once,
+    in the AC row itself. No enumeration anywhere.
+  · **"6 governed send classes"** — canon names THREE: clarify sends
+    (§5.6/U6, `notice.clarify_sent`), verification/ride-back asks
+    (BP-6/D-1108, `verification.*`), and one at ARCHITECTURE.md:1322.
+    The other three are not written down.
+  **Why this is yours and not mine:** a send CLASS is a category of
+  message the institution sends to a person under its own lock — naming
+  the six is a decision about what the system is allowed to say, not a
+  test-fixture detail. Inventing the missing three would be a
+  hand-made list wearing a ratified law's clothes, and this campaign
+  has paid for that repeatedly. **The floor cannot be met as written by
+  anyone until the six are named** — so I will build the 3-lock axis
+  over the classes that ARE named, and the shortfall stays tripwired
+  rather than papered over with a list I made up.
+  **Not urgent** (nothing sends today), but it blocks AC-2's honest
+  close, and the same question will reach whoever builds delivery.
 
 - **Q-19 (P1) — IS RE-ASSESSMENT A DOMAIN EVENT, OR AN OBSERVATION?**
   [raised 2026-08-05, G-19 piece 6, door finding #5]. `seal_assessment`
