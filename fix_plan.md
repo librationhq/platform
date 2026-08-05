@@ -5272,6 +5272,29 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-19 (P1) — IS RE-ASSESSMENT A DOMAIN EVENT, OR AN OBSERVATION?**
+  [raised 2026-08-05, G-19 piece 6, door finding #5]. `seal_assessment`
+  writes a `REFINEMENT`-mapped literal and mutates NO domain state, and
+  it double-seals freely. §5.7's atomicity law says never seal an event
+  for a transition the domain never committed — so one of these is
+  true and the code must say which:
+  **(a) IT IS A TRANSITION.** The seal performs a statespec mutation
+  under a CAS the way `route/apply.py::_commit` does, `impact_deltas`'
+  ratified `reassessed`/`expanded` vocabulary comes alive, and a
+  re-assessment is a thing that HAPPENED to the card — visible in its
+  history, orderable against approvals, and refusable when the card has
+  moved under it.
+  **(b) IT IS AN OBSERVATION.** The seal refuses to write without a
+  transition its caller already committed, and re-assessment becomes
+  append-only evidence that never moves the card by itself.
+  **Why this is his and not mine:** it decides whether an audience
+  changing under a pending approval is an EVENT the approver must see,
+  or a fact they may or may not look up — which is a covenant question
+  wearing a schema question's clothes. I have implemented neither and
+  named the choice instead. **Nothing seals in production today** (no
+  caller invokes any of §5.5's six steps), so this is not urgent — but
+  it blocks G-19's honest close.
+
 - 2026-08-02 | **Q-11 · IS 4.0s STILL THE RIGHT BUDGET?** §5.1 quotes
   "first-progress budget (Registry seed: 4s)". With **adaptive thinking
   ON BY DEFAULT on Opus 5 and `display:"omitted"` suppressing every
