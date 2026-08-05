@@ -740,6 +740,42 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 2 · COMPOSITION — SCOPE DECLARED BEFORE CODE ──**
+      **IN:** a notice drafted from a §5.5 audience · the **CANONICAL
+      RENDERING ARTIFACT** §5.6 names — *"content, audience count and
+      sample, criteria trace"*, shred-compatible per B-11 as *"a count
+      + criteria trace + a k-thresholded sample BY PERSON-REFERENCE …
+      never inline names in one hash-bound blob"* · `rendering_hash`
+      over it · **`snapshot_digest` bound via `snapshot_commitment` —
+      THIS IS F6's DISCHARGE, the caller that function has never had** ·
+      and `record_approval` writing `spine.approvals`, which engages
+      `0004`'s `approval_before_flight` (**the SCHEMA LOCK**).
+      **k = 5 IS RATIFIED, NOT INVENTED:** GROUNDWORK §7d row 21 —
+      *"k-threshold (audience samples / trace survival) | k = 5 |
+      §5.6/B-11"*. **Checked before assuming**, which is the lesson the
+      last three rounds bought.
+      **AN INTERPRETIVE CHOICE, STATED:** §5.6 says *"a k-thresholded
+      sample"* without saying whether k is the sample's SIZE or a floor
+      below which it is suppressed. **I implement BOTH** — at most k
+      references, and NO sample at all when the audience is smaller than
+      k — because a sample of 3 drawn from an audience of 3 IS the
+      audience, and §5.6's whole reason for the restrained form is that
+      *"aggregate counts + k-thresholded samples"* are what may exist
+      OUTSIDE a live approval. If the founder reads k as size-only, this
+      is the line to change.
+      **AND THE SAMPLE IS DETERMINISTIC** (sorted, first k): the hash
+      binds it, so a random sample would make the artifact
+      unreproducible — the same property §5.6 demands of the digest.
+      **OUT, DECLARED NOW:** the console's byte-derivable rendering and
+      S3-10's oracle test **(no console exists)** · SEC-14's
+      `access.audience_viewed` seal at full-list render **(no render
+      surface exists)** · the two channels and any provider ·
+      **INVALIDATION-ON-REASSESSMENT and the CORRECTION CYCLE — Q-19,
+      parked** · quiet hours · the B-5 envelope · §5.6a.
+      **Q-19 DEPENDENCY CHECKED:** drafting and approving do not depend
+      on whether a re-assessment is an event; only INVALIDATION does,
+      and it is out.
+
       **IN SCOPE:** ① **the TYPE LOCK** — an `ApprovalToken`
       constructible SOLELY from a persisted approval row (§5.6.1,
       *"unreachable states over discipline"*), including the
