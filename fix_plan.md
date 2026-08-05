@@ -533,67 +533,89 @@ sorted; checked items are pruned once their proof is in the record.*
       migration for the approval machinery, I have missed something
       that already exists — check `0002`/`0004`/`0006` first.**
 
-      **── PIECE 1 · THE TYPE LOCK — LANDED at `6bd02c1`. A DOOR IS
-      REVIEWING IT; ITS VERDICT IS NOT IN AND THIS RECORD CLAIMS
-      NOTHING ABOUT IT. ──**
-      **NOT DONE FIRST:** locks 2 and 3 and composition are unbuilt ·
-      AC-2's floor stays tripwired per **Q-20** (canon enumerates
-      neither the 9 authorization mutations nor the 6 send classes) ·
-      **the graph-release leg of the commitment is UNWITNESSED** —
-      only one release is seeded, so nothing can move that axis, and
-      the test says so instead of implying coverage.
+      **── PIECE 1 · THE TYPE LOCK — THE DOOR REFUSED (14 findings,
+      6×P1, four demonstrated against a live database). CURED. ──**
 
-      **THE CLAIM IS NARROWER THAN THE LAW'S PHRASING, AND THE MODULE
-      SAYS SO.** §5.6 says *"constructible solely from a persisted
-      approval row — unreachable states over discipline"*, and **Python
-      cannot make a state unreachable**: `object.__new__` skips
-      `__init__`, and anything willing to name a module-private can
-      forge a token. So the honest claim is that every ORDINARY path
-      fails — request data, a dict, a test shortcut, a refactor that
-      constructs one inline — **so holding a token means a row was
-      read, and a forgery must be deliberate and visible in a diff.**
-      That suffices because the type lock was never the whole defence:
-      a forged token is useless against the schema lock and the
-      worker's re-verification. **Calling it "unforgeable" would be the
-      careful-sounding falsehood that cost G-19 five rounds**, and
-      `understand/pipeline.py` already carries the convention — *"said
-      plainly rather than left to read as a live guard."*
+      **⚠⚠ F1 (P1) · THE HEADLINE SENTENCE WAS FALSE IN THE WAY THAT
+      MATTERED.** I wrote *"a forgery has to be deliberate and visible
+      in a diff"*. The capability was a stored FIELD, so it was a PUBLIC
+      ATTRIBUTE of every token — and **`dataclasses.replace(tok,
+      digest=...)` re-keyed a real token to any digest, tenant or
+      approval**, as did `ApprovalToken(**vars(tok))`. Measured. **The
+      easiest forgery was ONE STDLIB CALL, needed no module-private, and
+      reads as maintenance in review.** The scenario is not a hostile
+      caller: it is piece 2's author writing `replace(token,
+      digest=new)` to "refresh" one. **A NARROWER CLAIM THAT IS STILL
+      WIDER THAN THE CODE IS THE FAILURE MODE I SAID I WAS AVOIDING, ONE
+      RUNG DOWN.** Cured with `InitVar` — the capability is passed to
+      `__post_init__` and never stored, so `vars()` omits it and
+      `replace()` refuses. Both measured before writing.
+      **⚠ F2 (P1) · THE DIGEST — THE SEC-3 PROOF PROPERTY ITSELF — WAS A
+      CALLER-SUPPLIED, UNDOCUMENTED PARAMETER.** A door persisted a
+      token whose digest was not the one the human sealed. §5.6's
+      negative AC (*"a one-identity swap must fail approval
+      verification"*) cannot hold if the token attests whatever the
+      caller computed. **A parameter that can only be used to break the
+      proof is not a parameter** — deleted.
+      **⚠ F3 (P1) · `is None` AGAIN.** The guard's own sentence was *"a
+      token over nothing binds nothing"* and `digest=b""` sailed
+      through. **`criteria/people.py` was corrected for this exact class
+      one module over, four commits ago.**
+      **⚠ F4 (P1) · MY COMMENT SPECIFIED A GUARD THE CODE DID NOT
+      IMPLEMENT** — *"an addition token without its bands is an
+      authorization whose limits nobody wrote down, worse than a
+      refusal"* — and checked only `policy is not None`. `policy={}`
+      issued and loaded as a live capability; so did one already
+      expired. §5.6 names the six terms the human signs; all six are
+      required now. **A comment is a specification.**
+      **⚠ F5 (P1) · FOUR SABOTAGES SURVIVED A GREEN BASELINE.** The
+      union test called `issue_token` twice — measuring the FUNCTION
+      while its docstring claimed to measure the TYPE · **`load_token`
+      returning a constant digest survived, because no test asserted the
+      digest round-trips — the entire SEC-3 binding, unwitnessed** · the
+      tenancy guard unwitnessed · the missing-approval refusal
+      unwitnessed.
+      **⚠ F6 (P1) · "THE DEBT IS PAID" WAS FALSE, IN THE COMMIT AND IN
+      THIS LEDGER.** `snapshot_commitment` **has no caller**, and the
+      token's digest comes from `approvals.snapshot_digest` — a column
+      **nothing in the repo writes**. The four-column composite exists;
+      **the debt is discharged when COMPOSITION wires it, and not
+      before.** The earlier claim is struck.
+      **⚠ F7 (P2) · A DEMONSTRATED COLLISION.** psycopg loads `jsonb`
+      numerics through `json.loads` into float64, so
+      `{"magnitude_seed": 0.05}` and `…0.05000000000000000001}` — which
+      **Postgres itself calls unequal** — committed identically. Cured
+      by hashing `threshold_versions::text`, the canonicalization
+      Postgres already did. **That also deleted the `sort_keys`
+      question and the sabotage that survived it.**
+      **⚠ F8 (P2) · "the composite is the whole row" — it is FOUR
+      COLUMNS.** `recipient_count` is not bound, and two snapshots
+      differing only 5 vs 5000 commit identically. The four are right
+      (§5.6 names exactly them); **the sentence was wrong**, and the
+      residual is now named where its reader will be.
+      **⚠ F9 (P2) · REVOKING THE TOKEN YOU CAN SEE DID NOT REVOKE THE
+      AUTHORIZATION** — two live `addition_policy` tokens per approval.
+      `0064` adds a PARTIAL unique index on the live set (both kinds may
+      coexist; revocation stays reversible).
+      **⚠ F10 (P2) · I CITED THE WRONG SECTION AND CALLED A CHECK A
+      FENCE.** The epoch law is **§5.7**, not §5.6 — and its own
+      sentence (*"checks without a fence are a race, not a lock"*)
+      condemns exactly the shape I called *"the first fence"*: a token
+      loaded before revocation is unaffected by it. **The fence is the
+      epoch, it lives in lock 3, and it is unbuilt.**
+      F11–F14 (P3): unused import · the auto-`repr` printed a policy's
+      contents · a dead fixture row (now a determinism control) · the
+      docstring credited the field COUNT for what the length prefixes
+      do, contradicting its own comment.
 
-      **THE DEBT G-19's FIFTH DOOR PARKED HERE IS PAID.**
-      `snapshot_commitment` binds ALL FOUR `impact_snapshots` columns
-      (§5.6 makes `memberships_digest` a COMPONENT and the composite
-      the whole row), canonicalizes the thresholds itself rather than
-      inheriting `jsonb`'s LENGTH-first order, and LENGTH-PREFIXES every
-      field — *"ab"+"c"* and *"a"+"bc"* concatenate identically, and a
-      commitment that can collide is not one.
-
-      **THREE SABOTAGES SURVIVED AND EACH WAS ABOUT A WITNESS:**
-      **① my capability witness measured the DATACLASS SIGNATURE, not
-      the capability** — it asserted `TypeError` from a construction
-      OMITTING the capability, which raises for a missing positional
-      argument whatever `__post_init__` does. It now forges the
-      capability too, **including with a class whose `__eq__` says yes
-      to everything — the whole reason the check is `is not` and not
-      `!=`, and a sabotage swapping them survived until that class
-      existed.** **② the collision witness went through the DATABASE,
-      where the defect CANNOT BE EXPRESSED** — one seeded release, and
-      the adjacent field is a fixed-width digest, so no pair of real
-      rows can collide. `commit_fields` is extracted and tested where
-      the property lives.
-
-      **AND TWO SABOTAGES STILL SURVIVE, RECORDED AS DEFENSIVE RATHER
-      THAN DRESSED UP:** the field-count prefix (length-prefixing alone
-      already separates every pair this module can produce; the count
-      earns its place only for a caller passing commitments as parts,
-      and that caller does not exist) and `sort_keys` on the thresholds
-      (a `jsonb` value arrives with its order already fixed by
-      Postgres). **G-19 shipped exactly this `sort_keys` construct while
-      CLAIMING it made the digest canonical. The claim is not
-      repeated — the same construct, with the truth attached.**
-
-      Oracle GREEN: **651 tests**, pins ✓, apply ✓ over **63** migration
-      files `0001`–`0063` (measured before writing). No migration: the
-      schema lock was already ratified.
+      **ELEVEN SABOTAGES, ELEVEN CAUGHT** after one more survival that
+      taught the turn's lesson: **removing `issue_token`'s tenancy guard
+      SURVIVED, because my witness asserted the WORD "tenant" — and with
+      the guard gone, RLS hides the approval and the code's own "no
+      approval … in this tenant" satisfied it. A WITNESS SATISFIED BY
+      THE WRONG MECHANISM IS NOT A WITNESS** (the same class as a NOT
+      NULL check satisfied by a cast). It now asserts the guard's own
+      sentence, and each of the two call sites is sabotaged separately.
 
       **IN SCOPE:** ① **the TYPE LOCK** — an `ApprovalToken`
       constructible SOLELY from a persisted approval row (§5.6.1,

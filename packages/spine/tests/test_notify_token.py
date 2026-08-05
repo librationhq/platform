@@ -3,6 +3,8 @@
 *"`dispatch()` accepts only an `ApprovalToken` constructible solely from
 a persisted approval row — unreachable states over discipline."*
 """
+import dataclasses
+import inspect
 import sys
 import pathlib
 import unittest
@@ -12,8 +14,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.notify.token import (  # noqa: E402
-    ApprovalToken, commit_fields, issue_token, load_token,
-    snapshot_commitment)
+    ADDITION_POLICY_FIELDS, ApprovalToken, _ISSUED, commit_fields,
+    issue_token, load_token, snapshot_commitment)
+
+
+def _capability_for_tests():
+    # The capability, named once and here, so every other reference
+    # in this file reads as deliberate rather than incidental.
+    return _ISSUED
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -116,6 +124,183 @@ class TypeLock(unittest.TestCase):
             issue_token(self.conn, tenant_id=T1, approval_id=approval,
                         kind="addition_policy", policy=None)
 
+    def test_A_TOKEN_CANNOT_BE_RE_KEYED_BY_dataclasses_replace(self):
+        """**THE FORGERY A DOOR FOUND, AND THE ONE THAT MATTERED.** The
+        capability was a stored FIELD, so it was a public attribute of
+        every token this module handed out — and `dataclasses.replace`,
+        stdlib and idiomatic and invisible in review, re-keyed a real
+        token to any digest, tenant or approval. `ApprovalToken(
+        **vars(tok))` did too. That falsified the module's headline
+        sentence, "a forgery has to be deliberate and visible in a
+        diff", in the way that mattered: the easiest forgery was ONE
+        STDLIB CALL and needed no module-private at all.
+
+        The scenario is not a hostile caller. It is piece 2's author
+        writing `replace(token, digest=new_commitment)` to "refresh" a
+        token — producing one that attests a set no human approved."""
+        card, approval = self._approval()
+        tok = load_token(self.conn, tenant_id=T1,
+                         token_id=issue_token(self.conn, tenant_id=T1,
+                                              approval_id=approval,
+                                              kind="case"))
+        with self.assertRaises(TypeError):
+            dataclasses.replace(tok, digest=b"\xff" * 32)
+        self.assertNotIn("_issued", vars(tok),
+                         "the capability is still an attribute of the "
+                         "token, so anything holding one can mint another")
+        with self.assertRaises(TypeError):
+            ApprovalToken(**vars(tok))
+
+    def test_THE_DIGEST_IS_THE_APPROVALS_OWN_AND_ROUND_TRIPS(self):
+        """**TWO SABOTAGES SURVIVED HERE.** `load_token` returning a
+        constant digest survived, because the earlier witness asserted
+        `approval_id`, `kind` and `policy` and never the digest — which
+        is the ENTIRE SEC-3 binding. And `issue_token` took an
+        undocumented `digest=` override, so a token could attest
+        whatever the caller computed rather than what the human sealed;
+        §5.6's negative AC ("a one-identity swap must fail approval
+        verification") cannot hold against that."""
+        sealed = bytes(range(32))
+        card, approval = self._approval(digest=sealed)
+        tok = load_token(self.conn, tenant_id=T1,
+                         token_id=issue_token(self.conn, tenant_id=T1,
+                                              approval_id=approval,
+                                              kind="case"))
+        self.assertEqual(tok.digest, sealed,
+                         "the token's digest is not the one the approval "
+                         "sealed — the binding §5.6 calls the crown "
+                         "jewel's core proof property")
+        self.assertNotIn("digest", inspect.signature(issue_token).parameters,
+                         "a caller can still supply the digest, which is "
+                         "the only thing that parameter could ever do")
+
+    def test_AN_EMPTY_DIGEST_BINDS_NOTHING_AND_IS_REFUSED(self):
+        """The guard's own sentence was *"a token over nothing binds
+        nothing"* and it tested `is None`, so `digest=b""` sailed
+        through — the exact class `criteria/people.py` was already
+        corrected for, one module over."""
+        card, approval = self._approval(digest=b"")
+        with self.assertRaises(ValueError) as caught:
+            issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                        kind="case")
+        self.assertIn("binds nothing", str(caught.exception))
+
+    def test_AN_ADDITION_POLICY_CARRIES_WHAT_THE_HUMAN_SIGNED(self):
+        """§5.6 verbatim: the named human signs *"criteria version +
+        tolerance bands + template + expiry + revocation + the
+        approver's identity"*. The comment here already said an addition
+        token without its bands is *"worse than a refusal"* — and the
+        code checked only `policy is not None`, so a door issued
+        `policy={}` and loaded it as a live capability. **This is the
+        object every living-audience ADDITION validates against; an
+        empty policy is unbounded addition authority.**"""
+        card, approval = self._approval()
+        whole = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        token_id = issue_token(self.conn, tenant_id=T1,
+                               approval_id=approval,
+                               kind="addition_policy", policy=whole)
+        self.assertEqual(load_token(self.conn, tenant_id=T1,
+                                    token_id=token_id).policy, whole)
+        for omitted in ADDITION_POLICY_FIELDS:
+            short = {k: v for k, v in whole.items() if k != omitted}
+            with self.assertRaises(ValueError) as caught:
+                issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                            kind="addition_policy", policy=short)
+            self.assertIn(omitted, str(caught.exception))
+        for empty in ({}, [], "policy"):
+            with self.assertRaises(ValueError):
+                issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                            kind="addition_policy", policy=empty)
+
+    def test_THE_UNION_IS_ENFORCED_BY_THE_TYPE_ITSELF(self):
+        """**A SABOTAGE OF `__post_init__`'s UNION CHECK SURVIVED.** The
+        sibling test calls `issue_token` twice — which has its own check
+        — so it measured the FUNCTION while its docstring claimed to
+        measure "a type that merely echoed the row"."""
+        card, approval = self._approval()
+        tok = load_token(self.conn, tenant_id=T1,
+                         token_id=issue_token(self.conn, tenant_id=T1,
+                                              approval_id=approval,
+                                              kind="case"))
+        with self.assertRaises(ValueError) as caught:
+            ApprovalToken(_capability_for_tests(), tenant_id=tok.tenant_id,
+                          approval_id=tok.approval_id,
+                          token_id=tok.token_id, kind="addition_policy",
+                          digest=tok.digest, policy=None)
+        self.assertIn("policy_shape", str(caught.exception))
+
+    def test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT(self):
+        """Deleting all three `assert_session_tenant` calls survived —
+        the guard was unwitnessed in this module. An unset session
+        tenant makes the RLS policy match nothing, which is the SILENT
+        ZERO the guard exists to turn into a refusal."""
+        card, approval = self._approval()
+        token_id = issue_token(self.conn, tenant_id=T1,
+                               approval_id=approval, kind="case")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id','',false)")
+        try:
+            for call in (
+                    lambda: issue_token(self.conn, tenant_id=T1,
+                                        approval_id=approval, kind="case"),
+                    lambda: load_token(self.conn, tenant_id=T1,
+                                       token_id=token_id)):
+                with self.assertRaises(Exception) as caught:
+                    call()
+                # **THE GUARD'S OWN SENTENCE, NOT ANY MESSAGE MENTIONING
+                # "tenant".** The first version asserted the word, and a
+                # sabotage removing `issue_token`'s guard SURVIVED it:
+                # with the guard gone, RLS hides the approval and the
+                # code's own "no approval … in this tenant" satisfied
+                # the assertion. **A witness satisfied by the wrong
+                # mechanism is not a witness** — the same defect class
+                # as a NOT NULL check satisfied by a cast.
+                self.assertIn("row-level security matches nothing",
+                              str(caught.exception),
+                              "something refused, but not the tenancy "
+                              "guard — the guard may be gone")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+
+    def test_A_TOKEN_CANNOT_BE_ISSUED_BESIDE_AN_APPROVAL(self):
+        """Deleting this refusal survived, because the FK refuses the
+        INSERT anyway — so the message was courtesy, not a lock. It is
+        witnessed now so the LAW'S SENTENCE is what a caller meets."""
+        with self.assertRaises(ValueError) as caught:
+            issue_token(self.conn, tenant_id=T1,
+                        approval_id="00000000-0000-0000-0000-000000000000",
+                        kind="case")
+        self.assertIn("FROM a persisted approval row",
+                      str(caught.exception))
+
+    def test_ONE_LIVE_TOKEN_PER_AUTHORIZATION(self):
+        """**REVOKING THE TOKEN YOU CAN SEE DID NOT REVOKE THE
+        AUTHORIZATION.** A door issued two `addition_policy` tokens
+        against one approval and loaded both. `revoked_at` is
+        per-TOKEN, so an operator revoking the one in front of them left
+        the duplicate live — and that object is what §5.6 says *"every
+        living-audience ADDITION validates against"*, i.e. standing
+        authority to keep adding people to a notice."""
+        card, approval = self._approval()
+        policy = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        first = issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                            kind="addition_policy", policy=policy)
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                        kind="addition_policy", policy=policy)
+        # BOTH KINDS may coexist — §5.6 has the human sign both at one
+        # approval, "two authorization semantics, two objects".
+        issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                    kind="case")
+        # …and revocation is not a one-way door: a replacement issues.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.approval_tokens SET revoked_at = now() "
+                        "WHERE token_id = %s", (first,))
+        issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                    kind="addition_policy", policy=policy)
+
     # ── the commitment §5.6 requires ─────────────────────────────────
     def test_THE_COMMITMENT_BINDS_ALL_FOUR_SNAPSHOT_COLUMNS(self):
         """§5.6 defines the snapshot digest as *"criteria version + graph
@@ -136,11 +321,13 @@ class TypeLock(unittest.TestCase):
             for name, row in (
                     ("base", base),
                     ("version", {**base, "v": "criteria/v2"}),
-                    # NOTE: only ONE graph release is seeded, so this
-                    # row cannot move the release axis. Named rather
-                    # than quietly dropped — the release leg of the
-                    # commitment is UNWITNESSED until a second
-                    # ratified release exists to move it to.
+                    # **A POSITIVE CONTROL, not a dead row.** Only ONE
+                    # graph release is seeded, so this cannot MOVE the
+                    # release axis — the release leg stays UNWITNESSED
+                    # and is asserted below to be equal, which proves
+                    # the commitment is at least deterministic over an
+                    # unchanged row. A door called the first version
+                    # dead weight; it was, until it was given a job.
                     ("release", {**base, "r": RELEASE}),
                     ("digest", {**base, "d": b"\x08" * 32}),
                     ("thresholds", {**base, "t": '{"depth_bound": 2}'})):
@@ -153,6 +340,9 @@ class TypeLock(unittest.TestCase):
                 sid = str(cur.fetchone()[0])
                 seen[name] = snapshot_commitment(self.conn, tenant_id=T1,
                                                  snapshot_id=sid)
+        self.assertEqual(seen["base"], seen["release"],
+                         "the same four columns committed differently "
+                         "twice — the commitment is not deterministic")
         for moved in ("version", "digest", "thresholds"):
             self.assertNotEqual(
                 seen["base"], seen[moved],
