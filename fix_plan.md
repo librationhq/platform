@@ -491,7 +491,55 @@ sorted; checked items are pruned once their proof is in the record.*
       **the worker-restraint law has no AC number and is the gravest
       obligation here.**
 
-- [ ] **G-19 · VERTICAL SLICE 7 — CRITERIA ENGINE v1** [OPENED
+- [ ] **G-19 · CRITERIA ENGINE v1 — ALL SEVEN PIECES BUILT AND
+      DOOR-CONFIRMED (2026-08-05). NOT CLOSED: Q-19 BLOCKS IT.**
+      **SAY WHAT IS NOT DONE FIRST:**
+      **① Q-19 (P1) IS THE FOUNDER'S RULING AND IT IS THE CLOSE.** The
+      seal writes a `REFINEMENT`-mapped literal with NO domain-state
+      mutation and double-seals freely; §5.7's atomicity law forbids
+      sealing an event for a transition the domain never committed.
+      Both lawful answers are written out in the Queue and **I have
+      implemented NEITHER** — the choice decides whether an audience
+      changing under a pending approval is an EVENT the approver must
+      see or a fact they may look up, which is a covenant question in a
+      schema question's clothes. **This is why the item stays open.**
+      **② NOTHING CALLS ANY OF §5.5's SIX STEPS.** This is a library
+      with witnesses, not a running path. Nothing can seal in
+      production today, and every claim below should be read that way.
+      **③ THE COMPUTATION CANNOT BE RE-RUN FROM THE SEALED ROW** —
+      `window_start`, `window_end` and `now` decide who is in the set
+      and every `stale` flag, and reach no seal. A door judged the
+      deferral defensible (§5.6 makes digest VERIFICATION, not
+      re-running, the durable proof property) and the docstring that
+      overclaimed is corrected. Docketed, uncured.
+      **④ `threshold_versions` KEEPS PERSON-CONTENT OUT BY CALLER
+      DISCIPLINE, NOT BY CONSTRUCTION.** It has no reference
+      indirection, so nothing sealed there can shred (D-023.1) or be
+      revoked (E10.6), and the name alphabet admits person-SHAPED
+      tokens (`AB1234`). Named in `0063` where the next reader meets it.
+      **⑤ `uses_route`/`uses_service` are received by NOTHING** — two
+      ratified edge types landing nowhere.
+
+      **WHAT IS BUILT:** §5.5's six steps — typed-edge expansion with a
+      VISIBLE truncation · doubt-expansions · entities→people through
+      memberships valid in the window · declared dependencies unioned
+      with `high_need` · dedupe to a recipient set with inclusion-reason
+      traces · and the `impact.assessed` seal. Migrations `0048`–`0063`.
+      **The anti-locating guard holds throughout: the sealed traces
+      carry row REFERENCES, no person and no place.**
+
+      **THE COST, HONESTLY: SEVEN PIECES, TWELVE DOOR PASSES, AND EVERY
+      SINGLE ONE OF THE FIRST ELEVEN REFUSED.** Piece 7 alone took five
+      rounds — 9 → 3 → 2 → 4 → 3 findings — before an ADMIT. **The
+      gravest defects were all mine and all the same species: not wrong
+      LOGIC, but a claim that read as careful and was false.** I denied
+      a ratified table existed · filed a switch under a ratified
+      ceiling's name · stopped a guard at the boundary of the
+      demonstration, twice · contradicted a predicate's own docstring ·
+      and THREE separate times a cure of mine WEAKENED the code it was
+      curing.
+
+      [OPENED
       2026-08-04 when G-18 parked at Q-18]. §6 Phase 1's SEVENTH ruled
       item, read verbatim from GROUNDWORK.md:211-212 — *"… manual
       assignment + ack/stale clocks → **criteria engine v1
