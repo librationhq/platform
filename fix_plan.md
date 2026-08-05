@@ -740,6 +740,69 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── THE DOOR REFUSED AGAIN, NARROWLY: EVERY CURE HELD AND THE
+      RESIDUAL WAS THE SAME P0 ONE SNAPSHOT OVER. CURED. ──**
+      It verified each cure by attack rather than by reading — the two
+      audiences that hashed BYTE-IDENTICALLY last round now differ; the
+      card guard is load-bearing; **it re-ran its round-1 two-worker
+      interleaving VERBATIM and got exactly one approval row.** Then:
+
+      **⚠⚠ N1 · MY GUARD STOPPED AT EXACTLY THE BOUNDARY OF THE
+      DEMONSTRATION.** It bound card A's snapshot to card B's notice, I
+      added a CARD check — and it then bound a **STALE snapshot of the
+      SAME card**: 8 people sealed over a notice whose card had been
+      reassessed at 400. **The guard's own refusal sentence described
+      precisely what still happened, one snapshot over. P0-1's falsehood
+      restored by another route.** `criteria/people.py` names this
+      species in its own comment; I had read that comment and written
+      the same defect anyway.
+      **THE FIX WAS ALREADY RATIFIED IN THIS REPO:** `token.py` deleted
+      a `digest=` override under *"a parameter that can only be used to
+      break the proof is not a parameter"*. **`snapshot_id` is gone from
+      `record_approval`** — the card's newest assessment is derived, and
+      because the artifact is read from that same row, **what the
+      approver is shown and what the approval binds cannot diverge.**
+      **⚠ N2 · MY OWN JUSTIFICATION FAILED AT THE BOUNDARY.** I wrote
+      that *"a sample of 3 from an audience of 3 IS the audience"* and
+      then used `< k`, so **at exactly 5 the sample enumerated every ref
+      in the audience.** `<=` now. Whether k means "below 5" or "at 5 or
+      below" is a founder reading; **the inconsistency with my own
+      stated reasoning was not a reading, it was an error.**
+      **⚠ N3 · A "SAMPLE BY PERSON-REFERENCE" THAT WAS ONE PERSON.** I
+      moved the FLOOR onto people and left the SAMPLE on reasons, so a
+      door built 8 people with one holding six memberships and filled
+      all five slots with **ONE PERSON**. Structural, not adversarial.
+      One ref per person now.
+      **⚠ N4 · MY COMMENT WAS WRONG ON BOTH ITS CLAIMS — and it was the
+      ENTIRE justification for the field choice.** `reason_refs` are
+      **not all membership row ids** (declared dependencies contribute
+      `dep_id`), and **nothing shreds**: no shred machinery covers
+      `spine.memberships` or `spine.declared_dependencies` anywhere in
+      `0001`–`0065`, and `0055` makes revoked declarations PERMANENT BY
+      DESIGN. **So for `high_need` — a member's own standing disclosure,
+      revocable under E10.6 — the referenced content is designed never
+      to shred and the ref outlives the revocation.** Bounded (the same
+      dep_id already sits in `inclusion_traces`, equally INSERT-only, so
+      no NEW permanence), and the field choice stands — but the comment
+      now says what is true.
+      **⚠ N5 · THE CODE'S NOT-HERE LIST WAS STILL THE SMALLER
+      ADMISSION.** I corrected the `content` gap in the LEDGER while the
+      module header still quoted §5.6's definition INCLUDING content and
+      listed everything missing except it. **`token.py` had already
+      ruled on this shape** — *"correcting a claim by APPENDING leaves
+      the false version where a reader meets it first"* — **and the CODE
+      is where a reader meets it first.** Fixed there.
+
+      **SEVEN SABOTAGES, SEVEN CAUGHT** — after two survived because no
+      fixture reached the boundary (exactly-k, and a person holding many
+      memberships).
+      **AND ONE THE DOOR TOLD ME NOT TO "FIX":** `rendering_hash` cannot
+      carry §5.6's one-identity-swap AC — a swap outside the first-k
+      window leaves count and sample constant, inherent to any k-sample.
+      **The law puts set-binding on the SNAPSHOT DIGEST**, which
+      `record_approval` now writes, and which the door measured as
+      differing across that swap. Satisfied where the law puts it.
+
       **── PIECE 2's DOOR REFUSED — TWO P0s. CURED (uncommitted while
       the suite runs). ──**
 

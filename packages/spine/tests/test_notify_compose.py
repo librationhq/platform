@@ -8,6 +8,7 @@ a k-thresholded sample by person-reference … never inline names in one
 hash-bound blob"*.
 """
 import hashlib
+import inspect
 import sys
 import pathlib
 import unittest
@@ -22,6 +23,7 @@ from packages.spine.criteria.people import (  # noqa: E402
     Audience, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, Recipient,
     dedupe, seal_assessment)
 from packages.spine.notify import compose as compose_mod  # noqa: E402
+from packages.spine.notify.token import snapshot_commitment  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
     K_THRESHOLD, compose_notice, record_approval, rendering_artifact)
 from packages.spine.tests import db_util  # noqa: E402
@@ -44,6 +46,38 @@ class Composition(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
         db_util.stop_db()
+
+    def _card_with_snapshot_on(self, card, *, people, prefix):
+        """Seal ANOTHER assessment onto an existing card — a ratified
+        expansion, a membership delta, any re-run of the engine."""
+        recipients = tuple(
+            Recipient(member_ref=f"{prefix}-{i:02d}",
+                      entity_ref=f"space-{i % 3}",
+                      entity_path=((f"space-{i % 3}", "contains",
+                                    f"space-{i % 3}"),),
+                      relation="residence", source="sis.housing",
+                      as_of=_NOW - timedelta(hours=1),
+                      membership_ref=hashlib.blake2b(
+                          f"{prefix}/{i}".encode(),
+                          digest_size=8).hexdigest())
+            for i in range(people))
+        seal_assessment(self.conn, audience=dedupe(Audience(
+            recipients=recipients, tenant_id=T1, card_id=card,
+            release_id=RELEASE,
+            ontology_release="synthetic-campus-ontology/v0",
+            freshness_threshold_seconds=172800,
+            thresholds={"depth_bound": 3,
+                        "doubt_expansion": {"doubt": False,
+                                            "relations": None}})),
+            criteria_version="criteria/v1",
+            registry_thresholds={
+                "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
+                        "WHERE card_id = %s ORDER BY created_at DESC, "
+                        "snapshot_id DESC LIMIT 1", (card,))
+            return card, str(cur.fetchone()[0])
 
     def _card_with_snapshot(self, *, people=8, prefix="member"):
         """**THE REAL PRODUCER, NOT A HAND-BUILT DICT.**
@@ -194,8 +228,7 @@ class Composition(unittest.TestCase):
         for empty in ("", "   ", None):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                                approver_ref=APPROVER, reason=empty,
-                                snapshot_id=snapshot)
+                                approver_ref=APPROVER, reason=empty)
             self.assertIn("RECORDED REASON", str(caught.exception))
 
     def test_A_NOTICE_IN_FLIGHT_CANNOT_BE_RE_APPROVED(self):
@@ -208,13 +241,11 @@ class Composition(unittest.TestCase):
                                 audience_idx=0, owner_ref="ops-lead",
                                 snapshot_id=snapshot)
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                        approver_ref=APPROVER, reason="the first signature",
-                        snapshot_id=snapshot)
+                        approver_ref=APPROVER, reason="the first signature")
         with self.assertRaises(ValueError) as caught:
             record_approval(self.conn, tenant_id=T1, notice_id=notice,
                             approver_ref="someone-else",
-                            reason="a second signature",
-                            snapshot_id=snapshot)
+                            reason="a second signature")
         self.assertIn("did not happen", str(caught.exception))
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.approvals WHERE "
@@ -246,8 +277,7 @@ class Composition(unittest.TestCase):
                     lambda: record_approval(self.conn, tenant_id=T1,
                                             notice_id=notice,
                                             approver_ref=APPROVER,
-                                            reason="r",
-                                            snapshot_id=snapshot)):
+                                            reason="r")):
                 with self.assertRaises(Exception) as caught:
                     call()
                 self.assertIn("row-level security matches nothing",
@@ -305,28 +335,68 @@ class Composition(unittest.TestCase):
             "two people with six reasons got a sample past a k of five "
             "— the floor is counting reasons, not people")
 
-    def test_AN_APPROVAL_CANNOT_BIND_ANOTHER_CARDS_SNAPSHOT(self):
-        """**A door bound card A's snapshot to card B's notice.** The
-        sealed row carried B's `card_id`, A's `recipient_count` and A's
-        digest, and a live `ApprovalToken` then attested A's recipient
-        set for B's send. §5.6's SEC-3 property — *"a named human
-        approved THESE SPECIFIC PEOPLE"* — defeated by an ordinary
-        caller mistake. `compose_notice` already carried this guard,
-        with a comment explaining why; the function that SEALS did not."""
-        card_a, snap_a = self._card_with_snapshot(prefix="alpha")
-        card_b, snap_b = self._card_with_snapshot(prefix="bravo")
-        notice_b = compose_notice(self.conn, tenant_id=T1, card_id=card_b,
-                                  audience_idx=0, owner_ref="ops-lead",
-                                  snapshot_id=snap_b)
-        with self.assertRaises(ValueError) as caught:
-            record_approval(self.conn, tenant_id=T1, notice_id=notice_b,
-                            approver_ref=APPROVER, reason="wrong evidence",
-                            snapshot_id=snap_a)
-        self.assertIn("bind another's audience", str(caught.exception))
+    def test_AN_APPROVAL_BINDS_THE_CURRENT_ASSESSMENT_NOT_A_STALE_ONE(self):
+        """**THE GUARD STOPPED AT THE BOUNDARY OF THE DEMONSTRATION.**
+        Round 1 bound card A's snapshot to card B's notice; I added a
+        CARD check. A door then bound a STALE snapshot of the SAME card
+        — 8 people — to a notice whose card had since been reassessed at
+        400, and the guard's own sentence described exactly what still
+        happened, one snapshot over. **P0-1's falsehood restored by
+        another route: an artifact saying 8 over a send reaching 400.**
+
+        `snapshot_id` is gone from `record_approval` — *a parameter that
+        can only be used to break the proof is not a parameter*, which
+        `token.py` already ruled one module over. The card's newest
+        assessment is derived, and because the artifact is read from
+        that same row, **what the approver is shown and what the
+        approval binds cannot diverge.**"""
+        card, first = self._card_with_snapshot(people=8, prefix="early")
+        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=0, owner_ref="ops-lead",
+                                snapshot_id=first)
+        # the card is reassessed — a ratified expansion, a membership
+        # delta, any re-run of the engine
+        _, later = self._card_with_snapshot_on(card, people=12,
+                                               prefix="later")
+        approval = record_approval(self.conn, tenant_id=T1,
+                                   notice_id=notice, approver_ref=APPROVER,
+                                   reason="the floor below is affected")
         with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
-                        "card_id = %s", (card_b,))
-            self.assertEqual(cur.fetchone()[0], 0)
+            cur.execute("SELECT artifact, snapshot_digest FROM "
+                        "spine.approvals WHERE approval_id = %s", (approval,))
+            artifact, sealed = cur.fetchone()
+        self.assertEqual(
+            artifact["recipient_count"], 12,
+            "the approval sealed the STALE count — the human authorized "
+            "a smaller audience than the send will reach")
+        self.assertEqual(
+            bytes(sealed),
+            snapshot_commitment(self.conn, tenant_id=T1, snapshot_id=later),
+            "the digest binds a snapshot that is not the current one")
+        self.assertNotIn("snapshot_id",
+                         inspect.signature(record_approval).parameters,
+                         "a caller can still hand in a snapshot, which is "
+                         "the only thing that parameter could ever do")
+
+    def test_AN_APPROVAL_NEEDS_AN_ASSESSMENT_TO_BIND(self):
+        """No sealed assessment means no recipient set, and §5.6 binds
+        the approval to the SET. A signature over nothing is the
+        ceremony the invariant exists to prevent."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            bare = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,0)", (T1, bare))
+            cur.execute("INSERT INTO spine.notices (tenant_id, card_id, "
+                        "audience_idx, state, owner_ref) VALUES "
+                        "(%s,%s,0,'draft','ops-lead') RETURNING notice_id",
+                        (T1, bare))
+            orphan = str(cur.fetchone()[0])
+        with self.assertRaises(ValueError) as caught:
+            record_approval(self.conn, tenant_id=T1, notice_id=orphan,
+                            approver_ref=APPROVER, reason="a reason")
+        self.assertIn("no sealed assessment", str(caught.exception))
 
     def test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED(self):
         """§5.6 names *"the approver's identity ref (a named human in
@@ -341,8 +411,7 @@ class Composition(unittest.TestCase):
         for nobody in ("", "   ", None):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                                approver_ref=nobody, reason="a reason",
-                                snapshot_id=snapshot)
+                                approver_ref=nobody, reason="a reason")
             self.assertIn("who was in the loop", str(caught.exception))
 
     def test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL(self):
@@ -378,8 +447,7 @@ class Composition(unittest.TestCase):
         try:
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                                approver_ref=APPROVER, reason="a reason",
-                                snapshot_id=snapshot)
+                                approver_ref=APPROVER, reason="a reason")
             self.assertIn("moved out of draft", str(caught.exception))
         finally:
             compose_mod.rendering_artifact = real
@@ -392,6 +460,83 @@ class Composition(unittest.TestCase):
                 "the refusal was raised AND an approval was sealed — a "
                 "permanent, undeletable record of a ceremony that did "
                 "not happen")
+
+    def test_AN_AUDIENCE_OF_EXACTLY_K_IS_NOT_ENUMERATED(self):
+        """**MY OWN JUSTIFICATION FAILED AT THE BOUNDARY.** I wrote that
+        "a sample of 3 drawn from an audience of 3 IS the audience, and
+        the restraint would be ceremony" — and then used `< k`, so at
+        exactly 5 people the sample enumerated EVERY ref in the
+        audience. A door measured it. The floor tests 4 and 8 and never
+        the boundary between them; this is that boundary."""
+        card, snapshot = self._card_with_snapshot(people=K_THRESHOLD,
+                                                  prefix="exactly")
+        art = rendering_artifact(self.conn, tenant_id=T1,
+                                 snapshot_id=snapshot)
+        self.assertEqual(art["recipient_count"], K_THRESHOLD)
+        self.assertEqual(
+            art["sample"], [],
+            "an audience of exactly k was fully enumerated by reference "
+            "— which is the audience, not a sample of it")
+        self.assertEqual(art["sample_suppressed"], "below_k")
+        # …and one MORE than k does sample, so the floor is not simply off.
+        _, bigger = self._card_with_snapshot(people=K_THRESHOLD + 1,
+                                             prefix="oneover")
+        self.assertEqual(
+            len(rendering_artifact(self.conn, tenant_id=T1,
+                                   snapshot_id=bigger)["sample"]),
+            K_THRESHOLD)
+
+    def test_THE_SAMPLE_IS_BY_PERSON_NOT_BY_REASON(self):
+        """§5.6 says *"a k-thresholded sample BY PERSON-REFERENCE"*. I
+        moved the FLOOR onto people and left the SAMPLE on reasons, so a
+        door built 8 people where one held six memberships and got a
+        five-slot sample containing **ONE PERSON**. The bias is
+        structural: a member with residence plus six courses contributes
+        seven candidate refs, a single-membership member one."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        # person 0 holds SIX memberships; persons 1-7 hold one each.
+        recipients = tuple(
+            Recipient(member_ref=f"heavy-{person:02d}",
+                      entity_ref=f"space-{r}",
+                      entity_path=((f"space-{r}", "contains", f"space-{r}"),),
+                      relation="residence", source="sis.housing",
+                      as_of=_NOW - timedelta(hours=1),
+                      membership_ref=hashlib.blake2b(
+                          f"heavy/{person}/{r}".encode(),
+                          digest_size=8).hexdigest())
+            for person in range(8)
+            for r in range(6 if person == 0 else 1))
+        seal_assessment(self.conn, audience=dedupe(Audience(
+            recipients=recipients, tenant_id=T1, card_id=card,
+            release_id=RELEASE,
+            ontology_release="synthetic-campus-ontology/v0",
+            freshness_threshold_seconds=172800,
+            thresholds={"depth_bound": 3,
+                        "doubt_expansion": {"doubt": False,
+                                            "relations": None}})),
+            criteria_version="criteria/v1",
+            registry_thresholds={
+                "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT snapshot_id, inclusion_traces FROM "
+                        "spine.impact_snapshots WHERE card_id = %s", (card,))
+            snapshot, traces = cur.fetchone()
+        art = rendering_artifact(self.conn, tenant_id=T1,
+                                 snapshot_id=str(snapshot))
+        self.assertEqual(art["recipient_count"], 8)
+        # Map every sampled ref back to the person who owns it.
+        owner = {r: t["reason_refs"][0] for t in traces
+                 for r in t["reason_refs"]}
+        people_in_sample = {owner[r] for r in art["sample"]}
+        self.assertEqual(
+            len(people_in_sample), K_THRESHOLD,
+            f"the {K_THRESHOLD}-slot sample covers "
+            f"{len(people_in_sample)} people — a sample BY REASON, "
+            f"which one heavily-connected member can fill alone")
 
     # ── the binding, and F6's discharge ──────────────────────────────
     def test_COMPOSITION_BINDS_THE_SEALED_SNAPSHOT(self):
@@ -407,8 +552,7 @@ class Composition(unittest.TestCase):
                                 snapshot_id=snapshot)
         approval = record_approval(
             self.conn, tenant_id=T1, notice_id=notice,
-            approver_ref=APPROVER, reason="the floor below is affected",
-            snapshot_id=snapshot)
+            approver_ref=APPROVER, reason="the floor below is affected")
         with self.conn.cursor() as cur:
             cur.execute("SELECT snapshot_digest, rendering_hash, "
                         "approver_ref FROM spine.approvals WHERE "
@@ -442,8 +586,7 @@ class Composition(unittest.TestCase):
                 cur.execute("UPDATE spine.notices SET state = 'approved' "
                             "WHERE notice_id = %s", (notice,))
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                        approver_ref=APPROVER, reason="r",
-                        snapshot_id=snapshot)
+                        approver_ref=APPROVER, reason="r")
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, approval_id FROM spine.notices "
                         "WHERE notice_id = %s", (notice,))

@@ -16,11 +16,21 @@ the hash binds the refs and structure, so shredding a person nulls
 their referenced content while the commitment still verifies the
 artifact's shape and the approval's integrity."*
 
-**WHAT IS NOT HERE, and neither is it hidden:** the console does not
-exist, so S3-10's byte-derivability oracle has nothing to assert
-against; and SEC-14's `access.audience_viewed{by, card,
-approval_context}` seal fires at FULL-LIST RENDER, which is a surface
-this repo does not yet have. Both are named in the ledger as owed.
+**⚠ THE ARTIFACT THIS MODULE BUILDS IS MISSING `content`, WHICH THE
+DEFINITION ABOVE NAMES FIRST.** `spine.notices` has no content column,
+nothing composes the eight D-047 questions, and
+`spine.assertion_ratifications` has sat unused since `0007` — so §5.6's
+*"any change to CONTENT after approval invalidates it"* **can never
+break this hash.** An earlier version of this header quoted the
+definition in full and then listed everything missing EXCEPT content;
+correcting that in the ledger while the code still read the old way put
+the true version in another file, and **the code is where a reader
+meets it first.** Content needs its own piece.
+
+**ALSO NOT HERE:** the console does not exist, so S3-10's
+byte-derivability oracle has nothing to assert against; and SEC-14's
+`access.audience_viewed{by, card, approval_context}` seal fires at
+FULL-LIST RENDER, a surface this repo does not yet have.
 """
 from __future__ import annotations
 
@@ -104,17 +114,53 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
     # row `0006`'s `ENABLE ALWAYS` trigger makes uncorrectable, shown to
     # the human authorizing the send.
     #
-    # `reason_refs` ARE B-11's *"refs into the shreddable content
-    # store"*: membership row ids whose person-content rides D-023.1's
-    # clock and shreds on it. Sampling `member_ref` here would
-    # re-create the people.py defect one table over, in a row that can
-    # never be redacted.
-    refs = sorted({r for t in traces for r in (t.get("reason_refs") or [])})
+    # **WHAT `reason_refs` ACTUALLY ARE — my first comment was wrong on
+    # BOTH of its claims, and it was the entire justification for the
+    # field choice.** I wrote they are *"membership row ids whose
+    # person-content rides D-023.1's clock and shreds on it"*. Measured
+    # by a door:
+    #   ① **NOT all membership row ids.** `people.py` gives every
+    #      declared-dependency reason `membership_ref=str(dep)` — a
+    #      `spine.declared_dependencies.dep_id`. Real dep_ids land in
+    #      the sealed sample.
+    #   ② **NOTHING SHREDS.** No shred or retention machinery covers
+    #      `spine.memberships` or `spine.declared_dependencies` in
+    #      `0001`–`0065`, and `0055` makes revoked declarations
+    #      PERMANENT BY DESIGN (`0057`: *"reproducible by IMMUTABILITY
+    #      rather than by digest"*). **So for the class §5.5 flags
+    #      `high_need` — a member's own standing disclosure, revocable
+    #      under E10.6 — the referenced content is designed never to
+    #      shred, and this ref outlives the revocation.**
+    # Bounded, and said rather than implied: the same dep_id already
+    # sits in `impact_snapshots.inclusion_traces`, equally INSERT-only,
+    # so the artifact adds no NEW permanence. The choice of
+    # `reason_refs` over `member_ref` stands — sampling the person here
+    # would re-create the people.py defect one table over — but **the
+    # shred clock these refs are supposed to ride is UNBUILT**, and a
+    # comment in this repo is a specification.
+    # **ONE REF PER PERSON.** I moved the FLOOR onto people and left
+    # the SAMPLE on reasons, so a door built 8 people where one held
+    # six memberships and got a five-slot sample containing ONE PERSON.
+    # §5.6 says *"a k-thresholded sample BY PERSON-REFERENCE"*; a flat
+    # union over reasons is a sample by reason, and the bias is
+    # structural rather than adversarial — a member with residence plus
+    # six courses contributes seven candidates, a single-membership
+    # member one. Taking each person's first ref also keeps the empty
+    # `membership_ref` default out of a sample slot.
+    refs = sorted(t["reason_refs"][0] for t in traces if t.get("reason_refs"))
     # **THE FLOOR KEYS ON PEOPLE, NOT REASONS.** `0057` makes
     # `recipient_count` a count of PEOPLE; one person can carry several
     # reasons, so `len(refs)` would let an audience of two below-k
     # people past a k of five.
-    if count < K_THRESHOLD:
+    # **`<=`, NOT `<` — my own justification failed at the boundary.**
+    # I wrote that "a sample of 3 drawn from an audience of 3 IS the
+    # audience, and the restraint would be ceremony". A door measured
+    # 5 people with k=5: the sample enumerated EVERY ref in the
+    # audience. The sentence applies unchanged at 5 of 5. Whether k
+    # means "below 5" or "at 5 or below" is a founder reading (§7d row
+    # 21 says only `k = 5`); **the inconsistency with my own stated
+    # reasoning is not a reading, it is an error.**
+    if count <= K_THRESHOLD:
         sample, suppressed = [], "below_k"
     else:
         sample, suppressed = refs[:K_THRESHOLD], None
@@ -182,7 +228,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
 
 
 def record_approval(conn, *, tenant_id: str, notice_id: str,
-                    approver_ref: str, reason: str, snapshot_id: str) -> str:
+                    approver_ref: str, reason: str) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -221,26 +267,38 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         if row is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
         card_id, _idx, state = str(row[0]), row[1], row[2]
-        # **`compose_notice` CARRIES THIS GUARD WITH A COMMENT EXPLAINING
-        # WHY, AND SEALING HAPPENS HERE.** A door bound card A's
-        # snapshot to card B's notice: the row sealed `card_id = B`,
-        # `recipient_count = 8` and card A's digest, and a live
-        # `ApprovalToken` then attested A's recipient set for B's send.
-        # §5.6's SEC-3 property — *"a named human approved THESE
-        # SPECIFIC PEOPLE"* — defeated by an ordinary caller mistake.
-        # **The identical defect one function over from where I had
-        # already written the guard**; this repo carries a migration
-        # named `0044_the_cure_recreated_its_own_defect_one_field_over`.
-        cur.execute("SELECT card_id FROM spine.impact_snapshots WHERE "
-                    "tenant_id = %s AND snapshot_id = %s",
-                    (tenant_id, snapshot_id))
+        # **THE SNAPSHOT IS DERIVED, BECAUSE A PARAMETER THAT CAN ONLY
+        # BE USED TO BREAK THE PROOF IS NOT A PARAMETER** — `token.py`
+        # already made this exact ruling one module over, deleting a
+        # `digest=` override for the same reason.
+        #
+        # The first cure took a `snapshot_id` and checked only that its
+        # CARD matched. A door then bound a STALE snapshot of the SAME
+        # card — 8 people — to a notice composed against a 400-person
+        # one, and the guard's own sentence ("the approver would be
+        # shown one card's evidence and bind another's audience")
+        # described precisely what still happened, one snapshot over.
+        # **The guard had stopped at exactly the boundary of the
+        # demonstration**, which is a species `criteria/people.py` names
+        # in its own comment. P0-1's falsehood — an artifact saying 8
+        # over a send reaching 400 — restored by a different route.
+        #
+        # Deriving the card's NEWEST assessment also matches B-5:
+        # growth past the band re-shows the approver the current
+        # audience. And because `rendering_artifact` below reads the
+        # same row, **what the approver is shown and what the approval
+        # binds cannot diverge** — there is no longer a place for them
+        # to disagree.
+        cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+                    (tenant_id, card_id))
         snap = cur.fetchone()
-        if snap is None or str(snap[0]) != card_id:
+        if snap is None:
             raise ValueError(
-                f"snapshot {snapshot_id!r} does not belong to notice "
-                f"{notice_id!r}'s card {card_id!r}: the approver would "
-                f"be shown one card's evidence and bind another's "
-                f"audience")
+                f"card {card_id!r} has no sealed assessment: §5.6 binds "
+                f"the approval to the recipient SET, and there is no set")
+        snapshot_id = str(snap[0])
         if state != "draft":
             raise ValueError(
                 f"notice {notice_id!r} is {state!r}, not a draft: an "
