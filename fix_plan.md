@@ -91,25 +91,37 @@ sorted; checked items are pruned once their proof is in the record.*
 > long-lived caller can make `is_open` meaningful for the member intake
 > surface? Until ruled, the wire (1b, then 1c) cannot complete.
 >
-> **✅ PROOF SPINE STEP 2 — BUILT + gate-GREEN (this commit), NOT yet
-> door-confirmed.** The walk's covenant events now fold into a REAL
-> per-tenant hash chain that RECOMPUTES. `compose.py` emits
-> `notice.drafted` (compose_notice, §5.7-atomic in a wrapping txn,
+> **✅ PROOF SPINE STEP 2 — BUILT + gate-GREEN + DOOR-CONFIRMED (ADMIT —
+> the campaign's FIRST first-door admit).** The walk's covenant events
+> fold into a REAL per-tenant hash chain that RECOMPUTES. `compose.py`
+> emits `notice.drafted` (compose_notice, §5.7-atomic in a wrapping txn,
 > actor=machine) + `notice.approved` (record_approval, actor=**HUMAN**/
 > approver) into `event_staging`; `tests/test_proof_chain.py` (an ISOLATED
 > fresh tenant → real assess_and_draft + record_approval → `fold_staging`
 > → the 3 events fold into `spine.events` and `sha256(prev‖canonical) ==
-> row_hash` + prev-linkage RECOMPUTE, with the named human provably in the
-> chain). RED-first (sealed 1→3); a fold sabotage dropping `prev` was
-> caught at seq 2 — the recompute verifies the LINKAGE, not a tautology.
-> **NOT DONE:** step 2 proves the hash linkage over STORED canonical —
-> re-deriving canonical from each event's columns (that the bytes reflect
-> the event) is step 4's verifier; `notice.dispatched` is NOT emitted
-> (nothing sends; the real dispatch worker seals it, G-21); a DOOR has not
-> seen it. **NEXT:** step 3 (per-card Merkle + a REAL RFC-3161 TSA anchor
-> into `checkpoints.tsa1_ref`/`tsa2_ref`), step 4 (the STANDALONE verifier
-> a skeptic runs against an export — the crown jewel), step 5 (sealed
-> proof-report export). The front wire (1b/1c) resumes only on Q-14.
+> row_hash` + prev-linkage RECOMPUTE, the named human bound in BOTH the
+> actor columns AND the sealed canonical). RED-first (sealed 1→3); a fold
+> sabotage dropping `prev` was caught at seq 2 — the recompute verifies
+> the LINKAGE, not a tautology. **THE DOOR ADMITTED** — reproduced the
+> sabotage independently, verified atomicity for all three events + the
+> human in column AND canonical + honest isolation + no silenced guard.
+> Two P3s, BOTH addressed this commit: **F1** — the witness now binds the
+> human into the SEALED canonical (not only the column), closing the
+> door's column-vs-canonical tamper for this walk; wording aligned to the
+> careful scope. **NOT DONE (residuals):** re-deriving canonical FROM each
+> event's columns for ARBITRARY events (catching any column↔canonical
+> disagreement) is step 4's standalone verifier; **F2 (DOCKETED)** —
+> `fold.py`'s ORDER BY `(created_at, staging_id)` has a random-uuid
+> tiebreak, deterministic ONLY while each event is staged in its OWN
+> transaction (true today); a producer staging ≥2 events in one txn would
+> tie on `created_at` → non-reproducible seq → non-reproducible row_hash.
+> **Fix with a monotonic (bigserial) tiebreak on `event_staging` BEFORE a
+> multi-event-per-txn producer (e.g. Q-19) lands.** `notice.dispatched`
+> is NOT emitted (nothing sends, G-21). **NEXT:** step 3 (per-card Merkle
+> + a REAL RFC-3161 TSA anchor into `checkpoints.tsa1_ref`/`tsa2_ref`),
+> step 4 (the STANDALONE verifier a skeptic runs against an export — the
+> crown jewel), step 5 (sealed proof-report export). Front wire (1b/1c)
+> resumes only on Q-14.
 >
 > **▶ G-22 SEAM 1a — FIRST DOOR REFUSED, NOW CURED (this commit).** The
 > door was RIGHT. Its headline (F1): the first commit claimed "the six

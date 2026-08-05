@@ -26,6 +26,7 @@ stored canonical — the chain itself; the standalone verifier adds the
 canonicalization check and runs with no access to our systems.
 """
 import hashlib
+import json
 import sys
 import pathlib
 import unittest
@@ -131,12 +132,24 @@ class ProofChain(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], [1, 2, 3],
                          "the chain seq is not dense from 1")
 
-        # **THE COVENANT IS IN THE CHAIN:** a NAMED HUMAN approved.
+        # **THE COVENANT IS IN THE SEALED BYTES, not only a column.** The
+        # column is what a UI reads; the CHAIN hashes `canonical_bytes`, so
+        # the named human must be THERE, or a tamperer could show one
+        # approver and seal another and the recompute would stay green. A
+        # door proved exactly that gap — so bind BOTH: the column (what the
+        # console shows) and the sealed canonical (what the chain proves).
+        # Re-deriving the canonical FROM the columns for an ARBITRARY event
+        # — catching a column-vs-canonical disagreement in ANY row — is the
+        # standalone verifier's job at step 4; here we prove this walk's
+        # human is in the bytes the chain seals.
         at, ar = rows[2][2], rows[2][3]
         self.assertEqual((at, ar), ("human", APPROVER),
-                         "notice.approved does not record the named human — a "
-                         "verifier must see a person, not the machine, "
-                         "authorized the reach")
+                         "notice.approved's actor columns do not record the "
+                         "named human")
+        sealed_actor = json.loads(bytes(rows[2][6]))["actor"]
+        self.assertEqual(sealed_actor, {"type": "human", "ref": APPROVER},
+                         "the SEALED canonical bytes do not bind the named "
+                         "human — the chain would hash a reach nobody owns")
 
         # **THE PROOF — recompute the chain exactly as a standalone verifier
         # will (D-014):** row_hash = sha256(prev_hash ‖ canonical_bytes),
