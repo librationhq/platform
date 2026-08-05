@@ -1118,6 +1118,16 @@ sorted; checked items are pruned once their proof is in the record.*
       produce.** What IS reachable is the duplicate itself — D10, that a
       "recipient" is a membership row and not a person — now pinned so
       §5.5 step 5's dedupe lands against a witnessed fact.
+      **⚠ SUPERSEDED IN PART BY PIECE 6 (`7d0bb47`), and the way it was
+      superseded is the finding.** §5.6's P0 cure gave `Recipient` a
+      `membership_ref` — and the moment it did, tied rows stopped being
+      byte-identical and the sentence above stopped being true. The old
+      witness FAILED on the cure's first run, correctly reporting that
+      the absence it depended on was gone. **The instability is now
+      EXPRESSIBLE; a fourth sabotage shows it is still not
+      DEMONSTRATED** (at fixture size Postgres returns stable physical
+      order, so dropping `valid_from` changes nothing observable). The
+      witness now asserts replay-stability instead of byte-equality.
       **AND THE SAME LESSON BIT TWICE IN ONE TURN:** unifying the
       refusal type turned the ORACLE RED — a console witness expected
       the old `RuntimeError` from `triage/order.py`'s private copy.
@@ -1679,6 +1689,85 @@ sorted; checked items are pruned once their proof is in the record.*
       when you copy an idiom, copy ALL of it (I cited `route/apply.py`
       by name and took its swap without its guard) · state a blocker at
       its TRUE SIZE — I called a nameable design choice a wall.
+
+      **── PIECE 6 · THE SEAL — CURED at `7d0bb47`. TWO P1s STILL OPEN ──**
+
+      **NOT DONE FIRST.** Two of the sixth door's thirteen findings are
+      uncured, and neither is cosmetic:
+      **#5 (P1) — the seal performs NO domain transition and double-seals
+      freely.** It writes a `REFINEMENT`-mapped literal with no statespec
+      mutation, so §5.7's atomicity law ("never seal an event for a
+      transition the domain never committed") is unmet, and
+      `spine.impact_deltas`' ratified `reassessed`/`expanded` vocabulary
+      is unused. **I decline to choose between the two lawful answers**
+      — perform the transition under a CAS as `route/apply.py::_commit`
+      does, or refuse to seal without one — because that choice decides
+      whether re-assessment is a first-class domain event or an
+      append-only observation. **It goes to the founder with G-19's
+      close, not into code on my own authority.**
+      **#6 (P1) — `threshold_versions` omits every threshold §5.6 names**
+      (depth bound, doubt-expansion ceiling, magnitude seeds). They are
+      STRUCTURALLY unreachable: `Expansion` drops `max_depth`, `doubt`,
+      `doubt_relations` — dropped in piece 1 on a door's finding,
+      correctly for that piece and wrongly for this one. Curing it
+      re-threads four values through `Expansion` → `Audience` → the seal,
+      touching piece 1's door-confirmed shape, so it is a piece of its
+      own and not a patch on this one.
+      And the standing one, restated because it governs how to read
+      every line above: **no caller invokes any of §5.5's six steps.**
+      Nothing can seal in production today.
+
+      **WHAT LANDED — the P0 and the three P1s the door called
+      irreversible** ("the map cannot be unwritten, the digest cannot be
+      re-derived, and the swap cannot be detected"):
+      **① P0 — THE SEALED TRACE WAS THE FORBIDDEN MAP.** `member_ref`
+      beside `entity_ref` beside the whole entity path, INLINE, in a row
+      `0006` makes immutable. A door rebuilt the
+      where-will-this-person-be map from that column with one ordinary
+      CREATE VIEW; `0051`'s transitive-closure witness could not see it
+      (scoped to `spine.memberships`); D-023.1's shred clock could never
+      reach it, so a member exercising E10.6 revocation stayed located
+      forever. Now: references + flags + edge-type shapes, no person and
+      no place. `Recipient` gained `membership_ref`, **written on BOTH
+      paths** (step 3's membership id, step 4's dep id) — checked,
+      because a field with no writer is decoration and I have shipped
+      one of those.
+      **② P1 — A ONE-IDENTITY SWAP WAS UNDETECTABLE** under constant
+      count for declaration holders: §5.6's named negative AC, failing
+      on the `high_need` class. `0057` reasoned from the column's NAME;
+      `0058` corrects the sealed comment to the duty §5.6 gives it.
+      **③ P1 — THE DIGEST WAS SESSION-DEPENDENT** — three digests for
+      one instant across UTC / America/New_York / Asia/Kolkata, because
+      `timestamptz` renders in the session zone and nothing pins one.
+      Normalized to UTC.
+      **④ P1 — `assert_active_card` WAS NOT CALLED** in the only
+      irreversible step; the check was `if not card_id`. **Third
+      recurrence** of the defect whose referee I extracted for exactly
+      this reason.
+
+      **WHAT THE SABOTAGES TAUGHT — more than what they confirmed.**
+      Six mutants, five caught, three instructive:
+      **• the timezone witness COULD NOT SEE ITS OWN SABOTAGE** — it
+      built `as_of` in Python, and a session setting cannot reach a
+      value the session never rendered. Rebuilt to read the value back
+      out of Postgres; then it caught it.
+      **• the anti-locating assertion CAUGHT MY OWN TEST FIXTURE**,
+      which had built `membership_ref` as `ref::{member}::{entity}`. A
+      reference that spells the person beside the place IS the map,
+      whatever it is named. The guard was stronger than the hand that
+      wrote it.
+      **• a FOURTH honest negative on the sort key** — see the corrected
+      D9 record above.
+
+      **THE LESSON THIS PIECE ADDS TO THE STANDING LIST: A WITNESS WHOSE
+      PASSING DEPENDS ON AN ABSENCE WILL PASS UNTIL SOMEONE SUPPLIES THE
+      MISSING THING — then fail in a way that looks like a regression and
+      is actually a discovery.** When a witness's own docstring explains
+      why it cannot see something, that sentence is a tripwire on the
+      next change and should be read as one, not as a settled result.
+
+      Oracle GREEN: **622 tests**, pins ✓, apply ✓ over **58** migration
+      files `0001`–`0058` (all measured before writing).
 
 - [x] **G-17 · CLOSED 2026-08-04 on TWO DOORS AND SIX RIDERS, EVERY ONE
       REFUSED** (`6850a5a` pushed; oracle GREEN one process, 494 python
