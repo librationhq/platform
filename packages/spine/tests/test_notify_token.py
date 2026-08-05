@@ -16,6 +16,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.notify.token import (  # noqa: E402
     ADDITION_POLICY_FIELDS, ApprovalToken, _ISSUED, commit_fields,
+    commit_policy,
     issue_token, load_token, snapshot_commitment)
 
 
@@ -26,7 +27,32 @@ def _capability_for_tests():
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
-RELEASE = "meridian-ridge-graph/v0"   # seeded by 0005
+#: The human every fixture approval names — §5.6 makes the addition
+#: policy carry the identity of the human who signed THAT approval.
+APPROVER = "dean-rivera"
+
+#: **A GOLDEN VECTOR, measured once and pinned.** Two sabotages
+#: survived without it — a changed `blake2b` width and a reordered
+#: field tuple — because every other assertion compared values
+#: computed in the same process. §5.6 makes verification against the
+#: SEALED snapshot the property that must persist, and encoding drift
+#: destroys it silently the moment composition writes one.
+#: The FOUR-COLUMN commitment over a known row — pins which column
+#: goes in which SLOT, which `_PINNED_VECTOR` does not.
+_PINNED_SNAPSHOT = (
+    "944f2a0c89e2a747c5a19805340626d40e0f29b7ce9be7cfe22ec49e69bebd7c")
+
+_PINNED_VECTOR = ("22b03c9b4494d19bdc30481eedb646fafc191b1630f85f930fa89c18dc58314e")
+RELEASE = "meridian-ridge-graph/v0"        # seeded by 0005
+#: A SECOND seeded release. **My reason for leaving the release leg
+#: unwitnessed — "only ONE graph release is seeded" — was measurably
+#: FALSE:** a door ran one query and found FOUR, all lawful here because
+#: `impact_snapshots.graph_release_ref` FKs to `spine.releases` with NO
+#: kind restriction. The fixture made the defect unreachable BY CHOICE,
+#: one keyword argument away from reachable, under a test name that
+#: asserts the property in capitals — and a sabotage of the release leg
+#: survived because of it.
+OTHER_RELEASE = "issue-taxonomy/v0"
 
 
 class TypeLock(unittest.TestCase):
@@ -50,10 +76,10 @@ class TypeLock(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.approvals (tenant_id, card_id, "
                 "approver_ref, reason, rendering_hash, artifact, "
-                "snapshot_digest) VALUES (%s,%s,'dean-rivera',"
+                "snapshot_digest) VALUES (%s,%s,%s,"
                 "'the floor below is affected',%s,'{}',%s) "
                 "RETURNING approval_id",
-                (T1, card, b"\xaa" * 32, digest))
+                (T1, card, APPROVER, b"\xaa" * 32, digest))
             return card, str(cur.fetchone()[0])
 
     # ── the lock itself ──────────────────────────────────────────────
@@ -210,7 +236,12 @@ class TypeLock(unittest.TestCase):
         object every living-audience ADDITION validates against; an
         empty policy is unbounded addition authority.**"""
         card, approval = self._approval()
+        # **`approver_ref` IS THE APPROVAL'S OWN APPROVER.** The
+        # first fixture used "x" and issued against `dean-rivera`'s
+        # approval — the module's own test demonstrating the gap it
+        # failed to guard.
         whole = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        whole["approver_ref"] = APPROVER
         token_id = issue_token(self.conn, tenant_id=T1,
                                approval_id=approval,
                                kind="addition_policy", policy=whole)
@@ -329,6 +360,7 @@ class TypeLock(unittest.TestCase):
         authority to keep adding people to a notice."""
         card, approval = self._approval()
         policy = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        policy["approver_ref"] = APPROVER
         first = issue_token(self.conn, tenant_id=T1, approval_id=approval,
                             kind="addition_policy", policy=policy)
         # **BOTH LAYERS, because they do different jobs.** The function
@@ -358,6 +390,145 @@ class TypeLock(unittest.TestCase):
         issue_token(self.conn, tenant_id=T1, approval_id=approval,
                     kind="addition_policy", policy=policy)
 
+    def test_THE_POLICY_TOKEN_NEVER_CARRIES_THE_FROZEN_SET_DIGEST(self):
+        """**§5.6, VERBATIM: every living-audience ADDITION validates
+        against the POLICY token's hash — "NEVER the case token's frozen
+        digest".** The first version handed BOTH kinds the approval's
+        `snapshot_digest`, so a door measured them byte-identical: the
+        addition token carried a commitment to the exact value the law
+        forbids it to validate against, and NOTHING committed to the
+        terms the human signed. X-3's P0 was cured in shape and
+        re-created in substance."""
+        card, approval = self._approval()
+        whole = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        whole["approver_ref"] = APPROVER
+        case = load_token(self.conn, tenant_id=T1,
+                          token_id=issue_token(self.conn, tenant_id=T1,
+                                               approval_id=approval,
+                                               kind="case"))
+        add = load_token(self.conn, tenant_id=T1,
+                         token_id=issue_token(self.conn, tenant_id=T1,
+                                              approval_id=approval,
+                                              kind="addition_policy",
+                                              policy=whole))
+        self.assertNotEqual(add.digest, case.digest,
+                            "the addition token carries the frozen set's "
+                            "digest — the one value §5.6 names as never")
+        self.assertEqual(add.digest, commit_policy(whole),
+                         "the addition token commits to something other "
+                         "than the terms the human signed")
+        # …and RETUNING A BAND MOVES IT, which is the whole point.
+        widened = {**whole, "tolerance_bands": "much-wider"}
+        self.assertNotEqual(commit_policy(widened), commit_policy(whole),
+                            "a retuned tolerance band did not move the "
+                            "policy hash every addition validates against")
+
+    def test_WHAT_THE_HUMAN_SIGNED_CANNOT_BE_REWRITTEN(self):
+        """**`frozen=True` FREEZES BINDINGS, NOT THE OBJECTS BOUND.** A
+        door rewrote a signed policy's limits with plain item
+        assignment — no module-private, no `object.__setattr__`, no
+        `dataclasses` call, and easier than the `replace()` route F1 was
+        cured for. On the field carrying the authorization's LIMITS."""
+        card, approval = self._approval()
+        whole = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        whole["approver_ref"] = APPROVER
+        whole["tolerance_bands"] = {"members": 20, "percent": 10}
+        tok = load_token(self.conn, tenant_id=T1,
+                         token_id=issue_token(self.conn, tenant_id=T1,
+                                              approval_id=approval,
+                                              kind="addition_policy",
+                                              policy=whole))
+        with self.assertRaises(TypeError):
+            tok.policy["expiry"] = "2099-01-01"
+        with self.assertRaises(TypeError):        # …and NESTED, which is
+            tok.policy["tolerance_bands"]["members"] = 100000
+        self.assertEqual(tok.policy["tolerance_bands"]["members"], 20)
+
+    def test_A_DRIFTED_TOKEN_DIGEST_IS_REFUSED_AGAINST_THE_SEALED_ROW(self):
+        """**"THE DIGEST COMES FROM THE APPROVAL ROW. FULL STOP." was
+        true at issue time and false at LOAD time.** `spine.approvals`
+        is INSERT-only under an `ENABLE ALWAYS` trigger;
+        `spine.approval_tokens` is in neither `0006`'s immutable class
+        nor its decided-mutable one. So the token's digest is a
+        denormalized COPY, and a door re-keyed every future load with
+        one UPDATE while the sealed original sat unread."""
+        card, approval = self._approval()
+        token_id = issue_token(self.conn, tenant_id=T1,
+                               approval_id=approval, kind="case")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.approval_tokens SET digest = %s "
+                        "WHERE token_id = %s", (b"\xde" * 32, token_id))
+        with self.assertRaises(ValueError) as caught:
+            load_token(self.conn, tenant_id=T1, token_id=token_id)
+        self.assertIn("no longer attests", str(caught.exception))
+
+    def test_A_POLICY_CANNOT_NAME_A_HUMAN_WHO_DID_NOT_APPROVE(self):
+        """§5.6 has the policy carry *"the approver's identity"* — the
+        human who signed THAT approval. The first version checked only
+        that the field was non-empty, and the module's own fixture
+        proved the gap by issuing `approver_ref="x"` against
+        `dean-rivera`'s approval. **A live authorization attributing
+        itself to the wrong human is a false record of who was in the
+        loop.**"""
+        card, approval = self._approval()
+        whole = {f: "x" for f in ADDITION_POLICY_FIELDS}
+        whole["approver_ref"] = "someone-who-signed-nothing"
+        with self.assertRaises(ValueError) as caught:
+            issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                        kind="addition_policy", policy=whole)
+        self.assertIn("who was in the loop", str(caught.exception))
+
+    def test_THE_SNAPSHOT_COMMITMENT_HAS_A_PINNED_BYTE_VECTOR(self):
+        """**THE FIELD-ORDER SABOTAGE SURVIVED A GOLDEN VECTOR ON
+        `commit_fields`.** Pinning the ENCODING does not pin which
+        column goes in which slot — swapping `criteria_version` and
+        `graph_release_ref` in `snapshot_commitment` left every other
+        assertion green, because they all compare values computed the
+        same way in the same process. §5.6 makes verification against
+        the SEALED snapshot the property that must persist, and slot
+        order is part of what a verifier must reproduce."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count) VALUES "
+                "(%s,%s,'criteria/v1',%s,%s,%s,1) RETURNING snapshot_id",
+                (T1, card, RELEASE, bytes(range(32)),
+                 '{"depth_bound": 3}'))
+            sid = str(cur.fetchone()[0])
+        self.assertEqual(
+            snapshot_commitment(self.conn, tenant_id=T1,
+                                snapshot_id=sid).hex(),
+            _PINNED_SNAPSHOT,
+            "the four-column commitment's BYTES changed — a field "
+            "reordered, a width moved, or the rendering shifted. If "
+            "deliberate, every previously sealed commitment is now "
+            "unverifiable; re-pin only with that understood.")
+
+    def test_THE_COMMITMENT_HAS_A_PINNED_BYTE_VECTOR(self):
+        """**TWO SABOTAGES SURVIVED A GREEN BASELINE**: changing
+        `blake2b`'s digest size, and committing the four fields in a
+        different ORDER. Both tests only compared values computed in the
+        same process, so any encoding drift was invisible — and §5.6
+        makes verification against the SEALED snapshot the durable proof
+        property, which drift silently destroys the moment composition
+        writes one. A golden vector is the only thing that catches it."""
+        pinned = commit_fields((b"alpha", b"beta", b"gamma"))
+        self.assertEqual(len(pinned), 32, "the digest width moved")
+        self.assertEqual(
+            pinned.hex(), _PINNED_VECTOR,
+            "the commitment's BYTES changed. If this was deliberate, "
+            "every previously sealed commitment is now unverifiable — "
+            "§5.6 makes digest verification the property that must "
+            "persist. Re-pin only with that understood.")
+        self.assertNotEqual(
+            commit_fields((b"alpha", b"beta", b"gamma")),
+            commit_fields((b"beta", b"alpha", b"gamma")),
+            "field ORDER does not move the commitment")
+
     # ── the commitment §5.6 requires ─────────────────────────────────
     def test_THE_COMMITMENT_BINDS_ALL_FOUR_SNAPSHOT_COLUMNS(self):
         """§5.6 defines the snapshot digest as *"criteria version + graph
@@ -374,18 +545,11 @@ class TypeLock(unittest.TestCase):
             card = str(cur.fetchone()[0])
             base = dict(v="criteria/v1", r=RELEASE,
                         d=b"\x07" * 32, t='{"depth_bound": 3}')
-            seen = {}
+            seen, ids = {}, {}
             for name, row in (
                     ("base", base),
                     ("version", {**base, "v": "criteria/v2"}),
-                    # **A POSITIVE CONTROL, not a dead row.** Only ONE
-                    # graph release is seeded, so this cannot MOVE the
-                    # release axis — the release leg stays UNWITNESSED
-                    # and is asserted below to be equal, which proves
-                    # the commitment is at least deterministic over an
-                    # unchanged row. A door called the first version
-                    # dead weight; it was, until it was given a job.
-                    ("release", {**base, "r": RELEASE}),
+                    ("release", {**base, "r": OTHER_RELEASE}),
                     ("digest", {**base, "d": b"\x08" * 32}),
                     ("thresholds", {**base, "t": '{"depth_bound": 2}'}),
                     # **THE PAIR THAT COLLIDED, AND THE ONE THE CURE HAD
@@ -406,17 +570,21 @@ class TypeLock(unittest.TestCase):
                     "(%s,%s,%s,%s,%s,%s,1) RETURNING snapshot_id",
                     (T1, card, row["v"], row["r"], row["d"], row["t"]))
                 sid = str(cur.fetchone()[0])
+                ids[name] = sid
                 seen[name] = snapshot_commitment(self.conn, tenant_id=T1,
                                                  snapshot_id=sid)
-        self.assertEqual(seen["base"], seen["release"],
-                         "the same four columns committed differently "
-                         "twice — the commitment is not deterministic")
+        self.assertEqual(
+            seen["base"],
+            snapshot_commitment(self.conn, tenant_id=T1,
+                                snapshot_id=ids["base"]),
+            "the same row committed differently twice — the commitment "
+            "is not deterministic")
         self.assertNotEqual(
             seen["float_a"], seen["float_b"],
             "two threshold sets Postgres calls UNEQUAL committed "
             "identically — §5.6 says a retuned threshold must break the "
             "digest, or byte-reproducibility is a fiction")
-        for moved in ("version", "digest", "thresholds"):
+        for moved in ("version", "release", "digest", "thresholds"):
             self.assertNotEqual(
                 seen["base"], seen[moved],
                 f"moving {moved} did not move the commitment — a verifier "

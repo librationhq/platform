@@ -533,6 +533,76 @@ sorted; checked items are pruned once their proof is in the record.*
       migration for the approval machinery, I have missed something
       that already exists — check `0002`/`0004`/`0006` first.**
 
+      **── A FRESH DOOR REFUSED AGAIN — 6×P1, and its diagnosis is
+      the finding: EACH CURE RE-CREATED ITS OWN DEFECT ONE RUNG DOWN.
+      CURED. ──**
+      **⚠⚠ ① THE ADDITION TOKEN CARRIED THE ONE VALUE §5.6 NAMES AS
+      "NEVER".** The law: *"every living-audience ADDITION validates
+      against the POLICY token's hash (**never the case token's frozen
+      digest**)"*. I gave BOTH kinds the approval's `snapshot_digest` —
+      measured byte-identical — **and NOTHING committed to the terms the
+      human signed.** X-3's P0 cured in shape (two rows, a `kind` CHECK)
+      and **re-created in substance**. `commit_policy()` now hashes
+      §5.6's own six terms; a retuned band moves it.
+      **⚠⚠ ② `frozen=True` DID NOT FREEZE WHAT THE HUMAN SIGNED.** A
+      door rewrote a live policy's LIMITS with plain item assignment —
+      no module-private, no `object.__setattr__`, no `dataclasses`
+      call — **easier than the `replace()` route F1 was cured for, and
+      on the field carrying the authorization's limits.** Frozen
+      dataclasses freeze BINDINGS, not the objects bound. Deep-frozen at
+      construction now (nested too — the door reached through
+      `policy["tolerance_bands"]`).
+      **⚠ ③ THE FOUR-COLUMN TEST WITNESSED THREE, and my stated reason
+      was measurably FALSE.** I wrote *"only ONE graph release is
+      seeded"*; **one query found FOUR**, all lawful (the FK has no kind
+      restriction). **The fixture made the defect unreachable BY CHOICE,
+      one keyword argument from reachable, under a test name asserting
+      the property in capitals** — and the release-leg sabotage survived
+      because of it.
+      **⚠ ④ I OVERRODE SEALED MIGRATION GUIDANCE IN A DOCSTRING.**
+      `0059` says *"hash a CANONICAL form THE TOKEN DEFINES. Do not
+      inherit one."* I inherited one (`::text`) and announced the
+      inversion in a comment, never citing `0059`/`0060`/`0062`. **This
+      repo's convention — demonstrated TWICE in that very chain — is
+      that sealed guidance is superseded FORWARD BY A MIGRATION.** I
+      shipped `0064` and did not do it. **`0065` does it, states the
+      cost `0059` was right about (`jsonb::text` is a RENDERING, not the
+      equality form, so an off-Postgres verifier must reproduce it), and
+      frames it as the fork it is rather than a ruling.**
+      **⚠ ⑤ "THE DIGEST COMES FROM THE APPROVAL ROW. FULL STOP." WAS
+      TRUE AT ISSUE TIME AND FALSE AT LOAD TIME.** `approval_tokens` is
+      in neither `0006`'s immutable class nor its decided-mutable one,
+      so its `digest` is a denormalized COPY of an immutable value — and
+      **one UPDATE re-keyed every future load while the sealed original
+      sat unread.** F2 closed on the Python path, open on the storage
+      path. `load_token` JOINS `spine.approvals` now and refuses drift.
+      **⚠ ⑥ THE POLICY COULD NAME A HUMAN WHO NEVER APPROVED** — checked
+      non-empty only, and **my own fixture proved the gap** (`{f: "x"}`
+      issued against `dean-rivera`'s approval). §5.6 says the policy
+      carries *"the approver's identity"*. **A live authorization
+      attributing itself to the wrong human is a false record of who was
+      in the loop** — one of the five sacred principles.
+      **P2s cured:** no golden vector pinned the commitment's BYTES
+      (sabotages of the digest WIDTH and of FIELD ORDER both survived) —
+      **two vectors now, because pinning the encoding does not pin which
+      column goes in which slot** · a comment claimed "a scalar zero
+      stays LAWFUL" above a line that issued a `case` token · R5's own
+      lesson was unapplied to the test file.
+
+      **NINE SABOTAGES, NINE CAUGHT** (the field-order one only after
+      the second golden vector existed).
+
+      **⚡⚡ AND THE DOOR RULED Q-21 WITH THE DIAGNOSTICS I LANDED.** The
+      runner reported: *"Second attempt on the same port gave:
+      ConnectionRefusedError(111, 'Connection refused')."* **`ConnectionRefusedError`
+      IS an `OSError`** — so attempt 2 classified correctly and attempt
+      1 must have been ACCEPTED. **That is evidence FOR the
+      `_Server.close()`/`accept()` race I hypothesised and could not
+      reproduce on macOS: the cure is in the FIXTURE, not in
+      `stream_call`, and no honesty assertion needs loosening.**
+      **INSTRUMENT, THEN RULE — the negative result that stopped me
+      guessing is what produced the answer one CI run later.**
+
       **── PIECE 1's SECOND DOOR REFUSED — 4 blocking. CURED. ──**
       It confirmed the two that mattered ARE cured (the `InitVar`
       capability closes every ordinary re-keying path it could
@@ -6080,6 +6150,22 @@ sorted; checked items are pruned once their proof is in the record.*
   what — so the next red run is EVIDENCE rather than a puzzle. Every
   assertion is unchanged. **The ruling is still yours; the next run
   will hand you the fact it needs.**
+  **⚡⚡ AND IT DID — Q-21 IS ANSWERED BY EVIDENCE, NOT BY GUESS.** The
+  instrumented run reported: *"Second attempt on the same port gave:
+  `ConnectionRefusedError(111, 'Connection refused')`."*
+  **`ConnectionRefusedError` IS an `OSError`**, so attempt 2 classified
+  CORRECTLY — which means attempt 1 did not raise because **the
+  connection was ACCEPTED**. Something was still listening. That is
+  evidence FOR the `_Server.close()`/`accept()` race, and against a
+  defect in `stream_call`'s error classification.
+  **SO THE CURE IS IN THE FIXTURE AND NO HONESTY ASSERTION NEEDS
+  LOOSENING** — which is what makes it curable at all. **Still yours to
+  rule, because it is your test's law**, but the question is now narrow:
+  may the harness establish its own precondition (a port that provably
+  never listened), leaving every assertion untouched? **I have not done
+  it.** The hypothesis that refused to reproduce on macOS is the one the
+  Linux runner has now supported — and the discipline that got here was
+  refusing to act on it until it did.
 
 - **Q-20 (P2) — AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS CANON NEVER
   ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
