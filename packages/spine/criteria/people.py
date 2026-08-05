@@ -122,12 +122,33 @@ class Audience:
     #: door found it; naming it turns a silent miss into a visible one
     #: **without inventing a normalization rule nobody ratified.**
     possible_ref_case_mismatch: tuple[str, ...] = field(default_factory=tuple)
+    #: Member refs that differ from another reason's ONLY BY CASE.
+    #: Nothing gives `memberships.member_ref` and
+    #: `declared_dependencies.member_ref` a shared normalization law, so
+    #: a registrar `AB1234` and the member's own declaration `ab1234`
+    #: deduped to TWO people — one phantom — **in the function whose
+    #: whole purpose is one person, one recipient**, inflating the count
+    #: the >5%/>25 bands measure and splitting the `high_need` holder
+    #: off from their membership row. Named, never folded: folding would
+    #: silently change who is notified under a rule nobody ratified.
+    possible_member_ref_case_mismatch: tuple[str, ...] = field(
+        default_factory=tuple)
     #: §5.5 step 5's deduped recipient SET — ONE entry per person,
-    #: carrying every reason. Empty until `dedupe()` runs, and **that is
-    #: why `recipient_count` must be measured from HERE**: `0006` gave
-    #: that column no comment saying what it counts, and §5.5's bands
-    #: say ">25 MEMBERS", not ">25 membership rows".
-    people: tuple = field(default_factory=tuple)
+    #: carrying every reason. **`None` until `dedupe()` runs; an empty
+    #: TUPLE means genuinely nobody.** A door found these two states
+    #: byte-identical when the field defaulted to `()` — the silent zero
+    #: §5.5 forbids, **in the one field this file says a sealed
+    #: `recipient_count` must be derived from**, and the same defect
+    #: this file had already cured one field up for
+    #: `entities_without_people`. `spine.impact_snapshots` is
+    #: INSERT-only with an ENABLE ALWAYS trigger, so a `recipient_count
+    #: = 0` sealed for a campus with people in the blast radius would be
+    #: immutable and unreproducible.
+    #:
+    #: `recipient_count` must be measured from HERE: `0006` gave that
+    #: column no comment saying what it counts, and §5.5's bands say
+    #: ">25 MEMBERS", not ">25 membership rows".
+    people: "tuple[Person, ...] | None" = None
     #: Entities whose declarations were ALL revoked — the third case
     #: for step 4, which the sibling already had for step 3. "Nobody
     #: declared a dependency on this elevator" and "everyone who did has
@@ -149,6 +170,15 @@ class Audience:
     truncated_at_depth: bool = False
     unfollowed: tuple[str, ...] = field(default_factory=tuple)
     unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
+    #: §5.5 step 5's trace is *"edge path + membership source + RULE
+    #: VERSIONS"*, and a door found the third missing: the releases and
+    #: the rules that produced the reached set died at step 3, so step
+    #: 6 could not have filled `impact_snapshots.criteria_version` or
+    #: `graph_release_ref` — both `NOT NULL` — from the value it is
+    #: handed. Carried now.
+    release_id: str = ""
+    ontology_release: str = ""
+    rules_applied: tuple = field(default_factory=tuple)
 
 
 def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
@@ -385,7 +415,10 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         # dropped at their first consumer.
         truncated_at_depth=bool(getattr(expansion, "truncated_at_depth", False)),
         unfollowed=tuple(getattr(expansion, "unfollowed", ())),
-        unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())))
+        unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())),
+        release_id=getattr(expansion, "release_id", ""),
+        ontology_release=getattr(expansion, "ontology_release", ""),
+        rules_applied=tuple(getattr(expansion, "rules_applied", ())))
 
 
 def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
@@ -462,15 +495,22 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     blocks = bool(rule["high_need_on_blocks"])
 
     cur.execute(
-        "SELECT target_ref, member_ref, relation, placed_at FROM "
+        "SELECT target_ref, member_ref, relation, placed_at, target_kind FROM "
         "spine.declared_dependencies "
         "WHERE tenant_id = %s AND target_ref = ANY(%s) "
         "  AND revoked_at IS NULL "
-        "ORDER BY target_ref, member_ref, relation",
+        # **`target_kind` IS IN THE SORT.** It is in `0056`'s live-uniqueness
+        # key and was the one key column absent here, so two live
+        # declarations differing only in kind TIED — and unlike step
+        # 3's tie (proved unobservable, the rows being byte-identical)
+        # these differ in `placed_at → as_of`, so their order in
+        # `Person.reasons` was the planner's. The trace is sealed
+        # immutable; a proof whose order is a plan is not replayable.
+        "ORDER BY target_ref, member_ref, target_kind, relation",
         (tenant_id, sorted(reached)))
     added = []
     hit = set()
-    for target_ref, member_ref, relation, placed_at in cur.fetchall():
+    for target_ref, member_ref, relation, placed_at, _kind in cur.fetchall():
         hit.add(target_ref)
         step = reached[target_ref]
         added.append(Recipient(
@@ -514,6 +554,13 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         skew = tuple(e for e in unmatched if e.lower() in skewed)
     return replace(
         audience,
+        # **A MUTATION OF THE REASONS INVALIDATES THE DEDUPED SET.** A
+        # door ran `dedupe()` and then this `replace()` and `people`
+        # stayed silently STALE — missing exactly the declaration
+        # holder, the `high_need` class §5.5 calls the people most at
+        # risk. `None` again means "not computed", which the type now
+        # distinguishes from "nobody".
+        people=None,
         recipients=audience.recipients + tuple(added),
         possible_ref_case_mismatch=tuple(
             sorted(set(audience.possible_ref_case_mismatch) | set(skew))),
@@ -539,8 +586,14 @@ class Person:
     member_ref: str
     #: **OR across the reasons.** §5.5 attaches `high_need` to the
     #: people most at risk; a person flagged by ANY reason is flagged.
-    #: Anything else would let an ordinary membership row erase a
-    #: member's own declaration that the failure blocks them.
+    #: Anything else would let an ordinary membership row erase a flag
+    #: a declaration carried. **Said precisely, because a door caught
+    #: the looser wording:** the flag does NOT come from the member
+    #: saying the failure blocks them — step 4 reads ONE release-wide
+    #: ontology boolean (`high_need_on_blocks`) and applies it to every
+    #: declaration, and step 4's own docstring is explicit that
+    #: inferring it from a member's free-text phrasing would decide
+    #: their urgency by a rule nobody wrote.
     high_need: bool
     #: **AND across the reasons.** A person reached CERTAINLY by one
     #: path and at the margin by another is a CERTAIN inclusion — the
@@ -552,6 +605,12 @@ class Person:
     #: data" is the operator-meaningful signal. One fresh corroborating
     #: source means their presence is not a staleness artefact.
     stale: bool
+    #: **OR.** `Recipient`'s own docstring says an operator narrowing
+    #: must be able to see *"a member who asked to be told is not the
+    #: same fact as a registrar row"* — and this was the one flag of
+    #: four not promoted, so a surface built on `Person`'s fields could
+    #: not see it.
+    declared: bool
     reasons: tuple[Recipient, ...]
 
 
@@ -580,6 +639,7 @@ def dedupe_recipients(recipients) -> tuple[Person, ...]:
             high_need=any(r.high_need for r in rs),
             under_doubt=all(r.under_doubt for r in rs),
             stale=all(r.stale for r in rs),
+            declared=any(r.declared for r in rs),
             reasons=rs))
     return tuple(people)
 
@@ -588,4 +648,16 @@ def dedupe(audience: Audience) -> Audience:
     """§5.5 step 5 on a whole audience. The raw `recipients` stay — they
     are the reasons — and `people` is the recipient SET the magnitude
     bands are measured against."""
-    return replace(audience, people=dedupe_recipients(audience.recipients))
+    people = dedupe_recipients(audience.recipients)
+    # The member-ref skew, computed HERE rather than left as a field
+    # nobody writes: a registrar `AB1234` and the member's own `ab1234`
+    # dedupe to TWO people, one phantom, in the function whose whole
+    # purpose is one person one recipient. Named, never folded.
+    by_lower: dict[str, set] = {}
+    for person in people:
+        by_lower.setdefault(person.member_ref.lower(), set()).add(
+            person.member_ref)
+    skew = tuple(sorted(
+        ref for refs in by_lower.values() if len(refs) > 1 for ref in refs))
+    return replace(audience, people=people,
+                   possible_member_ref_case_mismatch=skew)

@@ -136,5 +136,96 @@ class Dedupe(unittest.TestCase):
         self.assertEqual(len(people[0].reasons), 3)
 
 
+    # ── what a door found the first version could not say ────────────
+    def test_NOT_COMPUTED_AND_NOBODY_ARE_DIFFERENT_ANSWERS(self):
+        """**The silent zero §5.5 forbids, in the one field a sealed
+        `recipient_count` must come from.** With `people` defaulting to
+        `()`, an audience straight out of step 3 and a genuinely empty
+        campus were byte-identical — and `impact_snapshots` is
+        INSERT-only with an ENABLE ALWAYS trigger, so a wrong count
+        would be immutable. This file had already cured exactly this for
+        `entities_without_people` one field up."""
+        raw = Audience(recipients=(_r("m"),))
+        self.assertIsNone(raw.people, "an un-deduped audience claims to "
+                                      "have a recipient set")
+        self.assertEqual(dedupe(Audience(recipients=())).people, (),
+                         "a genuinely empty campus is indistinguishable "
+                         "from one nobody has assessed")
+
+    def test_A_LATER_REASON_INVALIDATES_THE_DEDUPED_SET(self):
+        """A door ran `dedupe()` and then a step-4-shaped `replace()`
+        and `people` stayed silently STALE — missing exactly the
+        declaration holder, the `high_need` class §5.5 calls the people
+        most at risk. Step 4 sets it back to `None`, and `None` is now
+        distinguishable from "nobody"."""
+        from dataclasses import replace as _replace
+        done = dedupe(Audience(recipients=(_r("m-1"),)))
+        self.assertEqual(len(done.people), 1)
+        later = _replace(done, recipients=done.recipients + (_r("m-2"),),
+                         people=None)
+        self.assertIsNone(later.people,
+                          "a mutation of the reasons left a deduped set "
+                          "that no longer matches them")
+        self.assertEqual(len(dedupe(later).people), 2)
+
+    def test_A_CASE_SKEWED_MEMBER_REF_IS_A_NAMED_PHANTOM(self):
+        """`AB1234` from the registrar and `ab1234` from the member's own
+        declaration deduped to TWO people — one phantom — inflating the
+        count the >5%/>25 bands measure and splitting the `high_need`
+        holder off from their membership row. Named, never folded:
+        folding would silently change who is notified."""
+        got = dedupe(Audience(recipients=(
+            _r("AB1234"), _r("ab1234", source="member.declaration"),
+            _r("cd5678"))))
+        self.assertEqual(len(got.people), 3, "the refs were folded — that "
+                                             "is a normalization rule "
+                                             "nobody ratified")
+        self.assertEqual(got.possible_member_ref_case_mismatch,
+                         ("AB1234", "ab1234"))
+        self.assertEqual(
+            dedupe(Audience(recipients=(_r("cd5678"),))
+                   ).possible_member_ref_case_mismatch, (),
+            "every audience reports skew, so the field says nothing")
+
+    def test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN(self):
+        """**DERIVED OVER THE DATACLASS, NOT A LIST I MAINTAIN.** A door
+        sabotaged `dedupe()` into dropping `truncated_at_depth`,
+        `unknown_seeds`, `stale_sources` and four more — and survived,
+        because the only preservation witness checked ONE field. The
+        author had fought a whole door to make those narrowings ride
+        through step 3; step 5 is the next consumer."""
+        import dataclasses
+        owns = {"people", "possible_member_ref_case_mismatch"}
+        before = Audience(
+            recipients=(_r("m"),), coverage_gap=(("role", None),),
+            stale_sources=("sis.batch",), freshness_threshold_seconds=99,
+            entities_without_people=("hallway",),
+            possible_ref_case_mismatch=("Space-A",),
+            entities_whose_declarations_were_all_revoked=("asset-x",),
+            entities_whose_people_were_all_excluded=("space-y",),
+            truncated_at_depth=True, unfollowed=("space-beyond",),
+            unknown_seeds=("space-typo",), release_id="rel/v1",
+            ontology_release="ont/v1", rules_applied=(("contains", "fwd"),))
+        after = dedupe(before)
+        for f in dataclasses.fields(Audience):
+            if f.name in owns:
+                continue
+            with self.subTest(field=f.name):
+                self.assertEqual(getattr(after, f.name),
+                                 getattr(before, f.name),
+                                 f"dedupe dropped {f.name} — §5.5's "
+                                 "visible narrowings must survive their "
+                                 "next consumer")
+
+    def test_A_MEMBER_WHO_ASKED_TO_BE_TOLD_IS_VISIBLE_ON_THE_PERSON(self):
+        """The one flag of four not promoted. `Recipient`'s own docstring
+        says an operator narrowing must see *"a member who asked to be
+        told is not the same fact as a registrar row"* — a surface built
+        on `Person`'s fields could not."""
+        p = dedupe_recipients((_r("m"), _r("m", source="member.declaration")))
+        self.assertTrue(p[0].declared)
+        self.assertFalse(dedupe_recipients((_r("m"),))[0].declared)
+
+
 if __name__ == "__main__":
     unittest.main()

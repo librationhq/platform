@@ -1437,6 +1437,64 @@ sorted; checked items are pruned once their proof is in the record.*
       **ORACLE GREEN one process: 602 defined = 602 ran · pins ✓ · apply
       ✓ over 56 migration files `0001`–`0056`.**
 
+      **── THE FIFTH DOOR REFUSED `2b66132` — 2×P1, 6×P2, 3×P3 ──**
+      **⚠⚠ AND IT FOUND A FLAW IN MY SABOTAGE HARNESS ITSELF.** Three of
+      my seven sabotages were size-identical 3-char `all`↔`any` swaps,
+      and **CPython validates a `.pyc` on (mtime-SECONDS, size)** — so a
+      harness that rewrites a file in place inside the same second
+      imports a STALE module and reports a FALSE "caught". **Those three
+      results were not measurements.** Re-run with `-B` and
+      `__pycache__` purged: all three genuinely caught, each by the
+      CORRECT witness — **but only now are they proofs.** The harness
+      purges bytecode from here on. **A TOOL THAT CANNOT SEE ITS OWN
+      EDIT REPORTS THE ANSWER IT ALREADY HAD.**
+      **D1 (P1) — `people` EMPTY MEANT BOTH "NOT COMPUTED" AND
+      "NOBODY"** — the silent zero §5.5 forbids, **in the one field this
+      file says a sealed `recipient_count` must be derived from**, and
+      `impact_snapshots` is INSERT-only with an `ENABLE ALWAYS` trigger,
+      so a wrong count would be immutable and unreproducible. **The same
+      defect this file had already cured one field up** for
+      `entities_without_people`. Now `None` vs `()`.
+      **D2 (P1) — `dedupe()` THEN ANY `replace()` LEFT A STALE SET.**
+      Step 4 adds recipients and never touched `people`, so the deduped
+      count silently missed **exactly the declaration holder — the
+      `high_need` class §5.5 calls the people most at risk.** Step 4
+      invalidates it now.
+      **D4–D7, D9–D11 (P2/P3) CURED:** §5.5's trace is *"edge path +
+      membership source + RULE VERSIONS"* and the third **died at step
+      3**, so step 6 could not have filled `criteria_version` or
+      `graph_release_ref` (both NOT NULL) from the value it is handed —
+      carried now · `dedupe()` could drop **every** §5.5 visible
+      narrowing and only ONE field was witnessed; the preservation
+      witness is **derived over the dataclass** now · a registrar
+      `AB1234` and a member's own `ab1234` deduped to **two people, one
+      phantom**, in the function whose whole purpose is one person one
+      recipient — named, never folded · step 4's sort omitted
+      `target_kind`, the one column of `0056`'s uniqueness key absent
+      from it, so two live declarations TIED and their order in a sealed
+      trace was the planner's · `declared` was the one flag of four not
+      promoted to `Person` · and a docstring reverted to a claim step 4
+      had explicitly refused (that the DECLARATION says the failure
+      blocks them — it is one release-wide ontology boolean).
+      **NOT CURED, DOCKETED:** the two ANDs are independent, so a merged
+      `Person` can assert *"certainly here, on fresh data"* when **no
+      single reason supports that conjunction** — the door did not call
+      the rule wrong (it is inclusion-safe and per-reason truth
+      survives in `reasons`) but the SUMMARY is a fabrication, and this
+      file answers the identical question with `any` 480 lines up ·
+      `Person` is **tenant- and card-blind**: `resolve_people` requires
+      a card to bind the read to a card context and **the binding does
+      not survive into the value**, so two assessments of two different
+      incidents can be merged by a caller with no guard at all.
+      **SEVEN SABOTAGES, FIVE CAUGHT AND TWO SURVIVED — BOTH BECAUSE THE
+      WITNESS WAS IN THE WRONG FILE TO SEE THE CODE.** My `people=None`
+      test **passed `None` itself**, exercising its own argument rather
+      than step 4; my rule-version test never called `resolve_people`.
+      Relocated to the suites that call the thing they judge, and both
+      then caught. **A WITNESS MUST CALL THE THING IT JUDGES.**
+      **ORACLE GREEN one process: 609 defined = 609 ran · pins ✓ · apply
+      ✓ over 56 migration files `0001`–`0056`.**
+
       **CONSISTENCY WORTH NOTING:** `occupies` carries `source_kinds:
       [residence, registration, schedule, role]` — my mirror models
       residence/registration/role and **declared schedules out of

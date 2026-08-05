@@ -404,6 +404,31 @@ class ResolvePeople(unittest.TestCase):
             with self.subTest(shape=why), self.assertRaises(ValueError):
                 parse_relation_law(bad)
 
+    def test_THE_RULE_VERSIONS_SURVIVE_INTO_THE_AUDIENCE(self):
+        """§5.5 step 5's trace is *"edge path + membership source + RULE
+        VERSIONS"* and a door found the third dying at step 3 — so step
+        6 could not have filled `impact_snapshots.criteria_version` or
+        `graph_release_ref`, both NOT NULL, from the value it is handed.
+
+        **THIS WITNESS LIVES HERE** because the dedupe suite never calls
+        `resolve_people`, so a sabotage of the carry survived it. A
+        witness must call the thing it judges."""
+        self._member("space-versions")
+        exp = self._reach("space-versions")
+        object.__setattr__(exp, "release_id", "meridian-ridge-graph/v1") \
+            if hasattr(exp, "__dict__") else None
+        exp = _Expansion(exp.reached, release_id="meridian-ridge-graph/v1",
+                         ontology_release="synthetic-campus-ontology/v0",
+                         rules_applied=(("contains", "fwd"),))
+        got = self._resolve(exp)
+        self.assertEqual(got.release_id, "meridian-ridge-graph/v1",
+                         "the graph release died at step 3 — step 6 has "
+                         "no NOT NULL value to seal")
+        self.assertEqual(got.ontology_release, "synthetic-campus-ontology/v0")
+        self.assertEqual(got.rules_applied, (("contains", "fwd"),),
+                         "the rules that produced the reached set are "
+                         "gone, so the trace has no rule versions")
+
     # ── the input boundary, which is where two doors found the defect ─
     def test_EVERY_INPUT_THAT_COULD_SILENTLY_SHORTEN_THE_ANSWER_REFUSES(self):
         """**GUARD EVERY NARROWING AXIS, NOT THE ONE THAT HAS A NAME.**

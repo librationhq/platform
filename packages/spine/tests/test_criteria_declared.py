@@ -193,6 +193,30 @@ class DeclaredDependencies(unittest.TestCase):
                     audience=Audience(recipients=()),
                     ontology_release=self.ontology)
 
+    def test_STEP_4_INVALIDATES_A_DEDUPED_SET_IT_ADDS_TO(self):
+        """A door ran `dedupe()` and then step 4's `replace()`, and
+        `people` stayed silently STALE — missing exactly the declaration
+        holder, the `high_need` class §5.5 calls the people most at
+        risk.
+
+        **THIS WITNESS LIVES HERE BECAUSE MY FIRST ONE COULD NOT SEE.**
+        It was in the dedupe suite and passed `people=None` ITSELF, so
+        it exercised its own argument rather than step 4's code — the
+        sabotage survived it. A witness must call the thing it judges."""
+        from packages.spine.criteria.people import dedupe, Recipient
+        self._declare("asset-invalidate")
+        prior = dedupe(Audience(recipients=(Recipient(
+            member_ref="member-from-step-3", entity_ref="asset-invalidate",
+            entity_path=(), relation="residence", source="sis.housing",
+            as_of=NOW),)))
+        self.assertEqual(len(prior.people), 1)
+        after = self._union(self._reach("asset-invalidate"), audience=prior)
+        self.assertEqual(len(after.recipients), 2)
+        self.assertIsNone(
+            after.people,
+            "step 4 added a person and left the deduped set claiming the "
+            "old count — and the one it drops is the declaration holder")
+
     def test_A_CASE_SKEWED_DECLARATION_IS_A_NAMED_MISS(self):
         """A member who placed their OWN standing request was dropped
         with zero signal on a case-skewed ref — on the class §5.5 flags
