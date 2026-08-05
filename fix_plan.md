@@ -491,6 +491,100 @@ sorted; checked items are pruned once their proof is in the record.*
       **the worker-restraint law has no AC number and is the gravest
       obligation here.**
 
+- [ ] **G-20 · VERTICAL SLICE 8 — COMPOSITION + THE THREE-LOCK APPROVAL
+      INVARIANT** [OPENED 2026-08-05]. §6 Phase 1's EIGHTH ruled item,
+      read verbatim from GROUNDWORK.md:213 — *"… criteria engine v1 … →
+      **composition + the three-lock approval invariant** → delivery on
+      the member web surface's inbox …"*.
+
+      **⚠ WHAT THE REPO ALREADY DECIDED — MEASURED BEFORE DESIGNING
+      ANYTHING, and it is far more than I expected. THE SCHEMA LOCK IS
+      ALREADY BUILT AND RATIFIED:**
+      · `spine.approvals` (`0006`) — `approver_ref`, `reason`,
+        `approved_at`, `rendering_hash`, `artifact jsonb` (the
+        canonical rendering artifact, BY REFERENCE per B-11), and
+        `snapshot_digest` — the leg that binds §5.5's sealed audience.
+      · `spine.notices.approval_id` + the tenant-coherent composite FK
+        (`0006`) + **`approval_before_flight` CHECK (`0004`)**:
+        `state NOT IN ('approved','dispatching','notice_active') OR
+        approval_id IS NOT NULL`. **§5.6 says "`approval_id` NOT NULL";
+        the schema realises that LIFECYCLE-AWARELY — NULL is lawful only
+        for pre-flight states.** That is not a gap, it is the law
+        implemented with drafts in mind, and `0006`'s own comment says
+        so. **I nearly recorded it as a divergence; the comment is what
+        stopped me.**
+      · **`spine.approval_tokens` (`0006`) — the TAGGED UNION curing
+        X-3 already exists**: `kind IN ('case','addition_policy')`,
+        `digest bytea NOT NULL`, `policy jsonb`, `revoked_at`, and a
+        `policy_shape` CHECK making policy present exactly when
+        `kind='addition_policy'` (*"the case token carries none — its
+        digest IS the frozen set"*).
+      · **`spine.outbox.claimed_epoch` (`0002`) — FX-4's AUTHORIZATION
+        EPOCH already exists**, with `lease_shape` CHECK requiring
+        claimant + expiry + epoch on any claimed row.
+      · `0002`'s notice literals are ratified: `notice.drafted`,
+        `notice.approved`, `notice.dispatched`, `notice.corrected`,
+        `notice.withdrawn`, `notice.rejected`, `notice.expired`,
+        `notice.resolved`, `notice.updated`, `notice.clarify_sent`,
+        `notice.stale_escalated`, `notice.addition_dispatched`.
+      · `statespec/model.py` already models the notice lifecycle
+        (`NOTICE_IN_FLIGHT`, `live_notice`, `NOTICE_RESOLVED`).
+      **SO THIS SLICE IS CODE, NOT SCHEMA. If I find myself writing a
+      migration for the approval machinery, I have missed something
+      that already exists — check `0002`/`0004`/`0006` first.**
+
+      **IN SCOPE:** ① **the TYPE LOCK** — an `ApprovalToken`
+      constructible SOLELY from a persisted approval row (§5.6.1,
+      *"unreachable states over discipline"*), including the
+      `case`/`addition_policy` union the schema already ratifies · ②
+      **COMPOSITION** — a notice drafted from a §5.5 audience, binding
+      `snapshot_digest` to the sealed row and `rendering_hash` to the
+      canonical rendering artifact · ③ **the ACTION-PLANE LOCK** — the
+      send worker's INDEPENDENT re-verification before any provider
+      call: approval, policy floors, blast-radius cap (over-cap needs
+      distinct re-approval, E9.2), kill switch, **`approval.rendering_
+      hash == notice.current_render_hash`** (SEC-17), and **the
+      authorization epoch CURRENT at the wire, compare-and-proceed
+      INSIDE the claim** (FX-4).
+
+      **OUT OF SCOPE, DECLARED NOW:**
+      · **THE TWO CHANNELS AND ANY PROVIDER.** Delivery (in-app inbox +
+        SES) is the NEXT ruled item. The worker lock is defined as
+        *"before any provider call"*, so it is buildable and provable
+        with none — but **AC-2's ratified floor is stated over 2
+        CHANNELS and cannot be fully met here.** See the floor below.
+      · **⚠ INVALIDATION-ON-REASSESSMENT — OUT, AND THIS ONE IS Q-19.**
+        §5.6 says any criteria change after approval invalidates it, and
+        that membership-delta recomputation under unchanged criteria
+        rides the standing approval within the B-5 cap band. **Whether a
+        re-assessment is a domain EVENT that can invalidate a pending
+        approval, or an append-only observation that cannot, IS Q-19 —
+        parked, the founder's.** Building either reading here would be
+        acting on a parked item (campaign P0). **The correction cycle on
+        an already-active notice depends on the same ruling and is OUT
+        with it.**
+      · Quiet hours (§5.6/W13-1, row 13 — whose ratified `22:00–07:00`
+        has no lawful shape under the current name alphabet, per
+        `0063`) · the B-5 envelope tolerance · §5.6a's per-channel
+        delivery-honesty law · addition-policy tokens beyond the type's
+        existence.
+
+      **THE AC FLOOR, READ VERBATIM FROM `exchange/MERGED_FLOORS_
+      PROPOSAL.md` AC-2 — AND IT WILL NOT BE MET IN FULL BY THIS SLICE,
+      SAID AT DESIGN TIME:** *"The union: the 9-mutation × 3-lock ×
+      2-channel matrix (54) AND the 6-send-class × 3-lock matrix (18,
+      deduped where cells coincide) + 200×2 race trials binding to the
+      AUTHORIZATION EPOCH (D-057). Zero provider calls, zero dispatch
+      records, on every one."* **What this slice can honestly reach:
+      the 3-lock axis and the epoch race, with ONE notional channel and
+      zero providers. The ×2-channel legs and the 6 send classes arrive
+      with delivery.** The shortfall is TRIPWIRED, not quietly dropped:
+      the gap is named here and must be named again in the close.
+      **AND I HAVE NOT YET MEASURED where the "9 authorization
+      mutations" and "6 governed send classes" are enumerated in canon.
+      Until I have, I will not invent either list** — the campaign has
+      paid repeatedly for a hand-made list wearing a law's clothes.
+
 - [ ] **G-19 · CRITERIA ENGINE v1 — ALL SEVEN PIECES BUILT AND
       DOOR-CONFIRMED (2026-08-05). NOT CLOSED: Q-19 BLOCKS IT.**
       **SAY WHAT IS NOT DONE FIRST:**
