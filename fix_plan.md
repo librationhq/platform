@@ -60,15 +60,15 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~04:20 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~05:00 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (step-3 SCOPE + TSA-spike, ledger-only), on
-> `5b7fa4a` (proof-spine STEP 2 done + door-confirmed, gate GREEN oracle
-> EXIT=0 over migrations `0001`–`0065`). Clean. **Progress: 1a done ·
-> step 2 (hash chain) done + door-admitted · step 3 scoped, real RFC-3161
-> confirmed feasible — NO step-3 code yet. Front wire 1b/1c founder-blocked
-> on Q-14.**
+> Head = **THIS commit** (step-3a MERKLE), on `9a5b40d` (step-3 scope +
+> TSA-spike). **Gate GREEN this turn: oracle RESULT GREEN, EXIT=0** over
+> migrations `0001`–`0065`. Clean. **Progress: 1a done · step 2 (hash
+> chain) done + door-admitted · step 3a (per-card Merkle) built +
+> gate-green (door after 3b) · step 3b (real RFC-3161 anchor) confirmed
+> feasible, next. Front wire 1b/1c founder-blocked on Q-14.**
 >
 > **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
 > OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are
@@ -122,9 +122,15 @@ sorted; checked items are pruned once their proof is in the record.*
 > multi-event-per-txn producer (e.g. Q-19) lands.** `notice.dispatched`
 > is NOT emitted (nothing sends, G-21).
 >
-> **▶ STEP 3 — SCOPED + TSA APPROACH SPIKED & CONFIRMED (2026-08-06 this
-> firing; NO code yet).** Per-card Merkle + a REAL RFC-3161 anchor. NO
-> migration (0002 ratifies `card_merkle`{tenant,card,event,leaf_hash} +
+> **▶ STEP 3 — ✅ 3a MERKLE BUILT + gate-GREEN (this commit); 3b anchor
+> NEXT; one door reviews the COMPLETE step 3 after 3b.** `store/merkle.py`
+> (`leaf_hash`/`node_hash`/`merkle_root` RFC 6962 + `checkpoint_card`
+> writing `card_merkle` leaves + a `checkpoints` root, tsa1_ref NULL,
+> §5.7-atomic) + `tests/test_proof_merkle.py` (fresh tenant; RFC 6962
+> known-answers HAND-computed; a real card's root recomputed; leaf-flip +
+> reversed-leaves producer sabotages both caught). Per-card Merkle + a
+> REAL RFC-3161 anchor. NO migration (0002 ratifies
+> `card_merkle`{tenant,card,event,leaf_hash} +
 > `checkpoints`{seq_from,seq_to,root_hash,tsa1_ref,tsa2_ref}); measured: no
 > existing writer AND no tripwire on that surface. **The Merkle (3a):**
 > leaf = `sha256(0x00 ‖ row_hash)`, node = `sha256(0x01 ‖ L ‖ R)` (RFC 6962
