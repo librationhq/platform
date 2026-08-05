@@ -229,6 +229,19 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
     with a NULL approval, which is the only state a machine may put a
     notice in by itself.
     """
+    if not owner_ref or not owner_ref.strip():
+        # §5.6's triad is *owner · approval · expiry*. `record_approval`
+        # strips-and-refuses a blank approver and a blank reason; the
+        # OWNER leg is the accountable name the notice hangs on, and a
+        # blank one is the same false record one leg over. `owner_ref` is
+        # `NOT NULL` in the schema, which stops a null but not `''` / a
+        # space — a door found this leg unchecked while its siblings were
+        # guarded. Checked HERE (not only in `assess_and_draft`) because
+        # this is where `owner_ref` becomes a persisted row, so every
+        # caller of `compose_notice` inherits the guard.
+        raise ValueError(
+            "§5.6's notice carries an accountable OWNER: a draft owned by "
+            "nobody is a notice with no one answerable for the reach")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
@@ -331,8 +344,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # tie-break is `gen_random_uuid()`: deterministic, but arbitrary.
         # It does not mean "later", and a door measured it choosing the
         # EARLIER seal. No monotonic column exists to order on, so this
-        # is the best available — and `seal_assessment` has no
-        # production caller yet, so nothing reaches it today.
+        # is the best available. **`assess_and_draft` (G-22 seam 1a) is
+        # now that production caller** — it seals ONE snapshot per card
+        # per call, each in its own transaction, so a single-assessment
+        # card cannot tie; the tie this names becomes reachable only when
+        # the Q-19 reassessment path seals a second snapshot for one card
+        # (still unbuilt), and it is carried forward to that piece.
         cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND card_id = %s "
                     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",

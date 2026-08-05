@@ -60,25 +60,38 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~00:40 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~01:20 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head **`3c8d463`** (pushed) · tree clean · remote current. **Counts
-> RECORDED AT `3c8d463`'s commit (measured before commit; tree unchanged
-> since): 697 python tests · 65 migrations `0001`–`0065` · oracle GREEN
-> (local 3.14).** NOT re-measured this turn — a door owns the test DB.
+> Head = **THIS commit** (the seam-1a cure), on `dcda4e7`. **Oracle
+> GREEN — EXIT=0, measured this turn: drift ✓ · card ✓ · canon-pins ✓ ·
+> spine-statespec ✓ (the full unittest suite, run inside the oracle) ·
+> db-apply ✓ over `0001`–`0065`.** The oracle does not print `Ran N` on
+> success; the walking-skeleton file grew 2→5 witnesses (each RED→GREEN),
+> and the verification door (next) will surface the exact suite count.
 >
-> **▶ G-22 SEAM 1a COMMITTED, NOT YET DOOR-CONFIRMED.** `3c8d463` is the
-> FIRST end-to-end walk in the repo — a real card through §5.5's six
-> steps → §5.6 composition → a named human's `record_approval` →
-> `issue_token` → outbox → `proceed_to_wire`, stopping at
-> AUTHORIZED-BUT-UNSENT. New: `notify/draft.py::assess_and_draft` (the
-> machine assesses + drafts, STOPS — never approves) and
-> `tests/test_walking_skeleton.py`. **A governed door is reviewing it
-> now** (launched 2026-08-06 ~00:35 IST; every prior piece was refused by
-> its first door — expect findings). NOT DONE, named in the commit: the
-> front seam (understand→route, 1b), the join (1c), Q-19's machinery, the
-> proof spine (steps 2–5), delivery, surface.
+> **▶ G-22 SEAM 1a — FIRST DOOR REFUSED, NOW CURED (this commit).** The
+> door was RIGHT. Its headline (F1): the first commit claimed "the six
+> §5.5 steps" but the orchestrator runs FIVE — step 2 (doubt-margin) is
+> not invoked, and on a water-intrusion card that silently drops the
+> floor-below resident, the narrowing §5.5 forbids "in every form." The
+> cure is HONESTY, not `doubt=True` (its decision machinery is unbuilt):
+> every "six steps" claim → "five of six / step 2 unbuilt" (draft.py,
+> test, this ledger's line ~601); `margin_expanded` now rides out on the
+> draft, read from the SAME thresholds the seal binds so disclosure
+> cannot drift from the sealed `doubt:false`. F2: an empty audience seals
+> the no-impact determination but drafts NO notice to nobody. F3: the
+> OWNER leg of §5.6's triad is validated in `compose_notice`. F5/F8
+> comments corrected. **F4** (re-run non-idempotent), **F6** (not atomic
+> across producers), **F7** (hardcoded ±1d/+7d window), and the
+> release-re-derivation suspicion are NAMED as the T0 residuals the door
+> explicitly accepts. **NOT DONE (named first):** the cure is NOT yet
+> door-confirmed (a fresh verification door is next — each cure
+> re-creates its defect one rung down); F1's `margin_expanded` is
+> bound-in-signature + returned but NOT yet legible in the human's
+> `rendering_artifact` (deferred to the console/content piece); the front
+> seam (1b), join (1c), Q-19, the proof spine (steps 2–5), delivery, and
+> surface all remain.
 >
 > **▶ STEP-2 RECON DONE THIS TURN (read-only; the arc RE-SHAPES).** The
 > proof-chain **SCHEMA and PRODUCER ALREADY EXIST** — `0002_sealed_store`
@@ -598,10 +611,13 @@ sorted; checked items are pruned once their proof is in the record.*
       STOPS. The machine never approves; a named human does.** It picks
       the release in force (the `_release_in_force` pattern from
       `route/resolve.py` — read `graph.releases ORDER BY ratified_at
-      DESC`), then runs the six §5.5 steps on the card's `entities` as
-      seeds: `expand(max_depth=4)` → `resolve_people` →
-      `union_declared_dependencies` → `dedupe` → `seal_assessment`
-      (sealed `impact_snapshot`), then `compose_notice` (a `draft`).
+      DESC`), then runs FIVE of the six §5.5 steps on the card's
+      `entities` as seeds — **step 2 (the doubt-margin) is NOT run, its
+      decision machinery unbuilt; a door refused the first commit for
+      calling this "six"** — `expand(max_depth=4, doubt=False)` →
+      `resolve_people` → `union_declared_dependencies` → `dedupe` →
+      `seal_assessment` (sealed `impact_snapshot`), then `compose_notice`
+      (a `draft`).
       **INPUTS, EACH NAMED (never a silent floor):** `max_depth=4`
       (§7d row 10, RATIFIED) · `criteria_version="criteria/v1"` ·
       `registry_thresholds` = the two `not_consumed()` declarations

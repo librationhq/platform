@@ -1,15 +1,26 @@
-"""G-22 seam 1a — the BACK of the provable walking skeleton.
+"""G-22 seam 1a — the BACK SEAM of the walking skeleton.
 
-A real card walks §5.5's six steps → §5.6 composition → a named human's
-approval → §5.7's epoch, stopping at an AUTHORIZED-BUT-UNSENT outbox
-item. This is the first end-to-end integration witness in the repo: it
-walks a card through the REAL PRODUCERS, not a hand-built fixture of
-their output (a door burned that lesson in — a witness built on a
-fixture cannot see the producer it is about).
+A real card walks FIVE of §5.5's six steps → §5.6 composition → a named
+human's approval → §5.7's epoch, stopping at an AUTHORIZED-BUT-UNSENT
+outbox item. **Step 2 (the doubt-margin expansion) is deliberately not
+run** — its decision machinery (issue-class→doubt-relations, §7d row 9's
+population ceiling) is unbuilt, so the audience is CERTAIN-EDGE-ONLY, the
+seal records `doubt_expansion:{doubt:false}`, and the draft says so
+(`margin_expanded=False`). A door refused the first commit here for
+calling this "the six §5.5 steps"; five run, and the un-expanded margin
+is disclosed, not implied complete.
 
-**NOTHING SENDS.** `proceed_to_wire` authorizes a call it does not make;
-there is no provider. "Zero provider calls" here proves the epoch, not
-AC-2's worker-race leg (which needs a real wire, 200 trials, 2 channels).
+This is the first end-to-end integration witness in the repo: it walks a
+card through the REAL PRODUCERS, not a hand-built fixture of their output
+(a door burned that lesson in — a witness built on a fixture cannot see
+the producer it is about).
+
+**NOTHING SENDS, AND NOTHING IS FOLDED INTO THE PROOF CHAIN YET.**
+`proceed_to_wire` authorizes a call it does not make; there is no
+provider. This witnesses DOMAIN state (snapshots, approvals, outbox), not
+proof-chain links — `fold_staging` is not called here (arc steps 2-5).
+"Zero provider calls" proves the epoch, not AC-2's worker-race leg (which
+needs a real wire, 200 trials, 2 channels).
 """
 import hashlib
 import sys
@@ -72,10 +83,26 @@ class WalkingSkeletonBackSeam(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
 
-    def _card_with_residents(self, *, people, prefix):
-        """A triaged card whose affected space holds `people` fictional
-        residents — seeded through `spine.memberships`, the engine's
-        real input (fictional register only: @example-shaped refs)."""
+    def _seed_space(self, node_id, label):
+        """A fresh affected space, seeded as a graph node so the engine
+        reads it through graph.* lawfully — mirrors setUpClass, so each
+        new witness gets a space isolated from `space-skel-3f` (whose
+        resident count the first witness pins exactly)."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}')",
+                (T1, RELEASE, self.ontology, node_id, label))
+
+    def _card_on(self, space, *, people, prefix, declared=False):
+        """A triaged card whose affected `space` holds `people` fictional
+        residents — seeded through `spine.memberships`, the engine's real
+        input (fictional register only: @example-shaped refs). With
+        `declared`, one resident also declares the space blocks them, so
+        §5.5 step 4 is exercised and its `high_need` flag is observable."""
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
                         "(%s,'triaged') RETURNING card_id", (T1,))
@@ -84,19 +111,24 @@ class WalkingSkeletonBackSeam(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, "
                     "entity_ref, relation, valid_from, source, as_of, "
-                    "mirrored_at) VALUES (%s,%s,'space-skel-3f','residence',"
+                    "mirrored_at) VALUES (%s,%s,%s,'residence',"
                     "%s,'sis.housing',%s,%s)",
-                    (T1, f"{prefix}-{i:02d}", NOW - timedelta(days=30),
+                    (T1, f"{prefix}-{i:02d}", space,
+                     NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
-            # ONE resident declares this space's failure blocks them, so
-            # §5.5 step 4 (union declared dependencies) is not a no-op in
-            # this fixture and its high_need flag becomes observable.
-            cur.execute(
-                "INSERT INTO spine.declared_dependencies (tenant_id, "
-                "member_ref, target_ref, target_kind, relation, placed_at) "
-                "VALUES (%s,%s,'space-skel-3f','space','depends on it',%s)",
-                (T1, f"{prefix}-00", NOW - timedelta(days=5)))
+            if declared:
+                cur.execute(
+                    "INSERT INTO spine.declared_dependencies (tenant_id, "
+                    "member_ref, target_ref, target_kind, relation, "
+                    "placed_at) VALUES (%s,%s,%s,'space','depends on it',%s)",
+                    (T1, f"{prefix}-00", space, NOW - timedelta(days=5)))
         return card
+
+    def _card_with_residents(self, *, people, prefix):
+        """The original two witnesses' fixture: residents + one declared
+        dependency, all on the setUpClass space `space-skel-3f`."""
+        return self._card_on("space-skel-3f", people=people,
+                              prefix=prefix, declared=True)
 
     # ── the seam: a real card from routed to authorized-but-unsent ──
     def test_A_REAL_CARD_WALKS_TO_AN_AUTHORIZED_BUT_UNSENT_OUTBOX_ITEM(self):
@@ -108,8 +140,11 @@ class WalkingSkeletonBackSeam(unittest.TestCase):
             self.conn, tenant_id=T1, card_id=card,
             entities=["space-skel-3f"], owner_ref="ops-lead", now=NOW)
         self.assertEqual(drafted["recipient_count"], 8,
-                         "the six §5.5 steps did not reach the 8 residents "
-                         "the campus holds")
+                         "the five §5.5 steps that run did not reach the 8 "
+                         "residents the campus holds")
+        self.assertIs(drafted["margin_expanded"], False,
+                      "the draft does not disclose that §5.5 step 2 (the "
+                      "doubt-margin) was not expanded")
         with self.conn.cursor() as cur:
             # the ratified depth bound (§7d row 10 = 4) is SEALED, pinning
             # the constant a sabotage of DEPTH_BOUND would otherwise move
@@ -193,6 +228,77 @@ class WalkingSkeletonBackSeam(unittest.TestCase):
                         "card_id = %s", (card,))
             self.assertEqual(cur.fetchone()[0], 0,
                              "the machine sealed an approval")
+
+    # ── F1 (door refusal): step 2 is not run, and that is DISCLOSED ──
+    def test_STEP_2_NOT_RUN_IS_A_DISCLOSED_NARROWING_NOT_A_SILENT_FLOOR(self):
+        """A door refused the first commit here for claiming "the six
+        §5.5 steps" when five run. Step 2 (the doubt-margin) is not
+        invoked, and on a water-intrusion card that silently drops the
+        resident on the floor below — the narrowing §5.5 forbids "in
+        every form." Its decision machinery is unbuilt, so the cure is
+        not to expand but to DISCLOSE: the draft is labeled
+        certain-edge-only (`margin_expanded=False`), and that label is
+        the SAME fact the seal binds — not a second story told beside
+        it (assert the property, not a proxy the return could drift
+        from)."""
+        self._seed_space("space-step2-7q", "Step-Two Hall")
+        card = self._card_on("space-step2-7q", people=3, prefix="s2")
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card,
+            entities=["space-step2-7q"], owner_ref="ops-lead", now=NOW)
+        self.assertIs(drafted["margin_expanded"], False,
+                      "the un-expanded doubt-margin is not disclosed")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT threshold_versions->'doubt_expansion'->>'doubt' "
+                "FROM spine.impact_snapshots WHERE snapshot_id = %s",
+                (drafted["snapshot_id"],))
+            sealed_doubt = cur.fetchone()[0]
+        self.assertEqual(sealed_doubt, "false",
+                         "the seal does not record doubt:false")
+        self.assertEqual(drafted["margin_expanded"], sealed_doubt == "true",
+                         "the disclosed scope and the sealed doubt switch "
+                         "disagree")
+
+    # ── F2 (door): a space with nobody drafts NO notice ──
+    def test_A_SPACE_WITH_NO_RESIDENTS_DRAFTS_NO_NOTICE(self):
+        """§5.5: `no_impact` is an explicit, recorded determination,
+        NEVER a default. An assessed space with no residents seals the
+        determination (recipient_count 0) but must not draft a notice to
+        nobody. A door found the first version drafting anyway."""
+        self._seed_space("space-empty-0v", "Empty Annex")
+        card = self._card_on("space-empty-0v", people=0, prefix="none")
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card,
+            entities=["space-empty-0v"], owner_ref="ops-lead", now=NOW)
+        self.assertEqual(drafted["recipient_count"], 0)
+        self.assertIsNone(drafted["notice_id"],
+                          "a notice was drafted to an empty audience")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "card_id = %s", (card,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a notice row exists for nobody")
+            # the assessment IS sealed — the determination is recorded,
+            # not silent.
+            cur.execute("SELECT count(*) FROM spine.impact_snapshots "
+                        "WHERE card_id = %s", (card,))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the no-impact determination was not sealed")
+
+    # ── F3 (door): the OWNER leg of §5.6's triad is validated ──
+    def test_A_BLANK_OWNER_IS_REFUSED(self):
+        """§5.6's triad is owner · approval · expiry. `record_approval`
+        refuses a blank approver and a blank reason; the OWNER leg must
+        get the same check, or the notice has nobody answerable for the
+        reach. A door found this leg unchecked while its siblings were
+        guarded."""
+        self._seed_space("space-owner-3m", "Owner Court")
+        card = self._card_on("space-owner-3m", people=2, prefix="own")
+        with self.assertRaises(ValueError):
+            assess_and_draft(
+                self.conn, tenant_id=T1, card_id=card,
+                entities=["space-owner-3m"], owner_ref="   ", now=NOW)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,16 @@
 """The machine's half of the three-lock invariant: assess, then DRAFT.
 
 This is the first orchestrator in the repo that walks a real card
-through §5.5's six steps and hands the result to §5.6's composition —
-discharging the "nothing calls §5.5's six steps" wound that every
-vertical slice named. It is the BACK of the walking skeleton (G-22 seam
-1a): a routed card in → a sealed `impact_snapshot` audience → a `draft`
-notice out.
+through §5.5's criteria steps and hands the result to §5.6's
+composition — discharging the "nothing calls §5.5's six steps" wound
+that every vertical slice named. **It runs FIVE of the six: step 2
+(doubt-margin expansion) is not invoked — its decision machinery is
+unbuilt — so the audience is certain-edge-only and the draft says so
+(`margin_expanded=False`), a disclosed narrowing rather than the silent
+floor a door refused.** It is the BACK SEAM of the walking skeleton
+(G-22 seam 1a): a routed card in → a sealed `impact_snapshot` audience →
+a `draft` notice out (domain state; nothing is folded into the proof
+chain here — arc steps 2-5).
 
 **IT STOPS AT THE DRAFT, AND THAT IS THE COVENANT, NOT A LIMITATION.**
 §5.6's whole invariant is that a *named human* decides who a machine
@@ -51,12 +56,18 @@ FRESHNESS_THRESHOLD = timedelta(days=2)
 def assess_and_draft(conn, *, tenant_id: str, card_id: str,
                      entities: list[str], owner_ref: str,
                      now: datetime) -> dict:
-    """Walk §5.5's six steps for a routed card, then draft the notice.
+    """Walk five of §5.5's six criteria steps for a routed card, then
+    draft the notice. **Step 2 (the doubt-margin) is not run** — see the
+    step-2 note below; the audience is certain-edge-only, and the draft
+    says so.
 
     `entities` are the card's affected seeds — the SAME list routing
     resolved against, so the audience is computed over exactly what the
-    card is about. Returns `{snapshot_id, notice_id, recipient_count}`.
-    The notice is a `draft`: it cannot fly until a named human approves.
+    card is about. Returns `{snapshot_id, notice_id, recipient_count,
+    margin_expanded}`; `notice_id` is `None` when nobody is affected (a
+    §5.5 no-impact determination is sealed, but no notice is drafted to
+    nobody). The notice is a `draft`: it cannot fly until a named human
+    approves.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -70,11 +81,30 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
                             ontology_release=ontology_release,
                             seeds=entities, max_depth=DEPTH_BOUND)
 
+        # ── §5.5 step 2 (doubt-margin expansion): NOT RUN — a DISCLOSED
+        #    narrowing, not a silent floor. `expand` was called
+        #    `doubt=False`, computing the CERTAIN-EDGE closure only.
+        #    Running the margin needs step 2's decision machinery — which
+        #    doubt-relations a given issue class opens (§5.5's "water
+        #    intrusion: include floor below"), bounded by §7d row 9's
+        #    population ceiling — and that machinery is unbuilt
+        #    (`NO_DOUBT_EXPANSION_CEILING`, `expand.py`). So this
+        #    orchestrator neither expands nor pretends it did: the
+        #    certain-edge scope rides out on the result as
+        #    `margin_expanded`, and the seal records
+        #    `doubt_expansion:{doubt:false}` (bound by `snapshot_commitment`,
+        #    so the approver's signature covers it). A door refused the
+        #    first commit here for calling this "the six §5.5 steps". ──
+
         # ── step 3: entities → people, valid in the impact window ──
-        # The window brackets NOW: an access outage affects who is in
-        # the place around now. It is the door-docketed residual (it
-        # reaches no seal; §5.6 makes digest-verification the durable
-        # property), so it is stated here rather than pretended sealed.
+        # The window brackets NOW: an access outage affects who is in the
+        # place around now. **The ±1d/+7d magnitude is a T0 default that
+        # assumes a generic campus** — §5.5 makes the window an INPUT, and
+        # a multi-week closure under-includes members whose validity
+        # begins past +7d. The operator-supplied window is front-seam /
+        # console work (1b). It also reaches no seal (§5.6 makes
+        # digest-verification the durable property, not window replay), so
+        # it is stated here rather than pretended sealed.
         window_start = now - timedelta(days=1)
         window_end = now + timedelta(days=7)
         audience = resolve_people(
@@ -100,11 +130,41 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             "magnitude_seeds": NO_MAGNITUDE_SEEDS,
             "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
 
+    # **THE DISCLOSED SCOPE (F1): certain-edge-only.** Read from the SAME
+    # thresholds the seal binds, so the label the caller sees and the
+    # `doubt_expansion:{doubt:false}` the approver signs cannot diverge —
+    # a proxy the return could drift from is not a disclosure.
+    margin_expanded = bool(
+        expansion.thresholds.get("doubt_expansion", {}).get("doubt", False))
+
+    people = audience.people or ()
+    recipient_count = len(people)
+
+    # **§5.5: `no_impact` IS AN EXPLICIT, RECORDED DETERMINATION, NEVER A
+    # DEFAULT.** The seal above records it — recipient_count 0, with the
+    # audience's `entities_without_people` / `..._all_excluded` saying
+    # WHY — but a notice drafted to nobody is a §5.6 artifact with no one
+    # to approve reaching, so the draft STOPS at the sealed determination.
+    # A door found the first version drafting to an empty audience anyway.
+    if recipient_count == 0:
+        return {"snapshot_id": snapshot_id, "notice_id": None,
+                "recipient_count": 0, "margin_expanded": margin_expanded}
+
     # ── §5.6 composition: a DRAFT, awaiting a named human ──
+    # **RE-RUNNING IS NOT IDEMPOTENT (named residual, F4):** a second
+    # call seals a second snapshot and drafts a second notice on slot 0.
+    # The lawful second-assessment path — `impact.reassessed{delta,cause}`,
+    # a within-band delta riding the standing approval vs. an out-of-band
+    # one re-touching the approver (Q-19, RULED) — is a separate unbuilt
+    # piece. This orchestrator is single-assessment; stacked drafts are a
+    # residual, not a send hazard (the dispatch fence binds the newest
+    # SIGNED snapshot, so a stale draft cannot fly). It is also not atomic
+    # across producers (F6): `seal_assessment` and `compose_notice` each
+    # commit their own transaction, so a crash between leaves a harmless
+    # orphan snapshot with no notice — nothing a re-run cannot supersede.
     with conn.cursor() as cur:
         # The notice hangs off an audience slot; the assessment IS what
-        # defines slot 0 for this card, so ensure it exists. INSERT-only
-        # elsewhere in the schema, but idempotent here for re-drafts.
+        # defines slot 0 for this card, so ensure it exists.
         cur.execute(
             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
@@ -112,6 +172,6 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
         conn, tenant_id=tenant_id, card_id=card_id, audience_idx=0,
         owner_ref=owner_ref)
 
-    people = audience.people or ()
     return {"snapshot_id": snapshot_id, "notice_id": notice_id,
-            "recipient_count": len(people)}
+            "recipient_count": recipient_count,
+            "margin_expanded": margin_expanded}
