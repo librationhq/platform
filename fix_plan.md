@@ -654,11 +654,54 @@ sorted; checked items are pruned once their proof is in the record.*
       **what triggers "compute the affected audience" for a card, and
       on which of the six §5.5 steps** — MEASURE each step's signature
       before wiring; do not reconstruct.
-      **1b · THE FRONT SEAM:** card → `run_pipeline` (U1-U8) →
-      `route_card`. Discharges understand + routing's "no production
-      caller."
+      **1b · THE FRONT SEAM — SCOPE DECLARED 2026-08-06, MEASURED BEFORE
+      CODE.** A new orchestrator wires `run_pipeline` (understand U1-U8)
+      → the confident-path move → `route_card`.
+      **WHAT THE PIPELINE ALREADY DOES (measured, do NOT rebuild):** it
+      returns `{claims, route}` where `route = "triage_review" if
+      (_needs_an_operator or _gated) else "continue"`; it MOVES the card
+      only for triage_review (`pipeline_abstain`); it seals
+      `understand.pipeline_completed` (carrying the route signal) for the
+      console REGARDLESS of route; and it DELIBERATELY defers the
+      `understanding → triaged` move to "the orchestrator" (its own
+      comment, pipeline.py ~L900). **1b IS that orchestrator.**
+      **THE FOUR ROUTE INPUTS, from the sealed claim contracts (measured,
+      NOT invented):** `issue_class ← claims["u2"].leaf` ·
+      `entities ← claims["u3"].candidates[].entity_ref` (ranked; never a
+      guess) · `urgency ← claims["u4"].urgency` · **`calendar_window` has
+      NO claim source** — a clock+policy input (`"business_hours"` /
+      `"cal-after-hours"`, the rota window), caller-supplied from NOW and
+      named as such (like 1a's impact window), NEVER fabricated from a
+      claim.
+      **IN SCOPE:** the CONFIDENT ("continue") path only — run_pipeline
+      (STUBBED `call` → canned U1-U8) → move understanding→triaged →
+      extract the three claim inputs → route_card → Assignment.
+      **NOT LANDING (named):** the `triage_review` HUMAN path (pipeline
+      already parks it; `operator_ratify` needs a human surface that does
+      not exist) · real LLM calls · 1c's join + release-pin.
+      **⚠ INTERPRETIVE CHOICE (state in the code + door it): the move
+      RIDES the pipeline's pre-sealed event; it does NOT re-seal.**
+      `pipeline_complete`'s literal IS `understand.pipeline_completed`,
+      already staged by the pipeline (for the console) — so 1b applies
+      the statespec EFFECT (base+resolve+protect, computed from
+      `statespec/model.py`, never hand-copied) via a CAS
+      (`WHERE base='understanding'`) and seals NOTHING. **RESIDUAL:** seal
+      and move are then across a txn boundary (pipeline seals, then 1b
+      moves) — a §5.7 seam the pipeline introduced by pre-sealing for the
+      console; a crash between leaves the card in `understanding` with the
+      event, which a re-run completes. 1b does not widen it.
+      **WITNESS (RED-first):** a `received` card + a seeded understand→
+      route world (routing chain with a scheduled seat, a taxonomy leaf
+      that routes) + a STUBBED `call` emitting confident U1-U8 → the
+      orchestrator → the card walks received→understanding→triaged→
+      routed(active) carrying `entities`, `route.resolved` sealed, ready
+      for 1a. RED on the no-caller state. **DOOR after.**
       **1c · JOIN:** report → card → understand → route → [1a] as one
-      walk, witnessed end-to-end on the synthetic campus.
+      walk, witnessed end-to-end on the synthetic campus; **PINS route's
+      resolved graph release (U3's `graph_release_ref`) into 1a's assess**
+      so a release ratified between route and assess cannot shift the
+      audience (closes the first 1a door's release-re-derivation
+      suspicion).
       **⚠ Q-19 IS NOT EXERCISED BY THE FIRST WALK** (first approval, no
       re-assessment). The invalidation/correction-cycle machinery the
       Q-19 ruling now unblocks is a SEPARATE piece built ON this wire —
