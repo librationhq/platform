@@ -6063,6 +6063,23 @@ sorted; checked items are pruned once their proof is in the record.*
   and cure whichever it turns out to be; (b) you rule it a runner
   artefact and I scope the test to the platforms where the behaviour is
   defined. **I have done neither.**
+  **⚠ UPDATE (same day, after investigating rather than assuming):** I
+  formed a mechanism — a close/accept race in `_Server`, where `close()`
+  shuts the listening socket while a daemon thread is blocked inside
+  `accept()` — and it fits the symptom exactly, because *"OSError not
+  raised"* means `stream_call` RETURNED, i.e. **the connection
+  SUCCEEDED**. Then I MEASURED it: a never-listened port refuses
+  **200/200** here, and **the current fixture shape refuses 60/60 here
+  too**. **The hypothesis did not reproduce, so I did not act on it.**
+  Changing the harness on the strength of a plausible story would have
+  been a guess wearing an investigation's clothes — and the thing it
+  would have "fixed" guards an honesty law (*"WE did not abort this —
+  the provider refused, and the row must say so"*).
+  **What I DID do, and it relaxes nothing:** the test now reports what
+  the runner actually saw — whether `stream_call` returned a value, and
+  what — so the next red run is EVIDENCE rather than a puzzle. Every
+  assertion is unchanged. **The ruling is still yours; the next run
+  will hand you the fact it needs.**
 
 - **Q-20 (P2) — AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS CANON NEVER
   ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor

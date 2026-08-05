@@ -824,11 +824,43 @@ class ClientSeamTest(unittest.TestCase):
         port = srv.port
         srv.close()                                 # nothing is listening
         started = time.monotonic()
-        with self.assertRaises(OSError) as caught:
-            stream_call(host="127.0.0.1", port=port, path="/v1/messages",
-                        headers={}, body={}, on_progress=lambda: None,
-                        adapter=ANTHROPIC,
-                        first_progress_seconds=4.0, hard_timeout_seconds=30.0)
+        # **DIAGNOSTICS ONLY — NOTHING BELOW IS RELAXED.** This test
+        # passes on macOS/3.14 and fails on the CI runner (Linux/3.12)
+        # with `OSError not raised`, which means `stream_call` RETURNED:
+        # the connection SUCCEEDED where nothing should have been
+        # listening. I hypothesised a close/accept race in `_Server` and
+        # MEASURED it — a never-listened port refuses 200/200 here, and
+        # the current fixture shape refuses 60/60 here too, so the
+        # hypothesis did NOT reproduce and I will not "fix" a fixture on
+        # a story. Whether the cure belongs in `stream_call`'s error
+        # classification or in this harness is Q-21, the founder's.
+        # This says what the runner actually saw, so the next red run
+        # is evidence instead of a puzzle.
+        outcome = "no exception"
+        try:
+            with self.assertRaises(OSError) as caught:
+                stream_call(host="127.0.0.1", port=port,
+                            path="/v1/messages", headers={}, body={},
+                            on_progress=lambda: None, adapter=ANTHROPIC,
+                            first_progress_seconds=4.0,
+                            hard_timeout_seconds=30.0)
+        except AssertionError:
+            try:
+                got = stream_call(host="127.0.0.1", port=port,
+                                  path="/v1/messages", headers={},
+                                  body={}, on_progress=lambda: None,
+                                  adapter=ANTHROPIC,
+                                  first_progress_seconds=4.0,
+                                  hard_timeout_seconds=30.0)
+                outcome = f"RETURNED {got!r:.200}"
+            except BaseException as exc:            # noqa: BLE001
+                outcome = f"{type(exc).__name__}: {exc!r:.200}"
+            raise AssertionError(
+                f"a refused connection to 127.0.0.1:{port} did not raise "
+                f"OSError. Second attempt on the same port gave: "
+                f"{outcome}. Q-21 — this is the evidence that decides "
+                f"whether stream_call misclassifies or the harness "
+                f"leaves a listener up.") from None
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "
                                  "refused, and the row must say so")
