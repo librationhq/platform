@@ -491,6 +491,40 @@ sorted; checked items are pruned once their proof is in the record.*
       **the worker-restraint law has no AC number and is the gravest
       obligation here.**
 
+- [ ] **G-21 · VERTICAL SLICE 9 — DELIVERY** [OPENED 2026-08-05]. §6
+      Phase 1's NINTH ruled item, verbatim from GROUNDWORK.md:214-217 —
+      *"… the three-lock approval invariant → **delivery on the member
+      web surface's inbox** (the in-app channel, web read semantics —
+      D-019) **+ real email via SES to a designated test-mail domain we
+      own** (sandboxed mailboxes …) **with per-channel honest states** →
+      per-tenant hash chain …"*.
+      **⚠ NOT STARTED. AND IT ENTANGLES WITH LOCK 3's INCOMPLETE HALF,
+      which is a scope question for the founder before I build:**
+      · **Delivery is the FIRST caller of `proceed_to_wire`** — the
+        epoch that authorizes a call nothing yet makes. So delivery is
+        where AC-2's worker-race leg (200 trials × 2 channels) finally
+        has a wire to run against, and where the epoch's `_release`
+        durability meets a real provider crash.
+      · **The kill switch and policy floors (§5.6.3, blocked in G-20)
+        are SEND-TIME checks** — they belong to the worker that sends,
+        i.e. this slice. Building delivery without them would ship a
+        send path missing two of its own lock's checks.
+      · **SES is a real external provider.** The scope note says
+        *"sandboxed mailboxes; fictional persons stay fictional;
+        example.edu remains fixtures-only"* — a T0 constraint that must
+        hold, and the D-023.1 shred clock (still unbuilt) governs what a
+        delivered notice may retain.
+      **THE OPEN QUESTIONS, for the founder — I will not choose these:**
+      whether the kill switch + policy-floor STORAGE gets built in this
+      slice (mechanism, mine to build once he rules the cap) or waits ·
+      whether the in-app inbox lands before SES (the honest-states law
+      applies to both, but the inbox needs no external provider and no
+      test-mail domain) · **whether the in-app half can proceed while
+      SES waits on a designated domain the founder owns** (Q-16-adjacent
+      infra he controls). Filed as the design fork it is; the RED-first
+      build starts once the channel order and the kill-switch scope are
+      his call.
+
 - [ ] **G-20 · THREE-LOCK APPROVAL INVARIANT — THREE PIECES BUILT AND
       DOOR-CONFIRMED (2026-08-05). NOT CLOSED: LOCK 3 IS INCOMPLETE BY
       DESIGN.**
