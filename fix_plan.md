@@ -740,6 +740,76 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 2's DOOR REFUSED — TWO P0s. CURED (uncommitted while
+      the suite runs). ──**
+
+      **⚠⚠⚠ P0-1 · MY FIXTURE MANUFACTURED A WORLD WHERE MY CODE WORKS,
+      AND THE ARTIFACT SEALED A FALSEHOOD ABOUT REAL PEOPLE.** I sampled
+      `member_ref` out of `inclusion_traces`. **`seal_assessment` — the
+      only producer, which I WROTE — deliberately does not emit that
+      field**, because an earlier version wrote the person↔place pair
+      inline, a door rebuilt the forbidden map from it, and **a green
+      sibling test asserts `member_ref` must never appear there.** I
+      removed it FOUR COMMITS AGO. Then I hand-built it into a fixture
+      and never checked the producer.
+      **Measured consequence: an audience of 400 sealed
+      `sample_suppressed: "below_k"`** — a machine-authored falsehood,
+      in a row `0006`'s `ENABLE ALWAYS` trigger makes uncorrectable,
+      shown to the named human authorizing a send. **And
+      `rendering_hash` bound NO audience identity at all: two entirely
+      different 8-person audiences hashed byte-identically**, so SEC-17's
+      recheck could not have caught an approval replayed onto a
+      different notice of equal size.
+      **THIS IS MY OWN STANDING LESSON — "A WITNESS BUILT ON A FIXTURE
+      CANNOT SEE THE PRODUCER IT IS ABOUT" — VIOLATED IN THE MOST DIRECT
+      WAY AVAILABLE.** Five of eight witnesses proved properties the
+      system does not have. **The fixture now goes through
+      `seal_assessment`**, and samples `reason_refs` — B-11's actual
+      *"refs into the shreddable content store"*, whose person-content
+      rides D-023.1's clock. Sampling `member_ref` would have re-created
+      the people.py defect one table over, in a row that can never be
+      redacted. **And the k floor keys on `recipient_count` (PEOPLE, per
+      `0057`), not `len(refs)`** — one person carries several reasons.
+
+      **⚠⚠ P0-2 · THE SEALING FUNCTION LACKED THE GUARD ITS SIBLING
+      CARRIES WITH A COMMENT EXPLAINING WHY.** `record_approval` took
+      `snapshot_id` free and checked nothing: a door bound card A's
+      snapshot to card B's notice, sealing B's `card_id` with A's count
+      and A's digest, and **minted a live `ApprovalToken` attesting A's
+      recipient set for B's send.** §5.6's SEC-3 property — *"a named
+      human approved THESE SPECIFIC PEOPLE"* — defeated by an ordinary
+      caller mistake. **`compose_notice` already had this guard. The
+      identical defect ONE FUNCTION OVER**, in a repo carrying
+      `0044_the_cure_recreated_its_own_defect_one_field_over.sql`.
+
+      **⚠ P1-3 · MY CONCESSION WAS SMALLER THAN THE TRUTH.** I called
+      the CAS *"defensive, its sabotage survives"* — naming the WITNESS
+      gap and concealing the PROPERTY gap. A door interleaved two
+      workers: the INSERT precedes the CAS and these connections are
+      autocommit, so **the LOSING worker's approval COMMITTED** — a
+      sealed, permanent, token-issuable record of a ceremony that did
+      not happen, undeletable. One `conn.transaction()` fixes it, and a
+      **deterministic** interleaving witness now forces it.
+      **A CONCESSION THAT NAMES THE SMALLER GAP IS A KIND OF FALSE
+      CLAIM.**
+      **⚠ P1-4** an approval signed by whitespace sealed and moved the
+      notice · **⚠ P1-5** the artifact has NO `content`, which §5.6
+      names first and which **the scope entry declared IN** — a
+      concession standing in for a larger admission · **⚠ P1-6** the
+      gate figure I quoted (665) was the PARENT's count; this tree
+      collects 673, so **the evidence I offered excluded all eight of
+      this piece's witnesses** · **P2-7** the anti-locating witness
+      searched a 56-character prefix and blacklisted keys the artifact
+      never emits — a doctored artifact with a person beside a place
+      passed it verbatim.
+
+      **EIGHT SABOTAGES, EIGHT CAUGHT** — after four survived, every one
+      a missing witness for a new cure.
+      **AND THE FIXTURE'S REFS ARE OPAQUE NOW:** my first ones were
+      `mref-{member}`, which SPELLS the person inside the reference, and
+      the anti-locating assertion caught it — exactly as it caught
+      `ref::{member}::{entity}` one module over.
+
       **── PIECE 2 · COMPOSITION — BUILT (uncommitted at time of
       writing; the suite is still running and NOTHING IS PUSHED UNTIL IT
       FINISHES). ──**
@@ -787,9 +857,20 @@ sorted; checked items are pruned once their proof is in the record.*
       neither surface exists · lock 3 is unbuilt · nothing sends.
 
       **── PIECE 2 · COMPOSITION — SCOPE DECLARED BEFORE CODE ──**
-      **IN:** a notice drafted from a §5.5 audience · the **CANONICAL
-      RENDERING ARTIFACT** §5.6 names — *"content, audience count and
-      sample, criteria trace"*, shred-compatible per B-11 as *"a count
+      **⚠ CORRECTED AFTER A DOOR: THIS ENTRY DECLARED `content` IN
+      SCOPE AND THE PIECE SHIPPED WITHOUT IT.** §5.6 names *"content,
+      audience count and sample, criteria trace"* and the artifact
+      carries the last three. `spine.notices` has NO content column
+      (checked across `0001`–`0065`), nothing composes the eight D-047
+      questions, and `spine.assertion_ratifications` has sat unused
+      since `0007` — so §5.6's *"any change to CONTENT after approval
+      invalidates it"* **can never break this hash.** The delivery
+      commit's NOT-DONE list named the console derivation and SEC-14 and
+      was SILENT on content: **a concession standing in for a larger
+      admission.** Content is OUT and needs its own piece.
+      **IN (as shipped):** a notice drafted from a §5.5 audience · the
+      **CANONICAL RENDERING ARTIFACT** minus content — *"audience count
+      and sample, criteria trace"*, shred-compatible per B-11 as *"a count
       + criteria trace + a k-thresholded sample BY PERSON-REFERENCE …
       never inline names in one hash-bound blob"* · `rendering_hash`
       over it · **`snapshot_digest` bound via `snapshot_commitment` —

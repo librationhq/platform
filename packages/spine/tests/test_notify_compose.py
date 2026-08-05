@@ -7,6 +7,7 @@ approval"*, shred-compatible per B-11 as *"a count + criteria trace +
 a k-thresholded sample by person-reference … never inline names in one
 hash-bound blob"*.
 """
+import hashlib
 import sys
 import pathlib
 import unittest
@@ -15,6 +16,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+from packages.spine.criteria.people import (  # noqa: E402
+    Audience, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, Recipient,
+    dedupe, seal_assessment)
+from packages.spine.notify import compose as compose_mod  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
     K_THRESHOLD, compose_notice, record_approval, rendering_artifact)
 from packages.spine.tests import db_util  # noqa: E402
@@ -22,6 +29,7 @@ from packages.spine.tests import db_util  # noqa: E402
 T1 = db_util.TENANT
 RELEASE = "meridian-ridge-graph/v0"
 APPROVER = "dean-rivera"
+_NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
 
 
 class Composition(unittest.TestCase):
@@ -37,29 +45,61 @@ class Composition(unittest.TestCase):
         cls.conn.close()
         db_util.stop_db()
 
-    def _card_with_snapshot(self, *, people=8):
+    def _card_with_snapshot(self, *, people=8, prefix="member"):
+        """**THE REAL PRODUCER, NOT A HAND-BUILT DICT.**
+
+        The first version of this fixture INSERTed `inclusion_traces`
+        itself and invented a `member_ref` key — a field
+        `seal_assessment` deliberately does not emit, and which a green
+        sibling test asserts must never appear there. **Five witnesses
+        then proved properties the system does not have**, and with real
+        data every artifact sealed `below_k` over any audience.
+
+        So this goes through `seal_assessment`. A fixture that
+        manufactures its producer's output cannot see the producer.
+        """
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
                         "(%s,'triaged') RETURNING card_id", (T1,))
             card = str(cur.fetchone()[0])
             cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
                         "audience_idx) VALUES (%s,%s,0)", (T1, card))
-            traces = [{"reason_refs": [f"ref-{i}"], "reason_count": 1,
-                       "high_need": i == 0, "under_doubt": False,
-                       "stale": False, "declared": False,
-                       "corroborated_by_one_reason": True,
-                       "edge_types": ["contains"],
-                       "member_ref": f"member-{i:02d}"}
-                      for i in range(people)]
-            import json
-            cur.execute(
-                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
-                "criteria_version, graph_release_ref, memberships_digest, "
-                "threshold_versions, recipient_count, inclusion_traces) "
-                "VALUES (%s,%s,'criteria/v1',%s,%s,'{\"depth_bound\": 3}',"
-                "%s,%s) RETURNING snapshot_id",
-                (T1, card, RELEASE, bytes(range(32)), people,
-                 json.dumps(traces)))
+        recipients = tuple(
+            Recipient(member_ref=f"{prefix}-{i:02d}",
+                      entity_ref=f"space-{i % 3}",
+                      entity_path=((f"space-{i % 3}", "contains",
+                                    f"space-{i % 3}"),),
+                      relation="residence", source="sis.housing",
+                      as_of=_NOW - timedelta(hours=1),
+                      high_need=(i == 0),
+                      # **OPAQUE, like the real thing.** Real
+                      # membership refs are row UUIDs. The first
+                      # fixture used `mref-{member}`, which SPELLS the
+                      # person inside the ref — and the anti-locating
+                      # assertion caught it, exactly as it caught
+                      # `ref::{member}::{entity}` one module over.
+                      membership_ref=hashlib.blake2b(
+                          f"{prefix}/{i}".encode(),
+                          digest_size=8).hexdigest())
+            for i in range(people))
+        audience = dedupe(Audience(
+            recipients=recipients, tenant_id=T1, card_id=card,
+            release_id=RELEASE,
+            ontology_release="synthetic-campus-ontology/v0",
+            freshness_threshold_seconds=172800,
+            thresholds={"depth_bound": 3,
+                        "doubt_expansion": {"doubt": False,
+                                            "relations": None}}))
+        seal_assessment(self.conn, audience=audience,
+                        criteria_version="criteria/v1",
+                        registry_thresholds={
+                            "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                            "doubt_expansion_ceiling":
+                                NO_DOUBT_EXPANSION_CEILING})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
+                        "WHERE card_id = %s ORDER BY created_at DESC "
+                        "LIMIT 1", (card,))
             return card, str(cur.fetchone()[0])
 
     # ── the artifact §5.6 names ──────────────────────────────────────
@@ -75,8 +115,19 @@ class Composition(unittest.TestCase):
         self.assertIn("criteria_trace", art)
         import json
         blob = json.dumps(art)
-        self.assertNotIn("contains", blob.split('"criteria_trace"')[0],
-                         "an edge type leaked outside the trace")
+        # **THE FIRST VERSION WAS NEAR-VACUOUS AND A DOOR SHOWED IT.**
+        # It searched a 56-character prefix holding two scalars, then
+        # blacklisted three key names the artifact never emits — so a
+        # doctored artifact carrying a person BESIDE A PLACE passed it
+        # verbatim, under a docstring claiming that cannot happen.
+        # **The property is over VALUES, not key names**: no place
+        # identifier may appear anywhere in the artifact, because a
+        # person reference already does (the sample).
+        for place in ("space-0", "space-1", "space-2"):
+            self.assertNotIn(place, blob,
+                             f"the artifact names the place {place!r}, and "
+                             f"it already carries person references — "
+                             f"that pair is the map §5.5 forbids")
         for key in ("entity_ref", "entity_path", "member_ref"):
             self.assertNotIn(f'"{key}"', blob,
                              f"the artifact carries {key} inline — B-11 "
@@ -98,10 +149,21 @@ class Composition(unittest.TestCase):
         # about reproducibility across processes, which is what the
         # `rendering_hash` actually needs. The property is that the
         # sample is the SORTED refs, first k.
-        self.assertEqual(art["sample"],
-                         sorted(f"member-{i:02d}" for i in range(8))[:5],
+        # **THE REFS THE PRODUCER EMITS — `reason_refs`, membership row
+        # ids — NOT `member_ref`.** B-11's "refs into the shreddable
+        # content store": their person-content rides D-023.1's clock and
+        # shreds on it, while a `member_ref` sampled into this
+        # INSERT-only row could never be redacted.
+        expected = sorted(hashlib.blake2b(f"member/{i}".encode(),
+                                          digest_size=8).hexdigest()
+                          for i in range(8))[:K_THRESHOLD]
+        self.assertEqual(art["sample"], expected,
                          "the sample is not the sorted first k — a hash "
                          "over it would not reproduce in another process")
+        for i in range(8):
+            self.assertNotIn(f"member-{i:02d}", str(art["sample"]),
+                             "the sample carries a PERSON reference into "
+                             "a row that can never be redacted")
         card2, small = self._card_with_snapshot(people=K_THRESHOLD - 1)
         thin = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=small)
         self.assertEqual(thin["sample"], [],
@@ -196,6 +258,140 @@ class Composition(unittest.TestCase):
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                             (T1,))
+
+    def test_THE_K_FLOOR_COUNTS_PEOPLE_NOT_REASONS(self):
+        """`0057` makes `recipient_count` a count of PEOPLE. One person
+        can carry several reasons, so a floor keyed on `len(refs)` would
+        let an audience of TWO below-k people past a k of five — and
+        seal a sample of an audience too small to be sampled."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        # TWO people, SIX reasons between them.
+        recipients = tuple(
+            Recipient(member_ref=f"few-{person}",
+                      entity_ref=f"space-{r}",
+                      entity_path=((f"space-{r}", "contains", f"space-{r}"),),
+                      relation="residence", source="sis.housing",
+                      as_of=_NOW - timedelta(hours=1),
+                      membership_ref=hashlib.blake2b(
+                          f"few/{person}/{r}".encode(),
+                          digest_size=8).hexdigest())
+            for person in range(2) for r in range(3))
+        audience = dedupe(Audience(
+            recipients=recipients, tenant_id=T1, card_id=card,
+            release_id=RELEASE,
+            ontology_release="synthetic-campus-ontology/v0",
+            freshness_threshold_seconds=172800,
+            thresholds={"depth_bound": 3,
+                        "doubt_expansion": {"doubt": False,
+                                            "relations": None}}))
+        seal_assessment(self.conn, audience=audience,
+                        criteria_version="criteria/v1",
+                        registry_thresholds={
+                            "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                            "doubt_expansion_ceiling":
+                                NO_DOUBT_EXPANSION_CEILING})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
+                        "WHERE card_id = %s", (card,))
+            snapshot = str(cur.fetchone()[0])
+        art = rendering_artifact(self.conn, tenant_id=T1,
+                                 snapshot_id=snapshot)
+        self.assertEqual(art["recipient_count"], 2)
+        self.assertEqual(
+            art["sample"], [],
+            "two people with six reasons got a sample past a k of five "
+            "— the floor is counting reasons, not people")
+
+    def test_AN_APPROVAL_CANNOT_BIND_ANOTHER_CARDS_SNAPSHOT(self):
+        """**A door bound card A's snapshot to card B's notice.** The
+        sealed row carried B's `card_id`, A's `recipient_count` and A's
+        digest, and a live `ApprovalToken` then attested A's recipient
+        set for B's send. §5.6's SEC-3 property — *"a named human
+        approved THESE SPECIFIC PEOPLE"* — defeated by an ordinary
+        caller mistake. `compose_notice` already carried this guard,
+        with a comment explaining why; the function that SEALS did not."""
+        card_a, snap_a = self._card_with_snapshot(prefix="alpha")
+        card_b, snap_b = self._card_with_snapshot(prefix="bravo")
+        notice_b = compose_notice(self.conn, tenant_id=T1, card_id=card_b,
+                                  audience_idx=0, owner_ref="ops-lead",
+                                  snapshot_id=snap_b)
+        with self.assertRaises(ValueError) as caught:
+            record_approval(self.conn, tenant_id=T1, notice_id=notice_b,
+                            approver_ref=APPROVER, reason="wrong evidence",
+                            snapshot_id=snap_a)
+        self.assertIn("bind another's audience", str(caught.exception))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "card_id = %s", (card_b,))
+            self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED(self):
+        """§5.6 names *"the approver's identity ref (a named human in
+        the tenant registry)"* FIRST. No tenant-registry table exists
+        yet, so membership cannot be checked — but an approval by nobody
+        is the ceremony this invariant exists to prevent, and the token
+        module already enforces this class."""
+        card, snapshot = self._card_with_snapshot()
+        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=0, owner_ref="ops-lead",
+                                snapshot_id=snapshot)
+        for nobody in ("", "   ", None):
+            with self.assertRaises(ValueError) as caught:
+                record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                                approver_ref=nobody, reason="a reason",
+                                snapshot_id=snapshot)
+            self.assertIn("who was in the loop", str(caught.exception))
+
+    def test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL(self):
+        """**MY CONCESSION WAS SMALLER THAN THE TRUTH.** I called the
+        CAS defensive and unwitnessed — naming the WITNESS gap and
+        concealing the PROPERTY gap. A door interleaved two workers and
+        measured the LOSING one's approval COMMITTING: the INSERT
+        precedes the CAS and these connections are autocommit, so a
+        sealed, permanent, token-issuable record of a ceremony that did
+        not happen — which `record_approval`'s own refusal names as the
+        thing it prevents, and which `0006`'s trigger makes undeletable.
+
+        The interleaving is forced deterministically here: the notice is
+        moved out of draft by another connection at the seam between the
+        state read and the write."""
+        card, snapshot = self._card_with_snapshot()
+        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=0, owner_ref="ops-lead",
+                                snapshot_id=snapshot)
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        real = compose_mod.rendering_artifact
+
+        def steal(conn, **kw):
+            art = real(conn, **kw)
+            with other.cursor() as cur:      # the racing worker wins
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("UPDATE spine.notices SET state = 'withdrawn' "
+                            "WHERE notice_id = %s", (notice,))
+            return art
+
+        compose_mod.rendering_artifact = steal
+        try:
+            with self.assertRaises(ValueError) as caught:
+                record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                                approver_ref=APPROVER, reason="a reason",
+                                snapshot_id=snapshot)
+            self.assertIn("moved out of draft", str(caught.exception))
+        finally:
+            compose_mod.rendering_artifact = real
+            other.close()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "card_id = %s", (card,))
+            self.assertEqual(
+                cur.fetchone()[0], 0,
+                "the refusal was raised AND an approval was sealed — a "
+                "permanent, undeletable record of a ceremony that did "
+                "not happen")
 
     # ── the binding, and F6's discharge ──────────────────────────────
     def test_COMPOSITION_BINDS_THE_SEALED_SNAPSHOT(self):
