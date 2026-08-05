@@ -740,6 +740,63 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── PIECE 3's DOOR REFUSED — SIX P1s. CURED (uncommitted while
+      the suite runs). ──**
+      It confirmed the fence's core mechanism works where I tested it,
+      and **corrected its own first sabotage** (a no-op that appeared to
+      survive) rather than leaving the false result standing.
+
+      **⚠⚠ F2 · THE EPOCH WAS SELF-REFERENTIAL — IT NEVER CHECKED WHAT
+      THE HUMAN SIGNED.** It pinned the card's newest snapshot at CLAIM
+      time and compared claim to wire; **nothing compared either to the
+      APPROVAL.** A door landed a new assessment under the SAME release
+      — 8 people becoming **4000** — and the send EXECUTED while the
+      sealed and live digests disagreed. **That is §5.6's crown-jewel
+      negative AC defeated, on §5.6.3's FIRST check, the one this module
+      claims to build.** My release witness moved the RELEASE, so it
+      **stopped at exactly the boundary of its own demonstration** — the
+      species `compose.py` names by name, which I had read. Cured: the
+      artifact now carries `snapshot_id` (so `rendering_hash` binds it),
+      the epoch carries `signed_snapshot_id`, and the fence re-derives
+      that the card's newest assessment IS the one signed.
+      **⚠ F6 · I MISCOUNTED §5.6.3 AND DROPPED A CHECK FROM MY OWN
+      MISSING-LIST.** The law names FOUR re-verifications — approval,
+      **POLICY FLOORS**, caps, kill switch — and *then*, separately, the
+      SEC-17 recheck. **I substituted SEC-17 for policy floors**, so
+      "policy floors" appeared nowhere in module, tests or commit.
+      **A LIST OF WHAT IS MISSING THAT IS ITSELF MISSING AN ITEM IS THE
+      SAME DEFECT ONE LAYER OUT.** And my SEC-17 concession was TOO
+      WIDE: the artifact carries **no content term at all**, so every
+      term it does carry recomputes today — **declaring the whole
+      recheck blocked is what left F2 open.**
+      **⚠ F4 · THE FENCE HAD NO CONNECTION CONTRACT.** At REPEATABLE
+      READ the re-derivation reads the transaction's snapshot, so a
+      revocation that COMMITTED elsewhere is invisible and the send
+      executes — **the re-derivation faithfully re-derives STALE rows,
+      check-then-hope one layer down.** And without autocommit the
+      fail-closed release lives in the caller's transaction, so an
+      ordinary `rollback()` erases it. **Every test used autocommit at
+      READ COMMITTED, so the suite structurally could not see either.**
+      Both refused now, not assumed.
+      **⚠ F5 · `_release` UN-EXECUTED A COMMITTED SEND** — no state
+      predicate, so a losing duplicate rewrote `executed` to `pending`,
+      destroying the record that the side effect happened AND queueing
+      it to send again.
+      **⚠ F1 · THE LEASE WAS DECORATIVE** — `lease_expires_at` was
+      written and read by nothing; a door claimed with a negative lease
+      and reached the wire. **⚠ F3 · NO REAPER AND NO DEAD-LETTER**,
+      both in §5.7's own quoted sentence, **neither previously
+      declared** — now named, with the note that a stuck notification is
+      still one that silently never goes out (§5.6a).
+
+      **EIGHT SABOTAGES, EIGHT CAUGHT** — after two survived: **`_release`
+      was never reached because the courtesy check short-circuits, so
+      the witness had to INTERLEAVE two live calls**; and the graph-
+      release leg turned out **SUBSUMED** by the signed-snapshot leg
+      (release is a column on the snapshot, so it cannot move without
+      one) — kept because §5.7's list names it, and **said in the code
+      rather than left to read as load-bearing.**
+
       **── PIECE 3's EPOCH LEG — BUILT (uncommitted while the suite
       runs; NOTHING PUSHES UNTIL IT REPORTS). ──**
       **⚠⚠ LOCK 3 IS NOT COMPLETE AND THIS MODULE IS NOT IT.** Three of

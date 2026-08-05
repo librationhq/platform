@@ -280,6 +280,137 @@ class AuthorizationEpoch(unittest.TestCase):
                                 claimant="worker-one")
             self.assertIn(missing, str(caught.exception))
 
+    def test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE(self):
+        """**THE EPOCH WAS SELF-REFERENTIAL AND A DOOR PROVED IT.** It
+        pinned the card's newest snapshot at CLAIM time and compared
+        claim to wire — never comparing either to what the APPROVER
+        SIGNED. So a fresh assessment under the SAME release, replacing
+        8 people with 4000, executed while the sealed and live digests
+        disagreed. **§5.6's crown-jewel negative AC defeated, on
+        §5.6.3's FIRST check — the one this module claims to build.**
+
+        My release witness moved the RELEASE, so it stopped at exactly
+        the boundary of its own demonstration. This moves the AUDIENCE
+        and leaves the release alone."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        with self.conn.cursor() as cur:   # same release, different people
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count) VALUES "
+                "(%s,%s,'criteria/v1',%s,%s,'{}',4000)",
+                (T1, card, RELEASE, bytes(range(31, -1, -1))))
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                            claimant="worker-one")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                        (outbox,))
+            self.assertEqual(cur.fetchone()[0], "pending",
+                             "a send was authorized over an audience the "
+                             "approver never saw")
+
+    def test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE(self):
+        """§5.7: claims are *"single-claimant leases **with expiry**"*.
+        Nothing read `lease_expires_at` — a door claimed with a negative
+        lease, confirmed it had expired, and reached the wire. **The
+        lease was decorative.**"""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=-3600)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT lease_expires_at < now() FROM spine.outbox "
+                        "WHERE outbox_id = %s", (outbox,))
+            self.assertTrue(cur.fetchone()[0], "the lease has not expired, "
+                                               "so this witness sees nothing")
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                            claimant="worker-one")
+
+    def test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED(self):
+        """**A door rewrote a COMMITTED send back to `pending`.** Two
+        `proceed_to_wire` calls under one claimant: the winner commits
+        `executed`, the loser's fence matches nothing, falls into
+        `_release`, and — with no state predicate — destroys the record
+        that the side effect happened AND queues it to send again.
+        §5.7's recovery is `claimed → executed → acknowledged`."""
+        card, notice, approval, token, outbox = self._approved_notice()
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        # **BOTH CALLS MUST BE IN FLIGHT — the first version of this
+        # witness called them in SEQUENCE, so the courtesy check saw
+        # `executed` and refused before `_release` was ever reached, and
+        # a sabotage of the state predicate survived.** The door's
+        # scenario is two workers that BOTH read `claimed`, one winning
+        # the fence and the other falling through to release.
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        import packages.spine.notify.dispatch as dispatch_mod
+        real = dispatch_mod.current_epoch
+
+        def win_first(conn, **kw):
+            epoch = real(conn, **kw)
+            with other.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+            # the OTHER worker completes the send while this one is
+            # between its read and its write
+            if not getattr(win_first, "done", False):
+                win_first.done = True
+                proceed_to_wire(other, tenant_id=T1, outbox_id=outbox,
+                                claimant="worker-one")
+            return epoch
+
+        dispatch_mod.current_epoch = win_first
+        try:
+            with self.assertRaises(EpochStale):   # the losing duplicate
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="worker-one")
+        finally:
+            dispatch_mod.current_epoch = real
+            other.close()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, attempt_count FROM spine.outbox "
+                        "WHERE outbox_id = %s", (outbox,))
+            state, attempts = cur.fetchone()
+        self.assertEqual(state, "executed",
+                         "a committed send was un-executed and re-queued")
+        self.assertEqual(attempts, 0)
+
+    def test_THE_CONNECTION_CONTRACT_IS_REFUSED_NOT_ASSUMED(self):
+        """**THE FENCE HAS A CONNECTION CONTRACT AND IT WENT UNSTATED.**
+        At REPEATABLE READ the re-derivation reads the transaction's
+        snapshot, so a revocation that COMMITTED elsewhere is invisible
+        and the send executes — the re-derivation faithfully re-derives
+        STALE rows. Without autocommit, the fail-closed release lives in
+        the caller's transaction and an ordinary `rollback()` erases it.
+        **Every test here used autocommit at READ COMMITTED, so the
+        suite structurally could not see either.**"""
+        card, notice, approval, token, outbox = self._approved_notice()
+        held = psycopg.connect(db_util.DSN)          # NOT autocommit
+        try:
+            with held.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+            with self.assertRaises(EpochStale) as caught:
+                current_epoch(held, tenant_id=T1, notice_id=notice)
+            self.assertIn("autocommit", str(caught.exception))
+        finally:
+            held.close()
+        rr = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with rr.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("SET default_transaction_isolation = "
+                            "'repeatable read'")
+            with self.assertRaises(EpochStale) as caught:
+                current_epoch(rr, tenant_id=T1, notice_id=notice)
+            self.assertIn("READ COMMITTED", str(caught.exception))
+        finally:
+            rr.close()
+
     def test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED(self):
         """Claims are single-claimant leases. A second worker holding
         no claim must not carry someone else's to the wire."""

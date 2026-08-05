@@ -180,6 +180,15 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
         sample, suppressed = refs[:K_THRESHOLD], None
 
     return {
+        # **THE SNAPSHOT THIS EVIDENCE CAME FROM, so the wire can check
+        # it is still the one the human signed.** A door proved the
+        # authorization epoch was SELF-REFERENTIAL without it: it pinned
+        # the card's newest snapshot at CLAIM time and compared claim to
+        # wire, never comparing either to the APPROVAL — so a new
+        # assessment under the SAME release, 8 people becoming 4000,
+        # reached the wire with the sealed and live digests disagreeing.
+        # Carried in the artifact means `rendering_hash` binds it too.
+        "snapshot_id": str(snapshot_id),
         "recipient_count": count,
         "criteria_version": criteria_version,
         "criteria_trace": criteria_trace,
@@ -201,6 +210,7 @@ def artifact_hash(artifact: dict) -> bytes:
     return commit_fields((
         str(artifact["recipient_count"]).encode(),
         artifact["criteria_version"].encode(),
+        artifact["snapshot_id"].encode(),
         json.dumps(artifact["criteria_trace"], sort_keys=True,
                    separators=(",", ":")).encode(),
         json.dumps(artifact["sample"], separators=(",", ":")).encode(),

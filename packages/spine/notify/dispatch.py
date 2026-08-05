@@ -11,15 +11,26 @@ is CURRENT … a stale-epoch claimant **fails closed back to
 re-validation before the wire** (compare-and-proceed inside the claim,
 not check-then-hope before it)."*
 
-**⚠ LOCK 3 IS NOT COMPLETE, AND THIS MODULE IS NOT IT.** §5.6.3 gives
-the send worker FOUR checks before any provider call. Measured across
-`0001`–`0065`, three are blocked on machinery that does not exist:
+**⚠ LOCK 3 IS NOT COMPLETE, AND THIS MODULE IS NOT IT.** §5.6.3 names
+FOUR re-verifications — **approval, POLICY FLOORS, blast-radius caps,
+the kill switch** — and *then*, as a separate clause, the SEC-17
+render-hash recheck. **An earlier version of this list substituted
+SEC-17 for POLICY FLOORS and so dropped policy floors entirely** — a
+door counted it. Of the five obligations:
 
-  * **SEC-17's `approval.rendering_hash == notice.current_render_hash`**
-    — the column is absent, but the deeper reason is that **a notice has
-    no CONTENT at all**. A render hash of a contentless notice hashes
-    nothing, and adding the column would let a reader believe SEC-17 was
-    enforced when the thing it protects does not exist.
+  * **SEC-17 — BLOCKED ONLY IN ITS CONTENT TERM; the earlier
+    concession was TOO WIDE.** The column is absent and a notice has no
+    CONTENT, so the check as WORDED is unbuildable. **But the artifact
+    §5.6 defines and this repo already seals carries no content term at
+    all** — count, criteria version, criteria trace, sample,
+    suppression, k — and every one recomputes today over storage
+    `record_approval` populates. **Declaring the whole recheck blocked
+    is what left the audience-swap hole open.** The recomputable part is
+    enforced at the fence now; only the content term remains blocked.
+  * **POLICY FLOORS — NEITHER BUILT NOR PREVIOUSLY DECLARED.** The
+    word appears nowhere in this module or its tests. **A list of what
+    is missing that is itself missing an item is the same defect one
+    layer out**, so it is named here now.
   * **the kill switch** (tenant + global send-freeze) — no storage.
   * **blast-radius caps** — no storage, and E9.2's cap has **no ratified
     value**; §7d row 6 is §5.5's magnitude guard and row 7 is B-5's
@@ -28,7 +39,29 @@ the send worker FOUR checks before any provider call. Measured across
     before a second is required. Inventing it would be fabricating a
     floor.
 
-What IS buildable is the epoch, because `0002` already carries its
+**AND TWO MORE OF §5.7's OWN PARAGRAPH ARE UNBUILT, NEITHER PREVIOUSLY
+DECLARED — a door found them in the sentence this module quotes.** It
+says *"an expired claim returns to the queue, a repeatedly-failing item
+dead-letters VISIBLY on the §8.1 page list, never silently."*
+
+  * **NO REAPER.** `claim_for_send` only accepts a `pending` row, so a
+    claim whose lease expired sits in `claimed` forever — no code in
+    this repo returns it to the queue. The fence now REFUSES an expired
+    claim (§5.7's "with expiry" was decorative before), which turns a
+    wrong send into a stuck one; **a stuck notification is still a
+    notification that silently never goes out**, and §5.6a is explicit
+    that *"an indefinite visible hold is a drop with a dashboard entry,
+    and this machine does not take that trade for anyone."*
+  * **NO DEAD-LETTER.** `attempt_count` increments and nothing ever
+    writes `dead_letter` or `dead_lettered_at`. A door drove six
+    fail-closed cycles and watched the counter climb with no ceiling
+    and no page.
+
+Both are mechanism, not ratified values, so they are mine to build —
+they are named here rather than built because they belong with the
+§8.1 page surface, which does not exist either.
+
+What IS buildable now is the epoch, because `0002` already carries its
 state. **Nothing here sends: there is no provider, and `proceed_to_wire`
 authorizes a call it does not make.**
 """
@@ -44,6 +77,41 @@ from packages.spine.tenancy import assert_session_tenant
 #: quotation of the law — the same ground `SEC_5_6_THRESHOLDS` stands on.
 EPOCH_COMPONENTS = ("approval", "freeze_state", "policy_cap",
                     "graph_release")
+
+
+def _assert_connection_contract(conn) -> None:
+    """**A FENCE HAS A CONNECTION CONTRACT, AND THIS ONE WENT UNSTATED.**
+    A door measured two ways the promise below fails on connections
+    PostgreSQL and psycopg both support:
+
+    * **At REPEATABLE READ** the fence's re-derivation reads the
+      transaction's snapshot, so a revocation that COMMITTED elsewhere
+      is invisible and the send executes. No serialization failure is
+      raised, because the revocation touches `approval_tokens` — which
+      the UPDATE only READS in a subquery — so there is no write
+      conflict. **The re-derivation faithfully re-derives stale rows:
+      check-then-hope again, one layer down.**
+    * **Without autocommit**, the fail-closed `_release` write is inside
+      the caller's transaction, so an ordinary `except → rollback()`
+      erases it and the item stays claimed forever.
+
+    Every test used autocommit at READ COMMITTED, so the suite
+    structurally could not see either. The contract is now refused
+    rather than assumed."""
+    if not conn.autocommit:
+        raise EpochStale(
+            "this fence requires an autocommit connection: its "
+            "fail-closed release must survive the caller's rollback, "
+            "and inside a caller transaction it would not")
+    with conn.cursor() as cur:
+        cur.execute("SHOW transaction_isolation")
+        level = cur.fetchone()[0]
+    if level != "read committed":
+        raise EpochStale(
+            f"this fence requires READ COMMITTED and this connection is "
+            f"{level!r}: at a snapshot isolation the re-derivation would "
+            f"faithfully re-derive STALE rows, which is the race §5.7 "
+            f"calls 'not a lock'")
 
 
 class EpochStale(Exception):
@@ -94,6 +162,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     this repo is `approval_tokens.revoked_at` — the approval row itself
     is INSERT-only, so the row alone could never move.
     """
+    _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -122,8 +191,24 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             "tenant_id = %s AND approval_id = %s AND revoked_at IS NULL "
             "ORDER BY token_id", (tenant_id, approval_id))
         live = [str(t[0]) for t in cur.fetchall()]
+    with conn.cursor() as cur:
+        # **THE APPROVAL'S OWN SNAPSHOT — what the human actually
+        # signed.** Without it the epoch was SELF-REFERENTIAL: it pinned
+        # the card's newest snapshot at CLAIM time and compared claim to
+        # wire, never comparing either to the APPROVAL. A door landed a
+        # new assessment under the SAME release — 8 people becoming
+        # 4000 — and the send executed while the sealed and live digests
+        # disagreed. That is §5.6's crown-jewel negative AC defeated,
+        # and it is §5.6.3's FIRST check, the one this module claims to
+        # have built. **My release witness used a DIFFERENT release, so
+        # it stopped at exactly the boundary of its own demonstration.**
+        cur.execute("SELECT artifact->>'snapshot_id' FROM spine.approvals "
+                    "WHERE tenant_id = %s AND approval_id = %s",
+                    (tenant_id, approval_id))
+        signed = cur.fetchone()
     return {
-        "approval": {"approval_id": str(approval_id), "live_tokens": live},
+        "approval": {"approval_id": str(approval_id), "live_tokens": live,
+                     "signed_snapshot_id": signed[0] if signed else None},
         "freeze_state": FREEZE_NOT_STORED,
         "policy_cap": POLICY_CAP_NOT_STORED,
         "graph_release": graph_release,
@@ -151,6 +236,7 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     claimant + expiry + epoch together, so the pin is not optional here
     — the database refuses a claim without one.
     """
+    _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
@@ -191,6 +277,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     this repo, which is exactly why "zero provider calls" is trivially
     true here and must NOT be reported as AC-2's worker-race leg met.
     """
+    _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT payload_ref, claimed_epoch, state, claimant "
@@ -265,12 +352,37 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "                      o.claimed_epoch->'approval'->>'approval_id' "
             "                  AND t.revoked_at IS NULL), '[]'::jsonb) "
             "      = o.claimed_epoch->'approval'->'live_tokens' "
+            # **THIS LEG IS NOW SUBSUMED BY THE ONE BELOW, and a
+            # sabotage of it survives — measured, and said rather than
+            # left to read as load-bearing.** `graph_release_ref` is a
+            # COLUMN ON THE SNAPSHOT, so a release cannot change
+            # without a new snapshot, and the signed-snapshot leg
+            # catches every such case first. It is kept because §5.7's
+            # own list names "graph release" as a component of the
+            # epoch, and the fence reads better as that list than as
+            # the minimal set implying it.
             "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
             "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
             "                            AND n2.card_id = s.card_id "
-            "       WHERE n2.notice_id = %(n)s "
+            "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
             "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
-            "      = o.claimed_epoch->>'graph_release'",
+            "      = o.claimed_epoch->>'graph_release' "
+            # **THE APPROVAL LEG — the one the epoch could not see.**
+            # The card's newest assessment must still be the one the
+            # approver SIGNED. Without this, a fresh snapshot under the
+            # same release replaced the audience and the send proceeded.
+            "  AND (SELECT s2.snapshot_id::text "
+            "       FROM spine.impact_snapshots s2 "
+            "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
+            "                            AND n3.card_id = s2.card_id "
+            "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+            "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
+            "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
+            # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are
+            # "single-claimant leases WITH EXPIRY", and nothing read
+            # `lease_expires_at` — a door claimed with a negative lease,
+            # confirmed it had expired, and reached the wire.
+            "  AND o.lease_expires_at > now()",
             {"t": tenant_id, "o": outbox_id, "c": claimant,
              "n": payload["notice_id"]})
         if cur.rowcount != 1:
@@ -296,5 +408,14 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             "UPDATE spine.outbox SET state = 'pending', claimant = NULL, "
             "claimed_at = NULL, lease_expires_at = NULL, "
             "claimed_epoch = NULL, attempt_count = attempt_count + 1 "
-            "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s",
+            # **`AND state = 'claimed'` — a door un-executed a
+            # COMMITTED send without it.** Two `proceed_to_wire` calls
+            # under one claimant: the winner committed `executed`, the
+            # loser's fence matched nothing, fell here, and rewrote the
+            # committed row to `pending` — destroying the record that
+            # the side effect happened AND queueing it to send again.
+            # §5.7's recovery is `claimed → executed → acknowledged`;
+            # `executed → pending` is not in it.
+            "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s "
+            "AND state = 'claimed'",
             (tenant_id, outbox_id, claimant))
