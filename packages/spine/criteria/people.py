@@ -36,7 +36,9 @@ threshold and this function records it in the result.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as _tz
+
+_UTC = _tz.utc
 
 from packages.spine.criteria.expand import expansion_rules
 from packages.spine.workorder.contract import is_name_shaped
@@ -84,6 +86,12 @@ class Recipient:
     #: margin), carried through so a later step can tell a certain
     #: inclusion from a cautious one.
     under_doubt: bool = False
+    #: **THE REFERENCE §5.6 REQUIRES A SNAPSHOT TO HOLD INSTEAD OF THE
+    #: PERSON.** A sealed trace carries this row id, not the
+    #: person↔place pair — so the person-content stays in the table
+    #: D-023.1's shred clock can reach and the anti-locating guard
+    #: already governs.
+    membership_ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -357,7 +365,8 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
     # instability this comment claims to have cured was still reachable
     # through the ordinary SIS shape.
     cur.execute(
-        "SELECT entity_ref, member_ref, relation, source, as_of, valid_from "
+        "SELECT entity_ref, member_ref, relation, source, as_of, valid_from, "
+        "membership_id "
         "FROM spine.memberships "
         "WHERE tenant_id = %s AND entity_ref = ANY(%s) "
         "  AND superseded_at IS NULL "
@@ -368,7 +377,7 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
     rows = cur.fetchall()
 
     recipients, stale_sources, with_people = [], set(), set()
-    for entity_ref, member_ref, relation, source, as_of, _vf in rows:
+    for entity_ref, member_ref, relation, source, as_of, _vf, mid in rows:
         stale = (now - as_of) > freshness_threshold
         if stale:
             stale_sources.add(source)
@@ -377,7 +386,8 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         recipients.append(Recipient(
             member_ref=member_ref, entity_ref=entity_ref,
             entity_path=step.path, relation=relation, source=source,
-            as_of=as_of, stale=stale, under_doubt=step.under_doubt))
+            as_of=as_of, stale=stale, under_doubt=step.under_doubt,
+            membership_ref=str(mid)))
 
     # **THE THIRD CASE, asked WITHOUT this assessment's predicates.**
     # Which entities have ANY membership row at all, live or not — the
@@ -507,7 +517,8 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     blocks = bool(rule["high_need_on_blocks"])
 
     cur.execute(
-        "SELECT target_ref, member_ref, relation, placed_at, target_kind FROM "
+        "SELECT target_ref, member_ref, relation, placed_at, target_kind, "
+        "dep_id FROM "
         "spine.declared_dependencies "
         "WHERE tenant_id = %s AND target_ref = ANY(%s) "
         "  AND revoked_at IS NULL "
@@ -522,7 +533,7 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         (tenant_id, sorted(reached)))
     added = []
     hit = set()
-    for target_ref, member_ref, relation, placed_at, _kind in cur.fetchall():
+    for target_ref, member_ref, relation, placed_at, _kind, dep in cur.fetchall():
         hit.add(target_ref)
         step = reached[target_ref]
         added.append(Recipient(
@@ -539,6 +550,7 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
             # nobody told them about.
             as_of=placed_at,
             stale=False, high_need=blocks, declared=True,
+            membership_ref=str(dep),
             under_doubt=step.under_doubt))
     # **THE SAME SILENT MISS THE SIBLING ALREADY REPORTS.** Nothing
     # gives `graph.nodes.node_id` and `declared_dependencies.target_ref`
@@ -740,10 +752,8 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             "this audience has not been deduped, so `recipient_count` "
             "would count REASONS and not PEOPLE — §5.5's magnitude bands "
             "say '>25 MEMBERS', and this row is sealed immutable")
-    if not audience.card_id or not audience.tenant_id:
-        raise ValueError(
-            "an assessment names its card: §5.5 binds this to an active "
-            "card context and the snapshot carries a composite FK")
+    if not audience.tenant_id:
+        raise ValueError("an assessment names its tenant")
     if not is_name_shaped(criteria_version):
         raise ValueError(
             f"criteria_version {criteria_version!r} is not a bounded "
@@ -758,21 +768,62 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # **THE DIGEST COMMITS TO THE MEMBERSHIP EVIDENCE**, sorted so the
     # same evidence digests the same however the rows arrived. Declared
     # reasons are out by decision — see `0057`'s comment.
+    # **EVERY REASON, AND IN UTC.** Two defects a door measured:
+    #
+    # ① DECLARED REASONS WERE EXCLUDED, so a one-identity swap under
+    #    constant count produced a BYTE-IDENTICAL digest — and §5.6's
+    #    negative AC is exactly *"a one-identity swap under constant
+    #    count and sample must fail approval verification"*. It failed
+    #    for the declaration holders: the `high_need` class §5.5 calls
+    #    the people most at risk. `0057`'s comment scoped the column to
+    #    memberships because the column is NAMED that; **the duty §5.6
+    #    gives it is binding the recipient SET**, and `0058` corrects
+    #    the comment rather than leaving the narrower claim sealed.
+    #
+    # ② `as_of` is `timestamptz` and psycopg renders it in the SESSION
+    #    timezone, so the same evidence digested three different ways
+    #    under UTC / America\u002fNew_York / Asia\u002fKolkata — measured.
+    #    Nothing in this repo pins `TimeZone`, and the snapshot records
+    #    none, so a verifier on a differently-configured session would
+    #    conclude a truthful audience had been tampered with. Normalized
+    #    to UTC, which no session setting can move.
     material = sorted(
-        (r.member_ref, r.entity_ref, r.relation, r.source,
-         r.as_of.isoformat() if hasattr(r.as_of, "isoformat") else "")
-        for r in audience.recipients if not r.declared)
+        (r.member_ref, r.entity_ref, r.relation, r.source, str(r.declared),
+         r.as_of.astimezone(_UTC).isoformat()
+         if hasattr(r.as_of, "astimezone") else "")
+        for r in audience.recipients)
     digest = hashlib.sha256(
         json.dumps(material, separators=(",", ":")).encode()).digest()
 
+    # **§5.6, VERBATIM: the snapshots "hold REFERENCES, NOT INLINE
+    # PERSON-DATA", and "a sealed snapshot is not a back-door
+    # person-locator (the §5.5 anti-locating guard extends to snapshot
+    # reads)". THE FIRST VERSION OF THIS WROTE THE PAIR INLINE** —
+    # `member_ref` beside `entity_ref` beside the whole entity path — a
+    # door rebuilt the forbidden where-will-this-person-be map from the
+    # column with one ordinary CREATE VIEW, and `0051`'s
+    # transitive-closure witness stayed GREEN because it is scoped to
+    # `spine.memberships` and cannot see here.
+    #
+    # **AND THE ROW IS INSERT-ONLY WITH AN `ENABLE ALWAYS` TRIGGER**, so
+    # that map could never be redacted: §5.6 says the referenced
+    # person-content "rides the membership class clock (D-023.1) and
+    # SHREDS on it", and inline data cannot shred. A member exercising
+    # E10.6 revocation would stay located forever.
+    #
+    # So the trace carries **row references and the shape of the
+    # reasoning, and no person and no place**. Answering "why was I
+    # notified?" requires joining to the mirror — which is exactly the
+    # design: the reference survives, the person-content shreds, and the
+    # join goes through the guarded table.
     traces = [
-        {"member_ref": p.member_ref, "high_need": p.high_need,
-         "under_doubt": p.under_doubt, "stale": p.stale,
-         "declared": p.declared,
+        {"reason_refs": [r.membership_ref for r in p.reasons],
+         "reason_count": len(p.reasons),
+         "high_need": p.high_need, "under_doubt": p.under_doubt,
+         "stale": p.stale, "declared": p.declared,
          "corroborated_by_one_reason": p.corroborated_by_one_reason,
-         "reasons": [{"entity_ref": r.entity_ref, "relation": r.relation,
-                      "source": r.source, "path": [list(e) for e in r.entity_path]}
-                     for r in p.reasons]}
+         "edge_types": sorted({e[1] for r in p.reasons
+                               for e in r.entity_path})}
         for p in audience.people]
 
     thresholds = {
@@ -783,6 +834,14 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, audience.tenant_id)
+            # **THE THIRD RECURRENCE OF THE SAME DEFECT, IN THE ONLY
+            # IRREVERSIBLE STEP.** `assert_active_card` exists because I
+            # wrote this check twice and got it wrong the second time —
+            # and then wrote it a THIRD time here as `if not card_id`, a
+            # non-empty-string test, while its own docstring says ONE
+            # REFEREE FOR ALL COPIES OF A LAW. A door sealed a permanent
+            # record onto a `closed_not_campus` card.
+            assert_active_card(cur, audience.tenant_id, audience.card_id)
             cur.execute(
                 "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
                 "criteria_version, graph_release_ref, memberships_digest, "

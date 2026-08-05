@@ -276,32 +276,45 @@ class ResolvePeople(unittest.TestCase):
                       "the window is CLOSED: a membership starting "
                       "exactly at the window end is inside it")
 
-    def test_A_TIED_SORT_KEY_PRODUCES_INDISTINGUISHABLE_RECIPIENTS(self):
-        """**THE HONEST RESULT OF CHASING A DOOR'S FINDING TO ITS END.**
+    def test_A_TIED_SORT_KEY_RESOLVES_TO_THE_SAME_ROWS_EVERY_REPLAY(self):
+        """**A CONCLUSION I RECORDED HONESTLY, OVERTAKEN BY MY OWN LATER
+        CURE — and the overtaking is the finding.**
 
-        It observed that the sort key omitted `valid_from` — which IS in
-        `0051`'s natural key — so two legal in-window rows for the same
+        A door observed that the sort key omitted `valid_from`, which IS
+        in `0051`'s natural key, so two legal in-window rows for one
         person/place/relation/source (consecutive housing terms; a
-        re-mirror with a corrected start) tie on the WHOLE key, and
-        predicted the replay-instability it had proved on a sibling
-        query: same call, a different recorded REASON.
+        re-mirror with a corrected start) tie on the WHOLE key. It
+        predicted replay-instability: the same call recording a
+        DIFFERENT reason. I put `valid_from` in the sort, then sabotaged
+        it three times and every sabotage survived — and the honest
+        reason, which I wrote down instead of claiming a proof, was that
+        the effect was **unobservable**: `Recipient` carried nothing
+        that distinguished two tied rows, so they were byte-identical.
 
-        `valid_from` is in the sort now, and the SQL is a total order.
-        **But three sabotages of that change survived, and chasing why
-        is the finding:** the first had no tie to see, the second used a
-        plan flip that cannot discriminate at this table size, and the
-        third — the honest one — showed the effect is UNOBSERVABLE from
-        the public result, because `Recipient` carries no `valid_from`,
-        so two tied rows produce **byte-identical recipients**.
+        **§5.6's P0 cure ended that.** Sealing references instead of
+        inline person-data meant `Recipient` had to carry
+        `membership_ref` — and the moment it did, the tied rows became
+        distinguishable and the door's prediction became REACHABLE.
+        This test failed on the cure's first run, which is how I learned
+        it: a witness whose passing depended on an absence, correctly
+        reporting that the absence was gone.
 
-        So the ordering fix is real and harmless, and **the instability
-        the door predicted is not reachable through this API.** What IS
-        reachable is that the same person appears twice, identically —
-        which is the door's separate finding that a "recipient" is a
-        membership row and not a person. §5.5 step 5's dedupe is
-        declared unbuilt; this pins the duplicate so that when dedupe
-        lands, it lands against a witnessed fact. **I am not claiming a
-        proof I could not produce.**"""
+        This now asserts the property the door actually cared about —
+        that a replay records the SAME reasons — instead of the
+        byte-equality that only held while the API was blind.
+
+        **AND THE SABOTAGE STILL SURVIVES: a FOURTH honest negative on
+        this one point.** Removing `valid_from` from the ORDER BY leaves
+        this GREEN, because at fixture size Postgres returns a seq scan
+        in stable physical order, so the tie never resolves differently
+        no matter what the sort key omits. What CHANGED is only that the
+        instability is now *expressible* in the result; what has still
+        never been *demonstrated* is the instability itself. `valid_from`
+        stays in the sort because `0051` makes it part of the natural key
+        and a total order is the cheap correct thing — **not because any
+        test here proves it load-bearing.** I am not claiming a proof I
+        could not produce; a plan that reorders this table is the
+        experiment that would settle it, and I have not built one."""
         ref = "member-terms-1"
         with self.conn.cursor() as cur:
             for vf in (NOW - timedelta(days=20), NOW - timedelta(days=200)):
@@ -311,19 +324,21 @@ class ResolvePeople(unittest.TestCase):
                     "mirrored_at) VALUES (%s,%s,'space-terms','residence',"
                     "%s,'sis.housing',%s,%s)",
                     (T1, ref, vf, NOW - timedelta(hours=1), NOW))
-        got = self._resolve(self._reach("space-terms"))
-        rows = [r for r in got.recipients if r.member_ref == ref]
-        self.assertEqual(len(rows), 2,
-                         "the tie was not built, so this witness sees "
-                         "nothing")
-        self.assertEqual(rows[0], rows[1],
-                         "the tied rows are distinguishable after all — "
-                         "then the ordering DOES affect the recorded "
-                         "reason and this needs a real ordering witness")
-        self.assertEqual(len({r.member_ref for r in rows}), 1,
-                         "one person is counted twice — dedupe (§5.5 "
-                         "step 5) is declared unbuilt, and this is the "
-                         "fact it must fix")
+        replays = []
+        for _ in range(4):
+            got = self._resolve(self._reach("space-terms"))
+            rows = [r for r in got.recipients if r.member_ref == ref]
+            self.assertEqual(len(rows), 2,
+                             "the tie was not built, so this witness sees "
+                             "nothing")
+            replays.append([r.membership_ref for r in rows])
+        self.assertEqual(len({tuple(r) for r in replays}), 1,
+                         "the same call recorded a different REASON on a "
+                         "replay — an audience that cannot be reproduced "
+                         "cannot be approved")
+        self.assertEqual(len(set(replays[0])), 2,
+                         "both slots hold the same row, so this cannot "
+                         "see an ordering change at all")
 
     def test_AN_ACTIVE_CARD_MEANS_A_CARD_THAT_EXISTS_AND_IS_NOT_CLOSED(self):
         """**"ACTIVE" MEANT NON-EMPTY-STRING AND A DOOR SAID SO** — it

@@ -8,6 +8,7 @@
 import json
 import pathlib
 import sys
+import hashlib
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -24,14 +25,28 @@ NOW = datetime(2026, 8, 4, 12, 0, tzinfo=timezone.utc)
 RELEASE = "meridian-ridge-graph/v0"   # seeded, and FK'd from the snapshot
 
 
+def _opaque(*parts):
+    """An opaque, stable stand-in for a membership row id — carrying no
+    person and no place, exactly as the real UUID carries neither."""
+    return hashlib.blake2b("::".join(parts).encode(), digest_size=8).hexdigest()
+
+
 def _r(member, entity="space-a", *, declared=False, source="sis.housing",
+       as_of=None,
        high_need=False):
     return Recipient(
         member_ref=member, entity_ref=entity,
         entity_path=((entity, "contains", entity),), relation="residence",
         source="member.declaration" if declared else source,
-        as_of=NOW - timedelta(hours=1), declared=declared,
-        high_need=high_need)
+        as_of=as_of if as_of is not None else NOW - timedelta(hours=1),
+        declared=declared, high_need=high_need,
+        # §5.6: the sealed trace holds THIS, not the person and not the
+        # place. **The first version of this fixture built it as
+        # `ref::{member}::{entity}` — and the anti-locating witness
+        # below CAUGHT IT**, because a reference that spells out the
+        # person beside the place IS the map, whatever it is named. Real
+        # refs are row UUIDs, so these are opaque and merely distinct.
+        membership_ref=_opaque(member, entity))
 
 
 class SealAssessment(unittest.TestCase):
@@ -156,9 +171,20 @@ class SealAssessment(unittest.TestCase):
                         "WHERE card_id = %s", (aud.card_id,))
             traces = cur.fetchone()[0]
         self.assertEqual(len(traces), 1)
-        self.assertEqual(len(traces[0]["reasons"]), 2,
-                         "the sealed trace kept one reason — the other "
+        # **REFERENCES, NOT INLINE PERSON-DATA (§5.6).** The trace
+        # carries row ids and the shape of the reasoning — never the
+        # person↔place pair, which a door rebuilt into the forbidden map
+        # from this column with one CREATE VIEW, permanently, because
+        # the row is INSERT-only and the D-023.1 shred clock can never
+        # reach inline data.
+        self.assertEqual(len(traces[0]["reason_refs"]), 2,
+                         "the sealed trace kept one reference — the other "
                          "half of why this person was notified is gone")
+        self.assertNotIn("member_ref", json.dumps(traces),
+                         "the sealed trace names a PERSON inline")
+        self.assertNotIn("space-a", json.dumps(traces),
+                         "the sealed trace names a PLACE inline — with a "
+                         "person beside it that is the map §5.5 forbids")
         self.assertTrue(traces[0]["high_need"])
         self.assertTrue(traces[0]["declared"])
         self.assertIn("corroborated_by_one_reason", traces[0])
@@ -174,6 +200,76 @@ class SealAssessment(unittest.TestCase):
         for bad in ("has a space", "", "x" * 65):
             with self.subTest(version=bad[:12]), self.assertRaises(ValueError):
                 self._seal(aud, version=bad)
+
+    def test_A_ONE_IDENTITY_SWAP_UNDER_CONSTANT_COUNT_BREAKS_THE_DIGEST(self):
+        """**§5.6's negative acceptance criterion, verbatim:** *"a
+        one-identity swap under constant count and sample must FAIL
+        approval verification."* A door swapped one DECLARATION HOLDER
+        for another — same count, same everything else — and got a
+        byte-identical digest, because `0057` had scoped the digest to
+        memberships by reasoning from the column's NAME."""
+        a = dedupe(self._aud((_r("m-1"), _r("m-2"),
+                              _r("m-3", "asset-x", declared=True))))
+        b = dedupe(self._aud((_r("m-1"), _r("m-2"),
+                              _r("m-4", "asset-x", declared=True))))
+        seen = []
+        for aud in (a, b):
+            self._seal(aud)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT memberships_digest, recipient_count "
+                            "FROM spine.impact_snapshots WHERE card_id = %s",
+                            (aud.card_id,))
+                d, n = cur.fetchone()
+                seen.append((bytes(d), n))
+        self.assertEqual(seen[0][1], seen[1][1], "the counts differ, so "
+                                                 "this is not a swap under "
+                                                 "CONSTANT count")
+        self.assertNotEqual(seen[0][0], seen[1][0],
+                            "two different audiences of equal size digest "
+                            "identically — the approval binds a summary "
+                            "and not the recipient SET")
+
+    def test_THE_DIGEST_IS_THE_SAME_IN_EVERY_SESSION_TIMEZONE(self):
+        """**THE FIRST VERSION OF THIS WITNESS COULD NOT SEE ITS OWN
+        SABOTAGE.** It set `TimeZone` on the session and digested an
+        audience built by `_r()` — whose `as_of` is a Python datetime
+        that never went near the database. Restoring the defect
+        (`.isoformat()` in place of `.astimezone(UTC).isoformat()`)
+        left it GREEN, because a session setting cannot reach a value
+        the session never rendered.
+
+        So the `as_of` here is READ BACK OUT OF POSTGRES, which is where
+        the defect lives: `as_of` is `timestamptz`, psycopg returns it
+        as an aware datetime in the SESSION's zone, and `isoformat()`
+        then writes that zone into the digest. Nothing in this repo pins
+        `TimeZone` and the snapshot records none — so a verifier on a
+        differently-configured session would call a truthful audience
+        tampered with."""
+        digests = []
+        for zone in ("UTC", "America/New_York", "Asia/Kolkata"):
+            with self.conn.cursor() as cur:
+                # SET takes no bind parameters; `zone` is a literal from the
+                # loop above, never input.
+                cur.execute(f"SET TimeZone = '{zone}'")
+                cur.execute("SELECT %s::timestamptz", (NOW,))
+                as_of_from_pg, = cur.fetchone()
+            self.assertEqual(as_of_from_pg, NOW,
+                             "psycopg returned a different INSTANT, so "
+                             "this witness is measuring a data bug and "
+                             "not a rendering one")
+            aud = dedupe(self._aud((_r("m-tz", as_of=as_of_from_pg),)))
+            self._seal(aud)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT memberships_digest FROM "
+                            "spine.impact_snapshots WHERE card_id = %s",
+                            (aud.card_id,))
+                digests.append(bytes(cur.fetchone()[0]))
+            with self.conn.cursor() as cur:
+                cur.execute("RESET TimeZone")
+        self.assertEqual(len(set(digests)), 1,
+                         "the same instant digested differently per "
+                         "session timezone — an unrecorded connection "
+                         "setting decides whether a sealed proof verifies")
 
     def test_THE_DIGEST_COMMITS_TO_THE_MEMBERSHIP_EVIDENCE(self):
         """§5.5's *"memberships-as-of"*. Same evidence → same digest,
@@ -201,10 +297,12 @@ class SealAssessment(unittest.TestCase):
         self.assertNotEqual(digests["a"], digests["c"],
                             "different membership evidence digests the "
                             "same, so the commitment proves nothing")
-        self.assertEqual(digests["a"], digests["d"],
-                         "a DECLARED reason moved the memberships digest "
-                         "— 0057 says this column commits to membership "
-                         "evidence only")
+        self.assertNotEqual(
+            digests["a"], digests["d"],
+            "a DECLARED reason did NOT move the digest — §5.6's negative "
+            "AC is that a one-identity swap under constant count must "
+            "FAIL verification, and excluding declarations made it "
+            "succeed for the high_need class")
 
     def test_THE_SEALED_ROW_CANNOT_BE_CORRECTED(self):
         """The reason every refusal above exists."""
