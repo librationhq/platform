@@ -61,6 +61,45 @@ Both are mechanism, not ratified values, so they are mine to build —
 they are named here rather than built because they belong with the
 §8.1 page surface, which does not exist either.
 
+**⚠ AN UNRESOLVED DESIGN FORK, RAISED BY A DOOR AND NOT SETTLED HERE.**
+§5.7 also carries an ATOMICITY LAW — *"a domain-state mutation and its
+proof-event staging row commit in ONE PostgreSQL transaction"* — and a
+real dispatch worker will want to seal `notice.dispatched` with the
+`executed` transition. This module now REFUSES to run inside a caller's
+transaction, because its fail-closed release must be durable
+independently of the caller. **Those pull opposite ways, and the
+resolution is a split this module has not made:** the `executed` write
+arguably should ride the caller's transaction while `_release` must
+not. My reading is that `spine.outbox` IS the transactional outbox —
+intent and domain state committed together at ENQUEUE, so the
+`executed` transition is itself the record and needs no second event —
+**but that is a reading, not a ruling, and the worker that would seal
+`notice.dispatched` does not exist to test it against.** Named so
+whoever builds it meets the fork rather than discovering it.
+
+**⚠ THREE MORE THINGS THIS MODULE DOES NOT DO, each measured by a door:**
+  * **A LAWFUL WITHIN-BAND RECOMPUTE IS NOW A PERMANENT, SILENT
+    UNDELIVERABLE.** §5.6: *"growth within the band rides the standing
+    approval"* (+10% or +20 members — a seed stated in the law itself,
+    so Q-22's "no ratified value" does not cover it). This fence
+    refuses ANY new assessment, so a within-band recompute fails closed
+    forever: `signed_snapshot_id` is immutable, newest only moves
+    forward, and nothing returns the notice to `pending_approval`.
+    **The direction is right — refusing beats sending over an audience
+    no human blessed — but the silence is not.**
+  * **A NOTICE PAST `approved` CAN NEVER BE WORKED.** The fence requires
+    `n.state = 'approved'`, so `dispatching` and `notice_active` are
+    permanently unworkable — and §5.6's `harm_correction` re-notify,
+    the one the law says must never wait, lands on exactly such a
+    notice. Latent (nothing advances notice state yet), and **its
+    weight GREW with this commit**, which is why it is named here
+    rather than on a docket line.
+  * **THE ARTIFACT CHANGE IS A COMPATIBILITY BREAK.** `approvals` is
+    INSERT-only, so an approval sealed before `snapshot_id` entered the
+    artifact has none, and every send bound to it refuses forever.
+    Fail-closed, harmless at T0 with no persisted data — but a module
+    whose discipline is declaring should declare it.
+
 What IS buildable now is the epoch, because `0002` already carries its
 state. **Nothing here sends: there is no provider, and `proceed_to_wire`
 authorizes a call it does not make.**
@@ -68,6 +107,8 @@ authorizes a call it does not make.**
 from __future__ import annotations
 
 import json
+
+import psycopg
 
 from packages.spine.tenancy import assert_session_tenant
 
@@ -98,16 +139,37 @@ def _assert_connection_contract(conn) -> None:
     Every test used autocommit at READ COMMITTED, so the suite
     structurally could not see either. The contract is now refused
     rather than assumed."""
-    if not conn.autocommit:
-        raise EpochStale(
-            "this fence requires an autocommit connection: its "
-            "fail-closed release must survive the caller's rollback, "
-            "and inside a caller transaction it would not")
+    # **THE FIRST VERSION OF THIS CHECK TESTED `conn.autocommit`, WHICH
+    # IS THE CONNECTION'S MODE AND NOT WHETHER A TRANSACTION IS OPEN.**
+    # Measured: inside `with conn.transaction()` the flag stays `True`
+    # while `transaction_status` moves IDLE → INTRANS — so the check
+    # PASSED inside a caller's transaction, and F4's second failure mode
+    # came back verbatim THROUGH THE CHECK WRITTEN TO PREVENT IT: the
+    # `EpochStale` rolls back with the caller's block and the
+    # fail-closed release is erased, leaving the item claimed forever.
+    # A door also showed the other direction — a caller whose provider
+    # call raises after a successful `proceed_to_wire` rolls the
+    # `executed` transition back and the send re-queues, which is F5's
+    # harm by another route.
+    #
+    # **AND `conn.transaction()` IS THIS REPO'S DOMINANT IDIOM** —
+    # `compose.py`, `route/apply.py`, `understand/runs.py`,
+    # `understand/pipeline.py` — so this was not a contrived caller.
+    # The status is what the promise depends on, so the status is what
+    # is asserted.
+    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        raise ValueError(
+            "this fence must run with NO transaction open: its "
+            "fail-closed release has to be durable independently of the "
+            "caller, and inside a caller's transaction a rollback erases "
+            "it — leaving a claim no reaper will ever return. See the "
+            "ATOMICITY note in this module's header for why that is a "
+            "constraint and not an inconvenience")
     with conn.cursor() as cur:
         cur.execute("SHOW transaction_isolation")
         level = cur.fetchone()[0]
     if level != "read committed":
-        raise EpochStale(
+        raise ValueError(
             f"this fence requires READ COMMITTED and this connection is "
             f"{level!r}: at a snapshot isolation the re-derivation would "
             f"faithfully re-derive STALE rows, which is the race §5.7 "
@@ -228,6 +290,25 @@ def _canonical(epoch: dict) -> str:
     return json.dumps(epoch, sort_keys=True, separators=(",", ":"))
 
 
+def _notice_of(payload, outbox_id: str) -> str:
+    """**§5.7 MAKES THE OUTBOX THE RAIL FOR *ALL* EXTERNAL SIDE
+    EFFECTS**, and this module assumed every row was a notice dispatch.
+    A door fed it a `workorder.push` and got `KeyError: 'notice_id'` —
+    an untyped crash out of a module whose whole contract is failing
+    closed with a typed exception, so a caller's `except EpochStale`
+    would not catch it."""
+    notice_id = payload.get("notice_id") if isinstance(payload, dict) else None
+    if not notice_id:
+        shape = (sorted(payload) if isinstance(payload, dict)
+                 else type(payload).__name__)
+        raise EpochStale(
+            f"outbox item {outbox_id!r} is not a notice dispatch "
+            f"({shape}): this fence authorizes notice sends, and §5.7's "
+            f"rail carries other side effects it must not pretend to "
+            f"have checked")
+    return notice_id
+
+
 def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    lease_seconds: int) -> dict:
     """Take a single-claimant lease and PIN the epoch inside the claim.
@@ -245,7 +326,7 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         row = cur.fetchone()
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
-    notice_id = row[0]["notice_id"]
+    notice_id = _notice_of(row[0], outbox_id)
     epoch = current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
     with conn.cursor() as cur:
         cur.execute(
@@ -287,6 +368,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
     payload, pinned, state, holder = row
+    _notice_of(payload, outbox_id)     # refuse a non-notice rail item
     # **THIS CHECK AND THE NOTICE RE-READ ABOVE ARE COURTESY, NOT THE
     # LOCK — measured, and said rather than left to read as guards.**
     # Sabotaging either one leaves the suite green, because the FENCE
@@ -333,7 +415,17 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
         # before this UPDATE executes makes it match nothing:
         #   · the notice must still be `approved` with this approval,
         #   · the LIVE token set must still equal the pinned one,
-        #   · the graph release must still equal the pinned one.
+        #   · the card's newest assessment must still be the one the
+        #     human SIGNED — the leg whose absence made the epoch
+        #     self-referential,
+        #   · the graph release must still equal the pinned one —
+        #     SUBSUMED by the leg above (release is a column on the
+        #     snapshot), kept because §5.7's list names it,
+        #   · and the lease must not have expired.
+        # **THIS LIST SAID THREE WHILE THE FENCE HAD FIVE**, with the two
+        # new legs documented below it — the shape `compose.py` names: a
+        # correction appended leaves the stale version where a reader
+        # meets it first.
         cur.execute(
             "UPDATE spine.outbox o SET state = 'executed' "
             "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "

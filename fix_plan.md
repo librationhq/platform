@@ -740,6 +740,68 @@ sorted; checked items are pruned once their proof is in the record.*
       NULL check satisfied by a cast). It now asserts the guard's own
       sentence, and each of the two call sites is sabotaged separately.
 
+      **── THE DOOR REFUSED AGAIN, NARROWLY, ON ONE FINDING — AND IT
+      WAS THE CURE ITSELF. CURED at the next commit. ──**
+      It verified all six P1s cured by re-running its ORIGINAL attacks,
+      and confirmed both "this sabotage survives" declarations TRUE. Two
+      properties it attacked and could not break came free: an approval
+      whose artifact lacks `snapshot_id` fails closed with a typed
+      refusal, and a notice pointed at another card's approval fails
+      closed.
+
+      **⚠⚠ G1 · MY CONNECTION CONTRACT CHECKED THE MODE, NOT WHETHER A
+      TRANSACTION WAS OPEN — SO F4's DEFECT CAME BACK THROUGH THE CHECK
+      WRITTEN TO PREVENT IT.** Measured: inside `with conn.transaction()`
+      `conn.autocommit` stays **True** while `transaction_status` moves
+      IDLE → INTRANS. So the check PASSED inside a caller's transaction,
+      the `EpochStale` rolled back with the caller's block, and the
+      fail-closed release was erased — a claim no reaper will ever
+      return. **And the other direction: a provider call raising after a
+      successful `proceed_to_wire` rolls the `executed` transition back
+      and the send RE-QUEUES — F5's harm restored by another route.**
+      **`conn.transaction()` IS THIS REPO'S DOMINANT IDIOM** (compose,
+      route/apply, understand/runs, understand/pipeline), so this was
+      never a contrived caller. **A CURE THAT RE-CREATES THE DEFECT IT
+      CURED, INSIDE THE CHECK ITSELF.** Now asserts
+      `transaction_status == IDLE`.
+
+      **⚠ G2 · AND THE DOOR FOUND A FORK I HAD NOT RECKONED WITH.**
+      §5.7 also carries an ATOMICITY LAW — *"a domain-state mutation and
+      its proof-event staging row commit in ONE PostgreSQL
+      transaction"* — and a dispatch worker will want to seal
+      `notice.dispatched` with the `executed` transition. **The
+      tightened contract refuses exactly that caller.** My reading is
+      that `spine.outbox` IS the transactional outbox, so the
+      `executed` transition is itself the record and needs no second
+      event — **but that is a READING, NOT A RULING, and the worker
+      that would test it does not exist. Named in the module header so
+      whoever builds it MEETS the fork rather than discovering it.**
+
+      **⚠ G3 · A LAWFUL WITHIN-BAND RECOMPUTE IS NOW A PERMANENT,
+      SILENT UNDELIVERABLE.** §5.6: *"growth within the band rides the
+      standing approval"* (+10%/+20 — **a seed stated in the law
+      itself, so Q-22's "no ratified value" does not cover it**). The
+      fence refuses ANY new assessment, forever. **The direction is
+      right — refusing beats sending over an audience no human blessed —
+      but the silence is not**, and it is the same §5.6a trade the
+      module already quotes about a different absence.
+      **⚠ F7 · A NOTICE PAST `approved` CAN NEVER BE WORKED**, and
+      §5.6's `harm_correction` re-notify — the one the law says must
+      never wait — lands on exactly such a notice. **Its weight GREW
+      with this commit**, so it moved from a docket line into the
+      header. **⚠ F8 · A NON-NOTICE RAIL ITEM CRASHED WITH `KeyError`**
+      out of a module whose whole contract is a typed refusal — §5.7
+      makes the outbox the rail for ALL side effects. **⚠ G7 · THE
+      ARTIFACT CHANGE IS A COMPATIBILITY BREAK** on an INSERT-only
+      table. **⚠ G5 · MY FENCE COMMENT LISTED THREE LEGS WHILE THE
+      FENCE HAD FIVE** — the appended-correction shape `compose.py`
+      names, in the module that names it. **⚠ G6 · a caller-config
+      violation was raised as `EpochStale`**, indistinguishable on a
+      dashboard from ordinary revocation traffic.
+
+      **SEVEN SABOTAGES, SEVEN CAUGHT**, including G1's exact defect
+      (reverting to `conn.autocommit` is caught).
+
       **── PIECE 3's DOOR REFUSED — SIX P1s. CURED (uncommitted while
       the suite runs). ──**
       It confirmed the fence's core mechanism works where I tested it,

@@ -378,26 +378,42 @@ class AuthorizationEpoch(unittest.TestCase):
                          "a committed send was un-executed and re-queued")
         self.assertEqual(attempts, 0)
 
-    def test_THE_CONNECTION_CONTRACT_IS_REFUSED_NOT_ASSUMED(self):
-        """**THE FENCE HAS A CONNECTION CONTRACT AND IT WENT UNSTATED.**
-        At REPEATABLE READ the re-derivation reads the transaction's
-        snapshot, so a revocation that COMMITTED elsewhere is invisible
-        and the send executes — the re-derivation faithfully re-derives
-        STALE rows. Without autocommit, the fail-closed release lives in
-        the caller's transaction and an ordinary `rollback()` erases it.
-        **Every test here used autocommit at READ COMMITTED, so the
-        suite structurally could not see either.**"""
+    def test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE(self):
+        """**MY FIRST CONTRACT CHECKED `conn.autocommit` — THE MODE, NOT
+        WHETHER A TRANSACTION IS OPEN.** Measured: inside
+        `with conn.transaction()` the flag stays `True` while
+        `transaction_status` moves IDLE → INTRANS, so the check PASSED
+        inside a caller's transaction and F4's failure came back
+        **through the check written to prevent it**: the `EpochStale`
+        rolls back with the caller's block and the fail-closed release
+        is erased, leaving a claim no reaper will return. A door also
+        showed the other direction — a provider call raising after a
+        successful `proceed_to_wire` rolls the `executed` transition
+        back and the send re-queues.
+
+        **And `conn.transaction()` is this repo's dominant idiom**, so
+        this was never a contrived caller."""
         card, notice, approval, token, outbox = self._approved_notice()
-        held = psycopg.connect(db_util.DSN)          # NOT autocommit
+        # ① the mode is right and a transaction is OPEN — the case the
+        #    first version admitted
+        self.assertTrue(self.conn.autocommit)
+        with self.conn.transaction():
+            with self.assertRaises(ValueError) as caught:
+                current_epoch(self.conn, tenant_id=T1, notice_id=notice)
+            self.assertIn("NO transaction open", str(caught.exception))
+        # ② and a non-autocommit connection, which is INTRANS as soon as
+        #    it is used at all
+        held = psycopg.connect(db_util.DSN)
         try:
             with held.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                             (T1,))
-            with self.assertRaises(EpochStale) as caught:
+            with self.assertRaises(ValueError):
                 current_epoch(held, tenant_id=T1, notice_id=notice)
-            self.assertIn("autocommit", str(caught.exception))
         finally:
             held.close()
+        # ③ and the isolation level, which a snapshot would make the
+        #    re-derivation faithfully re-derive STALE rows
         rr = psycopg.connect(db_util.DSN, autocommit=True)
         try:
             with rr.cursor() as cur:
@@ -405,11 +421,29 @@ class AuthorizationEpoch(unittest.TestCase):
                             (T1,))
                 cur.execute("SET default_transaction_isolation = "
                             "'repeatable read'")
-            with self.assertRaises(EpochStale) as caught:
+            with self.assertRaises(ValueError) as caught:
                 current_epoch(rr, tenant_id=T1, notice_id=notice)
             self.assertIn("READ COMMITTED", str(caught.exception))
         finally:
             rr.close()
+
+    def test_A_NON_NOTICE_RAIL_ITEM_IS_REFUSED_NOT_CRASHED(self):
+        """§5.7 makes the outbox the rail for ALL external side effects.
+        A door fed it a `workorder.push` and got `KeyError: 'notice_id'`
+        — an untyped crash out of a module whose whole contract is
+        failing closed with a typed exception, so a caller's
+        `except EpochStale` would not catch it."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'workorder.push',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"wo_id": "not-a-notice"})))
+            other_rail = str(cur.fetchone()[0])
+        with self.assertRaises(EpochStale) as caught:
+            claim_for_send(self.conn, tenant_id=T1, outbox_id=other_rail,
+                           claimant="worker-one", lease_seconds=60)
+        self.assertIn("not a notice dispatch", str(caught.exception))
 
     def test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED(self):
         """Claims are single-claimant leases. A second worker holding
