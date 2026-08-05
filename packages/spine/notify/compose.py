@@ -242,7 +242,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         raise ValueError(
             "§5.6's notice carries an accountable OWNER: a draft owned by "
             "nobody is a notice with no one answerable for the reach")
-    with conn.cursor() as cur:
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
         # OUTLIVED ITS OWN CAUSE.** It said the check existed because
@@ -272,7 +272,21 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             "state, owner_ref) VALUES (%s,%s,%s,'draft',%s) "
             "RETURNING notice_id",
             (tenant_id, card_id, audience_idx, owner_ref))
-        return str(cur.fetchone()[0])
+        notice_id = str(cur.fetchone()[0])
+        # **§5.7 ATOMICITY: the draft and its proof event stage in ONE
+        # transaction** (the `conn.transaction()` above). A notice that
+        # moved with no event is an unexplained state change in an
+        # append-only system; an event for a draft that did not persist
+        # is a record of something that is not so. The ACTOR is the
+        # MACHINE — `assess_and_draft` drafts; a named human enters only
+        # at `record_approval`, where `notice.approved` records THEM.
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s,%s,'notice.drafted',%s)",
+            (tenant_id, card_id, json.dumps({
+                "notice_id": notice_id, "audience_idx": audience_idx,
+                "_actor": {"type": "system_job", "ref": "notify.compose"}})))
+        return notice_id
 
 
 def record_approval(conn, *, tenant_id: str, notice_id: str,
@@ -409,4 +423,17 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             raise ValueError(
                 f"notice {notice_id!r} moved out of draft while this "
                 f"approval was being recorded")
+        # **§5.7 ATOMICITY + THE COVENANT IN THE CHAIN.** The approval and
+        # its proof event stage in the SAME transaction that writes the
+        # approval row. The ACTOR is the NAMED HUMAN — `actor_type='human'`
+        # and the approver's ref — so when this event folds into the hash
+        # chain, a verifier sees a PERSON, not the machine, authorized the
+        # reach. §5.6's "a named human decides who a machine may reach",
+        # made provable rather than asserted.
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s,%s,'notice.approved',%s)",
+            (tenant_id, card_id, json.dumps({
+                "notice_id": notice_id, "approval_id": approval_id,
+                "_actor": {"type": "human", "ref": approver_ref}})))
     return approval_id
