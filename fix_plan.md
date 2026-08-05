@@ -592,6 +592,17 @@ sorted; checked items are pruned once their proof is in the record.*
       **NINE SABOTAGES, NINE CAUGHT** (the field-order one only after
       the second golden vector existed).
 
+      **⚠ A PROCESS FAILURE OF MINE, OWNED: I PUSHED `fd2b9c9` BEFORE
+      THE FULL SUITE FINISHED** and hedged the commit message rather
+      than waiting. **Confirmed after the fact: 665 tests OK, 65
+      migration files** — and the count reconciles exactly (659 + the 6
+      witnesses this round added), so the commit is verified. **It was
+      verified by luck of ordering, not by discipline.** The background
+      run had launched after the last code change, which is the only
+      reason the number covers what shipped. **DO NOT PUSH BEFORE THE
+      SUITE FINISHES** — the hedge in that message is the shape of a
+      claim I could not yet make, and this campaign has paid for those.
+
       **⚡⚡ AND THE DOOR RULED Q-21 WITH THE DIAGNOSTICS I LANDED.** The
       runner reported: *"Second attempt on the same port gave:
       ConnectionRefusedError(111, 'Connection refused')."* **`ConnectionRefusedError`
