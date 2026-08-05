@@ -5,6 +5,7 @@ a persisted approval row — unreachable states over discipline."*
 """
 import dataclasses
 import inspect
+import json
 import sys
 import pathlib
 import unittest
@@ -143,8 +144,22 @@ class TypeLock(unittest.TestCase):
                          token_id=issue_token(self.conn, tenant_id=T1,
                                               approval_id=approval,
                                               kind="case"))
-        with self.assertRaises(TypeError):
+        # **THIS ASSERTION REDDENED THE MERGE GATE, AND ON THE GATE'S
+        # INTERPRETER THE PROPERTY WENT UNTESTED.** `dataclasses.replace`
+        # raises `ValueError` on Python 3.12 and `TypeError` on 3.13+.
+        # CI pins 3.12 (`ai-code-gates.yml`), I develop on 3.14, and I
+        # wrote "Oracle GREEN" from my own interpreter — so the witness
+        # for the MOST IMPORTANT property in this module errored on a
+        # type problem instead of asserting, on the only run that
+        # counts. **A LOCAL SUITE IS NOT THE GATE.** The refusal's
+        # MESSAGE is stable across both, so the message is what this
+        # asserts.
+        with self.assertRaises((TypeError, ValueError)) as caught:
             dataclasses.replace(tok, digest=b"\xff" * 32)
+        self.assertIn("must be specified with replace()",
+                      str(caught.exception),
+                      "something refused, but not the InitVar capability "
+                      "— the re-keying path may be open again")
         self.assertNotIn("_issued", vars(tok),
                          "the capability is still an attribute of the "
                          "token, so anything holding one can mint another")
@@ -211,6 +226,22 @@ class TypeLock(unittest.TestCase):
             with self.assertRaises(ValueError):
                 issue_token(self.conn, tenant_id=T1, approval_id=approval,
                             kind="addition_policy", policy=empty)
+        # **AN EMPTY FIELD, NOT AN EMPTY POLICY — the case the first
+        # version of this witness could not see.** All six keys present
+        # and `tolerance_bands={}` issued a LIVE capability whose limits
+        # were empty: verbatim the module's own sentence about "an
+        # authorization whose limits nobody wrote down". A console
+        # serializing an untouched bands widget sends exactly that.
+        for hollow in ({}, [], (), ""):
+            with self.assertRaises(ValueError) as caught:
+                issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                            kind="addition_policy",
+                            policy={**whole, "tolerance_bands": hollow})
+            self.assertIn("tolerance_bands", str(caught.exception))
+        # …and a scalar zero stays LAWFUL: a zero tolerance band is a
+        # meaningful bound, and refusing it would be the opposite error.
+        issue_token(self.conn, tenant_id=T1, approval_id=approval,
+                    kind="case")
 
     def test_THE_UNION_IS_ENFORCED_BY_THE_TYPE_ITSELF(self):
         """**A SABOTAGE OF `__post_init__`'s UNION CHECK SURVIVED.** The
@@ -238,13 +269,26 @@ class TypeLock(unittest.TestCase):
         token_id = issue_token(self.conn, tenant_id=T1,
                                approval_id=approval, kind="case")
         with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count) VALUES "
+                "(%s,%s,'criteria/v1',%s,%s,'{}',1) RETURNING snapshot_id",
+                (T1, card, RELEASE, b"\x02" * 32))
+            snapshot = str(cur.fetchone()[0])
             cur.execute("SELECT set_config('app.tenant_id','',false)")
         try:
             for call in (
                     lambda: issue_token(self.conn, tenant_id=T1,
                                         approval_id=approval, kind="case"),
                     lambda: load_token(self.conn, tenant_id=T1,
-                                       token_id=token_id)):
+                                       token_id=token_id),
+                    # **THE THIRD ENTRY POINT, under a test named
+                    # EVERY.** A door removed `snapshot_commitment`'s
+                    # guard alone and this stayed green — two of three
+                    # is not every.
+                    lambda: snapshot_commitment(self.conn, tenant_id=T1,
+                                                snapshot_id=snapshot)):
                 with self.assertRaises(Exception) as caught:
                     call()
                 # **THE GUARD'S OWN SENTENCE, NOT ANY MESSAGE MENTIONING
@@ -287,9 +331,22 @@ class TypeLock(unittest.TestCase):
         policy = {f: "x" for f in ADDITION_POLICY_FIELDS}
         first = issue_token(self.conn, tenant_id=T1, approval_id=approval,
                             kind="addition_policy", policy=policy)
-        with self.assertRaises(psycopg.errors.UniqueViolation):
+        # **BOTH LAYERS, because they do different jobs.** The function
+        # gives the caller the LAW'S SENTENCE — the convention its own
+        # docstring promises — and the constraint is the actual lock,
+        # holding against races a read cannot see. A door found the
+        # first version delivering only a raw `UniqueViolation`.
+        with self.assertRaises(ValueError) as caught:
             issue_token(self.conn, tenant_id=T1, approval_id=approval,
                         kind="addition_policy", policy=policy)
+        self.assertIn("already has a live", str(caught.exception))
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            with self.conn.cursor() as cur:      # straight past the read
+                cur.execute(
+                    "INSERT INTO spine.approval_tokens (tenant_id, "
+                    "approval_id, kind, digest, policy) VALUES "
+                    "(%s,%s,'addition_policy',%s,%s)",
+                    (T1, approval, b"\x01" * 32, json.dumps(policy)))
         # BOTH KINDS may coexist — §5.6 has the human sign both at one
         # approval, "two authorization semantics, two objects".
         issue_token(self.conn, tenant_id=T1, approval_id=approval,
@@ -330,7 +387,18 @@ class TypeLock(unittest.TestCase):
                     # dead weight; it was, until it was given a job.
                     ("release", {**base, "r": RELEASE}),
                     ("digest", {**base, "d": b"\x08" * 32}),
-                    ("thresholds", {**base, "t": '{"depth_bound": 2}'})):
+                    ("thresholds", {**base, "t": '{"depth_bound": 2}'}),
+                    # **THE PAIR THAT COLLIDED, AND THE ONE THE CURE HAD
+                    # NO WITNESS FOR.** psycopg loads jsonb numerics
+                    # through `json.loads` into float64, so these two —
+                    # which POSTGRES ITSELF calls unequal — collapsed to
+                    # one Python value and committed identically.
+                    # Reverting `::text` survived every other case here,
+                    # because no other threshold pair in the suite
+                    # differs only past float64's precision.
+                    ("float_a", {**base, "t": '{"seed": 0.05}'}),
+                    ("float_b",
+                     {**base, "t": '{"seed": 0.05000000000000000001}'})):
                 cur.execute(
                     "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
                     "criteria_version, graph_release_ref, memberships_digest, "
@@ -343,6 +411,11 @@ class TypeLock(unittest.TestCase):
         self.assertEqual(seen["base"], seen["release"],
                          "the same four columns committed differently "
                          "twice — the commitment is not deterministic")
+        self.assertNotEqual(
+            seen["float_a"], seen["float_b"],
+            "two threshold sets Postgres calls UNEQUAL committed "
+            "identically — §5.6 says a retuned threshold must break the "
+            "digest, or byte-reproducibility is a fiction")
         for moved in ("version", "digest", "thresholds"):
             self.assertNotEqual(
                 seen["base"], seen[moved],

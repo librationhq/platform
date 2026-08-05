@@ -14,7 +14,18 @@ can forge one. **So the honest claim is narrower than the law's phrasing
 and this module makes it instead:** every ORDINARY way to produce a
 token fails — from request data, from a dict, as a test shortcut, or by
 a refactor that constructs one inline — so **holding a token means a row
-was read**, and a forgery has to be deliberate and visible in a diff.
+was read**, and a forgery has to be a DELIBERATE BYPASS.
+
+**THE BYPASSES ARE MORE NUMEROUS THAN THE TWO NAMED ABOVE, and this
+list is not exhaustive either.** A door found: a subclass overriding
+`__post_init__`; a `pickle` round-trip plus `object.__setattr__`;
+re-invoking `__init__` on an existing token, which writes every field
+BEFORE the refusal raises, so a swallowed `ValueError` leaves a re-keyed
+"frozen" token; and `replace(tok, _issued=_ISSUED, ...)` — which the
+interpreter's own message ("InitVar '_issued' must be specified with
+replace()") tells a developer how to write. All are loud in review, so
+the claim above survives them; **saying "two escapes" would let this
+read as a closed set, and it is not one.**
 
 **That is enough because the type lock was never the whole defence.**
 §5.6 specifies THREE locks, and a forged token is useless against the
@@ -152,8 +163,21 @@ def _assert_union(kind: str, policy) -> None:
         raise ValueError(
             f"an addition policy is a mapping of the terms §5.6 says the "
             f"named human signs, not a {type(policy).__name__}")
+    # **THE FIRST CURE FOR THIS RE-CREATED THE DEFECT ONE RUNG DOWN,
+    # TWELVE LINES BELOW A COMMENT SAYING NOT TO.** `_assert_digest`
+    # says "NOT `is None` — the exact class this repo already
+    # corrected", and that ruling in `criteria/people.py` is about `{}`
+    # SPECIFICALLY. This referee then tested `is None or == ""` and a
+    # door issued a live addition policy with `tolerance_bands={}` —
+    # verbatim the sentence this module failed to implement the first
+    # time: *"an authorization whose limits nobody wrote down, which is
+    # worse than a refusal."* The scenario is not hostile: a console
+    # serializing an untouched bands widget sends `{}`.
+    #
+    # Scalar `0`/`False` stay lawful — a zero tolerance band is a
+    # meaningful bound, and refusing it would be the other error.
     missing = [f for f in ADDITION_POLICY_FIELDS
-               if policy.get(f) is None or policy[f] == ""]
+               if policy.get(f) in (None, "", (), [], {})]
     if missing:
         raise ValueError(
             f"this addition policy omits {missing}; §5.6 says the named "
@@ -196,6 +220,23 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
                 f"§5.6 binds the approval to the recipient SET, and a "
                 f"token over nothing binds nothing")
         _assert_digest(bytes(digest))
+        cur.execute(
+            "SELECT token_id FROM spine.approval_tokens WHERE "
+            "tenant_id = %s AND approval_id = %s AND kind = %s AND "
+            "revoked_at IS NULL", (tenant_id, approval_id, kind))
+        live = cur.fetchone()
+        if live is not None:
+            # **THE DOCSTRING PROMISED THE LAW'S SENTENCE; `0064`
+            # DELIVERED A RAW `UniqueViolation`.** The constraint stays
+            # — it holds against races this read cannot — but a caller
+            # met a constraint name where the convention above promised
+            # a reason. Both now.
+            raise ValueError(
+                f"approval {approval_id!r} already has a live {kind!r} "
+                f"token ({live[0]}): revoking the token an operator can "
+                f"see must revoke the authorization, so one live token "
+                f"per kind is the rule (0064). Revoke it to issue a "
+                f"replacement.")
         cur.execute(
             "INSERT INTO spine.approval_tokens (tenant_id, approval_id, "
             "kind, digest, policy) VALUES (%s,%s,%s,%s,%s) "
@@ -243,15 +284,24 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
     as *"criteria version + graph release + a memberships-as-of digest,
     AND the full Registry-threshold version set the computation
     consumed"* — so `memberships_digest` is a COMPONENT and the
-    composite is the whole row. A verifier comparing only the column
+    composite is THESE FOUR COLUMNS — not "the whole row", which is
+    what this sentence said until a door measured it, and which the
+    paragraph below then contradicted twenty lines later. **Correcting a
+    claim by APPENDING a correction leaves the false version where a
+    reader meets it first.** A verifier comparing only the column
     NAMED `..._digest` would match a snapshot whose thresholds had been
     retuned between approval and replay, which §5.6 calls the fiction
     that makes byte-reproducibility meaningless.
 
-    **CANONICALIZED HERE, NOT INHERITED.** `threshold_versions` is
-    `jsonb`, and Postgres normalizes its key order LENGTH-first then
-    bytewise — neither insertion nor lexicographic. So this defines its
-    own canonical form rather than trusting the column's.
+    **CANONICALIZATION IS INHERITED FROM POSTGRES, DELIBERATELY — and
+    this paragraph asserted the OPPOSITE until a door caught it.** The
+    earlier version defined its own form by re-encoding the PARSED
+    value, and that re-encoding WAS the collision: psycopg loads `jsonb`
+    numerics through `json.loads` into float64, so two values Postgres
+    calls unequal collapsed into one. Asking for `::text` keeps the
+    canonical form Postgres already computed. **The cure inverted the
+    mechanism and left this sentence asserting the old one**, so a
+    specification contradicted the comment ten lines below it.
 
     **FOUR COLUMNS, NOT THE WHOLE ROW — and the earlier wording said
     otherwise.** §5.6's enumeration of the snapshot digest names exactly

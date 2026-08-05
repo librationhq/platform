@@ -533,6 +533,48 @@ sorted; checked items are pruned once their proof is in the record.*
       migration for the approval machinery, I have missed something
       that already exists — check `0002`/`0004`/`0006` first.**
 
+      **── PIECE 1's SECOND DOOR REFUSED — 4 blocking. CURED. ──**
+      It confirmed the two that mattered ARE cured (the `InitVar`
+      capability closes every ordinary re-keying path it could
+      construct; the digest is the approval's own, with a witness that
+      also forbids the parameter's return) and that `0064` and the
+      `::text` collision fix are correct on the merits. Then:
+
+      **⚠⚠ R2 · THE SUBMISSION WAS RED ON THE MERGE GATE, CAUSED BY MY
+      OWN NEW TEST — AND ON THAT INTERPRETER THE F1 WITNESS NEVER RAN.**
+      `dataclasses.replace` raises `ValueError` on **3.12** and
+      `TypeError` on **3.13+**; CI pins 3.12, I develop on 3.14. **"Oracle
+      GREEN: 659 tests" was true of my machine and false of the gate.**
+      See the Flags entry — **the gate has been red for 40 runs** and
+      the second cause is pre-existing (**Q-21**).
+      **⚠ R1 · MY F4 CURE RE-CREATED F4 ONE RUNG DOWN**, twelve lines
+      below a comment saying not to. `_assert_digest` says *"NOT `is
+      None` — the exact class this repo already corrected"*, and that
+      ruling is about `{}` SPECIFICALLY — and I then wrote `is None or
+      == ""` for the addition policy, so a door issued a LIVE capability
+      with `tolerance_bands={}`. **Verbatim the sentence this module
+      failed to implement the first time.** Not hostile: a console
+      serializing an untouched widget sends `{}`.
+      **⚠ R3 · THE CURE FOR THE DEMONSTRATED COLLISION WAS THE ONE CURE
+      WITH NO WITNESS** — reverting `::text` survived, because no
+      threshold pair in the suite differed only past float64's
+      precision. The `0.05` / `0.05000000000000000001` pair is in now.
+      **⚠ R4 · A WITNESS NAMED `EVERY_ENTRY_POINT` COVERED TWO OF
+      THREE** — `snapshot_commitment`'s tenancy guard could be deleted
+      silently.
+      **R5 · TWO SENTENCES I "CORRECTED" BY APPENDING**, leaving the
+      false version where a reader meets it first — **and one my own
+      cure INVERTED**: `::text` deliberately INHERITS Postgres's
+      canonicalization, while the paragraph above still said *"defines
+      its own canonical form rather than trusting the column's"*.
+      **CORRECT A CLAIM BY REPLACING IT, NOT BY APPENDING TO IT.**
+      R6 · the docstring promised the law's sentence and `0064`
+      delivered a raw `UniqueViolation` — both layers now, each
+      witnessed. R7/R8 · the concession read as an exhaustive list of
+      two escapes; a door found several more, and it now says plainly
+      it is not a closed set. R9/R10 · the policy KEY NAMES are mine,
+      not ratified, and presence is not validity — both named.
+
       **── PIECE 1 · THE TYPE LOCK — THE DOOR REFUSED (14 findings,
       6×P1, four demonstrated against a live database). CURED. ──**
 
@@ -6001,6 +6043,27 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-21 (P1) — THE MERGE GATE IS RED ON A PRE-EXISTING TEST, AND I
+  CANNOT REPRODUCE IT.** [raised 2026-08-05].
+  `test_client.py::test_a_REFUSED_connection_is_not_dressed_as_a_timeout`
+  binds a local port, closes it, and asserts `OSError` within 1s. It
+  passes on macOS/3.14 and fails on the CI runner (Linux/3.12) with
+  `AssertionError: OSError not raised` — so `stream_call` raises
+  something that is not an `OSError` there. **It is NOT caused by this
+  session's work** (it fails identically on commits before G-20 opened),
+  but it means the gate has been red for at least 40 runs.
+  **Why it comes to you rather than a guess from me:** the test's own
+  law is that a provider REFUSAL must not be dressed as our timeout —
+  "WE did not abort this — the provider refused, and the row must say
+  so". Whether the Linux behaviour is a real defect in `stream_call`'s
+  error classification or an artefact of the runner's loopback decides
+  whether the cure is in the CODE or the TEST, and I cannot tell from
+  here without that environment. **Guessing would risk loosening a test
+  that guards an honesty law.** Options: (a) I add CI-side diagnostics
+  and cure whichever it turns out to be; (b) you rule it a runner
+  artefact and I scope the test to the platforms where the behaviour is
+  defined. **I have done neither.**
+
 - **Q-20 (P2) — AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS CANON NEVER
   ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
   reads *"the 9-mutation × 3-lock × 2-channel matrix (54) AND the
@@ -6576,6 +6639,34 @@ sorted; checked items are pruned once their proof is in the record.*
   read-back proving the effective rule**
 
 ## Flags (Card/Gate conflicts and cliff stops — escalate to the owner; never delete)
+
+**⚠⚠ THE MERGE GATE HAS BEEN RED FOR THE WHOLE SESSION, AND I HAVE BEEN
+WRITING "ORACLE GREEN" IN EVERY COMMIT MESSAGE (2026-08-05).** Measured:
+`gh run list` shows **no successful run in the last 40** — every commit
+from `72506a4` through `9358143`. Two causes, and only one is mine:
+
+**① MINE.** `dataclasses.replace` raises `ValueError` on Python **3.12**
+and `TypeError` on 3.13+. `ai-code-gates.yml` pins **3.12**; I develop
+on **3.14**. My `assertRaises(TypeError)` therefore ERRORED instead of
+asserting — **so on the only interpreter that counts, the witness for
+the most important property in the token module DID NOT RUN.** Cured to
+assert the refusal's MESSAGE, which is stable on both.
+
+**② NOT MINE, PRE-EXISTING, AND NOW NAMED.**
+`test_client.py::test_a_REFUSED_connection_is_not_dressed_as_a_timeout`
+fails on CI with `AssertionError: OSError not raised` — it closes a
+local port and expects a connection refusal, which behaves differently
+on the Linux runner than on macOS. **Filed as Q-21.**
+
+**THE STRUCTURAL LESSON, and it is about my reporting, not the code: A
+LOCAL SUITE IS NOT THE GATE.** E3.2 makes `npm run gate` / the oracle
+the success condition, and I have been reporting a number from my own
+machine as though it were that. Every "Oracle GREEN: N tests" I wrote
+this session was true of Python 3.14 and false of the gate. **From now
+on: say "local suite green (3.14)" and check `gh run list` before
+claiming the gate.** The campaign's own standing law — NEVER RECORD A
+PROOF YOU DID NOT RUN — has a second half I had not been honouring:
+*run it where it counts.*
 
 - (none)
 
