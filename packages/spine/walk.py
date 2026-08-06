@@ -42,10 +42,11 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     and nothing is routed.
 
     **THE FOUR ROUTE INPUTS ARE MEASURED, NOT INVENTED** (fix_plan 1b):
-    `issue_class` = U2's leaf · `entities` = U3's ranked candidate refs ·
-    `urgency` = U4's urgency · `calendar_window` has NO claim source and
-    is the caller's clock+policy window (e.g. `business_hours`), passed
-    in, never fabricated from a claim.
+    `issue_class` = U2's leaf · `entities` = U3's TOP-RANKED resolved
+    entity (exactly one — see the in-body note; §5.1's ambiguity gate is
+    why) · `urgency` = U4's urgency · `calendar_window` has NO claim
+    source and is the caller's clock+policy window (e.g.
+    `business_hours`), passed in, never fabricated from a claim.
     """
     result = run_pipeline(
         conn, tenant_id=tenant_id, card_id=card_id, call=call,
@@ -103,13 +104,18 @@ def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
     source `route/apply.py` reads) via a compare-and-swap, and seals
     nothing.
 
-    **RESIDUAL, STATED (fix_plan 1b):** the pipeline's seal and this move
-    are then in different transactions. A crash between leaves the card
-    in `understanding` with the event already staged, which a re-run of
-    this orchestrator completes. It does NOT widen that seam — the
-    pipeline pre-seals for the console whether or not the card ever
-    advances — but a stricter design would fold seal and move into one
-    transaction, which would require the pipeline to defer the seal too.
+    **RESIDUAL, STATED (fix_plan 1b; cost measured by the piece-3 door):**
+    the pipeline's seal and this move are in different transactions. A
+    crash between leaves the card in `understanding` with the event
+    already staged. **THE NARROW RECOVERY IS THIS FUNCTION ALONE — never
+    a re-run of the whole orchestrator:** the door measured the full
+    re-run minting a SECOND `understand.pipeline_completed` (the exact
+    duplicate this docstring forbids, into the INSERT-only chain the
+    console reads) plus eight re-spent provider calls in immutable
+    `ai_runs`. No automated recovery exists yet; when one is built it
+    calls `_advance_to_triaged` only. A stricter design would fold seal
+    and move into one transaction, which would require the pipeline to
+    defer the seal too.
     """
     # Computed from the statespec, never hand-copied: a second copy of a
     # state machine is a second thing to keep true, and the one that

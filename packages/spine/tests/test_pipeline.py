@@ -1669,7 +1669,15 @@ class DegradedLandingTest(unittest.TestCase):
         (b) The orchestrator cannot re-grow a silent default: `walk.py`'s
             `understand_and_route` REQUIRES `health` — the exact
             `health=None` → fresh-breaker-per-call hole the old tripwire
-            named cannot be re-introduced without failing this."""
+            named cannot be re-introduced without failing this.
+        (c) Walk's OWN callers are enumerated the same way (the piece-3
+            door's F1): requiring `health` does not require the DURABLE
+            one, so a production caller of `understand_and_route` is
+            refused until it is named here — and at construction the AST
+            key scan governs which breaker it may build. HONEST LIMIT:
+            this enumerates and instructs; it cannot TYPE-check that an
+            enumerated caller's breaker is durable — that is what each
+            caller's own witness (the fires-test pattern) must prove."""
         known = {
             # the CI replay harness: DELIBERATELY no breaker — each replay
             # is hermetic and must not poison a shared circuit.
@@ -1706,6 +1714,35 @@ class DegradedLandingTest(unittest.TestCase):
             "walk.py's `health` grew a default again — a silent fresh "
             "breaker per call is the exact hole the interstitial-debt "
             "tripwire existed to catch")
+        # (c) ONE LOOP UP — the piece-3 door's F1, closed the day it was
+        # named: `understand_and_route` REQUIRES health, but nothing above
+        # forced a CALLER to pass the DURABLE one — an in-memory
+        # `ProviderHealth()` produces a fully "working" walk while
+        # `spine.provider_health` stays empty and the interstitial never
+        # fires (the door proved it live). So walk's callers are enumerated
+        # exactly like run_pipeline's: a production caller must construct
+        # the durable breaker (the AST key scan then governs its key) and
+        # be named here with its reason. Today there are NONE — 1c's api
+        # caller will be the first, and must land with its enumeration.
+        walk_known = set()
+        walk_callers = []
+        for path in (root / "packages").rglob("*.py"):
+            if ("tests" in path.parts or "__pycache__" in path.parts
+                    or path.name == "walk.py"):
+                continue
+            rel = path.relative_to(root).as_posix()
+            if rel in walk_known:
+                continue
+            if "understand_and_route(" in path.read_text():
+                walk_callers.append(rel)
+        self.assertEqual(
+            walk_callers, [],
+            f"{walk_callers}: a NEW production caller of "
+            "`understand_and_route`. It must pass the DURABLE breaker "
+            "(DbProviderHealth — the AST key scan in "
+            "test_intake_interstitial then pins its key) or the §5.1a(iii) "
+            "interstitial silently never fires; add it to `walk_known` "
+            "with its reason.")
 
     def test_a_concurrent_move_is_NOT_dragged_back_out_of_triage(self):
         """A door measured `enter_understanding` pulling a card from

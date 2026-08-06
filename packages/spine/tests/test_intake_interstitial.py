@@ -91,10 +91,17 @@ class Interstitial(unittest.TestCase):
 
         So the key is ONE shared symbol (`HEALTH_PROVIDER`), and this scan
         — asked of the AST, per the repo's law that code-behavior laws
-        never read prose — refuses any PRODUCTION `DbProviderHealth(...)`
-        construction whose `provider` is anything but that Name (absent =
-        the default = the same symbol). Positional smuggling
-        (`DbProviderHealth(f, "x")`) is refused too."""
+        never read prose — refuses every PLAIN production
+        `DbProviderHealth(...)` construction whose `provider` is anything
+        but that Name: keyword, positional, and attribute-call shapes
+        (absent = the default = the same symbol). **HONEST REACH (the
+        piece-3 door's F3):** it targets ACCIDENTAL drift — the class that
+        actually bit — and is blind to deliberate indirection (an aliased
+        import, `getattr`, `functools.partial`, a subclass with its own
+        default, post-construction `.provider` mutation, a `**{...}`
+        splat); those shapes require new machinery a diff reviewer sees,
+        and each enumerated caller's own live witness (the fires-test
+        pattern) is what proves the loop end to end."""
         import ast as _ast
         repo = pathlib.Path(__file__).resolve().parents[3]
         offenders = []

@@ -86,24 +86,32 @@ sorted; checked items are pruned once their proof is in the record.*
 >      `DbProviderHealth` construction under another key (keyword OR
 >      positional). RED-first + sabotage-proven (the door's exact drift —
 >      reader under `claude-haiku-4-5` — goes RED at the scan).
->      **▶ 3b BUILT + WITNESSED this turn (gate running): 1B LANDS.**
->      Cherry-picked `1d702a2` (walk.py + test_walk_front.py, clean);
->      `understand_and_route`'s `health` is now REQUIRED (no default — the
->      silent fresh-breaker-per-call hole cannot regrow); the walk
->      witnesses drive the DURABLE breaker; NEW
->      `test_a_provider_OUTAGE_during_walks_FIRES_the_interstitial` — the
->      debt PAID live: walks against a dead provider open the durable
->      breaker (a SEPARATE instance reads it back — cross-process view)
->      and `GET /api/intake/safety-posture` ELEVATES; two-sided (not
->      elevated pre-outage); SABOTAGE-proven (walk dropping the caller's
->      breaker → "nothing the surface reads accumulated" → RED). The old
->      `test_the_INTERSTITIAL_debt_has_a_tripwire` is REWRITTEN into its
->      successor law
->      (`test_every_production_caller_carries_a_breaker_the_surface_reads`):
->      known callers enumerated WITH reasons (replay = hermetic by design;
->      walk = required-health orchestrator), a NEW caller refused with
->      instructions, and walk's no-default signature pinned via
->      `inspect.signature`.
+>      **✅ 3b LANDED (`3a13689`, gate-GREEN) + DOOR-CONFIRMED (ADMIT):
+>      1B IS ON MAIN.** Cherry-picked `1d702a2` byte-exact (door-verified;
+>      the sole functional change: `health` REQUIRED, no default); walk
+>      witnesses drive the DURABLE breaker; the fires-test PAID the debt
+>      live — walks against a dead provider open the durable breaker (read
+>      back by a SEPARATE instance over separate CONNECTIONS — the
+>      DB-mediated view piece 1's cross-connection witness underwrites)
+>      and `GET /api/intake/safety-posture` ELEVATES; two-sided;
+>      SABOTAGE-proven. Old tripwire → successor law. **THE DOOR (111
+>      tests reproduced + live mutation probes) ADMITTED with F1 (P1)
+>      MANDATORY:** requiring `health` does not require the DURABLE one —
+>      an in-memory `ProviderHealth()` caller walks "successfully" while
+>      the interstitial never fires, and no guard fired on that shape;
+>      my commit/test-name overclaimed it closed. **F1 CURED SAME DAY
+>      (this commit): walk's OWN callers are now enumerated** exactly like
+>      run_pipeline's (guard (c) in the successor law; today NONE — 1c's
+>      api caller lands with its enumeration + its own fires-pattern
+>      witness), and the docstring states the honest limit (enumeration
+>      instructs; each caller's witness proves). Also cured: F2 (the
+>      crash-recovery prose minted the forbidden duplicate — the narrow
+>      recovery is `_advance_to_triaged` ALONE; full re-run = 2nd seal +
+>      8 re-spent ai_runs, measured), F3 (the key scan's reach stated
+>      honestly: plain shapes / accidental drift, blind to deliberate
+>      indirection), F4 (this block's stale "gate running" line), F5
+>      (cross-process → cross-connection wording), F6 (walk summary line:
+>      ONE resolved entity). Door P3 residuals accepted as named.
 >   4. **1c (join) + the wire END TO END** → a real card walks
 >      intake→understanding→routing→compose→approve→token into the proof
 >      spine, stopping at `proceed_to_wire` (authorized, UNSENT).
