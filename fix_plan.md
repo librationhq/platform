@@ -61,7 +61,18 @@ sorted; checked items are pruned once their proof is in the record.*
 > band (banker's-round overrun); assert_session_tenant leads; the CAS now
 > PINS the approval_id (ABA live since F3 opened re-approval). FOUNDER
 > NOTES docketed: previous_count=0 +20 rides (letter of the band — his
-> eyes); the G-21 fence leg is his review before delivery. (The ORIGINAL
+> eyes); the G-21 fence leg is his review before delivery. **✅ RE-DOOR
+> ADMITTED `c1a25be` (2026-08-07): zero open P0/P1/P2; every cure verified
+> by its own probes; the widened record_approval ATTACKED AND HELD
+> (binding the NEWEST snapshot post-retouch is B-5's own requirement —
+> probe-confirmed the re-approval signs the retouch's fresh seal); its
+> probe proved the ruled cycle END-TO-END for the first time
+> (approve→out-of-band→retouch→re-approve→claim→proceed_to_wire→
+> executed). Q-19 DOOR-CONFIRMED; G-19 CLOSES.** Carried P3s: double-ride
+> double-records (reconstructible); statespec lacks the ruled
+> approved→pending_approval transition; door suggestion — fold its
+> re-approve→wire-reopens probe into the suite at the next
+> reassess-touching commit. (The ORIGINAL
 > spec, kept:** the ruling verbatim in the Queue ("it depends on
 > what changed"): criteria/content change after approval → INVALIDATES
 > (a DOMAIN EVENT under CAS like `route/apply._commit`; not-yet-
