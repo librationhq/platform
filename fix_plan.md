@@ -31,16 +31,40 @@ sorted; checked items are pruned once their proof is in the record.*
 >      clock is DB `now()`, not per-process monotonic).
 >      `tests/test_provider_health.py`: durability across connections + the
 >      one-probe race + release. RED-first + SABOTAGE-checked (dropping the
->      `FOR UPDATE` → 2 probes cross → RED). **GATE-GREEN + committed this
->      turn.** A new global table tripped THREE structural
->      tripwires, each registered with a reason: both global-table
->      allowlists (`GLOBAL_TABLES` + `GLOBALS`), the migration self-record
->      (L3), and the access-matrix surface count (62→63, ungranted — owner
->      writes only). **A DOOR next.**
->   2. **§5.1a(iii) interstitial** — the intake surface reads
->      `DbProviderHealth.is_open` and ELEVATES the 911 line under an open
->      breaker (the debt `test_the_INTERSTITIAL_debt_has_a_tripwire`
->      guards; §5.1a leg (i)'s standing line is already unconditional).
+>      `FOR UPDATE` → 2 probes cross → RED). **GATE-GREEN + committed
+>      (`e693c5b`).** A new global table tripped THREE structural tripwires,
+>      each registered with a reason: both global-table allowlists
+>      (`GLOBAL_TABLES` + `GLOBALS`), the migration self-record (L3), and the
+>      access-matrix surface count (62→63, ungranted — owner writes only).
+>      **✅ DOOR-CONFIRMED (ADMIT — no P0/P1).** A fresh source-only door ran
+>      real races on the live table: the `FOR UPDATE` lock IS held across
+>      SELECT→decide→UPDATE (a 2nd conn's lock TIMES OUT while the 1st
+>      holds it); ONE probe under a 32-way race; 0 on the row-creation race;
+>      ≤1 across `admit∥admit∥record` over 150 generations; no lost outcome
+>      under 32 concurrent records; jsonb exact; and `is_open` through an
+>      ungranted role RAISES (fail-LOUD), never a silent false "closed".
+>      Port faithful line-by-line; record honest. **⚠ CARRY-FORWARD TO
+>      PIECE 2 (P2): `is_open` has no granted reader — piece 2's surface
+>      read MUST treat ANY error as OPEN (elevate the 911 line when
+>      uncertain); piece 1 hands off correctly by failing loud.** P3:
+>      wall-clock `now()` biases toward FEWER probes (conservative);
+>      `is_open` uses no clock.
+>   2. **§5.1a(iii) interstitial — ✅ BACKEND SIGNAL BUILT this turn,
+>      witness-GREEN + sabotage-checked; gating, door next.** `api/app.py`:
+>      `_safety_line_elevated()` reads the durable breaker (owner conn, no
+>      grant needed — global table) FAIL-TOWARD-OPEN (the piece-1 door's
+>      rule — ANY error → elevate; `is_open` fails loud, this turns it
+>      safe); exposed as `GET /api/intake/safety-posture` (surface reads on
+>      load) + `ReportOut.safety_line_elevated` (re-stated at submit,
+>      independent of §5.8 `emergency_redirect`).
+>      `tests/test_intake_interstitial.py`: closed→not elevated · open→
+>      elevated (+ carried on submit) · UNREADABLE→elevated (fail-open,
+>      sabotage-proven RED when flipped to fail-closed). **NOT DONE
+>      (piece 4): the `web/` RENDER of the elevated interstitial** — `web/`
+>      is OUTSIDE the Python gate and its render proof is piece 4's harness
+>      (per `test_member_surface_floor`); §5.1a leg (i)'s standing line
+>      renders unconditionally meanwhile, so no person is ever without the
+>      number — piece 2 delivers the SIGNAL that render reads.
 >   3. **Cherry-pick `wip/g22-1b-blocked-q14` (`1d702a2`)** onto main; turn
 >      the tripwire from a debt-marker into a live "the interstitial fires"
 >      assertion; complete 1b.

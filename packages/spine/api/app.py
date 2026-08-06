@@ -27,6 +27,7 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.understand.health_store import DbProviderHealth
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -73,6 +74,27 @@ def _conn():
         conn.close()
 
 
+def _safety_line_elevated() -> bool:
+    """§5.1a(iii): under an OPEN provider breaker the intake surface elevates
+    the standing 911 line to a PROMINENT interstitial — a degraded
+    understanding pipeline cannot be trusted to triage, so every reporter
+    sees the crisis line prominently even if the tripwire missed their
+    phrasing. Read from the DURABLE breaker (piece 1) — a GLOBAL table this
+    owner connection may read directly, no tenant scope.
+
+    **FAIL TOWARD OPEN (the piece-1 door's rule):** ANY error reading the
+    breaker ELEVATES. A person in crisis must never miss the crisis line on
+    OUR uncertainty; a spurious interstitial costs a moment, a missed one can
+    cost a life. `is_open` itself fails loud (piece 1), so this catches that
+    and turns it into the safe answer, never a silent "closed".
+    """
+    try:
+        return DbProviderHealth(
+            lambda: psycopg.connect(_dsn(), autocommit=True)).is_open
+    except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
+        return True
+
+
 class ReportIn(BaseModel):
     """The member web channel's body — the TRUST BOUNDARY.
 
@@ -110,11 +132,22 @@ class ReportOut(BaseModel):
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
+    # §5.1a(iii): the provider breaker was open at submit → the surface keeps
+    # the 911 line ELEVATED even if the form loaded before the outage.
+    safety_line_elevated: bool = False
 
 
 class DeflectionSealOut(BaseModel):
     sealed: bool
     already_sealed: bool = False
+
+
+class SafetyPostureOut(BaseModel):
+    # True → the surface elevates the standing 911 line to a prominent
+    # interstitial (§5.1a(iii)). Independent of a report's own emergency
+    # phrasing: this is the whole understanding pipeline degraded, not one
+    # message.
+    elevate_safety_line: bool
 
 
 @app.post("/api/reports/{report_id}/deflection-rendered",
@@ -232,17 +265,32 @@ def create_report(body: ReportIn) -> ReportOut:
             content_text=body.content_text,
             occurred_at=body.occurred_at,
             provenance=_server_provenance())
+        # §5.1a(iii): does the surface elevate the 911 line? Read once — the
+        # breaker may have opened while the form was up. Fail-toward-open.
+        elevated = _safety_line_elevated()
         if out["disposition"] == "overflowed":
             # The §5.1a floor does NOT wait on the queue: an emergency
             # phrasing still gets the deflection immediately, because the
             # deflection is guidance to a person, not a record of work.
             return ReportOut(disposition="queued",
                              emergency_redirect=tripwire_hit(
-                                 body.content_text))
+                                 body.content_text),
+                             safety_line_elevated=elevated)
         with conn.cursor() as cur:
             cur.execute("SELECT overlay FROM spine.cards WHERE card_id = %s",
                         (out["card_id"],))
             overlay = cur.fetchone()[0]
     return ReportOut(disposition="admitted", card_id=out["card_id"],
                      report_id=out["report_id"],
-                     emergency_redirect=(overlay == "engaged"))
+                     emergency_redirect=(overlay == "engaged"),
+                     safety_line_elevated=elevated)
+
+
+@app.get("/api/intake/safety-posture", response_model=SafetyPostureOut)
+def intake_safety_posture() -> SafetyPostureOut:
+    """§5.1a(iii): the intake surface reads this ON LOAD to decide whether to
+    ELEVATE the standing 911 line to a prominent interstitial. True when the
+    provider breaker is open — or when it cannot be read at all (fail toward
+    open). A person landing on the form during an outage must see the line
+    elevated immediately, before they type a word."""
+    return SafetyPostureOut(elevate_safety_line=_safety_line_elevated())
