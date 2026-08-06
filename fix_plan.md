@@ -16,11 +16,40 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **⏱⏱ ACTIVE — 2026-08-06 (founder present; queue drained). THE PROOF
-> SPINE (steps 2–5) IS COMPLETE + DOOR-CONFIRMED (head `6892c5b`). Q-14
-> RULED → THE FRONT WIRE (arc step 1) IS NOW THE ACTIVE BUILD.** Also
-> landed this session: the Q-21 CI fixture fix; the four 2026-08-06 founder
-> rulings recorded in the Queue.
+> **⏱⏱ ACTIVE — 2026-08-07. THE BUILDABLE ARC IS DONE + DOOR-CONFIRMED
+> AT EVERY RUNG (head `2133130`): proof spine 2–5 ✅ · front wire
+> 1a/1b/1c ✅ (the 1c door REFUSED the completion claim → cured strong:
+> the WORK-ORDER hop is walked+provable; the ASSIGNMENT hop is
+> named-deferred on parked Q-18; re-door ADMITTED, wording shipped).
+> FOUNDER COMMAND 2026-08-07: "keep going, don't stop or wait — /loop
+> autonomous."** THE LOOP IS OPEN. Build order (his rulings): ① **Q-19
+> MACHINERY (ACTIVE — ruled MINE, sequenced after arc step 1, which is
+> done; closes G-19):** the ruling verbatim in the Queue ("it depends on
+> what changed"): criteria/content change after approval → INVALIDATES
+> (a DOMAIN EVENT under CAS like `route/apply._commit`; not-yet-
+> dispatched notice → back to `pending_approval`; `notice_active` → a
+> `corrected` revision with a FRESH gate, never a silent rewrite);
+> within-band membership delta under UNCHANGED criteria → RIDES (§7d
+> row 7: +10%/+20) recorded as an `impact_deltas` row; out-of-band →
+> RE-TOUCH (fresh gate). MEASURED ANCHORS: `seal_assessment` =
+> `criteria/people.py:934` (§5.5 step 6; snapshots INSERT-only);
+> `spine.impact_deltas` RATIFIED at 0007:48 (kind ∈
+> reassessed|expanded, direction addition|removal, removal_is_ratified
+> CHECK); notice states at 0003:117 (`draft, pending_approval,
+> approved, dispatching, notice_active, …` — read the FULL check +
+> statespec `Notice` enum before writing); G-19's close = door finding
+> #5 (the seal's REFINEMENT-literal-no-transition) resolved by making
+> re-assessment a TRANSITION. IT BITES AT THE SECOND ASSESSMENT — the
+> witness runs assess→approve→assess-again on the 1c wire's producers.
+> RED-first → GATE → DOOR; grep guards/tripwires on notices/approvals
+> BEFORE writing. ② **Q-22 MECHANISM** (cap RULED 150): kill-switch/
+> freeze-flag storage (tenant+global; 0002's epoch pins "freeze-state
+> version") + policy-cap storage seating 150 — mechanism only, values
+> his, advances G-20 lock 3. ③ then reassess: remaining mine-items
+> (docketed release-parameter pin; F2 narrow recovery; web/ render
+> harness) vs founder-blocked (Q-18/Q-20/Q-23; G-21 delivery forks;
+> the PULSE→real-frontend surface needs his design lock). ROUTE DON'T
+> HALT; arm every firing; leave the ledger true.
 >
 > **▶ FRONT WIRE — piece order (each RED-first → gate → door):**
 >   1. **Durable breaker (Q-14)** — `spine.provider_health` (migration
