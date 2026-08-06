@@ -1,24 +1,30 @@
-"""G-22 arc step 3a — the per-card MERKLE over the chain's events.
+"""G-22 arc step 3 — the per-card MERKLE, anchored by a REAL RFC-3161
+timestamp.
 
-A compact root over a card's chained events (RFC 6962 domain separation:
-leaf = `H(0x00 ‖ row_hash)`, node = `H(0x01 ‖ L ‖ R)`) — the thing the
-RFC-3161 TSA will anchor (3b). A standalone verifier recomputes the SAME
-root from the events alone, so this witness proves it two ways: against
-HAND-COMPUTED RFC 6962 known-answers (catching an algorithm bug the
-producer and a mirror recompute would share), and by rebuilding a real
-card's root from its events. A flipped leaf changes the root.
+A card's chained events fold to a Merkle root (RFC 6962: leaf =
+`H(0x00 ‖ row_hash)`, node = `H(0x01 ‖ L ‖ R)`), and that root is
+timestamped by a genuine RFC-3161 token — written WITH the checkpoint in
+one immutable record, because `spine.checkpoints` / `spine.card_merkle`
+are INSERT-only (born anchored, no "anchor it later"). This witness
+proves it end to end: the root recomputes from the events alone against
+HAND-COMPUTED RFC 6962 known-answers, and the stored token is a real
+RFC-3161 token that `openssl ts -verify` ACCEPTS over the root and
+REJECTS over any other — a skeptic's check, no access to our systems.
 
-**ISOLATED TENANT** (as step 2's witness needs): `fold_staging` is
-tenant-wide and `test_proof_chain` asserts its whole tenant chain, so
-this seeds its own tenant — the checkpoint is exactly this card's events.
-
-**NOT DONE HERE:** the TSA anchor (`tsa1_ref`) — that is 3b (a real
-RFC-3161 token over this root). This step proves the Merkle STRUCTURE the
-anchor will stamp.
+**ISOLATED TENANT** (as step 2's witness needs). **NOT DONE HERE:** the
+token is signed by a LOCAL test-TSA CA (the fixture); a PRODUCTION
+deployment points at a trusted third-party / institutional TSA — a
+founder/config choice, not a code change. Step 4 (the standalone
+verifier over an export) and 5 (the export) remain.
 """
+import base64
 import hashlib
-import sys
+import os
 import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -29,8 +35,9 @@ import psycopg  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
-from packages.spine.store.merkle import (  # noqa: E402
-    checkpoint_card, leaf_hash, merkle_root)
+from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
+from packages.spine.store.anchor import (  # noqa: E402
+    checkpoint_card, local_tsa_signer, verify_token)
 from packages.spine.tests import db_util  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000c3"
@@ -46,6 +53,34 @@ def _sha(*parts):
     for p in parts:
         h.update(p)
     return h.digest()
+
+
+def _generate_local_tsa(d):
+    """Stand up a LOCAL test-TSA in `d` — a CA, a timeStamping cert, and
+    the `openssl ts` config — the infrastructure a real TSA provides. Not
+    a mock: `openssl ts -reply` signs genuine RFC-3161 tokens with this
+    key, and `openssl ts -verify` accepts them against this CA."""
+    def run(*args):
+        subprocess.run(["openssl", *args], check=True, capture_output=True,
+                       cwd=d, timeout=30)
+    run("req", "-x509", "-newkey", "rsa:2048", "-keyout", "ca.key",
+        "-out", "ca.crt", "-days", "1", "-nodes",
+        "-subj", "/CN=Libration Test TSA CA")
+    run("req", "-newkey", "rsa:2048", "-keyout", "tsa.key",
+        "-out", "tsa.csr", "-nodes", "-subj", "/CN=Libration Test TSA")
+    with open(os.path.join(d, "ext.cnf"), "w") as f:
+        f.write("[ext]\nextendedKeyUsage=critical,timeStamping\n")
+    run("x509", "-req", "-in", "tsa.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
+        "-CAcreateserial", "-out", "tsa.crt", "-days", "1",
+        "-extfile", "ext.cnf", "-extensions", "ext")
+    with open(os.path.join(d, "tsa.cnf"), "w") as f:
+        f.write("[tsa]\nserial=./serial\ncrypto_device=builtin\n"
+                "signer_cert=./tsa.crt\ncerts=./ca.crt\nsigner_key=./tsa.key\n"
+                "signer_digest=sha256\ndefault_policy=1.2.3.4.1\n"
+                "digests=sha256\naccuracy=secs:1\nclock_precision_digits=0\n"
+                "ordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n")
+    with open(os.path.join(d, "serial"), "w") as f:
+        f.write("01\n")
 
 
 class ProofMerkle(unittest.TestCase):
@@ -78,10 +113,13 @@ class ProofMerkle(unittest.TestCase):
                 "provenance) VALUES (%s,%s,%s,'space-pm-1','space','Merkle "
                 "Hall','asserted_fact','{\"source_document\":\"plan.pdf\"}')",
                 (TENANT, RELEASE, cls.ontology))
+        cls.tsa_dir = tempfile.mkdtemp(prefix="libration-test-tsa-")
+        _generate_local_tsa(cls.tsa_dir)
 
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
+        shutil.rmtree(cls.tsa_dir, ignore_errors=True)
 
     def _walk(self):
         with self.conn.cursor() as cur:
@@ -94,7 +132,7 @@ class ProofMerkle(unittest.TestCase):
                     "entity_ref, relation, valid_from, source, as_of, "
                     "mirrored_at) VALUES (%s,%s,'space-pm-1','residence',"
                     "%s,'sis.housing',%s,%s)",
-                    (TENANT, f"pm-{i:02d}", NOW - timedelta(days=30),
+                    (TENANT, f"pm-{card[:8]}-{i}", NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(
             self.conn, tenant_id=TENANT, card_id=card,
@@ -110,17 +148,18 @@ class ProofMerkle(unittest.TestCase):
         self.assertEqual(merkle_root([a]), a, "MTH of one leaf is the leaf")
         self.assertEqual(merkle_root([a, b]), _sha(b"\x01", a, b),
                          "MTH of two leaves is not node(a,b)")
-        # three leaves: RFC 6962 splits at k=2 → node(node(a,b), c)
         self.assertEqual(merkle_root([a, b, c]),
                          _sha(b"\x01", _sha(b"\x01", a, b), c),
                          "MTH of three leaves is not RFC 6962's split")
 
-    # ── the producer: a card's events → leaves + a verifiable root ──
-    def test_A_CARD_MERKLES_TO_A_ROOT_A_VERIFIER_RECOMPUTES(self):
+    # ── the producer: events → root → a REAL RFC-3161 anchor ──
+    def test_A_CARD_CHECKPOINTS_TO_A_ROOT_ANCHORED_BY_A_REAL_RFC3161_TOKEN(self):
         card = self._walk()
         fold_staging(self.conn, tenant_id=TENANT)
-        checkpoint_id = checkpoint_card(self.conn, tenant_id=TENANT,
-                                        card_id=card)
+        checkpoint_id = checkpoint_card(
+            self.conn, tenant_id=TENANT, card_id=card,
+            sign=local_tsa_signer(self.tsa_dir))
+
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.card_merkle WHERE "
                         "card_id = %s", (card,))
@@ -129,30 +168,40 @@ class ProofMerkle(unittest.TestCase):
                         "spine.checkpoints WHERE checkpoint_id = %s",
                         (checkpoint_id,))
             root_hash, seq_from, seq_to, tsa1 = cur.fetchone()
-            self.assertIsNone(tsa1, "3a must leave the TSA anchor (3b) NULL")
             self.assertEqual((seq_from, seq_to), (1, 3),
                              "the checkpoint's seq span is not the card's "
                              "three events")
+            self.assertIsNotNone(
+                tsa1, "the checkpoint is not anchored — tsa1_ref is NULL")
             cur.execute("SELECT row_hash FROM spine.events WHERE card_id = %s "
                         "ORDER BY seq", (card,))
             row_hashes = [bytes(r[0]) for r in cur.fetchall()]
 
-        # RECOMPUTE the root from the events alone, the leaf rule inline
-        # (leaf = sha256(0x00 ‖ row_hash)) — a verifier's independent path.
+        # RECOMPUTE the root from the events alone (a verifier's path).
         leaves = [_sha(b"\x00", rh) for rh in row_hashes]
         self.assertEqual(bytes(root_hash), merkle_root(leaves),
                          "the sealed root is not the Merkle root of the "
                          "card's events")
-        # the producer's own leaf rule agrees with that inline one
         self.assertEqual(leaves, [leaf_hash(rh) for rh in row_hashes],
                          "the producer's leaf_hash disagrees with 0x00‖h")
-        # SABOTAGE: one flipped leaf must change the root (binding, not a
-        # constant).
         tampered = list(leaves)
         tampered[0] = _sha(b"\x00", row_hashes[0] + b"!")
         self.assertNotEqual(merkle_root(tampered), bytes(root_hash),
-                            "a changed event left the root unchanged — the "
-                            "Merkle does not bind the events")
+                            "a changed event left the root unchanged")
+
+        # the stored value is a REAL RFC-3161 token a skeptic verifies OVER
+        # THIS ROOT against the CA alone — no access to our systems.
+        token = base64.b64decode(tsa1)
+        ca = os.path.join(self.tsa_dir, "ca.crt")
+        self.assertTrue(verify_token(token, bytes(root_hash), ca),
+                        "the RFC-3161 token does not verify over the "
+                        "checkpoint root")
+        # SABOTAGE: it must NOT verify over a DIFFERENT root — the token
+        # binds exactly this checkpoint's root.
+        other = hashlib.sha256(b"not the real root").digest()
+        self.assertFalse(verify_token(token, other, ca),
+                         "the token verified over a root it never signed — "
+                         "the anchor does not bind this checkpoint")
 
 
 if __name__ == "__main__":

@@ -60,15 +60,16 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~05:00 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~05:45 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (step-3a MERKLE), on `9a5b40d` (step-3 scope +
-> TSA-spike). **Gate GREEN this turn: oracle RESULT GREEN, EXIT=0** over
-> migrations `0001`–`0065`. Clean. **Progress: 1a done · step 2 (hash
-> chain) done + door-admitted · step 3a (per-card Merkle) built +
-> gate-green (door after 3b) · step 3b (real RFC-3161 anchor) confirmed
-> feasible, next. Front wire 1b/1c founder-blocked on Q-14.**
+> Head = **THIS commit** (step 3 COMPLETE — Merkle + REAL RFC-3161 anchor,
+> born-anchored), on `95a25c4`. **Gate GREEN this turn: oracle RESULT
+> GREEN, EXIT=0** over migrations `0001`–`0065`. Clean. **Progress: 1a
+> done · step 2 (hash chain) done + door-admitted · step 3 (Merkle + a
+> REAL, offline-verifiable RFC-3161 timestamp) built + gate-green, door
+> next · steps 4 (standalone verifier) + 5 (export) remain. Front wire
+> 1b/1c founder-blocked on Q-14.**
 >
 > **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
 > OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are
@@ -122,17 +123,24 @@ sorted; checked items are pruned once their proof is in the record.*
 > multi-event-per-txn producer (e.g. Q-19) lands.** `notice.dispatched`
 > is NOT emitted (nothing sends, G-21).
 >
-> **▶ STEP 3 — ✅ 3a MERKLE BUILT + gate-GREEN (this commit); 3b anchor
-> NEXT; one door reviews the COMPLETE step 3 after 3b.** `store/merkle.py`
-> (`leaf_hash`/`node_hash`/`merkle_root` RFC 6962 + `checkpoint_card`
-> writing `card_merkle` leaves + a `checkpoints` root, tsa1_ref NULL,
-> §5.7-atomic) + `tests/test_proof_merkle.py` (fresh tenant; RFC 6962
-> known-answers HAND-computed; a real card's root recomputed; leaf-flip +
-> reversed-leaves producer sabotages both caught). Per-card Merkle + a
-> REAL RFC-3161 anchor. NO migration (0002 ratifies
-> `card_merkle`{tenant,card,event,leaf_hash} +
-> `checkpoints`{seq_from,seq_to,root_hash,tsa1_ref,tsa2_ref}); measured: no
-> existing writer AND no tripwire on that surface. **The Merkle (3a):**
+> **▶ STEP 3 — ✅ COMPLETE (Merkle + REAL RFC-3161 anchor), gate-GREEN
+> (this commit), BORN-ANCHORED; door NEXT.** REDESIGNED mid-build: a
+> checkpoint is created WITH its token in ONE immutable INSERT, because
+> `checkpoints` (0006) and `card_merkle` (0007) are INSERT-only — there
+> is no "anchor it later" to UPDATE. So `store/merkle.py` is now PURE RFC
+> 6962 (`leaf_hash`/`node_hash`/`merkle_root`, no DB), and NEW
+> `store/anchor.py` owns `checkpoint_card(conn,tenant_id,card_id,sign)`:
+> compute the root → `sign` (a TSA) makes a REAL `openssl ts` token over
+> it → INSERT the leaves + an anchored checkpoint atomically. This
+> SUPERSEDES 3a's update-later `merkle.checkpoint_card` (removed).
+> `tests/test_proof_merkle.py` (fresh tenant + a LOCAL test-TSA CA
+> fixture; RFC 6962 known-answers HAND-computed; a real card's root
+> recomputed; the stored token `openssl ts -verify`s over the root and
+> REJECTS a tamper; a wrong-root anchor sabotage caught). NO migration.
+> **NOT DONE:** the TSA is a LOCAL test CA — the PRODUCTION TSA provider
+> (trusted third party / institutional) is a founder/config choice, named
+> not invented; a DOOR has not seen it; step 4 (standalone verifier) + 5
+> (export) remain. **The Merkle:**
 > leaf = `sha256(0x00 ‖ row_hash)`, node = `sha256(0x01 ‖ L ‖ R)` (RFC 6962
 > domain separation, so a standalone verifier recomputes it without our
 > code); per-card root over the card's events in seq order →
