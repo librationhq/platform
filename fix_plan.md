@@ -131,7 +131,22 @@ sorted; checked items are pruned once their proof is in the record.*
 > gravest switch keeps no named human today), the audit trail. P3s
 > accepted-as-named (the snapshot read's missing tenant predicate is
 > RLS-covered; no-signed-snapshot skips the cap check but the wire's
-> own signed-snapshot leg fails closed). ③ then reassess: remaining mine-items
+> own signed-snapshot leg fails closed). **✅ RE-DOOR ADMITTED `49251ff`
+> (2026-08-07): both P0s + the P1 cured and live-verified (my exact-typo
+> probe refused at the CHECK; the outrun schedule refused by the WHERE
+> alone + released; malformed cap → typed EpochStale → released; the
+> flip-flap caught with zero manual bumps; double-bump impossible — the
+> trigger overwrites). Carried P2 residuals, NAMED: R1 a tenant freeze
+> episode via INSERT-frozen→DELETE is invisible to a straddling claim's
+> epoch (no send possible WHILE frozen — both reads refuse live; the
+> loss is §5.7 epoch-purity only; completion = a BEFORE DELETE refusal
+> "unfreeze is UPDATE false, never DELETE"); R2 the signed-not-newest
+> cap-read has no suite witness (the door's own probe proved it holds;
+> refactor-insurance — the one named sabotage that survives). P3 notes:
+> future policy keys are UNREPRESENTABLE until the CHECK is amended (a
+> reviewed migration by design — will surprise whoever seats the next
+> ratified value); extra keys admitted, reader ignores. G-20 LOCK 3:
+> the freeze + cap legs are REAL IN THE FENCE, door-confirmed.** ③ then reassess: remaining mine-items
 > (docketed release-parameter pin; F2 narrow recovery; web/ render
 > harness) vs founder-blocked (Q-18/Q-20/Q-23; G-21 delivery forks;
 > the PULSE→real-frontend surface needs his design lock). ROUTE DON'T
@@ -7456,6 +7471,20 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-25 (P2) — THE KILL SWITCH KEEPS NO NAMED HUMAN, AND ITS POLICY IS
+  YOURS.** [raised 2026-08-07, the Q-22 doors]. `spine.tenant_send_freeze`
+  and the global freeze row record WHAT and WHEN (0068 stamps
+  updated_at + versions) but not WHO threw the gravest switch in the
+  system or the full episode trail (`reason` is nullable; a throw
+  overwrites). This lands naturally WITH your kill-switch POLICY ruling
+  (who may throw it, when, on what recorded reason — the G-21 delivery
+  fork): rule the policy and I build the mechanism (thrown_by NOT NULL +
+  an episode log + the R1 completion: "unfreeze is UPDATE false, never
+  DELETE"). Also docketed here: fold the Q-19 re-door's
+  re-approve→wire-reopens assertion into test_reassess at the next
+  reassess-touching commit (its probe proved the property; the suite
+  should carry it).
 
 - **Q-24 (P2) — THE ORACLE'S 900s RUNNER CAP IS INSIDE YOUR EMBEDDED
   BLOCK, AND THE SUITE'S HONEST RUNTIME IS APPROACHING IT.** [raised
