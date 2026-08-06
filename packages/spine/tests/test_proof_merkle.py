@@ -151,6 +151,15 @@ class ProofMerkle(unittest.TestCase):
         self.assertEqual(merkle_root([a, b, c]),
                          _sha(b"\x01", _sha(b"\x01", a, b), c),
                          "MTH of three leaves is not RFC 6962's split")
+        # n≥4 by hand too — a card can carry more than three events, and a
+        # door noted the witness must not stop where this card happens to.
+        d, e = b"d" * 32, b"e" * 32
+        n4 = _sha(b"\x01", _sha(b"\x01", a, b), _sha(b"\x01", c, d))
+        self.assertEqual(merkle_root([a, b, c, d]), n4,
+                         "MTH of four leaves is not node(node(a,b),node(c,d))")
+        # n=5 splits at k=4: node(MTH[a..d], e)
+        self.assertEqual(merkle_root([a, b, c, d, e]), _sha(b"\x01", n4, e),
+                         "MTH of five leaves is not RFC 6962's k=4 split")
 
     # ── the producer: events → root → a REAL RFC-3161 anchor ──
     def test_A_CARD_CHECKPOINTS_TO_A_ROOT_ANCHORED_BY_A_REAL_RFC3161_TOKEN(self):

@@ -123,8 +123,8 @@ sorted; checked items are pruned once their proof is in the record.*
 > multi-event-per-txn producer (e.g. Q-19) lands.** `notice.dispatched`
 > is NOT emitted (nothing sends, G-21).
 >
-> **▶ STEP 3 — ✅ COMPLETE (Merkle + REAL RFC-3161 anchor), gate-GREEN
-> (this commit), BORN-ANCHORED; door NEXT.** REDESIGNED mid-build: a
+> **▶ STEP 3 — ✅ COMPLETE + DOOR-CONFIRMED (ADMIT — the 2nd consecutive
+> first-door admit), gate-GREEN, BORN-ANCHORED.** REDESIGNED mid-build: a
 > checkpoint is created WITH its token in ONE immutable INSERT, because
 > `checkpoints` (0006) and `card_merkle` (0007) are INSERT-only — there
 > is no "anchor it later" to UPDATE. So `store/merkle.py` is now PURE RFC
@@ -137,10 +137,23 @@ sorted; checked items are pruned once their proof is in the record.*
 > fixture; RFC 6962 known-answers HAND-computed; a real card's root
 > recomputed; the stored token `openssl ts -verify`s over the root and
 > REJECTS a tamper; a wrong-root anchor sabotage caught). NO migration.
+> **DOOR ADMITTED (4 P3s, no P0/P1/P2):** it decoded a produced token
+> (real RFC-3161, imprint = the root byte-for-byte), and confirmed
+> `verify_token` rejects a wrong root, a WRONG CA, and garbage; no shell
+> injection; Merkle correct to n=12; born-anchored atomicity airtight.
+> **F3 addressed** (known-answers now hand-check n=4/5). **RESIDUALS:**
+> F1 (P3, deferred) — `checkpoint_card` stores the token WITHOUT a
+> verify-before-INSERT; a broken/hostile signer yields a born-anchored
+> checkpoint whose anchor fails audit (detectable, not a lie) — add
+> verify-before-INSERT once a trust/CA config exists. **F2 (P3, GUIDANCE
+> FOR STEP 4):** `checkpoints` has NO `card_id` and stores a TENANT-WIDE
+> `seq_from/to`; in a multi-card tenant a card's seqs are non-contiguous,
+> so the span is NOT the leaf set — the STEP-4 VERIFIER must recompute
+> from `card_merkle`'s per-card leaves (or filter events by `card_id`) and
+> link checkpoint→card by ROOT, never by the seq span. F4 (nit, harmless).
 > **NOT DONE:** the TSA is a LOCAL test CA — the PRODUCTION TSA provider
-> (trusted third party / institutional) is a founder/config choice, named
-> not invented; a DOOR has not seen it; step 4 (standalone verifier) + 5
-> (export) remain. **The Merkle:**
+> is a founder/config choice, named not invented; step 4 (standalone
+> verifier) + 5 (export) remain. **The Merkle:**
 > leaf = `sha256(0x00 ‖ row_hash)`, node = `sha256(0x01 ‖ L ‖ R)` (RFC 6962
 > domain separation, so a standalone verifier recomputes it without our
 > code); per-card root over the card's events in seq order →
