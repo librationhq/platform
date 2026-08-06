@@ -374,10 +374,16 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"card {card_id!r} has no sealed assessment: §5.6 binds "
                 f"the approval to the recipient SET, and there is no set")
         snapshot_id = str(snap[0])
-        if state != "draft":
+        if state not in ("draft", "pending_approval"):
+            # `pending_approval` is approvable too (Q-19 door F3): after a
+            # reassess re-touch/invalidation the approval was CLEARED and
+            # the ruled "fresh gate" is exactly this act — the statespec's
+            # own lawful exit. Re-signing something already IN FLIGHT
+            # (approved/dispatching/active/terminal) stays refused: that
+            # would record a ceremony that did not happen.
             raise ValueError(
-                f"notice {notice_id!r} is {state!r}, not a draft: an "
-                f"approval is the act that MOVES a draft, and re-signing "
+                f"notice {notice_id!r} is {state!r}: an approval MOVES a "
+                f"draft or a re-touched pending_approval, and re-signing "
                 f"something already in flight would record a ceremony "
                 f"that did not happen")
     artifact = rendering_artifact(conn, tenant_id=tenant_id,
@@ -405,7 +411,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         approval_id = str(cur.fetchone()[0])
         cur.execute(
             "UPDATE spine.notices SET state = 'approved', approval_id = %s "
-            "WHERE tenant_id = %s AND notice_id = %s AND state = 'draft'",
+            # 'pending_approval' too (Q-19 door F3): after a reassess
+            # re-touch/invalidation the ruled "fresh gate" needs a DOOR —
+            # approve is the statespec's own lawful exit from
+            # pending_approval, and without this the state was a tombstone.
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND state IN ('draft','pending_approval')",
             (approval_id, tenant_id, notice_id))
         if cur.rowcount != 1:
             # **THE CAS IS DEFENSIVE AND ITS SABOTAGE SURVIVES —

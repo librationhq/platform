@@ -40,7 +40,29 @@ sorted; checked items are pruned once their proof is in the record.*
 > real producers; RED shakeouts = memberships are supersede-only BELIEFS
 > (per-test spaces, never cleanup) + approval_before_flight +
 > expiry_in_flight (§5.6's triad enforced by schema); SABOTAGE-proven
-> (band → always-ride → RED). (The ORIGINAL spec, kept:** the ruling verbatim in the Queue ("it depends on
+> (band → always-ride → RED). **THE DOOR REFUSED `eb80c55` (2 P1 + 3 P2,
+> every one fail-closed — nobody unseen reachable anywhere) AND ALL ARE
+> CURED (this commit):** F1 the ride was RECORD-ONLY at the wire (its
+> fresh seal bricks `proceed_to_wire`'s signed-vs-newest leg forever) and
+> my witness proved "fence green" via `current_epoch`, which LACKS that
+> leg — a false witness, now INVERTED (the witness asserts EpochStale at
+> the real fence after a ride) + honest prose in reassess/dispatch: the
+> band-aware fence leg (signed→newest through the unratified delta row)
+> lands with G-21, FOUNDER'S EYES FIRST. F2 "content-change invalidation
+> is STRUCTURAL" was FALSE (digest binds membership only; compose.py
+> names content as its own missing piece) — deleted, gap pointed-at. F3
+> `pending_approval` was EXIT-LESS — `record_approval` now accepts it
+> (the statespec's own lawful approve exit; in-flight still refused);
+> the ruled FRESH GATE has its door, witnessed (re-approval → approved).
+> F4 churn nets ride as "addition" — prose made true (NOT conservative
+> under churn; a future fence trusting these rows without set-diff = P0,
+> stated where the fence will be built). F5 cross-card CAS — the
+> notice↔card binding verified, refused loudly. + P3s: int() floors the
+> band (banker's-round overrun); assert_session_tenant leads; the CAS now
+> PINS the approval_id (ABA live since F3 opened re-approval). FOUNDER
+> NOTES docketed: previous_count=0 +20 rides (letter of the band — his
+> eyes); the G-21 fence leg is his review before delivery. (The ORIGINAL
+> spec, kept:** the ruling verbatim in the Queue ("it depends on
 > what changed"): criteria/content change after approval → INVALIDATES
 > (a DOMAIN EVENT under CAS like `route/apply._commit`; not-yet-
 > dispatched notice → back to `pending_approval`; `notice_active` → a

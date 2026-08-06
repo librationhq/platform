@@ -20,6 +20,7 @@ the `notice_active` → corrected-revision branch — unreachable until
 delivery (G-21) makes `notice_active` reachable; `reassess_notice`
 REFUSES it by name rather than pretending.
 """
+import json
 import pathlib
 import sys
 import unittest
@@ -31,7 +32,8 @@ import psycopg  # noqa: E402
 
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
-from packages.spine.notify.dispatch import current_epoch, EpochStale  # noqa: E402
+from packages.spine.notify.dispatch import (  # noqa: E402
+    EpochStale, claim_for_send, current_epoch, proceed_to_wire)
 from packages.spine.notify.reassess import reassess_notice  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -126,9 +128,26 @@ class Reassess(unittest.TestCase):
                         "card_id=%s AND literal='impact.reassessed'", (card,))
             self.assertEqual(cur.fetchone()[0], 1,
                              "the second look is not in the record")
-        # the standing approval still authorizes: the fence stays green.
+        # THE WIRE-TRUTH, not the false witness the door refused: the
+        # notice stays approved and `current_epoch` alone reads green —
+        # but the ride's own fresh seal moved the card's newest snapshot,
+        # so the REAL fence (`proceed_to_wire`'s signed-vs-newest leg)
+        # refuses FOREVER. Fail-closed (nobody unseen reachable); the
+        # ride is RECORD-ONLY until the band-aware leg lands with G-21.
         current_epoch(self.conn, tenant_id=T1,
                       notice_id=drafted["notice_id"])
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+            outbox = str(cur.fetchone()[0])
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-q19", lease_seconds=60)
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                            claimant="worker-q19")
 
     def test_OUT_OF_BAND_growth_RETOUCHES_the_approver(self):
         card, drafted = self._approved_notice("band", people=3)
@@ -150,6 +169,18 @@ class Reassess(unittest.TestCase):
         with self.assertRaises(EpochStale):
             current_epoch(self.conn, tenant_id=T1,
                           notice_id=drafted["notice_id"])
+        # ...and the ruled FRESH GATE has a DOOR (door F3): the approver
+        # re-sees and re-approves — approve is the statespec's own lawful
+        # exit from pending_approval, now implemented.
+        approval2 = record_approval(
+            self.conn, tenant_id=T1, notice_id=drafted["notice_id"],
+            approver_ref=APPROVER, reason="re-seen after the growth")
+        self.assertTrue(approval2)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+                        (drafted["notice_id"],))
+            self.assertEqual(cur.fetchone()[0], "approved",
+                             "the fresh gate did not re-open")
 
     def test_a_CRITERIA_change_INVALIDATES(self):
         card, drafted = self._approved_notice("crit", people=3)

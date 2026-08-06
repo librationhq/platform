@@ -97,8 +97,16 @@ paid, and this one was decided before it was raised.**
     approval"* (+10% or +20 members — a seed stated in the law itself,
     so Q-22's "no ratified value" does not cover it). This fence
     refuses ANY new assessment, so a within-band recompute fails closed
-    forever: `signed_snapshot_id` is immutable, newest only moves
-    forward, and nothing returns the notice to `pending_approval`.
+    forever: `signed_snapshot_id` is immutable and newest only moves
+    forward. (`reassess.py` now DOES return an invalidated/re-touched
+    notice to `pending_approval` — Q-19 — but a RIDING recompute keeps
+    the approval while its own fresh seal still bricks this leg, so the
+    ride is RECORD-ONLY at the wire until this fence learns the band:
+    a signed→newest link through an unratified within-band
+    `impact_deltas('reassessed','addition')` row. That band-aware leg
+    lands with G-21, founder's eyes first — and it must NOT trust the
+    count-based rows blindly: netting churn records replacements as
+    "addition" (Q-19 door F4), which is P0 the day a fence believes it.)
     **The direction is right — refusing beats sending over an audience
     no human blessed — but the silence is not.**
   * **A NOTICE PAST `approved` CAN NEVER BE WORKED.** The fence requires

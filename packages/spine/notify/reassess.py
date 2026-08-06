@@ -12,9 +12,11 @@ whatever it concluded, and then does what the founder ruled:
       stale `approval_id` is cleared, and the dispatch fence
       (`current_epoch`: `state != 'approved'` → EpochStale) refuses the
       old authorization from that moment. A domain event the approver
-      must re-see — never a silent rewrite. (A CONTENT change is already
-      structural at the fence: the approval binds the sealed snapshot
-      digest, so changed content fails the fence's own legs.)
+      must re-see — never a silent rewrite. (The ruling's CONTENT half is
+      NOT discharged here or anywhere: the snapshot digest binds
+      MEMBERSHIP evidence only — `compose.py`'s own header names content
+      as the missing piece its hash can never break. It stays named,
+      not claimed.)
   (b) a WITHIN-BAND, growth-only membership delta under UNCHANGED
       criteria → **RIDES** the standing approval (§5.6/B-5, §7d row 7:
       within +10% OR +20 members): recorded as an UNRATIFIED
@@ -26,11 +28,15 @@ whatever it concluded, and then does what the founder ruled:
       unratified — → **RE-TOUCHES** the approver: the same CAS back to
       `pending_approval`, a fresh gate.
 
-**THE DELTA IS COUNT-BASED (ceiling, named):** classification compares the
-sealed recipient COUNTS, so a churn that nets within-band (adds and drops
-balancing) reads as pure addition. The upgrade path is a set-diff over the
-sealed people lists; until then the conservative edge holds — any NET
-shrink re-touches.
+**THE DELTA IS COUNT-BASED (ceiling, named — and NOT conservative under
+churn, Q-19 door F4):** classification compares sealed recipient COUNTS,
+so replacements netting within band ride as "addition" — 3-for-3 churn
+records `+0 within band` while three removals really happened; only a NET
+shrink re-touches. The truth stays recoverable from the sealed snapshots,
+and today's fence refuses every post-reassess send anyway (F1), so nobody
+unseen is reachable — but any future band-aware fence MUST NOT trust
+these rows without the set-diff upgrade (over the sealed people lists);
+that trust would be a P0.
 
 **NOT BUILT (named, G-21-gated):** the `notice_active` → `corrected`
 REVISION branch. Nothing can reach `notice_active` until delivery exists,
@@ -44,6 +50,7 @@ import json
 from datetime import datetime
 
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+from packages.spine.tenancy import assert_session_tenant
 
 
 def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
@@ -53,8 +60,23 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     recipient_count, previous_count}` where classification ∈
     `rides | retouch | invalidated`."""
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        # the notice↔card BINDING is verified, not trusted (door F5: a
+        # caller pairing card X with card Y's notice CAS'd Y's notice and
+        # recorded the event on X).
+        cur.execute("SELECT card_id FROM spine.notices WHERE "
+                    "tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id))
+        bound = cur.fetchone()
+        if bound is None:
+            raise ValueError(f"no notice {notice_id!r} in this tenant")
+        if str(bound[0]) != str(card_id):
+            raise ValueError(
+                f"notice {notice_id!r} belongs to card {bound[0]!r}, not "
+                f"{card_id!r} — refusing a cross-card reassessment")
         cur.execute(
-            "SELECT n.state, s.criteria_version, s.recipient_count "
+            "SELECT n.state, n.approval_id, s.criteria_version, "
+            "s.recipient_count "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
             "JOIN spine.impact_snapshots s "
@@ -63,19 +85,19 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
             (tenant_id, notice_id))
         row = cur.fetchone()
     if row is None:
-        # no approved baseline to diff against: a draft/pending notice has
-        # no approval joined, and reassessment is ABOUT an approval.
+        # the notice exists (bound above) but joins no approval: a
+        # draft/pending notice has no approved baseline, and reassessment
+        # is ABOUT an approval.
         with conn.cursor() as cur:
             cur.execute("SELECT state FROM spine.notices WHERE "
                         "tenant_id = %s AND notice_id = %s",
                         (tenant_id, notice_id))
-            found = cur.fetchone()
-        state = found[0] if found else None
+            state = cur.fetchone()[0]
         raise ValueError(
             f"notice {notice_id!r} is {state!r} with no approved baseline — "
             "reassessment diffs against an APPROVAL; run assess_and_draft "
             "for a first look")
-    state, approved_criteria, previous_count = row
+    state, baseline_approval, approved_criteria, previous_count = row
     if state == "notice_active":
         raise ValueError(
             "the notice is ACTIVE: its second look is the corrected-REVISION "
@@ -104,8 +126,10 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         # 0007: a removal cannot ride unratified — the approver re-sees.
         classification = "retouch"
         cause = f"audience shrank by {-delta} (removals never ride)"
-    elif delta <= max(round(previous_count * 0.10), 20):
-        # §7d row 7's band: within +10% OR +20 members.
+    elif delta <= max(int(previous_count * 0.10), 20):
+        # §7d row 7's band: within +10% OR +20 members. int() floors:
+        # banker's round() admitted a 1-member overrun past BOTH prongs
+        # at half-boundaries (door P3).
         classification = "rides"
         cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
     else:
@@ -116,11 +140,17 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         with conn.cursor() as cur:
             if classification in ("invalidated", "retouch"):
                 # THE CAS — the approval is re-seen, never silently kept.
+                # the CAS pins the APPROVAL, not just the state (door
+                # P3, live since F3 opened re-approval): a classification
+                # diffed against approval A must not move a notice that
+                # has since been re-approved as B — refuse and let the
+                # caller re-diff against the approval that now stands.
                 cur.execute(
                     "UPDATE spine.notices SET state = 'pending_approval', "
                     "approval_id = NULL WHERE tenant_id = %s AND "
-                    "notice_id = %s AND state = 'approved'",
-                    (tenant_id, notice_id))
+                    "notice_id = %s AND state = 'approved' "
+                    "AND approval_id = %s",
+                    (tenant_id, notice_id, baseline_approval))
                 if cur.rowcount != 1:
                     raise ValueError(
                         f"notice {notice_id!r} moved out of 'approved' "
