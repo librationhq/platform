@@ -63,13 +63,33 @@ sorted; checked items are pruned once their proof is in the record.*
 > **⏱ CURRENT STATE — 2026-08-06 ~05:45 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (step 3 COMPLETE — Merkle + REAL RFC-3161 anchor,
-> born-anchored), on `95a25c4`. **Gate GREEN this turn: oracle RESULT
-> GREEN, EXIT=0** over migrations `0001`–`0065`. Clean. **Progress: 1a
-> done · step 2 (hash chain) done + door-admitted · step 3 (Merkle + a
-> REAL, offline-verifiable RFC-3161 timestamp) built + gate-green, door
-> next · steps 4 (standalone verifier) + 5 (export) remain. Front wire
-> 1b/1c founder-blocked on Q-14.**
+> Head = **THIS commit** (step 4 — the STANDALONE VERIFIER), on `b040145`
+> (steps 2+3 door-confirmed). **Gate GREEN this turn: oracle RESULT GREEN,
+> EXIT=0** over migrations `0001`–`0065`. Clean. **Progress: 1a done ·
+> step 2 (hash chain) + step 3 (Merkle + REAL RFC-3161 anchor) BOTH
+> door-confirmed · step 4 (the standalone verifier — a skeptic verifies
+> the whole proof OFFLINE, importing nothing from our producers; closes
+> step 2's F1) built + gate-green, door next · only step 5 (the sealed
+> export FILE) remains for a complete proof spine. Front wire 1b/1c
+> founder-blocked on Q-14.**
+>
+> **▶ STEP 4 — ✅ THE STANDALONE VERIFIER BUILT + gate-GREEN (this commit);
+> door NEXT.** NEW `packages/spine/proof/verify.py` (+ `__init__.py`) —
+> PURE, imports NOTHING from `store/fold|merkle|anchor` (owes them no
+> trust): `verify_export(export) -> VerifyResult{ok, failed_layer,
+> detail}` checks four independent layers — (a) CANONICAL: re-derive
+> `canonical_bytes` from each event's own columns (tenant_id/seq/card_id/
+> literal/actor/payload) == stored (CLOSES step 2's F1 residual — the
+> bytes reflect the event); (b) CHAIN: `row_hash == sha256(prev‖canonical)`
+> + prev-linkage; (c) MERKLE: recompute RFC 6962 root over the card's
+> PER-CARD leaves, link checkpoint→card BY ROOT (step-3 door's F2); (d)
+> TIMESTAMP: `openssl ts -verify` the token over the root vs the exported
+> CA. `tests/test_proof_verify.py` (fresh tenant + local test-TSA): a real
+> export VERIFIES; then a tampered payload / row_hash / checkpoint-root /
+> token each FAILS at its NAMED layer; a verifier sabotage (skip
+> canonical) was caught. **NOT DONE:** the on-disk export FORMAT is step 5
+> (here the export is a dict the witness builds from the DB); the
+> production TSA is a founder choice; a DOOR has not seen the verifier.
 >
 > **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
 > OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are
