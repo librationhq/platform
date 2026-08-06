@@ -20,9 +20,11 @@ yet; such an export fails COVERAGE in the verifier rather than passing a
 partial proof as whole.
 
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
-tenant — the export would anchor nothing). Per-card coverage is the verifier's
-job (its COVERAGE layer): in a multi-card tenant, exporting an unanchored card
-yields an export the verifier rejects at COVERAGE — never a false green.
+tenant — the export would anchor nothing). Rejecting an unanchored card is the
+verifier's job: a card that HAS events but no matching checkpoint fails at its
+MERKLE layer (its recomputed leaves match no stored `card_merkle` root), and a
+`card_id=NULL` system event with no anchor fails at COVERAGE — never a false
+green either way.
 
 **SERIALIZATION.** The bytea columns (`canonical_bytes`, `prev_hash`,
 `row_hash`, `leaf_hash`, `root_hash`) travel as base64 strings; `payload` is

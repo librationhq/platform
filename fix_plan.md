@@ -63,23 +63,22 @@ sorted; checked items are pruned once their proof is in the record.*
 > **⏱ CURRENT STATE — 2026-08-06 ~07:40 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = `7a39325` (the step-4 verifier cure), which the RE-DOOR then
-> **ADMITTED** — 8 crafted forgeries all FAILED at the right layer, the
-> one live-looking attack (jsonb float expansion) proved UNREACHABLE
-> through the real producer, no P0/P1, four P3/informational residuals.
-> **Step 5 is BUILT + GATE-GREEN (oracle RESULT GREEN, EXIT=0) and
-> committed this turn.** Progress: 1a done · steps 2 (hash chain), 3
-> (Merkle + REAL RFC-3161 anchor), 4 (the standalone verifier,
-> CALLER-PINNED CA) ALL DOOR-CONFIRMED · step 5 (`export_card` →
-> `write_export`/`read_export`: a real card's sealed proof written to a
-> FILE a skeptic verifies OFFLINE with no DB) RED-first + sabotage-checked,
-> **GATE-GREEN this turn**, a fresh DOOR next. **With step 5 door-confirmed
-> the PROOF
-> SPINE (steps 2–5) is COMPLETE end to end.** Front wire 1b/1c
-> founder-blocked on Q-14.
+> Head = `44af312` (proof spine STEP 5, committed + pushed, GATE-GREEN),
+> now **DOOR-CONFIRMED (ADMIT — no P0/P1/P2)**. **THE PROOF SPINE (steps
+> 2–5) IS COMPLETE END TO END and adversarially door-confirmed at every
+> rung.** Progress: 1a done · step 2 (per-tenant hash chain) · step 3
+> (per-card RFC-6962 Merkle + REAL RFC-3161 anchor, born-anchored) · step
+> 4 (the standalone verifier, CALLER-PINNED CA; RE-DOOR ADMITTED) · step 5
+> (`export_card` → `write_export`/`read_export`: a real card's sealed
+> proof written to a FILE a skeptic verifies OFFLINE with no DB and no
+> trust in our code) — ALL DOOR-CONFIRMED. **NEXT is the FOUNDER'S, not
+> mine:** the front wire (seam 1b: intake→routing→compose→approve→token)
+> is founder-BLOCKED on Q-14; G-21 delivery + the PULSE→real-frontend
+> surface are founder-sequenced; the production TSA provider + which CA a
+> skeptic pins are his choices. Loop stop recorded after the surface.
 >
-> **▶ STEP 5 — ✅ THE SEALED PROOF-REPORT EXPORT (this commit), RED-first +
-> sabotage-checked, GATE-GREEN; a fresh DOOR pending.**
+> **▶ STEP 5 — ✅ THE SEALED PROOF-REPORT EXPORT (`44af312`), RED-first +
+> sabotage-checked, GATE-GREEN + DOOR-CONFIRMED (ADMIT — no P0/P1/P2).**
 > `packages/spine/proof/export.py` — `export_card(conn, *, tenant_id,
 > card_id) -> dict` reads a card's sealed proof (the tenant's FULL
 > genesis-rooted chain + every card's Merkle leaves + every checkpoint)
@@ -89,9 +88,12 @@ sorted; checked items are pruned once their proof is in the record.*
 > `validate=True` (a corrupt bundle is RAISED, never silently munged) and
 > reconstitutes the bytes so the DOOR-CONFIRMED `verify_export` consumes
 > the file UNCHANGED. `export_card` REFUSES the total-absence case (no
-> checkpoint at all → raises); per-card coverage stays the verifier's
-> COVERAGE job (a multi-card tenant's unanchored card yields an export the
-> verifier rejects at COVERAGE — never a false green).
+> checkpoint at all → raises); rejecting an unanchored card is the
+> verifier's job — a card that HAS events but no matching checkpoint fails
+> at MERKLE (its recomputed leaves match no stored `card_merkle` root), a
+> `card_id=NULL` system event with no anchor fails at COVERAGE — never a
+> false green (the step-5 door's P3-1: failing the earlier layer is
+> strictly safer).
 > `tests/test_proof_export.py`: a real walk → export → FILE → read →
 > `verify_export(…, trusted_ca_pem=<pinned>)` PASSES; the unanchored card
 > (pre-checkpoint) is REFUSED; a tampered `row_hash` byte IN THE FILE
@@ -111,7 +113,19 @@ sorted; checked items are pruned once their proof is in the record.*
 > consistency proof that does not exist yet; the production TSA + the CA a
 > skeptic pins remain founder/config choices; malformed-bundle inputs
 > RAISE (fail-closed) rather than returning a named layer (step-4 door's
-> P3, inherited).
+> P3, inherited). **DOOR ADMITTED (2026-08-06, `44af312`):** a fresh
+> source-only max-effort door ran 40/40 live attacks against the REAL code
+> + real Postgres + real `openssl` tokens — round-trip fidelity
+> (unicode/emoji/ZWJ, 30-digit ints, floats, deep nesting; `read_export ∘
+> write_export` byte-identical to an in-memory decode), fail-closed on 18
+> malformed bundles (none EVER green), tamper at every layer, and a
+> sibling-rogue-TSA token (RED vs the pinned CA, green ONLY vs the rogue's
+> own — the out-of-band pin IS the gate). It proved green is UNFORGEABLE
+> when the CA is pinned honestly, and the tenancy cure genuinely closes the
+> silent-zero (unset/mismatched GUC → `export_card` RAISES). Verdict: no
+> P0/P1/P2; three P3s — P3-1 the COVERAGE→merkle wording (FIXED here),
+> P3-2 the `ca_cert_pem` described-but-never-emitted (disclosed, `verify`
+> ignores it), P3-3 malformed-raises (inherited). Record judged HONEST.
 >
 > **▶ STEP 4 — ✅ THE STANDALONE VERIFIER; FIRST DOOR REFUSED, CURED, NOW
 > DOOR-CONFIRMED (`7a39325`).** `packages/spine/proof/verify.py` (+
