@@ -69,6 +69,60 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     nobody). The notice is a `draft`: it cannot fly until a named human
     approves.
     """
+    assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
+                       entities=entities, now=now)
+    snapshot_id = assessed["snapshot_id"]
+    margin_expanded = assessed["margin_expanded"]
+    recipient_count = assessed["recipient_count"]
+
+    # **§5.5 FORBIDS A SILENT ZERO: an empty result is a RECORDED
+    # determination, never a default.** The seal above records it —
+    # recipient_count 0, with the audience's `entities_without_people` /
+    # `..._all_excluded` saying WHY — so "nobody" is an auditable fact.
+    # (§5.5's stronger disposition `no_impact_beyond_repair` is an
+    # operator judgement this orchestrator does not make; it seals the
+    # count-0 assessment and drafts NO notice to nobody.) A door found the
+    # first version drafting to an empty audience anyway.
+    if recipient_count == 0:
+        return {"snapshot_id": snapshot_id, "notice_id": None,
+                "recipient_count": 0, "margin_expanded": margin_expanded}
+
+    # ── §5.6 composition: a DRAFT, awaiting a named human ──
+    # **RE-RUNNING IS NOT IDEMPOTENT (named residual, F4):** a second
+    # call seals a second snapshot and drafts a second notice on slot 0.
+    # The lawful second-assessment path is `reassess.py` (Q-19, RULED,
+    # BUILT): a second look at an APPROVED notice goes there — this
+    # orchestrator stays single-assessment. Stacked drafts remain a
+    # residual, not an UNAUTHORIZED-reach hazard: a STALE draft (bound to
+    # an older snapshot) fails closed at the dispatch fence's
+    # signed-snapshot leg. It is also not atomic across
+    # producers (F6): `seal_assessment` and `compose_notice` each commit
+    # their own transaction, so a crash between leaves a harmless orphan
+    # snapshot with no notice — nothing a re-run cannot supersede.
+    with conn.cursor() as cur:
+        # The notice hangs off an audience slot; the assessment IS what
+        # defines slot 0 for this card, so ensure it exists.
+        cur.execute(
+            "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+            "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
+    notice_id = compose_notice(
+        conn, tenant_id=tenant_id, card_id=card_id, audience_idx=0,
+        owner_ref=owner_ref)
+
+    return {"snapshot_id": snapshot_id, "notice_id": notice_id,
+            "recipient_count": recipient_count,
+            "margin_expanded": margin_expanded}
+
+
+def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
+            now: datetime, criteria_version: str = CRITERIA_VERSION) -> dict:
+    """§5.5 steps 1-6, ONCE, for both orchestrators — `assess_and_draft`
+    (the first look) and `reassess.py::reassess_notice` (Q-19's second
+    look). Extracted rather than copied: a second copy of this
+    orchestration is a second thing to keep true, and the one that moves
+    real audiences wins when they disagree (`route/apply.py`'s lesson).
+    Returns `{snapshot_id, audience, margin_expanded, recipient_count}`.
+    """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # The release in force is the criteria engine's context too —
@@ -123,7 +177,7 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
 
     # ── step 6: seal into impact.assessed (the only irreversible act) ──
     snapshot_id = seal_assessment(
-        conn, audience=audience, criteria_version=CRITERIA_VERSION,
+        conn, audience=audience, criteria_version=criteria_version,
         registry_thresholds={
             # This computation consumes neither, and says so rather than
             # inventing a value — the `not_consumed()` discipline.
@@ -146,50 +200,6 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
         expansion.thresholds.get("doubt_expansion", {}).get("doubt", False))
 
     people = audience.people or ()
-    recipient_count = len(people)
-
-    # **§5.5 FORBIDS A SILENT ZERO: an empty result is a RECORDED
-    # determination, never a default.** The seal above records it —
-    # recipient_count 0, with the audience's `entities_without_people` /
-    # `..._all_excluded` saying WHY — so "nobody" is an auditable fact.
-    # (§5.5's stronger disposition `no_impact_beyond_repair` is an
-    # operator judgement this orchestrator does not make; it seals the
-    # count-0 assessment and drafts NO notice to nobody.) A door found the
-    # first version drafting to an empty audience anyway.
-    if recipient_count == 0:
-        return {"snapshot_id": snapshot_id, "notice_id": None,
-                "recipient_count": 0, "margin_expanded": margin_expanded}
-
-    # ── §5.6 composition: a DRAFT, awaiting a named human ──
-    # **RE-RUNNING IS NOT IDEMPOTENT (named residual, F4):** a second
-    # call seals a second snapshot and drafts a second notice on slot 0.
-    # The lawful second-assessment path — `impact.reassessed{delta,cause}`,
-    # a within-band delta riding the standing approval vs. an out-of-band
-    # one re-touching the approver (Q-19, RULED) — is a separate unbuilt
-    # piece. This orchestrator is single-assessment; stacked drafts are a
-    # residual, not an UNAUTHORIZED-reach hazard: a STALE draft (bound to
-    # an older snapshot) fails closed at the dispatch fence's
-    # signed-snapshot leg. **A verification door showed the narrower
-    # truth: two stacked drafts approved AFTER both snapshots exist both
-    # bind the NEWEST snapshot and both reach `executed` — a double-send
-    # of the SAME current audience.** Benign — each is a deliberate
-    # named-human approval, §5.6a delivery is at-least-once, and no one
-    # outside the current authorized set is reached — but it is a
-    # double-send the fence does not prevent; Q-19's reassessment path is
-    # where one card stops stacking drafts. It is also not atomic across
-    # producers (F6): `seal_assessment` and `compose_notice` each commit
-    # their own transaction, so a crash between leaves a harmless orphan
-    # snapshot with no notice — nothing a re-run cannot supersede.
-    with conn.cursor() as cur:
-        # The notice hangs off an audience slot; the assessment IS what
-        # defines slot 0 for this card, so ensure it exists.
-        cur.execute(
-            "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
-            "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
-    notice_id = compose_notice(
-        conn, tenant_id=tenant_id, card_id=card_id, audience_idx=0,
-        owner_ref=owner_ref)
-
-    return {"snapshot_id": snapshot_id, "notice_id": notice_id,
-            "recipient_count": recipient_count,
-            "margin_expanded": margin_expanded}
+    return {"snapshot_id": snapshot_id, "audience": audience,
+            "margin_expanded": margin_expanded,
+            "recipient_count": len(people)}

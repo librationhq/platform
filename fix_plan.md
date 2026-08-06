@@ -23,8 +23,24 @@ sorted; checked items are pruned once their proof is in the record.*
 > named-deferred on parked Q-18; re-door ADMITTED, wording shipped).
 > FOUNDER COMMAND 2026-08-07: "keep going, don't stop or wait — /loop
 > autonomous."** THE LOOP IS OPEN. Build order (his rulings): ① **Q-19
-> MACHINERY (ACTIVE — ruled MINE, sequenced after arc step 1, which is
-> done; closes G-19):** the ruling verbatim in the Queue ("it depends on
+> MACHINERY — ✅ BUILT + gate-GREEN (this commit; DOOR running):
+> `notify/reassess.py::reassess_notice` — criteria change → INVALIDATE
+> (CAS approved→pending_approval, approval_id NULL; the fence then
+> EpochStale's the stale authorization — witnessed); growth-only within
+> max(10%, 20-members) of the approved count → RIDES + UNRATIFIED
+> `impact_deltas(kind='reassessed', direction='addition')` (0007's own
+> law: only rule-computed additions ride; 'expanded' = operator-ratified
+> beyond-rules); out-of-band or ANY shrink → RETOUCH (same CAS); every
+> branch seals a fresh snapshot via the SHARED `_assess` core (extracted
+> from draft.py — one orchestration, two callers) + stages ratified
+> `impact.reassessed`. NAMED: count-based delta (churn ceiling; upgrade =
+> set-diff over sealed people); `notice_active`→corrected REVISION branch
+> REFUSED by name until G-21 makes it reachable; content-change
+> invalidation is STRUCTURAL at the fence's digest legs. Witness 4/4 on
+> real producers; RED shakeouts = memberships are supersede-only BELIEFS
+> (per-test spaces, never cleanup) + approval_before_flight +
+> expiry_in_flight (§5.6's triad enforced by schema); SABOTAGE-proven
+> (band → always-ride → RED). (The ORIGINAL spec, kept:** the ruling verbatim in the Queue ("it depends on
 > what changed"): criteria/content change after approval → INVALIDATES
 > (a DOMAIN EVENT under CAS like `route/apply._commit`; not-yet-
 > dispatched notice → back to `pending_approval`; `notice_active` → a
