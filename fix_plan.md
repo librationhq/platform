@@ -112,9 +112,38 @@ sorted; checked items are pruned once their proof is in the record.*
 >      indirection), F4 (this block's stale "gate running" line), F5
 >      (cross-process → cross-connection wording), F6 (walk summary line:
 >      ONE resolved entity). Door P3 residuals accepted as named.
->   4. **1c (join) + the wire END TO END** → a real card walks
->      intake→understanding→routing→compose→approve→token into the proof
->      spine, stopping at `proceed_to_wire` (authorized, UNSENT).
+>   4. **▶ NEXT — 1c (the join): ONE continuous walk through the REAL
+>      producers, then PROVE that same card.** MEASURED so far: the back
+>      seam's witness EXISTS (`test_walking_skeleton.py`: assess_and_draft →
+>      record_approval → issue_token → claim_for_send → proceed_to_wire,
+>      AUTHORIZED-UNSENT) and the front seam's EXISTS (`test_walk_front.py`);
+>      `expand()` derives traversal from `graph.edge_expansion` (no literal
+>      edge list), person-terminal edges land in `spine.memberships`
+>      (residence/registration/role). THE JOIN (a WITNESS, not a new
+>      production "do-everything" function — the human approval gate in the
+>      middle is the point): intake `submit_report` (the REAL damper path)
+>      → card → `understand_and_route` (stubbed confident call, DURABLE
+>      breaker) → the outcome's entities + owner feed `assess_and_draft` →
+>      `record_approval` → `issue_token` → `claim_for_send` →
+>      `proceed_to_wire` (UNSENT) → **then fold_staging → checkpoint_card
+>      (local test-TSA) → export_card → write/read → verify_export GREEN:
+>      the WALKED card is PROVABLE** — arc step 1 joined to the proof
+>      spine. MEASURE FIRST at build: (a) which release `_release_in_force`
+>      picks for T1 vs the seeded campus release; (b) the seeded edges
+>      from `asset-elev-aspen-3` (which spaces it serves / which
+>      person-terminal edges exist) → seed memberships THERE, never invent
+>      edges; (c) whether submit_report's card is the card the walk must
+>      use (intake→card binding). Fresh-tenant-vs-T1 choice: the PROOF
+>      half needs a whole-tenant chain — likely walk on T1 (seeded campus)
+>      but fold/anchor/verify demand genesis-rooted chain on THAT tenant;
+>      if T1 carries other staged events, use the chain AS IS (fold folds
+>      tenant-wide) — measure, decide, state the choice in the witness.
+>      1c's api caller (if any production glue lands) must be ENUMERATED in
+>      the successor law's `walk_known` + carry its own fires-pattern
+>      witness (the piece-3 door's F1 law). RED-first, GATE, DOOR. **The
+>      web/ render harness (piece-2's elevated interstitial render + the
+>      consumer fail-open contract) stays a NAMED residual — piece 4's
+>      other half.**
 >
 > **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-05 ~23:3x IST. THIS
 > SUPERSEDES THE STALE BANNER BELOW AND SETS THE ARC.**
