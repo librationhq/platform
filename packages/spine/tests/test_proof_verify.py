@@ -2,19 +2,23 @@
 
 Builds an EXPORT from a real walk (chain → Merkle → RFC-3161 anchor) and
 runs `proof/verify.py` over it with NO producer imports — the skeptic's
-path. The export PASSES; then each layer is TAMPERED (a payload byte, a
-row_hash, a checkpoint root, the token) and the verifier FAILS AT THE
-RIGHT LAYER, naming which guarantee broke. A verifier that could not
-catch a tamper is theatre; these four tampers are its proof.
+path. The CA is PINNED by the caller (never read from the export). The
+honest export PASSES; then each layer is TAMPERED and the verifier FAILS
+AT THE RIGHT LAYER — including a door's forgeries: a token that does not
+chain to the pinned CA (TIMESTAMP), and a fabricated UNANCHORED event
+riding along (COVERAGE). A verifier that could be satisfied by a
+self-authored bundle, or that blesses an unanchored event, is worse than
+none — these tampers are its proof.
 
-**ISOLATED TENANT** + a LOCAL test-TSA CA (the fixture). **NOT DONE
-HERE:** the on-disk export FORMAT (step 5) — here the export is a dict
-the witness builds from the DB; step 5 seals it to a file a skeptic and
-the PULSE demo consume. The production TSA is still a founder/config
-choice (step 3).
+**ISOLATED TENANT** + a LOCAL test-TSA CA (the fixture) the caller trusts
+out of band, and a SECOND, untrusted CA (the forger's). **NOT DONE HERE:**
+the on-disk export FORMAT (step 5). The production TSA + which CA a skeptic
+pins are founder/config choices (step 3).
 """
-import copy
 import base64
+import copy
+import hashlib
+import json
 import os
 import pathlib
 import shutil
@@ -96,11 +100,24 @@ class ProofVerify(unittest.TestCase):
                 (TENANT, RELEASE, cls.ontology))
         cls.tsa_dir = tempfile.mkdtemp(prefix="libration-verify-tsa-")
         _generate_local_tsa(cls.tsa_dir)
+        with open(os.path.join(cls.tsa_dir, "ca.crt"), "rb") as f:
+            cls.trusted_ca = f.read()
+        # A SECOND, UNTRUSTED CA — the forger's. A token chaining only to
+        # this must be rejected when the caller pins the real CA.
+        cls.other_dir = tempfile.mkdtemp(prefix="libration-other-ca-")
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-keyout",
+             "o.key", "-out", "o.crt", "-days", "1", "-nodes", "-subj",
+             "/CN=Some Other CA"],
+            check=True, capture_output=True, cwd=cls.other_dir, timeout=30)
+        with open(os.path.join(cls.other_dir, "o.crt"), "rb") as f:
+            cls.other_ca = f.read()
 
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
         shutil.rmtree(cls.tsa_dir, ignore_errors=True)
+        shutil.rmtree(cls.other_dir, ignore_errors=True)
 
     def _walk(self):
         with self.conn.cursor() as cur:
@@ -153,45 +170,82 @@ class ProofVerify(unittest.TestCase):
                         "WHERE tenant_id = %s", (TENANT,))
             checkpoints = [{"root_hash": bytes(r), "tsa1_ref": t}
                            for r, t in cur.fetchall()]
-        with open(os.path.join(self.tsa_dir, "ca.crt"), "rb") as f:
-            ca_pem = f.read()
         return {"events": events, "card_merkle": card_merkle,
-                "checkpoints": checkpoints, "ca_cert_pem": ca_pem}
+                "checkpoints": checkpoints}
 
-    def test_a_real_export_VERIFIES_and_each_TAMPER_fails_at_its_layer(self):
+    def test_a_real_export_VERIFIES_and_every_forgery_FAILS(self):
         export = self._build_export()
+        ca = self.trusted_ca
 
-        # the honest export verifies, every layer.
-        r = verify_export(export)
+        # the honest export verifies, against the PINNED CA, every layer.
+        r = verify_export(export, trusted_ca_pem=ca)
         self.assertTrue(r.ok, f"a real export failed to verify: {r.detail}")
 
-        # (a) CANONICAL — a changed payload no longer produces the stored
-        # canonical bytes.
+        # (a) CANONICAL — a changed payload no longer produces the bytes.
         e = copy.deepcopy(export)
         e["events"][0]["payload"] = {"tampered": "yes"}
-        self.assertEqual(verify_export(e).failed_layer, "canonical",
-                         "a tampered payload was not caught at canonical")
+        self.assertEqual(verify_export(e, trusted_ca_pem=ca).failed_layer,
+                         "canonical", "tampered payload not caught")
 
         # (b) CHAIN — a changed row_hash breaks sha256(prev‖canonical).
         e = copy.deepcopy(export)
         e["events"][-1]["row_hash"] = b"\x00" * 32
-        self.assertEqual(verify_export(e).failed_layer, "chain",
-                         "a tampered row_hash was not caught at chain")
+        self.assertEqual(verify_export(e, trusted_ca_pem=ca).failed_layer,
+                         "chain", "tampered row_hash not caught")
 
         # (c) MERKLE — a changed checkpoint root matches no card's root.
         e = copy.deepcopy(export)
         e["checkpoints"][0]["root_hash"] = b"\x11" * 32
-        self.assertEqual(verify_export(e).failed_layer, "merkle",
-                         "a tampered checkpoint root was not caught at merkle")
+        self.assertEqual(verify_export(e, trusted_ca_pem=ca).failed_layer,
+                         "merkle", "tampered checkpoint root not caught")
 
         # (d) TIMESTAMP — a corrupted token no longer verifies.
         e = copy.deepcopy(export)
         tok = bytearray(base64.b64decode(e["checkpoints"][0]["tsa1_ref"]))
         tok[100] ^= 0xFF
         e["checkpoints"][0]["tsa1_ref"] = base64.b64encode(bytes(tok)).decode()
-        self.assertEqual(verify_export(e).failed_layer, "timestamp",
-                         "a corrupted RFC-3161 token was not caught at "
-                         "timestamp")
+        self.assertEqual(verify_export(e, trusted_ca_pem=ca).failed_layer,
+                         "timestamp", "corrupted token not caught")
+
+        # (P0) FORGERY — the trust anchor is PINNED by the caller, NOT the
+        # export. A token that chains only to some OTHER CA (a forger's own)
+        # must be rejected when the skeptic pins the real CA. This is the
+        # whole point: a self-authored bundle cannot verify.
+        self.assertEqual(
+            verify_export(export, trusted_ca_pem=self.other_ca).failed_layer,
+            "timestamp",
+            "a token not chaining to the PINNED CA was accepted — the "
+            "verifier trusted the wrong anchor")
+
+        # (e) COVERAGE — a fabricated UNANCHORED event (a valid canonical +
+        # chain, card_id NULL, covered by no checkpoint) must NOT ride
+        # inside a green proof.
+        e = copy.deepcopy(export)
+        last = e["events"][-1]
+        envelope = {"tenant_id": last["tenant_id"], "seq": last["seq"] + 1,
+                    "card_id": None, "literal": "access.export_generated",
+                    "actor": {"type": "system_job", "ref": "forger"},
+                    "payload": {"forged": True}}
+        canon = json.dumps(envelope, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=True).encode()
+        rh = hashlib.sha256(last["row_hash"] + canon).digest()
+        e["events"].append({
+            "event_id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+            "tenant_id": last["tenant_id"], "seq": last["seq"] + 1,
+            "card_id": None, "literal": "access.export_generated",
+            "actor_type": "system_job", "actor_ref": "forger",
+            "payload": {"forged": True}, "canonical_bytes": canon,
+            "prev_hash": last["row_hash"], "row_hash": rh})
+        r = verify_export(e, trusted_ca_pem=ca)
+        self.assertEqual(r.failed_layer, "coverage",
+                         "a fabricated unanchored event rode inside a green "
+                         f"proof (result: {r.failed_layer}/{r.detail})")
+
+        # (P1-1) NO ANCHOR — an export with no checkpoint proves nothing.
+        e = copy.deepcopy(export)
+        e["checkpoints"] = []
+        self.assertFalse(verify_export(e, trusted_ca_pem=ca).ok,
+                         "an export anchoring nothing verified green")
 
 
 if __name__ == "__main__":

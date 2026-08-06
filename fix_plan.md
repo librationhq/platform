@@ -63,33 +63,44 @@ sorted; checked items are pruned once their proof is in the record.*
 > **⏱ CURRENT STATE — 2026-08-06 ~05:45 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (step 4 — the STANDALONE VERIFIER), on `b040145`
-> (steps 2+3 door-confirmed). **Gate GREEN this turn: oracle RESULT GREEN,
-> EXIT=0** over migrations `0001`–`0065`. Clean. **Progress: 1a done ·
-> step 2 (hash chain) + step 3 (Merkle + REAL RFC-3161 anchor) BOTH
+> Head = **THIS commit** (step-4 verifier CURED after its first door
+> REFUSED a P0), on `61ed0eb`. **Gate GREEN this turn: oracle RESULT
+> GREEN, EXIT=0** over migrations `0001`–`0065`. Clean. **Progress: 1a
+> done · step 2 (hash chain) + step 3 (Merkle + REAL RFC-3161 anchor) BOTH
 > door-confirmed · step 4 (the standalone verifier — a skeptic verifies
-> the whole proof OFFLINE, importing nothing from our producers; closes
-> step 2's F1) built + gate-green, door next · only step 5 (the sealed
-> export FILE) remains for a complete proof spine. Front wire 1b/1c
-> founder-blocked on Q-14.**
+> the whole proof OFFLINE, trusting a CALLER-PINNED CA, not the export's
+> own; closes step 2's F1) built, first door REFUSED (it trusted the
+> export's own CA → a forgery verified) then CURED + gate-green, RE-DOOR
+> next · only step 5 (the sealed export FILE) remains for a complete proof
+> spine. Front wire 1b/1c founder-blocked on Q-14.**
 >
-> **▶ STEP 4 — ✅ THE STANDALONE VERIFIER BUILT + gate-GREEN (this commit);
-> door NEXT.** NEW `packages/spine/proof/verify.py` (+ `__init__.py`) —
-> PURE, imports NOTHING from `store/fold|merkle|anchor` (owes them no
-> trust): `verify_export(export) -> VerifyResult{ok, failed_layer,
-> detail}` checks four independent layers — (a) CANONICAL: re-derive
-> `canonical_bytes` from each event's own columns (tenant_id/seq/card_id/
-> literal/actor/payload) == stored (CLOSES step 2's F1 residual — the
-> bytes reflect the event); (b) CHAIN: `row_hash == sha256(prev‖canonical)`
-> + prev-linkage; (c) MERKLE: recompute RFC 6962 root over the card's
-> PER-CARD leaves, link checkpoint→card BY ROOT (step-3 door's F2); (d)
-> TIMESTAMP: `openssl ts -verify` the token over the root vs the exported
-> CA. `tests/test_proof_verify.py` (fresh tenant + local test-TSA): a real
-> export VERIFIES; then a tampered payload / row_hash / checkpoint-root /
-> token each FAILS at its NAMED layer; a verifier sabotage (skip
-> canonical) was caught. **NOT DONE:** the on-disk export FORMAT is step 5
-> (here the export is a dict the witness builds from the DB); the
-> production TSA is a founder choice; a DOOR has not seen the verifier.
+> **▶ STEP 4 — ✅ THE STANDALONE VERIFIER; FIRST DOOR REFUSED, NOW CURED
+> (this commit), gate-GREEN.** `packages/spine/proof/verify.py` (+
+> `__init__.py`) — PURE, imports NOTHING from `store/fold|merkle|anchor`:
+> `verify_export(export, *, trusted_ca_pem) -> VerifyResult{ok,
+> failed_layer, detail}` checks FIVE layers — (a) CANONICAL (re-derive
+> `canonical_bytes` from each event's columns == stored; CLOSES step 2's
+> F1); (b) CHAIN (`row_hash == sha256(prev‖canonical)`, genesis-rooted);
+> (c) MERKLE (RFC 6962 root over the card's PER-CARD leaves, link by ROOT);
+> (d) TIMESTAMP (`openssl ts -verify` the token over the root vs the
+> caller's PINNED CA); (e) COVERAGE (≥1 verified checkpoint AND every
+> event covered by a verified card). **THE DOOR REFUSED the first cut and
+> was RIGHT (a P0):** it trusted the export's OWN `ca_cert_pem`, so a
+> forger's own-CA bundle verified `ok=True`; and `ok=True` was reachable
+> with the anchor layer never run / a fabricated `card_id=NULL` event
+> riding inside a green proof (P1×2). **CURE:** the trust anchor is now
+> CALLER-PINNED (`trusted_ca_pem`), NEVER read from the export — a bundle
+> cannot authenticate itself; + the COVERAGE floor; + `_merkle_root` n==0
+> guard; genesis-rooted + actor-column coupling documented.
+> `tests/test_proof_verify.py`: the honest export VERIFIES vs the pinned
+> CA; a tampered payload/row_hash/root/token, a FORGERY (token vs a wrong
+> pinned CA → `timestamp`), a fabricated unanchored event (→ `coverage`),
+> and a no-anchor export ALL FAIL. **NOT DONE / RESIDUAL:** anchoring is
+> PER-CARD — a tenant carrying system `card_id=NULL` events would need a
+> per-tenant checkpoint over the chain head (such an event fails COVERAGE
+> here, never blessed) — NAMED; the on-disk export FORMAT is step 5; the
+> production TSA + which CA a skeptic pins are founder choices; the CURE
+> is NOT yet door-confirmed (a fresh door is next).
 >
 > **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
 > OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are

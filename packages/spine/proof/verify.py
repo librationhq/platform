@@ -7,32 +7,48 @@ every hash from the raw exported columns, so it owes our code no trust.
 If our producers and this verifier ever disagree, THE VERIFIER WINS and
 verification fails: that is the alarm working, not a bug.
 
-Four layers, each independent and each nameable when it fails:
-  (a) CANONICAL — re-derive `canonical_bytes` from each event's own
-      columns (tenant_id, seq, card_id, literal, actor, payload) and
-      match the stored bytes. Proves the bytes the chain hashes actually
-      reflect the event, not just that the hashes chain (this is exactly
-      the residual step 2's door deferred to here).
-  (b) CHAIN — re-walk the per-tenant hash chain: `row_hash =
-      sha256(prev_hash ‖ canonical_bytes)`, each `prev_hash` the prior
-      `row_hash`.
-  (c) MERKLE — recompute the RFC 6962 root over a card's PER-CARD leaves
-      and link it to a checkpoint BY ROOT (not by the tenant-wide seq
-      span, which for a multi-card tenant is not the leaf set — the
-      instruction step 3's door left for here).
-  (d) TIMESTAMP — validate the RFC-3161 token over the root against the
-      exported CA with `openssl ts -verify`.
+**THE TRUST ANCHOR IS CALLER-SUPPLIED, NEVER READ FROM THE EXPORT.** A
+bundle cannot authenticate itself: if the verifier trusted the export's
+own CA, a forger could ship their own CA + their own TSA + fabricated
+events and verify green (a door proved exactly that). So the ONLY thing a
+skeptic must obtain out of band is `trusted_ca_pem` — the CA of the TSA
+they already trust (the institutional/third-party TSA of `store/anchor.py`
+in production; the local test CA in tests). `ok=True` then means: every
+event is covered by a checkpoint whose RFC-3161 token verifies against
+THAT pinned CA. The export may carry its own claimed CA for a human to
+inspect, but this code never trusts it.
 
-**THE EXPORT** (built by a producer/export step; here a witness builds it
-from the DB) is a plain dict:
+Four layers, each independent and each nameable when it fails, plus a
+COVERAGE floor so nothing rides unanchored:
+  (a) CANONICAL — re-derive `canonical_bytes` from each event's own
+      columns and match the stored bytes (closes step 2's F1: the hashed
+      bytes reflect the event, not only that they chain).
+  (b) CHAIN — `row_hash = sha256(prev_hash ‖ canonical_bytes)`, each
+      `prev_hash` the prior `row_hash`. The export must be GENESIS-ROOTED
+      (the first event's `prev_hash` NULL) — a window that starts
+      mid-chain cannot prove its own prefix and fails here honestly.
+  (c) MERKLE — recompute the RFC 6962 root over a card's PER-CARD leaves,
+      link it to a checkpoint BY ROOT (never by the tenant-wide seq span).
+  (d) TIMESTAMP — validate the RFC-3161 token over the root against the
+      caller's `trusted_ca_pem`.
+  (e) COVERAGE — at least one checkpoint verified, and EVERY event belongs
+      to a card whose checkpoint verified. A fabricated unanchored event
+      (or a system-scoped `card_id=NULL` event) is reported UNCOVERED,
+      never blessed. **LIMITATION (named):** anchoring is per-card; a
+      tenant carrying `card_id=NULL` system events would need a
+      per-tenant checkpoint over the chain head to cover them — until that
+      exists, such an export fails COVERAGE rather than passing a partial
+      proof as whole.
+
+**THE EXPORT** is a plain dict:
   {
     "events": [ {tenant_id:str, seq:int, card_id:str|None, literal:str,
                  actor_type:str, actor_ref:str, payload:dict,
                  canonical_bytes:bytes, prev_hash:bytes|None,
-                 row_hash:bytes, event_id:str}, ... ],   # a tenant's chain
+                 row_hash:bytes, event_id:str}, ... ],   # genesis-rooted
     "card_merkle": [ {card_id:str, event_id:str, leaf_hash:bytes}, ... ],
     "checkpoints": [ {root_hash:bytes, tsa1_ref:str(base64)}, ... ],
-    "ca_cert_pem": bytes,   # the TSA's CA, so the token is self-verifiable
+    # (a "ca_cert_pem" may ride along for inspection; it is NOT trusted)
   }
 """
 from __future__ import annotations
@@ -50,10 +66,10 @@ _TIMEOUT = 30
 
 @dataclass(frozen=True)
 class VerifyResult:
-    """`ok` iff every layer passed. On failure, `failed_layer` names the
-    FIRST layer that failed (`canonical`/`chain`/`merkle`/`timestamp`) and
-    `detail` says where — so a skeptic learns not just THAT it failed but
-    WHICH guarantee broke."""
+    """`ok` iff every layer passed AND every event is covered by a
+    verified anchor. On failure, `failed_layer`
+    (`canonical`/`chain`/`merkle`/`timestamp`/`coverage`) names the FIRST
+    guarantee that broke; `detail` says where."""
     ok: bool
     failed_layer: str | None
     detail: str
@@ -80,6 +96,10 @@ def _node(left: bytes, right: bytes) -> bytes:
 
 def _merkle_root(leaves: list[bytes]) -> bytes:
     n = len(leaves)
+    if n == 0:
+        # Match the producer's floor (merkle.py) — fail closed with a
+        # message, never recurse into a stack overflow.
+        raise ValueError("a Merkle root over no leaves is not a checkpoint")
     if n == 1:
         return leaves[0]
     k = 1
@@ -103,8 +123,9 @@ def _verify_rfc3161(token_der: bytes, root_hash: bytes, ca_pem: bytes) -> bool:
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
 
 
-def verify_export(export: dict) -> VerifyResult:
-    """Verify an export end to end, no DB, no trust in our producers."""
+def verify_export(export: dict, *, trusted_ca_pem: bytes) -> VerifyResult:
+    """Verify an export end to end against a PINNED, caller-supplied CA.
+    No DB, no trust in our producers, no trust in the export's own CA."""
     events = sorted(export["events"], key=lambda e: e["seq"])
     if not events:
         return _fail("chain", "the export carries no events")
@@ -114,6 +135,9 @@ def verify_export(export: dict) -> VerifyResult:
         envelope = {
             "tenant_id": e["tenant_id"], "seq": e["seq"],
             "card_id": e["card_id"], "literal": e["literal"],
+            # The two actor COLUMNS are load-bearing for canonical equality:
+            # `store/fold.py` hashes an `actor` of exactly {type, ref}. A
+            # future producer staging a wider `_actor` must widen this too.
             "actor": {"type": e["actor_type"], "ref": e["actor_ref"]},
             "payload": e["payload"],
         }
@@ -121,22 +145,23 @@ def verify_export(export: dict) -> VerifyResult:
             return _fail("canonical", f"event seq {e['seq']}: canonical "
                          "bytes do not reflect the event's columns")
 
-    # (b) CHAIN — row_hash = sha256(prev ‖ canonical), prev linkage.
+    # (b) CHAIN — row_hash = sha256(prev ‖ canonical), prev linkage,
+    #     genesis-rooted.
     prev = b""
     for e in events:
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
         if got_prev != prev:
             return _fail("chain", f"event seq {e['seq']}: prev_hash is not "
-                         "the prior row's row_hash")
+                         "the prior row's row_hash (export must be "
+                         "genesis-rooted)")
         if hashlib.sha256(prev + e["canonical_bytes"]).digest() != e["row_hash"]:
             return _fail("chain", f"event seq {e['seq']}: row_hash is not "
                          "sha256(prev ‖ canonical)")
         prev = e["row_hash"]
 
-    # (c) MERKLE — per card, recompute the root; link to a checkpoint BY
-    #     ROOT. Cross-check the exported card_merkle leaves against the
-    #     leaves recomputed from the events (row_hash), so a tampered
-    #     card_merkle cannot pass either.
+    # (c) MERKLE + (d) TIMESTAMP — per card; a card is VERIFIED only when
+    #     its recomputed root matches a checkpoint whose token verifies
+    #     against the PINNED CA.
     by_root = {c["root_hash"]: c for c in export["checkpoints"]}
     leaves_by_card = {}
     for m in export["card_merkle"]:
@@ -146,6 +171,8 @@ def verify_export(export: dict) -> VerifyResult:
     for e in events:
         if e["card_id"] is not None:
             cards.setdefault(e["card_id"], []).append(e)
+
+    verified_cards = set()
     for card_id, card_events in cards.items():
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [_leaf(e["row_hash"]) for e in card_events]
@@ -159,11 +186,23 @@ def verify_export(export: dict) -> VerifyResult:
         if cp is None:
             return _fail("merkle", f"card {card_id}: no checkpoint whose "
                          "root_hash is this card's Merkle root")
-
-        # (d) TIMESTAMP — the RFC-3161 token binds the root, chains to CA.
         if not _verify_rfc3161(base64.b64decode(cp["tsa1_ref"]), root,
-                               export["ca_cert_pem"]):
+                               trusted_ca_pem):
             return _fail("timestamp", f"card {card_id}: the RFC-3161 token "
-                         "does not verify over the root against the CA")
+                         "does not verify over the root against the pinned CA")
+        verified_cards.add(card_id)
 
-    return VerifyResult(ok=True, failed_layer=None, detail="all layers verify")
+    # (e) COVERAGE — nothing rides unanchored, and something WAS anchored.
+    if not verified_cards:
+        return _fail("coverage", "no checkpoint verified — the export "
+                     "anchors nothing, so it proves nothing")
+    for e in events:
+        if e["card_id"] not in verified_cards:
+            return _fail("coverage", f"event seq {e['seq']} (card "
+                         f"{e['card_id']!r}) is covered by no verified "
+                         "checkpoint — it cannot ride inside a green proof")
+
+    return VerifyResult(
+        ok=True, failed_layer=None,
+        detail=f"{len(verified_cards)} anchored card(s); all {len(events)} "
+        "events covered and verified")
