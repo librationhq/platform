@@ -108,7 +108,30 @@ sorted; checked items are pruned once their proof is in the record.*
 > witness (updated to the stored truth), and THE DRIFT CHECK REFUSING MY
 > RUNNER-TIMEOUT RAISE — run_evals.py is materialized from the
 > constitution's embedded block, Card-pinned: REVERTED, docketed as
-> **Q-24** (his edit + Card re-seat). ③ then reassess: remaining mine-items
+> **Q-24** (his edit + Card re-seat). **THE DOOR THEN REFUSED `9b15eb3`
+> (2 P0s, 1 P1, 3 P2s — every one probed live) AND ALL ARE CURED (this
+> commit):** P0-1 a MALFORMED switch value read as UNFROZEN
+> (`{"forzen":true}` → sends flowed while the operator believed them
+> stopped) — cured at the SCHEMA (0068's null-proof CHECK: key-presence
+> required, because a NULL CHECK admits; the first CHECK form slipped
+> exactly that and the new witness caught it) + typed STRICT reads
+> (malformed → EpochStale, never default, never untyped crash — also
+> cures P1's claimed-forever leak). P0-2 the freeze legs were OUTSIDE
+> the fence's UPDATE WHERE (a throw in the recompute→UPDATE window
+> outrun — the module's own "check-then-hope" shape) — cured with the
+> door's exact SQL IN the WHERE (missing global row = FROZEN,
+> fail-closed; witnessed by pinning the recompute to the claim-time
+> epoch, throwing mid-window, and watching the WHERE alone refuse +
+> release; SABOTAGE-proven — the leg removed → the witness bites).
+> P2-1 the version pin is now a SCHEMA property (0068's BEFORE UPDATE
+> bump triggers, ENABLE ALWAYS — a plain-UPDATE flip-flap between claim
+> and wire is CAUGHT, witnessed). P2-2 witnessed: EXACTLY 150 proceeds
+> (the boundary is inclusive) + the flip-flap. P2-3 DOCKETED for the
+> founder with his kill-switch POLICY: who-threw-it identity (the
+> gravest switch keeps no named human today), the audit trail. P3s
+> accepted-as-named (the snapshot read's missing tenant predicate is
+> RLS-covered; no-signed-snapshot skips the cap check but the wire's
+> own signed-snapshot leg fails closed). ③ then reassess: remaining mine-items
 > (docketed release-parameter pin; F2 narrow recovery; web/ render
 > harness) vs founder-blocked (Q-18/Q-20/Q-23; G-21 delivery forks;
 > the PULSE→real-frontend surface needs his design lock). ROUTE DON'T

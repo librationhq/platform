@@ -304,16 +304,32 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                 "omission §5.7 forbids")
         gfreeze, gver = policy["global_send_freeze"]
         capval, capver = policy["blast_radius_cap"]
+        # TYPED, STRICT reads (Q-22 door P0-1/P1): a malformed value must
+        # REFUSE, never default — `{"forzen": true}` read as unfrozen was
+        # a send flowing while the operator believed the switch thrown.
+        # 0068's CHECK makes the bad write impossible; this makes the bad
+        # read impossible too (belt and suspenders, both fail closed).
+        if not isinstance(gfreeze, dict) or not isinstance(
+                gfreeze.get("frozen"), bool):
+            raise EpochStale(
+                "the global_send_freeze value is malformed — refusing to "
+                "read a kill switch whose shape cannot be trusted")
+        if (not isinstance(capval, dict)
+                or not isinstance(capval.get("cap"), int)
+                or isinstance(capval.get("cap"), bool)):
+            raise EpochStale(
+                "the blast_radius_cap value is malformed — refusing to "
+                "read a cap whose shape cannot be trusted")
         cur.execute("SELECT frozen, version FROM spine.tenant_send_freeze "
                     "WHERE tenant_id = %s", (tenant_id,))
         trow = cur.fetchone()
         tfrozen, tver = (trow[0], trow[1]) if trow else (False, 0)
-        if gfreeze.get("frozen") or tfrozen:
+        if gfreeze["frozen"] or tfrozen:
             which = "GLOBAL" if gfreeze.get("frozen") else "tenant"
             raise EpochStale(
                 f"the {which} send FREEZE is live (§5.6.3's kill switch): "
                 "no wire proceeds while it holds")
-        cap = int(capval["cap"])
+        cap = capval["cap"]
         if signed and signed[0]:
             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
                         "WHERE snapshot_id = %s", (signed[0],))
@@ -525,6 +541,17 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "UPDATE spine.outbox o SET state = 'executed' "
             "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
             "  AND o.state = 'claimed' AND o.claimant = %(c)s "
+            # THE FREEZE LEGS ARE IN THE FENCE ITSELF (Q-22 door P0-2):
+            # the Python recompute alone was check-then-hope — a throw in
+            # the recompute→UPDATE window was outrun. Missing global row
+            # = FROZEN (fail closed); absent tenant row = unfrozen.
+            "  AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
+            "                    FROM spine.send_policy p "
+            "                    WHERE p.policy_key = 'global_send_freeze'), "
+            "                   true) "
+            "  AND NOT COALESCE((SELECT f.frozen "
+            "                    FROM spine.tenant_send_freeze f "
+            "                    WHERE f.tenant_id = o.tenant_id), false) "
             "  AND EXISTS (SELECT 1 FROM spine.notices n "
             "              WHERE n.tenant_id = o.tenant_id "
             "                AND n.notice_id = %(n)s "

@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from unittest import mock  # noqa: E402
 
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
@@ -58,7 +59,7 @@ class SendPolicy(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"q22"}'))
-            for sfx in ("small", "big", "frz", "gfrz"):
+            for sfx in ("small", "big", "frz", "gfrz", "bnd", "flp", "leg"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -184,6 +185,74 @@ class SendPolicy(unittest.TestCase):
         self.assertIn("150", msg, "the refusal does not name the cap")
         self.assertIn("second", msg.lower(),
                       "the refusal does not name E9.2's second approval")
+
+    # ── the door-cure witnesses (Q-22 door P0-1 / P0-2 / P2-2) ──
+
+    def test_a_MISTYPED_switch_value_is_REFUSED_BY_THE_SCHEMA(self):
+        """P0-1: `{"forzen": true}` — one typo throwing the switch at
+        3am — read as UNFROZEN and the send flowed. 0068's CHECK makes
+        the bad write impossible at the source; the reader's typed
+        refusal is its belt-and-suspenders sibling."""
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.send_policy SET value = "
+                            "'{\"forzen\": true}' WHERE policy_key = "
+                            "'global_send_freeze'")
+
+    def test_the_FENCE_ITSELF_refuses_a_throw_the_recompute_missed(self):
+        """P0-2: the freeze legs are IN the fence's UPDATE WHERE, not
+        only in the Python recompute — a throw landing in the
+        recompute→UPDATE window was outrun (check-then-hope). The
+        recompute is pinned here to the claim-time epoch (simulating the
+        race's timing), the tenant switch is thrown, and the WHERE leg
+        alone must refuse — and release the claim."""
+        import packages.spine.notify.dispatch as dispatch_mod
+        drafted, outbox = self._claimed_notice("leg", people=3)
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-leg", lease_seconds=60)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT claimed_epoch FROM spine.outbox "
+                        "WHERE outbox_id = %s", (outbox,))
+            pinned = cur.fetchone()[0]
+        self._tenant_freeze(True)
+        with mock.patch.object(dispatch_mod, "current_epoch",
+                               return_value=pinned):
+            with self.assertRaises(EpochStale):
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="w-leg")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id=%s",
+                        (outbox,))
+            self.assertEqual(cur.fetchone()[0], "pending",
+                             "the refused claim was not released")
+
+    def test_EXACTLY_150_proceeds_and_a_flip_flap_is_CAUGHT(self):
+        """P2-2: the boundary is inclusive (exactly the ratified 150
+        proceeds — the cap is 'more than 150 needs a second approval'),
+        and a freeze thrown AND lifted between claim and wire — plain
+        UPDATEs, no manual version bumps — is caught because 0068's
+        trigger makes the version bump a SCHEMA property the canonical
+        compare sees."""
+        drafted, outbox = self._claimed_notice("bnd", people=150)
+        self.assertEqual(drafted["recipient_count"], 150)
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-bnd", lease_seconds=60)
+        proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                        claimant="w-bnd")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id=%s",
+                        (outbox,))
+            self.assertEqual(cur.fetchone()[0], "executed",
+                             "exactly-at-cap must proceed on one approval")
+        # the flip-flap, on a fresh notice: thrown and lifted mid-claim.
+        drafted2, outbox2 = self._claimed_notice("flp", people=3)
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox2,
+                       claimant="w-flp", lease_seconds=60)
+        self._tenant_freeze(True)
+        self._tenant_freeze(False)     # lifted again — flags look identical
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox2,
+                            claimant="w-flp")
 
 
 if __name__ == "__main__":
