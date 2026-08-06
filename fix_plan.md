@@ -7152,6 +7152,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+> **⚖️⚖️ FOUNDER RULINGS — 2026-08-06 (drained interactively). These four
+> are now AUTHORIZED — no longer parked, acting on them is no longer a P0.**
+> - **Q-14 → a DURABLE DB TABLE.** Provider-breaker (`ProviderHealth`)
+>   state lives in a durable `spine.provider_health` table (shared across
+>   every worker + the intake surface, survives restarts). **UNBLOCKS THE
+>   FRONT WIRE** — build `spine.provider_health` → §5.1a(iii) interstitial
+>   → cherry-pick `wip/g22-1b-blocked-q14` → complete 1b/1c. NOW MINE TO
+>   BUILD (the arc's step 1).
+> - **Q-21 → FIX THE FIXTURE.** The harness may establish its own
+>   precondition (a port that provably never listened); every assertion
+>   UNTOUCHED. BUILT this turn (`_a_port_that_refuses` in `test_client.py`),
+>   module-green (27/27); full oracle gating.
+> - **Q-22 → 150.** E9.2's blast-radius cap = 150 people per single named
+>   human's approval before a SECOND approval is required. A ratified
+>   covenant number; seat it in policy-cap storage when delivery (G-21) is
+>   built.
+> - **PRODUCTION TSA → a FREE PUBLIC TSA for the pilot** (freeTSA/Sectigo);
+>   prove the mechanism at zero cost, migrate to an SLA-backed paid TSA for
+>   production. A skeptic pins that provider's well-known CA. Wire at
+>   delivery — the local test-TSA stays for the tests.
+> **STILL PARKED — await his reply, do NOT act:** Q-23 (freshness
+> threshold — my rec 48h), Q-20 (name the six send classes — my three
+> candidates: notice, correction, escalation), Q-18 (escalation vocabulary
+> — my rec: ratify the two literals + a new `assign_stale` action);
+> Q-9/Q-10/Q-11 (non-blocking, recommend defer).
+
 - **Q-23 (P2) — THE MEMBERSHIP-FRESHNESS THRESHOLD HAS NO RATIFIED
   VALUE.** [raised 2026-08-05, G-22 seam 1a]. `criteria/people.py:30`:
   *"there is no freshness-threshold registry."* It is *"how stale a

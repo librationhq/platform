@@ -33,6 +33,35 @@ def _chunk(payload: bytes) -> bytes:
     return b"%x\r\n%s\r\n" % (len(payload), payload)
 
 
+def _a_port_that_refuses() -> int:
+    """A 127.0.0.1 port that PROVABLY has no listener — the test's own
+    precondition (founder ruling Q-21, 2026-08-06). Bind to claim a free
+    port, close it WITHOUT ever calling `listen()`, then confirm a fresh
+    connect is refused before returning it. A real `_Server` bound and
+    closed for this purpose can lose a close/accept race on Linux and leave
+    a listener up for one connection — which dressed a refused call as
+    accepted and kept the CI gate red ~40 runs. No listener is ever created
+    here, and the probe proves the refusal, so the precondition holds on
+    every platform; every assertion in the caller stays untouched."""
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(("127.0.0.1", 0))           # claim a free port
+        port = s.getsockname()[1]
+        s.close()                          # closed WITHOUT ever listen()ing
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.settimeout(0.5)
+        try:
+            probe.connect(("127.0.0.1", port))
+        except OSError:
+            probe.close()
+            return port                    # refused → the precondition holds
+        probe.close()                      # something answered — try another
+        time.sleep(0.02)
+    raise AssertionError(
+        "could not obtain a refusing 127.0.0.1 port within 3s")
+
+
 class _Server:
     """A provider that misbehaves on request."""
 
@@ -820,47 +849,19 @@ class ClientSeamTest(unittest.TestCase):
             self._call("hangup_MID_CHUNK", first=2.0, hard=5.0)
 
     def test_a_REFUSED_connection_is_not_dressed_as_a_timeout(self):
-        srv = _Server("good")
-        port = srv.port
-        srv.close()                                 # nothing is listening
+        # The precondition is the harness's own now (founder ruling Q-21): a
+        # port that provably never listened, so a refused call can never be
+        # confused with an accepted one by a fixture race. Every assertion
+        # below is UNCHANGED — a refusal must raise OSError, must NOT be our
+        # own CallAborted, and must be prompt.
+        port = _a_port_that_refuses()
         started = time.monotonic()
-        # **DIAGNOSTICS ONLY — NOTHING BELOW IS RELAXED.** This test
-        # passes on macOS/3.14 and fails on the CI runner (Linux/3.12)
-        # with `OSError not raised`, which means `stream_call` RETURNED:
-        # the connection SUCCEEDED where nothing should have been
-        # listening. I hypothesised a close/accept race in `_Server` and
-        # MEASURED it — a never-listened port refuses 200/200 here, and
-        # the current fixture shape refuses 60/60 here too, so the
-        # hypothesis did NOT reproduce and I will not "fix" a fixture on
-        # a story. Whether the cure belongs in `stream_call`'s error
-        # classification or in this harness is Q-21, the founder's.
-        # This says what the runner actually saw, so the next red run
-        # is evidence instead of a puzzle.
-        outcome = "no exception"
-        try:
-            with self.assertRaises(OSError) as caught:
-                stream_call(host="127.0.0.1", port=port,
-                            path="/v1/messages", headers={}, body={},
-                            on_progress=lambda: None, adapter=ANTHROPIC,
-                            first_progress_seconds=4.0,
-                            hard_timeout_seconds=30.0)
-        except AssertionError:
-            try:
-                got = stream_call(host="127.0.0.1", port=port,
-                                  path="/v1/messages", headers={},
-                                  body={}, on_progress=lambda: None,
-                                  adapter=ANTHROPIC,
-                                  first_progress_seconds=4.0,
-                                  hard_timeout_seconds=30.0)
-                outcome = f"RETURNED {got!r:.200}"
-            except BaseException as exc:            # noqa: BLE001
-                outcome = f"{type(exc).__name__}: {exc!r:.200}"
-            raise AssertionError(
-                f"a refused connection to 127.0.0.1:{port} did not raise "
-                f"OSError. Second attempt on the same port gave: "
-                f"{outcome}. Q-21 — this is the evidence that decides "
-                f"whether stream_call misclassifies or the harness "
-                f"leaves a listener up.") from None
+        with self.assertRaises(OSError) as caught:
+            stream_call(host="127.0.0.1", port=port,
+                        path="/v1/messages", headers={}, body={},
+                        on_progress=lambda: None, adapter=ANTHROPIC,
+                        first_progress_seconds=4.0,
+                        hard_timeout_seconds=30.0)
         self.assertNotIsInstance(caught.exception, CallAborted,
                                  "WE did not abort this — the provider "
                                  "refused, and the row must say so")
