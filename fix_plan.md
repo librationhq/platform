@@ -112,8 +112,32 @@ sorted; checked items are pruned once their proof is in the record.*
 >      indirection), F4 (this block's stale "gate running" line), F5
 >      (cross-process → cross-connection wording), F6 (walk summary line:
 >      ONE resolved entity). Door P3 residuals accepted as named.
->   4. **▶ NEXT — 1c (the join): ONE continuous walk through the REAL
->      producers, then PROVE that same card.** MEASURED so far: the back
+>   4. **✅ 1c (the join) BUILT + witness-GREEN this turn (oracle gating;
+>      commit + DOOR next): `tests/test_walk_join.py` —
+>      test_ONE_CARD_walks_INTAKE_to_UNSENT_and_is_PROVABLE.** One card:
+>      REAL `submit_report` (admitted, card `received`) → the front seam
+>      (`understand_and_route`, DURABLE breaker, stubbed confident call) →
+>      Assignment(`seat-join-owner`) + entities → THE JOINTS: the walk's
+>      own entities/owner feed `assess_and_draft` (3 residents; notice
+>      stays `draft` — the machine stops) → the NAMED HUMAN's
+>      `record_approval` → `issue_token(kind=case)` → outbox → claim →
+>      `proceed_to_wire` → outbox `executed` AND the notice still
+>      `approved` (AUTHORIZED, UNSENT) → **fold_staging (genesis-rooted;
+>      T1 baseline measured 0) → checkpoint_card (REAL RFC-3161, local
+>      test-TSA) → export_card → FILE → verify_export(pinned CA) ok=True →
+>      one tampered row_hash byte in the FILE FAILS at `chain`** (the
+>      witness carries its own sabotage). Fixture = its OWN release
+>      `walk-join-graph/v1` (the 1a/proof pattern; NOTHING invented on the
+>      seeded campus — measured live: the seeded graph has ZERO
+>      person-terminal edges and the elevator affects nobody):
+>      `space-join-hall` (+ annex as the discarded U3 candidate) +
+>      `seat-join-owner` (`duty_seat` — the ratified type; 'seat' was RED)
+>      + `route_to` w/ issue_class + 3 fictional residents. Two honest
+>      RED-first frictions: edge FK requires BOTH endpoints as nodes;
+>      node_type must be the ratified `duty_seat`. **MEASURED (c): every
+>      event_staging INSERT site binds a real card_id → COVERAGE holds on
+>      the walked card's chain.** OLD ITEM (the plan, kept for the
+>      record): MEASURED so far: the back
 >      seam's witness EXISTS (`test_walking_skeleton.py`: assess_and_draft →
 >      record_approval → issue_token → claim_for_send → proceed_to_wire,
 >      AUTHORIZED-UNSENT) and the front seam's EXISTS (`test_walk_front.py`);
