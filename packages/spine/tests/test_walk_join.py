@@ -1,16 +1,27 @@
 """G-22 seam 1c — THE JOIN: one real card, front to back to PROOF.
 
-Arc step 1, whole: a member's report enters through the REAL intake
-(`submit_report`, the damper path) → the front seam walks it
+The ruled arc's step 1, walked hop by hop: a member's report enters through
+the REAL intake (`submit_report`, the damper path) → the front seam walks it
 (`understand_and_route`, DURABLE breaker, §5.1's U1-U8 with a stubbed
-confident `call`) → the routed outcome's OWN entities + owner feed the back
-seam (`assess_and_draft` → a NAMED HUMAN's `record_approval` →
-`issue_token` → outbox → `claim_for_send` → `proceed_to_wire`) — stopping
-AUTHORIZED-BUT-UNSENT. Then the crown: `fold_staging` →
-`checkpoint_card` (a REAL RFC-3161 token from the local test-TSA) →
-`export_card` → a FILE → `verify_export` against a PINNED CA — **the same
-walked card, PROVABLE by a skeptic with no access to us**; and a tampered
-byte of that file FAILS at `chain` (the witness carries its own sabotage).
+confident `call`) → **the §5.3 WORK ORDER is drafted from the sealed route**
+(`draft_work_order` + `OwnStore`, left honestly OPEN — the ops work is in
+flight when the notice is authorized) → the routed outcome's OWN entities +
+owner feed the back seam (`assess_and_draft` → a NAMED HUMAN's
+`record_approval` → `issue_token` → outbox → `claim_for_send` →
+`proceed_to_wire`) — stopping AUTHORIZED-BUT-UNSENT. Then the crown:
+`fold_staging` → `checkpoint_card` (a REAL RFC-3161 token from the local
+test-TSA) → `export_card` → a FILE → `verify_export` against a PINNED CA —
+**the same walked card, PROVABLE by a skeptic with no access to us**; and a
+tampered byte of that file FAILS at `chain` (the witness carries its own
+sabotage).
+
+**THE ASSIGNMENT HOP IS NOT WALKED, AND THE REASON IS NAMED (the 1c
+door's P1 — the ruled sentence lists it):** §5.4's assignment seals
+(`assign.assigned` / `assign.acknowledged`) are NOT in the ratified
+vocabulary — that ratification is founder-parked Q-18 — so an assignment
+hop would be an UNSEALABLE state change and therefore UNPROVABLE; putting
+it inside a provable walk would fake exactly what this skeleton exists to
+prove. It joins the walk the day Q-18 is ruled.
 
 **THE FIXTURE IS ITS OWN RELEASE** (the 1a/proof witnesses' pattern —
 nothing is invented on the seeded campus): `space-join-hall`, a residence
@@ -48,9 +59,12 @@ from packages.spine.walk import understand_and_route  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
+from packages.spine.workorder.store import (  # noqa: E402
+    OwnStore, draft_work_order)
+from packages.spine.workorder.contract import Created  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
-from packages.spine.notify.token import issue_token  # noqa: E402
+from packages.spine.notify.token import issue_token, load_token  # noqa: E402
 from packages.spine.notify.dispatch import (  # noqa: E402
     claim_for_send, proceed_to_wire)
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -208,6 +222,21 @@ class JoinSeam(unittest.TestCase):
         self.assertEqual(walked["outcome"].owner_ref, "seat-join-owner")
         self.assertEqual(walked["entities"], ["space-join-hall"])
 
+        # ②b THE §5.3 WORK ORDER — the ruled sentence's next hop: the
+        #    packet composes from THIS card's sealed route (never raw
+        #    content), the lease admits one draft, and the order stays
+        #    OPEN — the ops work is in flight while the notice goes out.
+        wo_id, wo_outcome = draft_work_order(
+            self.conn, tenant_id=T1, card_id=card,
+            port=OwnStore(self.conn, T1))
+        self.assertIsInstance(wo_outcome, Created,
+                              "the own-store port did not accept the packet")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND wo_id = %s", (T1, wo_id))
+            self.assertIsNotNone(cur.fetchone(),
+                                 "no work-order row for the walked card")
+
         # ③ THE BACK SEAM — the walk's OWN outputs are the joints: its
         #    entities seed the audience, its Assignment owner owns the
         #    notice. The machine drafts and STOPS.
@@ -218,20 +247,47 @@ class JoinSeam(unittest.TestCase):
         self.assertEqual(drafted["recipient_count"], 3,
                          "the audience is not the hall's three residents")
         with self.conn.cursor() as cur:
-            cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
-                        (drafted["notice_id"],))
-            self.assertEqual(cur.fetchone()[0], "draft",
+            cur.execute("SELECT state, owner_ref FROM spine.notices "
+                        "WHERE notice_id=%s", (drafted["notice_id"],))
+            state, owner = cur.fetchone()
+            self.assertEqual(state, "draft",
                              "the machine advanced past draft on its own")
+            # the owner JOINT read back: the Assignment's owner IS the
+            # notice's owner (the 1c door's P3 — wired but unasserted).
+            self.assertEqual(owner, "seat-join-owner",
+                             "the notice's owner is not the Assignment's")
+            # release COHERENCE route→assess (the goal-body's 1c line,
+            # witnessed at its observable seam: the audience was computed
+            # on the SAME graph release the route sealed; the full pin —
+            # passing route's release INTO assess — is docketed, not
+            # built).
+            cur.execute("SELECT payload->>'graph_release' FROM "
+                        "spine.event_staging WHERE card_id = %s AND "
+                        "literal = 'route.resolved'", (card,))
+            route_release = cur.fetchone()[0]
+            cur.execute("SELECT graph_release_ref FROM "
+                        "spine.impact_snapshots WHERE snapshot_id = %s",
+                        (drafted["snapshot_id"],))
+            self.assertEqual(
+                cur.fetchone()[0], route_release,
+                "the audience was assessed on a DIFFERENT graph release "
+                "than the route sealed — the drift the epoch fence only "
+                "covers claim→wire")
 
-        # ④ THE NAMED HUMAN, then the worker: approve → token → outbox →
-        #    claim → proceed_to_wire. AUTHORIZED, UNSENT.
+        # ④ THE NAMED HUMAN approves; then token → outbox → claim →
+        #    proceed_to_wire. AUTHORIZED, UNSENT. (The outbox row is a
+        #    hand INSERT because no send-worker/producer exists in the
+        #    repo yet — the 1a witness's admitted pattern, inherited.)
         approval = record_approval(
             self.conn, tenant_id=T1, notice_id=drafted["notice_id"],
             approver_ref=APPROVER,
             reason="the outage affects every Join Hall resident")
         token = issue_token(self.conn, tenant_id=T1, approval_id=approval,
                             kind="case")
-        self.assertTrue(token)
+        # loaded through THE ONLY LAWFUL PRODUCER — it validates or raises
+        # (the 1c door's P3: truthiness where strength was available).
+        self.assertEqual(load_token(self.conn, tenant_id=T1,
+                                    token_id=token).kind, "case")
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
@@ -267,12 +323,21 @@ class JoinSeam(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d, True)
         path = os.path.join(d, "proof.json")
         write_export(path, export)
-        verdict = verify_export(read_export(path),
-                                trusted_ca_pem=self.trusted_ca)
+        loaded = read_export(path)
+        verdict = verify_export(loaded, trusted_ca_pem=self.trusted_ca)
         self.assertTrue(
             verdict.ok,
             f"the walked card's own proof does not verify: "
             f"{verdict.failed_layer}/{verdict.detail}")
+        # the proof's SHAPE, not just its validity (the 1c door's P3): the
+        # export carries the journey's load-bearing moments — the human
+        # approval and the work-order hop are IN the verified chain.
+        literals = {(e["literal"], e["actor_type"]) for e in loaded["events"]}
+        self.assertIn(("notice.approved", "human"), literals,
+                      "the verified chain carries no human approval")
+        self.assertTrue(any(lit.startswith("workorder.")
+                            for lit, _ in literals),
+                        "the verified chain carries no work-order hop")
 
         # …and the file cannot be quietly rewritten: one tampered byte of
         # a row_hash FAILS at chain (the witness's standing sabotage).

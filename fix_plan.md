@@ -112,9 +112,32 @@ sorted; checked items are pruned once their proof is in the record.*
 >      indirection), F4 (this block's stale "gate running" line), F5
 >      (cross-process → cross-connection wording), F6 (walk summary line:
 >      ONE resolved entity). Door P3 residuals accepted as named.
->   4. **✅ 1c (the join) BUILT + witness-GREEN this turn (oracle gating;
->      commit + DOOR next): `tests/test_walk_join.py` —
->      test_ONE_CARD_walks_INTAKE_to_UNSENT_and_is_PROVABLE.** One card:
+>   4. **✅ 1c (the join) LANDED `5956910` + DOOR-REFUSED-THEN-CURED (this
+>      commit; scoped re-door next): `tests/test_walk_join.py`.** **THE 1c
+>      DOOR (248k tokens, every mechanical attack held — "the machinery
+>      itself needed no defense I could breach") REFUSED on ONE P1: the
+>      ruled sentence's "work order → assignment" hops were silently
+>      absent from the completion claim.** CURED the STRONG way same day:
+>      **the §5.3 WORK-ORDER HOP IS NOW WALKED** (`draft_work_order` +
+>      `OwnStore` on the walked card, left honestly OPEN; its
+>      `workorder.*` seals fold into the SAME proven chain and the export
+>      now ASSERTS they are in it) and **the ASSIGNMENT hop is
+>      NAMED-DEFERRED, not silent**: §5.4's seals (`assign.assigned` /
+>      `assign.acknowledged`) are unratified — founder-parked Q-18 — so
+>      that hop would be an UNSEALABLE, UNPROVABLE state change; it joins
+>      the walk the day Q-18 is ruled. **THE COMPLETION WORDING (the
+>      door's, verbatim): "The notify spine of arc step 1 is complete and
+>      provable — one real card, intake to authorized-UNSENT, sealed,
+>      anchored, and verified by a skeptic's standalone verifier. The
+>      ruled chain's work-order hop is NOW IN THE WALK; the assignment's
+>      seals are blocked on parked Q-18, so its hop cannot yet be
+>      provable."** Also cured: P2 (the goal-body release-pin line
+>      superseded-in-part; the witness asserts snapshot release == route's
+>      sealed release), P3s (owner joint READ BACK `seat-join-owner`;
+>      `load_token` replaces truthiness; the "worker" comment says the
+>      outbox row is a hand INSERT — no producer exists, the 1a-admitted
+>      pattern; the export SHAPE asserted: `notice.approved`-by-HUMAN +
+>      `workorder.*` are IN the verified chain). One card:
 >      REAL `submit_report` (admitted, card `received`) → the front seam
 >      (`understand_and_route`, DURABLE breaker, stubbed confident call) →
 >      Assignment(`seat-join-owner`) + entities → THE JOINTS: the walk's
@@ -1055,6 +1078,14 @@ sorted; checked items are pruned once their proof is in the record.*
       so a release ratified between route and assess cannot shift the
       audience (closes the first 1a door's release-re-derivation
       suspicion).
+      **⚠ SUPERSEDED IN PART (1c door P2, 2026-08-06): the full pin —
+      passing route's release INTO `assess_and_draft` — was NOT built**
+      (assess still re-derives `_release_in_force`); the landed 1c
+      witness asserts the OBSERVABLE property instead
+      (`impact_snapshots.graph_release_ref` == the route-sealed
+      `graph_release`), which holds today because both read the same
+      in-force release. The parameter pin remains DOCKETED: it becomes
+      load-bearing the day releases can ratify mid-walk.
       **⚠ Q-19 IS NOT EXERCISED BY THE FIRST WALK** (first approval, no
       re-assessment). The invalidation/correction-cycle machinery the
       Q-19 ruling now unblocks is a SEPARATE piece built ON this wire —
