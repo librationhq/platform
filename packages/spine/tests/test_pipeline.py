@@ -1646,45 +1646,39 @@ class DegradedLandingTest(unittest.TestCase):
             "being able to read it, with the model down — AC-5's negative "
             "test is >5s is RED")
 
-    def test_the_INTERSTITIAL_debt_has_a_tripwire(self):
-        """§5.1a(iii)'s unbuilt half: "under an open breaker the intake
-        surfaces elevate the 911 line to a prominent interstitial."
+    def test_every_production_caller_carries_a_breaker_the_surface_reads(self):
+        """THE INTERSTITIAL DEBT IS PAID — this is its successor law.
 
-        **IT CANNOT BE BUILT TRUTHFULLY YET, and the reason is
-        architectural rather than effort.** `ProviderHealth` has no
-        table, the API never constructs one, and `run_pipeline` does
-        `health = health or ProviderHealth()` — **a FRESH breaker per
-        call**. So the breaker never accumulates unless a long-lived
-        caller owns one. A live `is_open` read from the member surface
-        would be structurally always-false: an interstitial that can
-        NEVER fire, on the one surface where a false negative means a
-        person does not call 911. That is worse than absent.
+        The old tripwire here failed the day a production caller of
+        `run_pipeline` appeared, because a fresh per-call breaker made
+        §5.1a(iii)'s "elevate the 911 line under an open breaker"
+        structurally unbuildable. That day came: Q-14 was ruled (breaker
+        state lives in the durable `spine.provider_health`, migration
+        0066), the surface signal was built (`/api/intake/safety-posture`,
+        fail-toward-open), and the LIVE end-to-end witness — walks against
+        a dead provider open the durable breaker and the endpoint says
+        elevate — is `test_walk_front`'s fires-test. A debt in prose is a
+        debt nothing collects; a PAID debt keeps two guards so it cannot
+        quietly re-open:
 
-        **A CORRECTION THIS TRIPWIRE FORCED ON ITS OWN AUTHOR.** The
-        docket and several commit messages have said "there is no
-        production caller of `run_pipeline`". That is FALSE as written:
-        `understand/replay.py` calls it — the CI replay harness from
-        G-14 piece 6. The substantive claim survives (no LIVE INTAKE
-        path calls it, and replay passes no `health`, so each replay
-        gets its own fresh breaker and accumulates nothing), but the
-        sentence did not, and it was repeated for several turns. The
-        harness is named below as a known caller rather than quietly
-        excluded, so the next reader sees both the exception and its
-        reason.
-
-        **THE FLOOR IS BUILT AND UNCONDITIONAL** — §5.1a leg (i)'s
-        standing 911 line renders on every branch of the member surface
-        (`SafetyLine` on the form and confirmation paths; the deflection
-        screen carries it as its own H1). A member is never without the
-        number, model up or down. What is owed is the ELEVATION.
-
-        A debt in prose is a debt nothing collects, so this fails the
-        day a production caller appears — the day the breaker can hold
-        state and the question becomes answerable."""
-        #: The ONE known caller, named with its reason: the CI replay
-        #: harness passes no `health`, so it holds no breaker across
-        #: calls and cannot make `is_open` meaningful for a surface.
-        known = {"packages/spine/understand/replay.py"}
+        (a) EVERY production caller of `run_pipeline` is enumerated WITH
+            the reason its breaker posture is lawful. A new caller must
+            hand the pipeline a DURABLE breaker (`DbProviderHealth` under
+            `HEALTH_PROVIDER`) or be added here with a reason that is
+            true.
+        (b) The orchestrator cannot re-grow a silent default: `walk.py`'s
+            `understand_and_route` REQUIRES `health` — the exact
+            `health=None` → fresh-breaker-per-call hole the old tripwire
+            named cannot be re-introduced without failing this."""
+        known = {
+            # the CI replay harness: DELIBERATELY no breaker — each replay
+            # is hermetic and must not poison a shared circuit.
+            "packages/spine/understand/replay.py",
+            # the front-seam orchestrator: takes REQUIRED `health` from its
+            # caller (asserted below) — the production caller hands the
+            # durable breaker; test_walk_front proves the loop live.
+            "packages/spine/walk.py",
+        }
         root = pathlib.Path(__file__).resolve().parents[3]
         callers = []
         for path in (root / "packages").rglob("*.py"):
@@ -1698,12 +1692,20 @@ class DegradedLandingTest(unittest.TestCase):
                 callers.append(rel)
         self.assertEqual(
             callers, [],
-            "A PRODUCTION CALLER OF `run_pipeline` NOW EXISTS, so the "
-            "breaker can finally hold state across calls and §5.1a(iii)'s "
-            "interstitial is DUE: 'under an open breaker the intake "
-            "surfaces elevate the 911 line to a prominent interstitial.' "
-            "Q-14 asks how breaker state should be shared; answer it "
-            f"before this ships. Callers: {callers}")
+            f"{callers}: a NEW production caller of `run_pipeline`. It "
+            "must hand the pipeline a DURABLE breaker (DbProviderHealth "
+            "under HEALTH_PROVIDER) so outages accumulate where the "
+            "§5.1a(iii) surface reads them — then add it to `known` with "
+            "its reason.")
+        # (b) — asked of the signature, not the prose.
+        import inspect
+        from packages.spine.walk import understand_and_route
+        param = inspect.signature(understand_and_route).parameters["health"]
+        self.assertIs(
+            param.default, inspect.Parameter.empty,
+            "walk.py's `health` grew a default again — a silent fresh "
+            "breaker per call is the exact hole the interstitial-debt "
+            "tripwire existed to catch")
 
     def test_a_concurrent_move_is_NOT_dragged_back_out_of_triage(self):
         """A door measured `enter_understanding` pulling a card from

@@ -1,0 +1,143 @@
+"""The walk orchestrators — the seams that carry a real card across the
+layer boundaries §5 draws. Seam 1b (here) is the FRONT: understand →
+route. Seam 1a (`notify/draft.py::assess_and_draft`) is the back; 1c will
+join them into one end-to-end walk.
+
+**1b lives ABOVE the layers, never inside one.** `run_pipeline`
+(understand) and `route_card` (route) do not know about each other; an
+orchestrator that depends on both — and that neither depends on — is
+where the wire belongs, so the layers stay independently true.
+"""
+from __future__ import annotations
+
+from packages.spine.route.apply import route_card
+from packages.spine.statespec.model import Base, CardState, actions
+from packages.spine.understand.pipeline import run_pipeline
+
+
+def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
+                         prompts: dict, input_refs: list, model_for,
+                         taxonomy_release: str, calendar_window: str, now,
+                         health) -> dict:
+    """Understand a `received` card, then route it IF the machine is
+    confident. Returns `{route, ...}`.
+
+    **`health` is REQUIRED — the caller DECIDES the breaker, and a
+    production caller hands the DURABLE one** (`DbProviderHealth` under
+    `HEALTH_PROVIDER`, founder ruling Q-14): outages must accumulate where
+    §5.1a(iii)'s intake surface reads them, or `is_open` is structurally
+    always-false and the 911 interstitial can never fire. A `health=None`
+    default here silently manufactured a FRESH in-memory breaker per call —
+    exactly the hole the old interstitial-debt tripwire named — so there is
+    no default: every caller states its breaker, and the tripwire's
+    successor (`test_pipeline`) pins this signature.
+
+    `run_pipeline` returns the sealed claims AND the route signal it
+    already computed (`_needs_an_operator`/`_gated`, §5.1). For
+    `route == "continue"` this advances the card understanding→triaged
+    and hands `route_card` the three routing inputs the claims carry;
+    the result adds `issue_class`, `entities`, `urgency`, and `outcome`
+    (`Assignment | RoutingException`). For `triage_review` the pipeline
+    has ALREADY parked the card for a named human — the machine stops,
+    and nothing is routed.
+
+    **THE FOUR ROUTE INPUTS ARE MEASURED, NOT INVENTED** (fix_plan 1b):
+    `issue_class` = U2's leaf · `entities` = U3's ranked candidate refs ·
+    `urgency` = U4's urgency · `calendar_window` has NO claim source and
+    is the caller's clock+policy window (e.g. `business_hours`), passed
+    in, never fabricated from a claim.
+    """
+    result = run_pipeline(
+        conn, tenant_id=tenant_id, card_id=card_id, call=call,
+        prompts=prompts, input_refs=input_refs, model_for=model_for,
+        taxonomy_release=taxonomy_release, health=health)
+    claims, route = result["claims"], result["route"]
+
+    if route != "continue":
+        # **THE MACHINE STOPS.** The pipeline moved the card to
+        # `triage_review` (§5.9 `pipeline_abstain`) because a step
+        # abstained, U1 gated it, U2 could not route it, or U3 was
+        # ambiguous — and a NAMED HUMAN ratifies it (`operator_ratify`)
+        # on a triage surface that does not exist yet. Auto-routing a
+        # card the model was not confident about would be the
+        # "guessed entity" §5.1 forbids, one layer up. Nothing is routed.
+        return {"route": route, "outcome": None, "claims": claims}
+
+    _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
+
+    u2, u3, u4 = claims["u2"], claims["u3"], claims["u4"]
+    # **U3'S RESOLVED ENTITY IS THE TOP-RANKED CANDIDATE, not the whole
+    # candidate list.** §5.1 makes U3 a RANKED resolution whose gate is
+    # the top-1/top-2 gap (`_ambiguous`): a confident ("continue") card is
+    # one where the top candidate clearly won, so the lower-ranked ones
+    # are the alternatives the model considered and DISCARDED — never
+    # additional affected entities. A report that genuinely implicated two
+    # entities at once would show a small top-1/top-2 gap, trip
+    # `_ambiguous`, and route to a HUMAN — so the confident path resolves
+    # exactly one entity. That is a property of §5.1's U3 gate, not a
+    # choice made here.
+    ranked = sorted(u3.candidates, key=lambda c: c.rank)
+    entities = [ranked[0].entity_ref]
+    outcome = route_card(
+        conn, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
+        entities=entities, urgency=u4.urgency,
+        calendar_window=calendar_window, now=now)
+    return {"route": "continue", "issue_class": u2.leaf, "entities": entities,
+            "urgency": u4.urgency, "outcome": outcome}
+
+
+def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
+    """§5.9 `pipeline_complete`: understanding → triaged, for a confident
+    card — the move `run_pipeline` DELIBERATELY defers to the orchestrator
+    (its own comment: it builds only the `triage_review` transition, and
+    "the rest of the machine is the orchestrator's").
+
+    **IT RIDES THE PIPELINE'S ALREADY-SEALED EVENT; IT DOES NOT
+    RE-SEAL.** `pipeline_complete`'s literal IS
+    `understand.pipeline_completed` (statespec `REFINEMENT`), and the
+    pipeline already stages exactly that — for the console, regardless of
+    route, so it can tell "understood" from "declined." Sealing it again
+    would be a SECOND `pipeline_completed` for one card, which the
+    console reads. So this applies the statespec EFFECT (base + resolve +
+    protect, computed from the model rather than hand-copied — the same
+    source `route/apply.py` reads) via a compare-and-swap, and seals
+    nothing.
+
+    **RESIDUAL, STATED (fix_plan 1b):** the pipeline's seal and this move
+    are then in different transactions. A crash between leaves the card
+    in `understanding` with the event already staged, which a re-run of
+    this orchestrator completes. It does NOT widen that seam — the
+    pipeline pre-seals for the console whether or not the card ever
+    advances — but a stricter design would fold seal and move into one
+    transaction, which would require the pipeline to defer the seal too.
+    """
+    # Computed from the statespec, never hand-copied: a second copy of a
+    # state machine is a second thing to keep true, and the one that
+    # moves real cards wins when they disagree (route/apply.py's lesson).
+    act = next(a for a in actions() if a.name == "pipeline_complete")
+    before = CardState(base=Base("understanding"))
+    if not act.guard(before):
+        raise ValueError(
+            "the statespec forbids pipeline_complete from 'understanding'")
+    after = act.effect(before)
+    with conn.cursor() as cur:
+        # **COMPARE-AND-SWAP on `understanding`** — the lesson `_commit`
+        # and `enter_understanding` each earned from a door: on an
+        # autocommit connection a SELECT-then-UPDATE lets a concurrent
+        # writer slip between the read and the write. If the card is not
+        # in `understanding`, something else moved it and 1b must not
+        # write over whatever that was.
+        cur.execute(
+            "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
+            "WHERE tenant_id = %s AND card_id = %s AND base = 'understanding'",
+            (after.base.value, after.resolve.value, after.protect.value,
+             tenant_id, card_id))
+        if cur.rowcount != 1:
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (tenant_id, card_id))
+            row = cur.fetchone()
+            found = row[0] if row else None
+            raise ValueError(
+                f"pipeline_complete expected the card in 'understanding' and "
+                f"found {found!r}: something else moved it, and 1b must not "
+                "write over whatever that was")

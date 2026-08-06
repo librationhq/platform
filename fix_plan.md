@@ -79,16 +79,31 @@ sorted; checked items are pruned once their proof is in the record.*
 >      open-under-model-key → `elevate=False`). P3s: piece 4's consumer MUST
 >      treat any non-200/fetch-error from the endpoint as `elevate=True`;
 >      double-connect on the submit hot path (docketed ceiling).
->   3. **⚠ FIRST — CLOSE PIECE 2's P1 (life-safety):** a shared
->      `HEALTH_PROVIDER` constant (in `health_store.py`) referenced by BOTH
->      the api reader AND the pipeline writer, + a CROSS-PIECE test (record
->      an outage via the pipeline path → `GET /api/intake/safety-posture`
->      elevates). Without it the interstitial signal is silently DEAD.
->      Then **cherry-pick `wip/g22-1b-blocked-q14` (`1d702a2`)** onto main
->      (walk.py = the first production `run_pipeline` caller → it records
->      into the DURABLE breaker under `HEALTH_PROVIDER`); turn
->      `test_the_INTERSTITIAL_debt_has_a_tripwire` from a debt-marker into a
->      live "the interstitial fires" assertion; complete 1b.
+>   3. **✅ 3a LANDED (`e3932c8`, gate-GREEN): THE ONE PROVIDER KEY.**
+>      `HEALTH_PROVIDER` in `health_store.py` (the VENDOR, never a
+>      per-model name); the api reader states it explicitly; an AST scan in
+>      `test_intake_interstitial` refuses any production
+>      `DbProviderHealth` construction under another key (keyword OR
+>      positional). RED-first + sabotage-proven (the door's exact drift —
+>      reader under `claude-haiku-4-5` — goes RED at the scan).
+>      **▶ 3b BUILT + WITNESSED this turn (gate running): 1B LANDS.**
+>      Cherry-picked `1d702a2` (walk.py + test_walk_front.py, clean);
+>      `understand_and_route`'s `health` is now REQUIRED (no default — the
+>      silent fresh-breaker-per-call hole cannot regrow); the walk
+>      witnesses drive the DURABLE breaker; NEW
+>      `test_a_provider_OUTAGE_during_walks_FIRES_the_interstitial` — the
+>      debt PAID live: walks against a dead provider open the durable
+>      breaker (a SEPARATE instance reads it back — cross-process view)
+>      and `GET /api/intake/safety-posture` ELEVATES; two-sided (not
+>      elevated pre-outage); SABOTAGE-proven (walk dropping the caller's
+>      breaker → "nothing the surface reads accumulated" → RED). The old
+>      `test_the_INTERSTITIAL_debt_has_a_tripwire` is REWRITTEN into its
+>      successor law
+>      (`test_every_production_caller_carries_a_breaker_the_surface_reads`):
+>      known callers enumerated WITH reasons (replay = hermetic by design;
+>      walk = required-health orchestrator), a NEW caller refused with
+>      instructions, and walk's no-default signature pinned via
+>      `inspect.signature`.
 >   4. **1c (join) + the wire END TO END** → a real card walks
 >      intake→understanding→routing→compose→approve→token into the proof
 >      spine, stopping at `proceed_to_wire` (authorized, UNSENT).
