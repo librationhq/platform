@@ -74,7 +74,11 @@ GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
            # tenant, carries no person-data, and has no tenant_id — RLS would
            # hide a global outage from the surface that must elevate the 911
            # line. Reviewed, not convenient.
-           "spine.provider_health"}
+           "spine.provider_health",
+           # send_policy (0067, Q-22): platform policy rows (ratified cap,
+           # global freeze) — no tenant rows, no person data; the tenant
+           # kill switch is the RLS'd spine.tenant_send_freeze.
+           "spine.send_policy"}
 CONTAINER = "spine-scratch-pg"
 #: the ONE tenant predicate every non-global policy must carry, asserted
 #: as an expression rather than counted (step 3b). Changing this string is

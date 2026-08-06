@@ -341,9 +341,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 302,
+            len(triggers), 306,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(298 → 302 on 2026-08-04: 0050's memberships mirror "
+            "(302 → 306 on 2026-08-07: 0067's tenant_send_freeze FK→tenants "
+            "added +4 — the registry exception for tenancy, its RI ENABLE "
+            "ALWAYS like all. Before that: 298 → 302 on 2026-08-04: 0050's memberships mirror "
             "added +4 for its one tenant FK. 298 was itself 0048's +8 "
             "going back out with 0049's DROP. A door caught the "
             "previous wording asserting 302 while saying \"was 302 … "

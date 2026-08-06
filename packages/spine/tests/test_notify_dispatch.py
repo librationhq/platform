@@ -99,12 +99,12 @@ class AuthorizationEpoch(unittest.TestCase):
     def test_THE_EPOCH_CARRIES_EVERY_COMPONENT_SECTION_5_7_NAMES(self):
         """§5.7 names FOUR: *"approval row + version, kill-switch/
         send-freeze state version, policy-cap version, graph release"*.
-        **Two have no storage in this repo** — measured across
-        `0001`–`0065`, the only trace of a freeze is `0002`'s own comment
-        describing what the epoch pins. **An epoch that silently omitted
-        them would let a worker compare-and-proceed while unable to
-        detect a freeze or a cap change**, under a comment saying it
-        can. They are DECLARED ABSENT instead."""
+        **All four are STORED and READ since 0067 (Q-22)** — this test
+        asserted their DECLARED ABSENCE while no storage existed (an
+        epoch silently omitting them would compare-and-proceed blind to
+        a freeze or a cap change); the mechanism landed, so it now
+        asserts the stored truth: real flags, real versions, and the
+        founder-ratified cap of 150."""
         card, notice, approval, token, outbox = self._approved_notice()
         epoch = current_epoch(self.conn, tenant_id=T1, notice_id=notice)
         for name in EPOCH_COMPONENTS:
@@ -112,11 +112,16 @@ class AuthorizationEpoch(unittest.TestCase):
                           f"§5.7 names {name} and the epoch has no such "
                           f"key — a stale-epoch claimant could not be "
                           f"detected on that axis")
-        self.assertFalse(epoch["freeze_state"]["stored"])
-        self.assertFalse(epoch["policy_cap"]["stored"])
-        self.assertIn("0002", epoch["freeze_state"]["why"],
-                      "the absence does not cite where the repo says "
-                      "this version is expected")
+        self.assertTrue(epoch["freeze_state"]["stored"])
+        self.assertFalse(epoch["freeze_state"]["global"]["frozen"],
+                         "the global freeze is seeded UNFROZEN — throwing "
+                         "it is the founder's POLICY (Q-22)")
+        self.assertIsInstance(epoch["freeze_state"]["global"]["version"], int)
+        self.assertIn("frozen", epoch["freeze_state"]["tenant"])
+        self.assertTrue(epoch["policy_cap"]["stored"])
+        self.assertEqual(epoch["policy_cap"]["cap"], 150,
+                         "the cap is E9.2's founder-ratified 150")
+        self.assertIsInstance(epoch["policy_cap"]["version"], int)
         self.assertTrue(epoch["approval"])
         self.assertEqual(epoch["graph_release"], RELEASE)
 

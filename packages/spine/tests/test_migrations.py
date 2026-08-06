@@ -52,6 +52,12 @@ GLOBAL_TABLES = {
     "spine.releases", "spine.taxonomy_leaves", "spine.taxonomy_vocab",
     "spine.ontology_types", "spine.verification_map",
     "spine.verification_params", "spine.provider_health",
+    # send_policy added at 0067 (Q-22): PLATFORM policy rows (the ratified
+    # E9.2 cap, the global send-freeze flag) — no tenant rows, no person
+    # data; the per-campus kill switch is the TENANT-SCOPED
+    # tenant_send_freeze, RLS'd like every tenant table. Reviewed, not
+    # convenient.
+    "spine.send_policy",
 }
 
 _CREATE = re.compile(

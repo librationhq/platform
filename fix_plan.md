@@ -91,10 +91,24 @@ sorted; checked items are pruned once their proof is in the record.*
 > re-assessment a TRANSITION. IT BITES AT THE SECOND ASSESSMENT — the
 > witness runs assess→approve→assess-again on the 1c wire's producers.
 > RED-first → GATE → DOOR; grep guards/tripwires on notices/approvals
-> BEFORE writing. ② **Q-22 MECHANISM** (cap RULED 150): kill-switch/
-> freeze-flag storage (tenant+global; 0002's epoch pins "freeze-state
-> version") + policy-cap storage seating 150 — mechanism only, values
-> his, advances G-20 lock 3. ③ then reassess: remaining mine-items
+> BEFORE writing. ② **Q-22 MECHANISM — ✅ BUILT +
+> gate-GREEN (this commit; DOOR next):** 0067 stores `spine.send_policy`
+> (GLOBAL: blast_radius_cap=150 founder-ratified 2026-08-06 +
+> global_send_freeze seeded UNFROZEN — throwing it is his POLICY) +
+> `spine.tenant_send_freeze` (tenant RLS'd; FK→tenants = the registry
+> exception). `current_epoch` reads them REAL: the epoch carries
+> freeze_state{global,tenant,+versions} + policy_cap{cap,version}; a
+> LIVE freeze → EpochStale naming the kill switch (at CLAIM and WIRE);
+> a signed audience > 150 → EpochStale naming E9.2 + the UNBUILT
+> second-approval ceremony (named, not simulated); a MISSING policy row
+> RAISES. Sentinels retired w/ tombstone. Witness 4/4 (RED-first;
+> sabotage-proven; two-sided freeze). Pins moved w/ reasons (65
+> surfaces / 306 triggers; allowlists). THREE honest gate REDs on the
+> way: an outlier TIMEOUT (suite fits at ~572s), the sentinel-shape
+> witness (updated to the stored truth), and THE DRIFT CHECK REFUSING MY
+> RUNNER-TIMEOUT RAISE — run_evals.py is materialized from the
+> constitution's embedded block, Card-pinned: REVERTED, docketed as
+> **Q-24** (his edit + Card re-seat). ③ then reassess: remaining mine-items
 > (docketed release-parameter pin; F2 narrow recovery; web/ render
 > harness) vs founder-blocked (Q-18/Q-20/Q-23; G-21 delivery forks;
 > the PULSE→real-frontend surface needs his design lock). ROUTE DON'T
@@ -7419,6 +7433,22 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-24 (P2) — THE ORACLE'S 900s RUNNER CAP IS INSIDE YOUR EMBEDDED
+  BLOCK, AND THE SUITE'S HONEST RUNTIME IS APPROACHING IT.** [raised
+  2026-08-07, during Q-22]. The unittest-discover step's real runtime is
+  now ~570–900s (724 tests, each DB class recreating its container); one
+  slow run crossed 900s and the oracle went RED on `TIMEOUT` — a true
+  outlier, but the margin is thinning as every goal adds classes. I
+  raised `timeout=900→1800` in `evals/run_evals.py` and **the drift check
+  correctly refused it**: that file is MATERIALIZED from the EXECUTABLE
+  block embedded in `3_Engineering.md`, which the Card pins — the edit is
+  yours (edit the embedded block, re-materialize, re-seat the Card in the
+  same act). Until then a rare TIMEOUT-RED is re-run like an
+  environmental kill, never diagnosed as a test failure. My
+  recommendation: 1800s (2× the current worst case); alternatively a
+  faster suite (shared-container mode) is a larger refactor I have not
+  scoped.
 
 > **⚖️⚖️ FOUNDER RULINGS — 2026-08-06 (drained interactively). These four
 > are now AUTHORIZED — no longer parked, acting on them is no longer a P0.**

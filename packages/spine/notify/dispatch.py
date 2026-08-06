@@ -223,33 +223,14 @@ class EpochStale(Exception):
     """
 
 
-def _not_stored(what: str, why: str) -> dict:
-    """A component §5.7 names that this repo cannot observe.
-
-    **AN EPOCH THAT SILENTLY OMITTED A COMPONENT WOULD BE WORSE THAN ONE
-    THAT REFUSED.** The comparison would run, find no difference on an
-    axis it never looked at, and proceed — while this module's own
-    docstring quotes a law promising a freeze would stop it. That is
-    presumed-versus-confirmed wearing a fence's clothes, and the
-    criteria engine already paid for the same shape.
-    """
-    return {"stored": False, "what": what, "why": why}
-
-
-#: The only trace of a send-freeze anywhere in `0001`–`0065` is `0002`'s
-#: own comment on what the epoch pins — so the epoch expects a version
-#: the repo does not store.
-FREEZE_NOT_STORED = _not_stored(
-    "tenant + global send-freeze flags (§5.6.3's kill switch)",
-    "no freeze storage exists in 0001-0065; the only mention is 0002's "
-    "comment naming 'freeze-state version' among what this epoch pins")
-
-POLICY_CAP_NOT_STORED = _not_stored(
-    "the policy-cap version behind E9.2's blast-radius cap",
-    "no cap storage exists, and E9.2's cap has no ratified value — "
-    "GROUNDWORK §7d row 6 is §5.5's magnitude guard and row 7 is B-5's "
-    "envelope, neither of which is this. Filed as Q-22 for the founder; "
-    "inventing the number would be fabricating a floor")
+# The `_not_stored` sentinels that lived here (FREEZE_NOT_STORED /
+# POLICY_CAP_NOT_STORED) are RETIRED: 0067 stores both (Q-22 — the founder
+# ratified E9.2's cap = 150 on 2026-08-06; the freeze flags exist seeded
+# UNFROZEN, throwing them is his POLICY). The epoch now carries REAL reads
+# with versions, and `current_epoch` refuses outright on a live freeze or
+# an over-cap signed audience. The sentinels' law survives them: an epoch
+# that silently omitted a component would be worse than one that refused —
+# which is why a MISSING policy row raises rather than defaulting.
 
 
 def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
@@ -304,11 +285,54 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                     "WHERE tenant_id = %s AND approval_id = %s",
                     (tenant_id, approval_id))
         signed = cur.fetchone()
+    # ── Q-22's MECHANISM: the freeze and the cap are STORED and READ
+    #    (0067). The epoch pins their VERSIONS (drift claim→wire →
+    #    EpochStale via the canonical compare), and a LIVE freeze or an
+    #    over-cap signed audience REFUSES OUTRIGHT — at the claim AND the
+    #    wire, because compare-only would bless a world frozen at BOTH
+    #    ends. Fail-closed like the state leg above. ──
+    with conn.cursor() as cur:
+        cur.execute("SELECT policy_key, value, version FROM "
+                    "spine.send_policy WHERE policy_key IN "
+                    "('global_send_freeze','blast_radius_cap')")
+        policy = {k: (v, ver) for k, v, ver in cur.fetchall()}
+        if ("global_send_freeze" not in policy
+                or "blast_radius_cap" not in policy):
+            raise EpochStale(
+                "the send-policy rows (0067) are missing — an epoch that "
+                "presumed them absent-means-fine would be the silent "
+                "omission §5.7 forbids")
+        gfreeze, gver = policy["global_send_freeze"]
+        capval, capver = policy["blast_radius_cap"]
+        cur.execute("SELECT frozen, version FROM spine.tenant_send_freeze "
+                    "WHERE tenant_id = %s", (tenant_id,))
+        trow = cur.fetchone()
+        tfrozen, tver = (trow[0], trow[1]) if trow else (False, 0)
+        if gfreeze.get("frozen") or tfrozen:
+            which = "GLOBAL" if gfreeze.get("frozen") else "tenant"
+            raise EpochStale(
+                f"the {which} send FREEZE is live (§5.6.3's kill switch): "
+                "no wire proceeds while it holds")
+        cap = int(capval["cap"])
+        if signed and signed[0]:
+            cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
+                        "WHERE snapshot_id = %s", (signed[0],))
+            srow = cur.fetchone()
+            if srow and srow[0] is not None and srow[0] > cap:
+                raise EpochStale(
+                    f"the signed audience is {srow[0]} people and E9.2's "
+                    f"cap is {cap}: one named human's approval reaches at "
+                    f"most {cap} — a DISTINCT SECOND approval is required, "
+                    "and that ceremony is unbuilt (named, not simulated)")
     return {
         "approval": {"approval_id": str(approval_id), "live_tokens": live,
                      "signed_snapshot_id": signed[0] if signed else None},
-        "freeze_state": FREEZE_NOT_STORED,
-        "policy_cap": POLICY_CAP_NOT_STORED,
+        "freeze_state": {"stored": True,
+                         "global": {"frozen": bool(gfreeze.get("frozen")),
+                                    "version": gver},
+                         "tenant": {"frozen": bool(tfrozen),
+                                    "version": tver}},
+        "policy_cap": {"stored": True, "cap": cap, "version": capver},
         "graph_release": graph_release,
     }
 
