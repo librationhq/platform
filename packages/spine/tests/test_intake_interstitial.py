@@ -26,7 +26,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
+from packages.spine.understand.health_store import (  # noqa: E402
+    HEALTH_PROVIDER, DbProviderHealth)
 from packages.spine.understand.pipeline import BREAKER  # noqa: E402
 
 
@@ -77,6 +78,59 @@ class Interstitial(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertTrue(r.json()["safety_line_elevated"],
                         "the submit response dropped the elevation")
+
+    def test_EVERY_production_breaker_construction_uses_THE_ONE_KEY(self):
+        """The piece-2 door's P1, closed as a LAW rather than a fix.
+
+        The reader and every future writer (the pipeline's caller, piece
+        3/4) must agree on the breaker's provider key, or the signal reads
+        a breaker nobody writes and NEVER elevates — the door proved it
+        live: an outage recorded under a model-name key left
+        `elevate_safety_line` False while the breaker was genuinely open.
+        A silently dead life-safety signal is the worst shape of broken.
+
+        So the key is ONE shared symbol (`HEALTH_PROVIDER`), and this scan
+        — asked of the AST, per the repo's law that code-behavior laws
+        never read prose — refuses any PRODUCTION `DbProviderHealth(...)`
+        construction whose `provider` is anything but that Name (absent =
+        the default = the same symbol). Positional smuggling
+        (`DbProviderHealth(f, "x")`) is refused too."""
+        import ast as _ast
+        repo = pathlib.Path(__file__).resolve().parents[3]
+        offenders = []
+        subjects = 0
+        for f in sorted((repo / "packages" / "spine").rglob("*.py")):
+            rel = str(f.relative_to(repo))
+            if "/tests/" in rel:
+                continue
+            tree = _ast.parse(f.read_text())
+            for node in _ast.walk(tree):
+                if not isinstance(node, _ast.Call):
+                    continue
+                name = (node.func.id if isinstance(node.func, _ast.Name)
+                        else node.func.attr
+                        if isinstance(node.func, _ast.Attribute) else None)
+                if name != "DbProviderHealth":
+                    continue
+                subjects += 1
+                bad = [kw for kw in node.keywords if kw.arg == "provider"
+                       and not (isinstance(kw.value, _ast.Name)
+                                and kw.value.id == "HEALTH_PROVIDER")]
+                if len(node.args) > 1:      # provider passed positionally
+                    a = node.args[1]
+                    if not (isinstance(a, _ast.Name)
+                            and a.id == "HEALTH_PROVIDER"):
+                        bad.append(a)
+                if bad:
+                    offenders.append((rel, node.lineno))
+        self.assertGreater(subjects, 0,
+                           "the scan found no production DbProviderHealth "
+                           "construction at all — it is measuring nothing")
+        self.assertEqual(
+            [], offenders,
+            f"{offenders} construct the breaker under a key that is not "
+            "HEALTH_PROVIDER — the reader and writer drift apart and the "
+            "§5.1a(iii) signal dies silently. Use the ONE shared symbol.")
 
     def test_an_UNREADABLE_breaker_ELEVATES_fail_toward_open(self):
         # the piece-1 door's rule: ANY error reading the breaker → elevate.

@@ -27,7 +27,8 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
-from packages.spine.understand.health_store import DbProviderHealth
+from packages.spine.understand.health_store import (
+    HEALTH_PROVIDER, DbProviderHealth)
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -89,8 +90,11 @@ def _safety_line_elevated() -> bool:
     and turns it into the safe answer, never a silent "closed".
     """
     try:
+        # The key is stated, not defaulted: reader and writer share the ONE
+        # symbol (the piece-2 door's P1 — drift kills the signal silently).
         return DbProviderHealth(
-            lambda: psycopg.connect(_dsn(), autocommit=True)).is_open
+            lambda: psycopg.connect(_dsn(), autocommit=True),
+            provider=HEALTH_PROVIDER).is_open
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 
