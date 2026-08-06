@@ -64,10 +64,31 @@ sorted; checked items are pruned once their proof is in the record.*
 >      is OUTSIDE the Python gate and its render proof is piece 4's harness
 >      (per `test_member_surface_floor`); §5.1a leg (i)'s standing line
 >      renders unconditionally meanwhile, so no person is ever without the
->      number — piece 2 delivers the SIGNAL that render reads.
->   3. **Cherry-pick `wip/g22-1b-blocked-q14` (`1d702a2`)** onto main; turn
->      the tripwire from a debt-marker into a live "the interstitial fires"
->      assertion; complete 1b.
+>      number — piece 2 delivers the SIGNAL that render reads. **✅
+>      DOOR-CONFIRMED (`585deed`, ADMIT — no P0).** The door drove the real
+>      app + real breaker: fail-toward-open COMPLETE (env-unset, refused
+>      conn, permission-denied, factory-throw all → 200 + elevate=True, no
+>      500); the submit path is never broken by the read; every open
+>      sub-state elevates; independent of `emergency_redirect`; render
+>      deferral honest. **⚠⚠ P1 CARRY-FORWARD (live-proven, MANDATORY at
+>      piece 3): PROVIDER-KEY DRIFT.** The reader uses the default key
+>      `"anthropic"`; the pipeline's nearest identity is
+>      `model_for→"claude-haiku-4-5"`. If piece 3's writer records under a
+>      DIFFERENT key, the signal reads a breaker nobody writes → NEVER
+>      elevates → a real outage shows NO crisis line (door repro:
+>      open-under-model-key → `elevate=False`). P3s: piece 4's consumer MUST
+>      treat any non-200/fetch-error from the endpoint as `elevate=True`;
+>      double-connect on the submit hot path (docketed ceiling).
+>   3. **⚠ FIRST — CLOSE PIECE 2's P1 (life-safety):** a shared
+>      `HEALTH_PROVIDER` constant (in `health_store.py`) referenced by BOTH
+>      the api reader AND the pipeline writer, + a CROSS-PIECE test (record
+>      an outage via the pipeline path → `GET /api/intake/safety-posture`
+>      elevates). Without it the interstitial signal is silently DEAD.
+>      Then **cherry-pick `wip/g22-1b-blocked-q14` (`1d702a2`)** onto main
+>      (walk.py = the first production `run_pipeline` caller → it records
+>      into the DURABLE breaker under `HEALTH_PROVIDER`); turn
+>      `test_the_INTERSTITIAL_debt_has_a_tripwire` from a debt-marker into a
+>      live "the interstitial fires" assertion; complete 1b.
 >   4. **1c (join) + the wire END TO END** → a real card walks
 >      intake→understanding→routing→compose→approve→token into the proof
 >      spine, stopping at `proceed_to_wire` (authorized, UNSENT).
