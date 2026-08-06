@@ -60,22 +60,61 @@ sorted; checked items are pruned once their proof is in the record.*
 > a door on each.
 
 
-> **⏱ CURRENT STATE — 2026-08-06 ~05:45 IST. THIS PARAGRAPH SUPERSEDES
+> **⏱ CURRENT STATE — 2026-08-06 ~07:40 IST. THIS PARAGRAPH SUPERSEDES
 > EVERY HEAD/COUNT BELOW IT IN THIS BANNER.**
 >
-> Head = **THIS commit** (step-4 verifier CURED after its first door
-> REFUSED a P0), on `61ed0eb`. **Gate GREEN this turn: oracle RESULT
-> GREEN, EXIT=0** over migrations `0001`–`0065`. Clean. **Progress: 1a
-> done · step 2 (hash chain) + step 3 (Merkle + REAL RFC-3161 anchor) BOTH
-> door-confirmed · step 4 (the standalone verifier — a skeptic verifies
-> the whole proof OFFLINE, trusting a CALLER-PINNED CA, not the export's
-> own; closes step 2's F1) built, first door REFUSED (it trusted the
-> export's own CA → a forgery verified) then CURED + gate-green, RE-DOOR
-> next · only step 5 (the sealed export FILE) remains for a complete proof
-> spine. Front wire 1b/1c founder-blocked on Q-14.**
+> Head = `7a39325` (the step-4 verifier cure), which the RE-DOOR then
+> **ADMITTED** — 8 crafted forgeries all FAILED at the right layer, the
+> one live-looking attack (jsonb float expansion) proved UNREACHABLE
+> through the real producer, no P0/P1, four P3/informational residuals.
+> **Step 5 is BUILT + GATE-GREEN (oracle RESULT GREEN, EXIT=0) and
+> committed this turn.** Progress: 1a done · steps 2 (hash chain), 3
+> (Merkle + REAL RFC-3161 anchor), 4 (the standalone verifier,
+> CALLER-PINNED CA) ALL DOOR-CONFIRMED · step 5 (`export_card` →
+> `write_export`/`read_export`: a real card's sealed proof written to a
+> FILE a skeptic verifies OFFLINE with no DB) RED-first + sabotage-checked,
+> **GATE-GREEN this turn**, a fresh DOOR next. **With step 5 door-confirmed
+> the PROOF
+> SPINE (steps 2–5) is COMPLETE end to end.** Front wire 1b/1c
+> founder-blocked on Q-14.
 >
-> **▶ STEP 4 — ✅ THE STANDALONE VERIFIER; FIRST DOOR REFUSED, NOW CURED
-> (this commit), gate-GREEN.** `packages/spine/proof/verify.py` (+
+> **▶ STEP 5 — ✅ THE SEALED PROOF-REPORT EXPORT (this commit), RED-first +
+> sabotage-checked, GATE-GREEN; a fresh DOOR pending.**
+> `packages/spine/proof/export.py` — `export_card(conn, *, tenant_id,
+> card_id) -> dict` reads a card's sealed proof (the tenant's FULL
+> genesis-rooted chain + every card's Merkle leaves + every checkpoint)
+> and returns a JSON-serializable export (bytea → base64; `payload`
+> already JSON; the RFC-3161 token already base64). `write_export` /
+> `read_export` round-trip it to/from a FILE; `read_export` decodes with
+> `validate=True` (a corrupt bundle is RAISED, never silently munged) and
+> reconstitutes the bytes so the DOOR-CONFIRMED `verify_export` consumes
+> the file UNCHANGED. `export_card` REFUSES the total-absence case (no
+> checkpoint at all → raises); per-card coverage stays the verifier's
+> COVERAGE job (a multi-card tenant's unanchored card yields an export the
+> verifier rejects at COVERAGE — never a false green).
+> `tests/test_proof_export.py`: a real walk → export → FILE → read →
+> `verify_export(…, trusted_ca_pem=<pinned>)` PASSES; the unanchored card
+> (pre-checkpoint) is REFUSED; a tampered `row_hash` byte IN THE FILE
+> FAILS at `chain`. **RED-first honored:** the witness failed on the absent
+> module, then a decode-sabotage of `_dec` reproduced a FILE-verify
+> failure (proving the round-trip is load-bearing), then reverted GREEN.
+> **THE FULL GATE CAUGHT A REAL HOLE (cured this turn):** the first oracle
+> run went RED on `test_tenancy_guard`'s set-computing-reader scan —
+> `export_card` read the tenant-scoped tables WITHOUT
+> `assert_session_tenant(cur, tenant_id)`, so an UNSCOPED session's empty
+> RLS read would have been minted as a hollow "proof" (THE SILENT-ZERO
+> LAW). CURED by calling the ONE guard first, exactly as `checkpoint_card`
+> does; targeted re-run of the scanner + witness GREEN, then the FULL
+> oracle GREEN (RESULT GREEN, EXIT=0, migrations 0001–0065). **NOT DONE / NAMED:** the export carries the WHOLE tenant chain (genesis-
+> rooting is proven, so a mid-chain window can't prove its prefix) — a
+> per-card export that does NOT leak the whole chain needs a Merkle
+> consistency proof that does not exist yet; the production TSA + the CA a
+> skeptic pins remain founder/config choices; malformed-bundle inputs
+> RAISE (fail-closed) rather than returning a named layer (step-4 door's
+> P3, inherited).
+>
+> **▶ STEP 4 — ✅ THE STANDALONE VERIFIER; FIRST DOOR REFUSED, CURED, NOW
+> DOOR-CONFIRMED (`7a39325`).** `packages/spine/proof/verify.py` (+
 > `__init__.py`) — PURE, imports NOTHING from `store/fold|merkle|anchor`:
 > `verify_export(export, *, trusted_ca_pem) -> VerifyResult{ok,
 > failed_layer, detail}` checks FIVE layers — (a) CANONICAL (re-derive
@@ -99,8 +138,21 @@ sorted; checked items are pruned once their proof is in the record.*
 > PER-CARD — a tenant carrying system `card_id=NULL` events would need a
 > per-tenant checkpoint over the chain head (such an event fails COVERAGE
 > here, never blessed) — NAMED; the on-disk export FORMAT is step 5; the
-> production TSA + which CA a skeptic pins are founder choices; the CURE
-> is NOT yet door-confirmed (a fresh door is next).
+> production TSA + which CA a skeptic pins are founder choices. **RE-DOOR
+> ADMITTED (2026-08-06) — the cure holds against its strongest attack:** a
+> fresh max-effort door attacked the REAL `verify_export` with 8 crafted
+> exports (a forger's own-CA bundle; a sibling CA with an IDENTICAL subject
+> DN but a different key; a real trusted token reused over a mismatched
+> root; a fabricated 4th event with a matching `card_merkle` leaf; a
+> non-`timeStamping` signer; an empty export) — every one FAILED at the
+> right layer. It proved verify-side EKU enforcement (not just sign-side)
+> and that `verify._canonical` is byte-identical to `fold.py`; the one
+> live-looking attack (Postgres `jsonb` expanding a float ≥1e16) proved
+> UNREACHABLE through the real producer (jsonb normalizes BEFORE fold
+> hashes). Verdict: no P0/P1; four P3/informational residuals (malformed
+> bundle RAISES fail-closed instead of a named layer; full-chain-from-
+> genesis; stateless truncation; decorative `ca_cert_pem` never read).
+> **✅ STEP 4 DOOR-CONFIRMED.**
 >
 > **⛔ G-22 SEAM 1b — BUILT + WITNESSED, but FOUNDER-BLOCKED on Q-14; KEPT
 > OFF MAIN.** `walk.py::understand_and_route` + `test_walk_front.py` are
