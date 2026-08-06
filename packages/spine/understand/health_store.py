@@ -1,0 +1,138 @@
+"""The DURABLE provider breaker (founder ruling Q-14, 2026-08-06).
+
+`DbProviderHealth` ports `understand.pipeline.ProviderHealth` onto the
+`spine.provider_health` table so breaker state OUTLIVES one process and one
+`run_pipeline` call: every worker records into it, and the member-intake
+surface reads `is_open` from it to know whether to elevate the 911 line
+(§5.1a(iii)). The in-memory class stays for the pipeline's own tests and the
+replay harness; this is the shared, long-lived one a live intake service
+injects.
+
+**THE SEMANTICS ARE THE IN-MEMORY ONES, PORTED — read `ProviderHealth` for
+the WHY behind each (they were each a door's finding):** a rolling window
+capped at `BREAKER["window"]`; a sample FLOOR below which nothing opens (one
+transient error must not cost a card its work); `opened_at` RE-STAMPED on
+every record that keeps it open, not set-once (else the open window elapses
+once per outage); recovery CLOSES it; `is_open` a PURE read (the surface must
+never mutate the breaker by looking at it); and `admit` spends EXACTLY ONE
+half-open probe — here a transactional CAS under `FOR UPDATE`, so the
+in-memory single-process lock becomes a cross-process one and two workers
+cannot both probe a provider that is probably still dead.
+
+The one semantic that CHANGES, and must: the clock. The in-memory version
+used `time.monotonic()`, which is per-process; a shared breaker reads the
+DB's wall clock (`now()`), the only clock every worker agrees on.
+
+CONNECTIONS: a caller supplies a zero-arg `connect()` factory; each op runs
+in its own short transaction on its own connection, so the pipeline's
+concurrent daemon-thread `record`s never share one. **Ceiling, named:** that
+is one connect per outcome — fine for the walking skeleton; a pooled
+`connect` is the upgrade if record volume ever demands it.
+"""
+from __future__ import annotations
+
+from psycopg.types.json import Json
+
+from packages.spine.understand.pipeline import BREAKER
+
+
+class DbProviderHealth:
+    """A drop-in for `ProviderHealth` (`record`/`is_open`/`admit`/
+    `release_probe`) backed by `spine.provider_health`."""
+
+    def __init__(self, connect, provider: str = "anthropic"):
+        #: a zero-arg callable returning a fresh connection (autocommit is
+        #: fine — the read-modify-write ops open their own `transaction()`).
+        self._connect = connect
+        self.provider = provider
+
+    def _ensure(self, cur) -> None:
+        cur.execute("INSERT INTO spine.provider_health (provider) VALUES (%s) "
+                    "ON CONFLICT (provider) DO NOTHING", (self.provider,))
+
+    def record(self, ok: bool, latency_ms: int | None = None) -> None:
+        window = max(1, BREAKER["window"])
+        floor = min(BREAKER["min_samples"], window)
+        with self._connect() as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    self._ensure(cur)
+                    cur.execute("SELECT outcomes FROM spine.provider_health "
+                                "WHERE provider = %s FOR UPDATE",
+                                (self.provider,))
+                    outcomes = list(cur.fetchone()[0])
+                    outcomes.append([bool(ok), latency_ms])
+                    outcomes = outcomes[-window:]
+                    # `probing` is ALWAYS cleared by a record — a probe that
+                    # reported its outcome hands the token back.
+                    if len(outcomes) < floor:
+                        cur.execute(
+                            "UPDATE spine.provider_health SET outcomes = %s, "
+                            "probing = false, updated_at = now() "
+                            "WHERE provider = %s",
+                            (Json(outcomes), self.provider))
+                        return
+                    bad = sum(1 for o, _ in outcomes if not o)
+                    if bad / len(outcomes) >= BREAKER["error_rate_to_open"]:
+                        # RE-STAMPED, not set-once (ProviderHealth line 262).
+                        cur.execute(
+                            "UPDATE spine.provider_health SET outcomes = %s, "
+                            "opened_at = now(), probing = false, "
+                            "updated_at = now() WHERE provider = %s",
+                            (Json(outcomes), self.provider))
+                    else:
+                        # RECOVERY CLOSES IT (ProviderHealth line 266).
+                        cur.execute(
+                            "UPDATE spine.provider_health SET outcomes = %s, "
+                            "opened_at = NULL, probing = false, "
+                            "updated_at = now() WHERE provider = %s",
+                            (Json(outcomes), self.provider))
+
+    @property
+    def is_open(self) -> bool:
+        """PURE — the answer §5.1a(iii)'s intake surface reads. No row yet
+        means a provider that has never failed: closed."""
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT opened_at IS NOT NULL FROM "
+                            "spine.provider_health WHERE provider = %s",
+                            (self.provider,))
+                row = cur.fetchone()
+        return bool(row[0]) if row else False
+
+    def admit(self) -> tuple[bool, bool]:
+        """`(may this step go, did it spend the half-open probe)`. The
+        `FOR UPDATE` is the cross-process lock: concurrent admits serialize,
+        so exactly one sees `probing = false` past the window and spends it."""
+        with self._connect() as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    self._ensure(cur)
+                    cur.execute(
+                        "SELECT opened_at IS NULL, "
+                        "  (opened_at IS NOT NULL AND "
+                        "   now() - opened_at >= make_interval(secs => %s)), "
+                        "  probing "
+                        "FROM spine.provider_health WHERE provider = %s "
+                        "FOR UPDATE",
+                        (BREAKER["open_seconds"], self.provider))
+                    closed, past_window, probing = cur.fetchone()
+                    if closed:
+                        return (True, False)
+                    if not past_window:
+                        return (False, False)
+                    if probing:
+                        return (False, False)
+                    cur.execute("UPDATE spine.provider_health SET "
+                                "probing = true, updated_at = now() "
+                                "WHERE provider = %s", (self.provider,))
+                    return (True, True)
+
+    def release_probe(self) -> None:
+        """Give back a token that never went ON THE WIRE (a not-dispatched
+        step). Call ONLY from the step whose `admit` reported spending it."""
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE spine.provider_health SET probing = false, "
+                            "updated_at = now() WHERE provider = %s",
+                            (self.provider,))

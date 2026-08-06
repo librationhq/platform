@@ -16,6 +16,38 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⏱⏱ ACTIVE — 2026-08-06 (founder present; queue drained). THE PROOF
+> SPINE (steps 2–5) IS COMPLETE + DOOR-CONFIRMED (head `6892c5b`). Q-14
+> RULED → THE FRONT WIRE (arc step 1) IS NOW THE ACTIVE BUILD.** Also
+> landed this session: the Q-21 CI fixture fix; the four 2026-08-06 founder
+> rulings recorded in the Queue.
+>
+> **▶ FRONT WIRE — piece order (each RED-first → gate → door):**
+>   1. **Durable breaker (Q-14)** — `spine.provider_health` (migration
+>      `0066`, GLOBAL — provider health is an upstream fact, not one
+>      campus's) + `understand/health_store.py::DbProviderHealth` (ports
+>      the in-memory `ProviderHealth`; `admit` is a `FOR UPDATE` CAS so
+>      exactly ONE half-open probe crosses across processes; the shared
+>      clock is DB `now()`, not per-process monotonic).
+>      `tests/test_provider_health.py`: durability across connections + the
+>      one-probe race + release. RED-first + SABOTAGE-checked (dropping the
+>      `FOR UPDATE` → 2 probes cross → RED). **GATE-GREEN + committed this
+>      turn.** A new global table tripped THREE structural
+>      tripwires, each registered with a reason: both global-table
+>      allowlists (`GLOBAL_TABLES` + `GLOBALS`), the migration self-record
+>      (L3), and the access-matrix surface count (62→63, ungranted — owner
+>      writes only). **A DOOR next.**
+>   2. **§5.1a(iii) interstitial** — the intake surface reads
+>      `DbProviderHealth.is_open` and ELEVATES the 911 line under an open
+>      breaker (the debt `test_the_INTERSTITIAL_debt_has_a_tripwire`
+>      guards; §5.1a leg (i)'s standing line is already unconditional).
+>   3. **Cherry-pick `wip/g22-1b-blocked-q14` (`1d702a2`)** onto main; turn
+>      the tripwire from a debt-marker into a live "the interstitial fires"
+>      assertion; complete 1b.
+>   4. **1c (join) + the wire END TO END** → a real card walks
+>      intake→understanding→routing→compose→approve→token into the proof
+>      spine, stopping at `proceed_to_wire` (authorized, UNSENT).
+>
 > **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-05 ~23:3x IST. THIS
 > SUPERSEDES THE STALE BANNER BELOW AND SETS THE ARC.**
 >

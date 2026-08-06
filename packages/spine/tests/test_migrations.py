@@ -41,11 +41,17 @@ MIGRATIONS = sorted(
 #: The six release tables added at 0005 — PLATFORM VOCABULARY per the
 #: in-file tenancy decision (ratified v0 contracts; tenant release-PINNING
 #: is tenant-scoped later, the vocabulary itself is not).
+#: provider_health added at 0066 (founder ruling Q-14) — the model-provider
+#: circuit breaker is an UPSTREAM-DEPENDENCY fact shared across every tenant,
+#: carries no person-data, and the circuit being open is not one campus's
+#: private state. A tenant_id here would be a lie about what the row is; RLS
+#: would hide a global outage from the very surface that must elevate the 911
+#: line. Reviewed, not convenient.
 GLOBAL_TABLES = {
     "spine.schema_migrations", "spine.event_literals",
     "spine.releases", "spine.taxonomy_leaves", "spine.taxonomy_vocab",
     "spine.ontology_types", "spine.verification_map",
-    "spine.verification_params",
+    "spine.verification_params", "spine.provider_health",
 }
 
 _CREATE = re.compile(

@@ -68,7 +68,13 @@ MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
            "spine.taxonomy_leaves", "spine.taxonomy_vocab",
            "spine.ontology_types", "spine.verification_map",
-           "spine.verification_params"}
+           "spine.verification_params",
+           # provider_health (0066, founder ruling Q-14): the model-provider
+           # breaker is an upstream-dependency fact shared across every
+           # tenant, carries no person-data, and has no tenant_id — RLS would
+           # hide a global outage from the surface that must elevate the 911
+           # line. Reviewed, not convenient.
+           "spine.provider_health"}
 CONTAINER = "spine-scratch-pg"
 #: the ONE tenant predicate every non-global policy must carry, asserted
 #: as an expression rather than counted (step 3b). Changing this string is

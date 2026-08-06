@@ -240,7 +240,7 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 62,
+            len(self.surfaces), 63,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (60→61 was 0040's "
             "spine.work_orders — ungranted to every reader, which this "
@@ -253,9 +253,14 @@ class AccessMatrixTest(unittest.TestCase):
             "`spine.memberships` — §5.5's SIS mirror, GRANTED TO NO "
             "ROLE AT ALL because the only lawful reader is the criteria "
             "engine's typed joins, which this matrix proves by its "
-            "absence from every GRANTED cell.) If a migration added it: "
-            "confirm which roles may reach it (usually NONE — it should "
-            "appear in no GRANTED cell), then move this number.")
+            "absence from every GRANTED cell. 62→63 is 0066's "
+            "`spine.provider_health` — the durable provider breaker "
+            "(founder ruling Q-14), a GLOBAL operational table GRANTED TO "
+            "NO ROLE: its writes run as the owner identity like every other "
+            "write path, and no application reader holds anything on it, "
+            "proven by its absence from every GRANTED cell.) If a migration "
+            "added it: confirm which roles may reach it (usually NONE — it "
+            "should appear in no GRANTED cell), then move this number.")
         self.assertEqual(
             len(self.roles), 4,
             f"the role count moved to {len(self.roles)}. A role is the "
