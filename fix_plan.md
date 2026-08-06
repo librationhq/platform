@@ -112,8 +112,14 @@ sorted; checked items are pruned once their proof is in the record.*
 >      indirection), F4 (this block's stale "gate running" line), F5
 >      (cross-process → cross-connection wording), F6 (walk summary line:
 >      ONE resolved entity). Door P3 residuals accepted as named.
->   4. **✅ 1c (the join) LANDED `5956910` + DOOR-REFUSED-THEN-CURED (this
->      commit; scoped re-door next): `tests/test_walk_join.py`.** **THE 1c
+>   4. **✅ 1c (the join) LANDED `5956910` + cure `2911328` +
+>      ✅ DOOR-CONFIRMED (the re-door ADMITTED 2026-08-07: "the P1 is
+>      cured the strong way… OPEN is the MORE honest choice — a close
+>      would record ops work that never happened; the hop is not just
+>      walked but PROVABLE, stronger than my cure demanded; no new
+>      defect; the completion claim may now ship as recorded"; chain now
+>      17 events incl. workorder.drafted→pushed→linked at seq 12–14, all
+>      card-bound, coverage total): `tests/test_walk_join.py`.** **THE 1c
 >      DOOR (248k tokens, every mechanical attack held — "the machinery
 >      itself needed no defense I could breach") REFUSED on ONE P1: the
 >      ruled sentence's "work order → assignment" hops were silently
