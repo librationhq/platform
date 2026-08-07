@@ -328,6 +328,25 @@ sorted; checked items are pruned once their proof is in the record.*
 >   NOT INVENT — if none fits, the refusal names it a founder item);
 >   renders owner/approval/expiry honestly (the §5.6 triad) — API-served
 >   HTML at pilot (the designed page follows the design loop).
+>   **D3 — ✅ DONE + DOOR-CONFIRMED 2026-08-07** (nine commits:
+>   `c44b405` decision engine → `3c23eeb` the wire obeys the clock →
+>   `935077c` the kill switch outlives the hold → `2c6390a` the notice
+>   carries its class → `d2daa93` the cascade reaches the wire →
+>   `828c676` the rulings become rows → `24482a8` door cures →
+>   `573cc41` Q-33 the epoch survives the hold → `9d6e71b` re-door
+>   cures. ONE full door + ONE scoped re-door, both REFUSED and both
+>   conceded in full; ~45 sabotages, two of which went SILENT and were
+>   kept as findings. **Two retractions are part of this close and the
+>   record says them plainly**: a cure I recorded in `24482a8` never ran
+>   (the NULL-clock scan — a redundant clause deleted, the real filter
+>   untouched, no witness to catch it), and `573cc41`'s token leg missed
+>   the revocation it exists for (unkinded predicate). Both cured with
+>   RED-first witnesses. Residuals, all docketed and none silent: the
+>   D3-DOCKETED block (a)–(d), Q-34 (the refusal's chain literal — the
+>   fact lives on the rows meanwhile), `assess_and_draft` has no
+>   production caller (the walk→draft wire is a future seam), and the
+>   email seam awaits real SES at the wire gate.) The spec that produced
+>   it, kept for the record:
 >   **D3 — MEASURED 2026-08-07, AND THE MEASUREMENT RESHAPED IT. Two of
 >   the three things this slice depends on DO NOT EXIST, and one of the
 >   two I planned to invent already has a ratified home.**
