@@ -399,11 +399,14 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             "(%s,%s,%s,%s,%s,'queued',%s,%s)",
                             (tenant_id, notice_id, m, ch, endpoint,
                              plan[ch].deferred_until,
-                             # 0075's own header: "detail says why it
-                             # waits" — and the first version never wrote
-                             # it, leaving an operator a clock and a
-                             # blank reason (the door's P2-6).
-                             plan[ch].reason))
+                             # 0075: "detail says why it WAITS" — so only
+                             # a row with a clock carries one. The
+                             # decision-level reason (an exemption, the
+                             # hold) lives in the notice.dispatched seal's
+                             # channels dict either way.
+                             plan[ch].reason
+                             if plan[ch].deferred_until is not None
+                             else None))
 
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
@@ -613,37 +616,61 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # a notice that activates between the scan and the drive cannot
         # strand its own rows a second time.
         cur.execute(
-            "SELECT DISTINCT d.notice_id, n.card_id "
+            # NULL genuinely means DUE NOW this time. `24482a8` claimed
+            # this cure and deleted a REDUNDANT clause while
+            # `deferred_until <= now()` — which NULL fails — sat one line
+            # below; the RED-first witness this cure lacked now exists
+            # and went red against that tree. Ordered by OLDEST DUE
+            # FIRST (not by uuid): the longest-waiting notice releases
+            # first, and the order is a fact a witness can arrange
+            # rather than a die roll.
+            "SELECT d.notice_id, n.card_id, "
+            "       min(d.deferred_until) AS due_since "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "  AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'queued' "
-            ""
-            "  AND d.deferred_until <= now() "
+            "  AND (d.deferred_until IS NULL OR d.deferred_until <= now()) "
             "  AND n.state IN ('dispatching','notice_active') "
-            "ORDER BY d.notice_id",
+            "GROUP BY d.notice_id, n.card_id "
+            "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
             (tenant_id,))
-        due = cur.fetchall()
+        due = [(n, c) for n, c, _ in cur.fetchall()]
     released = []
     for notice_id, card_id in due:
         # **Q-33: THE EPOCH MUST SURVIVE THE HOLD.** The fence ran hours
         # ago; the world may have moved — a revocation, a lowered cap, a
         # thrown freeze. Re-verify per notice, refuse LOUDLY-IN-THE-RETURN
-        # and continue: one campus's stop order must not silence another
-        # campus's morning release, and the rows stay queued because an
+        # and continue: one notice's stop order must not silence another
+        # notice's morning release, and the rows stay queued because an
         # epoch refusal is recoverable, never an ending.
         try:
             verify_hold_epoch(conn, tenant_id=tenant_id,
                               notice_id=str(notice_id))
+            counts = _drive_queued(conn, tenant_id=tenant_id,
+                                   card_id=str(card_id),
+                                   notice_id=str(notice_id),
+                                   adapters={"sms": adapter,
+                                             "email": email_adapter})
         except EpochStale as exc:
+            # The refusal — whether at the head or raised by `_move`
+            # mid-drive (a freeze thrown between the check and a row, or
+            # this sweep losing a CAS race to a concurrent driver) —
+            # refuses THIS notice and never the whole sweep. And it is
+            # written ONTO THE ROWS (`detail` is mutable; a same-state
+            # UPDATE is lawful): a row refused every morning for a week
+            # must not be byte-identical to one merely pending. The
+            # sealed word for this fact awaits ratification (Q-34).
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET detail = %s "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "AND state = 'queued'",
+                    (f"release refused: {exc}", tenant_id,
+                     str(notice_id)))
             released.append({"notice_id": str(notice_id),
                              "epoch_refused": str(exc)})
             continue
-        counts = _drive_queued(conn, tenant_id=tenant_id,
-                               card_id=str(card_id),
-                               notice_id=str(notice_id),
-                               adapters={"sms": adapter,
-                                         "email": email_adapter})
         # Same no-false-zeros rule as `resume_send`: suppression was
         # recorded per person in the dispatch transaction and is NOT
         # re-derived here, so those keys are omitted rather than reported

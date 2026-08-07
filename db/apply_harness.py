@@ -1008,6 +1008,11 @@ def main() -> int:
             "SELECT value->>'seconds' FROM spine.send_policy WHERE "
             "policy_key = 'page_fetch_suppression';",
             user="postgres") == "10", "the ratified prefetch window moved"
+        assert psql(
+            "SELECT value->>'cap' FROM spine.send_policy WHERE "
+            "policy_key = 'blast_radius_cap';",
+            user="postgres") == "150", \
+            "the ratified blast-radius cap moved (founder, 2026-08-06)"
         # 0075's re-witness — the deferral clock's own law. The lawful
         # moves are proven FIRST (a deferral set, then brought FORWARD),
         # so the refusal that follows cannot be mistaken for a column that

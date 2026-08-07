@@ -104,13 +104,15 @@ class Cascade(unittest.TestCase):
             datetime(2026, 8, 7, 21, 15, tzinfo=timezone.utc),
             "the fallback did not wait the cascade window")
         # `x and None` is None for EVERY x, so the first version of this
-        # line passed whatever the reason was. A daytime routine notice is
-        # not held and not exempted, so there is nothing to explain.
-        self.assertIsNone(p["email"].reason,
-                          "a notice that was neither held nor exempted "
-                          "carries a reason for something that did not "
-                          "happen")
-        self.assertIsNone(p["sms"].reason)
+        # line passed whatever the reason was. The IMMEDIATE leg has
+        # nothing to explain; the STAGGER leg now explains its own clock
+        # (the re-door's P2-1 — the commonest held row must not be blank).
+        self.assertIsNone(p["sms"].reason,
+                          "an immediate leg carries a reason for a wait "
+                          "that did not happen")
+        self.assertIn("staggered", (p["email"].reason or ""),
+                      "the stagger leg's clock is unexplained — an "
+                      "operator sees a wait and a blank")
 
     def test_NO_TENANT_TIMEZONE_REFUSES_and_says_so_never_guesses(self):
         """Q-31. The window is tenant-local and there is no tenant-local.

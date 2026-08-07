@@ -396,7 +396,18 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     and notice.* fit none of this); the fact lives in the sweep's return
     and the raised reason until a word is ratified (Q-34).
     """
+    # THE SAME CONTRACT AS THE FENCE, for the same reason: at snapshot
+    # isolation this re-derivation would faithfully re-derive STALE rows —
+    # the cap lowered at 23:00 invisible at 08:00 — which is the race
+    # §5.7 calls "not a lock". The fence asserts this forty lines up; the
+    # first version of this cure did not carry it, which is the
+    # blind-spot-reproduced-in-the-cure class the re-door caught. And the
+    # tenant assertion is load-bearing, not hygiene: without it the cap
+    # leg FAILS OPEN (RLS hides the snapshot → srow is None → the check
+    # silently skips).
+    _assert_connection_contract(conn)
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id' "
             "FROM spine.notices n "
@@ -408,7 +419,8 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
         state, approval_id, snapshot_id = row
-        if state not in ("dispatching", "notice_active")                 or approval_id is None:
+        if (state not in ("dispatching", "notice_active")
+                or approval_id is None):
             raise EpochStale(
                 f"notice {notice_id!r} is {state!r}: its held rows are "
                 "not this path's to drive — an ended notice's rows are "
@@ -421,12 +433,21 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         # and every witness notice — none of which issues tokens on its
         # walk — was refused). The revocation fact is: a revoked token
         # exists and no live one does.
+        # **PARTITIONED BY KIND — the re-door's P0.** 0064 has the human
+        # sign TWO objects per approval (a 'case' token authorizing THIS
+        # send, an 'addition_policy' token for later additions). Unkinded,
+        # revoking the case token while the policy token lives read as
+        # "any_live → fine" — the hold-check admitted the exact revocation
+        # the fence refuses. The CASE token is the send's authorization,
+        # so the send's revocation fact is computed over 'case' alone.
+        # (Revoke-and-reissue rotation still reads live-wins — the same
+        # as the fence's list-compare when both ends hold the new token.)
         cur.execute(
             "SELECT EXISTS(SELECT 1 FROM spine.approval_tokens WHERE "
-            "  tenant_id = %s AND approval_id = %s "
+            "  tenant_id = %s AND approval_id = %s AND kind = 'case' "
             "  AND revoked_at IS NOT NULL), "
             "EXISTS(SELECT 1 FROM spine.approval_tokens WHERE "
-            "  tenant_id = %s AND approval_id = %s "
+            "  tenant_id = %s AND approval_id = %s AND kind = 'case' "
             "  AND revoked_at IS NULL)",
             (tenant_id, approval_id, tenant_id, approval_id))
         any_revoked, any_live = cur.fetchone()

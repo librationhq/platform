@@ -180,6 +180,18 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         base = start_at if start_at is not None else now
         at = base + timedelta(minutes=offset)
         deferred = None if at <= now else at
+        # **THE PLAN'S REASON IS THE DECISION'S** — why this leg fires
+        # when it does (an exemption, a hold, a stagger) — and the seal
+        # records it per channel. The ROW's detail is the WAIT's alone;
+        # the mint writes it only when a clock exists (the re-door's
+        # P2-1: an immediate row must not carry "why it waits" to its
+        # grave, and the daytime stagger leg must not carry NOTHING).
+        if deferred is not None and reason is None:
+            row_reason = (f"staggered {cascade_window_minutes * i} min "
+                          "behind the primary channel (the ratified "
+                          "cascade window, slate G)")
+        else:
+            row_reason = reason
         plans.append(ChannelPlan(channel, deferred_until=deferred,
-                                 reason=reason))
+                                 reason=row_reason))
     return plans

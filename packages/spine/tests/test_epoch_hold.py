@@ -53,6 +53,8 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "epoch-hold-graph/v1"
+NULL_RELEASE = "epoch-hold-null/v1"
+LEG_RELEASE = "epoch-hold-legs/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
 
@@ -73,6 +75,8 @@ class EpochHold(unittest.TestCase):
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+        cls._save_cap()
+        with cls.conn.cursor() as cur:
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]
@@ -102,10 +106,23 @@ class EpochHold(unittest.TestCase):
 
     @classmethod
     def _restore_cap(cls):
+        # SAVE-AND-RESTORE, never a hardcoded number: writing 150 here
+        # would re-create the exact defect the sibling commit cured
+        # (a test rewriting a founder-ratified value) one file over.
         with cls.conn.cursor() as cur:
-            cur.execute("UPDATE spine.send_policy SET value = "
-                        "'{\"cap\": 150}' WHERE policy_key = "
-                        "'blast_radius_cap'")
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'blast_radius_cap'",
+                        (cls._saved_cap,))
+
+    _saved_cap = None
+
+    @classmethod
+    def _save_cap(cls):
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy WHERE "
+                        "policy_key = 'blast_radius_cap'")
+            import json as _json
+            cls._saved_cap = _json.dumps(cur.fetchone()[0])
 
     def _held_notice(self, sfx, phone):
         """A real walk to a dispatching notice with one HELD queued row —
@@ -259,6 +276,244 @@ class EpochHold(unittest.TestCase):
         self.assertEqual(self._state_of(notice), "queued",
                          "the resume refusal did not leave the rows "
                          "recoverable")
+
+
+class LegWitnesses(unittest.TestCase):
+    """The re-door's P2-3: two of the four legs had no witness at all —
+    'each leg broken separately, 4/4 BIT' was an overclaim, because a leg
+    without a witness has no sabotage that can miss."""
+
+    setUpClass = None  # assigned below — shares EpochHold's fixture shape
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            for rid, note in ((LEG_RELEASE, "the leg-witness campus"),):
+                cur.execute(
+                    "INSERT INTO spine.releases (release_id, kind, "
+                    "ratified_by, ratified_at, note) VALUES (%s,'graph',"
+                    "'founder (Q-33 legs)','2026-08-07',%s) "
+                    "ON CONFLICT DO NOTHING", (rid, note))
+                cur.execute(
+                    "INSERT INTO spine.graph_releases (tenant_id, "
+                    "release_id, ontology_release, compiled_from) VALUES "
+                    "(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (T1, rid, cls.ontology,
+                     '{"source":"synthetic fixture","ingestion_run":"q33l"}'))
+            for sfx in ("state", "frz", "kind"):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s) "
+                    "ON CONFLICT DO NOTHING",
+                    (T1, LEG_RELEASE, cls.ontology, f"space-q33l-{sfx}",
+                     f"Leg Hall {sfx}", '{"source_document": "plan.pdf"}'))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    _held_notice = EpochHold._held_notice
+    _state_of = EpochHold._state_of
+
+    def test_the_STATE_leg_refuses_an_ENDED_notice_directly(self):
+        """RACE-ONLY BY CONSTRUCTION, and stated as such: both callers
+        filter state before calling, so this leg fires only when the
+        state moves between the scan and the check. A direct call is the
+        honest witness for a race-window guard."""
+        from packages.spine.notify.dispatch import (EpochStale,
+                                                    verify_hold_epoch)
+        notice = self._held_notice_leg("state", "+15550181")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'notice_resolved'"
+                        " WHERE notice_id = %s", (notice,))
+        with self.assertRaises(EpochStale) as caught:
+            verify_hold_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        self.assertIn("ending act", str(caught.exception))
+
+    def _held_notice_leg(self, sfx, phone):
+        return self._held_notice_at(f"space-q33l-{sfx}", sfx, phone)
+
+    def _held_notice_at(self, space, sfx, phone):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            ref = f"q33l-{sfx}-00"
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,%s,'residence',%s,'sis.housing',"
+                "%s,%s)", (T1, ref, space, NOW - timedelta(days=30),
+                           NOW - timedelta(hours=1), NOW))
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,%s,'sms',%s,'sis.contacts',%s,%s)",
+                (T1, ref, phone, NOW - timedelta(hours=1), NOW))
+        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                   entities=[space], owner_ref="ops-lead",
+                                   now=NOW)
+        record_approval(self.conn, tenant_id=T1,
+                        notice_id=drafted["notice_id"],
+                        approver_ref="dean-rivera",
+                        reason="the outage affects Leg Hall")
+        notice = drafted["notice_id"]
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approval_tokens (tenant_id, "
+                "approval_id, kind, digest) SELECT %s, approval_id, "
+                "'case', %s FROM spine.notices WHERE notice_id = %s",
+                (T1, b"q33l-digest", notice))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = COALESCE(expiry, now() + interval '7 days') "
+                "WHERE tenant_id = %s AND notice_id = %s", (T1, notice))
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, endpoint, state, "
+                "deferred_until, detail) VALUES (%s,%s,%s,'sms',%s,"
+                "'queued', now() - interval '1 minute', 'held for the "
+                "witness')", (T1, notice, ref, phone))
+        return notice
+
+    def test_the_FREEZE_leg_refuses_at_the_HEAD_and_records(self):
+        """The head's freeze leg is DELIBERATELY redundant with `_move`'s
+        — this witnesses the head's own refusal and its record."""
+        notice = self._held_notice_at("space-q33l-frz", "frz", "+15550182")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenant_send_freeze SET frozen = true "
+                        "WHERE tenant_id = %s", (T1,))
+            if cur.rowcount == 0:
+                cur.execute("INSERT INTO spine.tenant_send_freeze "
+                            "(tenant_id, frozen) VALUES (%s, true)", (T1,))
+        adapter = Adapter()
+        try:
+            out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenant_send_freeze SET "
+                            "frozen = false WHERE tenant_id = %s", (T1,))
+        self.assertNotIn("+15550182", adapter.sent,
+                         "a live freeze did not refuse the release at "
+                         "the head")
+        refused = [r for r in out if r.get("notice_id") == notice
+                   and r.get("epoch_refused")]
+        self.assertTrue(refused, "the freeze refusal went unrecorded")
+        self.assertIn("FREEZE", refused[0]["epoch_refused"])
+
+    def test_revoking_the_CASE_token_refuses_even_with_a_LIVE_policy_token(
+            self):
+        """THE RE-DOOR'S P0, as a witness. 0064 has the human sign TWO
+        objects; revoking the CASE token — the send's own authorization —
+        must refuse even while the addition-policy token lives. The first
+        predicate was unkinded and read any live token as 'fine'."""
+        notice = self._held_notice_at("space-q33l-kind", "kind",
+                                      "+15550183")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approval_tokens (tenant_id, "
+                "approval_id, kind, digest, policy) SELECT %s, "
+                "approval_id, 'addition_policy', %s, %s FROM "
+                "spine.notices WHERE notice_id = %s",
+                (T1, b"q33l-policy-digest",
+                 '{"approver_ref": "dean-rivera"}', notice))
+            cur.execute(
+                "UPDATE spine.approval_tokens SET revoked_at = now() "
+                "WHERE tenant_id = %s AND kind = 'case' AND approval_id ="
+                " (SELECT approval_id FROM spine.notices WHERE "
+                "notice_id = %s)", (T1, notice))
+            self.assertGreater(cur.rowcount, 0, "nothing revoked")
+        adapter = Adapter()
+        out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+        self.assertNotIn("+15550183", adapter.sent,
+                         "the CASE token was revoked and the send went "
+                         "anyway because a POLICY token lived — the "
+                         "unkinded-predicate hole, back from the dead")
+        refused = [r for r in out if r.get("notice_id") == notice
+                   and r.get("epoch_refused")]
+        self.assertTrue(refused)
+
+
+class NullClockRows(unittest.TestCase):
+    """THE CURE THAT NEVER LANDED. `24482a8` claimed release_deferred now
+    takes NULL-clock rows; it deleted a REDUNDANT clause while
+    `deferred_until <= now()` — which NULL fails — sat one line below.
+    Nothing changed, and the record said it had. This witness went RED
+    against that tree, which is what the cure commit never had."""
+
+    @classmethod
+    def setUpClass(cls):
+        # FULLY SELF-CONTAINED — its own release, its own space. The
+        # first version borrowed EpochHold's release and worked only when
+        # that class's setUpClass had run first in the same process: a
+        # class passing because of something outside its subject, the
+        # exact law this campaign keeps re-learning.
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, "
+                "ratified_by, ratified_at, note) VALUES (%s,'graph',"
+                "'founder (Q-33 null-clock)','2026-08-07',"
+                "'the null-clock campus') ON CONFLICT DO NOTHING",
+                (NULL_RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (T1, NULL_RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"q33n"}'))
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s,%s,%s,'space-q33-null','space','Epoch Hall null',"
+                "'asserted_fact',%s) ON CONFLICT DO NOTHING",
+                (T1, NULL_RELEASE, cls.ontology,
+                 '{"source_document": "plan.pdf"}'))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    _held_notice = EpochHold._held_notice
+    _state_of = EpochHold._state_of
+
+    def test_a_NULL_clock_row_on_an_ACTIVE_notice_is_swept(self):
+        """The strand: an urgent (parallel) notice's rows carry NO clock;
+        a mid-loop death leaves them queued; a resume without the email
+        seam counts them unroutable and ACTIVATES the notice — after
+        which resume refuses the state and only this sweep can reach
+        them. NULL means due NOW."""
+        notice = self._held_notice("null", "+15550180")
+        with self.conn.cursor() as cur:
+            # the row as run_send mints it for a parallel class: no clock.
+            cur.execute("UPDATE spine.delivery_projections SET "
+                        "deferred_until = NULL WHERE notice_id = %s",
+                        (notice,))
+            # the door is shut behind it, exactly as _activate would.
+            cur.execute("UPDATE spine.notices SET state = 'notice_active' "
+                        "WHERE notice_id = %s", (notice,))
+        adapter = Adapter()
+        release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+        self.assertIn("+15550180", adapter.sent,
+                      "a NULL-clock row on an active notice was invisible "
+                      "to the sweep — permanently stranded, and the "
+                      "record claimed this was cured")
 
 
 if __name__ == "__main__":
