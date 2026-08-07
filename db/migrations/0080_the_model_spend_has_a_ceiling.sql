@@ -16,21 +16,29 @@
 -- with the same two-valued `?` presence discipline (a NULL CHECK admits
 -- the row), and the numbers additionally pinned `>= 0`.
 --
--- **WHAT IS HIS AND WHAT IS A SEED.** The founder ruled the CEILING:
--- $200/month (slate I). He did NOT rule the token→USD conversion, and a
--- price is a fact about the provider that changes — so the two rates are
--- SUPPLIED VISIBLY as seeds (order-of-magnitude for a mid Claude model,
--- per MTok), marked as such in `ratified_by`, exactly like the cascade
--- and quiet windows were seeded before he ratified them. Nothing is a
--- hidden default: the ceiling, the two rates, and their authorship are
--- all on the row.
+-- **WHAT IS HIS DIRECTION AND WHAT IS A SEED.** The founder ruled that a
+-- monthly model-spend ceiling EXISTS and is his to set (2026-08-07 ruling
+-- ④: "he sets the monthly ceiling + provides the key"). He has NOT yet
+-- ruled the NUMBER — the WIRE_GATE checklist still asks him to "confirm
+-- $200 or name the number" — so the $200 value, the two token→USD rates
+-- (a provider price that changes), AND the abstain cause word are all
+-- SEEDS AWAITING RATIFICATION, marked as such in `ratified_by`, exactly
+-- like the cascade and quiet windows were seeded before he ratified them
+-- on 2026-08-07. Nothing is a hidden default and nothing claims a ruling
+-- he has not made: a door REFUSED the first cut of this row for recording
+-- `ratified_by = 'founder RULED…'` on a ceiling he is still being asked to
+-- confirm — the machine must not record a human's endorsement he has not
+-- given, least of all on its own spend limit.
 --
--- **PER-TENANT BY THE LEDGER'S OWN GRAIN.** `ai_runs` is RLS
--- tenant-scoped, so the spend a breaker reads is THIS tenant's month. For
--- the single-campus pilot that IS the platform's spend; a platform-wide
--- ceiling across many tenants would need a privileged cross-tenant read
--- and is a distinct question if the platform ever runs more than one
--- paying campus (docketed, not built — a comment, not a guess).
+-- **PER-TENANT, BY AN EXPLICIT FILTER.** The spend a breaker reads is
+-- THIS tenant's month. `ai_runs` is RLS tenant-scoped, but the app role
+-- is a superuser today and a superuser BYPASSES even FORCE'd RLS — so the
+-- reader (`spend.py`) filters `tenant_id` EXPLICITLY and treats RLS as a
+-- second fence, not the only one. For the single-campus pilot this tenant
+-- IS the platform's spend; a platform-wide ceiling across many tenants
+-- would need a privileged cross-tenant read and is a distinct question if
+-- the platform ever runs more than one paying campus (docketed, not
+-- built — a comment, not a guess).
 
 BEGIN;
 
@@ -79,10 +87,11 @@ INSERT INTO spine.send_policy (policy_key, value, version, ratified_by,
   ('ai_spend_ceiling',
    '{"usd_month": 200, "usd_per_mtok_in": 3.0, "usd_per_mtok_out": 15.0}',
    1,
-   'founder RULED the ceiling $200/mo (slate I, 2026-08-08); the two '
-   'token->USD rates are SEEDS AWAITING RATIFICATION (order-of-magnitude '
-   'for a mid Claude model, per MTok) — a provider price is his to '
-   'confirm, not mine to fix',
+   'SEED AWAITING RATIFICATION (slate I): a monthly model-spend ceiling '
+   'exists by his direction (the 2026-08-07 ruling — he sets the number '
+   'and provides the key); the $200 value, the two token->USD rates '
+   '(order-of-magnitude for a mid Claude model, per MTok), and the '
+   'abstain cause word all await his confirmation',
    '2026-08-08');
 
 INSERT INTO spine.schema_migrations (version, file_sha256)

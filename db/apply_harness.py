@@ -1032,17 +1032,47 @@ def main() -> int:
              " \"usd_per_mtok_out\": 15.0}', 'probe', '2026-08-08');",
              user="postgres", expect_fail=True,
              named="send_policy_value_is_typed")
+        # the >= 0 pin is on ALL THREE amounts, so it is witnessed on all
+        # three, not just usd_month (a door's P3: a guard asserted in SQL
+        # but never exercised by a probe is a claim, not a proof).
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('ai_spend_ceiling',"
+             " '{\"usd_month\": 200, \"usd_per_mtok_in\": -1,"
+             " \"usd_per_mtok_out\": 15.0}', 'probe', '2026-08-08');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('ai_spend_ceiling',"
+             " '{\"usd_month\": 200, \"usd_per_mtok_in\": 3.0,"
+             " \"usd_per_mtok_out\": -1}', 'probe', '2026-08-08');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
         # ...and the ceiling's VALUES are pinned, not just its shape: the
-        # $200/mo is the founder's ruling (slate I), the two rates are
-        # seeds awaiting him — all three pinned so NO edit to a seed slips
-        # past green while the ratified ceiling silently moves (the P2-7
-        # lesson, applied the moment the arm was born).
+        # $200/mo AND the two rates are ALL seeds awaiting the founder
+        # (slate I) — all three pinned so NO edit to a seed slips past
+        # green while a number the send worker will obey silently moves
+        # (the P2-7 lesson, applied the moment the arm was born).
         assert psql(
             "SELECT (value->>'usd_month') || '/' || (value->>'usd_per_mtok_in')"
             " || '/' || (value->>'usd_per_mtok_out') FROM spine.send_policy"
             " WHERE policy_key = 'ai_spend_ceiling';",
             user="postgres") == "200/3.0/15.0", \
             "the spend ceiling or its seeded rate basis moved"
+        # ...and the AUTHORSHIP is HONEST: this row is a SEED awaiting the
+        # founder, NOT a ruling he has made. A door REFUSED the first cut
+        # for recording `ratified_by = 'founder RULED…'` on a ceiling the
+        # WIRE_GATE checklist still asks him to confirm — the machine must
+        # not record a human's endorsement he has not given, least of all
+        # on its own spend limit. So the row must READ as a seed and must
+        # NOT answer the founder-ratification audit (the `LIKE 'founder%'`
+        # pattern this harness itself trusts, a few lines below for the
+        # 08-07 rulings). This assertion fails RED against that first cut.
+        assert psql(
+            "SELECT ratified_by LIKE 'SEED%' AND ratified_by NOT LIKE"
+            " 'founder%' FROM spine.send_policy WHERE"
+            " policy_key = 'ai_spend_ceiling';",
+            user="postgres") == "t", \
+            "ai_spend_ceiling claims a founder ratification it does not have"
         assert psql(
             "SELECT value->>'cap' FROM spine.send_policy WHERE "
             "policy_key = 'blast_radius_cap';",

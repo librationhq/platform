@@ -328,9 +328,12 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # tokens against must be a non-negative number nobody skipped.
     # Re-witnessed LIVE in db/apply_harness.py:
     # named="send_policy_value_is_typed" on a mistyped amount, a mis-keyed
-    # amount (the NULL-admits trap), AND a negative amount, plus the
-    # ceiling's values pinned (200/3.0/15.0) so no seed edit slips past
-    # green while the founder's ratified ceiling silently moves.
+    # amount (the NULL-admits trap), AND a negative amount in EACH of the
+    # three fields, plus the seed values pinned (200/3.0/15.0) so no edit
+    # slips past green while a number the send worker obeys silently moves,
+    # plus an AUTHORSHIP-honesty assertion (the row must read as a SEED
+    # awaiting the founder, never as a ruling he has not made — a door
+    # REFUSED the first cut for that overclaim).
     "0080": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged

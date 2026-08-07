@@ -468,6 +468,52 @@ sorted; checked items are pruned once their proof is in the record.*
 >   person-neutral but company-protecting), (2) the lint (self-contained),
 >   (3) the config/client scaffold (awaits key). Each RED-first, each its
 >   own commit — do NOT bundle the immutable table with the lint.
+>   **── D5 PIECE 1 · THE $200/mo SPEND BREAKER — BUILT + GATED GREEN
+>   (`6583f68`); the DOOR REFUSED (1 P0, honesty) → CURED; re-gate +
+>   re-door in flight (2026-08-08). ──**
+>   **THE DOOR'S P0 (correct, and it is the honesty axis):** the row's
+>   `ratified_by` claimed `'founder RULED the ceiling $200/mo'` while the
+>   WIRE_GATE checklist STILL asks him to "confirm $200" and the plan said
+>   to seed it — the machine recorded an endorsement he never gave, and
+>   the repo's own `LIKE 'founder%'` audit would report it as real. Nine
+>   other attacks HELD (immutable ledger, not-a-silent-stop, read-before-
+>   call, month boundary, the explicit tenant filter, the cause word's
+>   non-elevation, the L6 widening, citations, ends-at-a-person). CURE:
+>   the seed reads honestly (his DIRECTION that a ceiling exists; the
+>   value/rates/word await him), 0080 corrected in place (sandbox, one
+>   commit old, never applied to a real DB, no pin covers migrations), and
+>   a NEW RED-first harness assertion guards the honesty forever (the row
+>   must read as a SEED, must NOT answer the founder audit). P3s cured too
+>   (negative-probe coverage 1→3 fields; a tz-aware `now` guard; the
+>   migration's RLS comment corrected to the explicit-filter truth).
+>   MEASURE-FIRST reshaped it and RETIRED the "new immutable table"
+>   caution: `spine.ai_runs` (0004) already records per-run tokens_in/out
+>   and is immutable-at-rest (0007 R4, ENABLE ALWAYS) — it IS the ledger,
+>   so NO new table was built. The ceiling is platform policy → a
+>   `send_policy` row (0080) `ai_spend_ceiling {usd_month:200,
+>   usd_per_mtok_in:3.0, usd_per_mtok_out:15.0}`; the
+>   `send_policy_value_is_typed` allowlist widened as a DECLARED L6 act —
+>   BOTH halves this time: the `ALLOWED_WEAKENINGS` enumeration entry
+>   (test_migrations) AND the harness re-witness (three failure shapes +
+>   value-pin). The founder DIRECTED that a ceiling exists and is his to
+>   set (08-07 ruling ④); the $200 VALUE, the two rates, AND the cause
+>   word `spend_ceiling` (a NEW closed-vocab word, distinct from
+>   `breaker_open`/`not_dispatched` BY DESIGN — reusing one would be the
+>   exact conflation two prior doors forbade) are ALL SEEDS awaiting his
+>   confirmation, riding slate I (surfaced on WIRE_GATE_CHECKLIST).
+>   The breaker reads BEFORE any model call and abstains WHOLE to a named
+>   human (route `triage_review`, sealed `understand.pipeline_degraded`,
+>   cause on the record) — never a silent stop, never stranded. TWO
+>   findings RED-first surfaced: (a) the reader trusted RLS alone, but the
+>   test's superuser (and any BYPASSRLS caller) bypasses FORCE'd RLS →
+>   summed EVERY tenant ($2048 where $33 was due); cured with an EXPLICIT
+>   `tenant_id` filter, RLS now a second fence. (b) the first gate was RED
+>   for ONE reason — I'd done only the harness half of the L6 declaration,
+>   not the `ALLOWED_WEAKENINGS` half; adding it turned green. Both
+>   load-bearing properties SABOTAGE-PROVEN (neuter the wiring → model
+>   called; mis-price the sum → the wall test falls). NEXT: the door
+>   verdict, THEN piece 2 (pii→outbound-prompt lint) + piece 3
+>   (config/client, real calls await his key) — each RED-first, own commit.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).

@@ -34,6 +34,12 @@ def _month_window(now: datetime) -> tuple[datetime, datetime]:
     own tz. Computed in Python so the month boundary is ONE explicit
     place a reviewer can see — not a `date_trunc` buried in SQL whose
     result would silently follow the database session's timezone."""
+    # `now` must be tz-aware, or the bounds compare naive against a
+    # `timestamptz` column and silently mis-bucket a run at the month
+    # boundary. Every caller passes UTC (the public readers default to
+    # `datetime.now(timezone.utc)`); a naive `now` is a caller bug, so
+    # fail loud rather than miscount a budget.
+    assert now.tzinfo is not None, "spend month window needs a tz-aware `now`"
     start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     if start.month == 12:
         nxt = start.replace(year=start.year + 1, month=1)
