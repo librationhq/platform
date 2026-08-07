@@ -1,4 +1,4 @@
-"""G-23 slice D2 — THE NOTICE LANDING PAGE, and what an open may claim.
+"""G-23 slice D2 — THE NOTICE LANDING PAGE, and what a fetch may claim.
 
 **CANON RULED THE HARD PART, NOT ME.** §5.6a's per-channel evidence table
 says of SMS: confirmed-read is *"never — link-tap proxy only, bot-filtered,
@@ -16,9 +16,11 @@ witnesses hold the machine to exactly that:
     the sole input to the ambiguity sweep;
   * a failed fetch record NEVER costs the reader the page;
   * an unknown token is a flat 404 — no enumeration oracle;
-  * an EXPIRED notice still renders, saying so with its date (a notice
-    that silently vanishes is a rewrite of what the institution told
-    someone) — but STOPS COUNTING;
+  * a notice that is OVER still renders, saying WHICH way it ended
+    (its STATE closed it, or its CLOCK ran out — they are different
+    facts and a notice resolved early still carries a future expiry),
+    because a notice that silently vanishes is a rewrite of what the
+    institution told someone — but it STOPS COUNTING;
   * a notice with NO expiry never renders "valid until None";
   * re-fetches COUNT and never re-date the first;
   * the page carries NO other person's anything — an SMS URL is
@@ -29,7 +31,7 @@ this slice landed one, so `fetch_count` is NOT reach and nothing here
 pretends otherwise. The columns are named for what a fetch can prove.
 
 **NOT SEALED INTO THE PROOF CHAIN, AND WHY:** 0002's ratified `delivery.*`
-vocabulary has no literal for a page-open (`state_changed` would be a lie
+vocabulary has no literal for a page-fetch (`state_changed` would be a lie
 — nothing moved). Q-27 asks the founder to ratify a word; until then the
 fact lives on the row and the chain does not claim it.
 """
@@ -92,7 +94,7 @@ class NoticePage(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d2"}'))
             for sfx in ("page", "exp", "two", "tok", "many", "fail",
-                        "stop", "noexp"):
+                        "stop", "noexp", "closed"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -179,9 +181,15 @@ class NoticePage(unittest.TestCase):
         self.assertIn("not a claim that anyone read it", r.text,
                       "the page counts a fetch against this person and "
                       "never tells them")
+        # all three headers, not just the one that was easy to name — an
+        # unwitnessed header is one refactor from gone.
         self.assertEqual(r.headers.get("Referrer-Policy"), "no-referrer",
                          "the capability rides in the URL — one outbound "
                          "link and the token walks out in the Referer")
+        self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(r.headers.get("Cache-Control"), "no-store",
+                         "a per-person capability response must not be "
+                         "stored by a shared cache")
         # the fetch is RECORDED...
         with self.conn.cursor() as cur:
             cur.execute("SELECT first_fetched_at, fetch_count, state, "
@@ -207,15 +215,35 @@ class NoticePage(unittest.TestCase):
                 cur.execute("UPDATE spine.delivery_projections SET "
                             "state='confirmed_read' WHERE delivery_id=%s",
                             (delivery_id,))
-        # No read claim was sealed for THIS notice. (Scoped to the notice:
-        # an unscoped scan of the whole staging table is a cross-module
-        # tripwire wearing the clothes of a proof about this page.)
+        # No read claim was sealed for this notice's CARD.
+        #
+        # **THE FIRST TWO VERSIONS OF THIS ASSERTION WERE BOTH WRONG, IN
+        # OPPOSITE DIRECTIONS.** It began as an unscoped scan of the whole
+        # staging table — a cross-module tripwire wearing the clothes of a
+        # proof about this page. The "fix" scoped it by ANDing the
+        # notice_id into the payload match, which made it unfailable by
+        # construction: `_seal` builds `delivery.state_changed` payloads as
+        # {delivery_id, from, to, detail, _actor} and never puts a
+        # notice_id in one, so the two ILIKEs could not both match and the
+        # count was 0 forever. Too broad became too narrow. The scope that
+        # actually intersects the seal shape is the `card_id` COLUMN
+        # `_seal` writes.
         with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id FROM spine.notices WHERE "
+                        "notice_id = %s", (notice,))
+            card_id = cur.fetchone()[0]
             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
-                        "payload::text ILIKE %s AND payload::text ILIKE %s",
-                        ("%confirmed_read%", f"%{notice}%"))
+                        "card_id = %s AND payload::text ILIKE %s",
+                        (card_id, "%confirmed_read%"))
             self.assertEqual(cur.fetchone()[0], 0,
-                             "something sealed a read claim for this notice")
+                             "something sealed a read claim for this card")
+            # and the scope is not vacuous: this card DID seal events.
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "card_id = %s", (card_id,))
+            self.assertGreater(cur.fetchone()[0], 0,
+                               "the card_id scope matches nothing at all — "
+                               "this assertion cannot fail and proves "
+                               "nothing")
 
     def test_the_PAGE_SURVIVES_a_failed_fetch_RECORD(self):
         """The record never costs the reader the page. Everything the
@@ -242,6 +270,14 @@ class NoticePage(unittest.TestCase):
                         "WHERE delivery_id = %s", (delivery_id,))
             self.assertEqual(cur.fetchone()[0], 0,
                              "the count moved despite the failure")
+        # AND the page must not claim the count it did not get. The first
+        # version of this cure made the sentence follow the behaviour on
+        # the EXPIRY axis while still claiming a count on the FAILURE axis
+        # the same cure created — the two halves of this one test would
+        # have contradicted each other.
+        self.assertIn("was not added", r.text,
+                      "the record failed and the page still told the "
+                      "reader their visit was counted")
 
     def test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING(self):
         """A notice that is over cannot accrue more evidence about a
@@ -264,9 +300,48 @@ class NoticePage(unittest.TestCase):
         # and the page's own sentence follows the behaviour. Telling a
         # reader their visit is being counted when it is not is the same
         # class of lie as the reverse, just in the flattering direction.
-        self.assertIn("no longer counted", r.text,
+        self.assertIn("was not added", r.text,
                       "the page claims to be counting a fetch it does not "
                       "count")
+
+    def test_a_notice_CLOSED_BY_STATE_is_over_even_with_a_LIVE_CLOCK(self):
+        """**THE REACHABLE INSTANCE THE FIRST CURE MISSED.** A notice ends
+        two ways: its STATE ends it, or its CLOCK runs out. The first
+        version read the clock alone — and `run_send` stamps
+        `expiry = COALESCE(expiry, now() + 7 days)` on every dispatch, so a
+        notice RESOLVED on day one still had six days on it.
+
+        The person who feels it: ops resolves the incident, a resident
+        forwards the SMS link to their floor group chat, and every
+        stranger's tap renders "This notice is valid until <six days out>"
+        with no banner — the institution's own page asserting a closed
+        notice is live — while each tap keeps counting against that one
+        named resident's row.
+        """
+        notice, rows, _ = self._sent_notice("closed")
+        token, delivery_id = rows[0]
+        self.client.get(f"/n/{token}")
+        with self.conn.cursor() as cur:
+            # state ends it; the clock is deliberately left RUNNING.
+            cur.execute("UPDATE spine.notices SET state = 'notice_resolved'"
+                        " WHERE notice_id = %s", (notice,))
+            cur.execute("SELECT expiry FROM spine.notices WHERE "
+                        "notice_id = %s", (notice,))
+            expiry = cur.fetchone()[0]
+        self.assertGreater(expiry, datetime.now(timezone.utc),
+                           "the fixture did not reproduce the case — the "
+                           "clock must still be running for this to bite")
+        r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200, "a closed notice vanished")
+        self.assertIn("has been resolved", r.text,
+                      "the page shows a resolved notice as live")
+        self.assertNotIn("is valid until", r.text,
+                         "the page asserts a closed notice is still valid")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT fetch_count FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (delivery_id,))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "a closed notice kept counting fetches")
 
     def test_a_notice_with_NO_EXPIRY_never_says_None(self):
         """`spine.notices.expiry` is nullable — `expiry_in_flight` (0006)
@@ -288,7 +363,7 @@ class NoticePage(unittest.TestCase):
         self.assertNotIn("valid until", r.text,
                          "the page claims a validity window it does not "
                          "have")
-        self.assertIn("No expiry is recorded", r.text)
+        self.assertIn("No expiry was recorded", r.text)
 
     def test_a_BOGUS_token_is_a_flat_404_no_enumeration_oracle(self):
         r = self.client.get(f"/n/{uuid.uuid4()}")

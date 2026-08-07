@@ -302,7 +302,7 @@ sorted; checked items are pruned once their proof is in the record.*
 >   recipient opened the notice page"** (`state_changed` would be a lie
 >   — nothing moved; `suppressed_shadow` is zero-send mode). So D2
 >   BUILDS: the token + the page + the proxy fact recorded ON THE ROW
->   (`first_opened_at` / `open_count`, a 00NN migration — NOT a state
+>   (`first_fetched_at` / `fetch_count` per 0074 — NOT a state
 >   move), the SMS body's URL, and NAMES the missing literal as a
 >   founder item (the open then folds into the proof chain the day he
 >   ratifies one; until then the projection carries it honestly and the

@@ -292,6 +292,27 @@ def create_report(body: ReportIn) -> ReportOut:
                      safety_line_elevated=elevated)
 
 
+# §5.6's notice lifecycle has FOUR over-states (the CHECK in
+# `0003_cards_and_tuple.sql`: draft · pending_approval · approved ·
+# dispatching · notice_active · withdrawn · rejected · expired ·
+# notice_resolved). Each ends the notice for a DIFFERENT reason and the
+# reader is owed the real one — "expired" is not a polite synonym for
+# "withdrawn". A state absent from this map is a LIVE state; adding a new
+# over-state to the schema without adding it here would show a closed
+# notice as live, which is why the map is keyed off the ratified list and
+# not off a `not in ('notice_active',)` test.
+OVER_STATES = {
+    "notice_resolved": "This notice has been resolved.",
+    "withdrawn": "This notice was withdrawn.",
+    "expired": "This notice has expired.",
+    # A rejected notice should have no deliveries at all — nothing was ever
+    # sent on its authority. If a token for one is ever fetched, the page
+    # says so plainly rather than dressing it as an ordinary ending.
+    "rejected": "This notice was not approved, and nothing was sent on its "
+                "authority.",
+}
+
+
 @app.get("/n/{token}", response_class=HTMLResponse)
 def notice_page(token: uuid.UUID) -> HTMLResponse:
     """THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
@@ -318,11 +339,11 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     founder/config act at the wire gate. Both are docketed, not implied.
 
     **NOT SEALED INTO THE PROOF CHAIN, AND THE REASON IS NAMED:** 0002's
-    ratified `delivery.*` vocabulary has no literal for a page-open
+    ratified `delivery.*` vocabulary has no literal for a page-fetch
     (`state_changed` would be a lie — nothing moved; `suppressed_shadow`
     is zero-send mode). Inventing one would be fabricating vocabulary, so
     the fact lives on the row and Q-27 asks the founder to ratify a word.
-    The day he does, the open joins the chain.
+    The day he does, the fetch joins the chain.
 
     **THE TOKEN IS A CAPABILITY** — unguessable (122 bits), minted once per
     delivery row, frozen by the schema. An unknown token is a flat 404: no
@@ -357,7 +378,7 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             cur.execute(
-                "SELECT d.delivery_id, n.owner_ref, n.expiry, "
+                "SELECT d.delivery_id, n.owner_ref, n.expiry, n.state, "
                 "       a.approver_ref, a.approved_at "
                 "FROM spine.delivery_projections d "
                 "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
@@ -372,9 +393,24 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             # No oracle: an unknown token and a token for another tenant
             # look identical from outside.
             raise HTTPException(404, "no such notice page")
-        delivery_id, owner_ref, expiry, approver_ref, approved_at = row
-        expired = expiry is not None and expiry < datetime.now(timezone.utc)
-        if not expired:
+        (delivery_id, owner_ref, expiry, notice_state,
+         approver_ref, approved_at) = row
+        # **A NOTICE ENDS TWO WAYS, AND THE CLOCK IS THE RARER ONE.** The
+        # first version of this read `expiry < now()` alone — and
+        # `run_send` stamps `expiry = COALESCE(expiry, now() + 7 days)` on
+        # every dispatch, so a notice RESOLVED on day one still had six
+        # days on its clock. A resident forwarding the link would have been
+        # shown "This notice is valid until <six days out>" with no banner
+        # — the institution's own page asserting a closed notice is live —
+        # while every stranger's tap kept counting against that one named
+        # resident. §5.6's lifecycle (0003) has four over-states and the
+        # page must read them, not infer from a timestamp.
+        over_by_state = OVER_STATES.get(notice_state)
+        expired_by_clock = (expiry is not None
+                            and expiry < datetime.now(timezone.utc))
+        over = over_by_state is not None or expired_by_clock
+        counted = False
+        if not over:
             # **THE RECORD NEVER COSTS THE READER THE PAGE.** Everything
             # this person needs was already read above; what follows is the
             # institution's bookkeeping. A read-only standby, a failover, a
@@ -383,6 +419,7 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             # `_safety_line_elevated` — our uncertainty is ours to carry.
             try:
                 _record_fetch(conn, tenant_id, delivery_id)
+                counted = True
             # NAMED RESIDUAL, not an oversight: this catch is broad on
             # purpose (the page outranks the count, always), which means a
             # PERMANENT failure here — our own bug, not an outage — is
@@ -396,7 +433,8 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
                     "notice page: the fetch record failed for delivery %s; "
                     "the page was served anyway", delivery_id)
     return HTMLResponse(
-        _notice_html(owner_ref, expiry, approver_ref, approved_at, expired),
+        _notice_html(owner_ref, expiry, approver_ref, approved_at,
+                     over_by_state, expired_by_clock, counted),
         headers={
             # The capability rides in the URL path, so the day anyone adds
             # an outbound link it would walk out in the Referer.
@@ -434,16 +472,28 @@ def _record_fetch(conn, tenant_id: str, delivery_id) -> None:
 
 
 def _notice_html(owner_ref, expiry, approver_ref, approved_at,
-                 expired: bool) -> str:
+                 over_by_state, expired_by_clock: bool,
+                 counted: bool) -> str:
     """The honest pilot page. **The DESIGNED page is the founder's design
     loop** (the PULSE surface); this is server-rendered, dependency-free,
     and says only what the record supports."""
     def esc(v):
         return (str(v).replace("&", "&amp;").replace("<", "&lt;")
                 .replace(">", "&gt;"))
-    banner = ("<p><strong>This notice has expired</strong> — it expired on "
-              f"{esc(expiry)}. It is shown so the record of what you were "
-              "told does not vanish.</p>" if expired else "")
+    # A notice ends two ways and they are not the same fact. Its STATE
+    # ending it (resolved, withdrawn, rejected, expired) is what actually
+    # happened; its CLOCK running out is a different thing, and a notice
+    # closed early still carries a future expiry (`run_send` stamps one on
+    # every dispatch). Say which, never blend them.
+    if over_by_state is not None:
+        banner = (f"<p><strong>{over_by_state}</strong> It is shown so the "
+                  "record of what you were told does not vanish.</p>")
+    elif expired_by_clock:
+        banner = ("<p><strong>This notice has expired</strong> — it expired "
+                  f"on {esc(expiry)}. It is shown so the record of what you "
+                  "were told does not vanish.</p>")
+    else:
+        banner = ""
     approval = (f"Approved by {esc(approver_ref)} on {esc(approved_at)}."
                 if approver_ref else
                 "This page's notice carries no recorded approval, which "
@@ -453,8 +503,13 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     # affirmative claim of validity with a Python sentinel where the date
     # goes. Say the true thing instead.
     if expiry is None:
-        validity = "No expiry is recorded for this notice."
-    elif expired:
+        validity = "No expiry was recorded for this notice."
+    elif over_by_state is not None:
+        # The clock is NOT why this ended, so it is reported as the
+        # recorded fact it is — never as a validity window that outlived
+        # the notice.
+        validity = f"Its recorded expiry was {esc(expiry)}."
+    elif expired_by_clock:
         validity = f"This notice was valid until {esc(expiry)}."
     else:
         validity = f"This notice is valid until {esc(expiry)}."
@@ -475,21 +530,27 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         # The fetch is filed against this delivery, so the person it is
         # filed against gets told.
         #
-        # TWO WAYS THIS SENTENCE COULD HAVE BECOME A LIE, both closed here:
-        # (1) counting STOPS at expiry, so a page that claims to be
-        #     counting when it is not would be telling the reader something
-        #     is recorded that is not — the tense follows the behaviour;
-        # (2) "no network address is recorded" is TRUE of this notice's
+        # THREE WAYS THIS SENTENCE COULD HAVE BECOME A LIE, all closed:
+        # (1) counting stops once the notice is OVER, so a page claiming to
+        #     count when it does not would tell the reader something is
+        #     recorded that is not — the tense follows the behaviour;
+        # (2) the record can also fail (the try/except above) — and the
+        #     first version of this cure followed the behaviour on the
+        #     EXPIRY axis while still claiming a count on the FAILURE axis
+        #     the same commit created. `counted` is the actual outcome, not
+        #     the intent;
+        # (3) "no network address is recorded" is TRUE of this notice's
         #     delivery record and FALSE of any real deployment, whose web
         #     server access log keeps the client IP by default. The claim
-        #     is therefore scoped to the record we control and make no
-        #     promise about. Overclaiming privacy is still overclaiming.
-        + (("<p>Opening this page is counted as a page fetch on this "
-            "notice's delivery record. A fetch is not a claim that anyone "
-            "read it.")
-           if not expired else
-           ("<p>This notice has expired, so opening this page is no longer "
-            "counted on its delivery record."))
+        #     is therefore scoped to the record we control and makes no
+        #     promise about the ones we do not. Overclaiming privacy is
+        #     still overclaiming.
+        + ("<p>Opening this page was counted as a page fetch on this "
+           "notice's delivery record. A fetch is not a claim that anyone "
+           "read it."
+           if counted else
+           "<p>Opening this page was not added to this notice's delivery "
+           "record.")
         + " Nothing about your device or location is added to that "
         "record.</p>"
         "<p>If this is an emergency, call 911.</p>"

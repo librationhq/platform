@@ -219,8 +219,9 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # unchanged, and both fills-once / forward-only laws survive under the
     # new names. The two RENAME acts are not weakening shapes and are not
     # listed here; only the function replacement is.
-    # Re-witnessed LIVE in db/apply_harness.py — the SAME four probes,
-    # re-aimed at the new column names. Their cited words are unchanged
+    # Re-witnessed LIVE in db/apply_harness.py by the SAME four probes.
+    # TWO were re-aimed at the renamed columns; the `page_token` and
+    # contacts probes were not, because neither column was renamed. Their cited words are unchanged
     # because the refusal SENTENCES did not move: named="all history, not
     # fields" ON `page_token`, named="never re-dated",
     # named="counted forward only".
