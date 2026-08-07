@@ -7901,6 +7901,42 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-37 (P1) — AN UNMATCHED STOP IS NOT RECORDED, SO A LATER SIS SYNC
+  CAN TEXT A NUMBER THAT OPTED OUT.** [raised 2026-08-08, the D4 door's
+  P1-5]. STOP writes to `member_contacts`, which is keyed by MEMBER — so a
+  number the mirror does not yet know has nowhere to record its opt-out.
+  Scenario: `+15551234` texts STOP; nothing is written; next term SIS
+  mirrors a member at that endpoint (`opted_out` defaults false); the
+  next routine notice texts them — the TCPA failure the pivot was meant
+  to close. The honest fix is a NEW table — an endpoint-keyed suppression
+  list independent of membership, consulted at mint — and a new table is
+  a design act, not a cure I make unruled (its own immutability laws, its
+  own tenant scope, its interaction with the mirror). **My recommendation:
+  build `spine.channel_suppressions` (tenant, channel, endpoint,
+  opted_out, source, recorded_at; append-only; consulted alongside the
+  member row at mint) as the first item of the honesty backlog.**
+  BLOCKING before any real wire — an opt-out we cannot honor is the one
+  TCPA promise we must not break. Until then the webhook records matched
+  STOPs correctly and an unmatched STOP is a KNOWN gap, said in the reply
+  ("if this number is registered").
+
+- **Q-38 (P1) — THE EMERGENCY CARVE-OUT'S EXACT CLASS BOUNDARY IS YOURS.**
+  [raised 2026-08-08, the D4 door's P0-1]. A consent opt-out must never
+  silence an emergency — canon (ARCHITECTURE.md:833) says the FCC school
+  ruling exempts the emergency exception from consent. I BUILT the safe
+  band: `safety_adjacent · urgent · critical` OVERRIDE the opt-out;
+  `routine · elevated` HONOR it (witnessed both ways, sabotage bites).
+  This is the SAME boundary question as Q-32 (which classes override
+  quiet hours), and I resolved it the same way: the emergency band
+  overrides, `elevated` honors — because an opt-out is a stronger act
+  than a quiet-hours preference and `elevated` is the ambiguous middle.
+  **What I need from you: confirm the band, or move `elevated` across.**
+  Not blocking a build (the safe direction is live and canon-grounded),
+  but it decides whether a member who opted out of routine texts hears an
+  `elevated` advisory, so it is a covenant call and it is recorded as
+  yours. When `harm_correction` is built it joins the override band by
+  the same law ("the confession outranks the comfort feature").
+
 - **Q-36 (P3) — SHOULD A `phone_matched` VERIFICATION TIER EXIST?**
   [raised 2026-08-07, D4]. Your Card 2 ruling made SMS a REPORTING
   channel, and 0078 widened the channel vocabulary with exactly that word

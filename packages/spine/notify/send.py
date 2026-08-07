@@ -289,6 +289,14 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         cur.execute("SELECT timezone FROM spine.tenants WHERE "
                     "tenant_id = %s", (tenant_id,))
         tenant_tz = cur.fetchone()[0]
+        # THE EMERGENCY CARVE-OUT'S BAND (Q-38, safe half built): a
+        # consent opt-out is overridden by the same classes that override
+        # quiet hours — safety-adjacent, urgent, critical. Routine and
+        # elevated honor the opt-out. `harm_correction` would ride here
+        # too when it is built (the confession outranks the comfort
+        # feature); it is a named residual, not yet a class.
+        emergency_override = safety_adjacent or urgency in (
+            "urgent", "critical")
         plan = {pl.channel: pl for pl in plan_channels(
             urgency=urgency, safety_adjacent=safety_adjacent,
             channels=channels, tenant_timezone=tenant_tz,
@@ -374,9 +382,21 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         # person per channel, with its reason, exactly
                         # like a consent opt-out.
                         why = "declaration_revoked"
-                    elif endpoint is None or opted_out:
-                        why = "opted_out" if opted_out else "no_endpoint"
+                    elif endpoint is None:
+                        why = "no_endpoint"
+                    elif opted_out and not emergency_override:
+                        why = "opted_out"
                     else:
+                        # opted_out AND emergency_override → SEND. Canon
+                        # (ARCHITECTURE.md:833): the FCC school ruling
+                        # exempts the emergency exception from consent —
+                        # "routine notices are expressly not emergencies".
+                        # A member who opts out of routine texts is still
+                        # on the evacuation list because they live there;
+                        # the opt-out governs the comfort feature, never
+                        # the life-safety one. The exact class boundary is
+                        # the founder's (Q-38), same shape as Q-32's
+                        # quiet-hours override; the safe band is built.
                         why = None
                     if why is not None:
                         cur.execute(

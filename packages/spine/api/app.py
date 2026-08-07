@@ -147,13 +147,31 @@ SMS_EMERGENCY_REDIRECT = (
 #: The anti-oracle STOP confirmation: ONE text whether the number matched
 #: a member or not. A confirmation that varies is a member-directory
 #: lookup for anyone holding a phone.
-SMS_STOP_REPLY = ("You are opted out of campus notices by text. Reply "
-                  "START to opt back in. " + SMS_SAFETY_LINE)
-SMS_START_REPLY = ("You are opted in to campus notices by text. Reply "
-                   "STOP to opt out. " + SMS_SAFETY_LINE)
-SMS_HELP_REPLY = ("Campus notices: reply STOP to opt out, START to opt "
-                  "in. To report a campus issue, describe it in a "
-                  "message. " + SMS_SAFETY_LINE)
+#: The safety line LEADS every reply — a person who texts HELP in
+#: distress must not read the crisis line after a consent menu. And the
+#: consent replies are CONDITIONAL: "if this number is registered" is
+#: true whether or not the number matched a member, so it neither lies
+#: about a state change that did not happen (an unnormalized number
+#: writes nothing) nor becomes a directory oracle. The emergency carve-out
+#: is disclosed, because a person who opts out of texts should know the
+#: evacuation alert can still reach them.
+SMS_STOP_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
+                  "campus notices, it is now opted out of routine texts; "
+                  "reply START to opt back in. Emergency alerts may still "
+                  "be sent.")
+SMS_START_REPLY = (SMS_SAFETY_LINE + " If this number is registered for "
+                   "campus notices, it is now opted in; reply STOP to opt "
+                   "out of routine texts.")
+SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
+                  "out, START to opt in. To report a campus issue, "
+                  "describe it in a message.")
+#: §5.1a's affirmative control, SMS-native: canon requires every intake
+#: surface carry an always-present route to the safety-desk handoff
+#: "regardless of keywords or model state" (SEC-4: keyword lists are
+#: evadable). An SMS cannot render a persistent button, so a reserved
+#: word is its equivalent — and it ALSO enters intake (below), because a
+#: person naming an emergency is a report, not only a redirect.
+SMS_EMERGENCY_KEYWORDS = ("EMERGENCY", "911", "URGENT", "SOS")
 
 
 class SmsInboundIn(BaseModel):
@@ -417,6 +435,11 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
         return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
     if keyword in ("HELP", "INFO"):
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
+    # A reserved emergency word does NOT short-circuit — it falls through
+    # to intake so the report is recorded (a bare "911" is a person, not
+    # only a redirect; "no report is ever silently lost"), and the reply
+    # leads with the redirect below via `forced_redirect`.
+    forced_redirect = keyword in SMS_EMERGENCY_KEYWORDS
 
     with _conn() as conn:
         with conn.cursor() as cur:
@@ -446,26 +469,33 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
             occurred_at=None,
             provenance={**_server_provenance(),
                         "source": SMS_CHANNEL,
+                        # a relay channel records its OWN chain: this
+                        # message came carrier→Twilio→webhook, and sealing
+                        # it 'direct' (the typed-web-form word) on the one
+                        # channel where sender identity is unverified would
+                        # be a false provenance.
+                        "chain": "relay",
                         "endpoint_matched": bool(matched)})
     hit = tripwire_hit(body.body)
     elevated = _safety_line_elevated()
     disposition = ("admitted" if out["disposition"] == "admitted"
                    else "queued")
-    if hit or elevated:
-        # §5.1a(ii)/(iv): the redirect LEADS the reply — an SMS has no
-        # interstitial, so its first words are the elevation.
-        reply = (SMS_EMERGENCY_REDIRECT + " "
-                 + ("Your report was received."
-                    if disposition == "admitted" else
-                    "Your report was received and is queued — it is not "
-                    "yet processed."))
+    received = ("Your report was received."
+                if disposition == "admitted" else
+                "Your report was received and is queued — not yet "
+                "processed.")
+    # The REDIRECT (a tripwire hit or a reserved word — a fact about the
+    # message) is distinct from the BREAKER being open (a fact about the
+    # system). Either puts the safety line first; only the message-level
+    # facts set `emergency_redirect`, which the surface reads as "this
+    # message named an emergency", never "our breaker tripped".
+    redirect = hit or forced_redirect
+    if redirect or elevated:
+        reply = SMS_EMERGENCY_REDIRECT + " " + received
     else:
-        reply = (("Your report was received. " if disposition == "admitted"
-                  else "Your report was received and is queued — it is "
-                       "not yet processed. ")
-                 + SMS_SAFETY_LINE)
+        reply = received + " " + SMS_SAFETY_LINE
     return SmsInboundOut(reply=reply, disposition=disposition,
-                         emergency_redirect=bool(hit or elevated))
+                         emergency_redirect=bool(redirect))
 
 
 def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
@@ -484,20 +514,32 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             assert_session_tenant(cur, tenant_id)
+            # IDEMPOTENT: supersede-then-insert ONLY the live rows
+            # whose consent actually changes. member_contacts is
+            # append-only and undeletable (0069/0070), so a repeated STOP
+            # that re-superseded and re-inserted an identical row would
+            # grow an unbounded, unremovable churn from an unauthenticated
+            # port. `opted_out IS DISTINCT FROM %s` writes the member's
+            # act exactly once until it changes.
             cur.execute(
                 "UPDATE spine.member_contacts SET superseded_at = now() "
                 "WHERE tenant_id = %s AND channel = 'sms' AND "
                 "endpoint = %s AND superseded_at IS NULL "
+                "AND opted_out IS DISTINCT FROM %s "
                 "RETURNING member_ref, endpoint",
-                (tenant_id, endpoint))
+                (tenant_id, endpoint, opted_out))
             live = cur.fetchall()
+            # the source names the member's OWN act — stop or start, told
+            # apart, because a row reading opted_out=false with source
+            # 'member_sms_stop' would say a stop produced a consent.
+            src = "member_sms_stop" if opted_out else "member_sms_start"
             for member_ref, ep in live:
                 cur.execute(
                     "INSERT INTO spine.member_contacts (tenant_id, "
                     "member_ref, channel, endpoint, source, as_of, "
                     "mirrored_at, opted_out) VALUES (%s,%s,'sms',%s,"
-                    "'member_sms_stop',now(),now(),%s)",
-                    (tenant_id, member_ref, ep, opted_out))
+                    "%s,now(),now(),%s)",
+                    (tenant_id, member_ref, ep, src, opted_out))
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)
