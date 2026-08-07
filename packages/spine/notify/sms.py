@@ -22,13 +22,15 @@ from __future__ import annotations
 
 from typing import Protocol
 
-
-class SendRefused(Exception):
-    """The provider refused before accepting — the send FAILED, cleanly."""
-
-
-class SendAmbiguous(Exception):
-    """The transport died after the bytes left — the outcome is UNKNOWN."""
+# **THESE MOVED, AND THE RE-EXPORT IS THE POINT.** D1 defined both here
+# when SMS was the only seam. D3 added email, and `send.py` catches by
+# TYPE — so a second `SendRefused` defined in another module would be an
+# `except` clause that silently fails to match, leaving a provider death
+# handled for one channel and unhandled for the next. One definition, in
+# `provider.py`; re-exported here so every existing import keeps working
+# and nothing had to be edited to prove it.
+from packages.spine.notify.provider import (  # noqa: F401
+    SendAmbiguous, SendRefused)
 
 
 class SmsAdapter(Protocol):

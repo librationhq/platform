@@ -339,11 +339,18 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id, adapter) -> dict:
     outcome, each move sealed. A mid-loop freeze raises typed out of
     `_move` and leaves the remainder honestly queued for `resume_send`."""
     with conn.cursor() as cur:
+        # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
+        # HOURS BECOME REAL.** `plan_channels` can be perfect and 0075's
+        # guard can refuse every unlawful move, and a routine notice still
+        # goes out at 2:14 AM if this loop picks the row up anyway — the
+        # feature would be a comment. A deferred row is queued and NOT YET
+        # DUE; NULL means due now, which is every row that predates D3.
         cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
                     "page_token FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
-                    "notice_id = %s AND state = 'queued' ORDER BY "
-                    "recipient_ref", (tenant_id, notice_id))
+                    "notice_id = %s AND state = 'queued' AND "
+                    "(deferred_until IS NULL OR deferred_until <= now()) "
+                    "ORDER BY recipient_ref", (tenant_id, notice_id))
         queued = cur.fetchall()
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0}
     # D2's landing page: each recipient's body carries THEIR OWN
@@ -427,6 +434,61 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
     # notice that may carry withheld rows. Stating a false number is
     # worse than omitting the key.
     return {"notice_id": str(notice_id), **counts}
+
+
+def release_deferred(conn, *, tenant_id: str, adapter) -> list[dict]:
+    """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
+    quiet-hours law, and the reason the first half is not a trap.
+
+    **WITHOUT THIS, MAKING THE WIRE OBEY THE CLOCK CREATES A ROW NOTHING
+    EVER PICKS UP.** `_drive_queued` now skips a row that is not yet due,
+    and `resume_send` refuses any notice that is not `dispatching` — but
+    `_activate` moves a notice to `notice_active` as soon as its DUE rows
+    are driven, which is correct (a held notice really is in effect) and
+    which locks the resume door behind the held rows. A hold that nothing
+    can lift is not a hold: canon calls it exactly what it is — *"an
+    indefinite visible hold is a drop with a dashboard entry, and this
+    machine does not take that trade for anyone"*. My own witness found
+    this by resuming twice; the cure for the first defect had quietly
+    built the second one rung down.
+
+    So this sweeper takes the notices the resume path may not: it works
+    `notice_active` as well as `dispatching`, because by construction the
+    held rows outlive activation.
+
+    It NEVER lengthens a deferral and never re-defers — it only drives what
+    is already due. 0075's guard would refuse a push-back in SQL anyway,
+    but the worker must not attempt one, and a loop that re-defers on each
+    pass is the shape that turns a clock into a hold forever.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        # Due rows only, and their notices' identities — one statement, so
+        # a notice that activates between the scan and the drive cannot
+        # strand its own rows a second time.
+        cur.execute(
+            "SELECT DISTINCT d.notice_id, n.card_id "
+            "FROM spine.delivery_projections d "
+            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+            "  AND n.notice_id = d.notice_id "
+            "WHERE d.tenant_id = %s AND d.state = 'queued' "
+            "  AND d.deferred_until IS NOT NULL "
+            "  AND d.deferred_until <= now() "
+            "  AND n.state IN ('dispatching','notice_active') "
+            "ORDER BY d.notice_id",
+            (tenant_id,))
+        due = cur.fetchall()
+    released = []
+    for notice_id, card_id in due:
+        counts = _drive_queued(conn, tenant_id=tenant_id,
+                               card_id=str(card_id),
+                               notice_id=str(notice_id), adapter=adapter)
+        # Same no-false-zeros rule as `resume_send`: suppression was
+        # recorded per person in the dispatch transaction and is NOT
+        # re-derived here, so those keys are omitted rather than reported
+        # as 0 for a notice that may carry withheld rows.
+        released.append({"notice_id": str(notice_id), **counts})
+    return released
 
 
 def record_dlr(conn, *, tenant_id: str, provider_ref: str,
