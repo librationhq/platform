@@ -519,6 +519,31 @@ sorted; checked items are pruned once their proof is in the record.*
 >   `prompts` value or an `input_refs` target reaching `call`); THEN piece
 >   3 (config/client, real calls await his key) — each RED-first, own
 >   commit, own door.
+>   **── D5 PIECE 2 · pii→OUTBOUND-PROMPT LINT — MEASURED 2026-08-08
+>   (build next). ──** The measure question is answered: the repo's pii
+>   guard TODAY is a **TEST** — `test_fictional_only_seeds`
+>   (test_migrations.py) regex-scans MIGRATION SEED SQL for the fictional
+>   register only (@example.edu / 555-01xx). Separately, the oracle
+>   carries an **UNWIRED** GATE_CHECK stub `pii-lint` =
+>   `<lint: no person-data in prompts, logs, or agent memory>`
+>   (run_evals.py:68) — its literal description already names "prompts."
+>   BUT that stub is **canon-materialized** (GATE_CHECKS is edited in the
+>   constitution's embedded block + re-materialized; the drift check
+>   refuses a hand-edit): wiring the stub's placeholder to a real command
+>   is a CANON edit = the FOUNDER'S HAND, exactly like the 1800s cap.
+>   **So piece 2 builds the LAW where I have authority: a runtime guard at
+>   the pipeline's CALL BOUNDARY** (before `call(step, prompt, …)` —
+>   pipeline.py `_run_step`/`_spawn`) that refuses real-person-data
+>   (PII-shaped strings OUTSIDE the fictional register) in a `prompts`
+>   value or the resolved `input_refs` content before it reaches the
+>   model, **witnessed by a TEST in the statespec suite** (which I can
+>   extend with NO canon edit; fictional register = safe corpus, real-
+>   looking PII = the corpus the guard must refuse). Then SURFACE to him:
+>   wiring the oracle's `pii-lint` GATE_CHECK stub to invoke the new guard
+>   is his canon edit (add to WIRE_GATE). BUILD-TIME Qs: refuse-raise vs
+>   abstain (the spend_ceiling/breaker_open precedent) · which PII shapes
+>   (email/phone/SSN beyond the register) · prompt strings only or resolved
+>   input_refs too · false-positive discipline. RED-first, own commit, door.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
