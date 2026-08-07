@@ -510,7 +510,11 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     and no increment is lost — and `RETURNING` tells THIS caller whether
     it was the one that filled the moment.
     """
-    with conn.cursor() as cur:
+    # §5.7: the domain mutation and its proof-event staging commit in ONE
+    # transaction — two autocommit statements left a counted fetch the
+    # chain never learned, and made "was not added" false after the count
+    # committed (the door's P2-5, the fourth way the sentence could lie).
+    with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.delivery_projections d SET "
             "first_fetched_at = COALESCE(d.first_fetched_at, now()), "

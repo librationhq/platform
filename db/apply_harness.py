@@ -991,6 +991,23 @@ def main() -> int:
             user="postgres") == "3", \
             "the 2026-08-07 rulings are not rows: expected all three " \
             "policy keys ratified_by the founder"
+        # ...and the VALUES are pinned, not just the authority: the door's
+        # P2-7 showed every test overrides these numbers, so editing a
+        # seed left the gate green while the founder's ratified numbers
+        # silently changed. What he ratified is 15 / 21:00–08:00 / 10.
+        assert psql(
+            "SELECT value->>'minutes' FROM spine.send_policy WHERE "
+            "policy_key = 'fallback_cascade_window';",
+            user="postgres") == "15", "the ratified cascade window moved"
+        assert psql(
+            "SELECT (value->>'start') || '-' || (value->>'end') FROM "
+            "spine.send_policy WHERE policy_key = 'quiet_hours';",
+            user="postgres") == "21:00-08:00", \
+            "the ratified quiet window moved"
+        assert psql(
+            "SELECT value->>'seconds' FROM spine.send_policy WHERE "
+            "policy_key = 'page_fetch_suppression';",
+            user="postgres") == "10", "the ratified prefetch window moved"
         # 0075's re-witness — the deferral clock's own law. The lawful
         # moves are proven FIRST (a deferral set, then brought FORWARD),
         # so the refusal that follows cannot be mistaken for a column that

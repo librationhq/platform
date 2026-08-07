@@ -67,8 +67,14 @@ OVERRIDES_QUIET = frozenset({"elevated", "urgent", "critical"})
 #: Classes whose channels fire IN PARALLEL rather than cascading. This is
 #: the CHANNEL axis, deliberately narrower than the window override:
 #: urgent/safety go everywhere at once ("urgent/safety = parallel" — the
-#: founder's card 2); everything else cascades, because cascading delays
-#: nothing that matters (the primary is immediate) and avoids doubling.
+#: founder's card 2); everything else STAGGERS the second channel behind
+#: the first by the policy window. **A stagger is not a fallback-cancel:**
+#: nothing yet reads the sibling row's fate, so a routine recipient whose
+#: SMS arrived still gets the email when the window elapses — lawful under
+#: canon's duplicates-over-drops, and named here because the first version
+#: of this comment claimed the cascade "avoids doubling", which the code
+#: has never done (the D3 door's P1-3). Cancel-on-sibling-delivered needs
+#: the carrier's answer and is docketed with D4's DLR ingestion.
 PARALLEL = frozenset({"urgent", "critical"})
 
 #: Why a notice that could have been held was not. Each is a recorded
@@ -136,8 +142,8 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     overrides = safety_adjacent or urgency in OVERRIDES_QUIET
     unplaced_reason = None if overrides else _UNPLACED.get(
         urgency, "") or None
-    # `_UNPLACED` covers None and 'elevated'; anything else that is not an
-    # override is a placed, held class (today: 'routine').
+    # `_UNPLACED` covers None alone since Q-32's ruling; anything else
+    # that is not an override is a placed, held class (today: 'routine').
     held_class = not overrides and unplaced_reason is None
 
     if held_class and tenant_timezone is None:
@@ -166,9 +172,9 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         # them anyway, leaving an urgent notice's email fifteen minutes
         # behind its SMS. Everything else cascades — including `elevated`,
         # whose Q-32 ruling covered the WINDOW and not this axis: the
-        # primary fires immediately under either choice, so cascading
-        # delays nothing that matters and only avoids doubling the
-        # message.
+        # primary fires immediately under either choice, so the stagger
+        # delays nothing that matters. (It STAGGERS — it does not cancel
+        # on the sibling's success; see PARALLEL's note.)
         parallel = safety_adjacent or urgency in PARALLEL
         offset = 0 if parallel else cascade_window_minutes * i
         base = start_at if start_at is not None else now

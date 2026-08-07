@@ -234,7 +234,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # weakening at all: **a deferral may be lifted or brought forward and
     # never pushed back.** Without that, a worker that re-defers on every
     # pass is an indefinite hold wearing a clock's clothes, and canon
-    # (ARCHITECTURE.md:779) already named that shape — "an indefinite
+    # (ARCHITECTURE.md:781-782) already named that shape — "an indefinite
     # visible hold is a drop with a dashboard entry, and this machine does
     # not take that trade for anyone".
     # The migration's OTHER function, `a_timezone_must_be_real`, is a
@@ -265,7 +265,7 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # prefetch suppression) needs a `page_fetch_suppression` policy row,
     # and `send_policy_value_is_typed` is an ALLOWLIST that refuses any
     # key nobody has typed — which is its job. Dropped and re-added WIDER
-    # in the same BEGIN; the five prior arms are byte-identical; the new
+    # in the same BEGIN; the four prior arms are byte-identical; the new
     # arm carries the `?` two-valued presence test (a NULL CHECK ADMITS
     # the row) and a >= 0 pin. Re-witnessed LIVE in db/apply_harness.py:
     # named="send_policy_value_is_typed" on a malformed seconds value AND

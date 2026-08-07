@@ -7882,6 +7882,48 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-33 (P0) — THE AUTHORIZATION EPOCH DOES NOT SURVIVE THE HOLD.**
+  [raised 2026-08-07, the D3 door — conceded in full]. D3's central
+  invention is a DESIGNED multi-hour gap between authorization and wire
+  (quiet hours; the cascade window), and §5.7's fence re-verifies across
+  that gap exactly one of its four epoch legs. `_move`'s queued→sending
+  UPDATE re-checks the FREEZES (inherited, witnessed); it does NOT
+  re-check the live-token set, the blast-radius cap, or the release —
+  canon's own list: *"any revocation, freeze, cap change, or release
+  change bumps the epoch."* Scenario: 400 routine rows held at 21:30 for
+  08:00; at 23:00 an operator lowers the cap to 50 to stop the campaign;
+  at 08:00 `release_deferred` drives all 400. The cap never fires. NOT
+  reachable today (nothing in production calls the send paths) — P0
+  because this is the machinery being built FOR the wire gate, and a named
+  human's stop order not stopping a send is the covenant itself.
+  **The cure is a design, not a patch**: a post-dispatch epoch
+  re-verification before each held notice's drive (the fence as written
+  requires `state='approved'` and cannot be reused verbatim). **Build it
+  FIRST next slice, before D6** — nothing that can hold a row for hours
+  should land on a wire while this is open, and the wire gate is blocked
+  on it by this entry.
+
+- **D3-DOCKETED RESIDUALS (the door's P2 tail, conceded, not yet built):**
+  (a) **Q-28's anchor narrows on a fast DLR**: suppression requires
+  `state='gateway_accepted'`, so a DLR inside the 10s closes the window
+  early and a same-second prefetch counts — the ruling implemented
+  NARROWER than its words on the SMS happy path; honest fix = anchor on a
+  moment that does not move (the accept timestamp, recordable at the
+  move). Stated here so "exactly as ruled" stays true in the record.
+  (b) **A CAS/Epoch loss aborts a whole sweep pass**: `EpochStale` out of
+  one row kills every remaining notice in `release_deferred`'s loop —
+  recoverable, not a strand, but an overlapping cron makes no progress;
+  fix = catch per row and count (`contended`).
+  (c) **Email's `gateway_accepted` sits one rung above §5.6a's table**
+  (ESP-accept recorded as the MX rung; bounces never ingested) — D4's
+  bounce/DLR ingestion is where the rung becomes honest; until then the
+  email seam's docstring states what the id means.
+  (d) **The cascade is a STAGGER, not a fallback-cancel** — nothing reads
+  the sibling row's fate, so a reached person still gets the second
+  channel; lawful under duplicates-over-drops, prose corrected everywhere
+  it claimed otherwise; cancel-on-sibling-delivered docketed with D4's
+  DLR ingestion.
+
 > **⚡ FOUNDER RULINGS 2026-08-07 (eight, via two cards — each was my first
 > recommendation, chosen with the second laid beside it):**
 > 1. **BUILD ORDER: D3 → D6 → D4 → D5.** Q-30's lifecycle acts become D6,

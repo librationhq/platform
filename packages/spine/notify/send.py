@@ -393,10 +393,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         cur.execute(
                             "INSERT INTO spine.delivery_projections "
                             "(tenant_id, notice_id, recipient_ref, "
-                            "channel, endpoint, state, deferred_until) "
-                            "VALUES (%s,%s,%s,%s,%s,'queued',%s)",
+                            "channel, endpoint, state, deferred_until, "
+                            "detail) VALUES "
+                            "(%s,%s,%s,%s,%s,'queued',%s,%s)",
                             (tenant_id, notice_id, m, ch, endpoint,
-                             plan[ch].deferred_until))
+                             plan[ch].deferred_until,
+                             # 0075's own header: "detail says why it
+                             # waits" — and the first version never wrote
+                             # it, leaving an operator a clock and a
+                             # blank reason (the door's P2-6).
+                             plan[ch].reason))
 
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
@@ -582,6 +588,14 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     `notice_active` as well as `dispatching`, because by construction the
     held rows outlive activation.
 
+    **IT ALSO TAKES THE NULL-CLOCK ROWS** (NULL = due now): a due row
+    skipped as `unroutable` on an earlier pass — or left behind by a
+    mid-loop freeze — outlives activation exactly like a held one, and
+    the first version's `deferred_until IS NOT NULL` filter made such a
+    row invisible to every path in the repo: `resume_send` refuses an
+    active notice, `_drive_queued` never runs without a caller, and this
+    scan looked away. The D3 door found it as a permanent strand.
+
     It NEVER lengthens a deferral and never re-defers — it only drives what
     is already due. 0075's guard would refuse a push-back in SQL anyway,
     but the worker must not attempt one, and a loop that re-defers on each
@@ -598,7 +612,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "  AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'queued' "
-            "  AND d.deferred_until IS NOT NULL "
+            ""
             "  AND d.deferred_until <= now() "
             "  AND n.state IN ('dispatching','notice_active') "
             "ORDER BY d.notice_id",
