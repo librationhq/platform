@@ -60,6 +60,7 @@ from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
 from packages.spine.understand.runs import parse_response, record_step
+from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
 
 #: §5.1: "every threshold is a Registry value proposed at eval-set
@@ -711,6 +712,32 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # docketed as the third door's P2-1. What this line buys is the
     # `ai_runs` rows, which is real and is all it buys.
     leaves = load_release(conn, taxonomy_release)
+
+    # BEFORE ANY MODEL CALL — THE SPEND CEILING. A pass that would push
+    # this tenant's calendar-month model spend to or past the ratified
+    # ceiling (0080, slate I) does not run: it abstains WHOLE, every step
+    # `Abstained(cause="spend_ceiling")`, sealed `pipeline_degraded` and
+    # routed to a named human — the exact shape the provider-health
+    # breaker uses, for the same reason (the machine binds its own power,
+    # then tells a person). Checked ONCE: a monthly total does not cross
+    # the ceiling between one step of a single pass and the next, and the
+    # abstained rows carry NO tokens, so they add nothing to the sum that
+    # gates the next pass. This gate sits AFTER `enter_understanding`, so
+    # the card is already off `received`; the seal below moves it on to
+    # `triage_review` rather than stranding it in `understanding` — the
+    # very trap the unratified-release line above still falls into.
+    if spend_ceiling_reached(conn, tenant_id=tenant_id):
+        for step in (s for r in ROUNDS for s in r):
+            claims[step] = _seal(conn, tenant_id, card_id, step,
+                                 Abstained(cause="spend_ceiling"),
+                                 prompts, input_refs, model_for, None,
+                                 leaves, taxonomy_release)
+            degraded.append(step)
+        _seal_pipeline(conn, tenant_id, card_id,
+                       "understand.pipeline_degraded", degraded,
+                       ["spend_ceiling"], gated=False, route="triage_review")
+        return {"claims": claims, "route": "triage_review",
+                "degraded": degraded, "causes": ["spend_ceiling"]}
 
     for round_ in ROUNDS:
         round_started = time.monotonic()

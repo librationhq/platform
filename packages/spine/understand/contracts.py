@@ -87,6 +87,21 @@ class Abstained(BaseModel):
     Nothing produces `refusal` today: it needs a client that can read a
     `stop_reason`, and until that lands the honest state is that this
     system CANNOT detect a safety refusal — stated, not papered over.
+
+    **`spend_ceiling` IS A BUDGET, NOT A WIRE FACT.** Every cause above is
+    about a step that was attempted, or the provider's health, or the
+    runner's own thread pool. `spend_ceiling` is none of those: the model
+    was NOT called because this tenant's calendar-month spend has reached
+    the ratified ceiling (0080, slate I). It is deliberately its own word
+    and not `breaker_open`, because a human triaging a budget-stopped card
+    — "raise the ceiling, or wait for the month to reset" — must tell it
+    from an unhealthy provider, the exact conflation the `not_dispatched`
+    and `refusal` doors were built to forbid. It carries NO §5.1a floor: a
+    budget stop is an operational task, never a signal about a report's
+    content, so the card lands in ordinary triage at its own submit-time
+    rank, never ahead of a real incident. The word rides slate I with the
+    ceiling number — both await the founder's ratification (WIRE_GATE
+    checklist §1·I).
     """
 
     model_config = _STRICT
@@ -94,7 +109,7 @@ class Abstained(BaseModel):
     abstained: Literal[True] = True
     cause: Literal["refusal", "transport_error", "first_progress",
                    "hard_timeout", "breaker_open", "invalid_output",
-                   "low_confidence", "not_dispatched"]
+                   "low_confidence", "not_dispatched", "spend_ceiling"]
     detail: str | None = None
     #: **A MACHINE TOKEN THAT REACHES THE ROW.** `detail` is in
     #: `runs._PROSE_FIELDS` and is WITHHELD before the INSERT — rightly,

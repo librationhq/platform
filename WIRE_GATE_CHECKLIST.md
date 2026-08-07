@@ -57,9 +57,18 @@ already live either way.
   over-cap send simply cannot go until the cap is raised by a named human
   with a reason; the full two-person ceremony is a post-pilot ladder rung.
 - [ ] **I · the live-model budget = $200/mo** — the breaker that trips the
-  AI runtime when spend crosses the ceiling. Seeded at $200/mo (D5).
-  **YOUR MOVE:** confirm $200 or name the number. **MY MOVE:** it is a
-  policy row; your number lands with a version bump.
+  AI runtime when spend crosses the ceiling. **BUILT (D5 piece 1):** the
+  ceiling is a `send_policy` row (`ai_spend_ceiling`, 0080), the spend is a
+  SUM over the immutable `ai_runs` ledger priced by two seeded per-MTok
+  rates, and a pass over the ceiling **abstains whole to a named human**
+  (cause `spend_ceiling`) — never a silent stop. Three things ride this
+  slate for your ratification: (a) the **$200/mo** ceiling, (b) the two
+  **token→USD rates** (seeded 3.0 / 15.0 per MTok — a provider price is
+  yours to confirm), and (c) the new abstain **cause word** `spend_ceiling`
+  itself (deliberately distinct from `breaker_open` so a budget stop never
+  reads as an unhealthy provider). **YOUR MOVE:** confirm $200 + the rates,
+  and ratify the word. **MY MOVE:** your numbers land with a policy version
+  bump; the word is already documented and flagged as awaiting you.
 - [ ] **J · Twilio toll-free verification + SES domain** — see §2.
 - [ ] **A–E · the remaining slate** — parked; none blocks the wire. I
   will surface each with a measured recommendation when its slice opens.

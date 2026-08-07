@@ -317,6 +317,21 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # lands, and an UNRULED channel word still dies by the constraint's
     # own name, named="reports_source_channel_check".
     "0078": ["DROP CONSTRAINT"],
+    # 0080's DROP CONSTRAINT is the same declared act as 0075's and 0076's,
+    # one key further: the $200/mo model-spend ceiling (slate I) needs an
+    # `ai_spend_ceiling` policy row, and `send_policy_value_is_typed` is an
+    # ALLOWLIST that refuses any key nobody has typed — which is its job.
+    # Dropped and re-added WIDER in the same BEGIN; the five prior arms are
+    # byte-identical (verified) and the new arm carries the `?` two-valued
+    # presence test (a NULL CHECK ADMITS the row) on all three keys plus a
+    # >= 0 pin on each amount — a ceiling the send worker prices real
+    # tokens against must be a non-negative number nobody skipped.
+    # Re-witnessed LIVE in db/apply_harness.py:
+    # named="send_policy_value_is_typed" on a mistyped amount, a mis-keyed
+    # amount (the NULL-admits trap), AND a negative amount, plus the
+    # ceiling's values pinned (200/3.0/15.0) so no seed edit slips past
+    # green while the founder's ratified ceiling silently moves.
+    "0080": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

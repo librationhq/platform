@@ -1008,6 +1008,41 @@ def main() -> int:
             "SELECT value->>'seconds' FROM spine.send_policy WHERE "
             "policy_key = 'page_fetch_suppression';",
             user="postgres") == "10", "the ratified prefetch window moved"
+        # 0080's re-witness — the widened allowlist is still a constraint
+        # on ITS new arm (the spend ceiling, slate I), across all three
+        # failure shapes the arm guards: a mistyped amount, a mis-keyed
+        # amount (the NULL-CHECK-admits trap 0068 learned), and a NEGATIVE
+        # amount — because a ceiling the send worker will price real
+        # tokens against must be a non-negative number nobody skipped.
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('ai_spend_ceiling',"
+             " '{\"usd_month\": \"lots\", \"usd_per_mtok_in\": 3.0,"
+             " \"usd_per_mtok_out\": 15.0}', 'probe', '2026-08-08');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('ai_spend_ceiling',"
+             " '{\"usd_moth\": 200, \"usd_per_mtok_in\": 3.0,"
+             " \"usd_per_mtok_out\": 15.0}', 'probe', '2026-08-08');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('ai_spend_ceiling',"
+             " '{\"usd_month\": -1, \"usd_per_mtok_in\": 3.0,"
+             " \"usd_per_mtok_out\": 15.0}', 'probe', '2026-08-08');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # ...and the ceiling's VALUES are pinned, not just its shape: the
+        # $200/mo is the founder's ruling (slate I), the two rates are
+        # seeds awaiting him — all three pinned so NO edit to a seed slips
+        # past green while the ratified ceiling silently moves (the P2-7
+        # lesson, applied the moment the arm was born).
+        assert psql(
+            "SELECT (value->>'usd_month') || '/' || (value->>'usd_per_mtok_in')"
+            " || '/' || (value->>'usd_per_mtok_out') FROM spine.send_policy"
+            " WHERE policy_key = 'ai_spend_ceiling';",
+            user="postgres") == "200/3.0/15.0", \
+            "the spend ceiling or its seeded rate basis moved"
         assert psql(
             "SELECT value->>'cap' FROM spine.send_policy WHERE "
             "policy_key = 'blast_radius_cap';",
