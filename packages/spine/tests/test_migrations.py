@@ -134,10 +134,23 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # on top of its supersede-only rule. The DROP TRIGGER is required to
     # re-create it at the wider scope; nothing is un-guarded for an
     # instant that a transaction can observe (both run inside the
-    # migration's own BEGIN). Re-witnessed LIVE in db/apply_harness.py:
-    # named=delivery_endpoint_is_history, named=delivery_receipt_fills_once,
-    # named=contact_resurrection_refused — each a real refusal from the
-    # replaced body, not from something else.
+    # migration's own BEGIN). Re-witnessed LIVE in db/apply_harness.py by
+    # the refusals' OWN WORDS: named="all history, not fields" (the
+    # endpoint law — 0072 later replaced this body AND its sentence, and
+    # since the harness applies EVERY migration a probe must name what
+    # refuses TODAY), named="fills once and never moves" (with the lawful
+    # first fill proven between the two refusals — that sentence 0072
+    # kept), named="already superseded and is closed" (the contacts body,
+    # which 0072 never touched).
+    #
+    # **THIS ENTRY CARRIED THREE NAMES THAT NEVER EXISTED IN ANY TREE,
+    # AND THEN A COMMIT CLAIMED THEY WERE FIXED WHILE THEY SAT HERE
+    # UNTOUCHED.** Three rounds of one door: the 0070 entry, then this
+    # one, then a false claim of having cured this one — the scripted
+    # edit missed its anchor, printed success, and the claim went into
+    # the record. `0044_the_cure_recreated_its_own_defect_one_field_over`
+    # names the class; the discipline that actually stops it is smaller
+    # than the lesson: **a citation is checkable by grep — grep it.**
     "0071": ["DROP TRIGGER", "CREATE OR REPLACE FUNCTION",
              "CREATE OR REPLACE FUNCTION"],
     # 0072 replaces the delivery guard body ONCE MORE, and for the

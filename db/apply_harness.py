@@ -877,8 +877,23 @@ def main() -> int:
         # 0072's re-witness: the ceiling's two-step bypass dies at step
         # ONE — `channel` is history, so an sms row can never become an
         # in_app row and then claim a read it never had.
-        psql("UPDATE spine.delivery_projections SET channel = 'sms'"
-             f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
+        #
+        # **THE FIRST VERSION OF THIS PROBE WALKED THE WRONG STEP, ON A
+        # ROW A SECOND LAW ALSO REFUSED** (in_app→sms on the harness's
+        # only in_app row, which sits at `confirmed_read` where the
+        # ceiling CHECK refuses the change too): it passed for the right
+        # reason — a BEFORE trigger fires ahead of constraint checks —
+        # but a probe shadowed by another law proves the wrong thing.
+        # So it now runs the BYPASS'S OWN direction (sms→in_app) on a
+        # `dispatched` row, where the ceiling has nothing to say and only
+        # the freeze can refuse.
+        psql("INSERT INTO spine.delivery_projections (tenant_id, notice_id,"
+             f" recipient_ref, channel, state) VALUES ('{TENANT}',"
+             f" '{notice}', 'member-fictional-4', 'sms', 'dispatched');",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET channel = 'in_app'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="all history, not fields")
         psql("INSERT INTO spine.member_contacts (tenant_id, member_ref,"
