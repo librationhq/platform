@@ -230,6 +230,18 @@ sorted; checked items are pruned once their proof is in the record.*
 >   residual for D4: contacts' one-live index makes
 >   insert-new-then-supersede-old REFUSED — only supersede-then-insert
 >   works, and D4's STOP webhook is exactly that path.
+>   **⚠ RECORD CORRECTION, APPENDED (never a rewrite — `compose.py`'s own
+>   law, and `main`'s protected branch ENFORCED it when I reached for
+>   `--amend --force`): commit `7b7d315`'s body was written through a
+>   shell that ate three backticked identifiers, leaving sentences like
+>   "so ___ stayed rewritable". THE EATEN WORDS: the rewritable column
+>   was **channel**; the phone number sat in **endpoint**; and
+>   **recipient_ref** — the record of WHO the machine messaged — was
+>   rewritable in place too. The commit's substance is unchanged and
+>   accurate; only those three identifiers vanished. My instinct was to
+>   amend and force-push; the branch protection refused, and it was
+>   RIGHT — a correction is appended where a reader meets it, never
+>   slipped in behind them. Commit bodies go through a FILE now.**
 >   (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
