@@ -1,0 +1,265 @@
+"""Q-33 — THE AUTHORIZATION EPOCH MUST SURVIVE THE HOLD.
+
+D3 built a DESIGNED multi-hour gap between §5.7's fence and the wire — a
+routine notice held for morning, an email leg staggered behind its SMS —
+and across that gap `_move` re-verified exactly one of the epoch's legs
+(the freeze). Canon's list, quoted in `notify/dispatch.py`'s own header:
+*"any revocation, freeze, cap change, or release change bumps the epoch."*
+The D3 door made it concrete: 400 rows held 21:30→08:00; at 23:00 an
+operator lowers the blast-radius cap to 50 to stop the campaign; at 08:00
+the sweeper drives all 400. The cap never fires. A named human's stop
+order not stopping a send is the covenant itself.
+
+`verify_hold_epoch` is the cure: before a held notice's rows are driven —
+`release_deferred`'s per-notice loop head, `resume_send`'s entry — the
+authorization is re-derived and compared against what was signed:
+
+  * the notice is still in a drivable state with its approval attached
+    (an ended notice's held rows are D6's to withdraw, never to send);
+  * the approval still has a LIVE token — a revocation mid-hold refuses;
+  * the cap still covers the SIGNED audience — the count the human
+    signed for, which is the count E9.2's threshold binds;
+  * the freezes — redundantly with `_move`'s legs, because a loud refusal
+    at the notice's head beats four hundred quiet ones at the rows.
+
+**WHAT IS DELIBERATELY NOT RE-CHECKED, AND WHY IT IS NOT A HOLE:** the
+graph-release leg. The fence's release compare exists to catch a NEW
+assessment changing the audience between claim and wire. Post-mint, the
+cohort is FROZEN IN ROWS — 0073's inversion holds every identity column
+of every delivery row — so a release change after dispatch cannot alter
+who is driven. The leg's job is already done by the schema.
+
+A refusal LEAVES THE ROWS QUEUED — an epoch refusal is recoverable, not
+an ending — and the sweep CONTINUES past the refused notice, because one
+notice's stop order must not silence every other campus's morning
+release.
+"""
+import json
+import os
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.send import (  # noqa: E402
+    release_deferred, resume_send)
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+RELEASE = "epoch-hold-graph/v1"
+NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+
+
+class Adapter:
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append(endpoint)
+        return f"SM-{client_ref[:8]}"
+
+
+class EpochHold(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (Q-33)',"
+                "'2026-08-07','the epoch-hold campus')", (RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, RELEASE, cls.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"q33"}'))
+            for sfx in ("cap", "revoke", "clean", "resume", "res2"):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T1, RELEASE, cls.ontology, f"space-q33-{sfx}",
+                     f"Epoch Hall {sfx}"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._restore_cap()
+        cls.conn.close()
+
+    @classmethod
+    def _restore_cap(cls):
+        with cls.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "'{\"cap\": 150}' WHERE policy_key = "
+                        "'blast_radius_cap'")
+
+    def _held_notice(self, sfx, phone):
+        """A real walk to a dispatching notice with one HELD queued row —
+        the shape run_send leaves behind when quiet hours bite."""
+        space = f"space-q33-{sfx}"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            ref = f"q33-{sfx}-00"
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,%s,'residence',%s,'sis.housing',"
+                "%s,%s)", (T1, ref, space, NOW - timedelta(days=30),
+                           NOW - timedelta(hours=1), NOW))
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,%s,'sms',%s,'sis.contacts',%s,%s)",
+                (T1, ref, phone, NOW - timedelta(hours=1), NOW))
+        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                   entities=[space], owner_ref="ops-lead",
+                                   now=NOW)
+        record_approval(self.conn, tenant_id=T1,
+                        notice_id=drafted["notice_id"],
+                        approver_ref="dean-rivera",
+                        reason="the outage affects Epoch Hall")
+        notice = drafted["notice_id"]
+        with self.conn.cursor() as cur:
+            # a LIVE token, issued the way token.py's act would (the walk
+            # does not issue one; the revocation tests revoke THIS token,
+            # and revoked-means-revoked — never never-tokenized).
+            cur.execute(
+                "INSERT INTO spine.approval_tokens (tenant_id, "
+                "approval_id, kind, digest) SELECT %s, approval_id, "
+                "'case', %s FROM spine.notices WHERE notice_id = %s",
+                (T1, b"q33-witness-digest", notice))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = COALESCE(expiry, now() + interval '7 days') "
+                "WHERE tenant_id = %s AND notice_id = %s", (T1, notice))
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, endpoint, state, "
+                "deferred_until, detail) VALUES (%s,%s,%s,'sms',%s,"
+                "'queued', now() - interval '1 minute', 'held for the "
+                "witness')", (T1, notice, ref, phone))
+        return notice
+
+    def _state_of(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.delivery_projections "
+                        "WHERE notice_id = %s", (notice,))
+            return cur.fetchone()[0]
+
+    def test_a_CAP_LOWERED_MID_HOLD_refuses_the_release(self):
+        """The door's own scenario, one person wide: the operator's stop
+        order must stop the held send."""
+        notice = self._held_notice("cap", "+15550170")
+        adapter = Adapter()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "'{\"cap\": 0}' WHERE policy_key = "
+                        "'blast_radius_cap'")
+        try:
+            out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+        finally:
+            self._restore_cap()
+        self.assertNotIn("+15550170", adapter.sent,
+                         "the cap was lowered mid-hold and the release "
+                         "drove the rows anyway — the operator's stop "
+                         "order did not stop the send")
+        self.assertEqual(self._state_of(notice), "queued",
+                         "an epoch refusal must leave the rows queued — "
+                         "recoverable, not an ending")
+        refused = [r for r in out if r.get("notice_id") == notice
+                   and r.get("epoch_refused")]
+        self.assertTrue(refused,
+                        "the refusal was not RECORDED in the sweep's "
+                        "return — a silent skip is indistinguishable "
+                        "from a strand")
+        self.assertIn("cap", refused[0]["epoch_refused"].lower())
+
+    def test_a_REVOCATION_MID_HOLD_refuses_the_release(self):
+        """No production writer of `revoked_at` exists yet (the revocation
+        act is unbuilt); the witness drives the column directly, stated as
+        such — the leg must exist before the writer, or the writer arrives
+        to find nothing listening."""
+        notice = self._held_notice("revoke", "+15550171")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.approval_tokens SET revoked_at = now() "
+                "WHERE tenant_id = %s AND approval_id = "
+                "(SELECT approval_id FROM spine.notices WHERE "
+                "notice_id = %s)", (T1, notice))
+            self.assertGreater(cur.rowcount, 0,
+                               "the fixture revoked nothing — this test "
+                               "would prove nothing")
+        adapter = Adapter()
+        out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+        # assert on THIS fixture's phone: the sweep is tenant-wide, and an
+        # earlier test's row lawfully released here is not this witness's
+        # subject (the outside-its-subject law).
+        self.assertNotIn("+15550171", adapter.sent,
+                         "the approval was revoked mid-hold and the "
+                         "release sent anyway — a revoked authorization "
+                         "reached a wire")
+        self.assertEqual(self._state_of(notice), "queued")
+        refused = [r for r in out if r.get("notice_id") == notice
+                   and r.get("epoch_refused")]
+        self.assertTrue(refused, "the revocation refusal went unrecorded")
+
+    def test_the_sweep_CONTINUES_past_a_refused_notice(self):
+        """One campus's stop order must not silence another campus's
+        morning release. Two held notices; one's approval is revoked; the
+        other must still send in the same pass."""
+        # two fresh notices — distinct spaces, distinct phones.
+        revoked = self._held_notice("resume", "+15550172")
+        clean = self._held_notice("clean", "+15550173")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.approval_tokens SET revoked_at = now() "
+                "WHERE tenant_id = %s AND approval_id = "
+                "(SELECT approval_id FROM spine.notices WHERE "
+                "notice_id = %s)", (T1, revoked))
+        adapter = Adapter()
+        out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+        self.assertIn("+15550173", adapter.sent,
+                      "a refused notice silenced the whole sweep — one "
+                      "stop order stopped every campus")
+        self.assertNotIn("+15550172", adapter.sent,
+                         "the revoked notice sent anyway")
+        self.assertEqual(self._state_of(revoked), "queued")
+
+    def test_RESUME_verifies_the_epoch_too(self):
+        """`resume_send` is the other door into `_drive_queued` for a
+        stranded `dispatching` notice — the same hold, the same gap, the
+        same law."""
+        notice = self._held_notice("res2", "+15550174")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.approval_tokens SET revoked_at = now() "
+                "WHERE tenant_id = %s AND approval_id = "
+                "(SELECT approval_id FROM spine.notices WHERE "
+                "notice_id = %s)", (T1, notice))
+        from packages.spine.notify.dispatch import EpochStale
+        with self.assertRaises(EpochStale):
+            resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                        adapter=Adapter())
+        self.assertEqual(self._state_of(notice), "queued",
+                         "the resume refusal did not leave the rows "
+                         "recoverable")
+
+
+if __name__ == "__main__":
+    unittest.main()

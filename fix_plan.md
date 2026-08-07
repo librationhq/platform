@@ -7882,7 +7882,29 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
-- **Q-33 (P0) — THE AUTHORIZATION EPOCH DOES NOT SURVIVE THE HOLD.**
+- **Q-34 (P3) — NO RATIFIED LITERAL FOR "A HELD SEND'S AUTHORIZATION
+  CHANGED".** [raised 2026-08-07, the Q-33 build]. When
+  `verify_hold_epoch` refuses a release (cap moved, approval revoked,
+  freeze live), the fact lives in the sweep's return (`epoch_refused` +
+  the reason) and in `resume_send`'s raised error — it is NOT sealed,
+  because 0002 carries no honest word for it (measured: `delivery.*` is
+  outcomes and suppressions; `notice.stale_escalated` is an approval
+  sitting past SLA, not an authorization that moved). Not blocking and
+  not silent — but an operator asking "why didn't the morning batch go?"
+  deserves a sealed fact, so a word (my suggestion:
+  `delivery.release_refused`) awaits your ratification.
+
+- **Q-33 (P0) — ✅ BUILT 2026-08-07 (the firing after it was seated).**
+  `verify_hold_epoch` (notify/dispatch.py) runs at `release_deferred`'s
+  per-notice loop head + `resume_send`'s entry: state-still-drivable,
+  revocation (revoked-token-exists-and-no-live — NOT never-tokenized;
+  my first version was wider than the law and the witness caught it),
+  cap-vs-signed-audience, freezes. Release deliberately not re-checked
+  (post-mint the cohort is frozen in rows — 0073). Refusal leaves rows
+  queued + recorded in the return; the sweep continues past it. 4
+  witnesses RED-first; 4 sabotage legs all bit. The original entry, kept
+  for the record:
+  **Q-33 (P0) — THE AUTHORIZATION EPOCH DOES NOT SURVIVE THE HOLD.**
   [raised 2026-08-07, the D3 door — conceded in full]. D3's central
   invention is a DESIGNED multi-hour gap between authorization and wire
   (quiet hours; the cascade window), and §5.7's fence re-verifies across

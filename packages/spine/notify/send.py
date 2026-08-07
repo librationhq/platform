@@ -89,7 +89,8 @@ import os
 from datetime import datetime, timezone
 
 from packages.spine.notify.cascade import plan_channels
-from packages.spine.notify.dispatch import claim_for_send, proceed_to_wire
+from packages.spine.notify.dispatch import (
+    EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.tenancy import assert_session_tenant
 
@@ -554,6 +555,11 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
             f"resume_send is for a stranded 'dispatching' notice; "
             f"{notice_id!r} is {state!r} — an approved notice goes "
             "through the fence, never around it")
+    # **Q-33: the resume is the other door into the drive for a notice
+    # whose fence ran long ago — same hold, same gap, same law.** A
+    # single-notice operator act refuses LOUDLY rather than in a return
+    # value; the rows stay queued and recoverable.
+    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                            notice_id=notice_id,
                            adapters={"sms": adapter,
@@ -620,6 +626,19 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         due = cur.fetchall()
     released = []
     for notice_id, card_id in due:
+        # **Q-33: THE EPOCH MUST SURVIVE THE HOLD.** The fence ran hours
+        # ago; the world may have moved — a revocation, a lowered cap, a
+        # thrown freeze. Re-verify per notice, refuse LOUDLY-IN-THE-RETURN
+        # and continue: one campus's stop order must not silence another
+        # campus's morning release, and the rows stay queued because an
+        # epoch refusal is recoverable, never an ending.
+        try:
+            verify_hold_epoch(conn, tenant_id=tenant_id,
+                              notice_id=str(notice_id))
+        except EpochStale as exc:
+            released.append({"notice_id": str(notice_id),
+                             "epoch_refused": str(exc)})
+            continue
         counts = _drive_queued(conn, tenant_id=tenant_id,
                                card_id=str(card_id),
                                notice_id=str(notice_id),

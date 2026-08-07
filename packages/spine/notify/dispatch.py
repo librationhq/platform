@@ -353,6 +353,129 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     }
 
 
+def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
+    """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
+    authorization that dispatched this notice no longer stands.
+
+    D3 built a DESIGNED multi-hour gap between the fence and the wire —
+    quiet hours, the cascade stagger — and across it `_move` re-verified
+    exactly one epoch leg (the freeze). Canon's list is longer: *"any
+    revocation, freeze, cap change, or release change bumps the epoch."*
+    The D3 door's scenario: 400 rows held 21:30→08:00; the cap lowered to
+    50 at 23:00 to stop the campaign; the sweeper drives all 400 at 08:00.
+    This function is what makes that impossible. It runs at
+    `release_deferred`'s per-notice loop head and `resume_send`'s entry —
+    every door back into `_drive_queued` for a notice whose fence ran
+    hours ago.
+
+    THE LEGS, against `current_epoch`'s six:
+      * STATE — replaced, not reused: the fence requires `approved`; here
+        the notice must still be `dispatching`/`notice_active` with its
+        approval attached. An ended notice's held rows are the ending
+        act's to withdraw (Q-30/D6), never this path's to send.
+      * TOKENS — the approval must still hold a LIVE (unrevoked) token.
+        No production writer of `revoked_at` exists yet; the leg exists
+        BEFORE the writer, or the writer would arrive to find nothing
+        listening.
+      * CAP — E9.2's threshold binds the SIGNED audience (what the human
+        actually signed — `current_epoch` compares the same count), and
+        the operator may have lowered it precisely to stop this campaign.
+      * FREEZES — redundant with `_move`'s legs BY DESIGN: one loud
+        refusal at the notice's head beats four hundred quiet ones at the
+        rows, and the strict-typed read refuses a malformed switch the
+        same way the fence does.
+      * RELEASE — deliberately NOT re-checked, and it is not a hole: the
+        fence's release compare catches a NEW assessment changing the
+        audience between claim and wire; post-mint the cohort is FROZEN
+        IN ROWS (0073's inversion holds every identity column), so a
+        release change after dispatch cannot alter who is driven.
+
+    A refusal leaves the rows `queued` — recoverable, never an ending —
+    and carries the reason in its message. No chain literal exists for
+    "a held send's authorization changed" (measured: 0002's delivery.*
+    and notice.* fit none of this); the fact lives in the sweep's return
+    and the raised reason until a word is ratified (Q-34).
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id' "
+            "FROM spine.notices n "
+            "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+            "  AND a.approval_id = n.approval_id "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            (tenant_id, notice_id))
+        row = cur.fetchone()
+        if row is None:
+            raise EpochStale(f"no notice {notice_id!r} in this tenant")
+        state, approval_id, snapshot_id = row
+        if state not in ("dispatching", "notice_active")                 or approval_id is None:
+            raise EpochStale(
+                f"notice {notice_id!r} is {state!r}: its held rows are "
+                "not this path's to drive — an ended notice's rows are "
+                "withdrawn by the ending act, never sent by a sweeper")
+        # **REVOKED means revoked — not never-tokenized.** The fence pins
+        # the LIVE-TOKEN LIST (possibly empty) and refuses on claim→wire
+        # drift; an approval that never had a token issued is not a
+        # revoked one, and a hold-check that refused it would be WIDER
+        # than the law it re-verifies (my first version did exactly that,
+        # and every witness notice — none of which issues tokens on its
+        # walk — was refused). The revocation fact is: a revoked token
+        # exists and no live one does.
+        cur.execute(
+            "SELECT EXISTS(SELECT 1 FROM spine.approval_tokens WHERE "
+            "  tenant_id = %s AND approval_id = %s "
+            "  AND revoked_at IS NOT NULL), "
+            "EXISTS(SELECT 1 FROM spine.approval_tokens WHERE "
+            "  tenant_id = %s AND approval_id = %s "
+            "  AND revoked_at IS NULL)",
+            (tenant_id, approval_id, tenant_id, approval_id))
+        any_revoked, any_live = cur.fetchone()
+        if any_revoked and not any_live:
+            raise EpochStale(
+                f"notice {notice_id!r}: the approval that authorized "
+                "this send has been REVOKED since the hold began — a "
+                "revoked authorization does not reach a wire, however "
+                "long it waited")
+        cur.execute("SELECT value FROM spine.send_policy WHERE "
+                    "policy_key = 'blast_radius_cap'")
+        prow = cur.fetchone()
+        if (prow is None or not isinstance(prow[0], dict)
+                or not isinstance(prow[0].get("cap"), int)
+                or isinstance(prow[0].get("cap"), bool)):
+            raise EpochStale(
+                "the blast_radius_cap row is missing or malformed — "
+                "refusing to release a hold against a cap that cannot "
+                "be read")
+        cap = prow[0]["cap"]
+        if snapshot_id:
+            cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
+                        "WHERE snapshot_id = %s", (snapshot_id,))
+            srow = cur.fetchone()
+            if srow and srow[0] is not None and srow[0] > cap:
+                raise EpochStale(
+                    f"notice {notice_id!r}: the cap moved under the hold "
+                    f"— the signed audience is {srow[0]} people and "
+                    f"E9.2's cap is now {cap}; the operator's stop order "
+                    "stops held sends too")
+        cur.execute("SELECT value FROM spine.send_policy WHERE "
+                    "policy_key = 'global_send_freeze'")
+        grow = cur.fetchone()
+        if (grow is None or not isinstance(grow[0], dict)
+                or not isinstance(grow[0].get("frozen"), bool)):
+            raise EpochStale(
+                "the global_send_freeze row is missing or malformed — "
+                "refusing to read a kill switch whose shape cannot be "
+                "trusted")
+        cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE "
+                    "tenant_id = %s", (tenant_id,))
+        trow = cur.fetchone()
+        if grow[0]["frozen"] or (trow and trow[0]):
+            which = "GLOBAL" if grow[0]["frozen"] else "tenant"
+            raise EpochStale(
+                f"the {which} send FREEZE is live: a held send does not "
+                "outlive the kill switch")
+
+
 def _canonical(epoch: dict) -> str:
     """The comparison form. Sorted so two equal epochs compare equal
     whatever order they were built in — the same property the snapshot
