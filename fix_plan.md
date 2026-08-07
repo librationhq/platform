@@ -63,6 +63,18 @@ sorted; checked items are pruned once their proof is in the record.*
 > Everything to the SEAM is buildable now against local fake providers
 > (the understand-client pattern), real wires landing as his items
 > arrive.
+>
+> **⏱ SECOND CARD RULED (same session): ① the CONSOLE lives IN the
+> design loop (not API-only) — the named human gets designed rooms;
+> ② the RUNWAY (AWS env: secrets, RLS-in-prod, backups, each witnessed)
+> stands up as its own doored slice AFTER delivery-to-the-seam, BEFORE
+> the first real wire; ③ the design loop OPENS with the FULL PULSE
+> MEMBER-APP VISION (the grand sweep: report→track→history as ONE
+> experience) — his taste over my delivery-adjacent-pair rec — with the
+> operator rooms following INSIDE the same loop, designed against that
+> locked vision (SYNTHESIS of ①+③, stated to him for correction);
+> ④ the PILOT is BUILD-TO-COMPLETENESS, no target date — undated-drift
+> named and accepted.**
 
 > **⏱⏱ ACTIVE — 2026-08-07. THE BUILDABLE ARC IS DONE + DOOR-CONFIRMED
 > AT EVERY RUNG (head `2133130`): proof spine 2–5 ✅ · front wire
