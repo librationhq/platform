@@ -289,6 +289,52 @@ class Deferral(unittest.TestCase):
                 cur.execute("UPDATE spine.tenant_send_freeze SET frozen = "
                             "false WHERE tenant_id = %s", (T1,))
 
+    def test_the_NOTICE_CARRIES_ITS_URGENCY_CLASS_from_the_draft(self):
+        """Canon: "each notice carries an urgency class." Until 0075 none
+        did -- U4 produced one and it died with the call. The class is
+        written at DRAFT time because it is a fact about the notice, not
+        something to re-derive at send time, where the audience is already
+        sealed and nobody is looking."""
+        # Its OWN membership: relying on one a later-running test creates
+        # made this pass or fail on alphabetical ordering, which is not a
+        # property of the code under test.
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,'d3-urg-00','space-d3-held',"
+                "'residence',%s,'sis.housing',%s,%s)",
+                (T1, NOW - timedelta(days=30), NOW - timedelta(hours=1),
+                 NOW))
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card,
+            entities=["space-d3-held"], owner_ref="ops-lead", now=NOW,
+            urgency="urgent", safety_adjacent=True)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT urgency, safety_adjacent FROM spine.notices "
+                        "WHERE notice_id = %s", (drafted["notice_id"],))
+            self.assertEqual(cur.fetchone(), ("urgent", True),
+                             "the notice did not carry the class it was "
+                             "drafted with")
+
+    def test_an_UNRATIFIED_urgency_word_is_REFUSED_at_the_draft(self):
+        """A caller passing 'high' or 'p1' must meet the ratified
+        vocabulary, not a constraint violation halfway through a draft --
+        and never a silently-stored word the cascade would then treat as
+        unclassified."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        with self.assertRaises(ValueError) as caught:
+            assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                             entities=["space-d3-held"],
+                             owner_ref="ops-lead", now=NOW, urgency="p1")
+        self.assertIn("ratified", str(caught.exception).lower())
+
     def test_TRIPWIRE_the_ambiguity_sweep_never_reaches_a_HELD_row(self):
         """**THIS IS A TRIPWIRE, NOT A DISCOVERY, AND THE DIFFERENCE IS
         WORTH STATING.** `mark_ambiguous` filters `state = 'sending'` and a

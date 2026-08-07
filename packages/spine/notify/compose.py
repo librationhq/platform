@@ -219,8 +219,16 @@ def artifact_hash(artifact: dict) -> bytes:
     ))
 
 
+#: Canon U4's RATIFIED urgency enum (`understand/contracts.py`,
+#: ARCHITECTURE.md:261). Restated here as a GUARD, not as a second source:
+#: a value outside it must never reach the column, because 0075's CHECK
+#: would refuse it at the one moment a notice is being drafted.
+URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
+
+
 def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
-                   owner_ref: str) -> str:
+                   owner_ref: str, urgency: str | None = None,
+                   safety_adjacent: bool = False) -> str:
     """Draft a notice against a §5.5 audience. **DRAFT, and no further.**
 
     `0004`'s `approval_before_flight` CHECK is lock 2 and it is already
@@ -228,7 +236,27 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
     'notice_active') OR approval_id IS NOT NULL`. This writes a `draft`
     with a NULL approval, which is the only state a machine may put a
     notice in by itself.
+
+    **THE URGENCY CLASS RIDES THE DRAFT (§5.6a, 0075).** Canon says "each
+    notice carries an urgency class", and until 0075 none did — U4
+    produced one, `route/resolve.py` used it for the SLA clocks, and it
+    died with the call. It is written HERE because a notice's class is a
+    fact about the notice, decided when it is drafted, not re-derived at
+    send time where the audience is already sealed and no one is looking.
+
+    `None` is legal and means UNCLASSIFIED, which `notify/cascade.py`
+    treats as "send, do not hold, and say why" — the comfort feature loses
+    to the possibility that this was urgent. That is a real default, not a
+    silent one.
     """
+    if urgency is not None and urgency not in URGENCY_CLASSES:
+        # Refuse HERE rather than let 0075's CHECK refuse at the INSERT: a
+        # caller passing 'high' or 'p1' deserves the enum in the error,
+        # and a constraint violation mid-draft says less than this does.
+        raise ValueError(
+            f"urgency {urgency!r} is not one of canon U4's classes "
+            f"{URGENCY_CLASSES} — a notice's class is a ratified "
+            "vocabulary, not free text")
     if not owner_ref or not owner_ref.strip():
         # §5.6's triad is *owner · approval · expiry*. `record_approval`
         # strips-and-refuses a blank approver and a blank reason; the
@@ -269,9 +297,11 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
                 f"§5.6 binds the approval to a recipient SET")
         cur.execute(
             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
-            "state, owner_ref) VALUES (%s,%s,%s,'draft',%s) "
+            "state, owner_ref, urgency, safety_adjacent) "
+            "VALUES (%s,%s,%s,'draft',%s,%s,%s) "
             "RETURNING notice_id",
-            (tenant_id, card_id, audience_idx, owner_ref))
+            (tenant_id, card_id, audience_idx, owner_ref, urgency,
+             safety_adjacent))
         notice_id = str(cur.fetchone()[0])
         # **§5.7 ATOMICITY: the draft and its proof event stage in ONE
         # transaction** (the `conn.transaction()` above). A notice that

@@ -55,7 +55,8 @@ FRESHNESS_THRESHOLD = timedelta(days=2)
 
 def assess_and_draft(conn, *, tenant_id: str, card_id: str,
                      entities: list[str], owner_ref: str,
-                     now: datetime) -> dict:
+                     now: datetime, urgency: str | None = None,
+                     safety_adjacent: bool = False) -> dict:
     """Walk five of §5.5's six criteria steps for a routed card, then
     draft the notice. **Step 2 (the doubt-margin) is not run** — see the
     step-2 note below; the audience is certain-edge-only, and the draft
@@ -69,6 +70,17 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     nobody). The notice is a `draft`: it cannot fly until a named human
     approves.
     """
+    # **THE ARGUMENT IS CHECKED BEFORE ANY WORK.** `compose_notice`
+    # guards this too, but it is only reached when the audience is
+    # non-empty — so a caller passing 'p1' would be told on a notice that
+    # has recipients and silently tolerated on one that does not. A bad
+    # argument is bad on arrival.
+    from packages.spine.notify.compose import URGENCY_CLASSES
+    if urgency is not None and urgency not in URGENCY_CLASSES:
+        raise ValueError(
+            f"urgency {urgency!r} is not one of canon U4's classes "
+            f"{URGENCY_CLASSES} — a notice's class is a ratified "
+            "vocabulary, not free text")
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now)
     snapshot_id = assessed["snapshot_id"]
@@ -107,7 +119,8 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
     notice_id = compose_notice(
         conn, tenant_id=tenant_id, card_id=card_id, audience_idx=0,
-        owner_ref=owner_ref)
+        owner_ref=owner_ref, urgency=urgency,
+        safety_adjacent=safety_adjacent)
 
     return {"snapshot_id": snapshot_id, "notice_id": notice_id,
             "recipient_count": recipient_count,
