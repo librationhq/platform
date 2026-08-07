@@ -75,6 +75,55 @@ sorted; checked items are pruned once their proof is in the record.*
 > locked vision (SYNTHESIS of ①+③, stated to him for correction);
 > ④ the PILOT is BUILD-TO-COMPLETENESS, no target date — undated-drift
 > named and accepted.**
+>
+> **⏱⏱ THE LOOP REOPENS (founder: "keep going — /loop", 2026-08-07
+> ~04:4x IST). THE ACTIVE CAMPAIGN: G-23 · DELIVERY TO THE SEAM,
+> SMS-FIRST** (supersedes G-21's old in-app/SES shape per the pivot).
+> Slices, each RED-first → GATE → DOOR, all against LOCAL FAKE PROVIDERS
+> (the understand-client pattern) — the REAL wire waits on the runway +
+> his review gates:
+>   **D1 — the send worker + SMS adapter seam.** MEASURE FIRST: what
+>   per-recipient delivery projection exists (nothing sends today; §5.6a
+>   demands per-channel honest states per notice×recipient×channel:
+>   queued → provider_accepted → carrier_delivered / failed — likely a
+>   NEW migration; remember the checklist: L3 self-record · RLS/allowlists
+>   · access-matrix 65→N · RI pins 306→N if FKs). The worker: claim →
+>   proceed_to_wire (the existing fence) → per-recipient renders → the
+>   SMS adapter (a fake local Twilio: accepts/refuses/dribbles DLRs) →
+>   record honest states → seal `notice.dispatched` (ratified literal) in
+>   the same txn as the state move (§5.7 atomicity; provider-accept vs
+>   record crash = outcome_ambiguous — the module's own law). DLR webhook
+>   handler updates carrier state (INSERT-only episode rows or
+>   UPDATE-with-history — measure the store's grain first).
+>   **D2 — the notice LANDING PAGE**: tokenized URL per recipient (the
+>   token is capability-shaped, unguessable, expiring with the notice);
+>   GET = OUR witnessed read event (staged literal — measure 0002's
+>   vocabulary for an honest one: notice.updated? a read/ack literal? DO
+>   NOT INVENT — if none fits, the refusal names it a founder item);
+>   renders owner/approval/expiry honestly (the §5.6 triad) — API-served
+>   HTML at pilot (the designed page follows the design loop).
+>   **D3 — SES email fallback (fake) + the CLASS-DEPENDENT fallback
+>   mechanism**: urgent/safety-adjacent = parallel; routine = cascade
+>   after the WINDOW (15min SUPPLIED VISIBLY until ratified — slate G);
+>   QUIET HOURS (21:00–08:00 tenant-local + urgent override, SUPPLIED
+>   VISIBLY until ratified — slate H); every suppression/deferral is a
+>   recorded fact, never a silent drop.
+>   **D4 — inbound SMS intake**: webhook (fake inbound Twilio) → the SAME
+>   damper/tripwire path as member_web (source_channel='member_sms',
+>   tier='phone_matched' via the phone→member registry — a NEW mirror
+>   table from SIS, fictional 555-01xx only); consent/STOP/HELP as
+>   recorded facts (a consent table — TCPA machinery); the §5.1a 911 law
+>   translated (auto-reply footer + elevation under an open breaker).
+>   **D5 — live-model wiring TO THE SEAM**: config + the budget breaker
+>   ($200/mo SUPPLIED VISIBLY until ratified — slate I) + prompt-hygiene
+>   lint extension (pii law → outbound prompts); REAL calls await his key.
+>   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
+>   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
+>   · Twilio TF verification + SES domain (slate J).
+> The VALUE SLATE A–J stays parked in his court; supplied-visibly
+> defaults are named in each slice. Surface design loop: HIS to open
+> (the full PULSE member-app vision) — I build the API-shaped halves
+> only until visions lock.
 
 > **⏱⏱ ACTIVE — 2026-08-07. THE BUILDABLE ARC IS DONE + DOOR-CONFIRMED
 > AT EVERY RUNG (head `2133130`): proof spine 2–5 ✅ · front wire
