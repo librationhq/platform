@@ -7882,6 +7882,43 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+> **⚡ FOUNDER RULINGS 2026-08-07 (eight, via two cards — each was my first
+> recommendation, chosen with the second laid beside it):**
+> 1. **BUILD ORDER: D3 → D6 → D4 → D5.** Q-30's lifecycle acts become D6,
+>    immediately after D3 closes — the live overclaim outranks new
+>    features, and the held-row × ending interaction gets designed as one
+>    piece.
+> 2. **Q-24 RULED: the gate cap rises to 1800s** — HIS constitutional
+>    edit (the embedded block materializing `evals/run_evals.py:144`,
+>    `timeout=900` → `timeout=1800`, master at
+>    `~/Work/Libration Docs/1_Truth/3_Engineering.md`). I docket, never
+>    edit; once his hand-edit lands I do the mechanical rematerialization.
+>    Until then: gates re-run on trips.
+> 3. **Q-32 RULED: `elevated` OVERRIDES quiet hours.** Implemented as the
+>    WINDOW axis only — `OVERRIDES_QUIET` gains `elevated` citing this
+>    ruling; the parallel/cascade CHANNEL axis stays as built (urgent/
+>    critical parallel, elevated cascades — the primary fires immediately
+>    either way, so nothing a person needs is delayed).
+> 4. **Q-31 RULED: the tenant timezone joins the ACTIVATION CONSTRAINTS**
+>    (handoff channel · after-hours approvers · shield officer · campus
+>    clock). Recorded via COMMENT in the next migration touching tenants;
+>    refuse-and-record stays as defense-in-depth.
+> 5. **Q-27 RULED: `delivery.page_fetched` is RATIFIED.** A migration adds
+>    the literal; the page seals the fetch with the band as recommended —
+>    payload carries delivery_id/count/first-time, NO user-agent, NO IP,
+>    NO geo.
+> 6. **Q-28 RULED: suppress fetches within 10 SECONDS of dispatch** (the
+>    handset-prefetch window), seeded as a `send_policy` row per the 0067
+>    pattern; counting resumes after the noise drains. `fetch_count` is
+>    still NOT reach until the filter lands.
+> 7. **Q-29 RULED: the leaked-token cure is a SUPERSEDE + RE-MINT ACT** —
+>    operator-triggered, named human, recorded reason; old token 404s;
+>    build before the wire gate.
+> 8. **SLATES G + H RATIFIED AS SEEDED: cascade window = 15 minutes,
+>    quiet hours = 21:00–08:00 tenant-local.** One-row `send_policy`
+>    UPDATEs in the next migration set `ratified_by` to the founder
+>    (2026-08-07); the schema's version bump records the change.
+
 - **Q-32 (P2) — CANON'S QUIET-HOURS LAW NAMES TWO OF THE FOUR URGENCY
   CLASSES. WHERE DOES `elevated` SIT?** [raised 2026-08-07, G-23 D3].
   U4's ratified enum has four members — `routine · elevated · urgent ·
