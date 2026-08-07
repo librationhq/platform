@@ -149,7 +149,10 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, channel: str = "sms") -> dict:
     """Drive one authorized outbox item to per-person outcomes. Returns
-    `{notice_id, accepted, failed, suppressed, ambiguous}`."""
+    `{notice_id, accepted, failed, ambiguous, suppressed, withdrawn}` —
+    `suppressed` counts every person not messaged (no endpoint, opted
+    out, or withdrawn) and `withdrawn` is the subset the member's own
+    revocation withheld."""
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
@@ -397,11 +400,12 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                            notice_id=notice_id, adapter=adapter)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
-    # parity with run_send's shape (the re-door's P3): a resumer reports
-    # the same keys; it never re-computes suppression, which the dispatch
-    # transaction already recorded per person.
-    return {"notice_id": str(notice_id), "suppressed": 0, "withdrawn": 0,
-            **counts}
+    # **NO FALSE ZEROS (the door's P3).** A resumer never re-computes
+    # suppression — the dispatch transaction already recorded it per
+    # person — so it OMITS those keys rather than reporting 0 for a
+    # notice that may carry withheld rows. Stating a false number is
+    # worse than omitting the key.
+    return {"notice_id": str(notice_id), **counts}
 
 
 def record_dlr(conn, *, tenant_id: str, provider_ref: str,

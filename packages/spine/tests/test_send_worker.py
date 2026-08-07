@@ -31,6 +31,7 @@ here, its webhook lands there); resend-on-ambiguity (the ratified
 """
 import json
 import pathlib
+import uuid
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -90,7 +91,7 @@ class SendWorker(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
             for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
-                        "mfrz", "ceil", "rev", "tup"):
+                        "mfrz", "ceil", "rev", "tup", "byp"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -472,6 +473,35 @@ class SendWorker(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], "declaration_revoked",
                              "the record does not say WHY they were not "
                              "messaged")
+
+    def test_the_CEILING_survives_the_TWO_STEP_bypass(self):
+        """F8 (the door's probe, now the law's witness): the ceiling is
+        channel-dependent, so a guard that did not freeze `channel` let
+        an SMS row become an in_app row and THEN claim `confirmed_read`
+        — a human confirmed-read on a message we only know a carrier
+        accepted, with the phone number still in `endpoint`. 0072
+        freezes every column that is history; the bypass dies at step
+        one, and `recipient_ref` (WHO we messaged) is frozen with it."""
+        card, notice, outbox = self._authorized("byp", people=1)
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-byp", adapter=FakeAdapter())
+        for column, value in (("channel", "in_app"),
+                              ("recipient_ref", "d1-someone-else"),
+                              ("notice_id", str(notice))):
+            with self.assertRaises(psycopg.errors.RaiseException,
+                                   msg=f"{column} was rewritable"):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        f"UPDATE spine.delivery_projections SET {column} = "
+                        "%s WHERE notice_id = %s AND recipient_ref = "
+                        "'d1-byp-00'", (value if column != "notice_id"
+                                        else str(uuid.uuid4()), notice))
+        with self.conn.cursor() as cur:   # the two-step, end to end
+            cur.execute("SELECT state, channel FROM "
+                        "spine.delivery_projections WHERE notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone(), ("gateway_accepted", "sms"),
+                             "the row moved despite the guard")
 
     def test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields(self):
         """0071 (the re-door's P2): the transition guard compared ONE

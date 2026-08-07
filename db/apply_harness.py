@@ -859,10 +859,14 @@ def main() -> int:
         # alone), and the contacts guard must refuse a resurrection.
         # Each names the law it proves — an empty witness would be a
         # refusal from something else entirely.
+        # (0071's law, spoken by 0072's replaced body — the harness sees
+        # the FINAL schema, so a probe must name the sentence that
+        # actually refuses today, not the one that refused when the law
+        # was written.)
         psql("UPDATE spine.delivery_projections SET endpoint = '+15550199'"
              f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
              tenant=TENANT, user="spine_app", expect_fail=True,
-             named="ACTUALLY messaged")
+             named="all history, not fields")
         psql("UPDATE spine.delivery_projections SET receipt_ref = 'SM-a'"
              f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
              tenant=TENANT, user="spine_app")
@@ -870,6 +874,13 @@ def main() -> int:
              f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="fills once and never moves")
+        # 0072's re-witness: the ceiling's two-step bypass dies at step
+        # ONE — `channel` is history, so an sms row can never become an
+        # in_app row and then claim a read it never had.
+        psql("UPDATE spine.delivery_projections SET channel = 'sms'"
+             f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="all history, not fields")
         psql("INSERT INTO spine.member_contacts (tenant_id, member_ref,"
              " channel, endpoint, source, as_of, mirrored_at,"
              f" superseded_at) VALUES ('{TENANT}', 'member-fictional-3',"

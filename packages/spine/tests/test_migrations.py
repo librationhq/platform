@@ -140,6 +140,19 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # replaced body, not from something else.
     "0071": ["DROP TRIGGER", "CREATE OR REPLACE FUNCTION",
              "CREATE OR REPLACE FUNCTION"],
+    # 0072 replaces the delivery guard body ONCE MORE, and for the
+    # gravest reason in this campaign so far: 0071's "whole tuple"
+    # compared TWO of twelve columns, so `channel` was rewritable and
+    # §5.6a's honesty ceiling fell in two statements (channel→in_app,
+    # then state→confirmed_read: an SMS row claiming a human read it,
+    # with the phone number still in `endpoint`). The replacement
+    # INVERTS the list — it names the five columns that MAY change and
+    # freezes every other, so a column added later is immutable until
+    # someone deliberately widens it. Re-witnessed live in
+    # db/apply_harness.py by the refusal's own words:
+    # named="all history, not fields" (the two-step bypass, refused at
+    # step one).
+    "0072": ["CREATE OR REPLACE FUNCTION"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

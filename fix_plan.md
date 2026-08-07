@@ -196,7 +196,41 @@ sorted; checked items are pruned once their proof is in the record.*
 >   FALSE — the duplicate-outbox paths, the DLR refusals, the
 >   sweeper-steal race and crash-window (ii) are covered by DESIGN and
 >   DISCLOSURE, not by witnesses; and 0070 carried the guard shape
->   PARTIALLY (0071 closes the parity). (The original D1 spec:)** MEASURE FIRST: what
+>   PARTIALLY (0071 closes the parity).
+>   **⛔ ROUND-3 DOOR REFUSED `491fd80` — F7 ITSELF WELL CURED, but the
+>   OTHER half of that commit failed, and both findings are conceded +
+>   cured (this commit).** **F8 (P1): §5.6a's CEILING FELL IN TWO SQL
+>   STATEMENTS.** 0071's "whole tuple" compared TWO of twelve columns —
+>   `channel` was rewritable, so on a real worker-written SMS row
+>   `channel→in_app` then `state→confirmed_read` both PASSED: an SMS
+>   delivery reading as *a human confirmed they read it*, with the phone
+>   number still in `endpoint`. The direct move was refused; the two-step
+>   was not — and the ceiling is the property this slice stakes its name
+>   on. `recipient_ref` (WHO we messaged) was rewritable too. **0072
+>   INVERTS THE LIST:** it names the five columns that MAY change (state
+>   via the edge list · detail · the once-filled receipt · attempt_count
+>   · updated_at) and FREEZES every other, so a column added later is
+>   immutable until someone deliberately widens it. Witnessed (the
+>   door's own two-step probe, plus recipient_ref/notice_id) +
+>   SABOTAGE-proven (channel unfrozen → the witness bites) + re-witnessed
+>   live in the harness. **F9 (P2): I CURED THE STALE-CITATION DEFECT FOR
+>   0070 AND RE-CREATED IT THREE TIMES IN THE 0071 ENTRY DIRECTLY BELOW,
+>   IN THE SAME COMMIT** — three cited `named=` probes that exist
+>   nowhere. `0044_the_cure_recreated_its_own_defect_one_field_over` is
+>   the migration named for exactly this class. Corrected to the
+>   refusals' own words, with the lesson written into the entry: a
+>   citation is checkable by grep — cite what the probe actually passes.
+>   P3s cured: contacts INSERT gated (no born-superseded-in-future, no
+>   future as_of); `resume_send` OMITS suppressed/withdrawn rather than
+>   reporting false zeros; `run_send`'s docstring states its real shape.
+>   Door-verified as SOUND: my three L6 re-witnesses DO prove the
+>   replaced bodies (it sabotaged one and watched it bite); the belt
+>   cannot false-refuse; withdrawn+endpointless is one row per person
+>   with the withdrawal winning; 0071 blocks no lawful path. NAMED
+>   residual for D4: contacts' one-live index makes
+>   insert-new-then-supersede-old REFUSED — only supersede-then-insert
+>   works, and D4's STOP webhook is exactly that path.
+>   (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
 >   queued → provider_accepted → carrier_delivered / failed — likely a
