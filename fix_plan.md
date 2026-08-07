@@ -434,9 +434,40 @@ sorted; checked items are pruned once their proof is in the record.*
 >   table from SIS, fictional 555-01xx only); consent/STOP/HELP as
 >   recorded facts (a consent table — TCPA machinery); the §5.1a 911 law
 >   translated (auto-reply footer + elevation under an open breaker).
->   **D5 — live-model wiring TO THE SEAM**: config + the budget breaker
->   ($200/mo SUPPLIED VISIBLY until ratified — slate I) + prompt-hygiene
->   lint extension (pii law → outbound prompts); REAL calls await his key.
+>   **D5 — MEASURED 2026-08-08 (the seam already exists; D5 EXTENDS it).**
+>   `understand/client.py` is the socket-holding client seam and
+>   `run_pipeline(conn,*,tenant_id,card_id,call,prompts,input_refs,
+>   model_for,taxonomy_release,health)` already takes the model `call` as
+>   a parameter — §5.1's LATENCY budgets (socket timeout + watchdog) are
+>   built and door-confirmed. What D5 adds, in dependency order:
+>   (1) **THE $200/mo SPEND BREAKER — genuinely NEW, a table + a check.**
+>   There is NO monetary spend tracking today (health_store's breaker is
+>   PROVIDER-HEALTH, client.py's budgets are LATENCY — measured, neither
+>   is cost). D5 needs: a spend-accumulation record (per-run token cost,
+>   month-bucketed) and a breaker read BEFORE each call that trips when
+>   the month crosses the seed ceiling. Shape it like `send_policy`'s
+>   breakers — a policy row `ai_spend_ceiling {"usd_month": 200}` seeded
+>   `ratified_by = "SEED AWAITING RATIFICATION (slate I)"`, plus a spend
+>   ledger (append-only, immutable-at-rest like ai_runs). A trip is an
+>   ABSTAIN (the pipeline's honest failure), never a silent stop —
+>   `runs.py` already models abstain. RED-first: a call over the ceiling
+>   abstains + records why; under it proceeds. **This is a new immutable
+>   table — measure ai_runs' immutability laws before writing it.**
+>   (2) **THE pii→OUTBOUND-PROMPT LINT.** The pii law guards person-data
+>   OUT of logs/memory; D5 extends it to model INPUTS — no real
+>   person-data in a `prompts` value or an `input_refs` target reaching
+>   `call`. A check at the pipeline's call boundary (the fictional
+>   register is the test corpus). Measure whether the repo's existing pii
+>   guard is a script or a test before extending.
+>   (3) **CONFIG / THE REAL PROVIDER `call`.** The provider client behind
+>   the seam (Anthropic — `HEALTH_PROVIDER = "anthropic"`), model from
+>   config, key from env. **REAL calls await his key** — build the client
+>   witnessed the understand-client way against a local fake that stalls/
+>   refuses/dies, never the live provider.
+>   Build order for the next firing: (1) the spend breaker (self-contained,
+>   person-neutral but company-protecting), (2) the lint (self-contained),
+>   (3) the config/client scaffold (awaits key). Each RED-first, each its
+>   own commit — do NOT bundle the immutable table with the lint.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
