@@ -468,9 +468,10 @@ sorted; checked items are pruned once their proof is in the record.*
 >   person-neutral but company-protecting), (2) the lint (self-contained),
 >   (3) the config/client scaffold (awaits key). Each RED-first, each its
 >   own commit — do NOT bundle the immutable table with the lint.
->   **── D5 PIECE 1 · THE $200/mo SPEND BREAKER — BUILT + GATED GREEN
->   (`6583f68`); the DOOR REFUSED (1 P0, honesty) → CURED; re-gate +
->   re-door in flight (2026-08-08). ──**
+>   **── D5 PIECE 1 · THE $200/mo SPEND BREAKER — ✅ DONE + DOOR-CONFIRMED
+>   (2026-08-08). Built `6583f68`; DOOR REFUSED (1 P0, honesty) → CURED
+>   `908fc42`, gate RESULT GREEN; RE-DOOR (fresh checker) ADMITTED — no
+>   P0/P1/P2/P3, "this piece is DONE." ──**
 >   **THE DOOR'S P0 (correct, and it is the honesty axis):** the row's
 >   `ratified_by` claimed `'founder RULED the ceiling $200/mo'` while the
 >   WIRE_GATE checklist STILL asks him to "confirm $200" and the plan said
@@ -511,9 +512,13 @@ sorted; checked items are pruned once their proof is in the record.*
 >   for ONE reason — I'd done only the harness half of the L6 declaration,
 >   not the `ALLOWED_WEAKENINGS` half; adding it turned green. Both
 >   load-bearing properties SABOTAGE-PROVEN (neuter the wiring → model
->   called; mis-price the sum → the wall test falls). NEXT: the door
->   verdict, THEN piece 2 (pii→outbound-prompt lint) + piece 3
->   (config/client, real calls await his key) — each RED-first, own commit.
+>   called; mis-price the sum → the wall test falls). ✅ PIECE 1 DONE +
+>   DOOR-CONFIRMED (`908fc42`). NEXT: **piece 2 (pii→outbound-prompt
+>   lint)** — measure whether the repo's pii guard is a script or a test
+>   FIRST, then extend it to model INPUTS (no real person-data in a
+>   `prompts` value or an `input_refs` target reaching `call`); THEN piece
+>   3 (config/client, real calls await his key) — each RED-first, own
+>   commit, own door.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
