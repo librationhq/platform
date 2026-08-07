@@ -64,10 +64,13 @@ told, and that is a gap, not a design.
 **THE CEILING PROTECTS THE CHANNEL, NOT THE PERSON — say it here, because
 0072 reads as if it were total.** §5.6a's ceiling makes `confirmed_read`
 unreachable for sms/email on every path (direct, two-step, and INSERT —
-all probed by a door). What it cannot stop is an INSERT of a NEW `in_app`
-row: the uniqueness is per (notice, person, CHANNEL), so a fabricated
-in-app row can sit beside a real sms row for the same person — even
-carrying their phone number in `endpoint`. INSERT-at-terminal is
+all probed by a door). What it cannot stop is an INSERT of a NEW row on any
+READ-CAPABLE channel — `in_app`, `push`, or `voice`, all three (a door
+probed each; the first version of this sentence said only `in_app`, one
+channel wide where the residual is three). The uniqueness is per
+(notice, person, CHANNEL), so a fabricated read-capable row can sit
+beside a real sms row for the same person — even carrying their phone
+number in `endpoint`. INSERT-at-terminal is
 deliberately ungated (the ratified 0006 harness witness inserts terminal
 rows, and gating it would break a law older than this slice), so the
 honest sentence is the one above: a reader must not take the ceiling for

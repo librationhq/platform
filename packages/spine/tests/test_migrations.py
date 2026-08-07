@@ -174,7 +174,11 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `pg_roles.rolsuper/rolbypassrls` back and asserts both false.
     # The GRANTs are the shield itself and are also re-witnessed there
     # BY NAME: `reporter_ref` and `SELECT *` are both refused with
-    # `named="permission denied for table reports"`, while
+    # `named="permission denied"` (the probe's own argument — this
+    # comment used to quote the fuller rendering "permission denied for
+    # table reports", which is TRUE of the error text but is not what
+    # the code passes; the sibling law below now checks every citation
+    # against the live probes), while
     # `SELECT count(*)` succeeds — because "denied" alone is equally
     # true of a role with NO grant, which would pass a one-sided probe
     # while making the console impossible to build.
@@ -782,6 +786,52 @@ class TestMigrationCorpus(unittest.TestCase):
                           f"{p.name}: L3 — no self-record")
             self.assertIn(f"'{version}'", text,
                           f"{p.name}: L3 — records a different version")
+
+    def test_every_CITED_probe_name_is_a_LIVE_probe_name(self):
+        """**THE CLASS, CLOSED — after it cost one door three rounds.**
+
+        `ALLOWED_WEAKENINGS`' comments are where a schema weakening is
+        AUTHORIZED, and each entry cites the `named=` probes that
+        re-witness the law it touches. Three times running, those
+        citations named strings that existed nowhere: the 0070 entry,
+        then the 0071 entry, then a commit body claiming the 0071 entry
+        had been fixed while it sat untouched.
+
+        **The machine-checked surface never carried a phantom.** A green
+        `db-apply` already proves every `named=` ARGUMENT appears in real
+        error text, because the harness's empty-witness guard exits
+        otherwise. Every failure lived in the PROSE ABOUT the probes —
+        the one surface with no guard. So this is that guard: a name
+        cited in an authorization comment must be a name the harness
+        actually passes. Derived from both files, never a list anyone
+        maintains — a citation added next year is checked the day it
+        lands.
+
+        (The door that found the defect three times suggested exactly
+        this, and it is worth more than the three fixes.)
+        """
+        root = pathlib.Path(__file__).resolve().parents[3]
+        harness = (root / "db" / "apply_harness.py").read_text()
+        live = set(re.findall(r'named=["\']([^"\']+)["\']', harness))
+        self.assertGreater(len(live), 20,
+                           "the harness's named= probes were not found, so "
+                           "this law is passing over an empty room")
+        cited = set()
+        for line in pathlib.Path(__file__).read_text().splitlines():
+            if line.lstrip().startswith("#"):
+                cited.update(re.findall(r'named=["\']([^"\']+)["\']', line))
+        self.assertGreater(len(cited), 3,
+                           "no citations found — the scan is measuring "
+                           "nothing")
+        phantom = sorted(cited - live)
+        self.assertEqual(
+            [], phantom,
+            f"{phantom} are cited in an ALLOWED_WEAKENINGS comment as the "
+            "re-witness for a schema weakening, and NO probe in "
+            "db/apply_harness.py passes that name. A citation is a claim "
+            "about the current code: cite the string the probe actually "
+            "passes, or the authorization rests on a witness that does "
+            "not exist.")
 
     def test_counting_tripwire_no_invisible_shapes(self):
         """F-3: a table-creating shape the strict parser cannot classify is a

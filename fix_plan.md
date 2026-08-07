@@ -242,6 +242,39 @@ sorted; checked items are pruned once their proof is in the record.*
 >   amend and force-push; the branch protection refused, and it was
 >   RIGHT — a correction is appended where a reader meets it, never
 >   slipped in behind them. Commit bodies go through a FILE now.**
+>   **✅✅ D1 IS DONE AND DOOR-CONFIRMED — FIVE ROUNDS** (F1 the
+>   half-walked shield → F7 the member's withdrawal → F8 the ceiling's
+>   two-step bypass → F9 the false cure + F10 the shadowed probe →
+>   ADMIT). The door's own words: *"the first commit in the sequence
+>   where the record is as reliable as the code."* Every round found
+>   something a PERSON would have felt: a declared high-need member
+>   silently dropped; a member who withdrew being messaged anyway; an
+>   SMS row able to claim a human read it. **THE SESSION'S MOST DURABLE
+>   ARTIFACT is not any of the cures — it is the class-closing guard the
+>   door SUGGESTED and this commit builds:**
+>   `test_every_CITED_probe_name_is_a_LIVE_probe_name` — DERIVED from
+>   both files (no maintained list), asserting every `named=` cited in
+>   an ALLOWED_WEAKENINGS authorization is a name the harness actually
+>   passes. It went RED ON ITS FIRST RUN, catching a stale citation
+>   OLDER THAN THIS CAMPAIGN (0015's `permission denied for table
+>   reports` vs the probe's `permission denied`), and it is
+>   sabotage-proven. The insight was the door's: a green db-apply
+>   ALREADY proves every named= ARGUMENT is real (the empty-witness
+>   guard exits otherwise), so all three rounds of my citation failures
+>   lived in the PROSE ABOUT probes — the one surface with no guard.
+>   Now guarded, for every hand that comes later.
+>   **D1's NAMED RESIDUALS (carried, not hidden):** INSERT-at-terminal is
+>   ungated on the three READ-CAPABLE channels (in_app/push/voice — a
+>   fabricated row can sit beside a real sms row for the same person;
+>   the ratified 0006 witness needs the ungated INSERT, so the honest
+>   sentence lives in send.py: *the ceiling protects the CHANNEL, not the
+>   PERSON*) · `member_contacts` still permits `as_of > mirrored_at`
+>   (0072 built the now() half of 0050's freshness law — DOCKETED to the
+>   next migration) · §5.6a's OPERATOR SURFACE does not exist (every
+>   suppression and stranding is sealed and rowed, and NO human is told —
+>   named in send.py) · the reconcile worker's `delivery.resent_on_
+>   ambiguity` move is now schema-FORBIDDEN (outcome_ambiguous is
+>   terminal; it needs its own declared L6 widening).
 >   (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
