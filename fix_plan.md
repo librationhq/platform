@@ -8083,7 +8083,21 @@ sorted; checked items are pruned once their proof is in the record.*
   with a per-tenant default at onboarding — is less safe for exactly the
   reason above: it can be skipped.
 
-- **Q-30 (P1) — NOTHING IN THE BUILT SYSTEM CAN END A NOTICE. §5.6's four
+- **Q-30 — ✅ BUILT 2026-08-07 as D6** (`88e425a` + door cures
+  `5367149`). Four acts (`notify/lifecycle.py`), named human + reason,
+  0002's own literals, held rows ended in the same transaction (0077's
+  one L6-declared edge). The D6 door REFUSED on the RECORD half — its P0:
+  the seals carried an actor word 0002's CHECK does not ratify, so every
+  ending would have been quarantined at fold, silently; cured with the
+  fold witness the suite was structurally missing (it reads
+  `spine.events` off the CHAIN, not staging). The door's four named
+  admit-conditions are met verbatim: the ratified word + fold witness;
+  per-row `delivery.endpoint_suppressed` seals; the 0077-header
+  corrections recorded in the L6 entry (append-only precedent); the
+  refusal-test renamed. Residuals: the SERVED-audience half (its own
+  slice), Q-35 (sweeper expiry), no production caller yet (surface work).
+  The original entry, kept for the record:
+  **Q-30 (P1) — NOTHING IN THE BUILT SYSTEM CAN END A NOTICE. §5.6's four
   endings have schema vocabulary and no act behind them.** [raised
   2026-08-07, the G-23 D2 third door — it found this while prosecuting a
   cure of mine, and it is bigger than the slice it came out of]. Measured,
