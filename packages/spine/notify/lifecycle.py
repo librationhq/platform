@@ -16,13 +16,21 @@ from pending_approval — "§5.9 (B-4): … a DRAFT-side terminal; terminates
 the draft, NEVER the audience obligation."
 
 **EVERY ENDING IS A NAMED HUMAN'S ACT WITH A REASON**, in
-`record_approval`'s own shape: blank actor or blank reason refuses — "a
-signature with nothing above it". Expiry too: canon calls it an honest
+`record_approval`'s own shape: a blank actor refuses ("an approval signed
+by nobody is a false record of who was in the loop") and a blank reason
+refuses ("a signature with nothing above it" — that sentence is the
+REASON's, and the first version of this docstring hung it on the actor). Expiry too: canon calls it an honest
 lifecycle end and says nothing that licenses a MACHINE to perform it, so
 the act is human-actored and Q-35 asks the founder whether a sweeper may
 enforce the expiry the human already set at dispatch (my recommendation:
 yes — the clock was a human's act arriving on time; but that is a ruling,
 not a default).
+
+**NOT DONE HERE, SAID PLAINLY:** the statespec's `_serve` also marks
+the AUDIENCE served (`spine.audiences.status` carries that vocabulary);
+these acts do not touch it — nothing reads it today, and writing it
+deserves its own measured slice rather than a rider (the audience tables
+carry signed-immutability laws this module has not measured).
 
 **A RESOLVED NOTICE'S HELD ROWS END WITH IT, IN THE SAME TRANSACTION.**
 The D3 machinery holds routine rows for morning; if the incident closes
@@ -40,7 +48,14 @@ import json
 
 from packages.spine.tenancy import assert_session_tenant
 
-_ACTOR_TYPE = "named_human"
+# 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
+# a CHECK on the sealed chain itself. The first version wrote
+# "named_human", a fifth word: every ending's seal would have raised at
+# fold, been quarantined, marked folded, and NEVER retried — the one act
+# that most needs to be provably a named human's, permanently absent from
+# the chain, silently. record_approval says it in words: "the ACTOR is
+# the NAMED HUMAN — actor_type='human'".
+_ACTOR_TYPE = "human"
 
 #: Each act: (the literal it seals, the states it may leave, the state it
 #: enters, whether delivery rows may exist). The vocabulary is 0002's and
@@ -60,8 +75,8 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
     literal, from_states, to_state, rows_may_exist = _ACTS[act]
     if not actor_ref or not actor_ref.strip():
         raise ValueError(
-            f"a notice is {act}d by a NAMED human — a blank actor is a "
-            "signature with nothing under it")
+            f"a notice is {act}d by a NAMED human — an ending signed by "
+            "nobody is a false record of who was in the loop")
     if not reason or not reason.strip():
         raise ValueError(
             f"{act} carries its reason: an ending nobody can explain is "
@@ -111,15 +126,37 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
             # arrives on its own honest path.
             withdrawn = 0
             if rows_may_exist:
+                # Per-row endings, SEALED per row — the declaration_revoked
+                # precedent's BOTH halves (the first version took the state
+                # half and dropped the seal half, leaving the chain an
+                # aggregate count while the projection knew 400 names). The
+                # row keeps its hold reason AND gains its ending; the clock
+                # moves, because a row that ends at 05:00 must not read as
+                # withheld at dispatch.
                 cur.execute(
                     "UPDATE spine.delivery_projections SET "
                     "state = 'endpoint_suppressed', "
-                    "detail = %s "
+                    "detail = COALESCE(detail || ' — ', '') || %s, "
+                    "updated_at = now() "
                     "WHERE tenant_id = %s AND notice_id = %s "
-                    "AND state = 'queued'",
+                    "AND state = 'queued' "
+                    "RETURNING recipient_ref, channel",
                     (f"notice {act}d: never sent — {reason.strip()}",
                      tenant_id, notice_id))
-                withdrawn = cur.rowcount
+                ended = cur.fetchall()
+                withdrawn = len(ended)
+                for member_ref, channel in ended:
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, "
+                        "card_id, literal, payload) VALUES (%s,%s,"
+                        "'delivery.endpoint_suppressed',%s)",
+                        (tenant_id, card_id, json.dumps({
+                            "notice_id": str(notice_id),
+                            "member_ref": member_ref,
+                            "channel": channel,
+                            "why": f"notice_{act}d",
+                            "_actor": {"type": _ACTOR_TYPE,
+                                       "ref": actor_ref.strip()}})))
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",

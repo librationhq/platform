@@ -216,6 +216,42 @@ class Lifecycle(unittest.TestCase):
                       "over — the overclaim D6 exists to end")
         self.assertNotIn("is valid until", r.text)
 
+    def test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself(self):
+        """**THE DOOR'S P0, AS A WITNESS.** The first version sealed with
+        actor_type "named_human" — a word 0002's CHECK does not ratify —
+        so every ending's event would have raised at fold, been
+        quarantined, marked folded, and NEVER retried: the one act that
+        most needs to be provably a named human's, permanently absent
+        from the chain, silently. Every prior witness read
+        `event_staging` — one table short of the truth. This one runs the
+        fold and reads `spine.events.actor_type` off the chain."""
+        from packages.spine.store.fold import fold_staging
+        notice, card, ref = self._active(
+            "res", phone="+15550197",
+            held_until=datetime.now(timezone.utc) + timedelta(hours=6))
+        resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
+                       actor_ref="ops-lead", reason="incident closed")
+        fold_staging(self.conn, tenant_id=T1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT actor_type FROM spine.events WHERE "
+                        "card_id = %s AND literal = 'notice.resolved'",
+                        (card,))
+            row = cur.fetchone()
+        self.assertIsNotNone(row, "the ending never reached the chain — "
+                                  "quarantined at fold, silently")
+        self.assertEqual(row[0], "human")
+        # and the per-row endings folded beside it.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "card_id = %s AND literal = "
+                        "'delivery.endpoint_suppressed' AND "
+                        "payload->>'why' = 'notice_resolved'", (card,))
+            per_row = cur.fetchone()[0]
+        self.assertGreaterEqual(per_row, 1,
+                                "the chain carries an aggregate and no "
+                                "names — a verifier replaying it would "
+                                "reconstruct the rows still queued")
+
     def test_EXPIRE_is_the_same_act_shape(self):
         notice, card, ref = self._active("exp", phone="+15550192")
         expire_notice(self.conn, tenant_id=T1, notice_id=notice,
@@ -228,7 +264,13 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], "expired")
         self.assertEqual(len(self._seal_of(card, "notice.expired")), 1)
 
-    def test_WITHDRAW_and_REJECT_are_draft_side_and_refuse_live_rows(self):
+    def test_WITHDRAW_and_REJECT_are_draft_side_acts(self):
+        """(The rows-exist refusal in `_end_notice` is deliberately
+        UNWITNESSED: rows are minted only inside run_send's dispatch
+        transaction, and no path returns a rowed notice to a draft-side
+        state — the guard is belt-and-suspenders for a state the machine
+        cannot reach. The first version's name claimed a refusal it never
+        witnessed.)"""
         # withdraw from draft: lawful.
         notice, card, ref = self._drafted("wd", phone="+15550193")
         withdraw_notice(self.conn, tenant_id=T1, notice_id=notice,

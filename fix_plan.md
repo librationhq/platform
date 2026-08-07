@@ -7909,7 +7909,11 @@ sorted; checked items are pruned once their proof is in the record.*
   §5.6's triad), and a sweeper that moves `notice_active → expired` when
   that clock passes is arguably the human's own decision arriving on
   time — while a notice that stays "active" past its own printed expiry
-  is its own small dishonesty. **My recommendation: yes, permit the
+  is its own small dishonesty — and the WIRE half is worse than the page
+  half: an un-swept notice past its printed expiry still has its HELD
+  ROWS DRIVEN at the next release (the sweep and the epoch check both
+  admit `notice_active`), so people are messaged under a notice whose own
+  clock says it ended. **My recommendation: yes, permit the
   sweeper** — actor recorded as the system job, the seal's reason citing
   the human-set expiry it enforced. Until you rule, expiry happens only
   by hand and a notice past its clock renders with the honest

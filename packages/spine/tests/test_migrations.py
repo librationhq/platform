@@ -282,8 +282,27 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # withheld-never-sent-with-a-reason terminal (D1's
     # `declaration_revoked` precedent); the ROW's detail carries "notice
     # resolved: never sent — <reason>" and the human's act is sealed
-    # beside it. Everything else in the body is 0075's via 0074,
-    # byte-for-byte. Re-witnessed LIVE in db/apply_harness.py:
+    # beside it.
+    # **TWO CORRECTIONS TO 0077's SEALED HEADER, recorded here because
+    # migrations are append-only (the 0074 precedent):**
+    # (1) its "byte-for-byte" claim is FALSE — besides the one edge, the
+    # replacement DROPPED two comment blocks from the stored body,
+    # including the deferral rule's canon quotation; the function's own
+    # source is the record and its reasoning thinned without the header
+    # saying so. (2) its claim that `endpoint_suppressed` is "ALREADY the
+    # record's withheld-never-sent terminal" is INCOMPLETE: canon's
+    # endpoint-invalidation law (ARCHITECTURE.md ~462-475) gives that
+    # state the OPPOSITE duty — "the audience obligation survives
+    # suppression untouched and opens a restore-reach waiting task". D6
+    # therefore OVERLOADS the state with a second, ending meaning; the
+    # discriminator is the per-row seal's `why` (`notice_resolved` →
+    # the ending) vs the invalidation law's own reasons, and the
+    # restore-reach worker, WHEN BUILT, must tell them apart or it will
+    # chase reach for people a named human lawfully closed. The choice
+    # stands (the ratified alternative set is worse — `failed` lies,
+    # `outcome_ambiguous` forces a resend); the claim of precedent
+    # endorsement does not.
+    # Re-witnessed LIVE in db/apply_harness.py:
     # the NEW edge proven lawful WITH its reason, and an unlisted edge
     # (queued→confirmed_read) still refused named="no such edge" —
     # proving the widening is one edge, not a hole.
