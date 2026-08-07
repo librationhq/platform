@@ -854,6 +854,32 @@ def main() -> int:
              " 'member-fictional-3', 'sms', 'teleported');",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="delivery_projections_state_check")
+        # 0071's L6 re-witness: the replaced guard body must REFUSE the
+        # two rewrites its predecessor allowed (it compared `state`
+        # alone), and the contacts guard must refuse a resurrection.
+        # Each names the law it proves — an empty witness would be a
+        # refusal from something else entirely.
+        psql("UPDATE spine.delivery_projections SET endpoint = '+15550199'"
+             f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="ACTUALLY messaged")
+        psql("UPDATE spine.delivery_projections SET receipt_ref = 'SM-a'"
+             f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET receipt_ref = 'SM-b'"
+             f" WHERE tenant_id = '{TENANT}' AND channel = 'in_app';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="fills once and never moves")
+        psql("INSERT INTO spine.member_contacts (tenant_id, member_ref,"
+             " channel, endpoint, source, as_of, mirrored_at,"
+             f" superseded_at) VALUES ('{TENANT}', 'member-fictional-3',"
+             " 'sms', '+15550198', 'sis.contacts', now(), now(), now());",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.member_contacts SET superseded_at = NULL"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-3';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="already superseded and is closed")
         psql("INSERT INTO spine.workorder_create_leases (tenant_id, card_id,"
              f" claimed_by, expires_at) VALUES ('{TENANT}', '{card}', 'w-1',"
              " now() + interval '5 minutes');", tenant=TENANT, user="spine_app")

@@ -49,10 +49,23 @@ provider may still answer — the threshold is the operator's promise, and
 the docstring says so because a comment is a specification.
 
 NOT DONE (named): the landing-page URL in the body (D2); the email
-fallback cascade (D3); consent webhooks (D4); resend-on-ambiguity
-(`delivery.resent_on_ambiguity` awaits the reconcile worker); late
-carrier contradiction after `carrier_delivered` (refused loudly today —
-recordability is D4's question).
+fallback cascade (D3); consent webhooks (D4); late carrier contradiction
+after `carrier_delivered` (refused loudly today — recordability is D4's
+question).
+
+**NO OPERATOR EVER LEARNS OF A SUPPRESSION OR A STRANDING FROM THIS
+MODULE.** Every one is sealed and rowed, and `spine.delivery_projections`
+holds the per-person truth — but §5.6a's own promise is that *"an
+indefinite visible hold is a drop with a dashboard entry"*, and the §8.1
+page that would SHOW these does not exist (`dispatch.py` names the same
+gap for stranded claims). The record is honest; the human is not yet
+told, and that is a gap, not a design.
+
+**THE RECONCILE WORKER'S MOVE IS CURRENTLY FORBIDDEN BY THE SCHEMA.**
+`delivery.resent_on_ambiguity` is ratified, but `0070`'s transition guard
+makes `outcome_ambiguous` TERMINAL — that worker will need its own
+declared L6 widening, and this sentence exists so the next hand meets the
+constraint before the design.
 """
 from __future__ import annotations
 
@@ -122,10 +135,12 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                             "the send FREEZE engaged mid-loop: this and "
                             "every remaining recipient stays honestly "
                             "queued for `resume_send` after the thaw")
-                raise ValueError(
+                from packages.spine.notify.dispatch import EpochStale
+                raise EpochStale(
                     f"delivery {delivery_id!r} was not in {expect!r} — "
-                    "something else moved it, and this worker must not "
-                    "write over whatever that was")
+                    "something else moved it (a concurrent resumer or "
+                    "sweeper), and this worker must not write over "
+                    "whatever that was")
             _seal(cur, tenant_id, card_id, "delivery.state_changed",
                   {"delivery_id": str(delivery_id), "from": expect,
                    "to": to, "detail": detail})
@@ -179,6 +194,22 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # spine.declared_dependencies. The first cut walked only the
         # first half and SILENTLY DROPPED declaration-only people on the
         # happy path.
+        # **THE ASYMMETRY IS PRINCIPLED, AND IT IS THE MEMBER'S SIDE THAT
+        # MOVES (the re-door's F7).** Two ratified laws meet here:
+        #   * A SUPERSEDED MEMBERSHIP still resolves — the INSTITUTION's
+        #     belief changed after the human signed, and a signed audience
+        #     is not re-derived by a mirror update.
+        #   * A REVOKED DECLARATION DOES NOT NOTIFY — `criteria/people.py`
+        #     states it in bold under E10.6, and `0054` makes revocation
+        #     something the system cannot undo precisely because it "would
+        #     put a person back into an audience they removed themselves
+        #     from". That is the MEMBER'S OWN ACT, and a revocation that
+        #     only bound future assessments would be a lie to the person
+        #     who performed it.
+        # So the signed set resolves BOTH halves unfiltered (the belt's
+        # subject), and the LIVE set filters revoked declarations. A
+        # person the withdrawal removes is WITHHELD — recorded per person
+        # with its reason, never silently dropped.
         cur.execute(
             "SELECT DISTINCT member_ref FROM spine.memberships "
             "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
@@ -187,16 +218,28 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
             "ORDER BY member_ref",
             (tenant_id, reason_refs, tenant_id, reason_refs))
+        signed_people = [m for (m,) in cur.fetchall()]
+        cur.execute(
+            "SELECT DISTINCT member_ref FROM spine.memberships "
+            "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+            "UNION "
+            "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+            "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+            "  AND revoked_at IS NULL "
+            "ORDER BY member_ref",
+            (tenant_id, reason_refs, tenant_id, reason_refs))
         members = [m for (m,) in cur.fetchall()]
-        # THE COUNT BELT: the signed snapshot sealed one trace per
-        # PERSON; if the resolution names fewer people than the human
-        # signed for, someone is being silently dropped — REFUSE, never
-        # send a quietly-shrunk audience.
-        if len(members) != len(traces):
+        withdrawn = [m for m in signed_people if m not in set(members)]
+        # THE COUNT BELT, over the SIGNED set: every person the human
+        # signed for is accounted for — messaged or recorded-withheld. A
+        # resolution that names fewer than the snapshot sealed is someone
+        # being silently dropped, and the send REFUSES.
+        if len(signed_people) != len(traces):
             raise ValueError(
                 f"the signed snapshot sealed {len(traces)} people and the "
-                f"shield join resolved {len(members)} — refusing to send "
-                "an audience that does not match what the approver signed")
+                f"shield join resolved {len(signed_people)} — refusing to "
+                "send an audience that does not match what the approver "
+                "signed")
         cur.execute(
             "SELECT member_ref, endpoint, opted_out FROM "
             "spine.member_contacts WHERE tenant_id = %s AND channel = %s "
@@ -226,14 +269,25 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     "— the fence authorized a state that then moved")
             _seal(cur, tenant_id, card_id, "notice.dispatched",
                   {"notice_id": str(notice_id), "channel": channel,
+                   # the SIGNED count and the LIVE count, both stated: a
+                   # seal that reported only one would hide the other.
+                   "signed_count": len(signed_people),
                    "recipient_count": len(members),
+                   "withdrawn_count": len(withdrawn),
                    "expiry": moved[0][0].isoformat()})
             # ④a queued/suppressed rows, in the same transaction as the
             # act they belong to.
-            for m in members:
+            for m in members + withdrawn:
                 endpoint, opted_out = contacts.get(m, (None, None))
-                if endpoint is None or opted_out:
+                if m in withdrawn:
+                    # the member's own withdrawal — recorded per person,
+                    # with its reason, exactly like a consent opt-out.
+                    why = "declaration_revoked"
+                elif endpoint is None or opted_out:
                     why = "opted_out" if opted_out else "no_endpoint"
+                else:
+                    why = None
+                if why is not None:
                     cur.execute(
                         "INSERT INTO spine.delivery_projections (tenant_id, "
                         "notice_id, recipient_ref, channel, endpoint, state, "
@@ -254,8 +308,9 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
                            notice_id=notice_id, adapter=adapter)
-    counts["suppressed"] = len(members) - (
+    counts["suppressed"] = len(signed_people) - (
         counts["accepted"] + counts["failed"] + counts["ambiguous"])
+    counts["withdrawn"] = len(withdrawn)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     return {"notice_id": str(notice_id), **counts}
 
@@ -342,7 +397,11 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                            notice_id=notice_id, adapter=adapter)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
-    return {"notice_id": str(notice_id), **counts}
+    # parity with run_send's shape (the re-door's P3): a resumer reports
+    # the same keys; it never re-computes suppression, which the dispatch
+    # transaction already recorded per person.
+    return {"notice_id": str(notice_id), "suppressed": 0, "withdrawn": 0,
+            **counts}
 
 
 def record_dlr(conn, *, tenant_id: str, provider_ref: str,

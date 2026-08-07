@@ -156,7 +156,47 @@ sorted; checked items are pruned once their proof is in the record.*
 >   the real diagnosis — the cap has been hit TWICE; the green re-run
 >   took 12min). Witness 8/8 incl. every one of the door's own probes;
 >   structural 18/18; sabotage-proven (freeze legs disabled → the
->   mid-loop witness bites). (The original D1 spec:)** MEASURE FIRST: what
+>   mid-loop witness bites).
+>   **✅ RE-DOOR ADMITTED `b214bad`** — every one of its six findings
+>   verified DISCHARGED by its own probes (the belt does NOT false-refuse
+>   a member carrying both a membership and a declaration ref; no double
+>   send under a resumer race; the ceiling refused by the DB on UPDATE
+>   *and* INSERT; the freeze sabotage confirmed load-bearing; the
+>   consolidation moved no person-data onto a granted surface). **IT
+>   FOUND ONE NEW P1 — F7, AND IT IS THE NIGHT'S GRAVEST: a member who
+>   REVOKED their declaration was messaged anyway** (my F1 cure opened
+>   it — before, such people were dropped entirely). CURED THIS COMMIT,
+>   in the direction the repo's OWN law already points
+>   (`criteria/people.py`, bold: *a revoked declaration does not notify*;
+>   `0054` refuses un-revocation because it "would put a person back into
+>   an audience they removed themselves from"): the signed set resolves
+>   BOTH halves unfiltered (the belt's subject — a silent drop still
+>   refuses), the LIVE set filters `revoked_at IS NULL`, and a withdrawn
+>   member is WITHHELD + RECORDED per person (`endpoint_suppressed`,
+>   detail `declaration_revoked`, sealed) — never silently dropped. **THE
+>   ASYMMETRY IS PRINCIPLED AND STATED IN CODE:** a SUPERSEDED membership
+>   still resolves (the INSTITUTION's belief changed; a signed audience is
+>   not re-derived by a mirror update) while a REVOKED declaration does
+>   not (the MEMBER'S OWN ACT under E10.6 — a revocation binding only
+>   future assessments would be a lie to the person who performed it).
+>   The `notice.dispatched` seal now states signed/live/withdrawn counts.
+>   **⚠ FOUNDER-FACING: the collision is REAL and now RECORDED — filed as
+>   Q-26** (signed-audience immutability vs the member's own withdrawal);
+>   I built toward the member because the existing law is written and
+>   bold, and the alternative left the worse behavior live. Also cured:
+>   the stale L6 citation (P2 — the governance record named a witness
+>   that never existed; the property was witnessed, the record was not);
+>   `0071` widens the transition guard to the WHOLE TUPLE (endpoint is
+>   history, receipt fills once) + contacts parity (no resurrection, no
+>   PK rewrite, no future-dated supersession); the race loser now raises
+>   TYPED `EpochStale`; `resume_send` returns run_send's shape; the
+>   §5.6a OPERATOR-SURFACE gap and the reconcile worker's
+>   schema-forbidden move are NAMED in send.py. **CORRECTED OVERCLAIMS
+>   (the door's P2):** "8/8 incl. every one of the door's probes" was
+>   FALSE — the duplicate-outbox paths, the DLR refusals, the
+>   sweeper-steal race and crash-window (ii) are covered by DESIGN and
+>   DISCLOSURE, not by witnesses; and 0070 carried the guard shape
+>   PARTIALLY (0071 closes the parity). (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
 >   queued → provider_accepted → carrier_delivered / failed — likely a
@@ -169,7 +209,28 @@ sorted; checked items are pruned once their proof is in the record.*
 >   record crash = outcome_ambiguous — the module's own law). DLR webhook
 >   handler updates carrier state (INSERT-only episode rows or
 >   UPDATE-with-history — measure the store's grain first).
->   **D2 — the notice LANDING PAGE**: tokenized URL per recipient (the
+>   **D2 — MEASURED 2026-08-07, AND CANON ALREADY RULED THE HARD PART.**
+>   §5.6a's per-channel evidence table (ARCHITECTURE.md:785+) says for
+>   SMS: confirmed-read = **"never — link-tap proxy only, bot-filtered,
+>   branded short domain"**, and for email "never claimed". So the three
+>   readings collapse: (i) widening the ceiling to admit a web page-open
+>   as `confirmed_read` is REFUSED BY CANON (the ceiling is the
+>   CHANNEL's, and the link-tap is named a PROXY by the law itself);
+>   (ii) record the open as its OWN first-party proxy fact, never as
+>   read — CANON'S OWN READING, and the build; (iii) no founder literal
+>   is needed for the STATE (none changes) — **but one IS needed for the
+>   EVENT: 0002's `delivery.*` vocabulary has no literal for "the
+>   recipient opened the notice page"** (`state_changed` would be a lie
+>   — nothing moved; `suppressed_shadow` is zero-send mode). So D2
+>   BUILDS: the token + the page + the proxy fact recorded ON THE ROW
+>   (`first_opened_at` / `open_count`, a 00NN migration — NOT a state
+>   move), the SMS body's URL, and NAMES the missing literal as a
+>   founder item (the open then folds into the proof chain the day he
+>   ratifies one; until then the projection carries it honestly and the
+>   chain does not claim it). Canon's own anti-abuse notes are part of
+>   the spec: bot-filtered (an SMS/handset link PREFETCH is not a human
+>   — record what we know, never "engagement"), branded short domain.
+>   **THE OLD D2 SPEC:** tokenized URL per recipient (the
 >   token is capability-shaped, unguessable, expiring with the notice);
 >   GET = OUR witnessed read event (staged literal — measure 0002's
 >   vocabulary for an honest one: notice.updated? a read/ack literal? DO
@@ -7654,6 +7715,26 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-26 (P1) — WHEN A MEMBER WITHDRAWS AFTER A HUMAN HAS SIGNED, WHOSE
+  ACT WINS?** [raised 2026-08-07, the G-23 D1 re-door's F7]. Two ratified
+  laws meet: **the signed audience is immutable** (the approver signed a
+  sealed snapshot; the send targets exactly those people, and a mirror
+  update does not reach back), and **E10.6's revocation** — a declared
+  dependency is the member's own to see and revoke, `criteria/people.py`
+  states in bold that *a revoked declaration does not notify*, and `0054`
+  refuses un-revocation because it "would put a person back into an
+  audience they removed themselves from." **I BUILT TOWARD THE MEMBER**
+  (a revoked declarant is WITHHELD and RECORDED, never messaged; a
+  superseded MEMBERSHIP still resolves — the institution's belief moving
+  is not the member's act) because the existing law is written, bold, and
+  one-directional, and because the alternative left the worse behavior
+  live in the tree: a person who withdrew being told anyway. **The
+  asymmetry is the ruling I made and it is yours to confirm or
+  overturn** — it decides whether a person's withdrawal reaches back
+  through a signature, which is a covenant question wearing a join's
+  clothes. Not urgent (nothing sends), but it should be RULED before the
+  wire gate.
 
 - **Q-25 (P2) — THE KILL SWITCH KEEPS NO NAMED HUMAN, AND ITS POLICY IS
   YOURS.** [raised 2026-08-07, the Q-22 doors]. `spine.tenant_send_freeze`

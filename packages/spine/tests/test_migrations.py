@@ -119,11 +119,27 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # honesty) + carrier_delivered (the DLR hand-off fact, distinct from
     # confirmed_read); the CEILING clause is untouched and re-witnessed
     # live in db/apply_harness.py (named=delivery_honesty_ceiling, which
-    # still runs, + named=delivery_states_still_closed for the widened
+    # still runs, + named=delivery_projections_state_check for the widened
     # list). `DROP TABLE` kills 0069's spine.deliveries before any real
     # row ever lived in it — the reverse direction (dropping the RATIFIED
     # table) would be refused on sight.
     "0070": ["DROP CONSTRAINT", "DROP TABLE"],
+    # 0071 REPLACES two guard FUNCTIONS and re-creates one trigger — the
+    # exact shape this list exists for (a replaced body can hijack a
+    # guard without touching its call site, which is how the fourth door
+    # got in). Both replacements STRENGTHEN: the delivery guard moves
+    # from `BEFORE UPDATE OF state` (one column) to the WHOLE TUPLE
+    # (endpoint immutable, receipt fills once, plus the same edge list),
+    # and the contacts guard gains resurrection + future-dating refusals
+    # on top of its supersede-only rule. The DROP TRIGGER is required to
+    # re-create it at the wider scope; nothing is un-guarded for an
+    # instant that a transaction can observe (both run inside the
+    # migration's own BEGIN). Re-witnessed LIVE in db/apply_harness.py:
+    # named=delivery_endpoint_is_history, named=delivery_receipt_fills_once,
+    # named=contact_resurrection_refused — each a real refusal from the
+    # replaced body, not from something else.
+    "0071": ["DROP TRIGGER", "CREATE OR REPLACE FUNCTION",
+             "CREATE OR REPLACE FUNCTION"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

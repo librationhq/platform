@@ -89,7 +89,8 @@ class SendWorker(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
-            for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep", "mfrz", "ceil"):
+            for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
+                        "mfrz", "ceil", "rev", "tup"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -399,6 +400,96 @@ class SendWorker(unittest.TestCase):
                 cur.execute(
                     "UPDATE spine.delivery_projections SET "
                     "state='confirmed_read' WHERE notice_id=%s", (notice,))
+
+    def test_a_REVOKED_declaration_is_WITHHELD_and_recorded(self):
+        """F7 (the re-door's new P1): a member who REVOKED their own
+        declaration (E10.6 — their act, which `0054` makes un-undoable)
+        must NOT be messaged, even though the approver signed a snapshot
+        that included them. `criteria/people.py` states the law in bold —
+        *a revoked declaration does not notify* — and a revocation that
+        bound only future assessments would be a lie to the person who
+        performed it. The withdrawal is HONORED and RECORDED per person
+        (never a silent drop), while a person's OTHER live reason still
+        reaches them."""
+        space = "space-d1-rev"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,'d1-rev-stay',%s,'residence',%s,"
+                "'sis.housing',%s,%s)",
+                (T1, space, NOW - timedelta(days=30),
+                 NOW - timedelta(hours=1), NOW))
+            cur.execute(
+                "INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at) "
+                "VALUES (%s,'d1-rev-solo',%s,'space','depends on it',%s) "
+                "RETURNING dep_id",
+                (T1, space, NOW - timedelta(days=5)))
+            solo_dep = cur.fetchone()[0]
+            for ref, num in (("d1-rev-stay", "+15550130"),
+                             ("d1-rev-solo", "+15550131")):
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                    "%s,%s)", (T1, ref, num, NOW - timedelta(hours=1), NOW))
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card, entities=[space],
+            owner_ref="ops-lead", now=NOW)
+        self.assertEqual(drafted["recipient_count"], 2)
+        record_approval(self.conn, tenant_id=T1,
+                        notice_id=drafted["notice_id"],
+                        approver_ref=APPROVER, reason="rev coverage")
+        # …and THEN the member withdraws (after the human signed).
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.declared_dependencies SET "
+                        "revoked_at = now() WHERE dep_id = %s", (solo_dep,))
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+            outbox = str(cur.fetchone()[0])
+        adapter = FakeAdapter()
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-rev", adapter=adapter)
+        self.assertEqual((out["accepted"], out["withdrawn"]), (1, 1), out)
+        self.assertEqual([e for e, _, _ in adapter.sent], ["+15550130"],
+                         "the withdrawn member's number was handed to the "
+                         "provider — their own revocation was ignored")
+        states = {m: s for m, s, _ in self._deliveries(drafted["notice_id"])}
+        self.assertEqual(states["d1-rev-solo"], "endpoint_suppressed",
+                         "the withdrawal is not RECORDED per person")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT detail FROM spine.delivery_projections WHERE "
+                "notice_id=%s AND recipient_ref='d1-rev-solo'",
+                (drafted["notice_id"],))
+            self.assertEqual(cur.fetchone()[0], "declaration_revoked",
+                             "the record does not say WHY they were not "
+                             "messaged")
+
+    def test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields(self):
+        """0071 (the re-door's P2): the transition guard compared ONE
+        column, so the address we actually messaged and the receipt a
+        carrier answer matches on were both rewritable in place."""
+        card, notice, outbox = self._authorized("tup", people=1)
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-tuple", adapter=FakeAdapter())
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.delivery_projections SET "
+                            "endpoint='+15559999' WHERE notice_id=%s",
+                            (notice,))
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.delivery_projections SET "
+                            "receipt_ref='SM-forged' WHERE notice_id=%s",
+                            (notice,))
 
 
 if __name__ == "__main__":
