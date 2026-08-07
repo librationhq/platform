@@ -86,7 +86,9 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 
+from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.dispatch import claim_for_send, proceed_to_wire
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.tenancy import assert_session_tenant
@@ -163,12 +165,24 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
 
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
-             adapter, channel: str = "sms") -> dict:
-    """Drive one authorized outbox item to per-person outcomes. Returns
-    `{notice_id, accepted, failed, ambiguous, suppressed, withdrawn}` —
-    `suppressed` counts every person not messaged (no endpoint, opted
-    out, or withdrawn) and `withdrawn` is the subset the member's own
-    revocation withheld."""
+             adapter, email_adapter=None) -> dict:
+    """Drive one authorized outbox item to per-person, PER-CHANNEL
+    outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
+    unroutable, suppressed, withdrawn}`.
+
+    **THE CHANNELS COME FROM THE SEAMS, NOT FROM AN ARGUMENT.** SMS is the
+    primary (the founder's channel pivot); email rows are minted ONLY when
+    an `email_adapter` is supplied — an email row with no seam to drive it
+    would be STRANDED the day it was born, a queue in name only.
+
+    `accepted`/`failed`/`ambiguous` count ROWS driven to the wire NOW;
+    `deferred` counts rows minted with a future clock (quiet hours or the
+    cascade window — slates G/H, ratified 2026-08-07); `suppressed`
+    counts PEOPLE with no drivable row on ANY channel — the documented
+    meaning ("every person not messaged"), kept true under channel
+    multiplicity, where the old subtraction went NEGATIVE the moment one
+    person carried two rows; `withdrawn` is the subset withheld by the
+    member's own revocation."""
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
@@ -181,7 +195,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     (tenant_id, outbox_id))
         notice_id = cur.fetchone()[0]["notice_id"]
         cur.execute(
-            "SELECT n.card_id, s.inclusion_traces "
+            "SELECT n.card_id, s.inclusion_traces, n.urgency, "
+            "       n.safety_adjacent "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
             "JOIN spine.impact_snapshots s "
@@ -194,7 +209,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 f"notice {notice_id!r} has no approved signed snapshot — "
                 "the fence should have refused this; refusing to send to "
                 "an audience nobody signed")
-        card_id, traces = row
+        card_id, traces, urgency, safety_adjacent = row
         card_id = str(card_id)
         # THE SEALED TRACES CARRY NO PERSON — BY DESIGN (the minimization
         # shield: "row references and the shape of the reasoning, and no
@@ -259,12 +274,51 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 f"shield join resolved {len(signed_people)} — refusing to "
                 "send an audience that does not match what the approver "
                 "signed")
+        # **THE PLAN: policy rows (slates G/H, ratified 2026-08-07) +
+        # the campus's own clock (Q-31) + the notice's class (0075) →
+        # when each channel may fire.** Nothing here is defaulted: a
+        # missing policy row is a broken schema and fails loud on the
+        # KeyError, never quiet on a fallback number.
+        channels = ["sms"] + (["email"] if email_adapter is not None
+                              else [])
+        cur.execute("SELECT policy_key, value FROM spine.send_policy "
+                    "WHERE policy_key IN ('fallback_cascade_window',"
+                    "'quiet_hours')")
+        policy = dict(cur.fetchall())
+        cur.execute("SELECT timezone FROM spine.tenants WHERE "
+                    "tenant_id = %s", (tenant_id,))
+        tenant_tz = cur.fetchone()[0]
+        plan = {pl.channel: pl for pl in plan_channels(
+            urgency=urgency, safety_adjacent=safety_adjacent,
+            channels=channels, tenant_timezone=tenant_tz,
+            quiet_hours=policy["quiet_hours"],
+            cascade_window_minutes=int(
+                policy["fallback_cascade_window"]["minutes"]),
+            now=datetime.now(timezone.utc))}
+        if any(pl.refused for pl in plan.values()):
+            # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
+            # ruled the campus clock an ACTIVATION constraint, so a live
+            # tenant without one is an impossible state — and an
+            # impossible state gets a refusal that names itself, never a
+            # guessed clock. Only a notice that WOULD have been held can
+            # land here (urgent never consults the window), so no
+            # emergency is ever blocked. Nothing has been minted and the
+            # notice has not moved: after a human sets the clock,
+            # re-dispatch goes through the FENCE with a fresh outbox
+            # item, never around it.
+            raise ValueError(
+                "this campus has no configured timezone, so the ratified "
+                "quiet-hours window cannot be evaluated (Q-31 — the clock "
+                "is an activation constraint): refusing to send a "
+                f"holdable notice on a guessed clock. Refused: "
+                f"{sorted(ch for ch, pl in plan.items() if pl.refused)}")
         cur.execute(
-            "SELECT member_ref, endpoint, opted_out FROM "
-            "spine.member_contacts WHERE tenant_id = %s AND channel = %s "
-            "AND superseded_at IS NULL AND member_ref = ANY(%s)",
-            (tenant_id, channel, members))
-        contacts = {m: (e, o) for m, e, o in cur.fetchall()}
+            "SELECT member_ref, channel, endpoint, opted_out FROM "
+            "spine.member_contacts WHERE tenant_id = %s AND "
+            "channel = ANY(%s) AND superseded_at IS NULL AND "
+            "member_ref = ANY(%s)",
+            (tenant_id, channels, members))
+        contacts = {(m, c): (e, o) for m, c, e, o in cur.fetchall()}
 
     # ② the lawful notice move + its seal, one transaction.
     with conn.transaction():
@@ -287,7 +341,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     f"notice {notice_id!r} was not 'approved' at dispatch "
                     "— the fence authorized a state that then moved")
             _seal(cur, tenant_id, card_id, "notice.dispatched",
-                  {"notice_id": str(notice_id), "channel": channel,
+                  {"notice_id": str(notice_id),
+                   # ONE "channel" key would be false the moment there are
+                   # two — the seal names every channel and what its clock
+                   # says, because a held leg is part of what was decided.
+                   "channels": {
+                       ch: {"deferred_until": (
+                                pl.deferred_until.isoformat()
+                                if pl.deferred_until else None),
+                            "reason": pl.reason}
+                       for ch, pl in plan.items()},
                    # the SIGNED count and the LIVE count, both stated: a
                    # seal that reported only one would hide the other.
                    "signed_count": len(signed_people),
@@ -296,48 +359,93 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    "expiry": moved[0][0].isoformat()})
             # ④a queued/suppressed rows, in the same transaction as the
             # act they belong to.
+            # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
+            # grain (0070). A withdrawal or an opt-out is recorded on
+            # every channel it withholds, and each queued leg carries the
+            # PLAN's clock, so a held leg is a fact with a release moment
+            # and never an unexplained wait.
             for m in members + withdrawn:
-                endpoint, opted_out = contacts.get(m, (None, None))
-                if m in withdrawn:
-                    # the member's own withdrawal — recorded per person,
-                    # with its reason, exactly like a consent opt-out.
-                    why = "declaration_revoked"
-                elif endpoint is None or opted_out:
-                    why = "opted_out" if opted_out else "no_endpoint"
-                else:
-                    why = None
-                if why is not None:
-                    cur.execute(
-                        "INSERT INTO spine.delivery_projections (tenant_id, "
-                        "notice_id, recipient_ref, channel, endpoint, state, "
-                        "detail) VALUES "
-                        "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s)",
-                        (tenant_id, notice_id, m, channel, endpoint, why))
-                    _seal(cur, tenant_id, card_id,
-                          "delivery.endpoint_suppressed",
-                          {"notice_id": str(notice_id), "member_ref": m,
-                           "channel": channel, "why": why})
-                else:
-                    cur.execute(
-                        "INSERT INTO spine.delivery_projections (tenant_id, "
-                        "notice_id, recipient_ref, channel, endpoint, "
-                        "state) VALUES (%s,%s,%s,%s,%s,'queued')",
-                        (tenant_id, notice_id, m, channel, endpoint))
+                for ch in channels:
+                    endpoint, opted_out = contacts.get((m, ch),
+                                                       (None, None))
+                    if m in withdrawn:
+                        # the member's own withdrawal — recorded per
+                        # person per channel, with its reason, exactly
+                        # like a consent opt-out.
+                        why = "declaration_revoked"
+                    elif endpoint is None or opted_out:
+                        why = "opted_out" if opted_out else "no_endpoint"
+                    else:
+                        why = None
+                    if why is not None:
+                        cur.execute(
+                            "INSERT INTO spine.delivery_projections "
+                            "(tenant_id, notice_id, recipient_ref, "
+                            "channel, endpoint, state, detail) VALUES "
+                            "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s)",
+                            (tenant_id, notice_id, m, ch, endpoint, why))
+                        _seal(cur, tenant_id, card_id,
+                              "delivery.endpoint_suppressed",
+                              {"notice_id": str(notice_id),
+                               "member_ref": m, "channel": ch,
+                               "why": why})
+                    else:
+                        cur.execute(
+                            "INSERT INTO spine.delivery_projections "
+                            "(tenant_id, notice_id, recipient_ref, "
+                            "channel, endpoint, state, deferred_until) "
+                            "VALUES (%s,%s,%s,%s,%s,'queued',%s)",
+                            (tenant_id, notice_id, m, ch, endpoint,
+                             plan[ch].deferred_until))
 
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
-                           notice_id=notice_id, adapter=adapter)
-    counts["suppressed"] = len(signed_people) - (
-        counts["accepted"] + counts["failed"] + counts["ambiguous"])
+                           notice_id=notice_id,
+                           adapters={"sms": adapter,
+                                     "email": email_adapter})
+    with conn.cursor() as cur:
+        # **THE BELT, RE-CUT FOR CHANNEL MULTIPLICITY.** The old line
+        # subtracted ROW outcomes from a PEOPLE total — one person on two
+        # channels drove `suppressed` NEGATIVE, silently (the F4 class:
+        # "netting churn records replacements as additions … P0 the day a
+        # fence believes it"). `suppressed` is now COUNTED, never
+        # derived: people whose EVERY minted row is a suppression — the
+        # documented meaning, "every person not messaged".
+        cur.execute(
+            "SELECT count(*) FROM ("
+            "  SELECT recipient_ref FROM spine.delivery_projections "
+            "  WHERE tenant_id = %s AND notice_id = %s "
+            "  GROUP BY recipient_ref "
+            "  HAVING bool_and(state = 'endpoint_suppressed')) unreached",
+            (tenant_id, notice_id))
+        counts["suppressed"] = cur.fetchone()[0]
+        # rows minted with a future clock: neither delivered nor dropped —
+        # PENDING, and visible, because an accepted=0 return for a fully
+        # held routine notice would read as failure when it is the law
+        # working.
+        cur.execute(
+            "SELECT count(*) FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND state = 'queued' AND deferred_until > now()",
+            (tenant_id, notice_id))
+        counts["deferred"] = cur.fetchone()[0]
     counts["withdrawn"] = len(withdrawn)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     return {"notice_id": str(notice_id), **counts}
 
 
-def _drive_queued(conn, *, tenant_id, card_id, notice_id, adapter) -> dict:
-    """The wire loop: every queued row → one adapter call → one honest
-    outcome, each move sealed. A mid-loop freeze raises typed out of
-    `_move` and leaves the remainder honestly queued for `resume_send`."""
+def _drive_queued(conn, *, tenant_id, card_id, notice_id,
+                  adapters) -> dict:
+    """The wire loop: every DUE queued row → one adapter call → one
+    honest outcome, each move sealed. A mid-loop freeze raises typed out
+    of `_move` and leaves the remainder honestly queued for
+    `resume_send`.
+
+    `adapters` maps channel → seam (None = no seam on this pass). A due
+    row whose channel has no adapter is SKIPPED AND COUNTED
+    (`unroutable`) — visible, still queued, driven by the next properly
+    equipped pass. Skipping silently would be a strand; raising would let
+    one misconfigured pass kill every other channel's sends."""
     with conn.cursor() as cur:
         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
         # HOURS BECOME REAL.** `plan_channels` can be perfect and 0075's
@@ -346,13 +454,14 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id, adapter) -> dict:
         # feature would be a comment. A deferred row is queued and NOT YET
         # DUE; NULL means due now, which is every row that predates D3.
         cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
-                    "page_token FROM "
+                    "page_token, channel FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
                     "(deferred_until IS NULL OR deferred_until <= now()) "
-                    "ORDER BY recipient_ref", (tenant_id, notice_id))
+                    "ORDER BY recipient_ref, channel",
+                    (tenant_id, notice_id))
         queued = cur.fetchall()
-    counts = {"accepted": 0, "failed": 0, "ambiguous": 0}
+    counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0}
     # D2's landing page: each recipient's body carries THEIR OWN
     # capability URL. The base is SUPPLIED VISIBLY (a pilot seed — the
     # branded short domain canon names is a founder/config choice at the
@@ -360,13 +469,26 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id, adapter) -> dict:
     # itself remains a named founder item; this line is the honest
     # minimum plus the one link that leads to the record.
     base = os.environ.get("SPINE_PAGE_BASE_URL", "https://notice.example.edu")
-    for delivery_id, recipient_ref, endpoint, page_token in queued:
+    # The email SUBJECT is the same supplied-visibly minimum as the SMS
+    # body line — the notice's CONTENT remains a named founder item; a
+    # subjectless email is junk-foldered and the fallback channel becomes
+    # a fallback in name only.
+    subject = "Campus notice from your institution"
+    for delivery_id, recipient_ref, endpoint, page_token, channel in queued:
+        seam = adapters.get(channel)
+        if seam is None:
+            counts["unroutable"] += 1
+            continue
         body = (f"Campus notice from your institution: {base}/n/{page_token}")
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending")
         try:
-            ref = adapter.send(endpoint=endpoint, body=body,
-                               client_ref=str(delivery_id))
+            if channel == "email":
+                ref = seam.send(endpoint=endpoint, subject=subject,
+                                body=body, client_ref=str(delivery_id))
+            else:
+                ref = seam.send(endpoint=endpoint, body=body,
+                                client_ref=str(delivery_id))
         except SendRefused as exc:
             counts["failed"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
@@ -406,7 +528,8 @@ def _activate(conn, *, tenant_id, notice_id) -> None:
                     f"{got[0] if got else None!r}")
 
 
-def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
+def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
+                email_adapter=None) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
@@ -426,7 +549,9 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
             f"{notice_id!r} is {state!r} — an approved notice goes "
             "through the fence, never around it")
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
-                           notice_id=notice_id, adapter=adapter)
+                           notice_id=notice_id,
+                           adapters={"sms": adapter,
+                                     "email": email_adapter})
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -436,7 +561,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
     return {"notice_id": str(notice_id), **counts}
 
 
-def release_deferred(conn, *, tenant_id: str, adapter) -> list[dict]:
+def release_deferred(conn, *, tenant_id: str, adapter,
+                     email_adapter=None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -482,7 +608,9 @@ def release_deferred(conn, *, tenant_id: str, adapter) -> list[dict]:
     for notice_id, card_id in due:
         counts = _drive_queued(conn, tenant_id=tenant_id,
                                card_id=str(card_id),
-                               notice_id=str(notice_id), adapter=adapter)
+                               notice_id=str(notice_id),
+                               adapters={"sms": adapter,
+                                         "email": email_adapter})
         # Same no-false-zeros rule as `resume_send`: suppression was
         # recorded per person in the dispatch transaction and is NOT
         # re-derived here, so those keys are omitted rather than reported

@@ -56,19 +56,28 @@ CASCADE_ORDER = ("sms", "email")
 
 #: Classes that OVERRIDE the quiet-hours window. `critical` sits strictly
 #: above `urgent` in canon's bounded enum, so it inherits the override by
-#: ordering rather than by my choosing. `elevated` is NOT here as a ruling
-#: — it takes the send-side default below along with `None`, and Q-32 asks
-#: where it truly belongs.
-OVERRIDES_QUIET = frozenset({"urgent", "critical"})
+#: ordering. `elevated` is here BY RULING — the founder answered Q-32 on
+#: 2026-08-07: a class that exists to say "more than ordinary" does not
+#: wait for morning. The WINDOW axis only: on the channel axis `elevated`
+#: still cascades (see PARALLEL below), because the primary fires
+#: immediately either way and the ruling said nothing about doubling
+#: messages — implemented exactly as ruled, never wider.
+OVERRIDES_QUIET = frozenset({"elevated", "urgent", "critical"})
+
+#: Classes whose channels fire IN PARALLEL rather than cascading. This is
+#: the CHANNEL axis, deliberately narrower than the window override:
+#: urgent/safety go everywhere at once ("urgent/safety = parallel" — the
+#: founder's card 2); everything else cascades, because cascading delays
+#: nothing that matters (the primary is immediate) and avoids doubling.
+PARALLEL = frozenset({"urgent", "critical"})
 
 #: Why a notice that could have been held was not. Each is a recorded
 #: fact, never a silent exemption.
 _UNPLACED = {
     None: "urgency unclassified: sent rather than held — the comfort "
           "feature loses to the possibility that this was urgent",
-    "elevated": "urgency 'elevated' is not placed by canon (Q-32), which "
-                "names only routine and urgent/safety: sent rather than "
-                "held, and the gap is on the record",
+    # 'elevated' left this map on 2026-08-07: Q-32 is RULED (it
+    # overrides), so it is placed law now, not a recorded uncertainty.
 }
 
 NO_CLOCK = ("this campus has no configured timezone, so a tenant-local "
@@ -151,19 +160,17 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     plans = []
     for i, channel in enumerate(ordered):
         # **PARALLEL vs CASCADE IS THE OTHER HALF OF "CLASS-DEPENDENT",
-        # AND IT IS NOT THE SAME AXIS AS THE HOLD.** An overriding notice
+        # AND IT IS NOT THE SAME AXIS AS THE HOLD.** A parallel notice
         # fires every channel AT ONCE — that is what "urgent/safety =
         # parallel" means, and the first version of this function cascaded
         # them anyway, leaving an urgent notice's email fifteen minutes
-        # behind its SMS. Everything else cascades.
-        #
-        # The uncertain classes (unclassified, `elevated`) cascade rather
-        # than going parallel, and unlike the quiet-hours tie this one is
-        # NOT close: the primary channel fires immediately under either
-        # choice, so cascading delays nothing that matters and only avoids
-        # doubling the message. The safety asymmetry that decides the hold
-        # simply is not present here.
-        offset = 0 if overrides else cascade_window_minutes * i
+        # behind its SMS. Everything else cascades — including `elevated`,
+        # whose Q-32 ruling covered the WINDOW and not this axis: the
+        # primary fires immediately under either choice, so cascading
+        # delays nothing that matters and only avoids doubling the
+        # message.
+        parallel = safety_adjacent or urgency in PARALLEL
+        offset = 0 if parallel else cascade_window_minutes * i
         base = start_at if start_at is not None else now
         at = base + timedelta(minutes=offset)
         deferred = None if at <= now else at

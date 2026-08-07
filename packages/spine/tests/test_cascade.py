@@ -19,11 +19,12 @@ feature — quiet hours are *the comfort feature*, and the comfort feature
 loses. So every uncertain case resolves to SEND, and the uncertainty is
 recorded rather than hidden.
 
-The three uncertain cases, each named and none guessed silently:
+The uncertain cases, each named and none guessed silently:
   * `urgency IS NULL` (unclassified — no notice carried a class before
     0075) → not held;
-  * `elevated` — **canon names `routine` and `urgent/safety` and does not
-    place `elevated`** (Q-32) → not held, and the gap is on the record;
+  * `elevated` — WAS the second uncertain case; **Q-32 was RULED
+    2026-08-07 (it OVERRIDES)** and it is placed law now, witnessed as
+    such below;
   * the tenant has no timezone (Q-31) → the window cannot be evaluated at
     all, so a notice that WOULD be held is REFUSED and recorded instead —
     the only thing that can block is a routine notice at a misconfigured
@@ -135,25 +136,38 @@ class Cascade(unittest.TestCase):
                              "a missing timezone blocked an URGENT notice")
             self.assertIsNone(plan_.deferred_until)
 
-    def test_the_UNCERTAIN_classes_resolve_to_SEND_and_are_RECORDED(self):
-        """Unclassified and `elevated` are both cases canon does not
-        place. Neither is guessed silently: each sends (the comfort
-        feature loses) and each says why on the record."""
-        for urgency in (None, "elevated"):
-            with self.subTest(urgency=urgency):
-                p = plan(urgency=urgency)
-                self.assertIsNone(
-                    p["sms"].deferred_until,
-                    f"a {urgency!r} notice was held — the confession "
-                    f"outranks the comfort feature")
-                self.assertFalse(p["sms"].refused)
-                self.assertIsNotNone(
-                    p["sms"].reason,
-                    f"a {urgency!r} notice skipped quiet hours and said "
-                    f"nothing about why — a silent exemption")
-                self.assertIn("q-32" if urgency == "elevated"
-                              else "unclassified",
-                              p["sms"].reason.lower())
+    def test_UNCLASSIFIED_resolves_to_SEND_and_is_RECORDED(self):
+        """The one remaining uncertain class. It sends (the comfort
+        feature loses to the possibility this was urgent) and says why on
+        the record — never a silent exemption."""
+        p = plan(urgency=None)
+        self.assertIsNone(p["sms"].deferred_until,
+                          "an unclassified notice was held — the "
+                          "confession outranks the comfort feature")
+        self.assertFalse(p["sms"].refused)
+        self.assertIsNotNone(p["sms"].reason,
+                             "an unclassified notice skipped quiet hours "
+                             "silently")
+        self.assertIn("unclassified", p["sms"].reason.lower())
+
+    def test_ELEVATED_overrides_BY_RULING_and_carries_no_uncertainty(self):
+        """Q-32, ruled 2026-08-07: `elevated` OVERRIDES the window. It is
+        placed law now — no hold, no refusal, and NO uncertainty note,
+        because a ruled class is not an exemption to explain. The channel
+        axis is untouched by the ruling: elevated still CASCADES."""
+        p = plan(urgency="elevated")
+        self.assertIsNone(p["sms"].deferred_until,
+                          "an elevated notice was held for morning — "
+                          "against the ruling")
+        self.assertIsNone(p["sms"].reason,
+                          "a ruled override carries an uncertainty note — "
+                          "the ruling made it law, not an exemption")
+        # the WINDOW override does not become channel PARALLELISM: the
+        # ruling said nothing about doubling messages. Wider-than-ruled
+        # is as wrong as narrower.
+        self.assertIsNotNone(p["email"].deferred_until,
+                             "elevated went PARALLEL — the ruling covered "
+                             "the window axis only")
 
     def test_the_window_END_is_read_from_POLICY_not_from_a_literal(self):
         """The 21:00–08:00 pair is a SEED in `send_policy` awaiting
