@@ -721,7 +721,9 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.delivery_id, n.card_id FROM spine.delivery_projections d "
+            "SELECT d.delivery_id, n.card_id, d.notice_id, "
+            "       d.recipient_ref, d.channel "
+            "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.receipt_ref = %s "
@@ -733,10 +735,42 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
             f"no gateway_accepted delivery carries ref {provider_ref!r} — "
             "a DLR for a send this record does not know is refused, "
             "never absorbed")
-    delivery_id, card_id = row
+    delivery_id, card_id, notice_id, recipient_ref, channel = row
     _move(conn, tenant_id=tenant_id, card_id=str(card_id),
           delivery_id=delivery_id, expect="gateway_accepted", to=to,
           detail=f"dlr:{status}")
+    if status == "delivered":
+        # **THE CASCADE FINALLY CANCELS ITS FALLBACK (D3 docket d).** The
+        # stagger holds the fallback channel behind the primary by the
+        # policy window; if the primary is CONFIRMED delivered while the
+        # fallback still waits, the person already has this notice and the
+        # second copy is noise. A still-`queued` sibling of the same
+        # (notice, recipient) is cancelled — withdrawn-not-sent, its
+        # reason on the row (0077's edge), each cancellation sealed. A
+        # sibling already at the wire (`sending`/`gateway_accepted`) is
+        # NOT touched: its bytes may already be out, and canon's
+        # duplicates-over-drops tolerates that — the cancel prevents a
+        # send that has not happened, never unsends one that has.
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.delivery_projections SET "
+                "state = 'endpoint_suppressed', "
+                "detail = COALESCE(detail || ' — ', '') || %s, "
+                "updated_at = now() "
+                "WHERE tenant_id = %s AND notice_id = %s "
+                "AND recipient_ref = %s AND channel <> %s "
+                "AND state = 'queued' "
+                "RETURNING delivery_id, channel",
+                (f"cancelled: {channel} delivered first", tenant_id,
+                 notice_id, recipient_ref, channel))
+            for sib_id, sib_channel in cur.fetchall():
+                _seal(cur, tenant_id, str(card_id),
+                      "delivery.endpoint_suppressed",
+                      {"notice_id": str(notice_id),
+                       "member_ref": recipient_ref, "channel": sib_channel,
+                       "why": "sibling_delivered",
+                       "_actor": {"type": "system_job",
+                                  "ref": "notify.record_dlr"}})
 
 
 def mark_ambiguous(conn, *, tenant_id: str,
