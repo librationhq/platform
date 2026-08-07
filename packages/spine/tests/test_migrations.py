@@ -272,6 +272,22 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # on a typo'd key, plus the ratified row itself proven present with
     # the founder's own ratified_by.
     "0076": ["DROP CONSTRAINT"],
+    # 0077 replaces the delivery guard to add ONE EDGE:
+    # `queued → endpoint_suppressed` — the move a notice's ENDING needs
+    # (D6/Q-30, the founder's ruled build order). Without it a resolved
+    # notice's still-held rows sat `queued` forever behind a state the
+    # epoch check refuses to drive: the "indefinite visible hold" canon
+    # forbids, created by the ending act itself. The state is not new
+    # vocabulary — `endpoint_suppressed` is already the record's
+    # withheld-never-sent-with-a-reason terminal (D1's
+    # `declaration_revoked` precedent); the ROW's detail carries "notice
+    # resolved: never sent — <reason>" and the human's act is sealed
+    # beside it. Everything else in the body is 0075's via 0074,
+    # byte-for-byte. Re-witnessed LIVE in db/apply_harness.py:
+    # the NEW edge proven lawful WITH its reason, and an unlisted edge
+    # (queued→confirmed_read) still refused named="no such edge" —
+    # proving the widening is one edge, not a hole.
+    "0077": ["CREATE OR REPLACE FUNCTION"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

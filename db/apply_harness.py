@@ -1013,6 +1013,28 @@ def main() -> int:
             "policy_key = 'blast_radius_cap';",
             user="postgres") == "150", \
             "the ratified blast-radius cap moved (founder, 2026-08-06)"
+        # 0077's re-witness — the ONE edge a notice's ending needs, and
+        # the proof the widening is one edge rather than a hole. The
+        # lawful move goes WITH its reason (the ending's own shape); the
+        # unlisted edge still dies by the guard's own sentence.
+        psql("INSERT INTO spine.delivery_projections (tenant_id, "
+             f"notice_id, recipient_ref, channel, state) VALUES ('{TENANT}',"
+             f" '{notice}', 'member-fictional-6', 'sms', 'queued');",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'endpoint_suppressed', detail = 'notice resolved: "
+             "never sent — probe' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-6';",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.delivery_projections (tenant_id, "
+             f"notice_id, recipient_ref, channel, state) VALUES ('{TENANT}',"
+             f" '{notice}', 'member-fictional-7', 'sms', 'queued');",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'confirmed_read' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-7';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="no such edge")
         # 0075's re-witness — the deferral clock's own law. The lawful
         # moves are proven FIRST (a deferral set, then brought FORWARD),
         # so the refusal that follows cannot be mistaken for a column that

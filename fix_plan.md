@@ -7901,6 +7901,20 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-35 (P3) — MAY A SWEEPER EXPIRE A NOTICE ON THE CLOCK A HUMAN
+  ALREADY SET?** [raised 2026-08-07, D6]. The expire act is built
+  HUMAN-ACTORED: canon calls expiry "the honest lifecycle end" and says
+  nothing that licenses a machine to perform it, so I did not default one
+  in. But the expiry TIMESTAMP is already a human's act (set at dispatch,
+  §5.6's triad), and a sweeper that moves `notice_active → expired` when
+  that clock passes is arguably the human's own decision arriving on
+  time — while a notice that stays "active" past its own printed expiry
+  is its own small dishonesty. **My recommendation: yes, permit the
+  sweeper** — actor recorded as the system job, the seal's reason citing
+  the human-set expiry it enforced. Until you rule, expiry happens only
+  by hand and a notice past its clock renders with the honest
+  was-valid-until tense the page already carries.
+
 - **Q-34 (P3) — NO RATIFIED LITERAL FOR "A HELD SEND'S AUTHORIZATION
   CHANGED".** [raised 2026-08-07, the Q-33 build]. When
   `verify_hold_epoch` refuses a release (cap moved, approval revoked,
