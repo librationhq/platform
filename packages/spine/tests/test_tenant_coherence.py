@@ -282,9 +282,10 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 32,
+            governed, 31,
             f"the governed foreign-key count moved to {governed} (was "
-            "32 since 2026-08-07: 0069's deliveries→notices edge, composite "
+            "31 again since 2026-08-07 (0070 dropped deliveries; the incumbent "
+            "delivery_projections→notices edge was ALWAYS counted). Was 32: 0069's deliveries→notices edge, composite "
             "(tenant_id, notice_id) per the law. Before: 31, measured 2026-08-04 · 0048 added an edge and 0049 withdrew the table that carried it; §5.4's assignment lives on 0007's assignment_states, whose edges were always counted here). If a migration added or removed "
             "an edge into a tenant-scoped table, confirm the law above "
             "still covers it and move this number with the reason. If "
@@ -342,9 +343,10 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 318,
+            len(triggers), 310,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(306 → 318 on 2026-08-07: 0069 added THREE FKs ×4 internal "
+            "(318 → 310 on 2026-08-07: 0070 DROPPED spine.deliveries (its 2 FKs "
+            "×4 = −8) into the ratified incumbent. Before: 306 → 318: 0069 added THREE FKs ×4 internal "
             "triggers — member_contacts→tenants, deliveries→tenants, "
             "deliveries→(tenant,notice)s. Before: 302 → 306: 0067's tenant_send_freeze FK→tenants "
             "added +4 — the registry exception for tenancy, its RI ENABLE "

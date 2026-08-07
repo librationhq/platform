@@ -240,7 +240,7 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 67,
+            len(self.surfaces), 66,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (60→61 was 0040's "
             "spine.work_orders — ungranted to every reader, which this "
@@ -261,7 +261,10 @@ class AccessMatrixTest(unittest.TestCase):
             "proven by its absence from every GRANTED cell.) If a migration "
             "added it: confirm which roles may reach it (usually NONE — it "
             "should appear in no GRANTED cell), then move this number. "
-            "65→67 is 0069's spine.member_contacts + spine.deliveries "
+            "65→67→66 is 0069's member_contacts + deliveries, then 0070 "
+            "DROPPING deliveries into the ratified incumbent "
+            "spine.delivery_projections (the D1 door's F5 — one delivery "
+            "truth). member_contacts stays, GRANTED TO NO ROLE. Old: "
             "(G-23 D1: the contact mirror + the per-person honest-state "
             "machine) — both GRANTED TO NO ROLE, owner-identity writes "
             "only, proven by their absence from GRANTED. "

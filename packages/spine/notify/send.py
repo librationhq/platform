@@ -13,14 +13,15 @@ RECORDED per person:
   3. THE SIGNED AUDIENCE, NEVER THE NEWEST: recipients come from the
      approval's own sealed snapshot (`inclusion_traces`) — the exact people
      the named human signed for.
-  4. PER-PERSON HONEST STATES: one `spine.deliveries` row per person per
-     channel — `queued → sending → provider_accepted` (or `failed` on a
-     clean refusal, `outcome_ambiguous` on a transport death — the §5.7
-     provider boundary: bytes-left-then-death cannot be distinguished from
-     never-arrived, so the row says UNKNOWN, never a guess), every move
-     sealed as `delivery.state_changed`. A person with no consented
-     endpoint is `suppressed` + sealed `delivery.endpoint_suppressed` — a
-     recorded fact, never a silent skip.
+  4. PER-PERSON HONEST STATES on the RATIFIED incumbent
+     (`spine.delivery_projections`, 0006 — §5.6a's honesty ceiling holds
+     by schema: SMS/email may NEVER claim `confirmed_read`): `queued →
+     sending → gateway_accepted` (or `failed` on a clean refusal,
+     `outcome_ambiguous` on a transport death — bytes-left-then-death
+     cannot be distinguished from never-arrived, so the row says UNKNOWN),
+     every move sealed as `delivery.state_changed`. A person with no
+     consented endpoint is `endpoint_suppressed` + sealed — a recorded
+     fact, never a silent skip.
   5. `dispatching → notice_active` when the dispatch act completes (every
      row terminal-or-accepted). **INTERPRETIVE CHOICE, STATED:** this CAS
      stages no event of its own — `notice.dispatched` + the per-row
@@ -31,11 +32,27 @@ RECORDED per person:
 
 The ADAPTER IS A SEAM (`sms.py`): no provider, credential, or network
 exists behind it in this repo — the real Twilio adapter lands at the wire
-gate. `record_dlr` is the carrier's half (webhook-shaped); `mark_ambiguous`
-sweeps rows stuck in `sending` (the true crash schedule) to the honest
-state. NOT DONE (named): the landing-page URL in the body (D2); the email
+gate. `record_dlr` is the carrier's half (webhook-shaped).
+
+**THE THREE CRASH SCHEDULES, ALL NAMED, ALL RECOVERABLE (the D1 door's
+F3):** (i) a worker death mid-loop leaves rows `queued` and the notice
+`dispatching` — `resume_send` picks them up and finishes activation;
+(ii) a death between `proceed_to_wire` and the dispatch transaction
+leaves the outbox `executed` with nothing done — `resume_send` on the
+notice covers it too (the notice is still `approved`: it refuses loudly
+and the operator re-runs via a fresh outbox row; a `dispatching` notice
+resumes directly); (iii) a death between the wire and the record leaves
+a row `sending` — `mark_ambiguous` sweeps it to `outcome_ambiguous`.
+**`mark_ambiguous`'s OPERATIONAL FLOOR: `older_than_seconds` must exceed
+the adapter's slowest possible call**, or the sweeper steals a row whose
+provider may still answer — the threshold is the operator's promise, and
+the docstring says so because a comment is a specification.
+
+NOT DONE (named): the landing-page URL in the body (D2); the email
 fallback cascade (D3); consent webhooks (D4); resend-on-ambiguity
-(`delivery.resent_on_ambiguity` awaits the reconcile worker).
+(`delivery.resent_on_ambiguity` awaits the reconcile worker); late
+carrier contradiction after `carrier_delivered` (refused loudly today —
+recordability is D4's question).
 """
 from __future__ import annotations
 
@@ -59,19 +76,52 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
           detail=None, provider_ref=None):
     """One honest state move + its seal, in ONE transaction; refuses when
-    the row is not where the caller believed (the CAS discipline)."""
+    the row is not where the caller believed (the CAS discipline).
+
+    **THE FREEZE RIDES THE SENDING MOVE ITSELF (the D1 door's F2):** the
+    kill switch fences AUTHORIZATION at the outbox — but the worker
+    writes to the DB between every two wire calls, and that is exactly
+    where an emergency stop must bite. The `queued → sending` UPDATE
+    carries the same freeze legs as the outbox fence (a missing global
+    row reads FROZEN, fail-closed), so a freeze thrown MID-LOOP stops
+    the next person's send; already-authorized bytes for the CURRENT
+    person are the per-item boundary §5.7's two-transaction design
+    rules. Recording a carrier's DLR or an ambiguity during a freeze is
+    NOT a send and is not blocked."""
+    freeze_legs = ""
+    if to == "sending":
+        freeze_legs = (
+            " AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
+            "FROM spine.send_policy p "
+            "WHERE p.policy_key = 'global_send_freeze'), true) "
+            "AND NOT COALESCE((SELECT f.frozen "
+            "FROM spine.tenant_send_freeze f "
+            "WHERE f.tenant_id = %(t)s), false)")
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE spine.deliveries SET state = %s, "
-                "detail = COALESCE(%s, detail), "
-                "provider_ref = COALESCE(%s, provider_ref), "
-                "attempt_count = attempt_count + CASE WHEN %s = 'sending' "
-                "THEN 1 ELSE 0 END, updated_at = now() "
-                "WHERE tenant_id = %s AND delivery_id = %s AND state = %s",
-                (to, detail, provider_ref, to, tenant_id, delivery_id,
-                 expect))
+                "UPDATE spine.delivery_projections SET state = %(to)s, "
+                "detail = COALESCE(%(detail)s, detail), "
+                "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+                "attempt_count = attempt_count + CASE WHEN "
+                "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = now() "
+                "WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
+                "AND state = %(expect)s" + freeze_legs,
+                {"to": to, "detail": detail, "ref": provider_ref,
+                 "t": tenant_id, "d": delivery_id, "expect": expect})
             if cur.rowcount != 1:
+                if to == "sending":
+                    cur.execute(
+                        "SELECT state FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND delivery_id = %s",
+                        (tenant_id, delivery_id))
+                    still = cur.fetchone()
+                    if still and still[0] == "queued":
+                        from packages.spine.notify.dispatch import EpochStale
+                        raise EpochStale(
+                            "the send FREEZE engaged mid-loop: this and "
+                            "every remaining recipient stays honestly "
+                            "queued for `resume_send` after the thaw")
                 raise ValueError(
                     f"delivery {delivery_id!r} was not in {expect!r} — "
                     "something else moved it, and this worker must not "
@@ -123,17 +173,30 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         if not reason_refs and traces:
             raise ValueError("sealed traces carry no reason_refs — "
                              "refusing to guess who the approver signed for")
+        # BOTH HALVES OF THE SHIELD (the D1 door's F1): a membership
+        # reason lives in spine.memberships; a DECLARATION reason (step 4
+        # — the high_need class, §5.5's most-at-risk) lives in
+        # spine.declared_dependencies. The first cut walked only the
+        # first half and SILENTLY DROPPED declaration-only people on the
+        # happy path.
         cur.execute(
             "SELECT DISTINCT member_ref FROM spine.memberships "
             "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+            "UNION "
+            "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+            "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
             "ORDER BY member_ref",
-            (tenant_id, reason_refs))
+            (tenant_id, reason_refs, tenant_id, reason_refs))
         members = [m for (m,) in cur.fetchall()]
-        if len(members) == 0 and traces:
+        # THE COUNT BELT: the signed snapshot sealed one trace per
+        # PERSON; if the resolution names fewer people than the human
+        # signed for, someone is being silently dropped — REFUSE, never
+        # send a quietly-shrunk audience.
+        if len(members) != len(traces):
             raise ValueError(
-                "the signed snapshot's reason_refs resolve to no members "
-                "through the mirror — refusing a send to nobody the "
-                "record can name")
+                f"the signed snapshot sealed {len(traces)} people and the "
+                f"shield join resolved {len(members)} — refusing to send "
+                "an audience that does not match what the approver signed")
         cur.execute(
             "SELECT member_ref, endpoint, opted_out FROM "
             "spine.member_contacts WHERE tenant_id = %s AND channel = %s "
@@ -154,15 +217,17 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 "UPDATE spine.notices SET state = 'dispatching', "
                 "expiry = COALESCE(expiry, now() + interval '7 days') "
                 "WHERE tenant_id = %s AND notice_id = %s "
-                "AND state = 'approved'",
+                "AND state = 'approved' RETURNING expiry",
                 (tenant_id, notice_id))
-            if cur.rowcount != 1:
+            moved = cur.fetchall()
+            if len(moved) != 1:
                 raise ValueError(
                     f"notice {notice_id!r} was not 'approved' at dispatch "
                     "— the fence authorized a state that then moved")
             _seal(cur, tenant_id, card_id, "notice.dispatched",
                   {"notice_id": str(notice_id), "channel": channel,
-                   "recipient_count": len(members)})
+                   "recipient_count": len(members),
+                   "expiry": moved[0][0].isoformat()})
             # ④a queued/suppressed rows, in the same transaction as the
             # act they belong to.
             for m in members:
@@ -170,9 +235,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 if endpoint is None or opted_out:
                     why = "opted_out" if opted_out else "no_endpoint"
                     cur.execute(
-                        "INSERT INTO spine.deliveries (tenant_id, "
-                        "notice_id, member_ref, channel, endpoint, state, "
-                        "detail) VALUES (%s,%s,%s,%s,%s,'suppressed',%s)",
+                        "INSERT INTO spine.delivery_projections (tenant_id, "
+                        "notice_id, recipient_ref, channel, endpoint, state, "
+                        "detail) VALUES "
+                        "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s)",
                         (tenant_id, notice_id, m, channel, endpoint, why))
                     _seal(cur, tenant_id, card_id,
                           "delivery.endpoint_suppressed",
@@ -180,25 +246,36 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                            "channel": channel, "why": why})
                 else:
                     cur.execute(
-                        "INSERT INTO spine.deliveries (tenant_id, "
-                        "notice_id, member_ref, channel, endpoint) VALUES "
-                        "(%s,%s,%s,%s,%s)",
+                        "INSERT INTO spine.delivery_projections (tenant_id, "
+                        "notice_id, recipient_ref, channel, endpoint, "
+                        "state) VALUES (%s,%s,%s,%s,%s,'queued')",
                         (tenant_id, notice_id, m, channel, endpoint))
 
-    # ④b the wire, one person at a time, each move sealed.
+    # ④b the wire — the shared loop `resume_send` re-enters.
+    counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
+                           notice_id=notice_id, adapter=adapter)
+    counts["suppressed"] = len(members) - (
+        counts["accepted"] + counts["failed"] + counts["ambiguous"])
+    _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
+    return {"notice_id": str(notice_id), **counts}
+
+
+def _drive_queued(conn, *, tenant_id, card_id, notice_id, adapter) -> dict:
+    """The wire loop: every queued row → one adapter call → one honest
+    outcome, each move sealed. A mid-loop freeze raises typed out of
+    `_move` and leaves the remainder honestly queued for `resume_send`."""
     with conn.cursor() as cur:
-        cur.execute("SELECT delivery_id, member_ref, endpoint FROM "
-                    "spine.deliveries WHERE tenant_id = %s AND "
+        cur.execute("SELECT delivery_id, recipient_ref, endpoint FROM "
+                    "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' ORDER BY "
-                    "member_ref", (tenant_id, notice_id))
+                    "recipient_ref", (tenant_id, notice_id))
         queued = cur.fetchall()
-    counts = {"accepted": 0, "failed": 0, "ambiguous": 0,
-              "suppressed": len(members) - len(queued)}
+    counts = {"accepted": 0, "failed": 0, "ambiguous": 0}
     # D2 brings the landing-page URL; until then the body is the minimal
     # honest line (the CONTENT piece is a named founder item).
     body = ("Campus notice from your institution. Details will follow at "
             "your notice page.")
-    for delivery_id, member_ref, endpoint in queued:
+    for delivery_id, recipient_ref, endpoint in queued:
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending")
         try:
@@ -218,16 +295,53 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             counts["accepted"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
-                  to="provider_accepted", provider_ref=ref)
+                  to="gateway_accepted", provider_ref=ref)
+    return counts
 
-    # ⑤ activation — the computed consequence (choice stated in the
-    # module docstring).
+
+def _activate(conn, *, tenant_id, notice_id) -> None:
+    """dispatching → notice_active — the computed consequence (the
+    module docstring's stated choice). Rowcount 0 is lawful ONLY when the
+    notice is already active; anything else refuses (the door's F6)."""
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.notices SET state = 'notice_active' "
             "WHERE tenant_id = %s AND notice_id = %s "
             "AND state = 'dispatching'",
             (tenant_id, notice_id))
+        if cur.rowcount != 1:
+            cur.execute("SELECT state FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (tenant_id, notice_id))
+            got = cur.fetchone()
+            if not got or got[0] != "notice_active":
+                raise ValueError(
+                    "activation expected 'dispatching' and found "
+                    f"{got[0] if got else None!r}")
+
+
+def resume_send(conn, *, tenant_id: str, notice_id: str, adapter) -> dict:
+    """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
+    rows are driven to outcomes and activation completes. Refuses any
+    other state loudly — an `approved` notice goes through the FENCE (a
+    fresh outbox item), never around it."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT state, card_id FROM spine.notices WHERE "
+                    "tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id))
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"no notice {notice_id!r} in this tenant")
+    state, card_id = row
+    if state != "dispatching":
+        raise ValueError(
+            f"resume_send is for a stranded 'dispatching' notice; "
+            f"{notice_id!r} is {state!r} — an approved notice goes "
+            "through the fence, never around it")
+    counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
+                           notice_id=notice_id, adapter=adapter)
+    _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     return {"notice_id": str(notice_id), **counts}
 
 
@@ -243,33 +357,36 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.delivery_id, n.card_id FROM spine.deliveries d "
+            "SELECT d.delivery_id, n.card_id FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.provider_ref = %s "
-            "AND d.state = 'provider_accepted'",
+            "WHERE d.tenant_id = %s AND d.receipt_ref = %s "
+            "AND d.state = 'gateway_accepted'",
             (tenant_id, provider_ref))
         row = cur.fetchone()
     if row is None:
         raise ValueError(
-            f"no provider_accepted delivery carries ref {provider_ref!r} — "
+            f"no gateway_accepted delivery carries ref {provider_ref!r} — "
             "a DLR for a send this record does not know is refused, "
             "never absorbed")
     delivery_id, card_id = row
     _move(conn, tenant_id=tenant_id, card_id=str(card_id),
-          delivery_id=delivery_id, expect="provider_accepted", to=to,
+          delivery_id=delivery_id, expect="gateway_accepted", to=to,
           detail=f"dlr:{status}")
 
 
 def mark_ambiguous(conn, *, tenant_id: str,
                    older_than_seconds: int) -> int:
-    """Sweep rows STUCK in `sending` (the true §5.7 crash schedule — the
-    worker died between the wire and the record) to `outcome_ambiguous`,
-    each sealed. Returns the count swept."""
+    """Crash schedule (iii)'s recovery: rows STUCK in `sending` (the
+    worker died between the wire and the record) sweep to
+    `outcome_ambiguous`, each sealed. **The threshold is the operator's
+    promise: `older_than_seconds` MUST exceed the adapter's slowest
+    possible call**, or this steals a row whose provider may still
+    answer. Returns the count swept."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT d.delivery_id, n.card_id FROM spine.deliveries d "
+            "SELECT d.delivery_id, n.card_id FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'sending' "

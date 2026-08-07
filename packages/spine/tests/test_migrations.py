@@ -111,6 +111,19 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # anchor's new body and its proconfig are pinned in
     # db/apply_harness.py, which is the re-witness this list demands.
     "0009": ["CREATE OR REPLACE FUNCTION", "ALTER FUNCTION"],
+    # 0070 consolidates the one-commit-old spine.deliveries INTO the
+    # RATIFIED spine.delivery_projections (0006) — the D1 door's F5: a
+    # parallel per-recipient truth beside the incumbent that carries
+    # §5.6a's honesty ceiling. `DROP CONSTRAINT` re-ADDs the state CHECK
+    # in the same statement pair WIDENED by queued/sending (pre-wire
+    # honesty) + carrier_delivered (the DLR hand-off fact, distinct from
+    # confirmed_read); the CEILING clause is untouched and re-witnessed
+    # live in db/apply_harness.py (named=delivery_honesty_ceiling, which
+    # still runs, + named=delivery_states_still_closed for the widened
+    # list). `DROP TABLE` kills 0069's spine.deliveries before any real
+    # row ever lived in it — the reverse direction (dropping the RATIFIED
+    # table) would be refused on sight.
+    "0070": ["DROP CONSTRAINT", "DROP TABLE"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

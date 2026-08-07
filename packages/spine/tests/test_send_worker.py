@@ -5,13 +5,14 @@ AUTHORIZED outbox item through the EXISTING §5.7 fence (claim →
 `proceed_to_wire`, untouched), moves the notice `approved → dispatching`
 under CAS + seals the ratified `notice.dispatched` IN ONE TRANSACTION
 (§5.7's atomicity), resolves the SIGNED audience (the approval's sealed
-snapshot — never the newest), and drives per-recipient `spine.deliveries`
-rows through HONEST per-channel states: `queued → sending →
-provider_accepted → carrier_delivered / failed`, with `outcome_ambiguous`
-for the §5.7 provider-boundary crash (a transport death after the bytes
-left cannot be distinguished from never-arrived — ambiguity is the ONLY
-honest state) and `suppressed` (+ the ratified
-`delivery.endpoint_suppressed`) for a member with no consented endpoint.
+snapshot — never the newest), and drives per-recipient `spine.delivery_projections`
+rows (the RATIFIED incumbent, 0006 — §5.6a's ceiling holds by schema)
+through HONEST per-channel states: `queued → sending → gateway_accepted →
+carrier_delivered / failed`, with `outcome_ambiguous` for the §5.7
+provider-boundary crash (a transport death after the bytes left cannot be
+distinguished from never-arrived — ambiguity is the ONLY honest state)
+and `endpoint_suppressed` (sealed) for a member with no consented
+endpoint.
 Every state move seals `delivery.state_changed` — the record IS the
 projection.
 
@@ -40,7 +41,8 @@ import psycopg  # noqa: E402
 
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
-from packages.spine.notify.send import mark_ambiguous, record_dlr, run_send  # noqa: E402
+from packages.spine.notify.send import (
+    mark_ambiguous, record_dlr, resume_send, run_send)  # noqa: E402
 from packages.spine.notify.sms import SendAmbiguous, SendRefused  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -87,7 +89,7 @@ class SendWorker(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
-            for sfx in ("ok", "ref", "amb", "gap", "frz"):
+            for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep", "mfrz", "ceil"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -149,11 +151,19 @@ class SendWorker(unittest.TestCase):
             outbox = str(cur.fetchone()[0])
         return card, drafted["notice_id"], outbox
 
+    def _tenant_freeze(self, frozen):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen, "
+                "reason) VALUES (%s,%s,'d1 witness') "
+                "ON CONFLICT (tenant_id) DO UPDATE SET frozen = %s",
+                (T1, frozen, frozen))
+
     def _deliveries(self, notice_id):
         with self.conn.cursor() as cur:
-            cur.execute("SELECT member_ref, state, provider_ref FROM "
-                        "spine.deliveries WHERE notice_id = %s "
-                        "ORDER BY member_ref", (notice_id,))
+            cur.execute("SELECT recipient_ref, state, receipt_ref FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "ORDER BY recipient_ref", (notice_id,))
             return cur.fetchall()
 
     def test_the_HAPPY_path_dispatches_and_DLRs_confirm(self):
@@ -163,7 +173,7 @@ class SendWorker(unittest.TestCase):
                        claimant="w-d1", adapter=adapter)
         self.assertEqual(out["accepted"], 3, out)
         rows = self._deliveries(notice)
-        self.assertEqual([s for _, s, _ in rows], ["provider_accepted"] * 3)
+        self.assertEqual([s for _, s, _ in rows], ["gateway_accepted"] * 3)
         self.assertTrue(all(pr for _, _, pr in rows),
                         "an accepted send carries no provider_ref")
         with self.conn.cursor() as cur:
@@ -209,13 +219,23 @@ class SendWorker(unittest.TestCase):
         self.assertEqual(states["d1-amb-00"], "outcome_ambiguous",
                          "accept-vs-never-arrived cannot be known — "
                          "ambiguity is the only honest state")
-        # ...and a row STUCK in `sending` (the true crash schedule) is
-        # swept to ambiguous by the reconciler, never left to lie.
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.deliveries SET state='sending', "
+        # ...and crash schedule (iii) — the worker DIES between the wire
+        # and the record (an adapter error that is neither Refused nor
+        # Ambiguous propagates; the row is left 'sending', honestly) —
+        # is swept by the reconciler, never left to lie.
+        card2, notice2, outbox2 = self._authorized("amb2", people=1)
+
+        class Dies:
+            def send(self, *, endpoint, body, client_ref):
+                raise RuntimeError("worker death mid-call")
+
+        with self.assertRaises(RuntimeError):
+            run_send(self.conn, tenant_id=T1, outbox_id=outbox2,
+                     claimant="w-amb2", adapter=Dies())
+        with self.conn.cursor() as cur:   # age it past the floor
+            cur.execute("UPDATE spine.delivery_projections SET "
                         "updated_at = now() - interval '10 minutes' "
-                        "WHERE notice_id=%s AND member_ref='d1-amb-01'",
-                        (notice,))
+                        "WHERE notice_id=%s AND state='sending'", (notice2,))
         swept = mark_ambiguous(self.conn, tenant_id=T1, older_than_seconds=300)
         self.assertEqual(swept, 1, "the stale sending row was not swept")
 
@@ -259,7 +279,7 @@ class SendWorker(unittest.TestCase):
                      claimant="w-frz", adapter=adapter)
         self.assertEqual(adapter.sent, [], "bytes moved under a freeze")
         with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.deliveries WHERE "
+            cur.execute("SELECT count(*) FROM spine.delivery_projections WHERE "
                         "notice_id=%s", (notice,))
             self.assertEqual(cur.fetchone()[0], 0,
                              "delivery rows exist for a frozen tenant")
@@ -267,6 +287,118 @@ class SendWorker(unittest.TestCase):
                         (notice,))
             self.assertEqual(cur.fetchone()[0], "approved",
                              "the notice moved despite the freeze")
+
+    # ── the D1 door-cure witnesses (F1 / F2 / F3 / F5-ceiling) ──
+
+    def test_a_DECLARED_ONLY_person_is_ROWED_the_whole_shield(self):
+        """F1: a declaration-only person (step-4 high_need — §5.5's
+        most-at-risk) has reason_refs in declared_dependencies, not
+        memberships. The first cut dropped them SILENTLY; the whole
+        shield now resolves both halves, and the COUNT BELT refuses any
+        resolution smaller than what the human signed."""
+        space = "space-d1-dep"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            for i in range(2):
+                ref = f"d1-dep-{i:02d}"
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                    "'sis.housing',%s,%s)",
+                    (T1, ref, space, NOW - timedelta(days=30),
+                     NOW - timedelta(hours=1), NOW))
+            # the declaration-only person: NO membership, a standing
+            # declared dependency on the space.
+            cur.execute(
+                "INSERT INTO spine.declared_dependencies (tenant_id, "
+                "member_ref, target_ref, target_kind, relation, placed_at) "
+                "VALUES (%s,'d1-dep-solo',%s,'space','depends on it',%s)",
+                (T1, space, NOW - timedelta(days=5)))
+            for ref, num in (("d1-dep-00", "+15550120"),
+                             ("d1-dep-01", "+15550121"),
+                             ("d1-dep-solo", "+15550122")):
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                    "%s,%s)", (T1, ref, num, NOW - timedelta(hours=1), NOW))
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card, entities=[space],
+            owner_ref="ops-lead", now=NOW)
+        self.assertEqual(drafted["recipient_count"], 3,
+                         "the fixture did not reach the declared person")
+        record_approval(self.conn, tenant_id=T1,
+                        notice_id=drafted["notice_id"],
+                        approver_ref=APPROVER, reason="dep coverage")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+            outbox = str(cur.fetchone()[0])
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-dep", adapter=FakeAdapter())
+        self.assertEqual(out["accepted"], 3, out)
+        states = {m: s for m, s, _ in self._deliveries(drafted["notice_id"])}
+        self.assertIn("d1-dep-solo", states,
+                      "the declared-only person was dropped again")
+        self.assertEqual(states["d1-dep-solo"], "gateway_accepted")
+
+    def test_a_MID_LOOP_freeze_STOPS_the_next_send_typed(self):
+        """F2: the kill switch bites between two wire calls — the
+        `queued→sending` move carries the freeze legs, the loop stops
+        TYPED, the remainder stays honestly queued, and NOTHING more
+        reaches the adapter. Then F3: after the thaw, `resume_send`
+        finishes the stranded notice."""
+        card, notice, outbox = self._authorized("mfrz")
+        tenant_freezer = self._tenant_freeze
+
+        class FreezesAfterFirst:
+            def __init__(self):
+                self.sent = []
+
+            def send(self, *, endpoint, body, client_ref):
+                if len(self.sent) == 1:
+                    tenant_freezer(True)   # the emergency stop, mid-loop
+                self.sent.append(endpoint)
+                return f"SM-{client_ref[:8]}"
+
+        adapter = FreezesAfterFirst()
+        with self.assertRaises(EpochStale):
+            run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                     claimant="w-mfrz", adapter=adapter)
+        self.assertEqual(len(adapter.sent), 2,
+                         "the freeze did not stop the loop at the next "
+                         "move (sends 1 and 2 flew; 3 must not)")
+        states = [s for _, s, _ in self._deliveries(notice)]
+        self.assertEqual(states.count("queued"), 1,
+                         "the remainder is not honestly queued")
+        self._tenant_freeze(False)
+        out = resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                          adapter=FakeAdapter())
+        self.assertEqual(out["accepted"], 1, out)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "notice_active",
+                             "resume did not finish activation")
+
+    def test_the_CEILING_holds_an_sms_row_can_never_claim_read(self):
+        """F5: §5.6a's ratified honesty ceiling, now schema-held over the
+        worker's rows — a carrier hand-off is not eyes, and an SMS row
+        that claims confirmed_read is refused by the DATABASE."""
+        card, notice, outbox = self._authorized("ceil", people=1)
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-ceil", adapter=FakeAdapter())
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET "
+                    "state='confirmed_read' WHERE notice_id=%s", (notice,))
 
 
 if __name__ == "__main__":

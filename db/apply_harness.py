@@ -842,6 +842,18 @@ def main() -> int:
              f" recipient_ref, channel, state) VALUES ('{TENANT}', '{notice}',"
              " 'member-fictional-3', 'in_app', 'confirmed_read');",
              tenant=TENANT, user="spine_app")
+        # 0070 widened the state list (queued/sending/carrier_delivered) —
+        # the L6 entry's demanded re-witness: the list is still CLOSED (a
+        # state outside it refuses BY THE CONSTRAINT'S OWN NAME), and the
+        # ceiling probe above keeps proving confirmed_read unreachable
+        # for sms/email. (The `named=` here is the CHECK's real name —
+        # the harness's empty-witness guard caught the first attempt
+        # naming a law that does not exist, which is the guard working.)
+        psql("INSERT INTO spine.delivery_projections (tenant_id, notice_id,"
+             f" recipient_ref, channel, state) VALUES ('{TENANT}', '{notice}',"
+             " 'member-fictional-3', 'sms', 'teleported');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="delivery_projections_state_check")
         psql("INSERT INTO spine.workorder_create_leases (tenant_id, card_id,"
              f" claimed_by, expires_at) VALUES ('{TENANT}', '{card}', 'w-1',"
              " now() + interval '5 minutes');", tenant=TENANT, user="spine_app")

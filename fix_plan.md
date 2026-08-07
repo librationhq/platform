@@ -144,7 +144,19 @@ sorted; checked items are pruned once their proof is in the record.*
 >   activation choice ADMITTED w/ the door's stronger citation
 >   (INTERNAL_ACTIONS). Pins will move again (deliveries dropped:
 >   surfaces 67→66; its 2 FKs −8 triggers; −1 governed edge; the
->   incumbent's edge already counted). (The original D1 spec:)** MEASURE FIRST: what
+>   incumbent's edge already counted).
+>   **✅ THE CURE IS BUILT + GATE-GREEN (this commit; scoped re-door
+>   next).** All six landed as planned. TWO honest REDs on the way, both
+>   the machine's own guards working: (a) the apply harness's
+>   EMPTY-WITNESS guard caught my re-witness naming a law that does not
+>   exist (`delivery_states_still_closed`) — the refusal it watched came
+>   from elsewhere; corrected to the CHECK's real name
+>   (`delivery_projections_state_check`), which is exactly the discipline
+>   that guard exists to enforce; (b) a TIMEOUT (Q-24, now sharpened with
+>   the real diagnosis — the cap has been hit TWICE; the green re-run
+>   took 12min). Witness 8/8 incl. every one of the door's own probes;
+>   structural 18/18; sabotage-proven (freeze legs disabled → the
+>   mid-loop witness bites). (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
 >   queued → provider_accepted → carrier_delivered / failed — likely a
@@ -7672,6 +7684,23 @@ sorted; checked items are pruned once their proof is in the record.*
   recommendation: 1800s (2× the current worst case); alternatively a
   faster suite (shared-container mode) is a larger refactor I have not
   scoped.
+  **⚠ SHARPENED 2026-08-07 (G-23 D1): NO LONGER AN OUTLIER — the cap has
+  now been hit TWICE in one day.** The real diagnosis, measured: the
+  discover step's cost is O(DB test classes × migrations), and BOTH
+  factors grow with every slice — each DB class calls
+  `db_util.start_db()`, which force-removes the container, starts a new
+  one, and re-applies EVERY migration (70 now, +1–2 per slice). A green
+  run measured 572s; the two RED runs crossed 900s. Delivery (D2–D5)
+  adds ~4 more classes and ~4 more migrations, so the margin closes
+  further, and a TIMEOUT is indistinguishable at a glance from a real
+  failure — the exact ambiguity a gate must not have. **Recommendation
+  unchanged and now urgent: 1800s.** The alternative (a shared-container
+  mode where classes opt into isolation) is MINE to build but is a real
+  refactor: several witnesses depend on a virgin database — `test_walk_join`
+  measures T1's baseline chain at ZERO, and the proof suites assert
+  WHOLE-TENANT chains — so it would need per-class isolation opt-outs
+  and its own door. I will not start it mid-campaign without your word;
+  say so and I will scope it properly.
 
 > **⚖️⚖️ FOUNDER RULINGS — 2026-08-06 (drained interactively). These four
 > are now AUTHORIZED — no longer parked, acting on them is no longer a P0.**
