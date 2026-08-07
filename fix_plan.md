@@ -369,6 +369,46 @@ sorted; checked items are pruned once their proof is in the record.*
 >   BUILD: urgent/safety-adjacent = parallel; routine = cascade after the
 >   window; every suppression/deferral a recorded fact, never a silent
 >   drop.
+>   **D3 PROGRESS (2026-08-07), and what is deliberately NOT done:**
+>   ✅ `c44b405` D3a — migration `0075` + `notify/cascade.py`
+>   (`plan_channels`: pure, policy-driven, nothing defaulted; 10 witnesses,
+>   10 sabotages all bit). ✅ `3c23eeb` D3b — the wire OBEYS THE CLOCK
+>   (`_drive_queued` skips rows not yet due) + `release_deferred` (without
+>   it the first cure STRANDED held rows forever: `_activate` flips a
+>   notice to `notice_active` and `resume_send` refuses anything else) +
+>   the email/provider seams. ✅ `935077c` D3b+ — the kill switch OUTLIVES
+>   THE HOLD (inherited from `_move`'s freeze legs), witnessed; and a
+>   correction: the double-send hazard I flagged in `release_deferred`
+>   DOES NOT EXIST — `_move` is a compare-and-swap. ✅ `2c6390a` D3c-first
+>   — the notice CARRIES U4's ratified urgency + safety_adjacent from the
+>   draft; an unratified word is refused early.
+>   ⛔ **NOT DONE — THE SECOND HALF, AND IT IS LOOP SURGERY.** `run_send`
+>   still does not READ the class: `plan_channels` has no caller, no email
+>   delivery row is minted anywhere, the cascade does not run. Measured
+>   before stopping, so the next hand does not rediscover it:
+>   (a) `run_send(..., adapter, channel="sms")` carries ONE adapter and
+>   ONE channel; email needs a SECOND adapter and a SUBJECT, so
+>   `_drive_queued` must select `channel` per row and route to the right
+>   seam — it currently cannot.
+>   (b) **THE COUNT BELT BREAKS SILENTLY, AND THAT IS THE DANGEROUS PART.**
+>   `counts["suppressed"] = len(signed_people) - (accepted + failed +
+>   ambiguous)` is arithmetic over PEOPLE while the addends will become
+>   ROWS — one person with two channels makes `suppressed` go NEGATIVE,
+>   and a wrong count here is the F4 class `dispatch.py` already names
+>   ("netting churn records replacements as additions … P0 the day a fence
+>   believes it"). Derive suppression by COUNTING THE SUPPRESSED ROWS, not
+>   by subtraction. The other belt (`len(signed_people) != len(traces)`)
+>   is about people and is unaffected.
+>   (c) `notice.dispatched`'s payload seals a single `"channel"` — false
+>   the moment two channels exist. Make it honest in the same change.
+>   (d) if no email adapter is configured, minting an email row would
+>   STRAND it (nothing could ever drive it) — so mint per channel only
+>   where a seam exists, and record the gap rather than implying reach.
+>   (e) the Q-31 refusal (no tenant timezone) must record per recipient
+>   WITHOUT sending. Measure 0002 first: `delivery.endpoint_suppressed` is
+>   an ENDPOINT suppression (a bounced/opted-out ADDRESS), NOT a
+>   time-based hold — reusing it would be a lie; if no literal fits, the
+>   fact lives ON THE ROW (D2's precedent) and a Q is seated.
 >   **D4 — inbound SMS intake**: webhook (fake inbound Twilio) → the SAME
 >   damper/tripwire path as member_web (source_channel='member_sms',
 >   tier='phone_matched' via the phone→member registry — a NEW mirror
