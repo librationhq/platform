@@ -226,6 +226,40 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # fields" ON `page_token`, named="never re-dated",
     # named="counted forward only".
     "0074": ["CREATE OR REPLACE FUNCTION"],
+    # 0075 replaces the delivery guard to open ONE key — `deferred_until`,
+    # the clock a quiet-hours hold and a cascade wait are measured
+    # against. The mutable list goes 7 → 8; the jsonb inversion, the edge
+    # list, the receipt law, and both fetch laws are unchanged.
+    # It also STRENGTHENS in the same body, which is why the net is not a
+    # weakening at all: **a deferral may be lifted or brought forward and
+    # never pushed back.** Without that, a worker that re-defers on every
+    # pass is an indefinite hold wearing a clock's clothes, and canon
+    # (ARCHITECTURE.md:779) already named that shape — "an indefinite
+    # visible hold is a drop with a dashboard entry, and this machine does
+    # not take that trade for anyone".
+    # The migration's OTHER function, `a_timezone_must_be_real`, is a
+    # plain `CREATE FUNCTION` and is deliberately NOT in this list:
+    # nothing exists to replace, and spelling it the replacing way would
+    # enter a weakening that did not happen.
+    # Re-witnessed LIVE in db/apply_harness.py by the refusals' OWN WORDS:
+    # named="never pushed back" (the new deferral law, with the lawful
+    # lift proven first so the refusal cannot be mistaken for a column
+    # that never accepts a write), and named="all history, not fields" —
+    # still refusing on `page_token`, which proves the inversion survived
+    # the widening.
+    # The DROP CONSTRAINT is 0068's `send_policy_value_is_typed`, dropped
+    # only to be re-added WIDER in the next statement, inside the same
+    # BEGIN. **THE GUARD REFUSED MY SEEDS AND IT WAS RIGHT TO**: it is an
+    # ALLOWLIST pairing every policy_key with the SHAPE of its value, so a
+    # key nobody has typed cannot be written — and I wrote the two window
+    # seeds without reading it. Extending it is the lawful path; the two
+    # new key shapes are typed as strictly as the two old ones, carry
+    # 0068's two-valued `?` presence test (a CHECK that evaluates to NULL
+    # ADMITS the row — that is how `{"forzen": true}` once slipped), and
+    # additionally REGEX-PIN the times to a real 24-hour clock so
+    # `{"start": "9pm"}` cannot reach the send worker. Nothing that was
+    # refused before is admitted now: the old two arms are byte-identical.
+    "0075": ["DROP CONSTRAINT", "CREATE OR REPLACE FUNCTION"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

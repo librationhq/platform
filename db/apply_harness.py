@@ -939,6 +939,57 @@ def main() -> int:
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="counted forward only")
+        # 0075's OTHER re-witness — the policy allowlist it widened.
+        # `send_policy_value_is_typed` (0068) refused this migration's own
+        # seed rows, correctly, because it pairs every policy_key with the
+        # SHAPE of its value and neither new key was typed. Widening it is
+        # the declared L6 act; these probes prove the WIDER constraint is
+        # still a constraint, on the two arms that did not exist before.
+        # A malformed window and a malformed clock must both die — a
+        # policy row is a number the send worker obeys, and an untyped one
+        # is a number nobody checked.
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('fallback_cascade_window',"
+             " '{\"minutes\": \"soon\"}', 'probe', '2026-08-07');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('quiet_hours',"
+             " '{\"start\": \"9pm\", \"end\": \"08:00\"}', 'probe',"
+             " '2026-08-07');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # and the KEY-PRESENCE half, which is the one 0068 learned the
+        # hard way: a typo'd key leaves the type test NULL, and a NULL
+        # CHECK ADMITS the row.
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('quiet_hours',"
+             " '{\"strat\": \"21:00\", \"end\": \"08:00\"}', 'probe',"
+             " '2026-08-07');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # 0075's re-witness — the deferral clock's own law. The lawful
+        # moves are proven FIRST (a deferral set, then brought FORWARD),
+        # so the refusal that follows cannot be mistaken for a column that
+        # simply never accepts a write. Not shadowed: `deferred_until` is
+        # in the mutable list, so the jsonb freeze is silent on it, and
+        # nothing else in the body speaks about it.
+        psql("UPDATE spine.delivery_projections SET"
+             " deferred_until = now() + interval '1 hour'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET"
+             " deferred_until = now() + interval '10 minutes'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET"
+             " deferred_until = now() + interval '9 hours'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="never pushed back")
         # 0073's contacts half — D1's docketed residual. `as_of` BEFORE
         # `now()` (so 0072's future-belief law stays silent) but AFTER
         # `mirrored_at`: the source could not have told us something it had

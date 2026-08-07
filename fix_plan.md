@@ -7842,6 +7842,36 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-32 (P2) — CANON'S QUIET-HOURS LAW NAMES TWO OF THE FOUR URGENCY
+  CLASSES. WHERE DOES `elevated` SIT?** [raised 2026-08-07, G-23 D3].
+  U4's ratified enum has four members — `routine · elevated · urgent ·
+  critical` (`understand/contracts.py`, canon ARCHITECTURE.md:261). The
+  quiet-hours law (ARCHITECTURE.md:632-634) says *"a **routine** notice
+  honors the tenant's configured quiet-hours window … while an
+  **urgent/safety** notice overrides it."* It names `routine` and
+  `urgent`, and it never places `elevated`. `critical` needs no ruling —
+  it sits strictly above `urgent` in a bounded ordered enum, so it
+  inherits the override by ordering rather than by my choosing.
+  **What I built, and why it is the safe direction rather than an
+  answer:** `elevated` is NOT held, and the plan carries a reason saying
+  it was not held because canon does not place it. The tie-break is
+  canon's own — a harm_correction overrides the window because *"the
+  confession outranks the comfort feature, always"*, and quiet hours are
+  the comfort feature — so an uncertain class sends rather than waits. On
+  the other axis (parallel vs cascade) `elevated` cascades, because there
+  the asymmetry is absent: the primary channel fires immediately either
+  way, so cascading delays nothing that matters and avoids doubling the
+  message.
+  **What I need from you is one word: does `elevated` override the quiet
+  window, or honor it?** My recommendation: **it overrides** — U4 raises a
+  report above routine precisely when something about it warranted
+  attention, and a class that exists to say "this is more than ordinary"
+  reads badly as one that waits until morning. But it is a comfort-vs-
+  reach trade on real people's phones at 2 AM, which makes it yours. Not
+  blocking (nothing sends), and the behaviour today already matches my
+  recommendation — so a ruling of "it overrides" costs nothing, and a
+  ruling of "it honors" is a one-line change plus its witness.
+
 - **Q-31 (P1) — QUIET HOURS ARE "TENANT-LOCAL" AND A TENANT HAS NO
   TIMEZONE. I WILL NOT INVENT A CAMPUS'S CLOCK.** [raised 2026-08-07,
   measured while opening G-23 D3]. Canon (ARCHITECTURE.md:631-634) binds a

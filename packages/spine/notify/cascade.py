@@ -1,0 +1,172 @@
+"""WHEN EACH CHANNEL MAY FIRE — §5.6's quiet-hours and cascade law, as a
+pure function of the facts, so the decision can be witnessed without a
+carrier, a clock, or a database.
+
+Canon (ARCHITECTURE.md:631-641): *"each notice carries an urgency class; a
+routine notice honors the tenant's configured quiet-hours window (held for
+morning, not pushed to 400 phones at 2:14 AM), while an urgent/safety
+notice overrides it — the unreached timer runs from actual dispatch, so a
+held routine notice is never falsely counted unreached."*
+
+**NOTHING HERE IS A NUMBER I CHOSE.** The cascade window and the quiet
+window arrive as arguments, read by the caller from `spine.send_policy`,
+where 0075 seeded them with `ratified_by` saying in words that they are
+SEEDS AWAITING RATIFICATION (slates G and H). The urgency vocabulary is
+canon's U4 enum, already ratified in `understand/contracts.py`. A literal
+baked in here would ignore the founder's ruling on the day he makes it,
+which is why the policy is passed in and witnessed by changing it.
+
+**THE ASYMMETRY THAT DECIDES EVERY UNDECIDED CASE.** Three situations are
+not settled by canon, and none is guessed silently. Holding a notice that
+was actually urgent means someone is not told about a gas leak until
+morning; sending one that was actually routine means a phone lights up at
+2 AM. Canon settles the tie in the same breath that creates the feature —
+a harm_correction overrides the window because *"the confession outranks
+the comfort feature, always"*. Quiet hours ARE the comfort feature. So
+every uncertain case resolves to SEND, carrying a reason that says why it
+was not held:
+
+  * `urgency IS NULL` — unclassified. No notice carried a class before
+    0075 and inventing one for the old ones would be a claim nobody made.
+  * `elevated` — **canon names `routine` and `urgent/safety` and never
+    places `elevated`** (Q-32). Sending is the safe direction; the gap is
+    on the record rather than resolved by me.
+  * the tenant has no timezone (Q-31) — this one REFUSES instead, and the
+    difference matters: the other two know the window and decide not to
+    apply it, while this one cannot evaluate the window at all. A refusal
+    names a gap a human fixes once. It can only ever block a notice that
+    WOULD have been held — a routine one — because urgent never consults
+    the window and so never meets what is missing.
+
+**WHAT THIS FUNCTION DOES NOT DECIDE.** Whether to send at all (the freeze,
+the cap, the audience, the epoch fence — all upstream), who the recipients
+are (§5.5), or whether a channel is reachable. It answers one question for
+one notice: for each channel, now, later, or not at all — and why.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+#: The founder's ruled channel order (the channel pivot): SMS first, email
+#: as the fallback that cascades behind it. Not an invention and not a
+#: preference — a decision, recorded.
+CASCADE_ORDER = ("sms", "email")
+
+#: Classes that OVERRIDE the quiet-hours window. `critical` sits strictly
+#: above `urgent` in canon's bounded enum, so it inherits the override by
+#: ordering rather than by my choosing. `elevated` is NOT here as a ruling
+#: — it takes the send-side default below along with `None`, and Q-32 asks
+#: where it truly belongs.
+OVERRIDES_QUIET = frozenset({"urgent", "critical"})
+
+#: Why a notice that could have been held was not. Each is a recorded
+#: fact, never a silent exemption.
+_UNPLACED = {
+    None: "urgency unclassified: sent rather than held — the comfort "
+          "feature loses to the possibility that this was urgent",
+    "elevated": "urgency 'elevated' is not placed by canon (Q-32), which "
+                "names only routine and urgent/safety: sent rather than "
+                "held, and the gap is on the record",
+}
+
+NO_CLOCK = ("this campus has no configured timezone, so a tenant-local "
+            "quiet-hours window cannot be evaluated (Q-31) — refusing "
+            "rather than sending on a guessed clock")
+
+
+@dataclass(frozen=True)
+class ChannelPlan:
+    """What one channel does for one notice. Exactly one of the three
+    outcomes holds: send now (`deferred_until is None and not refused`),
+    send later (`deferred_until` set), or not at all (`refused`)."""
+
+    channel: str
+    deferred_until: datetime | None = None
+    reason: str | None = None
+    refused: bool = False
+
+
+def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+    start = time.fromisoformat(quiet["start"])
+    end = time.fromisoformat(quiet["end"])
+    at = local.time()
+    if start <= end:
+        return start <= at < end
+    # The window wraps midnight, which is the normal case for 21:00–08:00.
+    # The boundary belongs to the QUIET side at the start and to the loud
+    # side at the end: 21:00 exactly is held, 08:00 exactly is not. The
+    # alternative sends at the very moment the campus asked not to be
+    # disturbed.
+    return at >= start or at < end
+
+
+def _next_window_end(local: datetime, quiet: dict) -> datetime:
+    end = time.fromisoformat(quiet["end"])
+    release = local.replace(hour=end.hour, minute=end.minute, second=0,
+                            microsecond=0)
+    if release <= local:
+        release += timedelta(days=1)
+    return release
+
+
+def plan_channels(*, urgency: str | None, safety_adjacent: bool,
+                  channels, tenant_timezone: str | None, quiet_hours: dict,
+                  cascade_window_minutes: int,
+                  now: datetime) -> list[ChannelPlan]:
+    """Return one `ChannelPlan` per channel, in cascade order.
+
+    `quiet_hours` and `cascade_window_minutes` come from
+    `spine.send_policy` — the caller reads them; this function never
+    defaults them, so a policy change moves the behaviour.
+    """
+    ordered = [c for c in CASCADE_ORDER if c in channels]
+    ordered += [c for c in channels if c not in CASCADE_ORDER]
+
+    overrides = safety_adjacent or urgency in OVERRIDES_QUIET
+    unplaced_reason = None if overrides else _UNPLACED.get(
+        urgency, "") or None
+    # `_UNPLACED` covers None and 'elevated'; anything else that is not an
+    # override is a placed, held class (today: 'routine').
+    held_class = not overrides and unplaced_reason is None
+
+    if held_class and tenant_timezone is None:
+        # The window is unevaluable, so nothing here may claim a moment.
+        return [ChannelPlan(c, reason=NO_CLOCK, refused=True)
+                for c in ordered]
+
+    start_at: datetime | None = None
+    reason = unplaced_reason
+    if held_class:
+        local = now.astimezone(ZoneInfo(tenant_timezone))
+        if _in_quiet_hours(local, quiet_hours):
+            release_local = _next_window_end(local, quiet_hours)
+            start_at = release_local.astimezone(now.tzinfo)
+            reason = (f"held for quiet hours "
+                      f"({quiet_hours['start']}–{quiet_hours['end']} "
+                      f"{tenant_timezone}) — released "
+                      f"{release_local.isoformat()}")
+
+    plans = []
+    for i, channel in enumerate(ordered):
+        # **PARALLEL vs CASCADE IS THE OTHER HALF OF "CLASS-DEPENDENT",
+        # AND IT IS NOT THE SAME AXIS AS THE HOLD.** An overriding notice
+        # fires every channel AT ONCE — that is what "urgent/safety =
+        # parallel" means, and the first version of this function cascaded
+        # them anyway, leaving an urgent notice's email fifteen minutes
+        # behind its SMS. Everything else cascades.
+        #
+        # The uncertain classes (unclassified, `elevated`) cascade rather
+        # than going parallel, and unlike the quiet-hours tie this one is
+        # NOT close: the primary channel fires immediately under either
+        # choice, so cascading delays nothing that matters and only avoids
+        # doubling the message. The safety asymmetry that decides the hold
+        # simply is not present here.
+        offset = 0 if overrides else cascade_window_minutes * i
+        base = start_at if start_at is not None else now
+        at = base + timedelta(minutes=offset)
+        deferred = None if at <= now else at
+        plans.append(ChannelPlan(channel, deferred_until=deferred,
+                                 reason=reason))
+    return plans
