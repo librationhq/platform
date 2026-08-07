@@ -37,6 +37,11 @@ from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "deferral-graph/v1"
+# `release_deferred` sweeps the whole TENANT, so two fixtures sharing a
+# number made one test's send indistinguishable from another's leftover.
+# 555-01xx register, one per fixture.
+SUFFIXES = ("held", "live", "sweep", "push", "rel", "future", "freeze")
+PHONE = {s: f"+155501{50 + i}" for i, s in enumerate(SUFFIXES)}
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
 
@@ -69,7 +74,7 @@ class Deferral(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d3"}'))
-            for sfx in ("held", "live", "sweep", "push", "rel", "future"):
+            for sfx in SUFFIXES:
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -101,8 +106,8 @@ class Deferral(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
                 "channel, endpoint, source, as_of, mirrored_at) VALUES "
-                "(%s,%s,'sms','+15550150','sis.contacts',%s,%s)",
-                (T1, ref, NOW - timedelta(hours=1), NOW))
+                "(%s,%s,'sms',%s,'sis.contacts',%s,%s)",
+                (T1, ref, PHONE[sfx], NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
                                    entities=[space], owner_ref="ops-lead",
                                    now=NOW)
@@ -125,8 +130,9 @@ class Deferral(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
-                "deferred_until) VALUES (%s,%s,%s,'sms','+15550150',"
-                "'queued',%s)", (T1, notice, ref, deferred_until))
+                "deferred_until) VALUES (%s,%s,%s,'sms',%s,"
+                "'queued',%s)", (T1, notice, ref, PHONE[sfx],
+                                 deferred_until))
         return notice
 
     def test_the_WIRE_REFUSES_a_row_whose_clock_has_NOT_PASSED(self):
@@ -155,9 +161,9 @@ class Deferral(unittest.TestCase):
         adapter = Adapter()
         resume_send(self.conn, tenant_id=T1, notice_id=notice,
                     adapter=adapter)
-        self.assertEqual(adapter.sent, ["+15550150"],
-                         "an ELAPSED deferral was treated as a hold — the "
-                         "message never went at all")
+        self.assertIn(PHONE["live"], adapter.sent,
+                      "an ELAPSED deferral was treated as a hold — the "
+                      "message never went at all")
 
     def test_A_HELD_ROW_IS_RELEASED_and_is_NOT_STRANDED_FOREVER(self):
         """**THE TRAP THE FIRST CURE BUILT.** Making the wire obey the
@@ -191,9 +197,9 @@ class Deferral(unittest.TestCase):
             resume_send(self.conn, tenant_id=T1, notice_id=notice,
                         adapter=Adapter())
         out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
-        self.assertEqual(adapter.sent, ["+15550150"],
-                         "a due row on an ACTIVE notice was never released "
-                         "— the hold became permanent")
+        self.assertIn(PHONE["rel"], adapter.sent,
+                      "a due row on an ACTIVE notice was never released — "
+                      "the hold became permanent")
         self.assertTrue(any(r["notice_id"] == notice for r in out))
 
     def test_the_release_sweep_LEAVES_A_ROW_THAT_IS_NOT_YET_DUE(self):
@@ -214,7 +220,7 @@ class Deferral(unittest.TestCase):
             "future", datetime.now(timezone.utc) + timedelta(hours=6))
         adapter = Adapter()
         release_deferred(self.conn, tenant_id=T1, adapter=adapter)
-        self.assertEqual(adapter.sent, [],
+        self.assertNotIn(PHONE["future"], adapter.sent,
                          "the release sweep sent a row whose hold had not "
                          "elapsed — the sweeper defeated the window")
 
@@ -236,7 +242,52 @@ class Deferral(unittest.TestCase):
             after = cur.fetchone()[0]
         self.assertEqual(after, when,
                          "the resume loop moved the deferral clock")
-        self.assertEqual(adapter.sent, [], "a held row was sent on resume")
+        self.assertNotIn(PHONE["push"], adapter.sent,
+                         "a held row was sent on resume")
+
+    def test_A_FREEZE_THROWN_WHILE_A_ROW_IS_HELD_BITES_ON_RELEASE(self):
+        """**THE KILL SWITCH MUST OUTLIVE THE HOLD.** A routine notice is
+        held overnight; at 3 AM a named human throws the send freeze
+        because something is wrong. Morning comes, the clock elapses, and
+        `release_deferred` picks the row up — the freeze has to bite THERE,
+        or the hold has quietly created a window in which the emergency
+        stop does not apply.
+
+        It does bite, and not because I wired it: `_move`'s `queued →
+        sending` UPDATE carries the freeze legs (the D1 door's F2), so
+        every path to the wire inherits them, including one written
+        afterwards. This witness pins that inheritance rather than
+        assuming it — the same mistake I made about this function's
+        concurrency, where I named a double-send hazard and then found
+        `_move`'s compare-and-swap had made it impossible all along.
+        """
+        notice = self._dispatching_notice(
+            "freeze", datetime.now(timezone.utc) - timedelta(minutes=1))
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenant_send_freeze SET frozen = true, "
+                        "reason = 'probe: thrown while a notice was held' "
+                        "WHERE tenant_id = %s", (T1,))
+            if cur.rowcount == 0:
+                cur.execute(
+                    "INSERT INTO spine.tenant_send_freeze (tenant_id, "
+                    "frozen, reason) VALUES (%s, true, 'probe: thrown "
+                    "while a notice was held')", (T1,))
+        adapter = Adapter()
+        try:
+            try:
+                release_deferred(self.conn, tenant_id=T1, adapter=adapter)
+            except Exception:
+                # A refusal is a lawful outcome here; a SEND is not.
+                pass
+            self.assertNotIn(
+                PHONE["freeze"], adapter.sent,
+                "a freeze thrown while the notice was held did not bite "
+                "when the hold lifted — the hold opened a window where the "
+                "emergency stop did not apply")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenant_send_freeze SET frozen = "
+                            "false WHERE tenant_id = %s", (T1,))
 
     def test_TRIPWIRE_the_ambiguity_sweep_never_reaches_a_HELD_row(self):
         """**THIS IS A TRIPWIRE, NOT A DISCOVERY, AND THE DIFFERENCE IS
