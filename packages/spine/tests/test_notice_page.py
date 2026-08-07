@@ -26,14 +26,18 @@ witnesses hold the machine to exactly that:
   * the page carries NO other person's anything — an SMS URL is
     inherently shareable, so it must be safe in a stranger's hands.
 
-**BOT-FILTERING IS NOT BUILT (Q-28).** Canon's phrase has three parts and
-this slice landed one, so `fetch_count` is NOT reach and nothing here
-pretends otherwise. The columns are named for what a fetch can prove.
+**THE PREFETCH FILTER IS BUILT AND RULED (Q-28, 2026-08-07: 10s).**
+Fetches inside the window of the gateway accept do not count — a handset
+preview fetch is not a person. `fetch_count` still is not "reach"; it is
+counted taps, minus the machine's own noise. These witnesses pin the
+policy to 0 (they fetch within seconds of the send, by construction) and
+the window's own witnesses set it to the ruled value and back.
 
-**NOT SEALED INTO THE PROOF CHAIN, AND WHY:** 0002's ratified `delivery.*`
-vocabulary has no literal for a page-fetch (`state_changed` would be a lie
-— nothing moved). Q-27 asks the founder to ratify a word; until then the
-fact lives on the row and the chain does not claim it.
+**SEALED INTO THE CHAIN SINCE Q-27'S RATIFICATION (2026-08-07):**
+`delivery.page_fetched`, on the FIRST counted fetch only, with the ruled
+band — delivery_id, fetch_count, first_fetched_at, and nothing about the
+requester. The history: D2 shipped with NO literal because none was
+honest, the fact lived on the row, and the founder ratified the word.
 """
 import json
 import pathlib
@@ -118,12 +122,20 @@ class NoticePage(unittest.TestCase):
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T1
         os.environ["SPINE_PAGE_BASE_URL"] = "https://notice.example.edu"
+        # THE PREFETCH WINDOW IS PINNED TO 0 FOR THIS MODULE: these
+        # witnesses fetch within seconds of the send, which the ruled
+        # 10-second window (Q-28) would rightly suppress — the window has
+        # its OWN witnesses below, which set it and put it back. Policy is
+        # data; the witnesses move the policy, not the clock.
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
         cls.client = TestClient(app)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "'{\"seconds\": 0}' WHERE policy_key = "
+                        "'page_fetch_suppression'")
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]
@@ -137,7 +149,7 @@ class NoticePage(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d2"}'))
             for sfx in ("page", "exp", "two", "tok", "many", "fail",
-                        "stop", "noexp", "unk",
+                        "stop", "noexp", "unk", "pre", "seal",
                         "closed0", "closed1", "closed2", "closed3"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -586,6 +598,87 @@ class NoticePage(unittest.TestCase):
                          "the page prints the recipient's own phone number")
         self.assertNotIn(mine_ref, r.text,
                          "the page prints the recipient's own member ref")
+
+    def test_a_PREFETCH_inside_the_ruled_window_is_NOT_COUNTED(self):
+        """Q-28, ruled 2026-08-07: fetches within 10 seconds of the
+        gateway accept are the handset-prefetch window — no human is
+        present, and counting them makes `fetch_count` a constant. The
+        page still renders (the reader loses nothing) and its disclosure
+        says the visit was NOT added, which is now true in a third way."""
+        notice, rows, _ = self._sent_notice("pre")
+        token, delivery_id = rows[0]
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "'{\"seconds\": 10}' WHERE policy_key = "
+                        "'page_fetch_suppression'")
+        try:
+            r = self.client.get(f"/n/{token}")
+            self.assertEqual(r.status_code, 200,
+                             "suppression cost the reader the page")
+            self.assertIn("was not added", r.text,
+                          "a suppressed fetch was disclosed as counted")
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT fetch_count, first_fetched_at FROM "
+                            "spine.delivery_projections WHERE "
+                            "delivery_id = %s", (delivery_id,))
+                count, first = cur.fetchone()
+            self.assertEqual(count, 0, "a prefetch-window fetch counted")
+            self.assertIsNone(first, "a prefetch filled the first-fetch "
+                                     "moment")
+            # age the row past the window — the human tapping a minute
+            # later — and the fetch counts.
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.delivery_projections SET "
+                            "updated_at = now() - interval '11 seconds' "
+                            "WHERE delivery_id = %s", (delivery_id,))
+            r = self.client.get(f"/n/{token}")
+            self.assertIn("was counted", r.text)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT fetch_count FROM "
+                            "spine.delivery_projections WHERE "
+                            "delivery_id = %s", (delivery_id,))
+                self.assertEqual(cur.fetchone()[0], 1,
+                                 "the aged fetch did not count")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.send_policy SET value = "
+                            "'{\"seconds\": 0}' WHERE policy_key = "
+                            "'page_fetch_suppression'")
+
+    def test_the_FIRST_counted_fetch_SEALS_page_fetched_with_the_band(self):
+        """Q-27, ratified 2026-08-07: `delivery.page_fetched` joins the
+        chain — on the FIRST counted fetch only (a per-fetch seal would
+        hand any stranger holding the URL an unbounded chain-append
+        primitive), with the ruled band: delivery_id, fetch_count,
+        first_fetched_at, and NOTHING about the requester."""
+        notice, rows, _ = self._sent_notice("seal")
+        token, delivery_id = rows[0]
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id FROM spine.notices WHERE "
+                        "notice_id = %s", (notice,))
+            card_id = cur.fetchone()[0]
+        self.client.get(f"/n/{token}")
+        self.client.get(f"/n/{token}")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "card_id = %s AND literal = "
+                        "'delivery.page_fetched'", (card_id,))
+            seals = cur.fetchall()
+        self.assertEqual(len(seals), 1,
+                         "the seal is not first-fetch-only — every tap "
+                         "appends to the chain, an abuse primitive on an "
+                         "unauthenticated URL")
+        payload = seals[0][0]
+        self.assertEqual(payload["delivery_id"], str(delivery_id))
+        self.assertEqual(payload["fetch_count"], 1)
+        self.assertIn("first_fetched_at", payload)
+        # THE BAND: nothing about the requester, ever. Asserted against
+        # the ruled words, not against a list read from the payload.
+        for banned in ("user_agent", "ua", "ip", "address", "geo",
+                       "location"):
+            self.assertNotIn(banned, payload,
+                             f"the seal carries {banned!r} — outside the "
+                             "ruled band")
 
     def test_the_TOKEN_is_a_capability_the_schema_freezes(self):
         notice, rows, _ = self._sent_notice("tok")

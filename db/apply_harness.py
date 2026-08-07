@@ -968,6 +968,29 @@ def main() -> int:
              " '2026-08-07');",
              user="postgres", expect_fail=True,
              named="send_policy_value_is_typed")
+        # 0076's re-witness — the widened allowlist is still a constraint
+        # on its NEW arm (Q-28's policy row), in both failure shapes.
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('page_fetch_suppression',"
+             " '{\"seconds\": \"soon\"}', 'probe', '2026-08-07');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('page_fetch_suppression',"
+             " '{\"second\": 10}', 'probe', '2026-08-07');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # and the RULINGS are rows, not comments: the ratified windows and
+        # the suppression seed carry the founder's own ratified_by. A
+        # ratification that only lived in prose would be the
+        # comment-as-false-specification class all over again.
+        assert psql(
+            "SELECT count(*) FROM spine.send_policy WHERE policy_key IN"
+            " ('fallback_cascade_window','quiet_hours',"
+            "'page_fetch_suppression') AND ratified_by LIKE 'founder%';",
+            user="postgres") == "3", \
+            "the 2026-08-07 rulings are not rows: expected all three " \
+            "policy keys ratified_by the founder"
         # 0075's re-witness — the deferral clock's own law. The lawful
         # moves are proven FIRST (a deferral set, then brought FORWARD),
         # so the refusal that follows cannot be mistaken for a column that

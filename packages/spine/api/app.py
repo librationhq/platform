@@ -13,6 +13,7 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import json
 import logging
 import os
 import uuid
@@ -399,7 +400,7 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
                         (tenant_id,))
             cur.execute(
                 "SELECT d.delivery_id, n.owner_ref, n.expiry, n.state, "
-                "       a.approver_ref, a.approved_at "
+                "       a.approver_ref, a.approved_at, n.card_id "
                 "FROM spine.delivery_projections d "
                 "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
                 "  AND n.notice_id = d.notice_id "
@@ -414,7 +415,7 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             # look identical from outside.
             raise HTTPException(404, "no such notice page")
         (delivery_id, owner_ref, expiry, notice_state,
-         approver_ref, approved_at) = row
+         approver_ref, approved_at, card_id) = row
         # **A NOTICE ENDS TWO WAYS, AND THE CLOCK IS THE RARER ONE.** The
         # first version of this read `expiry < now()` alone — and
         # `run_send` stamps `expiry = COALESCE(expiry, now() + 7 days)` on
@@ -443,8 +444,8 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             # not turn an emergency notice into a 500. Same rule as
             # `_safety_line_elevated` — our uncertainty is ours to carry.
             try:
-                _record_fetch(conn, tenant_id, delivery_id)
-                counted = True
+                counted = _record_fetch(conn, tenant_id, delivery_id,
+                                        card_id)
             # NAMED RESIDUAL, not an oversight: this catch is broad on
             # purpose (the page outranks the count, always), which means a
             # PERMANENT failure here — our own bug, not an outage — is
@@ -469,9 +470,10 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
         })
 
 
-def _record_fetch(conn, tenant_id: str, delivery_id) -> None:
+def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     """Record that this token was FETCHED — the honest ceiling of what a
     link tap can prove, and a seam the caller is expected to survive.
+    Returns whether a fetch was COUNTED (False = suppressed as prefetch).
 
     Deliberately does NOT touch `updated_at`. That column is the MOVER's
     clock and the sole input to `mark_ambiguous`'s sweep window
@@ -482,18 +484,60 @@ def _record_fetch(conn, tenant_id: str, delivery_id) -> None:
     forever — the reconciliation clock would never start for the one person
     whose outcome nobody knows.
 
+    **THE PREFETCH WINDOW (Q-28, ruled 2026-08-07: 10 seconds).** iOS and
+    Android fetch link previews ON RECEIPT, with no human present, so a
+    fetch inside the first seconds of the gateway accept is expected for
+    essentially every delivery and must not fill the record. The honest
+    anchor for "the moment the bytes arrived" is: `state` still
+    `gateway_accepted` AND `updated_at` inside the window — if the state
+    is still gateway_accepted, nothing has moved the row since the accept,
+    so `updated_at` IS the accept moment; any later move (a DLR, a sweep)
+    changes the state and the window closes with it. The seconds come from
+    the ratified policy row; a MISSING row counts everything
+    (suppression is the added feature, so its absence fails toward the
+    plain fact).
+
+    **THE FIRST COUNTED FETCH SEALS `delivery.page_fetched` (Q-27,
+    ratified 2026-08-07)** with the ruled band — delivery_id, fetch_count,
+    first_fetched_at, and NOTHING about the requester: no user-agent, no
+    IP, no geo. First-counted-only, because a per-fetch seal would hand
+    any stranger holding the URL an unbounded chain-append primitive, and
+    the row already carries the running count.
+
     The first fetch is a moment; later fetches are counted. `COALESCE`
     re-evaluates against the updated row after the lock releases, so a
     concurrent second fetch sees the first's value and re-dates nothing,
-    and no increment is lost.
+    and no increment is lost — and `RETURNING` tells THIS caller whether
+    it was the one that filled the moment.
     """
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE spine.delivery_projections SET "
-            "first_fetched_at = COALESCE(first_fetched_at, now()), "
-            "fetch_count = fetch_count + 1 "
-            "WHERE tenant_id = %s AND delivery_id = %s",
+            "UPDATE spine.delivery_projections d SET "
+            "first_fetched_at = COALESCE(d.first_fetched_at, now()), "
+            "fetch_count = d.fetch_count + 1 "
+            "WHERE d.tenant_id = %s AND d.delivery_id = %s "
+            "AND NOT (d.state = 'gateway_accepted' AND d.updated_at > "
+            "  now() - make_interval(secs => COALESCE((SELECT "
+            "    (p.value->>'seconds')::numeric FROM spine.send_policy p "
+            "    WHERE p.policy_key = 'page_fetch_suppression'), 0))) "
+            "RETURNING d.fetch_count, d.first_fetched_at",
             (tenant_id, delivery_id))
+        counted = cur.fetchone()
+        if counted is None:
+            return False
+        fetch_count, first_at = counted
+        if fetch_count == 1:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'delivery.page_fetched', %s)",
+                (tenant_id, card_id, json.dumps({
+                    "delivery_id": str(delivery_id),
+                    "fetch_count": fetch_count,
+                    "first_fetched_at": first_at.isoformat(),
+                    "_actor": {"type": "system_job",
+                               "ref": "api.notice_page"}})))
+        return True
 
 
 def _notice_html(owner_ref, expiry, approver_ref, approved_at,

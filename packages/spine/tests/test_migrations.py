@@ -260,6 +260,18 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `{"start": "9pm"}` cannot reach the send worker. Nothing that was
     # refused before is admitted now: the old two arms are byte-identical.
     "0075": ["DROP CONSTRAINT", "CREATE OR REPLACE FUNCTION"],
+    # 0076's DROP CONSTRAINT is the same declared act as 0075's, for the
+    # same reason one key over: the founder's Q-28 ruling (10-second
+    # prefetch suppression) needs a `page_fetch_suppression` policy row,
+    # and `send_policy_value_is_typed` is an ALLOWLIST that refuses any
+    # key nobody has typed — which is its job. Dropped and re-added WIDER
+    # in the same BEGIN; the five prior arms are byte-identical; the new
+    # arm carries the `?` two-valued presence test (a NULL CHECK ADMITS
+    # the row) and a >= 0 pin. Re-witnessed LIVE in db/apply_harness.py:
+    # named="send_policy_value_is_typed" on a malformed seconds value AND
+    # on a typo'd key, plus the ratified row itself proven present with
+    # the founder's own ratified_by.
+    "0076": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which
