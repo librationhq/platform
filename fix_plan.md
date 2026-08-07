@@ -328,12 +328,47 @@ sorted; checked items are pruned once their proof is in the record.*
 >   NOT INVENT — if none fits, the refusal names it a founder item);
 >   renders owner/approval/expiry honestly (the §5.6 triad) — API-served
 >   HTML at pilot (the designed page follows the design loop).
->   **D3 — SES email fallback (fake) + the CLASS-DEPENDENT fallback
->   mechanism**: urgent/safety-adjacent = parallel; routine = cascade
->   after the WINDOW (15min SUPPLIED VISIBLY until ratified — slate G);
->   QUIET HOURS (21:00–08:00 tenant-local + urgent override, SUPPLIED
->   VISIBLY until ratified — slate H); every suppression/deferral is a
->   recorded fact, never a silent drop.
+>   **D3 — MEASURED 2026-08-07, AND THE MEASUREMENT RESHAPED IT. Two of
+>   the three things this slice depends on DO NOT EXIST, and one of the
+>   two I planned to invent already has a ratified home.**
+>   (1) **The class the "class-dependent cascade" depends on is not on a
+>   notice.** Canon is explicit — ARCHITECTURE.md:631: *"each notice
+>   carries an urgency class"* — and no notice does. The enum itself is
+>   RATIFIED and built (`understand/contracts.py:192`:
+>   `routine|elevated|urgent|critical` + `safety_adjacent`, canon's U4 at
+>   ARCHITECTURE.md:261), and `walk.py:84` produces it and passes it to
+>   `route/resolve.py` for the SLA clocks — but it is a PARAMETER that
+>   dies with the call. It is persisted nowhere: not on the card, not on
+>   the routing decision, not on the notice. `assess_and_draft` never
+>   receives it. So D3 must carry U4's urgency ONTO the notice — reusing
+>   the ratified enum, inventing no vocabulary.
+>   (2) **The window and the quiet-hours window are NOT mine to hardcode
+>   — and they already have a ratified home.** `spine.send_policy`
+>   (0067) is exactly this: `policy_key` · `value` jsonb · `ratified_by`
+>   · `ratified_at`, holding `blast_radius_cap` (150, founder-ratified)
+>   and `global_send_freeze` (*"mechanism seeded unfrozen; throwing it is
+>   his POLICY"*). The 15-minute cascade window (slate G) and the
+>   21:00–08:00 quiet window (slate H) become SEEDED POLICY ROWS in that
+>   table with `ratified_by` naming them seeds awaiting his ratification
+>   — the 0067 precedent exactly, and the opposite of a literal buried in
+>   a worker.
+>   (3) **Quiet hours are "tenant-local" and there is NO tenant-local.**
+>   Canon says *"the tenant's CONFIGURED quiet-hours window"*;
+>   `spine.tenants` (0001) carries slug · display_name · synthetic ·
+>   activated_at · created_at and **no timezone**. A quiet-hours window
+>   cannot be evaluated without one, and I will not invent a campus's
+>   timezone — supplying a default silently holds a notice five hours too
+>   long, or wakes someone at 3am, for every campus not in it. **Q-31
+>   seated**; the mechanism is built to REFUSE-AND-RECORD rather than
+>   guess.
+>   Canon also binds two things the old line did not mention, both now in
+>   scope: *"the unreached timer runs from actual dispatch, so a held
+>   routine notice is never falsely counted unreached"*, and *a
+>   `harm_correction` re-notify is **NEVER** quiet-hours-held* (W13-1 —
+>   *"the confession outranks the comfort feature, always"*).
+>   BUILD: urgent/safety-adjacent = parallel; routine = cascade after the
+>   window; every suppression/deferral a recorded fact, never a silent
+>   drop.
 >   **D4 — inbound SMS intake**: webhook (fake inbound Twilio) → the SAME
 >   damper/tripwire path as member_web (source_channel='member_sms',
 >   tier='phone_matched' via the phone→member registry — a NEW mirror
@@ -7806,6 +7841,39 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-31 (P1) — QUIET HOURS ARE "TENANT-LOCAL" AND A TENANT HAS NO
+  TIMEZONE. I WILL NOT INVENT A CAMPUS'S CLOCK.** [raised 2026-08-07,
+  measured while opening G-23 D3]. Canon (ARCHITECTURE.md:631-634) binds a
+  routine notice to *"the tenant's **configured** quiet-hours window"* —
+  *"held for morning, not pushed to 400 phones at 2:14 AM"*.
+  `spine.tenants` (0001) carries slug · display_name · synthetic ·
+  activated_at · created_at and **no timezone**, and nothing anywhere in
+  the schema does.
+  **Why a default is the wrong answer, and not a small wrong one.** A
+  supplied-visibly timezone is unlike a supplied-visibly *window*: the
+  window is one number the whole product shares until you rule on it, but
+  a timezone is a FACT ABOUT ONE INSTITUTION, and a wrong one is wrong in
+  a direction nobody can see. Seed UTC and a California campus holds every
+  routine notice until 1:00 AM local and releases the morning batch at
+  4:00 PM. Seed the founder's own zone and every campus outside it is
+  quietly mis-served. The failure is silent, per-tenant, and looks exactly
+  like correct behaviour from the inside.
+  **What I built instead of guessing:** a nullable `spine.tenants.timezone`,
+  and a quiet-hours evaluation that REFUSES AND RECORDS when it is NULL
+  rather than assuming — the deferral carries the reason
+  ("tenant timezone not configured"), so an unconfigured campus produces a
+  visible, named gap instead of notices at 2:14 AM.
+  **What I need from you is which of two shapes this is.** My
+  recommendation: **the timezone joins the ACTIVATION CONSTRAINTS** —
+  `tenants.activated_at` is already documented as *"NULL until the
+  activation constraints hold (handoff channel · after-hours approvers ·
+  shield officer + backup)"*, which is the same kind of thing: a fact only
+  the campus can supply, without which we must not run. That makes the
+  refusal a startup-time failure a human fixes once, not a runtime surprise
+  during an incident. The alternative — treat it as ordinary tenant config
+  with a per-tenant default at onboarding — is less safe for exactly the
+  reason above: it can be skipped.
 
 - **Q-30 (P1) — NOTHING IN THE BUILT SYSTEM CAN END A NOTICE. §5.6's four
   endings have schema vocabulary and no act behind them.** [raised
