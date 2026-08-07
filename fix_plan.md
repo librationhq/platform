@@ -94,7 +94,57 @@ sorted; checked items are pruned once their proof is in the record.*
 >   outcome_ambiguous + stale-sending swept; suppression SEALED. Pins:
 >   67 surfaces / 318 triggers / 32 governed edges. The activation CAS
 >   stages no event (INTERPRETIVE CHOICE stated in send.py — the door
->   may refuse). (The original D1 spec:)** MEASURE FIRST: what
+>   may refuse). **THE DOOR REFUSED `eab4127` (2 blocking + 3 named; its
+>   probes are law) — CURE PASS NEXT FIRING, all conceded:**
+>   **F1 (P1) THE HALF-WALKED SHIELD:** a DECLARATION-ONLY person (step-4
+>   high_need — §5.5's most-at-risk) has reason_refs in
+>   `declared_dependencies`, NOT memberships — my join dropped them
+>   SILENTLY on the happy path (probe: signed 3, accepted 2, no row/seal/
+>   refusal; dispatched sealed recipient_count=2 vs signed 3, uncompared).
+>   CURE: resolve dep-refs through declared_dependencies→member_ref too +
+>   THE BELT: every signed trace yields a delivery row or the send REFUSES
+>   (count vs signed recipient_count). Over-resolution impossible (refs ⊆
+>   undeletable rows) — nobody unsigned reachable, hence P1 not P0.
+>   **F2 (P0-by-ladder) THE IN-FLIGHT FREEZE HOLE + OVERCLAIM:** freeze
+>   thrown after send 1/3 → sends 2,3 reached the adapter FROZEN (per
+>   item ≤149 more people post-emergency-stop). CURE: the freeze legs ride
+>   `_move(queued→sending)`'s WHERE (same COALESCE SQL; missing-global=
+>   frozen); on refusal the loop STOPS typed (EpochStale), remainder stays
+>   queued for the reconciler; the FOUR overclaiming sentences corrected
+>   (commit history stands; ledger + docstrings + test name say the truth:
+>   frozen-at-claim witnessed AND frozen-mid-loop stops at the next move).
+>   **F3 (P1) THREE CRASH SCHEDULES, NO RECOVERY:** (i) mid-loop death →
+>   queued-forever rows + dispatching-forever notice (blocks card
+>   terminals!); (ii) death between proceed_to_wire and the dispatch txn →
+>   outbox 'executed', nothing done; (iii) mark_ambiguous stealing a row
+>   mid-adapter-call (threshold < in-flight time) → CAS kill + strand.
+>   CURE: `resume_send(conn, tenant, outbox/notice, adapter)` — picks up a
+>   'dispatching' notice's queued rows (freeze-checked per F2), finishes
+>   activation; covers (i)+(ii); (iii) documented operational floor
+>   (threshold ≥ adapter timeout) + all three schedules NAMED in send.py.
+>   **F4 (P2) THE GUARD SHAPE NOT CARRIED:** 0070 carries it — contacts:
+>   supersede-ENFORCED (no in-place endpoint/opted_out rewrite — a STOP is
+>   a superseding row), TRUNCATE guard (0055's statement-level shape),
+>   one-live per (member,channel) partial unique (0056's shape);
+>   deliveries-successor: no-DELETE + TRUNCATE guard + transition-guard
+>   trigger (only the lawful _move edges).
+>   **F5 (P2) THE INCUMBENT I NEVER FOUND:** `spine.delivery_projections`
+>   (0006!) — per notice×recipient×channel WITH the RATIFIED §5.6a
+>   honesty ceiling (confirmed_read ONLY on in_app/push/voice — SMS may
+>   NEVER claim read; harness-exercised named=delivery_honesty_ceiling).
+>   CURE = CONSOLIDATION, not a parallel truth: 0070 EXTENDS the incumbent
+>   (adds queued/sending pre-wire states + carrier_delivered (the DLR fact,
+>   distinct from confirmed_read) + endpoint/attempt_count/detail cols +
+>   the UNIQUE; the CHECK widening is an L6 ALLOWED_WEAKENINGS entry with
+>   reasons + a named= re-witness in the harness) and DROPS my one-commit-
+>   old spine.deliveries; the worker moves onto the incumbent; my
+>   'suppressed' → its 'endpoint_suppressed'; the ceiling holds by schema.
+>   **F6 (P3s):** expiry into the dispatched seal payload; activation CAS
+>   rowcount check; late-carrier-contradiction recordability → D4;
+>   activation choice ADMITTED w/ the door's stronger citation
+>   (INTERNAL_ACTIONS). Pins will move again (deliveries dropped:
+>   surfaces 67→66; its 2 FKs −8 triggers; −1 governed edge; the
+>   incumbent's edge already counted). (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
 >   queued → provider_accepted → carrier_delivered / failed — likely a
