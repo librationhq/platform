@@ -13,6 +13,10 @@ from packages.spine.store.envelope import content_commitment, ensure_envelope
 _ALLOWED_CHANNELS = {
     "member_web", "operator_console", "coordinator_relay", "campus_email",
     "outage_page", "perception_self_report",
+    # Card 2 (the founder's channel pivot, 2026-08-05): SMS is a
+    # REPORTING channel by his ruling — 0078 widened the schema CHECK by
+    # exactly this word.
+    "member_sms",
 }
 _ALLOWED_TIERS = {
     "authenticated_member", "operator", "coordinator_relay",

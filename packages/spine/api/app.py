@@ -30,6 +30,7 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth)
 
@@ -127,6 +128,54 @@ class ReportIn(BaseModel):
     # was the same class one field over, and it was being SEALED. What
     # this channel's provenance is, the server knows and the client does
     # not get to claim.
+
+
+SMS_CHANNEL = "member_sms"
+
+#: §5.1a(i): every intake surface renders a standing 911/campus-safety
+#: line, ALWAYS, before any classification. The SMS reply IS this
+#: surface's screen, so the line rides every reply this webhook returns.
+SMS_SAFETY_LINE = ("If this is an emergency, call 911 or campus safety "
+                   "now.")
+
+#: §5.1a(ii)'s redirect, leading the reply when the tripwire fires — the
+#: SMS cannot render an interstitial, so the reply's FIRST words are it.
+SMS_EMERGENCY_REDIRECT = (
+    "If this is an emergency, call 911 or campus safety now — do not "
+    "wait for this channel. Your report was still received.")
+
+#: The anti-oracle STOP confirmation: ONE text whether the number matched
+#: a member or not. A confirmation that varies is a member-directory
+#: lookup for anyone holding a phone.
+SMS_STOP_REPLY = ("You are opted out of campus notices by text. Reply "
+                  "START to opt back in. " + SMS_SAFETY_LINE)
+SMS_START_REPLY = ("You are opted in to campus notices by text. Reply "
+                   "STOP to opt out. " + SMS_SAFETY_LINE)
+SMS_HELP_REPLY = ("Campus notices: reply STOP to opt out, START to opt "
+                  "in. To report a campus issue, describe it in a "
+                  "message. " + SMS_SAFETY_LINE)
+
+
+class SmsInboundIn(BaseModel):
+    """The inbound webhook's body — fake-Twilio shape (From/Body), typed.
+
+    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY:** the real
+    endpoint validates Twilio's request signature at the wire gate (the
+    founder's creds); until then anything that can reach this port can
+    claim any From number. That is why the STOP reply is an anti-oracle,
+    why a match never raises the TIER, and why nothing here sends — the
+    reply is RETURNED text the outbound seam carries later.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    from_number: str = Field(min_length=5, max_length=32)
+    body: str = Field(min_length=1, max_length=20_000)
+
+
+class SmsInboundOut(BaseModel):
+    reply: str
+    disposition: Literal["admitted", "queued", "consent", "help"]
+    emergency_redirect: bool = False
 
 
 class ReportOut(BaseModel):
@@ -332,6 +381,123 @@ OVER_STATES = {
 }
 UNKNOWN_STATE = ("The status of this notice could not be determined, so "
                  "this page does not say whether it is still in effect.")
+
+
+@app.post("/webhooks/sms/inbound", response_model=SmsInboundOut)
+def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
+    """D4 — the inbound half of the founder's channel pivot. A member
+    texts the campus number; the message walks THE SAME damped intake
+    path as the web form — same tripwire, same damper, same sealed
+    literals — with the §5.1a safety line on every reply.
+
+    **THE TIER IS `unverified`, DELIBERATELY.** The ratified vocabulary
+    (canon + 0004's CHECK) has no `phone_matched`, and inventing one is
+    the D6-P0 class on the intake side. The phone-match is recorded as
+    PROVENANCE (`endpoint_matched`) — "a tier is provenance, never a
+    verdict" — and Q-36 asks the founder whether a ratified word should
+    exist. A spoofable From header could not honestly claim more.
+
+    **STOP/HELP/START run FIRST (TCPA; canon: "opt-out honored ≤10
+    business days by automation" — this automation honors it in
+    seconds).** STOP supersedes the live contact row THEN inserts the
+    opted-out row — the one-live index refuses the other order. The
+    consent replies are anti-oracles: one text, matched or not.
+
+    Nothing here SENDS: the reply is returned text; the outbound seam
+    carries it at the wire gate.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    keyword = body.body.strip().upper()
+    if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
+                   "QUIT"):
+        _sms_consent(tenant_id, body.from_number, opted_out=True)
+        return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
+    if keyword in ("START", "UNSTOP", "YES"):
+        _sms_consent(tenant_id, body.from_number, opted_out=False)
+        return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
+    if keyword in ("HELP", "INFO"):
+        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
+
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            # the structural lint's own law, and it caught this line's
+            # first version: a set computed from a tenant-scoped table
+            # without asserting the session tenant reads EMPTY under an
+            # unset GUC, and "no match" would be silently false.
+            assert_session_tenant(cur, tenant_id)
+            # the phone-match FACT — provenance, never a tier. EXISTS
+            # only: the report carries no member_ref, because the match
+            # is a claim about the ENDPOINT and minimization says the
+            # minimum that makes it true.
+            cur.execute(
+                "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
+                "WHERE tenant_id = %s AND channel = 'sms' AND "
+                "endpoint = %s AND superseded_at IS NULL)",
+                (tenant_id, body.from_number))
+            matched = cur.fetchone()[0]
+        out = submit_report(
+            conn, tenant_id=tenant_id,
+            source_channel=SMS_CHANNEL,
+            reporter_ref=body.from_number,
+            verification_tier=_witnessed_tier(),
+            content_text=body.body,
+            occurred_at=None,
+            provenance={**_server_provenance(),
+                        "source": SMS_CHANNEL,
+                        "endpoint_matched": bool(matched)})
+    hit = tripwire_hit(body.body)
+    elevated = _safety_line_elevated()
+    disposition = ("admitted" if out["disposition"] == "admitted"
+                   else "queued")
+    if hit or elevated:
+        # §5.1a(ii)/(iv): the redirect LEADS the reply — an SMS has no
+        # interstitial, so its first words are the elevation.
+        reply = (SMS_EMERGENCY_REDIRECT + " "
+                 + ("Your report was received."
+                    if disposition == "admitted" else
+                    "Your report was received and is queued — it is not "
+                    "yet processed."))
+    else:
+        reply = (("Your report was received. " if disposition == "admitted"
+                  else "Your report was received and is queued — it is "
+                       "not yet processed. ")
+                 + SMS_SAFETY_LINE)
+    return SmsInboundOut(reply=reply, disposition=disposition,
+                         emergency_redirect=bool(hit or elevated))
+
+
+def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
+    """The member's own consent act, recorded on the contact mirror.
+
+    SUPERSEDE-THEN-INSERT, per matched member row: the one-live index
+    (`contacts_one_live_per_member_channel`) refuses the reversed order,
+    which is witnessed both ways. The new row's `source` says the belief
+    came from the member's own SMS — the mirror records who told us, and
+    here the source is the person themself. An UNMATCHED number writes
+    nothing (there is no member row to supersede and no belief to hold),
+    and the caller's reply is identical either way — the anti-oracle.
+    """
+    with _conn() as conn:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "UPDATE spine.member_contacts SET superseded_at = now() "
+                "WHERE tenant_id = %s AND channel = 'sms' AND "
+                "endpoint = %s AND superseded_at IS NULL "
+                "RETURNING member_ref, endpoint",
+                (tenant_id, endpoint))
+            live = cur.fetchall()
+            for member_ref, ep in live:
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at, opted_out) VALUES (%s,%s,'sms',%s,"
+                    "'member_sms_stop',now(),now(),%s)",
+                    (tenant_id, member_ref, ep, opted_out))
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)

@@ -1013,6 +1013,21 @@ def main() -> int:
             "policy_key = 'blast_radius_cap';",
             user="postgres") == "150", \
             "the ratified blast-radius cap moved (founder, 2026-08-06)"
+        # 0078's re-witness — the ruled word lands; an unruled one dies
+        # by the constraint's own name.
+        psql("INSERT INTO spine.reports (tenant_id, card_id, "
+             "source_channel, reporter_ref, verification_tier, "
+             "content_text, provenance, intake_priority) VALUES "
+             f"('{TENANT}', '{card}', 'member_sms', '+15550145', "
+             "'unverified', 'probe: the pivot reaches the vocabulary', "
+             "'{}', 'normal');", tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.reports (tenant_id, card_id, "
+             "source_channel, reporter_ref, verification_tier, "
+             "content_text, provenance, intake_priority) VALUES "
+             f"('{TENANT}', '{card}', 'member_fax', '+15550145', "
+             "'unverified', 'probe: no ruling covers this word', "
+             "'{}', 'normal');", tenant=TENANT, user="spine_app",
+             expect_fail=True, named="reports_source_channel_check")
         # 0077's re-witness — the ONE edge a notice's ending needs, and
         # the proof the widening is one edge rather than a hole. The
         # lawful move goes WITH its reason (the ending's own shape); the
@@ -1254,10 +1269,16 @@ def main() -> int:
              tenant=T2, user="spine_app")
         # BOTH rows must really exist first — otherwise "sees 1" is an
         # empty witness that a failed INSERT would satisfy just as well.
-        assert psql("SELECT count(*) FROM spine.reports;") == "2", \
-            "two tenants' reports must both exist for the probe to mean anything"
+        # counts updated for 0078's probe row (one member_sms report in
+        # tenant A, inserted above): 3 total, tenant A sees 2. The pin
+        # stays a pin — the numbers moved because a NEW same-tenant row
+        # exists, not because isolation loosened, and tenant B's 1 and
+        # no-context's 0 are the isolation halves that must not move.
+        assert psql("SELECT count(*) FROM spine.reports;") == "3", \
+            "both tenants' reports + the 0078 probe row must exist for " \
+            "the probe to mean anything"
         assert psql("SELECT count(*) FROM spine.reports;", tenant=TENANT,
-                    user="spine_app") == "1", "tenant A sees ONLY its own report"
+                    user="spine_app") == "2", "tenant A sees ONLY its own reports"
         assert psql("SELECT count(*) FROM spine.reports;", tenant=T2,
                     user="spine_app") == "1", "tenant B sees ONLY its own report"
         assert psql("SELECT count(*) FROM spine.reports;",

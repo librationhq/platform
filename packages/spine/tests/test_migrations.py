@@ -307,6 +307,16 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # (queued→confirmed_read) still refused named="no such edge" —
     # proving the widening is one edge, not a hole.
     "0077": ["CREATE OR REPLACE FUNCTION"],
+    # 0078's DROP CONSTRAINT is the source-channel CHECK, dropped only to
+    # be re-added ONE WORD WIDER: `member_sms`. The authority is the
+    # founder's Card 2 ruling (the channel pivot — "Messages for
+    # reporting incidents"), implemented exactly as ruled: no other
+    # channel rides along, and the six prior words are byte-identical.
+    # (The TIER deliberately did NOT widen — no ruling covers it; Q-36.)
+    # Re-witnessed LIVE in db/apply_harness.py: a member_sms report row
+    # lands, and an UNRULED channel word still dies by the constraint's
+    # own name, named="reports_source_channel_check".
+    "0078": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which
