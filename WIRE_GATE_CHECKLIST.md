@@ -1,0 +1,155 @@
+# WIRE-GATE CHECKLIST — the founder's one-sitting session
+
+*Ruling 10 (card 4, 2026-08-08): every decision on the path from the
+sandbox to a real phone, pre-measured, so you clear your side in one
+sitting instead of piecemeal. Nothing here is a build I can do alone —
+each item is a credential only you hold, an edit only your hand may make,
+or a covenant call only you can rule. After you act, the line says what I
+do next.*
+
+**How to read this:** each item is `[ ] TITLE — what · why · YOUR MOVE ·
+MY MOVE AFTER · my recommendation`. Do them top to bottom; the order is
+dependency order. Items 1 is CI-unblocking and independent — do it first
+even if you stop there.
+
+---
+
+## 0 · UNBLOCKS EVERYTHING TODAY (do this first, standalone)
+
+- [ ] **1 · Raise the gate runner cap 900s → 1800s (Q-24, already ruled
+  yours).**
+  *What:* the oracle wraps each gate step in a 900-second timeout. The
+  test suite has grown to **~880s** and now trips that cap under any
+  load — four real trips on 2026-08-08 alone. Every gate is currently a
+  coin-flip between a real result and a timeout that looks identical to a
+  failure.
+  *Why only you:* `evals/run_evals.py` is **materialized from an embedded
+  block in the constitution** and the drift check refuses any edit I make
+  to it. The master is yours.
+  **YOUR MOVE:** in `~/Work/Libration Docs/1_Truth/3_Engineering.md`,
+  **line 1044**, change `timeout=900` → `timeout=1800`. One character
+  cluster. (This is the ONLY change; nothing else on that line moves.)
+  **MY MOVE AFTER:** I rematerialize `evals/run_evals.py:144` to
+  byte-match, the drift check goes green, and gates stop flapping.
+  *Recommendation:* **do this first, tonight if you can.** It is the
+  single thing standing between every finished slice and a clean green.
+
+---
+
+## 1 · THE VALUE SLATE (supplied-visibly seeds awaiting your ratification)
+
+Every number the system needs but no one has ruled runs today as a
+**seed** — a real, testable value carrying `ratified_by = "SEED AWAITING
+RATIFICATION"` in its own record, never a silent default. Ratifying one is
+a one-row policy update or a one-line confirmation; the mechanism is
+already live either way.
+
+- [x] **G · cascade window = 15 min** — RATIFIED as seeded 2026-08-07.
+- [x] **H · quiet hours = 21:00–08:00 tenant-local** — RATIFIED 2026-08-07.
+- [ ] **F · the E9.2 second-approval ceremony** — a send over the
+  blast-radius cap (150) requires a *distinct second* named human's
+  approval. The cap and the fence exist and refuse over-cap sends today;
+  the *ceremony* (who the second approver is, how they are summoned, the
+  UI) is unbuilt.
+  **YOUR MOVE:** rule the ceremony's shape (or confirm "cap-refuse only,
+  no ceremony until pilot"). **MY MOVE:** build it to your ruling.
+  *Recommendation:* for the pilot, **cap-refuse-only is honest** — an
+  over-cap send simply cannot go until the cap is raised by a named human
+  with a reason; the full two-person ceremony is a post-pilot ladder rung.
+- [ ] **I · the live-model budget = $200/mo** — the breaker that trips the
+  AI runtime when spend crosses the ceiling. Seeded at $200/mo (D5).
+  **YOUR MOVE:** confirm $200 or name the number. **MY MOVE:** it is a
+  policy row; your number lands with a version bump.
+- [ ] **J · Twilio toll-free verification + SES domain** — see §2.
+- [ ] **A–E · the remaining slate** — parked; none blocks the wire. I
+  will surface each with a measured recommendation when its slice opens.
+
+---
+
+## 2 · THE REAL WIRE (credentials only you hold)
+
+Nothing in the repo can reach a phone or a mailbox until these land. The
+live Cloudflare deploy already **skips cleanly** without them and `main`
+stays green — the wire never hard-fails for being unwired.
+
+- [ ] **2a · Twilio account + a toll-free number + 10DLC/TF verification.**
+  *Why:* the FCC's Higher-Education/Account-Notifications use classes and
+  the branded short domain (canon §5.6a, ARCHITECTURE.md:833). The SMS
+  adapter is a witnessed **seam** (`notify/sms.py`); the real Twilio
+  client lands behind it.
+  **YOUR MOVE:** provision the account + TF number, complete verification,
+  and drop the credentials in the deploy secrets (I will name the exact
+  secret keys when the adapter lands). **MY MOVE:** the real adapter,
+  witnessed the understand-client way against a local fake that stalls,
+  refuses, and dies mid-call — never against the live carrier.
+- [ ] **2b · Twilio request-signature validation.** The inbound webhook
+  (`POST /webhooks/sms/inbound`) is **unauthenticated in the sandbox and
+  says so** — today anything reaching the port can claim any `From`. The
+  real endpoint validates Twilio's signature.
+  **YOUR MOVE:** none beyond 2a (the signing secret rides the Twilio
+  creds). **MY MOVE:** the validation middleware — this is what closes the
+  spoofed-STOP / spoofed-START surface the D4 door named, and it gates
+  **Q-36** (a `phone_matched` tier only becomes honest once a match is
+  signature-verified).
+- [ ] **2c · SES domain + the campus-subdomain sending identity.** Email
+  is the fallback channel; the adapter is a seam (`notify/email.py`).
+  **YOUR MOVE:** verify the SES domain, set up the sending identity under
+  the 2024+ bulk-sender rules. **MY MOVE:** the real SES adapter + the
+  bounce/DLR webhook (which also makes email's honesty rung real — see the
+  docketed email-rung item).
+- [ ] **2d · the AWS runway (the deploy target for the live model + SES).**
+  **YOUR MOVE:** the AWS account/role. **MY MOVE:** the runway slice, itself
+  door-reviewed before anything live runs on it.
+
+---
+
+## 3 · COVENANT CALLS THAT MUST BE RULED BEFORE A REAL SEND
+
+These are not credentials — they are decisions only you can make, and each
+is **blocking a real wire** (a person could be wrongly reached or wrongly
+missed if it ships unruled).
+
+- [ ] **Q-37 (P1, BLOCKING) · the endpoint-keyed suppression table.** An
+  unmatched STOP (a number the SIS mirror does not yet know) has nowhere
+  to record its opt-out, so a later sync could text a number that opted
+  out — the one TCPA promise we must not break.
+  *Recommendation:* **build `spine.channel_suppressions`** (append-only,
+  endpoint-keyed, consulted at mint) as the first honesty-backlog item. I
+  can build it on your "yes" — it needs your ruling only because it is a
+  new table with its own immutability laws, not because it needs a
+  credential.
+- [ ] **Q-38 (P1) · the emergency carve-out's exact class boundary.** A
+  consent opt-out must never silence an emergency (built: safety_adjacent
+  / urgent / critical override; routine / elevated honor). Confirm the
+  band, or move `elevated` across.
+  *Recommendation:* **confirm as built** — an opt-out is a stronger act
+  than a quiet-hours preference, and `elevated` is the ambiguous middle
+  that should honor it, exactly as Q-32 ruled for quiet hours.
+- [ ] **Q-25 (P2) · the kill switch keeps no named human.** The global and
+  per-tenant send-freeze rows record *what* and *when* but not *who* threw
+  the gravest switch in the system.
+  *Recommendation:* **add a named-human + reason to the freeze act** — the
+  covenant's "a named human always in the loop" applies most to the switch
+  that stops everyone; I can build it on your "yes".
+- [ ] **Q-26 · a member's withdrawal vs a human's signature** — RULED
+  2026-08-07 (the member's side; as built). No action; listed so the wire
+  gate's covenant ledger is complete.
+- [ ] **band-aware fence design.** The §5.7 authorization epoch is
+  witnessed across the multi-hour hold (Q-33). The *band-aware* refinement
+  — which epoch changes bind which urgency bands — is a design you flagged
+  for the wire gate.
+  *Recommendation:* I will bring a measured design when D5's live model
+  makes the bands load-bearing; it is not blocking until a real send runs.
+
+---
+
+## 4 · THE DONE BAR FOR "REALLY LIVE"
+
+A real send is lawful only when **all of**: item 1 (green gates), §2a–2d
+(the wire), Q-37 (the suppression table), and Q-38 + Q-25 (the covenant
+calls) are complete. Until then the system is a **provably-correct
+sandbox** — every screen marked non-production, every person fictional,
+no bytes leaving — which is exactly what it should be while these land.
+
+*Maintained by the build loop; each ruling you make moves an item from
+`[ ]` to `[x]` here and in `fix_plan.md`'s queue.*
