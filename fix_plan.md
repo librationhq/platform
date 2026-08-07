@@ -288,6 +288,18 @@ sorted; checked items are pruned once their proof is in the record.*
 >   record crash = outcome_ambiguous — the module's own law). DLR webhook
 >   handler updates carrier state (INSERT-only episode rows or
 >   UPDATE-with-history — measure the store's grain first).
+>   **D2 — ✅ DONE + DOOR-CONFIRMED 2026-08-07** (`ecc9465` build →
+>   `3668e9f` door 1, 11 findings → `71bbc55` door 2, 4+3 → `186181c`
+>   door 3, which found NO reachable behavioural defect, refused on the
+>   record, and escalated **Q-30** — nothing in this system can end a
+>   notice. Three doors, 16 sabotages (one went SILENT and was the cure
+>   written for that very class). Migrations `0073`+`0074`. Residuals all
+>   docketed, none silent: **Q-27** (no honest chain literal for a
+>   page-fetch — nothing is sealed), **Q-28** (bot-filtering is in canon,
+>   is NOT built, needs the founder's N — so `fetch_count` is NOT reach),
+>   **Q-29** (a leaked token has no rotation cure), **Q-30** (the four
+>   ratified endings have no acts; my recommendation is D6).) The spec
+>   that produced it, kept for the record:
 >   **D2 — MEASURED 2026-08-07, AND CANON ALREADY RULED THE HARD PART.**
 >   §5.6a's per-channel evidence table (ARCHITECTURE.md:785+) says for
 >   SMS: confirmed-read = **"never — link-tap proxy only, bot-filtered,
