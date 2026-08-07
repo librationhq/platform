@@ -7901,6 +7901,22 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-36 (P3) — SHOULD A `phone_matched` VERIFICATION TIER EXIST?**
+  [raised 2026-08-07, D4]. Your Card 2 ruling made SMS a REPORTING
+  channel, and 0078 widened the channel vocabulary with exactly that word
+  on your authority. The TIER is a different question no ruling covers:
+  the ratified ladder (canon + 0004's CHECK) is `authenticated_member ·
+  operator · coordinator_relay · email_domain_verified · unverified`, and
+  inbound SMS enters as `unverified` with the phone-match recorded as
+  PROVENANCE (`endpoint_matched: true`) — "a tier is provenance, never a
+  verdict", and a spoofable From header could not honestly claim more
+  anyway. **What I need from you:** should a `phone_matched` rung exist
+  between `unverified` and `email_domain_verified` (my recommendation:
+  yes, once Twilio signature validation lands at the wire gate — a
+  signature-verified match is real provenance; before that, no), or is
+  unverified-plus-provenance the permanent answer? Not blocking: triage
+  can already read the provenance fact.
+
 - **Q-35 (P3) — MAY A SWEEPER EXPIRE A NOTICE ON THE CLOCK A HUMAN
   ALREADY SET?** [raised 2026-08-07, D6]. The expire act is built
   HUMAN-ACTORED: canon calls expiry "the honest lifecycle end" and says
@@ -7982,6 +7998,30 @@ sorted; checked items are pruned once their proof is in the record.*
   channel; lawful under duplicates-over-drops, prose corrected everywhere
   it claimed otherwise; cancel-on-sibling-delivered docketed with D4's
   DLR ingestion.
+
+> **⚡ FOUNDER RULINGS 2026-08-08 (five more, via card 4 — each my first
+> recommendation except where noted):**
+> 9. **THE NEXT ARC: the CONSOLE DESIGN LOOP OPENS (his) + I build the
+>    HONESTY BACKLOG autonomously** — harm_correction (the confession
+>    machinery), restore-reach/unreached escalation, Q-29's rotation act
+>    — while he iterates console visions to "Locked — build it". I
+>    prepare the console VISION MATERIALS (the queue, evidence, the
+>    approve/resolve/withdraw acts with reasons, the freeze switch — the
+>    API halves all exist).
+> 10. **THE WIRE GATE runs as ONE PREPARED SESSION**: I build a
+>    WIRE-GATE CHECKLIST doc — every decision pre-measured with recs,
+>    every exact edit line (the 1800s cap at the top), every credential
+>    slot named — and he executes it in one sitting.
+> 11. **Q-26 RULED — THE MEMBER'S SIDE CONFIRMED**: a revoked declarant
+>    is withheld and recorded, never messaged; the signature governs
+>    everyone who did not withdraw. As built and witnessed since D1.
+> 12. **Q-34 RATIFIED — `delivery.release_refused`** joins 0002's
+>    vocabulary (a migration adds the literal; release_deferred seals the
+>    refusal it already writes onto rows).
+> 13. **Q-35 RULED — the sweeper MAY expire** a notice on the human-set
+>    clock: actor = the system job, the seal's reason citing the expiry
+>    it enforces. (Q-36 was NOT selected and stays OPEN in the queue —
+>    not ruled either way.)
 
 > **⚡ FOUNDER RULINGS 2026-08-07 (eight, via two cards — each was my first
 > recommendation, chosen with the second laid beside it):**
