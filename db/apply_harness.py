@@ -896,6 +896,57 @@ def main() -> int:
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="all history, not fields")
+        # 0073's re-witness — THE INVERSION, proven the only way it can be:
+        # on a column that DID NOT EXIST when any enumeration was written.
+        # 0072's comment claimed the freeze inverted; its code listed the
+        # seven frozen columns by name, so `page_token` would have been
+        # freely rewritable the day it landed — and a rewritable capability
+        # token is a page whose address can be reassigned to another
+        # person's notice. 0073 compares the whole row in jsonb, so this
+        # refusal is structural: every column added after today is frozen
+        # until someone widens the mutable list in a migration a reviewer
+        # reads. (Not shadowed: the unique index only speaks on collision,
+        # and gen_random_uuid() does not collide.)
+        psql("UPDATE spine.delivery_projections SET"
+             " page_token = gen_random_uuid()"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="all history, not fields")
+        # The open record's own two laws, each with its lawful move proven
+        # first so the refusal cannot be mistaken for a column that simply
+        # never accepts a write.
+        psql("UPDATE spine.delivery_projections SET first_opened_at = now()"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET"
+             " first_opened_at = '2026-01-01T00:00:00Z'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="never re-dated")
+        psql("UPDATE spine.delivery_projections SET open_count = 5"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET open_count = 1"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-4';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="counted forward only")
+        # 0073's contacts half — D1's docketed residual. `as_of` BEFORE
+        # `now()` (so 0072's future-belief law stays silent) but AFTER
+        # `mirrored_at`: the source could not have told us something it had
+        # not yet believed. A fresh member_ref keeps the one-live partial
+        # index out of it.
+        psql("INSERT INTO spine.member_contacts (tenant_id, member_ref,"
+             " channel, endpoint, source, as_of, mirrored_at) VALUES"
+             f" ('{TENANT}', 'member-fictional-5', 'sms', '+15550197',"
+             " 'sis.contacts', now() - interval '1 minute',"
+             " now() - interval '1 hour');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="as-of after it was mirrored")
         psql("INSERT INTO spine.member_contacts (tenant_id, member_ref,"
              " channel, endpoint, source, as_of, mirrored_at,"
              f" superseded_at) VALUES ('{TENANT}', 'member-fictional-3',"

@@ -166,6 +166,38 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # named="all history, not fields" (the two-step bypass, refused at
     # step one).
     "0072": ["CREATE OR REPLACE FUNCTION"],
+    # 0073 replaces BOTH bodies, and the delivery one is here because **the
+    # entry above describes a property 0072's code did not have.** It says
+    # the replacement "INVERTS the list — it names the five columns that MAY
+    # change and freezes every other, so a column added later is immutable
+    # until someone deliberately widens it." 0072's body then compared the
+    # SEVEN FROZEN COLUMNS BY NAME, so a column added later was in fact
+    # freely mutable — the exact opposite. The claim was untestable while no
+    # new column existed; D2 adds three, and the convenient reading (they
+    # are silently mutable, which is what the open-recording wants) is why
+    # the gap had to be found BEFORE the columns landed. 0073's body does
+    # the compare in jsonb — `to_jsonb(NEW) - mutable` against
+    # `to_jsonb(OLD) - mutable` — so the inversion is real and structural:
+    # every column that is not named mutable is frozen, including every
+    # column added after today. It STRENGTHENS on every axis except the
+    # three keys it deliberately opens (`first_opened_at`, `open_count`,
+    # both needed for the notice page's open record, and they carry their
+    # own fills-once / forward-only laws in the same body).
+    # The contacts replacement pays D1's docketed residual: 0072 built the
+    # `as_of > now()` half of 0050's freshness law and not the
+    # `as_of > mirrored_at` half, so a source could be recorded as having
+    # told us something before it believed it.
+    # Re-witnessed LIVE in db/apply_harness.py by the refusals' OWN WORDS:
+    # named="all history, not fields" ON `page_token` — a column that did
+    # not exist when any enumeration was written, which is the only probe
+    # that can prove an inversion rather than a longer list;
+    # named="never re-dated" (the first open fills once),
+    # named="counted forward only" (opens never decrement), and
+    # named="as-of after it was mirrored" (the contacts half — its sentence
+    # was reworded so the cited fragment sits on ONE line of the migration:
+    # a `named=` split across two SQL literals still matches the RUNTIME
+    # error, but a citation a reviewer cannot grep is half a citation).
+    "0073": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE FUNCTION"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

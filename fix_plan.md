@@ -7795,6 +7795,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **Q-27 (P2) — THE PROOF CHAIN HAS NO WORD FOR "SOMEONE OPENED THE
+  NOTICE PAGE," SO THE OPEN IS NOT SEALED.** [raised 2026-08-07, G-23 D2].
+  The notice page records each open on the delivery row (`first_opened_at`,
+  `open_count`) but seals **nothing** into `spine.events`, because 0002's
+  ratified vocabulary has no literal that would be true. All eighteen were
+  measured, not guessed: `delivery.state_changed` (a lie — the state does
+  not move, and by §5.6a's SMS rule it must not: "never — link-tap proxy
+  only"), `delivery.endpoint_suppressed`, `delivery.post_gap_attested`,
+  `delivery.reconciled_send`, `delivery.resent_on_ambiguity`,
+  `delivery.suppressed_shadow` (zero-send mode), and the twelve
+  `notice.*` literals, which are all about the notice's own life, not a
+  recipient's act. **I did not invent one** — a fabricated literal is a
+  word the chain would then vouch for forever.
+  **What I need from you is the word, and its honesty band.** My
+  recommendation: `delivery.page_fetched` — because that is literally all
+  we know. Not `opened` (a handset or carrier PREFETCH fetches links with
+  no human present), not `read`, and never anything with "engagement" in
+  it. The event's payload would carry the delivery_id, the count, and the
+  first-fetch time — **no user-agent, no IP, no geo**: the shield says the
+  minimum that makes the fact true, and none of those make it truer.
+  **Not blocking** — the fact is durable on the row today and folds into
+  the chain the day you ratify a word, with no data lost in between. But
+  it should be ruled before the pilot, because a pilot campus WILL ask
+  "how many people saw it?" and the answer must be a sealed fact with a
+  name that does not overclaim.
+
 - **Q-26 (P1) — WHEN A MEMBER WITHDRAWS AFTER A HUMAN HAS SIGNED, WHOSE
   ACT WINS?** [raised 2026-08-07, the G-23 D1 re-door's F7]. Two ratified
   laws meet: **the signed audience is immutable** (the approver signed a

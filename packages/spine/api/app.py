@@ -20,7 +20,8 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from packages.spine.console.queue import (
@@ -288,6 +289,116 @@ def create_report(body: ReportIn) -> ReportOut:
                      report_id=out["report_id"],
                      emergency_redirect=(overlay == "engaged"),
                      safety_line_elevated=elevated)
+
+
+@app.get("/n/{token}", response_class=HTMLResponse)
+def notice_page(token: uuid.UUID) -> HTMLResponse:
+    """THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
+    recipient meets what a named human approved.
+
+    **WHAT THE OPEN IS, AND IS NOT — canon ruled this, not me.** §5.6a's
+    per-channel evidence table says of SMS: confirmed-read is *"never —
+    link-tap proxy only, bot-filtered, branded short domain"* (email:
+    "never claimed"). So this endpoint records the open as a FIRST-PARTY
+    PROXY FACT on the delivery row (`first_opened_at`, `open_count`) and
+    performs NO state move: nothing here can make a row say
+    `confirmed_read`, and the schema would refuse it anyway. A tap is not
+    a read — a handset or carrier PREFETCH opens links with no human
+    present, and a forwarded link is opened by someone who is not the
+    recipient. The record says what it knows: this token was fetched, N
+    times, first at T.
+
+    **NOT SEALED INTO THE PROOF CHAIN, AND THE REASON IS NAMED:** 0002's
+    ratified `delivery.*` vocabulary has no literal for a page-open
+    (`state_changed` would be a lie — nothing moved; `suppressed_shadow`
+    is zero-send mode). Inventing one would be fabricating vocabulary, so
+    the fact lives on the row and Q-27 asks the founder to ratify a word.
+    The day he does, the open joins the chain.
+
+    **THE TOKEN IS A CAPABILITY** — unguessable, minted once per delivery
+    row, frozen by the schema. An unknown token is a flat 404: no
+    enumeration oracle, no "this notice exists but is not yours". **AN
+    EXPIRED NOTICE STILL RENDERS**, saying so with its date — a notice
+    that silently vanishes is a rewrite of what the institution told
+    someone, and §5.6's expiry is a fact to state, not a trapdoor.
+
+    The page carries the §5.6 TRIAD (owner · approval · expiry) and NOT
+    ONE THING ABOUT ANY OTHER PERSON — the shield extends here: an SMS
+    URL is inherently shareable, so the page must be safe in a stranger's
+    hands.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            cur.execute(
+                "SELECT d.delivery_id, n.owner_ref, n.expiry, "
+                "       a.approver_ref, a.approved_at "
+                "FROM spine.delivery_projections d "
+                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                "  AND n.notice_id = d.notice_id "
+                "LEFT JOIN spine.approvals a "
+                "  ON a.tenant_id = n.tenant_id "
+                "  AND a.approval_id = n.approval_id "
+                "WHERE d.tenant_id = %s AND d.page_token = %s",
+                (tenant_id, str(token)))
+            row = cur.fetchone()
+    if row is None:
+        # No oracle: an unknown token and a token for another tenant look
+        # identical from outside.
+        raise HTTPException(404, "no such notice page")
+    delivery_id, owner_ref, expiry, approver_ref, approved_at = row
+    expired = expiry is not None and expiry < datetime.now(timezone.utc)
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            # The first open is a moment; later opens are counted. The
+            # schema refuses a re-dated first open, so this is honest
+            # under any race.
+            cur.execute(
+                "UPDATE spine.delivery_projections SET "
+                "first_opened_at = COALESCE(first_opened_at, now()), "
+                "open_count = open_count + 1, updated_at = now() "
+                "WHERE tenant_id = %s AND delivery_id = %s",
+                (tenant_id, delivery_id))
+    return HTMLResponse(_notice_html(owner_ref, expiry, approver_ref,
+                                     approved_at, expired))
+
+
+def _notice_html(owner_ref, expiry, approver_ref, approved_at,
+                 expired: bool) -> str:
+    """The honest pilot page. **The DESIGNED page is the founder's design
+    loop** (the PULSE surface); this is server-rendered, dependency-free,
+    and says only what the record supports."""
+    def esc(v):
+        return (str(v).replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;"))
+    banner = ("<p><strong>This notice has expired</strong> — it expired on "
+              f"{esc(expiry)}. It is shown so the record of what you were "
+              "told does not vanish.</p>" if expired else "")
+    approval = (f"Approved by {esc(approver_ref)} on {esc(approved_at)}."
+                if approver_ref else
+                "This page's notice carries no recorded approval, which "
+                "should not happen; nothing was sent on its authority.")
+    return (
+        "<!doctype html><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        "<title>Campus notice</title>"
+        "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
+        "<h1>Campus notice</h1>"
+        f"{banner}"
+        f"<p>Owner: {esc(owner_ref)}.</p>"
+        f"<p>{approval}</p>"
+        # Tense is not cosmetic here: an expired page that ALSO says the
+        # notice "is valid until" a past date makes two contradictory
+        # claims in the same breath, and the reader must guess which the
+        # institution means.
+        f"<p>This notice {'was' if expired else 'is'} valid until "
+        f"{esc(expiry)}.</p>"
+        "<p>If this is an emergency, call 911.</p>"
+        "</body>")
 
 
 @app.get("/api/intake/safety-posture", response_model=SafetyPostureOut)

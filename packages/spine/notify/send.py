@@ -85,6 +85,7 @@ constraint before the design.
 from __future__ import annotations
 
 import json
+import os
 
 from packages.spine.notify.dispatch import claim_for_send, proceed_to_wire
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -338,17 +339,22 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id, adapter) -> dict:
     outcome, each move sealed. A mid-loop freeze raises typed out of
     `_move` and leaves the remainder honestly queued for `resume_send`."""
     with conn.cursor() as cur:
-        cur.execute("SELECT delivery_id, recipient_ref, endpoint FROM "
+        cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
+                    "page_token FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' ORDER BY "
                     "recipient_ref", (tenant_id, notice_id))
         queued = cur.fetchall()
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0}
-    # D2 brings the landing-page URL; until then the body is the minimal
-    # honest line (the CONTENT piece is a named founder item).
-    body = ("Campus notice from your institution. Details will follow at "
-            "your notice page.")
-    for delivery_id, recipient_ref, endpoint in queued:
+    # D2's landing page: each recipient's body carries THEIR OWN
+    # capability URL. The base is SUPPLIED VISIBLY (a pilot seed — the
+    # branded short domain canon names is a founder/config choice at the
+    # wire gate, not something to invent here). The CONTENT of the notice
+    # itself remains a named founder item; this line is the honest
+    # minimum plus the one link that leads to the record.
+    base = os.environ.get("SPINE_PAGE_BASE_URL", "https://notice.example.edu")
+    for delivery_id, recipient_ref, endpoint, page_token in queued:
+        body = (f"Campus notice from your institution: {base}/n/{page_token}")
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending")
         try:
