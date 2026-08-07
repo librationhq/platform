@@ -282,9 +282,10 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 31,
+            governed, 32,
             f"the governed foreign-key count moved to {governed} (was "
-            "31, measured 2026-08-04 · 0048 added an edge and 0049 withdrew the table that carried it; §5.4's assignment lives on 0007's assignment_states, whose edges were always counted here). If a migration added or removed "
+            "32 since 2026-08-07: 0069's deliveries→notices edge, composite "
+            "(tenant_id, notice_id) per the law. Before: 31, measured 2026-08-04 · 0048 added an edge and 0049 withdrew the table that carried it; §5.4's assignment lives on 0007's assignment_states, whose edges were always counted here). If a migration added or removed "
             "an edge into a tenant-scoped table, confirm the law above "
             "still covers it and move this number with the reason. If "
             "it DROPPED sharply, the derivation broke and the law above "
@@ -341,9 +342,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 306,
+            len(triggers), 318,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(302 → 306 on 2026-08-07: 0067's tenant_send_freeze FK→tenants "
+            "(306 → 318 on 2026-08-07: 0069 added THREE FKs ×4 internal "
+            "triggers — member_contacts→tenants, deliveries→tenants, "
+            "deliveries→(tenant,notice)s. Before: 302 → 306: 0067's tenant_send_freeze FK→tenants "
             "added +4 — the registry exception for tenancy, its RI ENABLE "
             "ALWAYS like all. Before that: 298 → 302 on 2026-08-04: 0050's memberships mirror "
             "added +4 for its one tenant FK. 298 was itself 0048's +8 "

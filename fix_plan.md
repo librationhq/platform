@@ -82,7 +82,19 @@ sorted; checked items are pruned once their proof is in the record.*
 > Slices, each RED-first → GATE → DOOR, all against LOCAL FAKE PROVIDERS
 > (the understand-client pattern) — the REAL wire waits on the runway +
 > his review gates:
->   **D1 — the send worker + SMS adapter seam.** MEASURE FIRST: what
+>   **D1 — ✅ BUILT + gate-GREEN (this commit; DOOR next).** Findings
+>   earned on the way: the sealed traces carry NO PERSON BY DESIGN — the
+>   worker resolves the signed audience by the minimization shield's own
+>   intended join (reason_refs→memberships→member_ref); the schema's
+>   expiry_in_flight triad forced the dispatch move to SUPPLY the notice
+>   expiry VISIBLY (7d COALESCE — a slate seed); 0006 had already
+>   anticipated the composite deliveries→notices edge (the UNIQUE
+>   existed). Witness 5/5 incl. FROZEN=nothing-sends; refusal never
+>   dressed as delivered (sabotage-proven); transport death →
+>   outcome_ambiguous + stale-sending swept; suppression SEALED. Pins:
+>   67 surfaces / 318 triggers / 32 governed edges. The activation CAS
+>   stages no event (INTERPRETIVE CHOICE stated in send.py — the door
+>   may refuse). (The original D1 spec:)** MEASURE FIRST: what
 >   per-recipient delivery projection exists (nothing sends today; §5.6a
 >   demands per-channel honest states per notice×recipient×channel:
 >   queued → provider_accepted → carrier_delivered / failed — likely a
