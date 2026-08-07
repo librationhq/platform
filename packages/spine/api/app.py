@@ -13,6 +13,7 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import logging
 import os
 import uuid
 from contextlib import contextmanager
@@ -296,17 +297,25 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     """THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
     recipient meets what a named human approved.
 
-    **WHAT THE OPEN IS, AND IS NOT — canon ruled this, not me.** §5.6a's
+    **WHAT THE FETCH IS, AND IS NOT — canon ruled this, not me.** §5.6a's
     per-channel evidence table says of SMS: confirmed-read is *"never —
     link-tap proxy only, bot-filtered, branded short domain"* (email:
-    "never claimed"). So this endpoint records the open as a FIRST-PARTY
-    PROXY FACT on the delivery row (`first_opened_at`, `open_count`) and
+    "never claimed"). So this endpoint records the fetch as a FIRST-PARTY
+    PROXY FACT on the delivery row (`first_fetched_at`, `fetch_count`) and
     performs NO state move: nothing here can make a row say
     `confirmed_read`, and the schema would refuse it anyway. A tap is not
-    a read — a handset or carrier PREFETCH opens links with no human
-    present, and a forwarded link is opened by someone who is not the
-    recipient. The record says what it knows: this token was fetched, N
-    times, first at T.
+    a read — a handset or carrier PREFETCH fetches links with no human
+    present, and a forwarded link is fetched by someone who is not the
+    recipient. The record says only what it knows, in the columns' own
+    names: this token was fetched, N times, first at T.
+
+    **BOT-FILTERING IS NOT BUILT (Q-28), AND UNTIL IT IS, THESE COLUMNS
+    ARE NOT REACH.** Canon's phrase has three parts and this slice landed
+    one. iOS Messages and Google Messages fetch link previews ON RECEIPT,
+    before a human touches the screen — so `fetch_count` today is expected
+    to be near-universal within seconds of dispatch and MUST NOT be read
+    as "how many people saw it". The branded short domain is likewise a
+    founder/config act at the wire gate. Both are docketed, not implied.
 
     **NOT SEALED INTO THE PROOF CHAIN, AND THE REASON IS NAMED:** 0002's
     ratified `delivery.*` vocabulary has no literal for a page-open
@@ -315,12 +324,21 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     the fact lives on the row and Q-27 asks the founder to ratify a word.
     The day he does, the open joins the chain.
 
-    **THE TOKEN IS A CAPABILITY** — unguessable, minted once per delivery
-    row, frozen by the schema. An unknown token is a flat 404: no
-    enumeration oracle, no "this notice exists but is not yours". **AN
-    EXPIRED NOTICE STILL RENDERS**, saying so with its date — a notice
+    **THE TOKEN IS A CAPABILITY** — unguessable (122 bits), minted once per
+    delivery row, frozen by the schema. An unknown token is a flat 404: no
+    enumeration oracle, no "this notice exists but is not yours". **IT DOES
+    NOT EXPIRE, AND IT CANNOT BE ROTATED** — a leaked token has no cure
+    today short of a migration (Q-29). That is stated here rather than
+    implied, because 0073's own header claimed a lifetime this token has
+    never had; 0074 records the correction.
+
+    **AN EXPIRED NOTICE STILL RENDERS**, saying so with its date — a notice
     that silently vanishes is a rewrite of what the institution told
-    someone, and §5.6's expiry is a fact to state, not a trapdoor.
+    someone, and §5.6's expiry is a fact to state, not a trapdoor. What
+    DOES stop at expiry is the COUNTING: a notice that is over cannot
+    accrue more evidence about a person, and an unthrottled counter on a
+    shareable URL is otherwise a permanent surface for driving a named
+    person's number anywhere at all.
 
     The page carries the §5.6 TRIAD (owner · approval · expiry) and NOT
     ONE THING ABOUT ANY OTHER PERSON — the shield extends here: an SMS
@@ -328,6 +346,12 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     hands.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    # ONE connection for the read and the record. This is the only endpoint
+    # in this file that is mass-concurrent by construction — every
+    # recipient of a fan-out, plus every handset's preview fetcher, within
+    # seconds of dispatch. Two connect/close pairs per view would double
+    # the burst against max_connections at exactly the moment the page
+    # exists for.
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -344,27 +368,69 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
                 "WHERE d.tenant_id = %s AND d.page_token = %s",
                 (tenant_id, str(token)))
             row = cur.fetchone()
-    if row is None:
-        # No oracle: an unknown token and a token for another tenant look
-        # identical from outside.
-        raise HTTPException(404, "no such notice page")
-    delivery_id, owner_ref, expiry, approver_ref, approved_at = row
-    expired = expiry is not None and expiry < datetime.now(timezone.utc)
-    with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-            # The first open is a moment; later opens are counted. The
-            # schema refuses a re-dated first open, so this is honest
-            # under any race.
-            cur.execute(
-                "UPDATE spine.delivery_projections SET "
-                "first_opened_at = COALESCE(first_opened_at, now()), "
-                "open_count = open_count + 1, updated_at = now() "
-                "WHERE tenant_id = %s AND delivery_id = %s",
-                (tenant_id, delivery_id))
-    return HTMLResponse(_notice_html(owner_ref, expiry, approver_ref,
-                                     approved_at, expired))
+        if row is None:
+            # No oracle: an unknown token and a token for another tenant
+            # look identical from outside.
+            raise HTTPException(404, "no such notice page")
+        delivery_id, owner_ref, expiry, approver_ref, approved_at = row
+        expired = expiry is not None and expiry < datetime.now(timezone.utc)
+        if not expired:
+            # **THE RECORD NEVER COSTS THE READER THE PAGE.** Everything
+            # this person needs was already read above; what follows is the
+            # institution's bookkeeping. A read-only standby, a failover, a
+            # full volume, or a statement timeout under the open-burst must
+            # not turn an emergency notice into a 500. Same rule as
+            # `_safety_line_elevated` — our uncertainty is ours to carry.
+            try:
+                _record_fetch(conn, tenant_id, delivery_id)
+            # NAMED RESIDUAL, not an oversight: this catch is broad on
+            # purpose (the page outranks the count, always), which means a
+            # PERMANENT failure here — our own bug, not an outage — is
+            # invisible outside this log line. Nothing alerts on it. The
+            # honest read is that `fetch_count` can silently stop moving;
+            # since Q-28 already forbids treating it as reach, nothing
+            # depends on it today, and the day something does, it needs a
+            # health signal before it needs a consumer.
+            except Exception:  # noqa: BLE001 — the page outranks the count
+                logging.getLogger(__name__).exception(
+                    "notice page: the fetch record failed for delivery %s; "
+                    "the page was served anyway", delivery_id)
+    return HTMLResponse(
+        _notice_html(owner_ref, expiry, approver_ref, approved_at, expired),
+        headers={
+            # The capability rides in the URL path, so the day anyone adds
+            # an outbound link it would walk out in the Referer.
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        })
+
+
+def _record_fetch(conn, tenant_id: str, delivery_id) -> None:
+    """Record that this token was FETCHED — the honest ceiling of what a
+    link tap can prove, and a seam the caller is expected to survive.
+
+    Deliberately does NOT touch `updated_at`. That column is the MOVER's
+    clock and the sole input to `mark_ambiguous`'s sweep window
+    (`notify/send.py`): a delivery stranded in `sending` by a crash is
+    swept into `outcome_ambiguous` only once `updated_at` goes quiet. A
+    public unauthenticated GET writing it would let a handset's repeated
+    link-preview fetches hold a genuinely-unknown delivery out of the sweep
+    forever — the reconciliation clock would never start for the one person
+    whose outcome nobody knows.
+
+    The first fetch is a moment; later fetches are counted. `COALESCE`
+    re-evaluates against the updated row after the lock releases, so a
+    concurrent second fetch sees the first's value and re-dates nothing,
+    and no increment is lost.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.delivery_projections SET "
+            "first_fetched_at = COALESCE(first_fetched_at, now()), "
+            "fetch_count = fetch_count + 1 "
+            "WHERE tenant_id = %s AND delivery_id = %s",
+            (tenant_id, delivery_id))
 
 
 def _notice_html(owner_ref, expiry, approver_ref, approved_at,
@@ -382,6 +448,16 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
                 if approver_ref else
                 "This page's notice carries no recorded approval, which "
                 "should not happen; nothing was sent on its authority.")
+    # `expiry` is nullable on `spine.notices` (the NOT-NULL law is a CHECK
+    # that binds only at `notice_active`), and "valid until None" is an
+    # affirmative claim of validity with a Python sentinel where the date
+    # goes. Say the true thing instead.
+    if expiry is None:
+        validity = "No expiry is recorded for this notice."
+    elif expired:
+        validity = f"This notice was valid until {esc(expiry)}."
+    else:
+        validity = f"This notice is valid until {esc(expiry)}."
     return (
         "<!doctype html><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
@@ -391,12 +467,31 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         f"{banner}"
         f"<p>Owner: {esc(owner_ref)}.</p>"
         f"<p>{approval}</p>"
-        # Tense is not cosmetic here: an expired page that ALSO says the
-        # notice "is valid until" a past date makes two contradictory
-        # claims in the same breath, and the reader must guess which the
-        # institution means.
-        f"<p>This notice {'was' if expired else 'is'} valid until "
-        f"{esc(expiry)}.</p>"
+        f"<p>{validity}</p>"
+        # A page that LOOKS finished and carries no notice misleads by its
+        # shape even when every sentence on it is true. Say what is absent.
+        "<p>This page carries the record of who authorized this notice. "
+        "The notice's own content is not published here yet.</p>"
+        # The fetch is filed against this delivery, so the person it is
+        # filed against gets told.
+        #
+        # TWO WAYS THIS SENTENCE COULD HAVE BECOME A LIE, both closed here:
+        # (1) counting STOPS at expiry, so a page that claims to be
+        #     counting when it is not would be telling the reader something
+        #     is recorded that is not — the tense follows the behaviour;
+        # (2) "no network address is recorded" is TRUE of this notice's
+        #     delivery record and FALSE of any real deployment, whose web
+        #     server access log keeps the client IP by default. The claim
+        #     is therefore scoped to the record we control and make no
+        #     promise about. Overclaiming privacy is still overclaiming.
+        + (("<p>Opening this page is counted as a page fetch on this "
+            "notice's delivery record. A fetch is not a claim that anyone "
+            "read it.")
+           if not expired else
+           ("<p>This notice has expired, so opening this page is no longer "
+            "counted on its delivery record."))
+        + " Nothing about your device or location is added to that "
+        "record.</p>"
         "<p>If this is an emergency, call 911.</p>"
         "</body>")
 

@@ -913,24 +913,28 @@ def main() -> int:
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="all history, not fields")
-        # The open record's own two laws, each with its lawful move proven
+        # The fetch record's own two laws, each with its lawful move proven
         # first so the refusal cannot be mistaken for a column that simply
-        # never accepts a write.
-        psql("UPDATE spine.delivery_projections SET first_opened_at = now()"
+        # never accepts a write. (0074 renamed both columns off the word
+        # "open" — a handset prefetch fetches with no human present, so
+        # `opened` was a claim the record cannot support. The refusals'
+        # cited words are unchanged, which is why these probes still name
+        # them.)
+        psql("UPDATE spine.delivery_projections SET first_fetched_at = now()"
              f" WHERE tenant_id = '{TENANT}'"
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app")
         psql("UPDATE spine.delivery_projections SET"
-             " first_opened_at = '2026-01-01T00:00:00Z'"
+             " first_fetched_at = '2026-01-01T00:00:00Z'"
              f" WHERE tenant_id = '{TENANT}'"
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="never re-dated")
-        psql("UPDATE spine.delivery_projections SET open_count = 5"
+        psql("UPDATE spine.delivery_projections SET fetch_count = 5"
              f" WHERE tenant_id = '{TENANT}'"
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app")
-        psql("UPDATE spine.delivery_projections SET open_count = 1"
+        psql("UPDATE spine.delivery_projections SET fetch_count = 1"
              f" WHERE tenant_id = '{TENANT}'"
              " AND recipient_ref = 'member-fictional-4';",
              tenant=TENANT, user="spine_app", expect_fail=True,

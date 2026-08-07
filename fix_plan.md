@@ -7795,12 +7795,64 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
-- **Q-27 (P2) — THE PROOF CHAIN HAS NO WORD FOR "SOMEONE OPENED THE
-  NOTICE PAGE," SO THE OPEN IS NOT SEALED.** [raised 2026-08-07, G-23 D2].
-  The notice page records each open on the delivery row (`first_opened_at`,
-  `open_count`) but seals **nothing** into `spine.events`, because 0002's
-  ratified vocabulary has no literal that would be true. All eighteen were
-  measured, not guessed: `delivery.state_changed` (a lie — the state does
+- **Q-29 (P1) — A LEAKED NOTICE-PAGE TOKEN HAS NO CURE.** [raised
+  2026-08-07, the G-23 D2 door]. `page_token` is 122 bits and unguessable,
+  and the schema FREEZES it (0074's inversion) — which is right against
+  rewrite and wrong against leakage. The token's exposure is entirely
+  downstream of the recipient: the SMS body itself, handset and carrier
+  backups, screenshots, group-chat forwards, and (at deploy) the web
+  server's access log, since the capability rides in the URL path. Once it
+  is out there is **no rotation column, no revoke, no re-mint** — the only
+  cure today is a migration. D2 bought back the worst of it (counting stops
+  at expiry, so a stale token cannot accrue evidence about a person
+  forever), but a LIVE notice's leaked token is still a live capability.
+  **What I need from you is whether the cure is a rotation act or a
+  fence.** My recommendation: a `page_token_superseded_at` + re-mint act,
+  operator-triggered with a recorded reason and a named human — the same
+  shape as every other correction in this system, and it re-uses the
+  supersede-only discipline `member_contacts` already has. The alternative
+  (short-lived tokens exchanged for a session) is stronger cryptographically
+  and worse for the person: it breaks the "open the link a week later and
+  the record is still there" property that the honest-expiry law exists to
+  protect. Not blocking (nothing is wired to a real carrier), but it should
+  be RULED before the wire gate — a pilot campus will forward these links.
+
+- **Q-28 (P2) — "BOT-FILTERED" IS IN CANON AND IS NOT BUILT, SO
+  `fetch_count` IS NOT REACH.** [raised 2026-08-07, the G-23 D2 door].
+  §5.6a's SMS row has three parts — "link-tap proxy only, **bot-filtered**,
+  branded short domain" — and D2 landed one. The branded short domain was
+  honestly named as a founder/config act at the wire gate; **bot-filtering
+  was dropped silently, which is the defect, not the gap.** It is now
+  named in the endpoint, in the tests, and here. Why it matters in the
+  field: iOS Messages and Google Messages fetch link previews ON RECEIPT,
+  before a human touches the screen — so `fetch_count` is expected to be
+  near-universal within seconds of dispatch, and any consumer that reports
+  it as "how many people saw it" will report reach that did not happen.
+  The inverse is worse: a prefetch fills `first_fetched_at` for a high-need
+  resident who never looked, and a future §5.6a "unreached ⇒ escalate to a
+  named human who works the last inch" consumer skips them.
+  **I did not build a filter because every version of it needs a number I
+  would have to invent** (ignore fetches within N seconds of dispatch;
+  require a second hit M seconds apart). Those are floors, and floors are
+  yours. **What I need from you is N — or a ruling that the honest answer
+  is to stop counting altogether** and let the fetch record die, which is
+  a defensible position: a number nobody may act on may be worth less than
+  no number. My recommendation: keep the record, add the N-second
+  suppression once you name N, and until then let nothing read these
+  columns — which is enforceable today, because nothing does.
+
+- **Q-27 (P2) — THE PROOF CHAIN HAS NO WORD FOR "SOMEONE FETCHED THE
+  NOTICE PAGE," SO THE FETCH IS NOT SEALED.** [raised 2026-08-07, G-23 D2].
+  The notice page records each fetch on the delivery row
+  (`first_fetched_at`, `fetch_count` — 0074 named them for what a fetch can
+  prove) but seals **nothing** into `spine.events`, because 0002's
+  ratified vocabulary has no literal that would be true. All eighteen
+  `delivery.*` and `notice.*` literals were measured, not guessed — and the
+  `access.*` family was checked separately and REFUSED, because
+  `access.member_view` asserts WHO looked, and an unauthenticated
+  capability page cannot witness an identity; sealing it would be exactly
+  the overclaim this item exists to avoid. The eighteen:
+  `delivery.state_changed` (a lie — the state does
   not move, and by §5.6a's SMS rule it must not: "never — link-tap proxy
   only"), `delivery.endpoint_suppressed`, `delivery.post_gap_attested`,
   `delivery.reconciled_send`, `delivery.resent_on_ambiguity`,

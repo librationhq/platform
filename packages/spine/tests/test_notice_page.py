@@ -2,23 +2,31 @@
 
 **CANON RULED THE HARD PART, NOT ME.** §5.6a's per-channel evidence table
 says of SMS: confirmed-read is *"never — link-tap proxy only, bot-filtered,
-branded short domain"* (email: "never claimed"). So the page-open is
+branded short domain"* (email: "never claimed"). So the page-fetch is
 recorded as a FIRST-PARTY PROXY FACT on the delivery row
-(`first_opened_at`, `open_count`) and NEVER as a state move: a tap is not a
-read — a handset prefetch opens links with no human present, and a
-forwarded link is opened by someone who is not the recipient. These
+(`first_fetched_at`, `fetch_count`) and NEVER as a state move: a tap is not
+a read — a handset prefetch fetches links with no human present, and a
+forwarded link is fetched by someone who is not the recipient. These
 witnesses hold the machine to exactly that:
 
   * a real walk → a real token → the page renders §5.6's TRIAD and the
-    open is recorded, while the ceiling STILL refuses `confirmed_read` on
+    fetch is recorded, while the ceiling STILL refuses `confirmed_read` on
     that row (the fact and the claim stay separate);
+  * the fetch NEVER touches `updated_at` — that is the mover's clock and
+    the sole input to the ambiguity sweep;
+  * a failed fetch record NEVER costs the reader the page;
   * an unknown token is a flat 404 — no enumeration oracle;
   * an EXPIRED notice still renders, saying so with its date (a notice
     that silently vanishes is a rewrite of what the institution told
-    someone);
-  * re-opens COUNT and never re-date the first;
+    someone) — but STOPS COUNTING;
+  * a notice with NO expiry never renders "valid until None";
+  * re-fetches COUNT and never re-date the first;
   * the page carries NO other person's anything — an SMS URL is
     inherently shareable, so it must be safe in a stranger's hands.
+
+**BOT-FILTERING IS NOT BUILT (Q-28).** Canon's phrase has three parts and
+this slice landed one, so `fetch_count` is NOT reach and nothing here
+pretends otherwise. The columns are named for what a fetch can prove.
 
 **NOT SEALED INTO THE PROOF CHAIN, AND WHY:** 0002's ratified `delivery.*`
 vocabulary has no literal for a page-open (`state_changed` would be a lie
@@ -83,7 +91,8 @@ class NoticePage(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d2"}'))
-            for sfx in ("page", "exp", "two", "tok", "many"):
+            for sfx in ("page", "exp", "two", "tok", "many", "fail",
+                        "stop", "noexp"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -144,12 +153,16 @@ class NoticePage(unittest.TestCase):
             rows = cur.fetchall()
         return drafted["notice_id"], rows, adapter
 
-    def test_the_page_RENDERS_the_triad_and_RECORDS_an_open_never_a_read(self):
+    def test_the_page_RENDERS_the_triad_and_RECORDS_a_fetch_never_a_read(self):
         notice, rows, adapter = self._sent_notice("page")
         token, delivery_id = rows[0]
         # the SMS body carried THIS recipient's own capability URL.
         self.assertIn(f"/n/{token}", adapter.sent[0][1],
                       "the message did not carry the recipient's page URL")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT updated_at FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (delivery_id,))
+            moved_at = cur.fetchone()[0]
 
         r = self.client.get(f"/n/{token}")
         self.assertEqual(r.status_code, 200, r.text)
@@ -158,29 +171,124 @@ class NoticePage(unittest.TestCase):
         self.assertIn(APPROVER, r.text, "the approver is not shown")
         self.assertIn("valid until", r.text, "the expiry is not shown")
         self.assertIn("911", r.text, "the standing safety line is missing")
-        # the open is RECORDED...
+        # the page says what it does NOT carry, and what it records — a
+        # page that looks finished and carries no notice misleads by its
+        # shape even when every sentence on it is true.
+        self.assertIn("not published here", r.text,
+                      "the page looks complete and carries no notice")
+        self.assertIn("not a claim that anyone read it", r.text,
+                      "the page counts a fetch against this person and "
+                      "never tells them")
+        self.assertEqual(r.headers.get("Referrer-Policy"), "no-referrer",
+                         "the capability rides in the URL — one outbound "
+                         "link and the token walks out in the Referer")
+        # the fetch is RECORDED...
         with self.conn.cursor() as cur:
-            cur.execute("SELECT first_opened_at, open_count, state FROM "
-                        "spine.delivery_projections WHERE delivery_id = %s",
-                        (delivery_id,))
-            first, count, state = cur.fetchone()
-        self.assertIsNotNone(first, "the open was not recorded")
+            cur.execute("SELECT first_fetched_at, fetch_count, state, "
+                        "updated_at FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (delivery_id,))
+            first, count, state, updated = cur.fetchone()
+        self.assertIsNotNone(first, "the fetch was not recorded")
         self.assertEqual(count, 1)
+        # ...WITHOUT touching the mover's clock. `updated_at` is the only
+        # input to mark_ambiguous's sweep window: if a public GET re-dates
+        # it, a delivery stranded in `sending` by a crash is held out of
+        # the sweep by the recipient's own handset re-fetching the link,
+        # and the reconciliation clock never starts for the one person
+        # whose outcome nobody knows.
+        self.assertEqual(updated, moved_at,
+                         "a page fetch re-dated the mover's clock")
         # ...and it is NOT a read: the state never moved, and the DATABASE
         # still refuses confirmed_read on an sms row.
         self.assertEqual(state, "gateway_accepted",
-                         "an open moved the delivery state")
+                         "a fetch moved the delivery state")
         with self.assertRaises(psycopg.errors.CheckViolation):
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.delivery_projections SET "
                             "state='confirmed_read' WHERE delivery_id=%s",
                             (delivery_id,))
-        # nothing anywhere claims a read for this notice.
+        # No read claim was sealed for THIS notice. (Scoped to the notice:
+        # an unscoped scan of the whole staging table is a cross-module
+        # tripwire wearing the clothes of a proof about this page.)
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
-                        "payload::text ILIKE '%%confirmed_read%%'")
+                        "payload::text ILIKE %s AND payload::text ILIKE %s",
+                        ("%confirmed_read%", f"%{notice}%"))
             self.assertEqual(cur.fetchone()[0], 0,
-                             "something sealed a read claim")
+                             "something sealed a read claim for this notice")
+
+    def test_the_PAGE_SURVIVES_a_failed_fetch_RECORD(self):
+        """The record never costs the reader the page. Everything the
+        person needs is read before the bookkeeping; a read-only standby, a
+        failover, a full volume, or a statement timeout under the
+        open-burst must not turn an emergency notice into a 500."""
+        notice, rows, _ = self._sent_notice("fail")
+        token, delivery_id = rows[0]
+        import packages.spine.api.app as appmod
+        real = appmod._record_fetch
+        appmod._record_fetch = lambda *a, **k: (_ for _ in ()).throw(
+            psycopg.errors.ReadOnlySqlTransaction("standby"))
+        try:
+            r = self.client.get(f"/n/{token}")
+        finally:
+            appmod._record_fetch = real
+        self.assertEqual(r.status_code, 200,
+                         "a bookkeeping failure denied a person their "
+                         "emergency notice")
+        self.assertIn("ops-lead", r.text, "the triad went missing")
+        self.assertIn("911", r.text, "the safety line went missing")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT fetch_count FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (delivery_id,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the count moved despite the failure")
+
+    def test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING(self):
+        """A notice that is over cannot accrue more evidence about a
+        person — and an unthrottled counter on a URL that gets forwarded,
+        screenshotted and re-fetched forever is otherwise a permanent
+        surface for driving a named person's number anywhere at all."""
+        notice, rows, _ = self._sent_notice("stop")
+        token, delivery_id = rows[0]
+        self.client.get(f"/n/{token}")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = now() - "
+                        "interval '1 day' WHERE notice_id = %s", (notice,))
+        r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200, "the expired notice vanished")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT fetch_count FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (delivery_id,))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "an expired notice kept counting fetches")
+        # and the page's own sentence follows the behaviour. Telling a
+        # reader their visit is being counted when it is not is the same
+        # class of lie as the reverse, just in the flattering direction.
+        self.assertIn("no longer counted", r.text,
+                      "the page claims to be counting a fetch it does not "
+                      "count")
+
+    def test_a_notice_with_NO_EXPIRY_never_says_None(self):
+        """`spine.notices.expiry` is nullable — `expiry_in_flight` (0006)
+        binds the NOT-NULL law only at `notice_active`, because "drafts
+        lawfully carry none yet". So a notice whose incident has CLOSED may
+        legally carry no expiry while its delivery rows and their tokens
+        live on, and a resident who taps the SMS link the next day would
+        have been told "This notice is valid until None" — an affirmative
+        claim of validity with a Python sentinel where the date goes."""
+        notice, rows, _ = self._sent_notice("noexp")
+        token, _ = rows[0]
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'notice_resolved',"
+                        " expiry = NULL WHERE notice_id = %s", (notice,))
+        r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("None", r.text, "the page rendered a Python "
+                                         "sentinel where a date goes")
+        self.assertNotIn("valid until", r.text,
+                         "the page claims a validity window it does not "
+                         "have")
+        self.assertIn("No expiry is recorded", r.text)
 
     def test_a_BOGUS_token_is_a_flat_404_no_enumeration_oracle(self):
         r = self.client.get(f"/n/{uuid.uuid4()}")
@@ -205,30 +313,30 @@ class NoticePage(unittest.TestCase):
             "past date — two claims in one breath, and the reader has to "
             "guess which the institution means")
 
-    def test_RE_OPENS_are_counted_and_never_RE_DATE_the_first(self):
+    def test_RE_FETCHES_are_counted_and_never_RE_DATE_the_first(self):
         notice, rows, _ = self._sent_notice("two")
         token, delivery_id = rows[0]
         self.client.get(f"/n/{token}")
         with self.conn.cursor() as cur:
-            cur.execute("SELECT first_opened_at FROM "
+            cur.execute("SELECT first_fetched_at FROM "
                         "spine.delivery_projections WHERE delivery_id=%s",
                         (delivery_id,))
             first = cur.fetchone()[0]
         self.client.get(f"/n/{token}")
         self.client.get(f"/n/{token}")
         with self.conn.cursor() as cur:
-            cur.execute("SELECT first_opened_at, open_count FROM "
+            cur.execute("SELECT first_fetched_at, fetch_count FROM "
                         "spine.delivery_projections WHERE delivery_id=%s",
                         (delivery_id,))
             first_again, count = cur.fetchone()
         self.assertEqual(first_again, first,
-                         "a later tap re-dated the first open")
-        self.assertEqual(count, 3, "re-opens were not counted")
+                         "a later tap re-dated the first fetch")
+        self.assertEqual(count, 3, "re-fetches were not counted")
         # and the schema itself refuses a re-dating, not just the code.
         with self.assertRaises(psycopg.errors.RaiseException):
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.delivery_projections SET "
-                            "first_opened_at = now() WHERE delivery_id=%s",
+                            "first_fetched_at = now() WHERE delivery_id=%s",
                             (delivery_id,))
 
     def test_the_page_carries_NO_OTHER_PERSONS_ANYTHING(self):

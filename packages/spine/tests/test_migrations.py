@@ -180,9 +180,13 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # `to_jsonb(OLD) - mutable` — so the inversion is real and structural:
     # every column that is not named mutable is frozen, including every
     # column added after today. It STRENGTHENS on every axis except the
-    # three keys it deliberately opens (`first_opened_at`, `open_count`,
-    # both needed for the notice page's open record, and they carry their
-    # own fills-once / forward-only laws in the same body).
+    # TWO keys it deliberately opens (`first_opened_at`, `open_count` —
+    # renamed by 0074; both needed for the notice page's fetch record, and
+    # they carry their own fills-once / forward-only laws in the same
+    # body). The mutable list goes 5 → 7. **THIS SENTENCE SAID "THREE KEYS"
+    # AND THEN NAMED TWO** — in the one document whose job is to state
+    # exactly what a schema weakening opened, and the third a reader would
+    # supply is `page_token`, the column this slice exists to FREEZE.
     # The contacts replacement pays D1's docketed residual: 0072 built the
     # `as_of > now()` half of 0050's freshness law and not the
     # `as_of > mirrored_at` half, so a source could be recorded as having
@@ -198,6 +202,29 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # a `named=` split across two SQL literals still matches the RUNTIME
     # error, but a citation a reviewer cannot grep is half a citation).
     "0073": ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE FUNCTION"],
+    # 0074 replaces the delivery guard ONE more time, for a reason that is
+    # not a schema property at all but an HONESTY property: the mutable
+    # list has to name the columns, and 0074 RENAMES them.
+    # `first_opened_at`/`open_count` became `first_fetched_at`/
+    # `fetch_count` because **0073 shipped the word its own Q-27 rules
+    # out** — "not `opened` (a handset or carrier PREFETCH fetches links
+    # with no human present), not `read`" — on a row that also carries
+    # `recipient_ref` and `endpoint`, so the schema read "this named person
+    # opened it, N times." iOS and Android fetch link previews ON RECEIPT;
+    # a forwarded notice mints a fetch per stranger. Nothing consumes the
+    # columns and no row of real person-data has ever existed, so the
+    # window to name them for what they can prove was now.
+    # NOT A WEAKENING IN ANY OTHER RESPECT: the mutable list stays at
+    # SEVEN, the jsonb inversion is byte-for-byte 0073's, the edge list is
+    # unchanged, and both fills-once / forward-only laws survive under the
+    # new names. The two RENAME acts are not weakening shapes and are not
+    # listed here; only the function replacement is.
+    # Re-witnessed LIVE in db/apply_harness.py — the SAME four probes,
+    # re-aimed at the new column names. Their cited words are unchanged
+    # because the refusal SENTENCES did not move: named="all history, not
+    # fields" ON `page_token`, named="never re-dated",
+    # named="counted forward only".
+    "0074": ["CREATE OR REPLACE FUNCTION"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which
