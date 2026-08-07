@@ -440,6 +440,7 @@ sorted; checked items are pruned once their proof is in the record.*
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
+> **D4 — ✅ DONE + DOOR-CONFIRMED 2026-08-08** (`2b23443` build → `7c24316` door cures). Inbound SMS on the founder's Card-2 pivot: the webhook walks the same damped intake path; `member_sms` landed by ruling (0078); the tier stayed `unverified` + provenance (Q-36 open). The door found TWO P0s that ended at a person — a consent opt-out silencing evacuation alerts, a distressed HELP under a menu — both cured (the emergency carve-out per canon 833; the safety line leads all five replies; a reserved emergency word is §5.1a's affirmative control). Residuals seated BLOCKING: Q-37 (endpoint-keyed suppression table for unmatched STOPs, the first honesty-backlog item) + Q-38 (the carve-out's exact class boundary, band built).
 > The VALUE SLATE A–J stays parked in his court; supplied-visibly
 > defaults are named in each slice. Surface design loop: HIS to open
 > (the full PULSE member-app vision) — I build the API-shaped halves

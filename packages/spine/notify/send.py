@@ -681,13 +681,23 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             # UPDATE is lawful): a row refused every morning for a week
             # must not be byte-identical to one merely pending. The
             # sealed word for this fact awaits ratification (Q-34).
-            with conn.cursor() as cur:
+            with conn.transaction(), conn.cursor() as cur:
                 cur.execute(
                     "UPDATE spine.delivery_projections SET detail = %s "
                     "WHERE tenant_id = %s AND notice_id = %s "
                     "AND state = 'queued'",
                     (f"release refused: {exc}", tenant_id,
                      str(notice_id)))
+                # Q-34, ratified 2026-08-08: the refusal is SEALED, not
+                # only row-detail'd — an operator asking "why didn't the
+                # morning batch go?" gets a chain fact. The row-write and
+                # the seal commit together (§5.7). `_actor` is the sweep
+                # itself: no named human refused this — the epoch did.
+                _seal(cur, tenant_id, str(card_id),
+                      "delivery.release_refused",
+                      {"notice_id": str(notice_id), "reason": str(exc),
+                       "_actor": {"type": "system_job",
+                                  "ref": "notify.release_deferred"}})
             released.append({"notice_id": str(notice_id),
                              "epoch_refused": str(exc)})
             continue

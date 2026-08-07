@@ -19,12 +19,12 @@ the draft, NEVER the audience obligation."
 `record_approval`'s own shape: a blank actor refuses ("an approval signed
 by nobody is a false record of who was in the loop") and a blank reason
 refuses ("a signature with nothing above it" — that sentence is the
-REASON's, and the first version of this docstring hung it on the actor). Expiry too: canon calls it an honest
-lifecycle end and says nothing that licenses a MACHINE to perform it, so
-the act is human-actored and Q-35 asks the founder whether a sweeper may
-enforce the expiry the human already set at dispatch (my recommendation:
-yes — the clock was a human's act arriving on time; but that is a ruling,
-not a default).
+REASON's, and the first version of this docstring hung it on the actor).
+Expiry is the one ending a MACHINE may also perform: the founder ruled
+Q-35 (2026-08-08) that a sweeper (`expire_due_notices`) may move
+notice_active → expired when the human-set clock passes — actor
+`system_job`, the reason citing the expiry it enforces. The clock was a
+human's act; the sweeper only makes it arrive on time.
 
 **NOT DONE HERE, SAID PLAINLY:** the statespec's `_serve` also marks
 the AUDIENCE served (`spine.audiences.status` carries that vocabulary);
@@ -55,7 +55,6 @@ from packages.spine.tenancy import assert_session_tenant
 # that most needs to be provably a named human's, permanently absent from
 # the chain, silently. record_approval says it in words: "the ACTOR is
 # the NAMED HUMAN — actor_type='human'".
-_ACTOR_TYPE = "human"
 
 #: Each act: (the literal it seals, the states it may leave, the state it
 #: enters, whether delivery rows may exist). The vocabulary is 0002's and
@@ -71,7 +70,8 @@ _ACTS = {
 
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
-                reason: str, act: str) -> dict:
+                reason: str, act: str,
+                actor_type: str = "human") -> dict:
     literal, from_states, to_state, rows_may_exist = _ACTS[act]
     if not actor_ref or not actor_ref.strip():
         raise ValueError(
@@ -155,7 +155,11 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                             "member_ref": member_ref,
                             "channel": channel,
                             "why": f"notice_{act}d",
-                            "_actor": {"type": _ACTOR_TYPE,
+                            # the held-row ending carries the SAME actor as
+                            # the notice ending — a sweeper-expired notice's
+                            # withdrawn rows are the system job's act, not a
+                            # human's.
+                            "_actor": {"type": actor_type,
                                        "ref": actor_ref.strip()}})))
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
@@ -165,7 +169,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "actor_ref": actor_ref.strip(),
                     "reason": reason.strip(),
                     "held_rows_withdrawn": withdrawn,
-                    "_actor": {"type": _ACTOR_TYPE,
+                    "_actor": {"type": actor_type,
                                "ref": actor_ref.strip()}})))
     return {"notice_id": str(notice_id), "state": to_state,
             "held_rows_withdrawn": withdrawn}
@@ -203,3 +207,40 @@ def reject_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
     reason the covenant owes the drafter."""
     return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
                        actor_ref=actor_ref, reason=reason, act="reject")
+
+
+def expire_due_notices(conn, *, tenant_id: str, now) -> list[dict]:
+    """Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
+    a human already set. The expiry timestamp is itself a named human's
+    act (set at dispatch, §5.6's triad); a sweeper moving
+    notice_active → expired when that clock passes is the human's own
+    decision arriving on time, and a notice that stays "active" past its
+    own printed expiry is its own small dishonesty (the D6 door's Q-35
+    wire half: an un-swept notice's held rows would otherwise still drive
+    at the next release).
+
+    The actor is the SYSTEM JOB — ratified vocabulary (0002:
+    'human','ai_run','system_job'), never a fifth word — and the reason
+    CITES the human-set expiry it enforces, so the seal says whose clock
+    this was. Each expiry is the SAME ending act as a hand expiry
+    (`expire_notice`'s machinery): the held rows end with the notice.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT notice_id, expiry FROM spine.notices "
+            "WHERE tenant_id = %s AND state = 'notice_active' "
+            "  AND expiry IS NOT NULL AND expiry < %s "
+            "ORDER BY expiry",
+            (tenant_id, now))
+        due = cur.fetchall()
+    expired = []
+    for notice_id, expiry in due:
+        expired.append(_end_notice(
+            conn, tenant_id=tenant_id, notice_id=str(notice_id),
+            actor_ref="notify.expiry_sweeper",
+            reason=(f"the notice's own expiry {expiry.isoformat()} passed "
+                    "— a human set this clock at dispatch and the sweeper "
+                    "enforces it"),
+            act="expire", actor_type="system_job"))
+    return expired
