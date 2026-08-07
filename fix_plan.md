@@ -295,7 +295,7 @@ sorted; checked items are pruned once their proof is in the record.*
 >   readings collapse: (i) widening the ceiling to admit a web page-open
 >   as `confirmed_read` is REFUSED BY CANON (the ceiling is the
 >   CHANNEL's, and the link-tap is named a PROXY by the law itself);
->   (ii) record the open as its OWN first-party proxy fact, never as
+>   (ii) record the fetch as its OWN first-party proxy fact, never as
 >   read — CANON'S OWN READING, and the build; (iii) no founder literal
 >   is needed for the STATE (none changes) — **but one IS needed for the
 >   EVENT: 0002's `delivery.*` vocabulary has no literal for "the
@@ -304,7 +304,7 @@ sorted; checked items are pruned once their proof is in the record.*
 >   BUILDS: the token + the page + the proxy fact recorded ON THE ROW
 >   (`first_fetched_at` / `fetch_count` per 0074 — NOT a state
 >   move), the SMS body's URL, and NAMES the missing literal as a
->   founder item (the open then folds into the proof chain the day he
+>   founder item (the fetch then folds into the proof chain the day he
 >   ratifies one; until then the projection carries it honestly and the
 >   chain does not claim it). Canon's own anti-abuse notes are part of
 >   the spec: bot-filtered (an SMS/handset link PREFETCH is not a human
@@ -7794,6 +7794,37 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **Q-30 (P1) — NOTHING IN THE BUILT SYSTEM CAN END A NOTICE. §5.6's four
+  endings have schema vocabulary and no act behind them.** [raised
+  2026-08-07, the G-23 D2 third door — it found this while prosecuting a
+  cure of mine, and it is bigger than the slice it came out of]. Measured,
+  not inferred: every writer of `spine.notices.state` in the tree is
+  `reassess.py:149` → `pending_approval`, `compose.py:413` → `approved`,
+  `send.py:279` → `dispatching`, `send.py:387` → `notice_active`.
+  **Nothing writes `notice_resolved`, `expired`, `withdrawn`, or
+  `rejected`.** There is no resolve act, no withdraw act, no reject act,
+  and no expiry sweeper — `damper.py`'s `sweep_expired_keys` is the intake
+  content-key sweeper and unrelated. `statespec/model.py` models all four
+  as ratified actions; none is built.
+  **What a person feels.** Ops clears a water outage in four hours. There
+  is no act that records it. For the next 6 days and 20 hours the
+  institution's own notice page tells every resident — and every stranger
+  holding the forwarded link — that the notice is in effect, because the
+  ONLY thing that will ever end it is `run_send`'s
+  `COALESCE(expiry, now() + interval '7 days')` seed clock, which is itself
+  "a seed awaiting ratification". A notice in this system cannot be over
+  until a week has passed, no matter what actually happened.
+  **I did not build the acts** because each one is a §5.6 lifecycle act
+  that needs a named human, a recorded reason, and its own seal — that is a
+  slice, not a patch, and it belongs in the build order rather than smuggled
+  into a page cure. **My recommendation: it becomes D6, immediately after
+  the delivery slices**, because it is the first thing a pilot campus will
+  ask for ("we fixed it — turn the notice off") and because every honest
+  thing the page now says about endings is currently unreachable prose.
+  The page is already correct and forward-safe: it reads `n.state`, its map
+  is machine-held to 0003's ratified list, and it will start telling the
+  truth the day an act writes one of those four words.
 
 - **Q-29 (P1) — A LEAKED NOTICE-PAGE TOKEN HAS NO CURE.** [raised
   2026-08-07, the G-23 D2 door]. `page_token` is 122 bits and unguessable,

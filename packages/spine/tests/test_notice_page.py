@@ -68,6 +68,49 @@ class Adapter:
         return f"SM-{client_ref[:8]}"
 
 
+class LifecycleMap(unittest.TestCase):
+    """The page's live/over split must COVER 0003's ratified lifecycle.
+
+    A door read the previous version's comment — "keyed off the ratified
+    lifecycle" — and pointed out that this was a claim about provenance
+    with no mechanism behind it: nothing checked, so the map could drift
+    the day someone added a state. This is the mechanism. It is DERIVED
+    from the migration and from `statespec/model.py`, so no list here needs
+    maintaining; adding a state to the schema and not to the page is a
+    build failure instead of a resident being told a closed notice is live.
+    """
+
+    def _states_in_0003(self):
+        sql = (pathlib.Path(__file__).resolve().parents[3] / "db" /
+               "migrations" / "0003_cards_and_tuple.sql").read_text()
+        # the notices CHECK, taken from the file rather than restated.
+        block = sql.split("CREATE TABLE spine.notices", 1)[1]
+        block = block.split("CHECK (state IN (", 1)[1].split("))", 1)[0]
+        return {s.strip().strip("'") for s in block.split(",") if s.strip()}
+
+    def test_the_page_map_COVERS_the_whole_ratified_lifecycle(self):
+        from packages.spine.api.app import LIVE_STATES, OVER_STATES
+        schema = self._states_in_0003()
+        self.assertEqual(
+            LIVE_STATES | set(OVER_STATES), schema,
+            "the notice page's lifecycle map and 0003's CHECK disagree — a "
+            "state the page does not know is a state it would guess about "
+            "to a person reading an emergency notice")
+        self.assertEqual(LIVE_STATES & set(OVER_STATES), set(),
+                         "a state cannot be both live and over")
+
+    def test_the_split_matches_the_RATIFIED_terminal_set(self):
+        """Second, independent cross-check: `statespec/model.py` is the
+        ratified lifecycle model and names the terminals itself."""
+        from packages.spine.api.app import OVER_STATES
+        from packages.spine.statespec.model import NOTICE_TERMINAL
+        self.assertEqual(
+            {s.value if hasattr(s, "value") else str(s)
+             for s in NOTICE_TERMINAL},
+            set(OVER_STATES),
+            "the page's over-states and the ratified terminal set differ")
+
+
 class NoticePage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -94,7 +137,8 @@ class NoticePage(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d2"}'))
             for sfx in ("page", "exp", "two", "tok", "many", "fail",
-                        "stop", "noexp", "closed"):
+                        "stop", "noexp", "unk",
+                        "closed0", "closed1", "closed2", "closed3"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -278,6 +322,16 @@ class NoticePage(unittest.TestCase):
         self.assertIn("was not added", r.text,
                       "the record failed and the page still told the "
                       "reader their visit was counted")
+        # SHADOW-BREAKER. Every assertion above also passes if the write
+        # was never ATTEMPTED — if the notice were misclassified as over,
+        # the patched function is never called, fetch_count stays 0 and
+        # `counted` stays False, and this test would pass while proving
+        # the opposite of its name. This line pins the notice as LIVE, so
+        # the failure it witnesses is a real failed write.
+        self.assertIn("is valid until", r.text,
+                      "the notice was not treated as live — this test "
+                      "would then pass without the write ever being "
+                      "attempted")
 
     def test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING(self):
         """A notice that is over cannot accrue more evidence about a
@@ -317,31 +371,111 @@ class NoticePage(unittest.TestCase):
         with no banner — the institution's own page asserting a closed
         notice is live — while each tap keeps counting against that one
         named resident's row.
+
+        **EVERY over-state is exercised, not just the convenient one.** A
+        message the map can render is a message a person can read, and an
+        unwitnessed one is a refactor from wrong — the same standard this
+        slice applied to its security headers, now applied to the map that
+        standard was written next to.
+
+        **AND A HONEST CAVEAT, because a door had to tell me:** none of the
+        four states is written by ANY production path today (Q-30). This
+        witness drives them by hand. It proves the page reads state
+        correctly and is forward-safe; it does NOT prove a resident can
+        reach this page, because no act can yet end a notice.
         """
-        notice, rows, _ = self._sent_notice("closed")
+        from packages.spine.api.app import OVER_STATES
+        # **STATED HERE, NOT READ FROM THE MAP.** The first version of this
+        # loop pulled the expected phrase out of `OVER_STATES` itself and
+        # asserted it appeared in the page — asserting the map against
+        # itself, which no change to a message could ever redden. My own
+        # sabotage caught it (rewording `expired` left the test SILENT):
+        # a witness that cannot fail is not a witness, and I wrote that
+        # law into this slice one commit before re-breaking it here.
+        EXPECTED = {
+            "notice_resolved": "This notice has been resolved.",
+            "expired": "This notice has expired.",
+            "withdrawn": "withdrawn before it was ever approved",
+            "rejected": "not approved, and a message should not have gone",
+        }
+        self.assertEqual(set(EXPECTED), set(OVER_STATES),
+                         "an over-state has no stated expectation here — "
+                         "add one, or the message goes unwitnessed")
+        for i, state in enumerate(sorted(OVER_STATES)):
+            phrase = EXPECTED[state]
+            with self.subTest(state=state):
+                notice, rows, _ = self._sent_notice(f"closed{i}")
+                token, delivery_id = rows[0]
+                self.client.get(f"/n/{token}")
+                with self.conn.cursor() as cur:
+                    # state ends it; the clock is left RUNNING on purpose.
+                    cur.execute("UPDATE spine.notices SET state = %s "
+                                "WHERE notice_id = %s", (state, notice))
+                    cur.execute("SELECT expiry FROM spine.notices WHERE "
+                                "notice_id = %s", (notice,))
+                    expiry = cur.fetchone()[0]
+                self.assertGreater(
+                    expiry, datetime.now(timezone.utc),
+                    "the fixture did not reproduce the case — the clock "
+                    "must still be running for this to bite")
+                r = self.client.get(f"/n/{token}")
+                self.assertEqual(r.status_code, 200,
+                                 "a closed notice vanished")
+                self.assertIn(phrase, r.text,
+                              f"the page shows a {state} notice as live")
+                self.assertNotIn("is valid until", r.text,
+                                 "the page asserts a closed notice is "
+                                 "still valid")
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT fetch_count FROM "
+                                "spine.delivery_projections WHERE "
+                                "delivery_id = %s", (delivery_id,))
+                    self.assertEqual(cur.fetchone()[0], 1,
+                                     f"a {state} notice kept counting")
+
+    def test_an_UNRECOGNISED_state_claims_NEITHER_live_nor_over(self):
+        """Neither default is safe: guessing LIVE shows a closed notice as
+        in effect (the defect this page was cured of), and guessing OVER
+        tells someone a live gas-leak notice has been resolved. So an
+        unmapped state claims neither, and counts nothing."""
+        from packages.spine.api.app import UNKNOWN_STATE
+        notice, rows, _ = self._sent_notice("unk")
         token, delivery_id = rows[0]
-        self.client.get(f"/n/{token}")
         with self.conn.cursor() as cur:
-            # state ends it; the clock is deliberately left RUNNING.
-            cur.execute("UPDATE spine.notices SET state = 'notice_resolved'"
-                        " WHERE notice_id = %s", (notice,))
-            cur.execute("SELECT expiry FROM spine.notices WHERE "
-                        "notice_id = %s", (notice,))
-            expiry = cur.fetchone()[0]
-        self.assertGreater(expiry, datetime.now(timezone.utc),
-                           "the fixture did not reproduce the case — the "
-                           "clock must still be running for this to bite")
-        r = self.client.get(f"/n/{token}")
-        self.assertEqual(r.status_code, 200, "a closed notice vanished")
-        self.assertIn("has been resolved", r.text,
-                      "the page shows a resolved notice as live")
+            # 0003's CHECK forbids a bogus state, which is exactly why the
+            # map is guarded by LifecycleMap above — this drops the CHECK
+            # for one row to prove the RUNTIME's own behaviour, then
+            # restores it, so the schema law is never left weakened.
+            cur.execute("ALTER TABLE spine.notices DROP CONSTRAINT "
+                        "notices_state_check")
+            try:
+                cur.execute("UPDATE spine.notices SET state = "
+                            "'notice_superseded' WHERE notice_id = %s",
+                            (notice,))
+                r = self.client.get(f"/n/{token}")
+            finally:
+                cur.execute("UPDATE spine.notices SET state = "
+                            "'notice_active' WHERE notice_id = %s", (notice,))
+                cur.execute(
+                    "ALTER TABLE spine.notices ADD CONSTRAINT "
+                    "notices_state_check CHECK (state IN ('draft',"
+                    "'pending_approval','approved','dispatching',"
+                    "'notice_active','withdrawn','rejected','expired',"
+                    "'notice_resolved'))")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(UNKNOWN_STATE, r.text,
+                      "the page guessed at a status it does not know")
         self.assertNotIn("is valid until", r.text,
-                         "the page asserts a closed notice is still valid")
+                         "the page claimed validity for a state it does "
+                         "not recognise")
+        self.assertNotIn("has been resolved", r.text,
+                         "the page told a reader a possibly-live notice "
+                         "was resolved")
         with self.conn.cursor() as cur:
             cur.execute("SELECT fetch_count FROM spine.delivery_projections "
                         "WHERE delivery_id = %s", (delivery_id,))
-            self.assertEqual(cur.fetchone()[0], 1,
-                             "a closed notice kept counting fetches")
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "an unrecognised state still counted")
 
     def test_a_notice_with_NO_EXPIRY_never_says_None(self):
         """`spine.notices.expiry` is nullable — `expiry_in_flight` (0006)

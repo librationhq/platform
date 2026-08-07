@@ -292,25 +292,45 @@ def create_report(body: ReportIn) -> ReportOut:
                      safety_line_elevated=elevated)
 
 
-# §5.6's notice lifecycle has FOUR over-states (the CHECK in
-# `0003_cards_and_tuple.sql`: draft · pending_approval · approved ·
-# dispatching · notice_active · withdrawn · rejected · expired ·
-# notice_resolved). Each ends the notice for a DIFFERENT reason and the
-# reader is owed the real one — "expired" is not a polite synonym for
-# "withdrawn". A state absent from this map is a LIVE state; adding a new
-# over-state to the schema without adding it here would show a closed
-# notice as live, which is why the map is keyed off the ratified list and
-# not off a `not in ('notice_active',)` test.
+# §5.6/§5.9's notice lifecycle (the CHECK in `0003_cards_and_tuple.sql`),
+# split the way a READER OF THIS PAGE needs it rather than the way the
+# schema lists it. `test_the_page_map_COVERS_the_whole_ratified_lifecycle`
+# holds these two sets to exactly 0003's list, so "a state we forgot" is a
+# build failure and not a person's problem.
+#
+# **NEITHER DEFAULT IS SAFE, WHICH IS WHY THERE ARE THREE OUTCOMES.**
+# Treating an unknown state as LIVE shows a closed notice as in effect —
+# the defect this page was cured of. Treating it as OVER tells someone a
+# live gas-leak notice has been resolved, which is worse. So an unmapped
+# state claims NEITHER: the page says the status could not be determined,
+# makes no validity claim, and counts nothing.
+LIVE_STATES = frozenset({"draft", "pending_approval", "approved",
+                         "dispatching", "notice_active"})
+
+# The POST-DISPATCH endings — per `statespec/model.py` both are reachable
+# only from `notice_active`, so these are the two a page-holder can
+# lawfully meet. Each ends the notice for a DIFFERENT reason and the reader
+# is owed the real one; "expired" is not a polite synonym for "resolved".
+#
+# The DRAFT-SIDE terminals are here too, and they say something different
+# ON PURPOSE. §5.9 (B-4) makes `withdrawn` reachable only from
+# draft/pending_approval and `rejected` only from pending_approval — both
+# strictly BEFORE approval — while a `page_token` exists only on a
+# delivery row, which `run_send` creates only AFTER approval. So a reader
+# cannot lawfully be on this page for either one. The first version of this
+# map told that reader "nothing was sent on its authority", which is
+# FALSE IN THE ONLY CIRCUMSTANCE WHERE THE SENTENCE CAN EVER RENDER: they
+# are holding the message. An anomaly is told to the person it happened to.
 OVER_STATES = {
     "notice_resolved": "This notice has been resolved.",
-    "withdrawn": "This notice was withdrawn.",
     "expired": "This notice has expired.",
-    # A rejected notice should have no deliveries at all — nothing was ever
-    # sent on its authority. If a token for one is ever fetched, the page
-    # says so plainly rather than dressing it as an ordinary ending.
-    "rejected": "This notice was not approved, and nothing was sent on its "
-                "authority.",
+    "withdrawn": "This notice was withdrawn before it was ever approved, "
+                 "and a message should not have gone out for it.",
+    "rejected": "This notice was not approved, and a message should not "
+                "have gone out for it.",
 }
+UNKNOWN_STATE = ("The status of this notice could not be determined, so "
+                 "this page does not say whether it is still in effect.")
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)
@@ -405,7 +425,12 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
         # while every stranger's tap kept counting against that one named
         # resident. §5.6's lifecycle (0003) has four over-states and the
         # page must read them, not infer from a timestamp.
-        over_by_state = OVER_STATES.get(notice_state)
+        if notice_state in LIVE_STATES:
+            over_by_state = None
+        else:
+            # An unmapped state resolves to the honest-uncertainty text,
+            # never to a guess in either direction.
+            over_by_state = OVER_STATES.get(notice_state, UNKNOWN_STATE)
         expired_by_clock = (expiry is not None
                             and expiry < datetime.now(timezone.utc))
         over = over_by_state is not None or expired_by_clock
@@ -485,7 +510,11 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     # happened; its CLOCK running out is a different thing, and a notice
     # closed early still carries a future expiry (`run_send` stamps one on
     # every dispatch). Say which, never blend them.
-    if over_by_state is not None:
+    if over_by_state == UNKNOWN_STATE:
+        # No ending to report and none invented — the "shown so the record
+        # does not vanish" line below would imply an ending happened.
+        banner = f"<p><strong>{over_by_state}</strong></p>"
+    elif over_by_state is not None:
         banner = (f"<p><strong>{over_by_state}</strong> It is shown so the "
                   "record of what you were told does not vanish.</p>")
     elif expired_by_clock:
