@@ -16,6 +16,54 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-07 (interactive; supersedes the
+> G-21 channel fork and sets the NEXT CAMPAIGN). THE CHANNEL PIVOT:
+> "use Messages for reporting incidents and for receiving incidents, with
+> fallback to emails; email and in-app solutions if they ask us to."**
+> Ruled on the card, all four:
+> ① **SMS/MMS IS THE PRIMARY CHANNEL, BOTH DIRECTIONS** (iMessage/RCS =
+> later upgrades, named honestly as SMS at pilot): members REPORT by
+> texting the campus number (zero-install, works on every phone — the
+> access statement) and RECEIVE notices the same way; EMAIL IS THE
+> FALLBACK (SES adapter still ships in slice 1); IN-APP is demand-driven.
+> **The tokenized NOTICE LANDING PAGE ships IN slice 1 as delivery
+> infrastructure**: carrier DLRs prove hand-off, not eyes — the page-open
+> is OUR witnessed event, the PROOF-OF-READ for every external channel,
+> folding into the proof chain.
+> ② **TWILIO + TOLL-FREE VERIFIED** for the pilot (DLR fidelity, MMS
+> intake, days-not-weeks verification); 10DLC/short code at scale.
+> Registration starts NOW with his business details (his hand).
+> ③ **FALLBACK POLICY IS CLASS-DEPENDENT**: urgent/safety-adjacent →
+> SMS + email in PARALLEL; routine → CASCADE (email only if no
+> carrier-delivery within a window — the exact window value is a §7d-style
+> seed HE ratifies; 15min was the example, not yet ratified). Quiet hours
+> interact.
+> ④ **LIVE MODEL: YES, NOW, BUDGETED** — real Anthropic calls in the
+> understand pipeline; he sets the monthly ceiling + provides the key;
+> prompt-hygiene review FIRST (no person-data outbound — the pii law
+> extends to prompts); §5.1's protections get proven against reality
+> BEFORE delivery depends on them.
+> **ALSO RULED EARLIER THIS SESSION (the first card): the next arc is
+> BOTH-TRACKS** — delivery grinds autonomously; the SURFACE design loop
+> (PULSE→real frontend) runs between firings on his taste ("Locked —
+> build it" law).
+> **CONSENT BECOMES FIRST-CLASS MACHINERY** (fits the covenant): TCPA
+> consent per person per channel from the SIS mirror, STOP/HELP, quiet
+> hours — recorded facts; fictional 555-01xx numbers in every fixture;
+> the tier vocabulary extends honestly (phone_matched). The §5.1a 911
+> law translates to SMS (auto-reply footer + elevation under an open
+> breaker).
+> **STILL NEEDED FROM HIS HAND (blocks only the live-wire edges, not the
+> build):** Twilio account + business details (TF verification) · the
+> Anthropic key + monthly ceiling · the SES fallback DOMAIN · the
+> fallback WINDOW value · the E9.2 SECOND-APPROVER rule · the A–E value
+> rulings (Q-18 literals · Q-20 six send classes · Q-23 freshness 48h ·
+> Q-24 runner cap 1800s · Q-25 kill-switch policy) · the CONSOLE
+> placement fork (the named human's room) · the surface design lock.
+> Everything to the SEAM is buildable now against local fake providers
+> (the understand-client pattern), real wires landing as his items
+> arrive.
+
 > **⏱⏱ ACTIVE — 2026-08-07. THE BUILDABLE ARC IS DONE + DOOR-CONFIRMED
 > AT EVERY RUNG (head `2133130`): proof spine 2–5 ✅ · front wire
 > 1a/1b/1c ✅ (the 1c door REFUSED the completion claim → cured strong:
