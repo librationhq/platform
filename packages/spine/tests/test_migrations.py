@@ -47,10 +47,13 @@ MIGRATIONS = sorted(
 #: private state. A tenant_id here would be a lie about what the row is; RLS
 #: would hide a global outage from the very surface that must elevate the 911
 #: line. Reviewed, not convenient.
+#: NOT HERE, and the Q-25 door is the reason: 0083's
+#: `spine.send_freeze_episodes` carries a tenant_id, so listing it would
+#: have unpoliced every CAMPUS's episodes in order to publish the platform's
+#: own. It is RLS'd like any tenant table and carries one named second
+#: policy for its global rows — the reviewed law change is seated in
+#: db/apply_harness.py (step 3b), where the predicate is pinned.
 GLOBAL_TABLES = {
-    # 0083 (Q-25 ruled): the freeze episode log — a global episode has
-    # no tenant, RLS would hide it; INSERT-only by ENABLE ALWAYS triggers.
-    "spine.send_freeze_episodes",
     "spine.schema_migrations", "spine.event_literals",
     "spine.releases", "spine.taxonomy_leaves", "spine.taxonomy_vocab",
     "spine.ontology_types", "spine.verification_map",

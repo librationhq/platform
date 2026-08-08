@@ -62,6 +62,12 @@ class Deferral(unittest.TestCase):
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            # 0083: the gravest switch refuses an ANONYMOUS flip, and
+            # the freeze legs below are thrown by bare SQL — so the
+            # fixture names itself, once, for the whole session.
+            cur.execute("SELECT set_config('app.freeze_actor','test-"
+                        "fixture',false), set_config('app.freeze_reason',"
+                        "'fixture: the freeze legs under witness',false)")
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]

@@ -78,16 +78,30 @@ GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
            # send_policy (0067, Q-22): platform policy rows (ratified cap,
            # global freeze) — no tenant rows, no person data; the tenant
            # kill switch is the RLS'd spine.tenant_send_freeze.
-           "spine.send_policy",
-           # send_freeze_episodes (0083, Q-25 ruled): the kill switch's
-           # named-human episode log — a GLOBAL episode has no tenant, so
-           # RLS would hide it; INSERT-only by ENABLE ALWAYS triggers.
-           "spine.send_freeze_episodes"}
+           "spine.send_policy"}
+#: `spine.send_freeze_episodes` (0083) is NOT here, and the Q-25 door is why:
+#: the table carries a tenant_id, so exempting it from RLS to make the
+#: GLOBAL half readable would have unpoliced every campus's half too. It is
+#: RLS'd like any tenant table and carries ONE named second policy for the
+#: global rows — the reviewed law change step 3b admits below.
 CONTAINER = "spine-scratch-pg"
 #: the ONE tenant predicate every non-global policy must carry, asserted
 #: as an expression rather than counted (step 3b). Changing this string is
 #: a law change: reviewed, never convenient.
 TENANT_QUAL = "(tenant_id = spine.current_tenant())"
+#: THE ONE REVIEWED SECOND POLICY IN THE SYSTEM (Q-25's door, 2026-08-08) —
+#: a law change, not an exemption, and written as a single (table, policy)
+#: pair so it can never widen to a second table or a second name. 0083's
+#: episode log is tenant-scoped like any table carrying a tenant_id, and its
+#: GLOBAL episodes carry no tenant at all: a platform-wide freeze stops every
+#: campus, so the record of it belongs to every campus. The alternative was
+#: exempting the whole table from RLS, which would have unpoliced the
+#: TENANT halves to publish the global ones. The predicate is pinned here
+#: exactly as the tenant one is, on BOTH read and write, so this admits one
+#: named policy — never a `USING (true)` wearing its name.
+GLOBAL_EPISODE_POLICY = ("spine.send_freeze_episodes",
+                         "global_episodes_visible")
+GLOBAL_EPISODE_QUAL = "(tenant_id IS NULL)"
 #: and the ONE function all of those resolve through (0001, hardened by
 #: 0009). Pinned because a redefinition leaves every policy's text
 #: intact and changes what all of them mean — and pinned across THREE
@@ -373,6 +387,16 @@ def main() -> int:
             if name in GLOBALS:
                 continue
             checked += 1
+            # the reviewed second policy, held to its OWN pinned predicate
+            # rather than waved through: the exception is one name on one
+            # table, and it is still an expression this file asserts.
+            if (name, policy) == GLOBAL_EPISODE_POLICY:
+                shape = (cmd, " ".join(qual.split()),
+                         " ".join(with_check.split()))
+                if shape != ("ALL", GLOBAL_EPISODE_QUAL,
+                             GLOBAL_EPISODE_QUAL):
+                    wrong.append(line)
+                continue
             if (policy != "tenant_isolation" or cmd != "ALL"
                     or " ".join(qual.split()) != TENANT_QUAL
                     or " ".join(with_check.split()) != TENANT_QUAL):
@@ -384,7 +408,9 @@ def main() -> int:
             return 1
         print(f"• policies: the anchor is unredefined and all {checked} "
               "non-global policies carry the tenant predicate ITSELF on "
-              "BOTH read and write — not merely a policy count")
+              "BOTH read and write — not merely a policy count (plus the "
+              f"ONE reviewed second policy, {GLOBAL_EPISODE_POLICY[1]}, "
+              f"pinned to {GLOBAL_EPISODE_QUAL!r})")
 
         # 4 · behavioral probes — AS A NON-SUPERUSER APP ROLE (a superuser
         # bypasses RLS entirely, so superuser RLS probes prove nothing; the
@@ -1081,6 +1107,44 @@ def main() -> int:
             "policy_key = 'blast_radius_cap';",
             user="postgres") == "150", \
             "the ratified blast-radius cap moved (founder, 2026-08-06)"
+        # 0083's witnesses — Q-25's BIND, which is the whole point of the
+        # migration: the door refused a version where the episode was
+        # written by one Python caller, because the schema still let a
+        # bare UPDATE throw the gravest switch in the system anonymously.
+        # As postgres, deliberately: a superuser bypasses RLS and
+        # privilege but NOT the trigger, so this is the switch's own
+        # refusal and not a missing grant answering for it.
+        psql("UPDATE spine.send_policy SET value = '{\"frozen\": true}'"
+             " WHERE policy_key = 'global_send_freeze';",
+             user="postgres", expect_fail=True,
+             named="the gravest switch is never anonymous")
+        # …and the same flip, NAMED, lands — with the episodes appearing
+        # underneath it because the trigger wrote them, which no probe
+        # against a caller could ever prove. Thrown and lifted, so the
+        # world this leaves behind is the unfrozen one it found.
+        psql("SET app.freeze_actor = 'harness';"
+             "SET app.freeze_reason = 'probe: the bind is real';"
+             "UPDATE spine.send_policy SET value = '{\"frozen\": true}'"
+             " WHERE policy_key = 'global_send_freeze';"
+             "UPDATE spine.send_policy SET value = '{\"frozen\": false}'"
+             " WHERE policy_key = 'global_send_freeze';", user="postgres")
+        assert psql("SELECT count(*) FROM spine.send_freeze_episodes WHERE"
+                    " scope = 'global' AND actor_ref = 'harness';",
+                    user="postgres") == "2", \
+            "the freeze trigger did not write the episodes it claims to " \
+            "— 'every freeze is an EPISODE' is back to being a claim"
+        psql("DELETE FROM spine.send_freeze_episodes;", user="postgres",
+             expect_fail=True, named="a freeze episode is history")
+        # and the replica-mode bypass, probed shut on the newest sealed
+        # store the day it lands (the F-2 lesson, ENABLE ALWAYS):
+        psql("SET session_replication_role=replica;"
+             "DELETE FROM spine.send_freeze_episodes;", user="postgres",
+             expect_fail=True, named="a freeze episode is history")
+        print("• the gravest switch (0083): an UNNAMED flip refused BY "
+              "NAME · the NAMED flip lands and its two episodes appear "
+              "without anyone inserting one (the bind) · episode DELETE "
+              "refused BY NAME · still refused under "
+              "session_replication_role=replica (ENABLE ALWAYS)")
         # 0078's re-witness — the ruled word lands; an unruled one dies
         # by the constraint's own name.
         psql("INSERT INTO spine.reports (tenant_id, card_id, "
