@@ -78,7 +78,11 @@ GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
            # send_policy (0067, Q-22): platform policy rows (ratified cap,
            # global freeze) — no tenant rows, no person data; the tenant
            # kill switch is the RLS'd spine.tenant_send_freeze.
-           "spine.send_policy"}
+           "spine.send_policy",
+           # send_freeze_episodes (0083, Q-25 ruled): the kill switch's
+           # named-human episode log — a GLOBAL episode has no tenant, so
+           # RLS would hide it; INSERT-only by ENABLE ALWAYS triggers.
+           "spine.send_freeze_episodes"}
 CONTAINER = "spine-scratch-pg"
 #: the ONE tenant predicate every non-global policy must carry, asserted
 #: as an expression rather than counted (step 3b). Changing this string is

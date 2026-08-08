@@ -48,6 +48,9 @@ MIGRATIONS = sorted(
 #: would hide a global outage from the very surface that must elevate the 911
 #: line. Reviewed, not convenient.
 GLOBAL_TABLES = {
+    # 0083 (Q-25 ruled): the freeze episode log — a global episode has
+    # no tenant, RLS would hide it; INSERT-only by ENABLE ALWAYS triggers.
+    "spine.send_freeze_episodes",
     "spine.schema_migrations", "spine.event_literals",
     "spine.releases", "spine.taxonomy_leaves", "spine.taxonomy_vocab",
     "spine.ontology_types", "spine.verification_map",
