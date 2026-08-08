@@ -16,6 +16,34 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ Q-25 FOURTH DOOR REFUSED — CURE 4 (the arrival test is the FENCE'S
+> reading; provenance of F2 is MINE: cure-3's spec prescribed the
+> every-INSERT-is-a-transition guard — the agent was faithful to a flawed
+> spec).** F1 (P0): the AFTER episode branches' arrival test becomes the
+> fence's own reading — tenant: an arriving row is a transition iff
+> NEW.frozen (a missing campus row already reads NOT FROZEN); global: iff
+> NOT (NEW.value->>'frozen')::boolean (a missing global row reads FROZEN).
+> The BEFORE stamp keeps assigning on INSERT (no OLD to hold). FIX the
+> harness's own seeding probe so it stops manufacturing the false
+> 'unfrozen' row (seat with frozen=true or assert zero episodes on a
+> false-seat). F3 (P1): re-key guard — BEFORE UPDATE refuses NEW.tenant_id
+> IS DISTINCT FROM OLD.tenant_id by name (reuse the lifted-not-deleted
+> fn). F4 (P2, door ruled the deviation a finding): a named non-flip
+> re-statement REFUSES LOUDLY by name ("this switch is already where you
+> are putting it") instead of silently discarding the human's words —
+> update set_freeze callers/fixtures that seat idempotently to
+> tolerate-or-check first. F7: delete freeze.py's inert DO UPDATE SET
+> thrown_by/reason (second authorship). F8: WIRE_GATE Q-25 text updated to
+> the built truth. F2: 0083's header universal restated to match the
+> fence-reading code; the in-body 'landed INSERT is a transition by
+> arrival' sentence replaced. F6: widen the WITH CHECK disclosure one
+> clause (tenant_isolation's WITH CHECK is the same class). WITNESSES:
+> seat-open a rowless campus = ZERO episodes (the F1 proof, both via
+> set_freeze and the harness probe); seat-frozen arrival = ONE frozen
+> episode; re-key refused by name; non-flip re-statement refused by name
+> (and set_freeze's idempotent callers updated accordingly); all prior
+> witnesses green. Then MY gate (honest-line), commit, FIFTH door.
+
 > **⚡ Q-25 THIRD DOOR REFUSED — CURE 3 (symmetry + the ruling's last
 > leg):** N1+N2 (P0): apply to send_policy the split PROVEN on the tenant
 > store — BEFORE INSERT/UPDATE = refusal only (keep jsonb_typeof guard);
