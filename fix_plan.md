@@ -725,6 +725,40 @@ sorted; checked items are pruned once their proof is in the record.*
 >   endpoint is suppressed; matched still works; emergency still overrides.
 >   Measure member_contacts' exact 0069/0070/0072 laws at build-time, mirror
 >   them, harness probes. RED-first, own commit, DOOR.
+>   **── HONESTY BACKLOG · harm_correction (§5.6 confession) — MEASURED
+>   2026-08-08 (the gravest unbuilt law; a LARGE arc, parts BLOCKED on his
+>   rulings). ──** THE LAW (ARCHITECTURE.md:635-640, 677-680, 1018-1050;
+>   Vision §V verbatim: when our guidance harms a person "we tell that
+>   person first, in plain words, before we explain ourselves to anyone
+>   else"). WHAT EXISTS: only COMMENTS name it (0075:28 "urgency-classed at
+>   issuance with a safety floor"; cascade.py:24 "the confession outranks
+>   the window") — NO enforcement, NO event family. WHAT IT IS, in pieces:
+>   **(A) BUILDABLE — the never-quiet-held enforcement:** a harm_correction
+>   re-notify reaches the harmed at the W13-1 safety-urgency floor and is
+>   NEVER quiet-hours-held / never queued (ARCHITECTURE:635-640, 677) — the
+>   confession outranks the comfort feature, always. Self-contained delivery
+>   rule (like the emergency carve-out); needs a way to MARK a notice
+>   harm_correction (measure: a flag/column vs the safety_adjacent path) +
+>   the quiet-hours/cascade honor it. **(B) BUILDABLE — corrections are
+>   EVENTS not edits:** `correction.issued{corrects_event_id, reason,
+>   actor}` (+ `correction.reach_expired`) inside the closed taxonomy;
+>   `harm_correction{harmed_recipients[]}` classing. **(C) LARGE, PARTLY
+>   HIS — the confession ORDERING** ("tell that person first"): block
+>   Libration's OWN outward explanation (operator-broadcast, status-page
+>   postmortem, proactive comms) until the harmed are reached — bounded 3
+>   ways (never blocks the harmed's own correction; never blocks the
+>   institution's lawful record access — subpoena/public-records/the
+>   binding log always flow; a terminal condition = each harmed reaches
+>   gateway-accepted-or-better OR the unreached ladder exhausts to a NAMED
+>   HUMAN who accepts the last-inch task, which inherits a stale-escalation
+>   clock so accept≠abandon). **⚠ BLOCKED ON HIS RULINGS: (i) the
+>   audience-of-record reach-ref RETENTION CLOCK is a founder-ratified
+>   Registry value — "a values trade the machine may not decide"
+>   (reach-for-the-vow vs minimization), D-034, on the lock agenda; (ii)
+>   the confession-ordering shape itself is covenant-grave.** PLAN: build
+>   (A) then (B) autonomously (RED-first, own commit, DOOR each); SURFACE
+>   (C)+(i)+(ii) to him — route don't halt. Build (A) next tick: measure
+>   the harm_correction mark + the quiet-hours honor path first.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
