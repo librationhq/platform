@@ -19,10 +19,12 @@ even if you stop there.
 - [ ] **1 · Raise the gate runner cap 900s → 1800s (Q-24, already ruled
   yours).**
   *What:* the oracle wraps each gate step in a 900-second timeout. The
-  test suite has grown to **~880s** and now trips that cap under any
-  load — four real trips on 2026-08-08 alone. Every gate is currently a
-  coin-flip between a real result and a timeout that looks identical to a
-  failure.
+  test suite is at **~845s uncapped and climbing** — every finished slice
+  adds DB-backed witnesses (D5 piece 1 + piece 2 alone added two test
+  classes), so it now sits right on the cap and flips between a real
+  result and a timeout that looks identical to a failure (six+ trips on
+  2026-08-08). This is no longer a nuisance — it is the tax on every
+  slice's verification, and it only grows.
   *Why only you:* `evals/run_evals.py` is **materialized from an embedded
   block in the constitution** and the drift check refuses any edit I make
   to it. The master is yours.
@@ -33,6 +35,26 @@ even if you stop there.
   byte-match, the drift check goes green, and gates stop flapping.
   *Recommendation:* **do this first, tonight if you can.** It is the
   single thing standing between every finished slice and a clean green.
+
+- [ ] **2 · Wire the oracle's `pii-lint` GATE_CHECK to the built guard
+  (canon edit, yours).**
+  *What:* D5 piece 2 built the outbound-prompt person-data guard
+  (`packages/spine/pii.py` · `assert_no_person_data`, witnessed by
+  `test_pii.py`). The oracle already lists a `pii-lint` gate-check —
+  `("pii-lint", "<lint: no person-data in prompts, logs, or agent
+  memory>")` — but its command is a `<placeholder>`, so it runs as
+  "command not found — NOT counted as a pass." The LAW is enforced today
+  by the statespec test; the oracle's own gate-check line is still a stub.
+  *Why only you:* `GATE_CHECKS` is materialized from the constitution's
+  embedded block (same as the cap); the drift check refuses my hand-edit.
+  **YOUR MOVE:** in the canon's embedded `GATE_CHECKS`, replace the
+  `pii-lint` placeholder with a real command (I will supply the exact
+  invocation — a small `python3 -m packages.spine.pii_lint` entry that
+  scans `src`/prompts, or a `-m unittest` of the pii witnesses). **MY MOVE
+  AFTER:** I write that entry point to match, rematerialize, drift green.
+  *Recommendation:* low urgency — the guard runs and the test proves it;
+  this only lights up the oracle's own dashboard row. Bundle it with the
+  cap edit since both are one embedded-block visit.
 
 ---
 

@@ -59,6 +59,7 @@ from packages.spine.understand.client import (
 from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
+from packages.spine.pii import assert_no_person_data
 from packages.spine.understand.runs import parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
@@ -695,6 +696,19 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     missing = [s for r in ROUNDS for s in r if s not in prompts]
     if missing:
         raise ValueError(f"no prompt for step(s) {missing!r}")
+    # NO REAL PERSON-DATA REACHES THE MODEL (D5 piece 2). This is a
+    # fictional-only system; a prompt or input-ref carrying a real-looking
+    # email or phone is a data-integrity breach, not an operational
+    # condition — so it RAISES here, a PRECONDITION beside the missing-
+    # prompt check, BEFORE `enter_understanding`, while the card is still
+    # UNTOUCHED on `received`. That is the deliberate difference from the
+    # spend and release gates below, which move the card first and abstain
+    # it to a human: a budget or an unratified release is something an
+    # operator resolves, but real person-data in an outbound prompt is a
+    # bug to fix loudly, and the card must not advance a single state on
+    # it. The raise names the step and the KIND, never the value — echoing
+    # the PII into a traceback would commit the very leak it prevents.
+    assert_no_person_data(prompts, input_refs)
     # §5.9's u_pipeline_start, BEFORE any step runs — so a card whose
     # first call hangs is already off `received` and visibly in flight,
     # rather than looking untouched for the whole hard-timeout budget.

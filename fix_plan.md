@@ -519,8 +519,29 @@ sorted; checked items are pruned once their proof is in the record.*
 >   `prompts` value or an `input_refs` target reaching `call`); THEN piece
 >   3 (config/client, real calls await his key) — each RED-first, own
 >   commit, own door.
->   **── D5 PIECE 2 · pii→OUTBOUND-PROMPT LINT — MEASURED 2026-08-08
->   (build next). ──** The measure question is answered: the repo's pii
+>   **── D5 PIECE 2 · pii→OUTBOUND-PROMPT LINT — BUILT + statespec-GREEN
+>   (829 OK uncapped); door in flight (2026-08-08). ──**
+>   **THE MEASURE WAS INCOMPLETE AND THE UNCAPPED GATE CAUGHT IT** — a
+>   real correction worth recording. The first cut missed a pre-existing
+>   door-hardened repo-wide scanner (`test_fictional_register.py`, reads
+>   every tree for non-fictional emails/phones, richer rule), DUPLICATED
+>   it with a weaker register in `pii.py`, and planted real-looking
+>   literals in `test_pii.py` that it correctly flagged. The CAPPED gate
+>   hid this as a `TIMEOUT`; the UNCAPPED statespec surfaced it as a true
+>   FAIL — proof the 900s cap does not just flap, it MASKS failures (⚠ the
+>   lesson: believe the uncapped run). CURE: `pii.py` is now the ONE
+>   register (the hardened patterns verbatim); `test_fictional_register`
+>   imports them (its witnesses now guard the shared rule); the runtime
+>   guard reads the same; the migration test reverted (the founder's). The
+>   runtime guard still earns its place — a prompt is built from DB content
+>   at run time, invisible to any source scan. `test_pii`'s bad fixtures
+>   are ASSEMBLED at runtime so that file stays register-clean too. GATE:
+>   canon-pins ✓ + db-apply ✓ (oracle-own); statespec 829 OK at **1068s**
+>   — now STRUCTURALLY over the 900s cap, so the founder's 1800s edit is
+>   REQUIRED not optional (escalated on WIRE_GATE item 1). The measure
+>   record below is kept for the history.
+>   ---
+>   The measure question was answered: the repo's pii
 >   guard TODAY is a **TEST** — `test_fictional_only_seeds`
 >   (test_migrations.py) regex-scans MIGRATION SEED SQL for the fictional
 >   register only (@example.edu / 555-01xx). Separately, the oracle

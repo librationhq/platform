@@ -1,0 +1,183 @@
+# D5 piece 2 · NO REAL PERSON-DATA REACHES THE MODEL. RED-FIRST.
+#
+# The runtime companion to the STATIC repo-wide scan
+# (`test_fictional_register.py`): that one proves no person-data LITERAL
+# sits in the tree; this one proves no person-data reaches the model in a
+# prompt built from live data at run time. Both read the SAME register
+# (`packages/spine/pii.py`), so they cannot drift.
+#
+# THIS FILE IS SCANNED BY THAT STATIC GUARD TOO, so it must carry no
+# literal person-data. The real-looking fixtures are ASSEMBLED at run time
+# from fragments — the runtime VALUE matches the register's patterns, the
+# SOURCE text does not.
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import pii  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.understand import contracts as C  # noqa: E402
+from packages.spine.understand import pipeline as P  # noqa: E402
+
+T = db_util.TENANT
+
+
+def _asm(*parts: str) -> str:
+    """Join fragments so this source file carries no literal person-data
+    (it is scanned by the repo-wide register guard). The value is
+    real-looking at run time; the source is clean."""
+    return "".join(parts)
+
+
+# non-fiction domain / outside 555-01xx — assembled so no literal matches.
+_REAL_EMAIL = _asm("j.smith", "@", "realu", ".edu")
+_REAL_PHONE = _asm("415", "-", "867", "-", "5309")
+_LOOKALIKE = _asm("x@example", ".edu", ".evil.com")   # extends the domain
+_REAL_555 = _asm("212", "-", "555", "-", "4242")      # 555, but not 01xx
+# fictional register — CLEAN, may be literal.
+_FICTIONAL = "reach the RA at ra@example.edu or 212-555-0134"
+
+
+class PiiDetectorTest(unittest.TestCase):
+    """No DB — the register rules, in isolation."""
+
+    def test_the_fictional_register_is_clean(self):
+        self.assertEqual(pii.non_fictional_pii(_FICTIONAL), [])
+        self.assertEqual(pii.non_fictional_pii("a@example.edu"), [])
+        self.assertEqual(pii.non_fictional_pii("(212) 555-0199"), [])
+        # the register also reserves example.com/org/net (RFC-2606).
+        self.assertEqual(pii.non_fictional_pii("dean@example.org"), [])
+
+    def test_a_real_email_domain_is_caught(self):
+        self.assertEqual(pii.non_fictional_pii(_REAL_EMAIL), ["email"])
+        # a look-alike that EXTENDS the fictional domain is still real.
+        self.assertEqual(pii.non_fictional_pii(_LOOKALIKE), ["email"])
+
+    def test_a_real_phone_is_caught(self):
+        self.assertEqual(pii.non_fictional_pii(_REAL_PHONE), ["phone"])
+        # right exchange, wrong last-four band is still outside the register.
+        self.assertEqual(pii.non_fictional_pii(_REAL_555), ["phone"])
+
+    def test_a_uuid_or_digest_never_false_matches_a_phone(self):
+        self.assertEqual(
+            pii.non_fictional_pii("00000000-0000-4000-8000-000000000001"), [])
+        self.assertEqual(
+            pii.non_fictional_pii(
+                "245e655f6e8202920641c8a69673bb5b9477ef779f1b94ac"), [])
+
+    def test_both_kinds_are_reported_distinct_and_sorted(self):
+        self.assertEqual(
+            pii.non_fictional_pii(f"{_REAL_EMAIL} and {_REAL_PHONE}"),
+            ["email", "phone"])
+
+    def test_the_precondition_raises_and_NEVER_echoes_the_value(self):
+        with self.assertRaises(pii.PersonalDataInPrompt) as caught:
+            pii.assert_no_person_data({"u2": f"contact {_REAL_EMAIL}"}, [])
+        msg = str(caught.exception)
+        self.assertIn("email", msg)
+        self.assertIn("u2", msg)
+        # THE LEAK THIS GUARDS AGAINST MUST NOT RE-APPEAR IN THE MESSAGE.
+        self.assertNotIn(_REAL_EMAIL, msg)
+        self.assertNotIn("realu", msg)
+
+    def test_a_dirty_input_ref_is_refused_too(self):
+        with self.assertRaises(pii.PersonalDataInPrompt) as caught:
+            pii.assert_no_person_data({}, [f"report:{_REAL_PHONE}"])
+        self.assertEqual(caught.exception.where, "input_ref")
+        self.assertNotIn(_REAL_PHONE, str(caught.exception))
+
+    def test_clean_prompts_pass_the_precondition(self):
+        pii.assert_no_person_data(
+            {s: f"{_FICTIONAL} — step {s}" for s in C.STEPS},
+            ["report:1", "member:00000000-0000-4000-8000-000000000009"])
+
+
+class PiiPipelineTest(unittest.TestCase):
+    """The precondition where it lives: the understand pass."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (T,))
+            self.card = str(cur.fetchone()[0])
+
+    def _scalar(self, sql, *params):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            row = cur.fetchone()
+            return row[0] if row else None
+
+    def _run(self, prompts, call):
+        return P.run_pipeline(
+            self.conn, tenant_id=T, card_id=self.card, call=call,
+            prompts=prompts, input_refs=["report:1"],
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+
+    def test_a_poisoned_prompt_stops_before_the_card_moves_or_the_model_runs(self):
+        """The load-bearing law: real person-data in a prompt raises as a
+        precondition — the card never leaves `received`, no `ai_runs` row
+        is sealed, and the model is never called."""
+        prompts = {s: f"prompt for {s}" for s in C.STEPS}
+        prompts["u2"] = f"summarize the report from {_REAL_EMAIL}"
+
+        calls = []
+        def spy(step, prompt, on_progress):
+            calls.append(step)
+            raise AssertionError("the model was called with person-data upstream")
+
+        with self.assertRaises(pii.PersonalDataInPrompt) as caught:
+            self._run(prompts, spy)
+
+        self.assertEqual(calls, [], "the model must NOT be called")
+        self.assertEqual(
+            self._scalar("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s", T, self.card),
+            "received",
+            "a data-integrity breach must not advance the card one state")
+        self.assertEqual(
+            self._scalar("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
+                         self.card),
+            0, "no unerasable row may be sealed for a refused pass")
+        self.assertNotIn(_REAL_EMAIL, str(caught.exception),
+                         "the raise must not re-leak the value it caught")
+
+    def test_clean_fictional_prompts_reach_the_model(self):
+        """The mirror: a fictional-register prompt is not a breach, so the
+        precondition passes and the pass dispatches."""
+        calls = []
+        def spy(step, prompt, on_progress):
+            calls.append(step)
+            on_progress()
+            return {"rationale": "because", "confidence": 0.8,
+                    "campus_relevant": True, "emergency_like": False,
+                    "person_implicating": False}
+
+        prompts = {s: f"{_FICTIONAL} — step {s}" for s in C.STEPS}
+        try:
+            self._run(prompts, spy)
+        except pii.PersonalDataInPrompt:  # pragma: no cover
+            self.fail("a fictional-register prompt was wrongly refused")
+        except Exception:
+            pass  # any downstream abstain is fine; the precondition passed
+        self.assertTrue(calls, "the fictional prompt must reach the model")
+
+
+if __name__ == "__main__":
+    unittest.main()

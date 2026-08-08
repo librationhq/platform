@@ -35,7 +35,6 @@
 # keeps finding — and claiming coverage in a header is the same lie as
 # claiming it in a test name.
 import pathlib
-import re
 import sys
 import unittest
 
@@ -43,32 +42,18 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
-#: The register the repo has used since G-12: `@example.edu` for people,
-#: `555-01xx` for telephones — both reserved by standard for fiction.
-_EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_ALLOWED_DOMAINS = (b"example.edu", b"example.com", b"example.org",
-                    b"example.net")
-#: NANP-shaped, deliberately loose: it is better to flag a version
-#: string that looks like a phone number than to miss a phone number
-#: that looks like a version string.
-#: THE BOUNDARY THAT DISCRIMINATES IS HEX, NOT `.-`. The first version
-#: excluded `[\d.-]` on both sides — which is to say it excluded the very
-#: separators a telephone number is written with: `1-617-555-0142` and
-#: any number ending a sentence were both invisible, and the author's own
-#: planted string escaped only because it sat at end-of-string. Removing
-#: the lookarounds outright then matched a nil UUID and two sha256
-#: digests (measured: `000000-0000` in `db_util.py`, `8202920641` inside
-#: `prompt_sha256`). Hex boundaries take the digests and the UUID while
-#: keeping every prose form — a check has to be BOTH non-vacuous and
-#: quiet enough to be believed when it fires.
-_PHONE = re.compile(
-    rb"(?<![0-9A-Fa-f])"
-    rb"(?:\+\d{1,3}[ .-]?|1[ .-])?"            # +1, +44, long-distance 1-
-    rb"(?:\(\d{3}\)[ .]?|\d{3}[ .-])\d{3}[ .-]\d{4}"
-    rb"(?![0-9A-Fa-f])"
-    rb"|(?<![0-9A-Fa-f])\d{10}(?![0-9A-Fa-f])"  # bare, as people paste them
-    rb"|\+\d{1,3}(?:[ .-]\d{2,4}){2,4}")      # +44 20 7946 0958
-_ALLOWED_PHONE = re.compile(rb"555[ .-]?01\d\d")
+#: THE PATTERNS AND THE `registered_email` PREDICATE NOW LIVE IN
+#: `packages/spine/pii.py` — the ONE definition of the register, shared
+#: with the pipeline's runtime outbound-prompt guard (D5 piece 2) so the
+#: STATIC source scan here and the RUNTIME prompt guard there can never
+#: drift: one regex changed is changed for both. The design notes (why the
+#: hex boundary, why membership-not-suffix) travelled with them. This
+#: test's job is unchanged — prove the shared patterns are non-vacuous, do
+#: not cry wolf, catch a planted violation, and REACH every tree — and it
+#: now guards the runtime rule too, since they are the same rule.
+from packages.spine.pii import (  # noqa: E402
+    EMAIL as _EMAIL, PHONE as _PHONE, ALLOWED_PHONE as _ALLOWED_PHONE,
+    registered_email as _registered_email)
 
 #: The first version scanned three trees and missed four — `web/`,
 #: `exchange/`, `specs/`, `briefs/` and the root records, where the
@@ -104,16 +89,6 @@ def _files():
                     and path.name != pathlib.Path(__file__).name):
                 yield path
     yield from sorted(ROOT.glob("*.md"))
-
-
-def _registered_email(hit: bytes) -> bool:
-    """THE predicate, so the planted-violation witness tests the real
-    rule rather than a second copy that agrees today. A BARE SUFFIX TEST
-    let `dean@notexample.edu` and `dean@subexample.com` through — the
-    domain must BE an allowed one or a subdomain of it."""
-    domain = hit.lower().rsplit(b"@", 1)[-1]
-    return any(domain == d or domain.endswith(b"." + d)
-               for d in _ALLOWED_DOMAINS)
 
 
 class FictionalRegisterTest(unittest.TestCase):
