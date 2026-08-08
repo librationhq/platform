@@ -650,9 +650,31 @@ sorted; checked items are pruned once their proof is in the record.*
 >   backward-compatible). A seam-contract change the DOOR will scrutinize +
 >   must be witnessed. RED-first, own commit, DOOR. Gate via the honest-line
 >   until his 1800s cap edit lands.
->   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — MEASURED
->   2026-08-08 (build next; BLOCKING before any real wire — the one TCPA
->   promise we must not break). ──** THE HOLE (measured): `_sms_consent`
+>   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — CORE BUILT
+>   + NON-REGRESSION-VERIFIED; WITNESSES NEXT (2026-08-08, ON DISK
+>   UNCOMMITTED). ──** DONE + on disk: (a) migration `0081` — the table +
+>   all FIVE mirrored member_contacts laws (no-delete/supersede-only/
+>   no-truncate/born-present + one-live index + RLS FORCE), endpoint-keyed;
+>   APPLIES CLEAN (db-apply harness exit 0, dynamic RLS census covers it).
+>   (b) `_sms_consent` (api/app.py) writes channel_suppressions on EVERY
+>   STOP/START, matched or not, supersede-then-insert, idempotent. (c) the
+>   send mint (`send.py` ~:325/:387) loads live suppressions for the
+>   endpoints and suppresses one even when member_contacts says opted_out=
+>   false — the Q-37 fix; same emergency_override carve-out. NON-REGRESSION
+>   VERIFIED: test_send_deferral + test_sms_inbound + test_notify_dispatch =
+>   34 OK (channel_suppressions is a no-op when empty). REMAINING (next tick,
+>   fresh): the Q-37 WITNESSES — RED-first — (i) mint-suppression via
+>   `_approved_notice`/`run_send` with member_contacts.opted_out=false + a
+>   live suppression → the endpoint is suppressed, not sent (THE
+>   load-bearing property); (ii) emergency_override still sends; (iii) the
+>   immutability laws (DELETE/UPDATE-non-supersede/born-future refused,
+>   one-live enforced) as SQL probes; (iv) `_sms_consent` records an
+>   UNMATCHED number. Then gate (honest-line), COMMIT (migration + 2
+>   integrations + witnesses together), DOOR. DOCKET: Q-37 inherits
+>   member_contacts' pre-existing endpoint-FORMAT assumption (the STOP's
+>   from_number must match the mirrored endpoint string) — a normalization
+>   concern shared with the existing opt-out, not new to Q-37.
+>   (measure history follows.) THE HOLE (measured): `_sms_consent`
 >   (api/app.py:501) records a STOP by UPDATE-ing `member_contacts` WHERE
 >   endpoint matches — so an UNMATCHED number (one the SIS mirror does not
 >   yet know) "writes nothing," and a later sync could then text a number
