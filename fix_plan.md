@@ -650,9 +650,19 @@ sorted; checked items are pruned once their proof is in the record.*
 >   backward-compatible). A seam-contract change the DOOR will scrutinize +
 >   must be witnessed. RED-first, own commit, DOOR. Gate via the honest-line
 >   until his 1800s cap edit lands.
->   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — DOOR
->   REFUSED (2 P2, NO live P0) → CURED; re-gate + re-door in flight
->   (2026-08-08). ──** The door traced the TCPA slice end-to-end: core
+>   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — ✅ DONE +
+>   DOOR-CONFIRMED (`4af374b` + PK witness, 2026-08-08). The blocking-
+>   before-wire item is CLEARED: an unmatched STOP now has a home and is
+>   honored at the mint. RE-DOOR ADMITTED — it RAN the code + sabotaged the
+>   trigger (both new guards proven load-bearing, stronger than claimed),
+>   confirmed the three 0071 hardenings ported faithfully at whole-tuple
+>   parity, the docstring honest, the in-place edit sound (caveat: once
+>   0081 is durably applied, further fixes need a new migration), no
+>   regression (pins 67/314 green, lawful supersession preserved). One
+>   optional P3 (the PK clause was unwitnessed, as is the sibling's) —
+>   CURED with a dedicated witness on this STOP-holding table. NEXT
+>   honesty-backlog item: harm_correction (§5.6 confession — "we tell that
+>   person first", the gravest unbuilt law). ──** The door traced the TCPA slice end-to-end: core
 >   mechanism SOUND (unmatched STOP recorded + suppressed at mint,
 >   emergency override, RLS/pin/leak/format-docket all hold), no app path
 >   texts a STOP'd endpoint. REFUSED on: P2-1 — my supersede-only trigger

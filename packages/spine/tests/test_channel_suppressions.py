@@ -314,6 +314,16 @@ class SuppressionLaws(unittest.TestCase):
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             cur.execute("TRUNCATE spine.channel_suppressions")
 
+    def test_the_PK_cannot_be_rewritten_in_place(self):
+        # a re-door's P3: the PK guard is present but member_contacts never
+        # witnessed its own; on the table whose job is holding a STOP, the
+        # self-defense clause earns a witness of its own.
+        sid = self._insert("+15550117")
+        with self.conn.cursor() as cur, self.assertRaises(Exception):
+            cur.execute("UPDATE spine.channel_suppressions SET "
+                        "suppression_id = gen_random_uuid() WHERE "
+                        "suppression_id = %s", (sid,))
+
 
 if __name__ == "__main__":
     unittest.main()
