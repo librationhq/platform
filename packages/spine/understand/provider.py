@@ -57,7 +57,13 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None]:
         if kind == "content_block_delta":
             delta = obj.get("delta") or {}
             if delta.get("type") == "text_delta":
-                text.append(str(delta.get("text", "")))
+                piece = delta.get("text")
+                # ONLY a real string is the model's text. A hostile or
+                # buggy frame with a non-string `text` must not inject
+                # `str(None)` == "None" (or a number's digits) into an
+                # answer the model never wrote — a door named this.
+                if isinstance(piece, str):
+                    text.append(piece)
         elif kind == "message_start":
             usage = (obj.get("message") or {}).get("usage") or {}
             if "input_tokens" in usage:

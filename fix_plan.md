@@ -576,9 +576,31 @@ sorted; checked items are pruned once their proof is in the record.*
 >   abstain (the spend_ceiling/breaker_open precedent) · which PII shapes
 >   (email/phone/SSN beyond the register) · prompt strings only or resolved
 >   input_refs too · false-positive discipline. RED-first, own commit, door.
->   **── D5 PIECE 3 · CONFIG / THE REAL PROVIDER `call` — BUILT + gate
->   RESULT GREEN (oracle's own, under-cap this run); door in flight
->   (2026-08-08). ──** `understand/provider.py` (new) = the Anthropic `call`
+>   **── D5 PIECE 3 · CONFIG / THE REAL PROVIDER `call` — ✅ DONE +
+>   DOOR-CONFIRMED (`0c7f5d7`+P3 fix, 2026-08-08). D5 IS NOW FULLY DONE:
+>   all three pieces built + door-confirmed. ──** The door traced the flow
+>   end-to-end against the Anthropic API reference and ADMITTED, no P0/P1:
+>   token-flow real + correctly attributed (skipped/abstained/timeout →
+>   NULL), wire faithfully delegated, `_assemble` matches the cumulative-
+>   last-wins usage semantics, transport failures → abstentions (never a
+>   fabricated CallResult), the key never leaks (no log/header-echo/exc/
+>   sealed row), backward-compatible, tests honest. Two P3s: P3-1 (a
+>   non-string `text_delta` was `str()`-coerced → could inject "None") —
+>   CURED + witnessed (isinstance-str guard); P3-2 (a benign late-
+>   completion race attaches REAL tokens to a timeout row — right slot,
+>   real usage, more honest for spend; the real watchdog aborts→NULL in
+>   nearly all cases) — dispositioned ACCEPTED. **DOCKET (Q-40, for the
+>   orchestrator slice): the model-consistency hole — factory embeds
+>   `model`, pipeline records `model_for(step)`; the door named a cheap
+>   enforcement (Anthropic's `message_start` echoes the served
+>   `message.model`; return it and assert == `model_for` to make drift
+>   impossible). No production caller exists yet, so it is latent + named,
+>   not a blocker.**
+>   **NEXT ARC (card 4 authorized): the HONESTY BACKLOG — Q-37 first (the
+>   endpoint-keyed suppression table `spine.channel_suppressions`,
+>   append-only, consulted at mint; the D4 door flagged it BLOCKING before
+>   any real wire — an unmatched STOP has nowhere to record its opt-out).**
+>   (build-history for piece 3 follows.) `understand/provider.py` (new) = the Anthropic `call`
 >   factory: assembles the Messages request, drives `client.stream_call`
 >   with the ANTHROPIC adapter + §5.1 budgets (NO wire re-implemented),
 >   reads text+usage out; **refuses without a key** (env `ANTHROPIC_API_KEY`
