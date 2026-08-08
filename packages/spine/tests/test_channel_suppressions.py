@@ -97,7 +97,7 @@ class SuppressionMint(unittest.TestCase):
             cur.execute("UPDATE spine.tenants SET timezone = NULL "
                         "WHERE tenant_id = %s", (T1,))
             cur.execute("UPDATE spine.send_policy SET value = "
-                        "'{\"start\": \"21:00\", \"end\": \"08:00\"}' "
+                        "'{\"start\": \"22:00\", \"end\": \"07:00\"}' "
                         "WHERE policy_key = 'quiet_hours'")
         cls.conn.close()
 

@@ -99,9 +99,9 @@ class Abstained(BaseModel):
     and `refusal` doors were built to forbid. It carries NO §5.1a floor: a
     budget stop is an operational task, never a signal about a report's
     content, so the card lands in ordinary triage at its own submit-time
-    rank, never ahead of a real incident. The word rides slate I with the
-    ceiling number — both await the founder's ratification (WIRE_GATE
-    checklist §1·I).
+    rank, never ahead of a real incident. The word and the $200/mo ceiling were RATIFIED by the founder (card 7,
+    2026-08-08); the per-MTok rates remain per-route facts from published
+    vendor prices.
     """
 
     model_config = _STRICT

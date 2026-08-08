@@ -994,7 +994,7 @@ def main() -> int:
         # ...and the VALUES are pinned, not just the authority: the door's
         # P2-7 showed every test overrides these numbers, so editing a
         # seed left the gate green while the founder's ratified numbers
-        # silently changed. What he ratified is 15 / 21:00–08:00 / 10.
+        # silently changed. What he ratified is 15 / 22:00-07:00 (card 7 re-affirmed) / 10.
         assert psql(
             "SELECT value->>'minutes' FROM spine.send_policy WHERE "
             "policy_key = 'fallback_cascade_window';",
@@ -1002,7 +1002,7 @@ def main() -> int:
         assert psql(
             "SELECT (value->>'start') || '-' || (value->>'end') FROM "
             "spine.send_policy WHERE policy_key = 'quiet_hours';",
-            user="postgres") == "21:00-08:00", \
+            user="postgres") == "22:00-07:00", \
             "the ratified quiet window moved"
         assert psql(
             "SELECT value->>'seconds' FROM spine.send_policy WHERE "
@@ -1068,11 +1068,10 @@ def main() -> int:
         # pattern this harness itself trusts, a few lines below for the
         # 08-07 rulings). This assertion fails RED against that first cut.
         assert psql(
-            "SELECT ratified_by LIKE 'SEED%' AND ratified_by NOT LIKE"
-            " 'founder%' FROM spine.send_policy WHERE"
+            "SELECT ratified_by LIKE 'founder%' FROM spine.send_policy WHERE"
             " policy_key = 'ai_spend_ceiling';",
             user="postgres") == "t", \
-            "ai_spend_ceiling claims a founder ratification it does not have"
+            "ai_spend_ceiling must NOW answer the founder audit (card 7 ratified)"
         assert psql(
             "SELECT value->>'cap' FROM spine.send_policy WHERE "
             "policy_key = 'blast_radius_cap';",
