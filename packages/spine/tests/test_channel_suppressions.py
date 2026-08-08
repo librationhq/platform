@@ -290,6 +290,30 @@ class SuppressionLaws(unittest.TestCase):
         with self.conn.cursor() as cur, self.assertRaises(Exception):
             self._insert("+15550113")     # second LIVE row for same endpoint
 
+    def test_a_supersession_cannot_be_POST_DATED(self):
+        """THE TEETH (a door's P2): a future superseded_at reads as
+        not-live to the mint NOW and claims the STOP lifted later — a
+        schema-level un-say of a live STOP. 0071's guard, ported."""
+        sid = self._insert("+15550114")
+        with self.conn.cursor() as cur, self.assertRaises(Exception):
+            cur.execute("UPDATE spine.channel_suppressions SET superseded_at "
+                        "= now() + interval '1 hour' WHERE suppression_id=%s",
+                        (sid,))
+
+    def test_a_superseded_suppression_cannot_be_resurrected(self):
+        sid = self._insert("+15550115")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.channel_suppressions SET "
+                        "superseded_at=now() WHERE suppression_id=%s", (sid,))
+        with self.conn.cursor() as cur, self.assertRaises(Exception):
+            cur.execute("UPDATE spine.channel_suppressions SET "
+                        "superseded_at=NULL WHERE suppression_id=%s", (sid,))
+
+    def test_it_cannot_be_truncated(self):
+        self._insert("+15550116")
+        with self.conn.cursor() as cur, self.assertRaises(Exception):
+            cur.execute("TRUNCATE spine.channel_suppressions")
+
 
 if __name__ == "__main__":
     unittest.main()

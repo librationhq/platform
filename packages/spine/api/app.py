@@ -505,9 +505,15 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
     (`contacts_one_live_per_member_channel`) refuses the reversed order,
     which is witnessed both ways. The new row's `source` says the belief
     came from the member's own SMS — the mirror records who told us, and
-    here the source is the person themself. An UNMATCHED number writes
-    nothing (there is no member row to supersede and no belief to hold),
-    and the caller's reply is identical either way — the anti-oracle.
+    here the source is the person themself.
+
+    **Q-37 CHANGED WHAT AN UNMATCHED NUMBER DOES.** It still writes nothing
+    to the member MIRROR (there is no member row to supersede) — but it
+    DOES now record the endpoint's own opt-out in `channel_suppressions`
+    (below), matched or not. That is the fix: the STOP a later roster sync
+    must still see, on the one table that can hold it before we know whose
+    number it is. The caller's reply is identical either way — the
+    anti-oracle.
     """
     with _conn() as conn:
         with conn.transaction(), conn.cursor() as cur:

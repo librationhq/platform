@@ -650,9 +650,22 @@ sorted; checked items are pruned once their proof is in the record.*
 >   backward-compatible). A seam-contract change the DOOR will scrutinize +
 >   must be witnessed. RED-first, own commit, DOOR. Gate via the honest-line
 >   until his 1800s cap edit lands.
->   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — BUILT +
->   WITNESSED (9) + GATE GREEN (honest-line); door in flight (2026-08-08).
->   ──** GATE: canon-pins ✓ + db-apply ✓ (oracle-own); uncapped statespec
+>   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — DOOR
+>   REFUSED (2 P2, NO live P0) → CURED; re-gate + re-door in flight
+>   (2026-08-08). ──** The door traced the TCPA slice end-to-end: core
+>   mechanism SOUND (unmatched STOP recorded + suppressed at mint,
+>   emergency override, RLS/pin/leak/format-docket all hold), no app path
+>   texts a STOP'd endpoint. REFUSED on: P2-1 — my supersede-only trigger
+>   was the 0070 shape; I measured 0069/0070/0072 and MISSED 0071's
+>   hardening, so 0081 omitted the PK guard, the resurrection guard, and —
+>   the teeth — the FUTURE-supersession guard (without it a direct
+>   `UPDATE superseded_at = now()+1h` schema-level UN-SAYS a live STOP,
+>   read not-live by the mint). All three ported (0071-faithful), the
+>   "mirrors exactly" citation fixed to include 0071, sabotage-proven (drop
+>   the future clause → the post-dated witness goes RED). P2-2 —
+>   `_sms_consent`'s docstring still said "an unmatched number writes
+>   nothing" (pre-Q-37); corrected. 0081 edited IN PLACE (sandbox, never
+>   applied, no pin). Laws now 7 OK. GATE: canon-pins ✓ + db-apply ✓ (oracle-own); uncapped statespec
 >   846 = 844 passed + the surface-count (66→67) and RI-trigger (310→314)
 >   PINS a new table is DESIGNED to move — updated with the movement
 >   recorded, re-verified 11 OK. RED was only those pins (cured) + the cap. WITNESSES GREEN: the load-bearing mint proof

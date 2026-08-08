@@ -12,7 +12,7 @@
 -- suppression is a fact about a PHONE (or mailbox), true whether or not we
 -- know whose it is. So this table drops `member_ref` and keys on
 -- `(channel, endpoint)`. It mirrors `member_contacts`' five immutability
--- laws exactly (0069/0070/0072), because a suppression is the same kind of
+-- laws exactly (0069/0070/0071/0072), because a suppression is the same kind of
 -- recorded belief a sealed delivery may later have to answer for:
 --   * NOT deletable and NOT truncatable — a belief a delivery relied on;
 --   * changes by SUPERSESSION only (a new row + `superseded_at`), never an
@@ -69,18 +69,37 @@ ALTER TABLE spine.channel_suppressions
 -- Changes by SUPERSESSION only: an UPDATE may set `superseded_at` and
 -- nothing else, so a live STOP can never be rewritten into a START in
 -- place — the change is always a new, separately-sourced row.
+-- The FULL 0071 shape, not the 0070 one: a door proved the 0070-era
+-- supersede-only (whole-row DISTINCT-FROM alone) was WEAKER than the
+-- sibling and let a direct UPDATE un-say a live STOP. All three of 0071's
+-- hardenings are ported: the PK is guarded, a superseded row cannot be
+-- RESURRECTED, and a supersession cannot be POST-DATED into the future
+-- (which would read as not-live to the mint's `superseded_at IS NULL`
+-- filter now and claim the STOP lifted later — on the one table whose job
+-- is immutably holding a STOP, that gap is the thing to close).
 CREATE FUNCTION spine.a_suppression_changes_by_supersession()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF NEW.tenant_id     IS DISTINCT FROM OLD.tenant_id
-       OR NEW.channel    IS DISTINCT FROM OLD.channel
-       OR NEW.endpoint   IS DISTINCT FROM OLD.endpoint
-       OR NEW.suppressed IS DISTINCT FROM OLD.suppressed
-       OR NEW.source     IS DISTINCT FROM OLD.source
-       OR NEW.as_of      IS DISTINCT FROM OLD.as_of THEN
+    IF NEW.suppression_id IS DISTINCT FROM OLD.suppression_id
+       OR NEW.tenant_id   IS DISTINCT FROM OLD.tenant_id
+       OR NEW.channel     IS DISTINCT FROM OLD.channel
+       OR NEW.endpoint    IS DISTINCT FROM OLD.endpoint
+       OR NEW.suppressed  IS DISTINCT FROM OLD.suppressed
+       OR NEW.source      IS DISTINCT FROM OLD.source
+       OR NEW.as_of       IS DISTINCT FROM OLD.as_of THEN
         RAISE EXCEPTION 'a channel suppression changes by SUPERSESSION '
             'only (a new row + superseded_at on the old): an in-place '
             'rewrite of endpoint or suppressed is a silently un-said STOP';
+    END IF;
+    IF OLD.superseded_at IS NOT NULL THEN
+        RAISE EXCEPTION 'suppression % is already superseded and is closed: '
+            'a resurrected opt-out is one the endpoint never re-made',
+            OLD.suppression_id;
+    END IF;
+    IF NEW.superseded_at IS NOT NULL AND NEW.superseded_at > now() THEN
+        RAISE EXCEPTION 'a suppression cannot be superseded in the FUTURE: '
+            'a post-dated supersession un-says a live STOP now and claims '
+            'it was lifted later';
     END IF;
     RETURN NEW;
 END $$;
