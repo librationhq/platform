@@ -16,6 +16,29 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ BATCH-1 FORK RULINGS — 2026-08-08 (card 7; FORK_INVENTORY Batch 1;
+> implement exactly as ruled):**
+> **(1) QUIET HOURS = 22:00–07:00 STANDS** (the D-048 §7d row-13 original;
+> AGAINST my rec — his call). Slate H's 21:00–08:00 gets a RECORDED
+> WITHDRAWAL. Implementation slice: policy-row version bump to
+> 22:00/07:00 + harness value-pin update + test-fixture sweeps
+> (consent-carveout/send-deferral tearDowns) + WIRE_GATE slate-H note.
+> **(2) SLATE I RATIFIED: $200/mo + the `spend_ceiling` word are his**
+> (2026-08-08). Rates stay per-route facts maintained from vendor lists.
+> Implementation: 0080 ratified_by flips to founder-ratified; the harness
+> honesty assertion INVERTS (row must now answer the founder audit);
+> contracts.py comment updated; WIRE_GATE item I → [x].
+> **(3) Q-25 RULED: BUILD NOW** — thrown_by NOT NULL + recorded reason +
+> episode log (freeze→unfreeze history, never DELETE) on both switches; a
+> doored slice, queued next in the build order.
+> **(4) Q-1 RULED: HEALTH-AS-GOVERNOR, WRITTEN** — no numeric token cap;
+> gates + doors + his live review are the governor. This entry IS the
+> written response (CX-03 closes); CAMPAIGN_CONTRACT is pin-protected, so
+> the contract-side seat of this ruling is noted for his hand/pin re-seat.
+> Batch 0 (stale-record cleanup + the ratified 10-min alarm) proceeds
+> autonomously. Batch 2 (Q-18 vocab, Q-20 classes, ceremony, confession
+> brief) comes as chat next sitting.
+
 > **⚡ ACTIVE DELIVERABLE — THE COMPLETE FORK INVENTORY (founder command,
 > 2026-08-08, supersedes the V1-variant firing):** sweep the ENTIRE record
 > (ledger queue, WIRE_GATE, slates, door residuals, dockets, canon locks,
