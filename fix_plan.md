@@ -8463,7 +8463,7 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
-- **Q-37 (P1) — AN UNMATCHED STOP IS NOT RECORDED, SO A LATER SIS SYNC
+- ✅ **Q-37 — DONE + DOOR-CONFIRMED 2026-08-08** (0081 channel_suppressions; the record below is the original ask) — AN UNMATCHED STOP IS NOT RECORDED, SO A LATER SIS SYNC
   CAN TEXT A NUMBER THAT OPTED OUT.** [raised 2026-08-08, the D4 door's
   P1-5]. STOP writes to `member_contacts`, which is keyed by MEMBER — so a
   number the mirror does not yet know has nowhere to record its opt-out.
@@ -8952,7 +8952,7 @@ sorted; checked items are pruned once their proof is in the record.*
   who is included** — but a founder-ratified number should replace the
   supplied one before delivery.
 
-- **Q-22 (P1) — E9.2's BLAST-RADIUS CAP HAS NO RATIFIED VALUE, AND IT IS
+- ✅ **Q-22 — RULED 2026-08-06 (cap = 150) + SEATED in 0067 with his ratified_by, harness-pinned; residue = slate F ceremony** — E9.2's BLAST-RADIUS CAP HAS NO RATIFIED VALUE, AND IT IS
   A COVENANT NUMBER.** [raised 2026-08-05, G-20 piece 3 scope pass].
   §5.6.3 makes the send worker check *"blast-radius caps (recipient
   count vs cap → over-cap requires **distinct re-approval**, E9.2)"*
@@ -8980,7 +8980,7 @@ sorted; checked items are pruned once their proof is in the record.*
   are blocked on this and on the content piece, so lock 3 cannot be
   completed without it.
 
-- **Q-21 (P1) — THE MERGE GATE IS RED ON A PRE-EXISTING TEST, AND I
+- ✅ **Q-21 — RULED 2026-08-06 (fix the fixture) + BUILT (_a_port_that_refuses)** — THE MERGE GATE IS RED ON A PRE-EXISTING TEST, AND I
   CANNOT REPRODUCE IT.** [raised 2026-08-05].
   `test_client.py::test_a_REFUSED_connection_is_not_dressed_as_a_timeout`
   binds a local port, closes it, and asserts `OSError` within 1s. It

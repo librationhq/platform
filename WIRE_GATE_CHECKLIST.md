@@ -67,7 +67,10 @@ a one-row policy update or a one-line confirmation; the mechanism is
 already live either way.
 
 - [x] **G · cascade window = 15 min** — RATIFIED as seeded 2026-08-07.
-- [x] **H · quiet hours = 21:00–08:00 tenant-local** — RATIFIED 2026-08-07.
+- [x] **H · quiet hours — SUPERSEDED by card 7 (2026-08-08): 22:00–07:00
+  STANDS** (the D-048 §7d row-13 original re-affirmed; slate H's
+  21:00–08:00 was found DOUBLE-RATIFIED against it and is WITHDRAWN by
+  his ruling — recorded on the policy row itself in 0082).
 - [ ] **F · the E9.2 second-approval ceremony** — a send over the
   blast-radius cap (150) requires a *distinct second* named human's
   approval. The cap and the fence exist and refuse over-cap sends today;
@@ -140,7 +143,12 @@ These are not credentials — they are decisions only you can make, and each
 is **blocking a real wire** (a person could be wrongly reached or wrongly
 missed if it ships unruled).
 
-- [ ] **Q-37 (P1, BLOCKING) · the endpoint-keyed suppression table.** An
+- [x] **Q-37 · the endpoint-keyed suppression table — BUILT +
+  DOOR-CONFIRMED 2026-08-08** (migration 0081 `spine.channel_suppressions`
+  with all five mirrored immutability laws incl. 0071's three hardenings;
+  written on every STOP/START matched or not in `api/app.py`; consulted
+  at the send mint in `notify/send.py`; refuse→cure→re-door ADMIT). The
+  stale text below is kept for the record of what was asked: An
   unmatched STOP (a number the SIS mirror does not yet know) has nowhere
   to record its opt-out, so a later sync could text a number that opted
   out — the one TCPA promise we must not break.
@@ -167,12 +175,20 @@ missed if it ships unruled).
   flip when either is unset, and write the episode themselves — a bare
   `UPDATE spine.send_policy SET value = '{"frozen": true}'` cannot throw
   it anonymously, whoever holds the connection. An EPISODE IS A
-  TRANSITION on both stores: one act is one episode, an arriving row is
-  read the way the FENCE reads the store's absence (no campus row = NOT
-  FROZEN; no platform row = FROZEN), and a write that puts a switch where
-  it already is is REFUSED by name rather than swallowed. An unfreeze is
-  an UPDATE to false — never a DELETE, a TRUNCATE, or a re-key.
-  *Four doors refused the way there; each refusal is named in 0083's own
+  TRANSITION on both stores: one act is one episode, and a write that
+  puts a switch where it already is is REFUSED by name rather than
+  swallowed — on either arm, so seating a brand-new campus OPEN (which
+  the fence already reads as open) is refused too. **An unfreeze is an
+  UPDATE to false — never a DELETE, a TRUNCATE, or a re-key, and that is
+  now true of BOTH stores.** The platform row was the hole: its absence
+  reads FROZEN, so an arriving row was judged against an absence anyone
+  could MANUFACTURE (delete the ratified row, insert one saying `false`,
+  and the log records a lift nobody threw). Guarded on both stores, that
+  absence is unmanufacturable — which leaves the campus store as the only
+  one where a row still ARRIVES, and its arrival is read the way the
+  fence reads its absence (no campus row = NOT FROZEN, so only a row
+  arriving FROZEN moved anything).
+  *Five doors refused the way there; each refusal is named in 0083's own
   header.*
 - [ ] **Q-26 · a member's withdrawal vs a human's signature** — RULED
   2026-08-07 (the member's side; as built). No action; listed so the wire
