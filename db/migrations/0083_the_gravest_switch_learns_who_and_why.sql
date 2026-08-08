@@ -15,18 +15,27 @@
 -- when either is unset, and write the episode themselves. A flip that
 -- names nobody does not happen, whoever holds the connection.
 --
--- AND AN EPISODE IS A TRANSITION, NOT A STATEMENT. The re-door measured
--- the second cut writing TWO episodes for one campus throw (the upsert's
--- BEFORE INSERT fires, the conflict is found, the BEFORE UPDATE fires
--- again) and one more for every write that moved nothing at all (a
--- version bump, a re-stated reason). So the campus store's episode is
--- written by an AFTER trigger — which does not fire for the INSERT arm
--- that took the UPDATE path — guarded by an actual state change, and the
--- global trigger's WHEN clause now says the same thing about `frozen`.
+-- AND AN EPISODE IS A TRANSITION, NOT A STATEMENT — ON BOTH STORES, BY
+-- THE SAME MECHANISM. The re-door measured the second cut writing TWO
+-- episodes for one campus throw (the upsert's BEFORE INSERT fires, the
+-- conflict is found, the BEFORE UPDATE fires again) and one more for
+-- every write that moved nothing at all (a version bump, a re-stated
+-- reason). The campus store's episode moved to an AFTER trigger for it.
+-- The THIRD door then found the PLATFORM store still writing its episode
+-- from the BEFORE seats — the same defect, one table over: an `INSERT …
+-- ON CONFLICT DO UPDATE` on `spine.send_policy` wrote two episodes for
+-- one flip, and an `ON CONFLICT DO NOTHING` wrote one for a flip that
+-- never landed at all. So both stores carry the SAME SPLIT now: the
+-- BEFORE seats refuse an anonymous flip (and, on the campus row, stamp
+-- the named human), and ONE AFTER seat per store writes the episode —
+-- after the row has landed, and only when the switch actually moved.
 --
 -- The tenant switch also learns the ruling's named mechanism directly:
 -- `thrown_by` NOT NULL beside a `reason` that may no longer be NULL, both
--- filled from the GUCs when the writer did not say them.
+-- ASSIGNED from the GUCs — and assigned ONLY when the switch moves. A
+-- write that leaves `frozen` where it found it leaves the TRUE THROWER
+-- STANDING: the row keeps naming the human of the act the log last
+-- recorded, rather than being re-signed by whoever wrote past it.
 --
 -- The log is TENANT-SCOPED with FORCE RLS like every table carrying a
 -- tenant_id, plus ONE named second policy: a GLOBAL episode has no
@@ -81,6 +90,16 @@ CREATE POLICY tenant_isolation ON spine.send_freeze_episodes
 -- a record none of them can read. Permissive policies OR together, so
 -- this widens READ and WRITE to `tenant_id IS NULL` rows ONLY — a
 -- tenant's episodes stay isolated by the policy above.
+-- AND THE OTHER HALF OF THE CEILING, DISCLOSED BESIDE IT: everywhere else
+-- in this schema a session with NO tenant context sees NOTHING — the
+-- anchor returns NULL, `tenant_id = NULL` is never true, and the harness
+-- re-proves that fail-closed law on `spine.reports` ("no context sees
+-- NOTHING"). `tenant_id IS NULL` is not a comparison to the anchor, so
+-- the GLOBAL episodes are THE ONE EXCEPTION IN THE SYSTEM: a connection
+-- that has set no tenant at all can read them, and write them. That is
+-- the same publication decided above rather than a second one, and it is
+-- written here so a reader who comes looking for the fail-closed law
+-- finds the exception where the exception lives.
 CREATE POLICY global_episodes_visible ON spine.send_freeze_episodes
     USING (tenant_id IS NULL) WITH CHECK (tenant_id IS NULL);
 
@@ -127,22 +146,66 @@ LANGUAGE plpgsql AS $$
 DECLARE
     actor text := nullif(current_setting('app.freeze_actor', true), '');
     why   text := nullif(current_setting('app.freeze_reason', true), '');
+    moved boolean;
 BEGIN
-    -- THE CAMPUS EPISODE, AFTER THE ROW LANDS AND ONLY ON A TRANSITION
-    -- (see the header): one act is one episode, and a write that leaves
-    -- `frozen` where it found it is not an act. The names come off the
-    -- ROW the BEFORE half just stamped, so the row and its episode
+    -- THE TRANSITION TEST, asked once, of whichever store this seat
+    -- rides: the campus switch keeps `frozen` in a column, the
+    -- platform's in one jsonb key. Branches rather than one `OR`
+    -- expression because reading OLD under TG_OP = 'INSERT' is an error
+    -- in plpgsql and SQL's OR is not required to short-circuit.
+    IF TG_OP = 'INSERT' THEN
+        -- a landed INSERT is a transition by arrival — and "landed" is
+        -- the AFTER seat's guarantee, not this line's claim (see the
+        -- ON CONFLICT lesson below the triggers).
+        moved := true;
+    ELSIF TG_TABLE_NAME = 'tenant_send_freeze' THEN
+        moved := NEW.frozen IS DISTINCT FROM OLD.frozen;
+    ELSE
+        -- IS DISTINCT FROM, not <>, for 0068's own reason — a NULL test
+        -- ADMITS what it was written to refuse.
+        moved := NEW.value -> 'frozen' IS DISTINCT FROM OLD.value -> 'frozen';
+    END IF;
+
+    -- ── THE AFTER SEATS: THE EPISODE, after the row LANDS and only on a
+    -- transition (see the header) — the same shape on both stores. One
+    -- act is one episode, and a write that leaves the switch where it
+    -- found it is not an act. On the campus row the names come off the
+    -- ROW the BEFORE seat just stamped, so the row and its episode
     -- cannot name two different humans for one throw.
     IF TG_WHEN = 'AFTER' THEN
-        IF TG_OP = 'INSERT' OR NEW.frozen IS DISTINCT FROM OLD.frozen THEN
-            INSERT INTO spine.send_freeze_episodes
-                (scope, tenant_id, action, actor_ref, reason)
-            VALUES ('tenant', NEW.tenant_id,
-                    CASE WHEN NEW.frozen THEN 'frozen' ELSE 'unfrozen' END,
-                    NEW.thrown_by, NEW.reason);
+        -- the store is asked FIRST and the state second, because plpgsql
+        -- evaluates an ELSIF whenever the IF above it was false: a
+        -- `moved AND TG_TABLE_NAME = …` pair put `NEW.value` in front of
+        -- a campus row that has no such column, and the campus's
+        -- no-op writes died on it. (Measured, red, then fixed.)
+        IF moved THEN
+            IF TG_TABLE_NAME = 'tenant_send_freeze' THEN
+                INSERT INTO spine.send_freeze_episodes
+                    (scope, tenant_id, action, actor_ref, reason)
+                VALUES ('tenant', NEW.tenant_id,
+                        CASE WHEN NEW.frozen THEN 'frozen'
+                             ELSE 'unfrozen' END,
+                        NEW.thrown_by, NEW.reason);
+            -- the guard that used to sit in the BEFORE seat, kept where it
+            -- now belongs: it is what the episode's `action` is computed
+            -- off. 0068's CHECK has already passed by the time an AFTER
+            -- trigger runs, so this is unreachable today — it is the belt
+            -- for the day that CHECK stops covering this key, and it costs
+            -- one comparison. (`= 'boolean'` is NULL when the key is
+            -- absent, which takes NO branch: a shape we cannot read is
+            -- never recorded as a freeze.)
+            ELSIF jsonb_typeof(NEW.value -> 'frozen') = 'boolean' THEN
+                INSERT INTO spine.send_freeze_episodes
+                    (scope, tenant_id, action, actor_ref, reason)
+                VALUES ('global', NULL,
+                        CASE WHEN (NEW.value->>'frozen')::boolean
+                             THEN 'frozen' ELSE 'unfrozen' END, actor, why);
+            END IF;
         END IF;
         RETURN NULL;  -- an AFTER row trigger's return value is ignored
     END IF;
+
+    -- ── THE BEFORE SEATS: REFUSAL (and, on the campus row, the stamp).
     IF actor IS NULL OR why IS NULL THEN
         RAISE EXCEPTION 'the gravest switch is never anonymous: a freeze '
             'moves only with app.freeze_actor and app.freeze_reason set '
@@ -150,29 +213,28 @@ BEGIN
             'transaction) — a bare-SQL flip names no human';
     END IF;
     IF TG_TABLE_NAME = 'tenant_send_freeze' THEN
-        -- the ruling's named mechanism on the row itself — ASSIGNED, not
-        -- coalesced. `coalesce(NEW.thrown_by, actor)` let a writer state
-        -- one human on the row while the GUCs named another on the
-        -- episode, and two names for one act is the defect this
-        -- migration exists to close. The declared human wins; a writer
-        -- who disagrees with it is refused a way to say so.
-        NEW.thrown_by := actor;
-        NEW.reason := why;
-    ELSE
-        -- a malformed value is 0068's typed CHECK to refuse, and a CHECK
-        -- fires AFTER this trigger: recording an episode for a row that
-        -- will not land would claim a flip that never happened. (IS
-        -- DISTINCT FROM, not <>, for 0068's own reason — a NULL test
-        -- ADMITS what it was written to refuse.)
-        IF jsonb_typeof(NEW.value -> 'frozen') IS DISTINCT FROM 'boolean'
-        THEN
-            RETURN NEW;
+        IF moved THEN
+            -- the ruling's named mechanism on the row itself — ASSIGNED,
+            -- not coalesced. `coalesce(NEW.thrown_by, actor)` let a
+            -- writer state one human on the row while the GUCs named
+            -- another on the episode, and two names for one act is the
+            -- defect this migration exists to close. The declared human
+            -- wins; a writer who disagrees with it is refused a way to
+            -- say so.
+            NEW.thrown_by := actor;
+            NEW.reason := why;
+        ELSE
+            -- AND ONLY ON A TRANSITION, for the same reason the episode
+            -- is: a write that moves nothing is not an act, so it may not
+            -- re-sign one. Held from OLD rather than merely left alone,
+            -- because the upsert's `DO UPDATE SET thrown_by =
+            -- EXCLUDED.thrown_by` (and any bare UPDATE) would otherwise
+            -- put a new name on the row while the log still named the
+            -- human who actually threw it — the row and its own history
+            -- disagreeing about who did the thing.
+            NEW.thrown_by := OLD.thrown_by;
+            NEW.reason := OLD.reason;
         END IF;
-        INSERT INTO spine.send_freeze_episodes
-            (scope, tenant_id, action, actor_ref, reason)
-        VALUES ('global', NULL,
-                CASE WHEN (NEW.value->>'frozen')::boolean THEN 'frozen'
-                     ELSE 'unfrozen' END, actor, why);
     END IF;
     RETURN NEW;
 END $$;
@@ -193,19 +255,39 @@ ALTER TABLE spine.send_policy
 -- and would have signed it with nobody. A SECOND trigger rather than one
 -- more word in the event list above, because postgres refuses a WHEN
 -- clause that reads OLD the moment INSERT is in the list ("INSERT
--- trigger's WHEN condition cannot reference OLD values") — and it is
--- right to: an arriving row has no prior state, so its arrival IS the
--- transition and there is nothing to compare it to.
+-- trigger's WHEN condition cannot reference OLD values").
+-- **RETRACTED, AND THE THIRD DOOR IS WHY.** This comment used to finish
+-- that sentence with "and it is right to: an arriving row has no prior
+-- state, so its arrival IS the transition and there is nothing to compare
+-- it to" — and then wrote the episode from this seat on the strength of
+-- it. The claim is FALSE, and `ON CONFLICT` is the counterexample: a
+-- BEFORE INSERT fires for a row that may never arrive at all. `DO UPDATE`
+-- takes the row down the UPDATE path (so this seat fires, the BEFORE
+-- UPDATE fires too, and one flip was recorded TWICE), and `DO NOTHING`
+-- drops it entirely (so this seat recorded a freeze that never happened
+-- and left the state exactly where it was). An INSERT ATTEMPT is not a
+-- transition. Only a landed row is one — which is what an AFTER seat, and
+-- nothing before it, can know. This half now REFUSES and nothing else.
 CREATE TRIGGER send_policy_freeze_names_its_human_on_insert BEFORE INSERT
     ON spine.send_policy FOR EACH ROW
     WHEN (NEW.policy_key = 'global_send_freeze')
     EXECUTE FUNCTION spine.a_freeze_names_its_human();
 ALTER TABLE spine.send_policy
     ENABLE ALWAYS TRIGGER send_policy_freeze_names_its_human_on_insert;
+-- the platform store's episode half, the campus store's shape exactly:
+-- ONE AFTER seat for both events, its WHEN clause naming only the switch
+-- row (a WHEN may not read OLD or TG_OP here either, so the transition
+-- test lives in the function beside the refusal a reviewer greps it with).
+CREATE TRIGGER send_policy_freeze_is_an_episode AFTER INSERT OR UPDATE
+    ON spine.send_policy FOR EACH ROW
+    WHEN (NEW.policy_key = 'global_send_freeze')
+    EXECUTE FUNCTION spine.a_freeze_names_its_human();
+ALTER TABLE spine.send_policy
+    ENABLE ALWAYS TRIGGER send_policy_freeze_is_an_episode;
 -- INSERT too, because a campus's FIRST throw is an INSERT (the upsert's
 -- other arm) — guarding only UPDATE would leave the first freeze in a
--- campus's history the one nobody signed. This half REFUSES and STAMPS;
--- it no longer writes the episode.
+-- campus's history the one nobody signed. This half REFUSES, and STAMPS
+-- the named human ON A TRANSITION; it no longer writes the episode.
 CREATE TRIGGER tenant_send_freeze_names_its_human BEFORE INSERT OR UPDATE
     ON spine.tenant_send_freeze FOR EACH ROW
     EXECUTE FUNCTION spine.a_freeze_names_its_human();
@@ -221,6 +303,39 @@ CREATE TRIGGER tenant_send_freeze_is_an_episode AFTER INSERT OR UPDATE
     EXECUTE FUNCTION spine.a_freeze_names_its_human();
 ALTER TABLE spine.tenant_send_freeze
     ENABLE ALWAYS TRIGGER tenant_send_freeze_is_an_episode;
+
+-- ── the ruling's last leg: an unfreeze is an UPDATE, never a DELETE ───
+-- Q-25 ruled the freeze→unfreeze history is "never DELETE", and that was
+-- true of the LOG and false of the SWITCH: `DELETE FROM
+-- spine.tenant_send_freeze` lifted a campus's freeze with no episode, no
+-- thrower and no trace, because the fence reads a MISSING campus row as
+-- NOT FROZEN (send.py's `COALESCE(…, false)`) — the deletion IS the lift,
+-- and a silent one. The episode log's own history-refusal idiom, one
+-- table over.
+-- The GLOBAL row deliberately gets no such guard, and the asymmetry is
+-- the fence's own shape: a missing `global_send_freeze` row reads FROZEN
+-- (send.py's `COALESCE(…, true)`) and every epoch read refuses outright
+-- ("the send-policy rows (0067) are missing"), so deleting it fails
+-- CLOSED and loudly. Deleting the campus row fails OPEN and silently,
+-- which is the one that needs stopping.
+CREATE FUNCTION spine.a_freeze_is_lifted_not_deleted() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'an unfreeze is an UPDATE to false, never a DELETE: '
+        'the fence reads a missing campus row as NOT FROZEN, so dropping '
+        'it lifts the gravest switch with no episode and erases the human '
+        'who threw it';
+END $$;
+CREATE TRIGGER tenant_send_freeze_no_delete BEFORE DELETE
+    ON spine.tenant_send_freeze FOR EACH ROW
+    EXECUTE FUNCTION spine.a_freeze_is_lifted_not_deleted();
+ALTER TABLE spine.tenant_send_freeze
+    ENABLE ALWAYS TRIGGER tenant_send_freeze_no_delete;
+CREATE TRIGGER tenant_send_freeze_no_truncate BEFORE TRUNCATE
+    ON spine.tenant_send_freeze FOR EACH STATEMENT
+    EXECUTE FUNCTION spine.a_freeze_is_lifted_not_deleted();
+ALTER TABLE spine.tenant_send_freeze
+    ENABLE ALWAYS TRIGGER tenant_send_freeze_no_truncate;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0083', '(computed by the apply harness at apply time)');

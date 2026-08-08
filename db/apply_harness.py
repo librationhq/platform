@@ -105,6 +105,14 @@ TENANT_QUAL = "(tenant_id = spine.current_tenant())"
 #: the alternative it replaced (no RLS on the table at all, which unpoliced
 #: every campus's half too) and is the known ceiling of publishing the
 #: global half this way.
+#: AND THE OTHER HALF OF THAT CEILING, disclosed beside it rather than left
+#: for a reader to derive: `tenant_id IS NULL` is not a comparison to the
+#: anchor, so it stays TRUE when there is no tenant context at all. Step 4's
+#: fail-closed law — "no context sees NOTHING", which this harness asserts on
+#: spine.reports — therefore has exactly ONE exception in the system: a
+#: connection that has set no tenant can read the GLOBAL episodes, and write
+#: them. Same publication as above, not a second one; named here because a
+#: law with an unwritten exception is the thing this file exists to prevent.
 GLOBAL_EPISODE_POLICY = ("spine.send_freeze_episodes",
                          "global_episodes_visible")
 GLOBAL_EPISODE_QUAL = "(tenant_id IS NULL)"
@@ -1151,11 +1159,37 @@ def main() -> int:
         psql("SET session_replication_role=replica;"
              "DELETE FROM spine.send_freeze_episodes;", user="postgres",
              expect_fail=True, named="a freeze episode is history")
+        # the ruling's LAST LEG (Q-25: "never DELETE") on the SWITCH, not
+        # only on its log. Seated NAMED first, because a BEFORE DELETE row
+        # trigger over zero rows never fires and the refusal below would
+        # be a probe of nothing.
+        psql("SET app.freeze_actor = 'harness';"
+             "SET app.freeze_reason = 'probe: the campus switch has a row "
+             "to guard';"
+             "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
+             f" thrown_by, reason) VALUES ('{TENANT}', false, 'harness',"
+             " 'probe: the campus switch has a row to guard')"
+             " ON CONFLICT (tenant_id) DO NOTHING;", user="postgres")
+        assert psql("SELECT count(*) FROM spine.tenant_send_freeze WHERE"
+                    f" tenant_id = '{TENANT}';", user="postgres") == "1", \
+            "the campus switch has no row — the DELETE probe below would " \
+            "refuse nothing and read green"
+        psql("DELETE FROM spine.tenant_send_freeze WHERE tenant_id = "
+             f"'{TENANT}';", user="postgres", expect_fail=True,
+             named="an unfreeze is an UPDATE to false")
+        psql("SET session_replication_role=replica;"
+             "DELETE FROM spine.tenant_send_freeze WHERE tenant_id = "
+             f"'{TENANT}';", user="postgres", expect_fail=True,
+             named="an unfreeze is an UPDATE to false")
+        psql("TRUNCATE spine.tenant_send_freeze;", user="postgres",
+             expect_fail=True, named="an unfreeze is an UPDATE to false")
         print("• the gravest switch (0083): an UNNAMED flip refused BY "
               "NAME · the NAMED flip lands and its two episodes appear "
               "without anyone inserting one (the bind) · episode DELETE "
-              "refused BY NAME · still refused under "
-              "session_replication_role=replica (ENABLE ALWAYS)")
+              "refused BY NAME · the CAMPUS SWITCH's own DELETE and "
+              "TRUNCATE refused BY NAME (an unfreeze is an UPDATE) · BOTH "
+              "DELETEs still refused under session_replication_role="
+              "replica (ENABLE ALWAYS)")
         # 0078's re-witness — the ruled word lands; an unruled one dies
         # by the constraint's own name.
         psql("INSERT INTO spine.reports (tenant_id, card_id, "
