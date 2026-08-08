@@ -576,6 +576,29 @@ sorted; checked items are pruned once their proof is in the record.*
 >   abstain (the spend_ceiling/breaker_open precedent) · which PII shapes
 >   (email/phone/SSN beyond the register) · prompt strings only or resolved
 >   input_refs too · false-positive discipline. RED-first, own commit, door.
+>   **── D5 PIECE 3 · CONFIG / THE REAL PROVIDER `call` — MEASURED
+>   2026-08-08 (build next; the most complex + highest-stakes slice, a real
+>   network client to a PAID api — no shortcuts). ──** MEASURED: the
+>   TRANSPORT already exists — `understand/client.py::stream_call(*, host,
+>   port, path, headers, body, tls, first_progress, hard_timeout,
+>   on_progress, …)` is a streaming HTTPS POST with the §5.1 watchdog
+>   (socket-timeout + shutdown-not-return) door-confirmed, plus the
+>   Anthropic WIRE-PARSERS `anthropic_is_progress/​is_terminal/​error_of`.
+>   The SEAM: `walk.py::understand_and_route` and `run_pipeline` both take
+>   `call` as a PARAM; NO production code builds a real `call` yet (only
+>   tests pass fakes) — so piece 3 is the FACTORY that returns one.
+>   `HEALTH_PROVIDER = "anthropic"` (health_store.py:48); model rides
+>   `model_for`; key from env (`ANTHROPIC_API_KEY`). BUILD: a `call`
+>   factory that assembles the Anthropic Messages request (model, prompt→
+>   messages, stream) and drives `stream_call` with the anthropic parsers +
+>   the budgets; model from config, key from env; **NO key → it REFUSES
+>   (real calls await his key)**. WITNESSED THE UNDERSTAND-CLIENT WAY
+>   against a LOCAL FAKE http server that stalls / dribbles / refuses / dies
+>   mid-stream — NEVER the live provider (mirror client.py's existing
+>   fake-server harness). BUILD-TIME reads: stream_call's exact kwargs, the
+>   existing client fake-server test, and what `call` must RETURN
+>   (parse_response's expected shape). RED-first, own commit, DOOR. Gate via
+>   the honest-line until his 1800s cap edit lands.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
