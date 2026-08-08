@@ -650,6 +650,28 @@ sorted; checked items are pruned once their proof is in the record.*
 >   backward-compatible). A seam-contract change the DOOR will scrutinize +
 >   must be witnessed. RED-first, own commit, DOOR. Gate via the honest-line
 >   until his 1800s cap edit lands.
+>   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — MEASURED
+>   2026-08-08 (build next; BLOCKING before any real wire — the one TCPA
+>   promise we must not break). ──** THE HOLE (measured): `_sms_consent`
+>   (api/app.py:501) records a STOP by UPDATE-ing `member_contacts` WHERE
+>   endpoint matches — so an UNMATCHED number (one the SIS mirror does not
+>   yet know) "writes nothing," and a later sync could then text a number
+>   that opted out. THE TABLE TO MIRROR: `member_contacts` (0069) is
+>   append-only + undeletable (0070), born-present (0072 trigger ENABLE
+>   ALWAYS), one-live-per-member-channel index, supersede-then-insert. THE
+>   MINT POINT: send.py:325 reads `member_contacts.opted_out` and
+>   suppresses at :387 (`opted_out and not emergency_override` →
+>   endpoint_suppressed). BUILD: a NEW immutable, endpoint-keyed table
+>   `spine.channel_suppressions` (channel+endpoint, append-only+undeletable,
+>   consulted at mint) that records an opt-out for an ENDPOINT regardless of
+>   whether a member is known; `_sms_consent` writes it on EVERY STOP/START
+>   (matched or not); the send mint consults it ALONGSIDE
+>   member_contacts.opted_out (a suppression in EITHER suppresses, and the
+>   emergency_override carve-out still applies exactly as Q-38/canon 833
+>   ruled). RED-first: an unmatched STOP records + a later send to that
+>   endpoint is suppressed; matched still works; emergency still overrides.
+>   Measure member_contacts' exact 0069/0070/0072 laws at build-time, mirror
+>   them, harness probes. RED-first, own commit, DOOR.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).
