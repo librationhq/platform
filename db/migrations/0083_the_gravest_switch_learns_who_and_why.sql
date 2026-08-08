@@ -9,11 +9,20 @@
 -- `set_freeze` and false of the database: a bare `UPDATE
 -- spine.send_policy SET value = '{"frozen": true}'` still threw the
 -- gravest switch in the system anonymously, and "every freeze is an
--- EPISODE" was a claim about a caller. The door refused it. The BEFORE
--- triggers below BIND the claim — both freeze stores read the named human
--- out of `app.freeze_actor` / `app.freeze_reason`, REFUSE the flip when
--- either is unset, and write the episode themselves. A flip that names
--- nobody does not happen, whoever holds the connection.
+-- EPISODE" was a claim about a caller. The door refused it. The
+-- triggers below BIND the claim — both freeze stores read the named
+-- human out of `app.freeze_actor` / `app.freeze_reason`, REFUSE the flip
+-- when either is unset, and write the episode themselves. A flip that
+-- names nobody does not happen, whoever holds the connection.
+--
+-- AND AN EPISODE IS A TRANSITION, NOT A STATEMENT. The re-door measured
+-- the second cut writing TWO episodes for one campus throw (the upsert's
+-- BEFORE INSERT fires, the conflict is found, the BEFORE UPDATE fires
+-- again) and one more for every write that moved nothing at all (a
+-- version bump, a re-stated reason). So the campus store's episode is
+-- written by an AFTER trigger — which does not fire for the INSERT arm
+-- that took the UPDATE path — guarded by an actual state change, and the
+-- global trigger's WHEN clause now says the same thing about `frozen`.
 --
 -- The tenant switch also learns the ruling's named mechanism directly:
 -- `thrown_by` NOT NULL beside a `reason` that may no longer be NULL, both
@@ -26,8 +35,15 @@
 -- policy is a REVIEWED law change to the exact-policy census in
 -- db/apply_harness.py (step 3b), recorded there in the same act. Because
 -- a global episode IS cross-tenant readable, its `reason` is operational
--- words about a switch — never person-data. The tenant reference is
--- deliberately unFK'd: an episode must outlive anything it names.
+-- words about a switch — never person-data. DISCLOSED IN THE SAME
+-- BREATH, because a `WITH CHECK` is a WRITE grant and not only a read
+-- one: that second policy lets any campus's session INSERT a
+-- tenant-NULL episode — a platform-freeze record naming whoever it
+-- likes — which is narrower than the alternative it replaced (no RLS on
+-- the table at all, which unpoliced every campus's half too) and is the
+-- known ceiling of publishing the global half this way. The tenant
+-- reference is deliberately unFK'd: an episode must outlive anything it
+-- names.
 
 BEGIN;
 
@@ -112,6 +128,21 @@ DECLARE
     actor text := nullif(current_setting('app.freeze_actor', true), '');
     why   text := nullif(current_setting('app.freeze_reason', true), '');
 BEGIN
+    -- THE CAMPUS EPISODE, AFTER THE ROW LANDS AND ONLY ON A TRANSITION
+    -- (see the header): one act is one episode, and a write that leaves
+    -- `frozen` where it found it is not an act. The names come off the
+    -- ROW the BEFORE half just stamped, so the row and its episode
+    -- cannot name two different humans for one throw.
+    IF TG_WHEN = 'AFTER' THEN
+        IF TG_OP = 'INSERT' OR NEW.frozen IS DISTINCT FROM OLD.frozen THEN
+            INSERT INTO spine.send_freeze_episodes
+                (scope, tenant_id, action, actor_ref, reason)
+            VALUES ('tenant', NEW.tenant_id,
+                    CASE WHEN NEW.frozen THEN 'frozen' ELSE 'unfrozen' END,
+                    NEW.thrown_by, NEW.reason);
+        END IF;
+        RETURN NULL;  -- an AFTER row trigger's return value is ignored
+    END IF;
     IF actor IS NULL OR why IS NULL THEN
         RAISE EXCEPTION 'the gravest switch is never anonymous: a freeze '
             'moves only with app.freeze_actor and app.freeze_reason set '
@@ -119,15 +150,14 @@ BEGIN
             'transaction) — a bare-SQL flip names no human';
     END IF;
     IF TG_TABLE_NAME = 'tenant_send_freeze' THEN
-        -- the ruling's named mechanism on the row itself; the GUCs fill
-        -- only what the writer did not say.
-        NEW.thrown_by := coalesce(NEW.thrown_by, actor);
-        NEW.reason := coalesce(NEW.reason, why);
-        INSERT INTO spine.send_freeze_episodes
-            (scope, tenant_id, action, actor_ref, reason)
-        VALUES ('tenant', NEW.tenant_id,
-                CASE WHEN NEW.frozen THEN 'frozen' ELSE 'unfrozen' END,
-                actor, why);
+        -- the ruling's named mechanism on the row itself — ASSIGNED, not
+        -- coalesced. `coalesce(NEW.thrown_by, actor)` let a writer state
+        -- one human on the row while the GUCs named another on the
+        -- episode, and two names for one act is the defect this
+        -- migration exists to close. The declared human wins; a writer
+        -- who disagrees with it is refused a way to say so.
+        NEW.thrown_by := actor;
+        NEW.reason := why;
     ELSE
         -- a malformed value is 0068's typed CHECK to refuse, and a CHECK
         -- fires AFTER this trigger: recording an episode for a row that
@@ -149,21 +179,48 @@ END $$;
 
 -- the GLOBAL switch is ONE row of a policy table, so the trigger is
 -- scoped to it by a WHEN clause: the cap and the windows are ordinary
--- ratified policy and are not the kill switch.
+-- ratified policy and are not the kill switch. The second half of that
+-- clause is the transition: a bump of `version` or `ratified_by` on this
+-- row is not a freeze and does not get an episode.
 CREATE TRIGGER send_policy_freeze_names_its_human BEFORE UPDATE
+    ON spine.send_policy FOR EACH ROW
+    WHEN (NEW.policy_key = 'global_send_freeze'
+          AND NEW.value -> 'frozen' IS DISTINCT FROM OLD.value -> 'frozen')
+    EXECUTE FUNCTION spine.a_freeze_names_its_human();
+ALTER TABLE spine.send_policy
+    ENABLE ALWAYS TRIGGER send_policy_freeze_names_its_human;
+-- and the INSERT arm, because DELETE-then-INSERT throws the same switch
+-- and would have signed it with nobody. A SECOND trigger rather than one
+-- more word in the event list above, because postgres refuses a WHEN
+-- clause that reads OLD the moment INSERT is in the list ("INSERT
+-- trigger's WHEN condition cannot reference OLD values") — and it is
+-- right to: an arriving row has no prior state, so its arrival IS the
+-- transition and there is nothing to compare it to.
+CREATE TRIGGER send_policy_freeze_names_its_human_on_insert BEFORE INSERT
     ON spine.send_policy FOR EACH ROW
     WHEN (NEW.policy_key = 'global_send_freeze')
     EXECUTE FUNCTION spine.a_freeze_names_its_human();
 ALTER TABLE spine.send_policy
-    ENABLE ALWAYS TRIGGER send_policy_freeze_names_its_human;
+    ENABLE ALWAYS TRIGGER send_policy_freeze_names_its_human_on_insert;
 -- INSERT too, because a campus's FIRST throw is an INSERT (the upsert's
 -- other arm) — guarding only UPDATE would leave the first freeze in a
--- campus's history the one nobody signed.
+-- campus's history the one nobody signed. This half REFUSES and STAMPS;
+-- it no longer writes the episode.
 CREATE TRIGGER tenant_send_freeze_names_its_human BEFORE INSERT OR UPDATE
     ON spine.tenant_send_freeze FOR EACH ROW
     EXECUTE FUNCTION spine.a_freeze_names_its_human();
 ALTER TABLE spine.tenant_send_freeze
     ENABLE ALWAYS TRIGGER tenant_send_freeze_names_its_human;
+-- the episode half — AFTER, so the upsert's conflict path writes ONE
+-- episode instead of two, and with no WHEN clause because the condition
+-- it needs (TG_OP, and OLD on a trigger that also fires for INSERT) is
+-- exactly what a WHEN clause may not read; it lives in the function's
+-- first branch instead, where a reviewer greps it beside the refusal.
+CREATE TRIGGER tenant_send_freeze_is_an_episode AFTER INSERT OR UPDATE
+    ON spine.tenant_send_freeze FOR EACH ROW
+    EXECUTE FUNCTION spine.a_freeze_names_its_human();
+ALTER TABLE spine.tenant_send_freeze
+    ENABLE ALWAYS TRIGGER tenant_send_freeze_is_an_episode;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0083', '(computed by the apply harness at apply time)');

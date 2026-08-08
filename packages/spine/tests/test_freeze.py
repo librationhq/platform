@@ -45,6 +45,14 @@ class FreezeEpisodes(unittest.TestCase):
             cur.execute(sql, p)
 
     def test_a_throw_is_attributable_and_lift_is_history_not_erasure(self):
+        # an episode is a TRANSITION since the re-door's cure, so this
+        # witness seats the world it means to measure: a sibling witness
+        # leaves the switch thrown, and throwing an already-thrown
+        # switch moves nothing, records nothing, and would have left
+        # this test asserting over one row instead of two.
+        set_freeze(self.conn, actor_ref="ops-lead",
+                   reason="seat the switch open for the throw below",
+                   frozen=False)
         set_freeze(self.conn, actor_ref="dean-rivera",
                    reason="suspected bad audience join", frozen=True)
         self.assertEqual(self._q(
@@ -77,7 +85,17 @@ class FreezeEpisodes(unittest.TestCase):
                     "UPDATE spine.tenant_send_freeze SET frozen = true "
                     f"WHERE tenant_id = '{T}'",
                     "INSERT INTO spine.tenant_send_freeze (tenant_id, "
-                    f"frozen) VALUES ('{T}', true)"):
+                    f"frozen) VALUES ('{T}', true)",
+                    # the INSERT arm of the GLOBAL store, which the first
+                    # bind missed: DELETE the ratified row and INSERT a
+                    # frozen one and the switch is thrown by an UPDATE
+                    # that never happened. (The refusal beats the primary
+                    # key here because a BEFORE trigger runs ahead of the
+                    # uniqueness check — the row never reaches the index.)
+                    "INSERT INTO spine.send_policy (policy_key, value, "
+                    "ratified_by, ratified_at) VALUES ('global_send_"
+                    "freeze', '{\"frozen\": true}', 'nobody at all', "
+                    "'2026-08-08')"):
             self._refused(psycopg.errors.RaiseException,
                           "the gravest switch is never anonymous", sql)
 
@@ -107,6 +125,39 @@ class FreezeEpisodes(unittest.TestCase):
             set_freeze(self.conn, actor_ref="   ", frozen=True,
                        reason="a space is not a name")
 
+    def test_a_write_that_does_not_FLIP_the_switch_writes_no_episode(self):
+        """The re-door's other half: the bind fired per STATEMENT, so a
+        version bump or a re-stated reason — a write leaving `frozen`
+        exactly where it found it — recorded a freeze that never
+        happened. Both stores, and NOT vacuous: the bumped versions
+        prove the writes landed and were passed over deliberately."""
+        for tenant in (None, T):
+            set_freeze(self.conn, actor_ref="ops-lead", frozen=False,
+                       reason="seat both switches open before the no-op "
+                              "writes", tenant_id=tenant)
+        versions = ("SELECT (SELECT version FROM spine.send_policy WHERE "
+                    "policy_key='global_send_freeze'), (SELECT version "
+                    f"FROM spine.tenant_send_freeze WHERE tenant_id='{T}')")
+        before = self._q(versions)[0]
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.freeze_actor','no-flip-"
+                        "probe',true), set_config('app.freeze_reason',"
+                        "'probe: this write moves nothing',true)")
+            cur.execute("UPDATE spine.send_policy SET value = "
+                        "'{\"frozen\": false}' WHERE policy_key = "
+                        "'global_send_freeze'")
+            cur.execute("UPDATE spine.tenant_send_freeze SET frozen = "
+                        "false WHERE tenant_id = %s", (T,))
+        self.assertEqual(self._q(versions)[0], tuple(v + 1 for v in before),
+                         "the no-op writes never landed — 0068 bumps the "
+                         "version on ANY update, so an unmoved version "
+                         "means this witness measured nothing")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.send_freeze_episodes "
+                    "WHERE actor_ref = 'no-flip-probe'")[0][0], 0,
+            "a write that moved no switch was recorded as a freeze — the "
+            "log is counting statements again, not transitions")
+
     def test_an_unnamed_throw_is_refused(self):
         for actor, reason in (("", "x"), ("dean", "")):
             with self.assertRaisesRegex(ValueError, "never anonymous"):
@@ -135,6 +186,32 @@ class FreezeEpisodes(unittest.TestCase):
                     "TRUNCATE spine.send_freeze_episodes"):
             self._refused(psycopg.errors.RaiseException,
                           "a freeze episode is history", sql)
+
+    def test_three_tenant_acts_are_EXACTLY_three_episodes(self):
+        """THE RE-DOOR'S FINDING, as a witness: one campus throw wrote
+        TWO episodes. `set_freeze` upserts, so the BEFORE INSERT fired,
+        the conflict was found, and the BEFORE UPDATE fired again — the
+        history of a campus's gravest switch said it moved twice as often
+        as it did. Exact and ordered on purpose: `>=` and DISTINCT are
+        how the double-count read as green the first time."""
+        set_freeze(self.conn, actor_ref="count-seed", tenant_id=T,
+                   reason="seat the campus switch open before counting",
+                   frozen=False)
+        for frozen, why in ((True, "count: throw"),
+                            (False, "count: lift"),
+                            (True, "count: throw again")):
+            set_freeze(self.conn, actor_ref="count-probe", reason=why,
+                       frozen=frozen, tenant_id=T)
+        self.assertEqual(
+            self._q("SELECT action, reason, scope FROM "
+                    "spine.send_freeze_episodes WHERE actor_ref = "
+                    "'count-probe' ORDER BY at"),
+            [("frozen", "count: throw", "tenant"),
+             ("unfrozen", "count: lift", "tenant"),
+             ("frozen", "count: throw again", "tenant")],
+            "three acts on the campus switch did not leave exactly three "
+            "episodes in order — either one upsert wrote two, or a write "
+            "that moved nothing wrote one")
 
 
 if __name__ == "__main__":

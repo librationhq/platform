@@ -99,6 +99,12 @@ TENANT_QUAL = "(tenant_id = spine.current_tenant())"
 #: TENANT halves to publish the global ones. The predicate is pinned here
 #: exactly as the tenant one is, on BOTH read and write, so this admits one
 #: named policy — never a `USING (true)` wearing its name.
+#: DISCLOSED, because a `WITH CHECK` is a WRITE grant and not only a read
+#: one: this policy lets ANY campus's session INSERT a tenant-NULL episode —
+#: a platform-freeze record naming whoever it likes — which is narrower than
+#: the alternative it replaced (no RLS on the table at all, which unpoliced
+#: every campus's half too) and is the known ceiling of publishing the
+#: global half this way.
 GLOBAL_EPISODE_POLICY = ("spine.send_freeze_episodes",
                          "global_episodes_visible")
 GLOBAL_EPISODE_QUAL = "(tenant_id IS NULL)"
@@ -386,10 +392,12 @@ def main() -> int:
             name, policy, cmd, qual, with_check = line.split("|")
             if name in GLOBALS:
                 continue
-            checked += 1
             # the reviewed second policy, held to its OWN pinned predicate
             # rather than waved through: the exception is one name on one
-            # table, and it is still an expression this file asserts.
+            # table, and it is still an expression this file asserts. It is
+            # counted OUTSIDE `checked` — it does not carry the tenant
+            # predicate, so counting it there made the line below claim one
+            # more tenant-isolating policy than exists.
             if (name, policy) == GLOBAL_EPISODE_POLICY:
                 shape = (cmd, " ".join(qual.split()),
                          " ".join(with_check.split()))
@@ -397,6 +405,7 @@ def main() -> int:
                              GLOBAL_EPISODE_QUAL):
                     wrong.append(line)
                 continue
+            checked += 1
             if (policy != "tenant_isolation" or cmd != "ALL"
                     or " ".join(qual.split()) != TENANT_QUAL
                     or " ".join(with_check.split()) != TENANT_QUAL):
@@ -407,10 +416,12 @@ def main() -> int:
                   "both qual and with_check):", wrong)
             return 1
         print(f"• policies: the anchor is unredefined and all {checked} "
-              "non-global policies carry the tenant predicate ITSELF on "
-              "BOTH read and write — not merely a policy count (plus the "
-              f"ONE reviewed second policy, {GLOBAL_EPISODE_POLICY[1]}, "
-              f"pinned to {GLOBAL_EPISODE_QUAL!r})")
+              "tenant-scoped policies carry the tenant predicate ITSELF "
+              "on BOTH read and write — not merely a policy count — plus "
+              f"the ONE reviewed second policy, "
+              f"{GLOBAL_EPISODE_POLICY[1]}, held to its own pinned "
+              f"{GLOBAL_EPISODE_QUAL!r} (a WRITE grant too: any campus "
+              "may write a tenant-NULL episode)")
 
         # 4 · behavioral probes — AS A NON-SUPERUSER APP ROLE (a superuser
         # bypasses RLS entirely, so superuser RLS probes prove nothing; the
