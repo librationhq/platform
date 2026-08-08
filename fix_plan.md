@@ -69,6 +69,34 @@ sorted; checked items are pruned once their proof is in the record.*
 > honesty backlog BEHIND the console + router arcs (his arc ruling
 > supersedes my "build A next tick"); piece C + D-034 route through the
 > confession brief.
+> ⑤ **THE ROUTER LOCK-IN — RULED 2026-08-08 (card 6, all four as
+> recommended, research-gated per his sequence; the mandate "build the
+> entire real platform for real-world" is now OPEN):**
+> **(1) ARCHITECTURE = THE IN-HOUSE ROUTER** on our door-confirmed
+> transport — ONE `OPENAI_COMPAT` adapter (R3's exact spec), registry-as-
+> CODE (the egress allowlist), ratified `ai_model_routing` +
+> `ai_model_prices` rows, `ai_runs.provider` additive column, Q-40
+> served-model sealing, per-provider `health_for`, the replay
+> model-keying gap closed IN the same slice, fallback at ADMIT only —
+> governed by D's WRITTEN RULE (no library on any §5.1-budgeted /
+> ledger-feeding / member-content call; Pydantic-AI is the named
+> fallback, never LiteLLM). **(2) KIMI WIRE PATH = FIREWORKS-US FIRST**
+> (`accounts/fireworks/routers/kimi-k3-us`, ZDR/US/SOC2/HIPAA; HE
+> PROVISIONS a Fireworks account + `FIREWORKS_API_KEY` env; his
+> `MOONSHOT_API_KEY` = T0-fictional probes + registry fallback only —
+> nothing real ever touches first-party without a written agreement).
+> **(3) MODEL DEFAULT = K3 + MEASURED A/B** vs `kimi-k2.7-code` on the
+> 8-step fictional corpus (schema-validity · abstention-honesty · latency
+> vs §5.1's 4s/30s · cost) — the numbers pick the ratified default, his
+> sign-off either way. **(4) CONFIG HOMES RATIFIED AS DESIGNED** (keys=
+> env · routing+prices=ratified rows, slate-I amended to ceiling+rows+
+> word · registry=code · budgets stay canon-quoted).
+> **HARD PREREQUISITE (his): the 1800s cap edit** — the router's ~700
+> witness lines push the suite decisively past 900s. **BUILD-TIME
+> VERIFIES:** Fireworks strict-json_schema for K3 · reasoning_effort
+> levels (agents disagreed low|high|max vs only-max) · live mid-stream
+> error probes per provider. Research + SYNTHESIS committed at
+> `research/router/` (9e33232).
 
 > **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-07 (interactive; supersedes the
 > G-21 channel fork and sets the NEXT CAMPAIGN). THE CHANNEL PIVOT:
