@@ -16,6 +16,44 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ FOUNDER RULINGS — 2026-08-08 (card 5 + his own words, interactive):
+> THE REAL-PLATFORM MANDATE + THE CONSOLE ARC.** Ruled after the D5 + Q-37
+> closes:
+> ① **NEXT MAJOR ARC = THE OPERATOR CONSOLE**, by the design-shotgun loop:
+> I generate MULTIPLE full-fidelity design variants + a DESIGN.md
+> source-of-truth over the door-confirmed API halves (CONSOLE_VISION.md
+> maps all six human jobs); he iterates on the variants; NOTHING builds
+> until his "Locked — build it" (the standing vision-loop law). The
+> shotgun opens next firing.
+> ② **MODEL-AGNOSTIC INFRASTRUCTURE — his words: "a model agnostic
+> infrastructure with model router/switcher so I can use different model
+> from different providers as they become available. I want to start with
+> using Kimi K3."** His Kimi API key is READY BUT GATED on research: FIRST
+> deep-research sub-agents (best way/library/framework: well supported ·
+> long-term future outlook · ideally open-source · best for Libration),
+> THEN my top options + best recommendation at my highest discretion, THEN
+> his lock-in card, THEN "we'll move forward with building the entire real
+> platform for real-world." THREE research agents LAUNCHED 2026-08-08
+> (disclosed: opus/general-purpose, web-research only, NO provider calls):
+> R1 the landscape · R2 the Libration-fit against the door-confirmed laws ·
+> R3 Kimi/Moonshot + SSE divergence. This EVOLVES the 08-07 ruling ④
+> ("real Anthropic calls") honestly: provider.py's Anthropic factory
+> becomes ONE adapter among several. KNOWN ROUTER-ARC SEAMS (measured from
+> the built spine): the Adapter vocabulary (client.py) · per-provider
+> durable health (HEALTH_PROVIDER = "anthropic" must generalize) ·
+> per-(provider,model) SPEND PRICING (0080's two global Claude-seeded
+> rates must generalize; slate I re-seeds from the locked provider's real
+> pricing) · Q-40 served-model echo (candidate router acceptance
+> criterion).
+> ③ **HIS HAND, COMMITTED THIS SESSION:** the 1800s cap edit (master
+> 3_Engineering.md:1044; I rematerialize on landing) · rulings on the
+> confession trades (D-034 clock + ordering shape) · Q-38/39/40 (follow-up
+> card presented; outcomes recorded here when answered).
+> **ORDERING CONSEQUENCE:** harm_correction pieces A/B stay QUEUED in the
+> honesty backlog BEHIND the console + router arcs (his arc ruling
+> supersedes my "build A next tick"); piece C + D-034 route through the
+> confession brief.
+
 > **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-07 (interactive; supersedes the
 > G-21 channel fork and sets the NEXT CAMPAIGN). THE CHANNEL PIVOT:
 > "use Messages for reporting incidents and for receiving incidents, with
