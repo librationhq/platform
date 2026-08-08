@@ -240,7 +240,7 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 66,
+            len(self.surfaces), 67,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (60→61 was 0040's "
             "spine.work_orders — ungranted to every reader, which this "
@@ -271,7 +271,11 @@ class AccessMatrixTest(unittest.TestCase):
             "63→65 is 0067's spine.send_policy + spine.tenant_send_freeze "
             "(Q-22: the ratified cap + the kill switches) — BOTH GRANTED "
             "TO NO ROLE: the fence reads them as the owner identity like "
-            "every write path, proven by their absence from GRANTED.")
+            "every write path, proven by their absence from GRANTED. "
+            "66→67 is 0081's spine.channel_suppressions (Q-37: the "
+            "endpoint-keyed opt-out an unmatched STOP needs) — GRANTED TO "
+            "NO ROLE: the send mint reads it as the owner identity like "
+            "member_contacts, proven by its absence from GRANTED.)")
         self.assertEqual(
             len(self.roles), 4,
             f"the role count moved to {len(self.roles)}. A role is the "

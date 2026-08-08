@@ -343,9 +343,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 310,
+            len(triggers), 314,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(318 → 310 on 2026-08-07: 0070 DROPPED spine.deliveries (its 2 FKs "
+            "(310 → 314 on 2026-08-08: 0081's channel_suppressions FK→tenants "
+            "added +4 — Q-37's one tenant FK, its RI ENABLE ALWAYS like all. "
+            "Before: 318 → 310 on 2026-08-07: 0070 DROPPED spine.deliveries (its 2 FKs "
             "×4 = −8) into the ratified incumbent. Before: 306 → 318: 0069 added THREE FKs ×4 internal "
             "triggers — member_contacts→tenants, deliveries→tenants, "
             "deliveries→(tenant,notice)s. Before: 302 → 306: 0067's tenant_send_freeze FK→tenants "

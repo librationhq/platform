@@ -650,9 +650,17 @@ sorted; checked items are pruned once their proof is in the record.*
 >   backward-compatible). A seam-contract change the DOOR will scrutinize +
 >   must be witnessed. RED-first, own commit, DOOR. Gate via the honest-line
 >   until his 1800s cap edit lands.
->   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — CORE BUILT
->   + NON-REGRESSION-VERIFIED; WITNESSES NEXT (2026-08-08, ON DISK
->   UNCOMMITTED). ──** DONE + on disk: (a) migration `0081` — the table +
+>   **── HONESTY BACKLOG · Q-37 · `spine.channel_suppressions` — BUILT +
+>   WITNESSED (9) + GATE GREEN (honest-line); door in flight (2026-08-08).
+>   ──** GATE: canon-pins ✓ + db-apply ✓ (oracle-own); uncapped statespec
+>   846 = 844 passed + the surface-count (66→67) and RI-trigger (310→314)
+>   PINS a new table is DESIGNED to move — updated with the movement
+>   recorded, re-verified 11 OK. RED was only those pins (cured) + the cap. WITNESSES GREEN: the load-bearing mint proof
+>   (member_contacts.opted_out=false + a live endpoint suppression → ROUTINE
+>   stopped `endpoint_suppressed/opted_out`, URGENT overrides, a clean
+>   control sends), `_sms_consent` records an UNMATCHED STOP + idempotent +
+>   START-supersedes, and the five immutability laws each FIRE. Neuter the
+>   mint consultation → the ROUTINE witness goes RED. Non-regression: 34 OK. DONE + on disk: (a) migration `0081` — the table +
 >   all FIVE mirrored member_contacts laws (no-delete/supersede-only/
 >   no-truncate/born-present + one-live index + RLS FORCE), endpoint-keyed;
 >   APPLIES CLEAN (db-apply harness exit 0, dynamic RLS census covers it).

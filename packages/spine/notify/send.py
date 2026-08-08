@@ -328,6 +328,20 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             "member_ref = ANY(%s)",
             (tenant_id, channels, members))
         contacts = {(m, c): (e, o) for m, c, e, o in cur.fetchall()}
+        # Q-37: the endpoint's OWN opt-out, keyed by endpoint not member.
+        # This is where an UNMATCHED STOP lives — member_contacts may say
+        # opted_out=false (a roster sync that never saw the STOP) or know
+        # no member at all, and this is what still stops the send. Loaded
+        # for exactly the endpoints this notice might use.
+        endpoints = sorted({e for e, _ in contacts.values() if e})
+        suppressed_endpoints = set()
+        if endpoints:
+            cur.execute(
+                "SELECT channel, endpoint FROM spine.channel_suppressions "
+                "WHERE tenant_id = %s AND superseded_at IS NULL "
+                "AND suppressed AND channel = ANY(%s) AND endpoint = ANY(%s)",
+                (tenant_id, channels, endpoints))
+            suppressed_endpoints = {(c, e) for c, e in cur.fetchall()}
 
     # ② the lawful notice move + its seal, one transaction.
     with conn.transaction():
@@ -384,7 +398,13 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         why = "declaration_revoked"
                     elif endpoint is None:
                         why = "no_endpoint"
-                    elif opted_out and not emergency_override:
+                    elif ((opted_out or (ch, endpoint) in suppressed_endpoints)
+                          and not emergency_override):
+                        # opted_out from the member belief OR a live
+                        # endpoint suppression (Q-37 — the STOP we heard
+                        # before we knew whose number it was). Same
+                        # emergency carve-out: an opt-out never silences an
+                        # evacuation.
                         why = "opted_out"
                     else:
                         # opted_out AND emergency_override → SEND. Canon

@@ -540,6 +540,31 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
                     "mirrored_at, opted_out) VALUES (%s,%s,'sms',%s,"
                     "%s,now(),now(),%s)",
                     (tenant_id, member_ref, ep, src, opted_out))
+            # THE ENDPOINT'S OWN OPT-OUT (Q-37) — recorded whether or not a
+            # member matched, in the SAME transaction as the member belief.
+            # This is the number an UNMATCHED STOP had nowhere to go: a
+            # later roster sync must still find that this endpoint said
+            # STOP. Supersede-then-insert the ONE live suppression for this
+            # (sms, endpoint), and ONLY when the state changes — a repeated
+            # STOP from an unauthenticated port must not grow unbounded,
+            # undeletable churn (the lesson member_contacts learned above).
+            ep_src = "sms_stop" if opted_out else "sms_start"
+            cur.execute(
+                "UPDATE spine.channel_suppressions SET superseded_at = now() "
+                "WHERE tenant_id = %s AND channel = 'sms' AND endpoint = %s "
+                "AND superseded_at IS NULL AND suppressed IS DISTINCT FROM %s",
+                (tenant_id, endpoint, opted_out))
+            cur.execute(
+                "SELECT 1 FROM spine.channel_suppressions WHERE tenant_id = %s "
+                "AND channel = 'sms' AND endpoint = %s "
+                "AND superseded_at IS NULL",
+                (tenant_id, endpoint))
+            if cur.fetchone() is None:
+                cur.execute(
+                    "INSERT INTO spine.channel_suppressions (tenant_id, "
+                    "channel, endpoint, suppressed, source, as_of) "
+                    "VALUES (%s, 'sms', %s, %s, %s, now())",
+                    (tenant_id, endpoint, opted_out, ep_src))
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)
