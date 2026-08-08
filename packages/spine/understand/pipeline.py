@@ -55,7 +55,8 @@ from typing import Any, Callable
 from psycopg import pq
 
 from packages.spine.understand.client import (
-    ABORT_CAUSES, CallAborted, ProviderStreamError, StreamTruncated)
+    ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
+    StreamTruncated)
 from packages.spine.understand.contracts import (
     Abstained, U2Classification, U3Resolution,
 )
@@ -161,6 +162,11 @@ class _Slot:
     last_progress_at: float | None = None
     done_at: float | None = None
     result: Any = None
+    #: The provider's reported token usage, when the call returned a
+    #: `CallResult`. Left `None` for a bare-output (fake) call — which
+    #: seals as NULL tokens, exactly as every call did before piece 3.
+    tokens_in: int | None = None
+    tokens_out: int | None = None
     exc: BaseException | None = None
 
 
@@ -186,7 +192,17 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
         slot.last_progress_at = now
 
     try:
-        slot.result = call(step, prompt, on_progress)
+        result = call(step, prompt, on_progress)
+        # A real provider call returns `CallResult(output, tokens_in,
+        # tokens_out)`; a fake returns the bare output. Unpack the one and
+        # pass the other through — the parse path downstream sees `output`
+        # either way, and the tokens ride the slot to the seal.
+        if isinstance(result, CallResult):
+            slot.result = result.output
+            slot.tokens_in = result.tokens_in
+            slot.tokens_out = result.tokens_out
+        else:
+            slot.result = result
     except BaseException as exc:            # noqa: BLE001 — recorded, not swallowed
         slot.exc = exc
     finally:
@@ -794,9 +810,17 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # latency — recording 0 made an outage look like an
             # improvement in §8.1's time-to-understand.
             output, latency = results.get(step) or (skipped[step], None)
-            claims[step] = _seal(conn, tenant_id, card_id, step, output,
-                                 prompts, input_refs, model_for, latency,
-                                 leaves, taxonomy_release)
+            # The dispatched step's slot is still in `pending` and carries
+            # the provider's token usage; a skipped/abstained step has no
+            # slot and no tokens (NULL). This is what makes the spend
+            # breaker (piece 1) see real money — the usage the real call
+            # read out reaches `ai_runs` here.
+            slot = pending.get(step)
+            claims[step] = _seal(
+                conn, tenant_id, card_id, step, output, prompts, input_refs,
+                model_for, latency, leaves, taxonomy_release,
+                tokens_in=(slot.tokens_in if slot else None),
+                tokens_out=(slot.tokens_out if slot else None))
             if isinstance(claims[step], Abstained):
                 degraded.append(step)
         # U1 GATES EVERYTHING — hoisted OUT of the healthy path. It used
@@ -823,7 +847,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
 
 
 def _seal(conn, tenant_id, card_id, step, response, prompts, input_refs,
-          model_for, latency, leaves, taxonomy_release):
+          model_for, latency, leaves, taxonomy_release,
+          tokens_in=None, tokens_out=None):
     model_id, model_version = model_for(step)
     # THE RELEASE IS AN INPUT TO U2 — §5.1's U3 row calls the graph
     # release slice an input in exactly the same way — AND IT IS NOT AN
@@ -839,7 +864,7 @@ def _seal(conn, tenant_id, card_id, step, response, prompts, input_refs,
         model_id=model_id, model_version=model_version,
         prompt=prompts[step], input_refs=step_inputs,
         source_refs=input_refs, response=response, latency_ms=latency,
-        leaves=leaves)
+        tokens_in=tokens_in, tokens_out=tokens_out, leaves=leaves)
     return out
 
 

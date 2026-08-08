@@ -576,9 +576,23 @@ sorted; checked items are pruned once their proof is in the record.*
 >   abstain (the spend_ceiling/breaker_open precedent) · which PII shapes
 >   (email/phone/SSN beyond the register) · prompt strings only or resolved
 >   input_refs too · false-positive discipline. RED-first, own commit, door.
->   **── D5 PIECE 3 · CONFIG / THE REAL PROVIDER `call` — MEASURED
->   2026-08-08 (build next; the most complex + highest-stakes slice, a real
->   network client to a PAID api — no shortcuts). ──** MEASURED: the
+>   **── D5 PIECE 3 · CONFIG / THE REAL PROVIDER `call` — BUILT + gate
+>   RESULT GREEN (oracle's own, under-cap this run); door in flight
+>   (2026-08-08). ──** `understand/provider.py` (new) = the Anthropic `call`
+>   factory: assembles the Messages request, drives `client.stream_call`
+>   with the ANTHROPIC adapter + §5.1 budgets (NO wire re-implemented),
+>   reads text+usage out; **refuses without a key** (env `ANTHROPIC_API_KEY`
+>   at the caller; real calls await his). TOKEN-FLOW BUILT: `call` returns
+>   `CallResult(output, tokens_in, tokens_out)` (client.py); `_run_step`
+>   unpacks onto the slot; the seal loop reads `pending[step]`'s usage →
+>   `_seal` → `record_step` → `ai_runs` — so piece 1's breaker now sees
+>   REAL spend (it summed NULLs before). Backward-compatible (bare-dict
+>   fakes → NULL tokens). Witnessed against a LOCAL FAKE Anthropic server
+>   (test_provider, 7); the load-bearing one seals the exact $33 and reads
+>   it back; sabotage-proven; no regression (test_pipeline 62, test_spend
+>   6). Deferred+named: the caller must wire `model_for` to record the SAME
+>   model the factory calls (the orchestrator's duty; not yet built).
+>   (Measure history follows.) MEASURED: the
 >   TRANSPORT already exists — `understand/client.py::stream_call(*, host,
 >   port, path, headers, body, tls, first_progress, hard_timeout,
 >   on_progress, …)` is a streaming HTTPS POST with the §5.1 watchdog
@@ -597,8 +611,23 @@ sorted; checked items are pruned once their proof is in the record.*
 >   mid-stream — NEVER the live provider (mirror client.py's existing
 >   fake-server harness). BUILD-TIME reads: stream_call's exact kwargs, the
 >   existing client fake-server test, and what `call` must RETURN
->   (parse_response's expected shape). RED-first, own commit, DOOR. Gate via
->   the honest-line until his 1800s cap edit lands.
+>   (parse_response's expected shape). MEASURED FURTHER: `stream_call(*,
+>   host, port, path, headers, body, on_progress, first_progress_seconds,
+>   hard_timeout_seconds, adapter, tls)->dict`; the **`ANTHROPIC` Adapter
+>   ALREADY EXISTS** (client.py:388 — is_terminal/is_progress/error_of);
+>   the fake-server harness is `test_client.py`.
+>   **⚠ LOAD-BEARING SCOPE — TOKENS MUST FLOW or piece 1's breaker reads
+>   NULL forever.** `record_step` already TAKES `tokens_in`/`tokens_out`
+>   (default None) but `_seal` passes NEITHER — so every ai_runs row is
+>   NULL-tokens today and the spend breaker sees $0. The real Anthropic
+>   response carries `usage{input_tokens, output_tokens}`; piece 3 MUST
+>   thread them from `call`'s result through `_seal`→`record_step` so the
+>   breaker sees REAL spend. Proposed contract: `call` returns a
+>   `CallResult(output, tokens_in, tokens_out)`; `_seal` unpacks it AND
+>   stays tolerant of a bare-dict return (fakes → tokens None,
+>   backward-compatible). A seam-contract change the DOOR will scrutinize +
+>   must be witnessed. RED-first, own commit, DOOR. Gate via the honest-line
+>   until his 1800s cap edit lands.
 >   **GATES BEFORE ANY REAL WIRE (his):** the band-aware fence leg
 >   design · the E9.2 ceremony (slate F) · the runway slice (AWS, doored)
 >   · Twilio TF verification + SES domain (slate J).

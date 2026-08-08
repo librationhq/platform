@@ -388,6 +388,16 @@ Adapter = namedtuple("Adapter", "is_terminal is_progress error_of")
 ANTHROPIC = Adapter(anthropic_is_terminal, anthropic_is_progress,
                     anthropic_error_of)
 
+#: What a REAL provider `call` returns: the model's `output` (the object
+#: `parse_response` validates) PLUS the token usage the provider reported.
+#: The pipeline's `call` seam accepts either this or a bare `output` — a
+#: fake that has no usage returns the bare dict and its tokens seal as
+#: NULL, exactly as before. The usage is not decoration: it is the ONLY
+#: real input to the spend breaker (D5 piece 1), which sums `ai_runs`'
+#: `tokens_in`/`tokens_out` — left unthreaded, that breaker sums zeros
+#: forever and a real month never trips it.
+CallResult = namedtuple("CallResult", "output tokens_in tokens_out")
+
 
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
