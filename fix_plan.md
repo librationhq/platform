@@ -16,6 +16,26 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ Q-25 THIRD DOOR REFUSED — CURE 3 (symmetry + the ruling's last
+> leg):** N1+N2 (P0): apply to send_policy the split PROVEN on the tenant
+> store — BEFORE INSERT/UPDATE = refusal only (keep jsonb_typeof guard);
+> the global episode INSERT moves to AFTER INSERT OR UPDATE with body
+> guard TG_OP='INSERT' OR NEW.value->'frozen' IS DISTINCT FROM
+> OLD.value->'frozen' (AFTER never fires for a row that did not land nor
+> on the conflict arm). N3 (P1): guard the thrown_by/reason ASSIGN with
+> the same transition test — a write that moves nothing leaves the true
+> thrower standing. N4 (P2, the ruling's own leg "unfreeze is UPDATE
+> false, never DELETE"): DELETE + TRUNCATE guards on tenant_send_freeze
+> (history function reuse); global DELETE fails closed already (P3 note
+> only). N5/overclaims: retract the "arrival IS the transition" header
+> paragraph; commit-title class fixed in the cure commit's own message;
+> disclose the no-context-sees-global-episodes exception beside the
+> reviewed policy. WITNESSES: one send_policy upsert = EXACTLY one
+> episode & zero when unchanged; ON CONFLICT DO NOTHING = zero episodes,
+> state unchanged; throw(dean)+re-state(intern) leaves row thrown_by=dean
+> == last episode actor; tenant DELETE/TRUNCATE refused by name. Then MY
+> gate (honest-line if capped), commit, FOURTH door.
+
 > **⚡ Q-25 RE-DOOR REFUSED (2026-08-08) — CURE 2 (transitions, not
 > statements):** R1+R2 one root: the bind trigger fires per STATEMENT.
 > CURE: global trigger WHEN gains `AND NEW.value->'frozen' IS DISTINCT
