@@ -16,6 +16,25 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ Q-25 RE-DOOR REFUSED (2026-08-08) — CURE 2 (transitions, not
+> statements):** R1+R2 one root: the bind trigger fires per STATEMENT.
+> CURE: global trigger WHEN gains `AND NEW.value->'frozen' IS DISTINCT
+> FROM OLD.value->'frozen'`; tenant store SPLITS — BEFORE INSERT OR UPDATE
+> keeps refusal+coalesce, episode INSERT moves to AFTER INSERT OR UPDATE
+> WHEN (TG_OP='INSERT' OR NEW.frozen IS DISTINCT FROM OLD.frozen) — the
+> re-door measured AFTER INSERT does NOT fire on the upsert conflict path
+> (no more double episodes). R3: send_policy trigger event list gains
+> INSERT (one word; DELETE-then-INSERT unsigned throw closed). R4:
+> harness `checked += 1` moves BELOW the exception branch (50 tenant + 1
+> pinned, say it right); fix the census line's wording. R5: trigger
+> ASSIGNS thrown_by/reason from GUCs (never coalesce — row and episode
+> must name the same human). R6: one sentence in 0083 + harness
+> disclosing the WITH CHECK write-grant (any campus may write a
+> tenant-NULL episode; pre-cure was no-RLS, strictly worse). WITNESS:
+> exact-count tenant throw/lift pair (3 acts = exactly 3 episodes; no
+> DISTINCT, no >=); a non-flip UPDATE writes NO episode; the INSERT-path
+> refusal. Then MY gate, commit, THIRD door.
+
 > **⚡ Q-25 DOOR REFUSED (2026-08-08) — CURE NEXT FIRING (0083 in place;
 > sandbox, never applied):** P1-a bind the claim: BEFORE UPDATE triggers on
 > BOTH freeze stores read current_setting('app.freeze_actor'/'app.
