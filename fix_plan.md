@@ -16,6 +16,26 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ Q-25 DOOR REFUSED (2026-08-08) — CURE NEXT FIRING (0083 in place;
+> sandbox, never applied):** P1-a bind the claim: BEFORE UPDATE triggers on
+> BOTH freeze stores read current_setting('app.freeze_actor'/'app.
+> freeze_reason') and write the episode THEMSELVES, refusing when unset —
+> makes "every freeze is an episode" TRUE and shrinks freeze.py to setting
+> the GUCs + flipping state. P1-b: tenant_send_freeze gains thrown_by +
+> reason NOT NULL (the ruling's named mechanism); global's who/why rides
+> the bound episode. P1-c: episodes table gets ENABLE+FORCE RLS with
+> canonical tenant_isolation + a named permissive USING (tenant_id IS
+> NULL) policy; harness step 3b amended as a REVIEWED law change (drop the
+> global-registry exemption). P2-a: actor/reason CHECK ~ '^[!-~]{1,64}$'
+> (house law, and length cap on reason ~ printable). P2-b: typed named=
+> witnesses incl. UPDATE/TRUNCATE/replica-mode probes in the harness +
+> episode scope/tenant assertions. P2-c: rowcount!=1 raises in freeze.py.
+> P3s: pin-comment wrapping, GLOBAL_TABLES ordering+comment, drop the
+> census-counts half-reason from 0083's header, ponytail index note. Then
+> re-gate, commit, RE-DOOR. Six of nine attacks bounced clean (atomicity,
+> triggers, CHECK pairing, upsert, grants, register) — the cure makes the
+> record as true as the mechanism.
+
 > **⚡⚡ BATCH-1 FORK RULINGS — 2026-08-08 (card 7; FORK_INVENTORY Batch 1;
 > implement exactly as ruled):**
 > **(1) QUIET HOURS = 22:00–07:00 STANDS** (the D-048 §7d row-13 original;
