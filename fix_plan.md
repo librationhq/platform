@@ -16,6 +16,38 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ Q-25 FIFTH DOOR REFUSED — CURE 5 (close the ROOT: the global row's
+> absence must be UNMANUFACTURABLE, then the arrival test is sound).** The
+> two P0s share one cause — `send_policy`'s global_send_freeze row has no
+> DELETE/TRUNCATE/re-key guard (the campus store has all three), so its
+> absence can be manufactured and the arrival-test reads absence as
+> frozen. CURE: give `spine.send_policy` the guards `spine.tenant_send_
+> freeze` already carries, reusing `a_freeze_is_lifted_not_deleted()`:
+> (1) BEFORE DELETE WHEN (OLD.policy_key='global_send_freeze') → refuse by
+> name; (2) BEFORE TRUNCATE on send_policy (statement) → refuse; (3) BEFORE
+> UPDATE WHEN (NEW.policy_key IS DISTINCT FROM OLD.policy_key) → refuse ANY
+> policy re-key (a key is a row's identity; VERIFY no migration re-keys —
+> door checked 0067/0075/0076/0080/0082 clean; also VERIFY no test/
+> migration DELETEs or TRUNCATEs send_policy legitimately before adding).
+> THEN the arrival test is sound (only absence left is pre-0067) and the
+> now-DEAD paths are honestly deleted: `send_policy_freeze_names_its_human
+> _on_insert` and the global arm of the INSERT `moved` branch (unreachable
+> once the row can't be absent); the arrival witness's global half (which
+> DELETEs) becomes a REFUSAL witness. P1-4: drop `TG_OP='UPDATE' AND` at
+> the non-flip refusal so it covers the INSERT arm too — l.49-51's
+> universal becomes TRUE (both stores) rather than restated a third time.
+> P1-3: the header universal + WIRE_GATE 'never a DELETE/TRUNCATE/re-key'
+> claim are now TRUE of BOTH stores — verify, don't just restate. F4-cost:
+> add the escape-hatch sentence — re-wording the switch row's ratification
+> is a MIGRATION's job, not a writer's (today the only lawful re-word is
+> flip+flip-back = two false episodes). WITNESSES: global DELETE/TRUNCATE/
+> re-key(both directions)/re-key-away refused by name + replica; the
+> unsigned DELETE-then-INSERT throw now REFUSED at the DELETE (P0-1 closed);
+> the re-key fabrication refused (P0-2 closed); the INSERT-arm non-flip
+> refused. Then MY gate (honest-line), commit, SIXTH door. This is the
+> known G-15-class convergence: each cure corners the class further; no
+> defect ships; the door writes the next cure.
+
 > **⚡ Q-25 FOURTH DOOR REFUSED — CURE 4 (the arrival test is the FENCE'S
 > reading; provenance of F2 is MINE: cure-3's spec prescribed the
 > every-INSERT-is-a-transition guard — the agent was faithful to a flawed
