@@ -48,7 +48,23 @@ sorted; checked items are pruned once their proof is in the record.*
 > ③ **HIS HAND, COMMITTED THIS SESSION:** the 1800s cap edit (master
 > 3_Engineering.md:1044; I rematerialize on landing) · rulings on the
 > confession trades (D-034 clock + ordering shape) · Q-38/39/40 (follow-up
-> card presented; outcomes recorded here when answered).
+> card presented; ALL FOUR ANSWERED same session — ④).
+> ④ **THE FOLLOW-UP CARD, RULED 2026-08-08 (all four, as recommended):**
+> **Q-38 RATIFIED AS BUILT** — safety_adjacent/urgent/critical OVERRIDE a
+> consent opt-out; routine/elevated HONOR it (an opt-out outranks a
+> comfort; deliberately narrower than Q-32's quiet-hours band). Q-38
+> CLOSES. · **Q-39 RULED: NANP-TIGHTEN** — the shared register's bare
+> 10-digit run must start [2-9] (no valid NANP number starts 0/1), killing
+> the epoch/id false-positive class with zero true-positive loss; the
+> residual band stays fail-safe. Small code slice (pii.py + witnesses),
+> landing immediately. · **Q-40 RULED: ROUTER REQUIREMENT** — the router
+> returns the provider-echoed SERVED model on every call and the seal
+> asserts served == intended; an acceptance criterion of the router build.
+> Q-40 folds into the router arc. · **CONFESSION: BRIEF FIRST** — I draft
+> the dedicated confession brief (both trades: the ordering machinery +
+> the D-034 retention clock, with researched retention-norm context,
+> options, recommendations); he rules from it. The brief is a queued
+> deliverable behind the shotgun's opening.
 > **ORDERING CONSEQUENCE:** harm_correction pieces A/B stay QUEUED in the
 > honesty backlog BEHIND the console + router arcs (his arc ruling
 > supersedes my "build A next tick"); piece C + D-034 route through the

@@ -149,13 +149,12 @@ missed if it ships unruled).
   can build it on your "yes" — it needs your ruling only because it is a
   new table with its own immutability laws, not because it needs a
   credential.
-- [ ] **Q-38 (P1) · the emergency carve-out's exact class boundary.** A
-  consent opt-out must never silence an emergency (built: safety_adjacent
-  / urgent / critical override; routine / elevated honor). Confirm the
-  band, or move `elevated` across.
-  *Recommendation:* **confirm as built** — an opt-out is a stronger act
-  than a quiet-hours preference, and `elevated` is the ambiguous middle
-  that should honor it, exactly as Q-32 ruled for quiet hours.
+- [x] **Q-38 · the emergency carve-out's class boundary — RULED
+  2026-08-08: CONFIRMED AS BUILT.** safety_adjacent / urgent / critical
+  OVERRIDE a consent opt-out; routine / elevated HONOR it. An opt-out is a
+  member's affirmative act — stronger than a quiet-hours comfort — so
+  `elevated` honors it (deliberately narrower than Q-32's quiet-hours
+  band). No code change; the built band is now the ratified band.
 - [ ] **Q-25 (P2) · the kill switch keeps no named human.** The global and
   per-tenant send-freeze rows record *what* and *when* but not *who* threw
   the gravest switch in the system.
