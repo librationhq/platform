@@ -20,7 +20,18 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     `tenant_id` is None. Refuses an unnamed actor or an empty reason —
     'a named human always in the loop' applies most exactly here, and
     since 0083 the schema refuses it too (this check is the earlier,
-    kinder error, never the only one)."""
+    kinder error, never the only one).
+
+    **THIS IS AN ACT, NOT A SETTING, AND IT IS NOT IDEMPOTENT.** Since
+    the fourth Q-25 door, 0083 REFUSES BY NAME a write that puts a
+    switch where it already is ('this switch is already where you are
+    putting it') rather than passing it over and dropping the reason you
+    gave with it. A caller that wants a STATE — a fixture seating the
+    world, a console offering a toggle — reads the switch first and calls
+    this only when it has to move; a caller that means an ACT calls it
+    and lets the refusal be heard. The fence's reading is the reading
+    that counts when there is no row: a missing campus row is NOT FROZEN,
+    a missing platform row is FROZEN (send.py's two COALESCEs)."""
     if not actor_ref or not reason:
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
@@ -47,9 +58,14 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                     f"the global_send_freeze row is missing (rows touched: "
                     f"{cur.rowcount}) — the switch was NOT thrown")
         else:
+            # the conflict arm sets `frozen` and NOTHING ELSE: 0083's
+            # BEFORE seat ASSIGNS thrown_by/reason from the GUCs, so
+            # `DO UPDATE SET thrown_by = EXCLUDED.thrown_by` was a second
+            # author writing the same fact one statement earlier — inert
+            # on a good day and a disagreement waiting to happen on any
+            # other. One writer per fact.
             cur.execute(
                 "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
                 " thrown_by, reason) VALUES (%s, %s, %s, %s) ON CONFLICT "
-                "(tenant_id) DO UPDATE SET frozen = EXCLUDED.frozen, "
-                "thrown_by = EXCLUDED.thrown_by, reason = EXCLUDED.reason",
+                "(tenant_id) DO UPDATE SET frozen = EXCLUDED.frozen",
                 (tenant_id, frozen, actor_ref, reason))

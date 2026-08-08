@@ -269,15 +269,19 @@ class Deferral(unittest.TestCase):
         """
         notice = self._dispatching_notice(
             "freeze", datetime.now(timezone.utc) - timedelta(minutes=1))
+        # the throw ASKS FIRST (`AND NOT frozen`, `DO NOTHING`), because
+        # 0083 refuses by name a write that puts the switch where it
+        # already is — and a fixture seating a world is not an act.
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = true, "
                         "reason = 'probe: thrown while a notice was held' "
-                        "WHERE tenant_id = %s", (T1,))
+                        "WHERE tenant_id = %s AND NOT frozen", (T1,))
             if cur.rowcount == 0:
                 cur.execute(
                     "INSERT INTO spine.tenant_send_freeze (tenant_id, "
                     "frozen, reason) VALUES (%s, true, 'probe: thrown "
-                    "while a notice was held')", (T1,))
+                    "while a notice was held') ON CONFLICT (tenant_id) "
+                    "DO NOTHING", (T1,))
         adapter = Adapter()
         try:
             try:
@@ -293,7 +297,7 @@ class Deferral(unittest.TestCase):
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.tenant_send_freeze SET frozen = "
-                            "false WHERE tenant_id = %s", (T1,))
+                            "false WHERE tenant_id = %s AND frozen", (T1,))
 
     def test_the_NOTICE_CARRIES_ITS_URGENCY_CLASS_from_the_draft(self):
         """Canon: "each notice carries an urgency class." Until 0075 none

@@ -112,12 +112,16 @@ class SendWorker(unittest.TestCase):
         cls.conn.close()
 
     def setUp(self):
-        with self.conn.cursor() as cur:   # freezes OFF between tests
+        # freezes OFF between tests — each leg carrying its own state
+        # test, because 0083 REFUSES BY NAME a write that puts a switch
+        # where it already is: seating a world is asking, not asserting.
+        with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.send_policy SET value = "
                         "jsonb_set(value,'{frozen}','false') "
-                        "WHERE policy_key = 'global_send_freeze'")
+                        "WHERE policy_key = 'global_send_freeze' "
+                        "AND (value->>'frozen')::boolean")
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = false "
-                        "WHERE tenant_id = %s", (T1,))
+                        "WHERE tenant_id = %s AND frozen", (T1,))
 
     def _authorized(self, sfx, people=3, contacts=True):
         """A real walk to an authorized outbox item: members (+ sms

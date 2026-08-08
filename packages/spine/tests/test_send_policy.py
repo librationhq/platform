@@ -82,13 +82,18 @@ class SendPolicy(unittest.TestCase):
     def setUp(self):
         # freezes OFF between tests (flags are mutable operational state,
         # not sealed history — unlike memberships, they may be updated).
+        # BOTH legs carry their own state test, because 0083 REFUSES BY
+        # NAME a write that puts a switch where it already is: seating a
+        # world is asking, not asserting.
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.send_policy SET value = "
                         "jsonb_set(value,'{frozen}','false'), "
                         "version = version + 1 "
-                        "WHERE policy_key = 'global_send_freeze'")
+                        "WHERE policy_key = 'global_send_freeze' "
+                        "AND (value->>'frozen')::boolean")
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = false, "
-                        "version = version + 1 WHERE tenant_id = %s", (T1,))
+                        "version = version + 1 WHERE tenant_id = %s "
+                        "AND frozen", (T1,))
 
     def _claimed_notice(self, sfx, people):
         space = f"space-q22-{sfx}"

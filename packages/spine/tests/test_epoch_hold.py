@@ -395,19 +395,24 @@ class LegWitnesses(unittest.TestCase):
         """The head's freeze leg is DELIBERATELY redundant with `_move`'s
         — this witnesses the head's own refusal and its record."""
         notice = self._held_notice_at("space-q33l-frz", "frz", "+15550182")
+        # the throw ASKS FIRST (`AND NOT frozen`, `DO NOTHING`), because
+        # 0083 refuses by name a write that puts the switch where it
+        # already is — and a fixture seating a world is not an act.
         with self.conn.cursor() as cur:
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = true "
-                        "WHERE tenant_id = %s", (T1,))
+                        "WHERE tenant_id = %s AND NOT frozen", (T1,))
             if cur.rowcount == 0:
                 cur.execute("INSERT INTO spine.tenant_send_freeze "
-                            "(tenant_id, frozen) VALUES (%s, true)", (T1,))
+                            "(tenant_id, frozen) VALUES (%s, true) "
+                            "ON CONFLICT (tenant_id) DO NOTHING", (T1,))
         adapter = Adapter()
         try:
             out = release_deferred(self.conn, tenant_id=T1, adapter=adapter)
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.tenant_send_freeze SET "
-                            "frozen = false WHERE tenant_id = %s", (T1,))
+                            "frozen = false WHERE tenant_id = %s AND frozen",
+                            (T1,))
         self.assertNotIn("+15550182", adapter.sent,
                          "a live freeze did not refuse the release at "
                          "the head")

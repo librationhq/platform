@@ -155,12 +155,25 @@ missed if it ships unruled).
   member's affirmative act — stronger than a quiet-hours comfort — so
   `elevated` honors it (deliberately narrower than Q-32's quiet-hours
   band). No code change; the built band is now the ratified band.
-- [ ] **Q-25 (P2) · the kill switch keeps no named human.** The global and
-  per-tenant send-freeze rows record *what* and *when* but not *who* threw
-  the gravest switch in the system.
-  *Recommendation:* **add a named-human + reason to the freeze act** — the
-  covenant's "a named human always in the loop" applies most to the switch
-  that stops everyone; I can build it on your "yes".
+- [x] **Q-25 (P2) · the kill switch keeps a named human — RULED
+  2026-08-08 (card 7) and BUILT (0083).** The freeze rows recorded *what*
+  and *when* and never *who*. Now: `tenant_send_freeze.thrown_by` NOT NULL
+  beside a reason that may no longer be NULL, and every flip of either
+  switch is an EPISODE — actor, reason, moment — in
+  `spine.send_freeze_episodes`, INSERT-only and refusing UPDATE, DELETE
+  and TRUNCATE by name.
+  **Written by the SCHEMA, not by a caller:** 0083's triggers read the
+  named human out of `app.freeze_actor` / `app.freeze_reason`, refuse the
+  flip when either is unset, and write the episode themselves — a bare
+  `UPDATE spine.send_policy SET value = '{"frozen": true}'` cannot throw
+  it anonymously, whoever holds the connection. An EPISODE IS A
+  TRANSITION on both stores: one act is one episode, an arriving row is
+  read the way the FENCE reads the store's absence (no campus row = NOT
+  FROZEN; no platform row = FROZEN), and a write that puts a switch where
+  it already is is REFUSED by name rather than swallowed. An unfreeze is
+  an UPDATE to false — never a DELETE, a TRUNCATE, or a re-key.
+  *Four doors refused the way there; each refusal is named in 0083's own
+  header.*
 - [ ] **Q-26 · a member's withdrawal vs a human's signature** — RULED
   2026-08-07 (the member's side; as built). No action; listed so the wire
   gate's covenant ledger is complete.
