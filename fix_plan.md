@@ -16,6 +16,21 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ ACTIVE DELIVERABLE — THE COMPLETE FORK INVENTORY (founder command,
+> 2026-08-08, supersedes the V1-variant firing):** sweep the ENTIRE record
+> (ledger queue, WIRE_GATE, slates, door residuals, dockets, canon locks,
+> silently-carried defaults in code) → every decision genuinely HIS, with
+> the two-way discipline (evidence settles fake forks; values-calls never
+> fold into defaults) → first/second recommendations argued from the
+> long-term vision + the COMPOSITION across choices → presented
+> gravest-and-most-unblocking first, batched (cards where options
+> suffice, chat where nuance matters) → each ruling implemented exactly,
+> recorded as law, then act without waiting. SWEEP AGENT COMMISSIONED
+> (disclosed; raw inventory only — the discipline, recommendations, and
+> composition are the accountable mind's). On its return: write
+> FORK_INVENTORY.md (the brief) + present. The V1 shotgun variant and the
+> router build resume behind this.
+
 > **⚡⚡ FOUNDER RULINGS — 2026-08-08 (card 5 + his own words, interactive):
 > THE REAL-PLATFORM MANDATE + THE CONSOLE ARC.** Ruled after the D5 + Q-37
 > closes:
