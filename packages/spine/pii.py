@@ -57,7 +57,13 @@ PHONE = re.compile(
     rb"(?:\+\d{1,3}[ .-]?|1[ .-])?"            # +1, +44, long-distance 1-
     rb"(?:\(\d{3}\)[ .]?|\d{3}[ .-])\d{3}[ .-]\d{4}"
     rb"(?![0-9A-Fa-f])"
-    rb"|(?<![0-9A-Fa-f])\d{10}(?![0-9A-Fa-f])"  # bare, as people paste them
+    # bare, as people paste them — NANP-tightened by the founder's Q-39
+    # ruling (2026-08-08): a bare run must START [2-9], because no valid
+    # NANP number begins 0 or 1. This kills the epoch/id false-positive
+    # class (a 2026 Unix epoch starts '17…') with ZERO loss of real US
+    # numbers; a bare run starting 2-9 that is not a phone still
+    # over-refuses, fail-safe, as ruled.
+    rb"|(?<![0-9A-Fa-f])[2-9]\d{9}(?![0-9A-Fa-f])"
     rb"|\+\d{1,3}(?:[ .-]\d{2,4}){2,4}")      # +CC space-grouped intl form
 ALLOWED_PHONE = re.compile(rb"555[ .-]?01\d\d")
 
@@ -118,15 +124,16 @@ def assert_no_person_data(prompts: dict[str, str],
     — every string that could reach `call` is checked up front, so the
     model is never asked with a dirty one.
 
-    FAIL-SAFE BY DESIGN: the register's phone pattern is deliberately loose
-    (a bare 10-digit run reads as a phone), so a fictional prompt whose
-    content carries a bare 10-digit number — a Unix epoch, a case or
-    student id — is REFUSED, not sent. That over-refuses (a card parks for
-    a human) rather than under-refuses (a leak), which is the correct side
-    to err on; but at real volume the exact band is a trade-off a named
-    human should rule, not one this guard should quietly tighten
-    (tightening the shared pattern would re-open drift with the source
-    scan). Docketed for the founder as Q-39."""
+    FAIL-SAFE BY DESIGN — BAND RULED (Q-39, founder, 2026-08-08): the
+    register's phone pattern stays deliberately loose, NANP-tightened at
+    the one edge that was pure noise: a bare 10-digit run counts as a
+    phone only when it starts [2-9] (no valid NANP number begins 0/1), so
+    a Unix epoch or a leading-0/1 id no longer over-refuses. A bare run
+    starting 2-9 that is not a phone STILL refuses — over-refusal parks a
+    card to a human, under-refusal is a leak, and the ruled band keeps
+    erring on the refusing side. The tighten lives in the ONE shared
+    register, so the repo-wide source scan narrowed identically — no
+    drift."""
     for step, text in prompts.items():
         dirty = non_fictional_pii(text)
         if dirty:

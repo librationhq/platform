@@ -8,9 +8,11 @@ ruling exempts the emergency exception from consent: "routine notices are
 expressly not emergencies". A member who opts out of routine texts is
 still on the evacuation list because they live in the building.
 
-These witness the band that is built (Q-38 leaves the exact boundary to
-the founder, same shape as Q-32): safety-adjacent / urgent / critical
-OVERRIDE the opt-out; routine / elevated HONOR it.
+These witness the band as RATIFIED — Q-38 RULED by the founder 2026-08-08,
+confirming it exactly as built: safety-adjacent / urgent / critical
+OVERRIDE the opt-out; routine / elevated HONOR it (an opt-out is a
+member's affirmative act, stronger than a quiet-hours comfort, so
+`elevated` honors it — deliberately narrower than Q-32's quiet-hours band).
 """
 import json
 import os

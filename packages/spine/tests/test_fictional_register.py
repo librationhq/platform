@@ -140,7 +140,10 @@ class FictionalRegisterTest(unittest.TestCase):
         for quiet in (b"00000000-0000-4000-8000-000000000001",
                       b"245e655f6e8202920641c8a69673bb5b9477ef779f1b94ac",
                       b"b70a55060fa63f6e8075175727b415ed23923a",
-                      b"version 1.20.0400", b"2026-08-02T07:45:00Z"):
+                      b"version 1.20.0400", b"2026-08-02T07:45:00Z",
+                      # Q-39 (ruled 2026-08-08): a bare Unix epoch starts
+                      # '1' and is no valid NANP number — quiet by law.
+                      b"1754640300"):
             with self.subTest(quiet=quiet.decode()):
                 self.assertFalse(_PHONE.findall(quiet),
                                  "a digest, a UUID or a timestamp read as "

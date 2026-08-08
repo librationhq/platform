@@ -62,6 +62,18 @@ class PiiDetectorTest(unittest.TestCase):
         # right exchange, wrong last-four band is still outside the register.
         self.assertEqual(pii.non_fictional_pii(_REAL_555), ["phone"])
 
+    def test_the_Q39_NANP_band_as_ruled(self):
+        """The founder's Q-39 ruling (2026-08-08): a bare 10-digit run is
+        a phone only when it starts [2-9]. An epoch no longer over-refuses;
+        a bare-pasted real NANP number is still caught."""
+        self.assertEqual(pii.non_fictional_pii("1754640300"), [],
+                         "a 2026 Unix epoch must not read as a phone")
+        self.assertEqual(pii.non_fictional_pii("0123456789"), [],
+                         "a leading-0 run is not a valid NANP number")
+        bare_real = _asm("415", "867", "5309")   # starts 4 — a real shape
+        self.assertEqual(pii.non_fictional_pii(bare_real), ["phone"],
+                         "a bare-pasted NANP number must still be caught")
+
     def test_a_uuid_or_digest_never_false_matches_a_phone(self):
         self.assertEqual(
             pii.non_fictional_pii("00000000-0000-4000-8000-000000000001"), [])
