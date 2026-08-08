@@ -519,8 +519,19 @@ sorted; checked items are pruned once their proof is in the record.*
 >   `prompts` value or an `input_refs` target reaching `call`); THEN piece
 >   3 (config/client, real calls await his key) — each RED-first, own
 >   commit, own door.
->   **── D5 PIECE 2 · pii→OUTBOUND-PROMPT LINT — BUILT + statespec-GREEN
->   (829 OK uncapped); door in flight (2026-08-08). ──**
+>   **── D5 PIECE 2 · pii→OUTBOUND-PROMPT LINT — ✅ DONE + DOOR-CONFIRMED
+>   (`028d115`, 2026-08-08). RE-DOOR ADMITTED, no P0/P1/P2 (it RAN the code:
+>   unification verbatim, static scanner holds 6/6, both new files
+>   register-clean yet non-inert, guard fail-closed + value-free dominating
+>   the only model seam, replay guarded, migration test byte-identical,
+>   records honest). Three non-blocking P3s dispositioned: P3-1 (a "source
+>   of truth" line lightly overreached vs the migration test's own stricter
+>   regex) — wording tightened; P3-2 (the inherited loose `\d{10}`
+>   over-refuses a bare 10-digit epoch/id in a fictional prompt — FAIL-SAFE,
+>   never leaks) — NOT tightened (that re-opens drift with the source scan);
+>   surfaced as **Q-39** for the founder to rule the band at volume; P3-3
+>   (names/addresses/split/escaped) — honestly out of scope, human-review
+>   duty. ──**
 >   **THE MEASURE WAS INCOMPLETE AND THE UNCAPPED GATE CAUGHT IT** — a
 >   real correction worth recording. The first cut missed a pre-existing
 >   door-hardened repo-wide scanner (`test_fictional_register.py`, reads

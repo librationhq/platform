@@ -6,14 +6,18 @@ reserved) or a `555-01xx` telephone number (the NANP fiction range). Real
 person-data must never enter the system — least of all a prompt bound for
 a model, where it would leave the building.
 
-**This module is the SOURCE OF TRUTH for that register.** The door-hardened
-repo-wide source scan (`test_fictional_register.py`) imports its patterns
-and predicate from here, and the pipeline's runtime precondition
-(`assert_no_person_data`) reads the same. So the STATIC guard (no
-person-data literal in the tree) and the RUNTIME guard (no person-data in a
-prompt built from live data) can never drift — one regex changed is changed
-for both. The runtime guard is not redundant with the static one: a prompt
-is assembled from DB content at run time, which no source scan can see.
+**This module is the source of truth for the register's two
+runtime-relevant consumers.** The door-hardened repo-wide source scan
+(`test_fictional_register.py`) imports its patterns and predicate from here,
+and the pipeline's runtime precondition (`assert_no_person_data`) reads the
+same. So the STATIC guard (no person-data literal in the tree) and the
+RUNTIME guard (no person-data in a prompt built from live data) can never
+drift — one regex changed is changed for both. The runtime guard is not
+redundant with the static one: a prompt is assembled from DB content at run
+time, which no source scan can see. (One check keeps its OWN, stricter
+copy: the migration-seed test's `example.edu`-only scan of `db/` — and
+those files fall under the repo-wide scan here too, so it can open no
+false-negative hole.)
 
 Everything here names KIND LABELS ("email", "phone"), never the offending
 value — a value echoed into a log or a traceback would commit the very leak
@@ -112,7 +116,17 @@ def assert_no_person_data(prompts: dict[str, str],
     """Raise `PersonalDataInPrompt` if any prompt value or any input-ref
     carries non-fictional person-data. The pipeline's outbound precondition
     — every string that could reach `call` is checked up front, so the
-    model is never asked with a dirty one."""
+    model is never asked with a dirty one.
+
+    FAIL-SAFE BY DESIGN: the register's phone pattern is deliberately loose
+    (a bare 10-digit run reads as a phone), so a fictional prompt whose
+    content carries a bare 10-digit number — a Unix epoch, a case or
+    student id — is REFUSED, not sent. That over-refuses (a card parks for
+    a human) rather than under-refuses (a leak), which is the correct side
+    to err on; but at real volume the exact band is a trade-off a named
+    human should rule, not one this guard should quietly tighten
+    (tightening the shared pattern would re-open drift with the source
+    scan). Docketed for the founder as Q-39."""
     for step, text in prompts.items():
         dirty = non_fictional_pii(text)
         if dirty:
