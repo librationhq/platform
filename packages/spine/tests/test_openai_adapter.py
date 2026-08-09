@@ -146,3 +146,99 @@ class OpenAIAssembly(unittest.TestCase):
                 model="kimi-k3", api_key="", first_progress_seconds=4.0,
                 hard_timeout_seconds=30.0, max_completion_tokens=800,
                 host="localhost")
+
+
+class RouterRegistry(unittest.TestCase):
+    """router.py — the egress allowlist is code, and these pin it."""
+
+    def test_the_allowlist_is_exactly_the_three_locked_destinations(self):
+        from packages.spine.understand.router import PROVIDERS
+        self.assertEqual(
+            {p: (s.host, s.path, s.wire, s.key_env)
+             for p, s in PROVIDERS.items()},
+            {"anthropic": ("api.anthropic.com", "/v1/messages",
+                           "anthropic", "ANTHROPIC_API_KEY"),
+             "moonshot": ("api.moonshot.ai", "/v1/chat/completions",
+                          "openai_compat", "MOONSHOT_API_KEY"),
+             "fireworks": ("api.fireworks.ai",
+                           "/inference/v1/chat/completions",
+                           "openai_compat", "FIREWORKS_API_KEY")},
+            "the egress allowlist moved — adding or changing a "
+            "destination is a reviewed act with a reason")
+
+    def test_an_unknown_provider_is_refused_by_name(self):
+        from packages.spine.understand.router import build_call
+        with self.assertRaises(ValueError):
+            build_call(provider="openrouter", model="x",
+                       first_progress_seconds=4.0,
+                       hard_timeout_seconds=30.0, max_tokens=100)
+
+    def test_a_missing_key_is_not_constructible(self):
+        import os
+        from packages.spine.understand.router import build_call
+        os.environ.pop("FIREWORKS_API_KEY", None)
+        with self.assertRaises(ValueError):
+            build_call(provider="fireworks", model="kimi-k3",
+                       first_progress_seconds=4.0,
+                       hard_timeout_seconds=30.0, max_tokens=100)
+
+
+class OpenAIWire(unittest.TestCase):
+    """End to end: the registry-built call through stream_call against a
+    local fake speaking R3's documented Moonshot frames."""
+
+    def test_registry_call_reads_the_documented_wire(self):
+        import os, socket, threading
+        from packages.spine.understand.router import build_call
+
+        HEAD = (b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                b"Transfer-Encoding: chunked\r\n\r\n")
+
+        def chunk(p): return b"%x\r\n%s\r\n" % (len(p), p)
+        def frame(o): return chunk(b"data: " + json.dumps(o).encode() + b"\n\n")
+
+        srv = socket.socket()
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0)); srv.listen(1)
+        port = srv.getsockname()[1]
+
+        def serve():
+            # test_provider's house style: serve once, no eager close.
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            c.recv(65536)
+            c.sendall(HEAD)
+            c.sendall(frame({"id": "c1", "object": "chat.completion.chunk",
+                             "model": "kimi-k3", "choices": [
+                                 {"index": 0, "delta": {"role": "assistant",
+                                                        "content": ""},
+                                  "finish_reason": None}]}))
+            c.sendall(frame({"model": "kimi-k3", "choices": [
+                {"index": 0, "delta": {"reasoning_content": "hm"},
+                 "finish_reason": None}]}))
+            c.sendall(frame({"model": "kimi-k3", "choices": [
+                {"index": 0, "delta": {"content": "{\"ok\": true}"},
+                 "finish_reason": None}]}))
+            # Moonshot shape: usage rides the finish_reason chunk.
+            c.sendall(frame({"model": "kimi-k3", "choices": [
+                {"index": 0, "delta": {}, "finish_reason": "stop",
+                 "usage": {"prompt_tokens": 19, "completion_tokens": 13}}]}))
+            c.sendall(chunk(b"data: [DONE]\n\n"))
+            c.sendall(b"0\r\n\r\n")
+
+        threading.Thread(target=serve, daemon=True).start()
+        os.environ["MOONSHOT_API_KEY"] = "fake-key-for-the-local-wire"
+        try:
+            call = build_call(provider="moonshot", model="kimi-k3",
+                              first_progress_seconds=4.0,
+                              hard_timeout_seconds=30.0, max_tokens=200,
+                              host="127.0.0.1", port=port, tls=False)
+            got = call("u1", "is this campus-relevant?", lambda: None)
+        finally:
+            os.environ.pop("MOONSHOT_API_KEY", None)
+            srv.close()
+        self.assertEqual(got.output, {"ok": True})
+        self.assertEqual((got.tokens_in, got.tokens_out), (19, 13))
+        self.assertEqual(got.model_served, "kimi-k3")
