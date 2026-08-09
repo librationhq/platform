@@ -384,9 +384,77 @@ def anthropic_error_of(data: str):
 #: sentinel bug again (transport no longer asserts protocol) but its
 #: successor in the same class: one provider's protocol answered in two
 #: places.
+def openai_is_progress(data: str) -> bool:
+    """OpenAI-compatible liveness: a parseable JSON frame is progress.
+
+    The SETTLED house doctrine (door-proven above on the Anthropic side:
+    four legitimate streams died under a narrower reading) is LIVENESS —
+    "any real frame IS the progress it means." So the opening
+    role-handshake chunk COUNTS: the router research's stricter reading
+    (handshake resets the watchdog but is not progress) is deliberately
+    not taken, and the trade is recorded here — the 4.0s budget is a
+    liveness clock, not a first-token clock; Q-11 holds the first-token
+    question. What is NOT progress: `[DONE]` (not JSON) and unparseable
+    garbage. Kimi K3's `reasoning_content` deltas are parseable frames
+    and therefore progress automatically — the thinking phase is never
+    read as silence (the wild bug R3 documented in openclaw #3213).
+    """
+    try:
+        return isinstance(json.loads(data), dict)
+    except ValueError:
+        return False
+
+
+def openai_is_terminal(data: str) -> bool:
+    """The OpenAI-compatible terminal is the literal `[DONE]` — and ONLY
+    it. `finish_reason` is NOT terminal: Moonshot attaches usage to the
+    finish_reason chunk and its own docs say "always use `data: [DONE]`";
+    OpenAI sends usage in a SEPARATE chunk after finish_reason. Tearing
+    down on finish_reason drops the usage frame — the spend breaker's
+    only real input — silently, on the happy path (R2's finding (a);
+    the mirror of the `[DONE]`-in-the-Anthropic-transport door above).
+    """
+    return data.strip() == "[DONE]"
+
+
+def openai_error_of(data: str):
+    """`(kind, message)` when the frame IS the provider reporting failure.
+
+    Two shapes: a top-level `error` object (the HTTP-error envelope some
+    OpenAI-compatible hosts also emit mid-stream — under-documented, so
+    checked on every frame; the cost is one key lookup, the cost of not
+    checking is a silent truncation), and `finish_reason ==
+    "content_filter"` — an in-band policy refusal that must never read
+    as a completion. `finish_reason == "length"` is NOT an error here:
+    the stream still ends with `[DONE]` and the truncation is the
+    FACTORY's concern (broken JSON must fail validation there), not the
+    transport's.
+    """
+    try:
+        frame = json.loads(data)
+        if not isinstance(frame, dict):
+            return None
+        if "error" in frame and frame.get("object") != "chat.completion.chunk":
+            err = frame.get("error")
+            err = err if isinstance(err, dict) else {}
+            return (str(err.get("type", "error")), str(err.get("message", "")))
+        for choice in frame.get("choices") or []:
+            if isinstance(choice, dict) and \
+                    choice.get("finish_reason") == "content_filter":
+                return ("content_filter",
+                        "the provider filtered the completion")
+        return None
+    except (ValueError, AttributeError):
+        return None
+
+
 Adapter = namedtuple("Adapter", "is_terminal is_progress error_of")
 ANTHROPIC = Adapter(anthropic_is_terminal, anthropic_is_progress,
                     anthropic_error_of)
+#: The locked router architecture's second protocol (card 6): one adapter
+#: covers Moonshot/Kimi, Fireworks, OpenAI, Google-compat, Groq, Together.
+OPENAI_COMPAT = Adapter(openai_is_terminal, openai_is_progress,
+                        openai_error_of)
 
 #: What a REAL provider `call` returns: the model's `output` (the object
 #: `parse_response` validates) PLUS the token usage the provider reported.
