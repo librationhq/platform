@@ -385,7 +385,14 @@ def anthropic_error_of(data: str):
 #: successor in the same class: one provider's protocol answered in two
 #: places.
 def openai_is_progress(data: str) -> bool:
-    """OpenAI-compatible progress — R3's EXACT spec, as card 6 ruled.
+    """OpenAI-compatible progress — R3's spec with two recorded
+    deviations (the handshake buys no reset here — one predicate drives
+    both clocks; and the usage frame counts, correctly beyond the list).
+    NOTE THE TWO DOCTRINES: the Anthropic adapter counts any documented
+    non-ping frame (its wire has typed frames; keep-alives are
+    distinguishable) — this wire has no frame type, so the-model-
+    answering is the only honest discriminator. Q-11 still holds the
+    first-token-clock question for both.
 
     Progress is THE MODEL ANSWERING: a non-empty `content` or
     `reasoning_content` delta (K3's thinking phase is progress — never

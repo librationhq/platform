@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ ROUTER BUILDS 1–3 CLOSED — RE-DOOR ADMIT (2026-08-09 night).**
+> fc0dc98 (OPENAI_COMPAT adapter) · adf14bc (openai factory +
+> model_served on both wires) · 8fd62c8 (router.py: the registry as the
+> egress allowlist + build_call + the end-to-end wire witness) · a1b2f02
+> (the door's cures: R3-spec progress restored after the door MEASURED my
+> wider reading re-entering the keep-alive defect 30s-for-4s; usage
+> precedence righted — top-level wins; error_of truthy both directions;
+> direct-run executes all; loopback-only override; key stripped; usage
+> ints-only-non-negative). **FLAGGED FOR THE FOUNDER (the door's 4+8,
+> undecided):** Q-40's seal-side assertion timing (model_served flows,
+> nothing asserts — his acceptance criterion, lands with the
+> ratified-rows slice) · the moonshot row's fictional-only-vs-admit-time-
+> fallback tension (law 9: once fallback exists, member content could
+> reach the trains-on-inputs endpoint — both halves cannot hold; HIS
+> call before the routing/fallback slice). **DOCKETED RESIDUALS:** the
+> vLLM `{"object":"error"}` shape (missed → dies honest-but-reasonless at
+> first_progress) · per-frame usage precedence (legacy-in-a-LATER-frame
+> still wins; the documented real order lands correctly) · spend.py's
+> COALESCE-to-0 on NULL usage vs R3's usage_unknown+conservative-charge
+> prescription (fail-open residual, pre-existing) · delta.content
+> str-only (content-parts read as silence — a trap the day Google-compat
+> becomes a row) · reasoning_effort + the four _Server wire witnesses
+> ride the A/B slice. NEXT ROUTER SLICE: the ratified rows
+> (ai_model_routing/ai_model_prices + refuse-unpriced + the Q-40
+> assertion) — BEHIND his two flags.
+
 > **✅ THE VOCABULARY SLICES CLOSED — FIFTH DOOR ADMIT (2026-08-09).**
 > Q-18's pair + Q-20's topic six: five door rounds (one refusal caught MY
 > OWN false briefing to the founder — both of the docket's absence claims

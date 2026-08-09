@@ -1927,3 +1927,17 @@ document drift → diff proposal → re-ratify. **Onboarding cost is a first-cla
 metric from pilot #1** (hours-per-campus, trending down — Business §6's
 stop-rule made measurable). Baselines (learned normals) ride the same
 release/versioning machinery from week one (Goal-aligned; D-002 schema).
+
+## The model router (card-6 lock; builds 1–3, 2026-08-09)
+
+`understand/router.py` carries the PROVIDERS registry — **code on
+purpose: it is the egress allowlist** (as a DB row, one UPDATE could
+redirect member-derived prompts anywhere with every pii guard green).
+Three destinations: anthropic · moonshot (T0-fictional probes +
+fallback only — the trains-on-inputs covenant note rides the row; the
+fallback tension is the founder's open flag) · fireworks (the
+campus-signable route). `build_call` reads each provider's own key env
+at build time (stripped, never logged; loopback-only host overrides for
+witnesses). Per-step routing + prices are founder-ratified ROWS (the
+next slice); budgets stay canon-quoted in pipeline.py; fallback is
+ADMIT-time only and rides the health slice.

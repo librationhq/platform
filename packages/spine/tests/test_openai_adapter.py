@@ -217,6 +217,40 @@ class RouterRegistry(unittest.TestCase):
                        hard_timeout_seconds=30.0, max_tokens=100)
 
 
+class RouterGuards(unittest.TestCase):
+    """The re-door's riders: the two security-bearing cures, witnessed —
+    deleting either mutant must turn these red."""
+
+    def test_a_non_loopback_override_is_refused_by_name(self):
+        import os
+        from packages.spine.understand.router import build_call
+        os.environ["MOONSHOT_API_KEY"] = "k"
+        try:
+            with self.assertRaises(ValueError) as ctx:
+                build_call(provider="moonshot", model="m",
+                           first_progress_seconds=4.0,
+                           hard_timeout_seconds=30.0, max_tokens=10,
+                           host="203.0.113.10")
+            self.assertIn("loopback", str(ctx.exception))
+        finally:
+            os.environ.pop("MOONSHOT_API_KEY", None)
+
+    def test_the_key_is_stripped_before_it_can_reach_a_header(self):
+        import os
+        from packages.spine.understand.router import build_call
+        os.environ["MOONSHOT_API_KEY"] = "sk-fake\n"
+        try:
+            # constructible = the strip happened; an unstripped newline
+            # would raise from the header check with the key verbatim.
+            call = build_call(provider="moonshot", model="m",
+                              first_progress_seconds=0.1,
+                              hard_timeout_seconds=0.2, max_tokens=10,
+                              host="127.0.0.1", port=1, tls=False)
+            self.assertTrue(callable(call))
+        finally:
+            os.environ.pop("MOONSHOT_API_KEY", None)
+
+
 class OpenAIWire(unittest.TestCase):
     """End to end: the registry-built call through stream_call against a
     local fake speaking R3's documented Moonshot frames."""
