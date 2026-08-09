@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FINAL · Libration Console — the quiet cockpit (draft for the founder's review; fictional)</title>
+<style>
+  /* ==================================================================
+     THE FINAL DRAFT — the N1/N2/N3 synthesis rendered in HIS language:
+     EARNED LIGHT (the demo's grammar, values inherited verbatim from
+     pulse-tokens.css — every text pair inside the machine-proven set).
+
+       · darkness means all is well; illumination means deviation —
+         the calm/storm law in his own hand
+       · chroma is earned by state: TEAL only for the sealed record,
+         AMBER for conditions that deserve attention, ALARM only for
+         truth-of-breakage — never urgency theater
+       · interaction is carried by INK: the white-ink fill, weight, the
+         ring — no hue says "clickable"
+       · elevation is light, never a border; wells sink, cards lift
+       · Switzer = every human word · JetBrains Mono = only what the
+         machine produced (ids, times, states, counts, seals)
+       · minimal text, to the point
+
+     Body: N1's two faces. Voice: N2's narration. Hands: N3's ask-or-act
+     + proposal→countersign. Dark is primary; light derives below.
+     Fictional register throughout (@example.edu · 555-01xx).
+     ================================================================== */
+  :root{
+    --field:#0d0e10; --raised:#17181b; --raised-hi:#1b1c20; --sunk:#08090b;
+    --hair:rgba(235,237,240,.09); --hair2:rgba(235,237,240,.055);
+    --hair-strong:rgba(235,237,240,.18); --top-hi:rgba(255,255,255,.055);
+    --ink:#e8eaed; --ink-soft:#a9b3c9; --ink-muted:#8792ab;
+    --acc:#e8eaed; --acc-hi:#ffffff; --on-acc:#101214;
+    --acc-line:rgba(232,234,237,.22); --acc-wash:#1d1f24;
+    --seal:#46b99a; --seal-text:#5fcbad; --seal-wash:#0c1b18; --seal-line:rgba(70,185,154,.3);
+    --struct-text:#909bb4; --struct-wash:#14161a;
+    --warn:#dda04a; --warn-text:#e2ab55; --warn-wash:#1d1610; --warn-line:rgba(221,160,74,.3); --on-warn:#1c1204;
+    --alarm-text:#ec8580; --alarm-wash:#211112;
+    --sh1:0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0,0,0,.85);
+    --sh2:0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0,0,0,.9);
+    --ui:'Switzer',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',monospace;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --r-sm:7px; --r-md:11px; --r-lg:14px; --r-xl:20px;
+  }
+  *{box-sizing:border-box;margin:0}
+  html{background:var(--field)}
+  body{background:var(--field); color:var(--ink);
+    font:17px/1.6 var(--ui); -webkit-font-smoothing:antialiased; padding-bottom:110px}
+  .mono{font-family:var(--mono)}
+  .meta{font:500 13px/1.7 var(--mono); letter-spacing:.06em; text-transform:uppercase}
+  .kicker{font:500 11px/1.6 var(--mono); letter-spacing:.06em; text-transform:uppercase}
+
+  .sandbox{background:#000; color:var(--ink-soft); text-align:center;
+    font:12.5px/1.6 var(--ui); padding:6px}
+  .sandbox b{color:var(--warn-text); font-weight:600}
+  .safety{border-bottom:1px solid var(--hair); text-align:center;
+    font-size:14px; padding:8px 14px; color:var(--ink-muted)}
+  .safety b{color:var(--ink-soft); font-weight:600}
+  .safety .mono{font-size:13px; color:var(--ink)}
+
+  /* ════════ CALM — darkness means all is well ════════ */
+  .calm{max-width:680px; margin:0 auto; padding:66px 24px 40px}
+  .mast{display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:46px; gap:12px; flex-wrap:wrap}
+  .wordmark{font:600 15px/1 var(--ui); letter-spacing:.34em; color:var(--ink)}
+  .mast .meta{color:var(--ink-muted)}
+
+  .brief{font-size:21px; line-height:1.62; color:var(--ink); max-width:600px}
+  .brief p{margin-bottom:.9em}
+  .brief .needs{font-weight:600; border-bottom:1px solid var(--acc-line)}
+  .brief .rest{color:var(--ink-soft)}
+  .briefattr{margin:2px 0 40px; color:var(--ink-muted)}
+
+  .card{background:linear-gradient(var(--raised-hi), var(--raised));
+    border-radius:var(--r-lg); box-shadow:var(--sh1); padding:20px 22px; max-width:600px}
+  .card .kicker{color:var(--warn-text); margin-bottom:10px}
+  .card h2{font:600 18px/1.4 var(--ui); margin-bottom:8px}
+  .draftwell{background:var(--sunk); border-radius:var(--r-md);
+    padding:13px 15px; font-size:15px; line-height:1.55; color:var(--ink-soft); margin:10px 0 12px}
+  .terms{display:flex; gap:14px 20px; flex-wrap:wrap; color:var(--ink-muted); font-size:13px}
+  .terms .meta{font-size:11px; color:var(--ink-muted)}
+  .terms b{color:var(--ink); font-weight:600; font-size:15px}
+  .actrow{display:flex; gap:16px; align-items:center; margin-top:16px; flex-wrap:wrap}
+  .fill{background:linear-gradient(var(--acc-hi), var(--acc)); color:var(--on-acc);
+    border:none; border-radius:var(--r-md); font:600 15px/1.2 var(--ui);
+    padding:13px 22px; box-shadow:0 1px 0 rgba(255,255,255,.16) inset, 0 2px 6px -2px rgba(0,0,0,.4)}
+  .fill small{display:block; font:500 11px/1.4 var(--ui); color:rgba(16,18,20,.72); margin-top:3px}
+  .ghost{background:none; border:none; color:var(--ink-soft); font:500 14px/1.2 var(--ui);
+    text-decoration:underline; text-underline-offset:4px}
+  .weight-note{font-size:12.5px; color:var(--ink-muted); max-width:240px}
+
+  .whisper{margin-top:52px; padding-top:14px; border-top:1px solid var(--hair2);
+    display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap}
+  .doors{font-size:14px; color:var(--ink-muted)}
+  .doors a{color:var(--ink-soft); text-decoration:underline; text-underline-offset:4px; margin-right:18px}
+  .sealchip{color:var(--seal-text)}
+  .sealchip .meta{color:var(--seal-text); font-size:11px}
+
+  /* ════════ the ask-or-act well — N3's hands, always ready ════════ */
+  .askbar{position:fixed; left:0; right:0; bottom:0;
+    background:rgba(13,14,16,.92); backdrop-filter:blur(10px);
+    border-top:1px solid var(--hair); padding:14px 20px}
+  .askbar .in{max-width:680px; margin:0 auto; display:flex; gap:12px; align-items:center; position:relative}
+  .askbar input{flex:1; background:var(--sunk); border:1px solid var(--hair);
+    border-radius:var(--r-md); color:var(--ink); font:15px/1.3 var(--ui); padding:14px 16px}
+  .askbar input::placeholder{color:var(--ink-muted)}
+  .askbar input:focus{outline:none; border-color:var(--acc-line);
+    box-shadow:0 0 0 3px rgba(232,234,237,.07)}
+  .askbar .go{background:linear-gradient(var(--acc-hi), var(--acc)); color:var(--on-acc);
+    border:none; border-radius:var(--r-md); font:600 14px/1 var(--ui); padding:15px 20px}
+  .askbar .hint{position:absolute; right:2px; top:-24px; color:var(--ink-muted); font-size:11px}
+
+  /* ════════ THE FOLD ════════ */
+  .fold{max-width:900px; margin:36px auto; padding:0 24px; text-align:center}
+  .fold .meta{color:var(--ink-muted); border-top:1px dashed var(--hair);
+    border-bottom:1px dashed var(--hair); padding:10px 0; font-size:11px}
+
+  /* ════════ STORM — illumination with a reason ════════ */
+  .storm{max-width:960px; margin:0 auto; padding:10px 24px 60px}
+  .stormbrief{font-size:18px; line-height:1.55; color:var(--ink); max-width:720px}
+  .stormbrief .needs{font-weight:600; border-bottom:1px solid var(--warn-line)}
+  .stormattr{color:var(--ink-muted); margin:4px 0 26px}
+
+  .room{display:grid; grid-template-columns:1fr 292px; gap:16px}
+  @media (max-width:920px){ .room{grid-template-columns:1fr} }
+
+  .case{background:linear-gradient(var(--raised-hi), var(--raised));
+    border-radius:var(--r-lg); box-shadow:var(--sh2); overflow:hidden; margin-bottom:16px}
+  .case .band{padding:12px 18px; display:flex; justify-content:space-between;
+    gap:10px; align-items:baseline; flex-wrap:wrap}
+  .case.critical .band{background:var(--warn-wash); border-bottom:1px solid var(--warn-line)}
+  .case .band .kicker{color:var(--warn-text)}
+  .case .band .t{font:600 17px/1.35 var(--ui)}
+  .case .band .meta{color:var(--ink-muted); font-size:11px}
+  .claims{padding:12px 18px; border-bottom:1px solid var(--hair2)}
+  .claim{padding:7px 0; border-bottom:1px solid var(--hair2); font-size:15px; max-width:640px}
+  .claim:last-child{border-bottom:none}
+  .claim .prov{display:block; font:500 10.5px/1.8 var(--mono); letter-spacing:.06em;
+    text-transform:uppercase; color:var(--struct-text)}
+  .claim.presumed .said{font-style:italic; color:var(--ink-soft);
+    border-bottom:1px dotted var(--hair-strong)}
+  .claim.presumed .prov b{color:var(--warn-text)}
+  .claim.withheld .said{color:var(--ink-soft)}
+  .caseact{padding:12px 18px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+    background:var(--struct-wash)}
+  .caseact .aud{font-size:13px; color:var(--ink-muted)}
+  .caseact .aud b{color:var(--ink); font-size:16px}
+
+  /* a landed countersign — the record's reward, in teal it earned */
+  .counter{background:var(--seal-wash); border-radius:var(--r-md);
+    border:1px solid var(--seal-line); padding:11px 14px; font-size:13.5px;
+    color:var(--ink-soft); max-width:640px; margin:0 18px 14px}
+  .counter b{color:var(--seal-text)}
+  .counter .meta{color:var(--seal-text); font-size:10px; display:block; margin-top:3px}
+
+  .rail{align-self:start; position:sticky; top:14px}
+  .railcard{background:linear-gradient(var(--raised-hi), var(--raised));
+    border-radius:var(--r-lg); box-shadow:var(--sh1); padding:14px 16px; margin-bottom:14px}
+  .railcard h3{font:600 11px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase;
+    color:var(--struct-text); margin-bottom:9px}
+  .kv{display:flex; justify-content:space-between; font-size:13px; padding:4px 0;
+    border-bottom:1px solid var(--hair2)}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--ink-muted)} .kv .v{color:var(--ink); font-weight:500}
+  .kv .v.seal{color:var(--seal-text)} .kv .v.warn{color:var(--warn-text)}
+  .ref{font-size:13px; padding:6px 0; border-bottom:1px solid var(--hair2)}
+  .ref:last-child{border-bottom:none}
+  .ref b{color:var(--warn-text); font-weight:600}
+  .ref .w{display:block; color:var(--ink-muted); font-size:12px}
+  .railnote{font-size:11.5px; color:var(--ink-muted); line-height:1.55; margin-top:8px}
+
+  /* truth-of-breakage: the ONLY home of alarm — shown once, honestly */
+  .breakage{background:var(--alarm-wash); border-radius:var(--r-md); padding:10px 14px;
+    font-size:12.5px; color:var(--ink-soft)}
+  .breakage b{color:var(--alarm-text)}
+
+  /* ════════ the machinery — covered, never anonymous ════════ */
+  .machinery{max-width:960px; margin:8px auto 0; padding:0 24px 40px}
+  details.freeze{background:var(--sunk); border:1px solid var(--hair);
+    border-radius:var(--r-xl); overflow:hidden}
+  details.freeze summary{cursor:pointer; list-style:none; padding:14px 20px;
+    display:flex; justify-content:center; gap:14px; align-items:baseline; flex-wrap:wrap}
+  details.freeze summary::-webkit-details-marker{display:none}
+  details.freeze summary .meta{color:var(--warn-text); font-size:11px}
+  details.freeze summary .st{font-size:13px; color:var(--ink-muted)}
+  details.freeze .inner{border-top:1px solid var(--hair); padding:18px 20px 22px;
+    text-align:center; font-size:14px; color:var(--ink-soft)}
+  details.freeze .inner b{color:var(--ink)}
+  .fctl{display:flex; gap:12px; justify-content:center; margin-top:14px; flex-wrap:wrap}
+  .fctl input{background:var(--field); border:1px solid var(--hair-strong);
+    border-radius:var(--r-md); color:var(--ink); font:14px/1.2 var(--ui);
+    padding:11px 13px; min-width:220px}
+  .throw{background:linear-gradient(#ea7d77,#e0655f); color:#1f0705; border:none;
+    border-radius:var(--r-md); font:700 14px/1.15 var(--ui); padding:13px 22px; letter-spacing:.04em}
+  .throw small{display:block; font:600 10px/1.4 var(--ui); opacity:.8; margin-top:3px}
+  .flaw{font-size:11px; color:var(--ink-muted); margin-top:10px}
+
+  footer.colo{max-width:960px; margin:0 auto; padding:0 24px 30px; text-align:center;
+    font-size:12px; color:var(--ink-muted); line-height:1.8}
+  footer.colo .meta{color:var(--seal-text); font-size:10.5px}
+
+  /* ════════ LIGHT — the derived secondary, same physics ════════ */
+  @media (prefers-color-scheme: light){
+    :root{
+      --field:#f1f2f4; --raised:#ffffff; --raised-hi:#ffffff; --sunk:#e5e7ea;
+      --hair:rgba(23,25,28,.1); --hair2:rgba(23,25,28,.06); --hair-strong:rgba(23,25,28,.2);
+      --top-hi:rgba(255,255,255,.55);
+      --ink:#1b1d20; --ink-soft:#3a4459; --ink-muted:#46536e;
+      --acc:#1b1d20; --acc-hi:#26282c; --on-acc:#ffffff;
+      --acc-line:rgba(27,29,32,.24); --acc-wash:#e7e9ec;
+      --seal:#0f6f5c; --seal-text:#0f6f5c; --seal-wash:#e4f4ec; --seal-line:rgba(15,111,92,.3);
+      --struct-text:#4a5670; --struct-wash:#eaecee;
+      --warn:#7d590f; --warn-text:#7d590f; --warn-wash:#f5ecdd; --warn-line:rgba(125,89,15,.32); --on-warn:#ffffff;
+      --alarm-text:#b3362e; --alarm-wash:#f8e9e7;
+      --sh1:0 1px 2px rgba(20,22,25,.06), 0 2px 8px rgba(20,22,25,.05);
+      --sh2:0 4px 14px rgba(20,22,25,.09), 0 10px 34px rgba(20,22,25,.08);
+    }
+    html,body{background:var(--field)}
+    .sandbox{background:#1b1d20; color:#EDE9E0}
+    .askbar{background:rgba(241,242,244,.92)}
+    .throw{background:linear-gradient(#b3362e,#a02f28); color:#fff}
+  }
+</style>
+</head>
+<body>
+
+<div class="sandbox"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+<div class="safety"><b>Emergency now?</b> Call <span class="mono">911</span>, then Campus Safety <span class="mono">555-0199</span>. This console routes notices — it never rescues.</div>
+
+<!-- ════════ CALM · darkness means all is well ════════ -->
+<section class="calm">
+  <header class="mast">
+    <span class="wordmark">LIBRATION</span>
+    <span class="meta">Meridian Ridge · Tue 20:04 · desk R. Okafor</span>
+  </header>
+
+  <div class="brief">
+    <p><span class="needs">One thing needs you.</span> A water main broke at Cadwell Commons.
+    The notice to its 143 residents is drafted — it waits for your signature.</p>
+    <p class="rest">Facilities is on site. Two matters resolved and are sealed.
+    Three routine items hold for morning.</p>
+  </div>
+  <div class="briefattr kicker">written by the continuity mind · a claim until you act</div>
+
+  <div class="card">
+    <div class="kicker">Awaiting signature · urgent · overrides quiet hours, recorded</div>
+    <h2>Tell Cadwell Commons</h2>
+    <div class="draftwell">“Water service to Cadwell Commons is interrupted while a main is repaired.
+      Kitchens close at 21:00 tonight; breakfast moves to Hargrove Hall. Updates follow here.
+      — Meridian Ridge Facilities”</div>
+    <div class="terms">
+      <span><b>143</b> people · cap 150</span>
+      <span>SMS, then email</span>
+      <span>ends on resolution · else 7 d</span>
+      <span class="meta">epoch fresh · 2 stops honored · sent = gateway_accepted</span>
+    </div>
+    <div class="actrow">
+      <button class="fill">Hold to sign &amp; send<small>signs R. Okafor · reason required · sealed</small></button>
+      <button class="ghost">Hold for morning</button>
+      <div class="weight-note"><b style="color:var(--ink)">143 phones will ring.</b> The hold is the weight.</div>
+    </div>
+  </div>
+
+  <div class="whisper">
+    <div class="doors">
+      <a>The ledger</a><a>Held · 3</a><a>What did not go</a>
+    </div>
+    <div class="sealchip"><span class="meta">⛓ record sealed · chain ✓ 19:42</span></div>
+  </div>
+</section>
+
+<div class="askbar"><div class="in">
+  <span class="hint kicker">asking is free · acting signs your name</span>
+  <input placeholder="Ask, or act — “who’s unreached?” · “hold everything routine”">
+  <button class="go">Send</button>
+</div></div>
+
+<!-- ════════ THE FOLD ════════ -->
+<div class="fold"><div class="meta">the same page, when reality asks more — illumination is deviation, and it arrives with a reason</div></div>
+
+<!-- ════════ STORM · illumination with a reason ════════ -->
+<section class="storm">
+  <div class="stormbrief">
+    20:12. <span class="needs">Two things need humans.</span> Gas odor at Halvorsen Hall —
+    a decision on evacuation messaging. Cadwell still waits for your signature.
+  </div>
+  <div class="stormattr kicker">the brief keeps narrating · the room below is written by the machine, signable only by you</div>
+
+  <div class="room">
+    <div>
+      <div class="case critical">
+        <div class="band">
+          <div><div class="kicker">Critical · tripwire “smell of gas” · needs a decision</div>
+            <div class="t">Gas odor — Halvorsen Hall, floor 2</div></div>
+          <span class="meta">2 min · facilities paged 20:10</span>
+        </div>
+        <div class="claims">
+          <div class="claim"><span class="said">Odor near the second-floor stairwell; two staff corroborate.</span>
+            <span class="prov">confirmed · three agreeing reports · sealed e-99f2</span></div>
+          <div class="claim presumed"><span class="said">The rooftop line serviced last month may be implicated.</span>
+            <span class="prov"><b>presumed</b> · model inference · no human has confirmed it</span></div>
+          <div class="claim withheld"><span class="said">Reporter identities withheld from this seat.</span>
+            <span class="prov">you act on the incident, not the person</span></div>
+        </div>
+        <div class="caseact">
+          <span class="aud"><b>61</b> residents · evacuation-adjacent draft ready</span>
+          <button class="fill">Hold to sign &amp; send<small>signs R. Okafor · critical override recorded</small></button>
+          <button class="ghost">Read full case</button>
+        </div>
+      </div>
+
+      <div class="case">
+        <div class="band">
+          <div><div class="kicker" style="color:var(--struct-text)">Urgent · awaiting signature</div>
+            <div class="t">Water main — Cadwell Commons</div></div>
+          <span class="meta">19 min</span>
+        </div>
+        <div class="counter"><b>Yesterday, for scale:</b> D. Rivera signed the Wexler steam notice —
+          138 gateway_accepted · 2 stops honored · 1 refusal re-approved, re-sent.
+          <span class="meta">⛓ the countersign became the record · sealed Mon 16:05</span></div>
+        <div class="caseact">
+          <span class="aud"><b>143</b> of cap 150</span>
+          <button class="fill">Hold to sign &amp; send<small>signs R. Okafor · reason required</small></button>
+          <button class="ghost">Hold for morning</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="rail">
+      <div class="railcard">
+        <h3>This seat</h3>
+        <div class="kv"><span class="k">Keeper</span><span class="v">R. Okafor</span></div>
+        <div class="kv"><span class="k">Sends</span><span class="v seal">open</span></div>
+        <div class="kv"><span class="k">Model breaker</span><span class="v seal">closed</span></div>
+        <div class="kv"><span class="k">AI spend</span><span class="v mono" style="font-size:12px">$41.63 / $200</span></div>
+        <div class="kv"><span class="k">Chain</span><span class="v seal">verified 19:42</span></div>
+      </div>
+      <div class="railcard">
+        <h3>What did not go</h3>
+        <div class="ref"><b>◦ 2 suppressed</b><span class="w">they texted STOP — honored ahead of the roster</span></div>
+        <div class="ref"><b>✕ 1 refused</b><span class="w">stale epoch · re-approved · re-sent</span></div>
+        <div class="ref"><b>◦ 3 held</b><span class="w">quiet hours · release 07:00 · each recorded</span></div>
+        <div class="railnote">Refusals live beside the work. One case exists this seat may not read — the record shows only that it exists.</div>
+      </div>
+      <div class="railcard">
+        <h3>Truth of breakage</h3>
+        <div class="breakage">If the chain ever broke, it would say so here, in this register —
+          <b>tamper shows</b>. Alarm is never urgency theater; today it has nothing to say.</div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ════════ the machinery ════════ -->
+<div class="machinery">
+  <details class="freeze">
+    <summary><span class="meta">⛔ Kill switch — campus send freeze</span>
+      <span class="st">sending normally · lift the cover to arm</span></summary>
+    <div class="inner">
+      Throwing stops <b>every outbound notice</b> until a named human lifts it.
+      The schema refuses an anonymous throw — anyone’s, including the machine’s.
+      Every throw and lift is an <b>unerasable episode</b>.
+      <div class="fctl">
+        <input placeholder="your name">
+        <input placeholder="why every send must stop (recorded)">
+        <button class="throw">THROW THE FREEZE<small>holds 3 s · sealed forever · lifting is a second act</small></button>
+      </div>
+      <div class="flaw">An unfreeze is an UPDATE to false — never a delete, a truncate, or a re-key.</div>
+    </div>
+  </details>
+</div>
+
+<footer class="colo">
+  the quiet cockpit — darkness means all is well · chroma is earned by state · only humans sign<br>
+  <span class="meta">⛓ every entry sealed · a skeptic can verify this desk without trusting us</span><br>
+  fictional register throughout · final draft for the founder’s review — his re-iteration precedes the lock
+</footer>
+
+</body>
+</html>
