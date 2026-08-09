@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ harm_correction PIECE C — MEASURED 2026-08-10, decomposed honestly.**
+> The mint path measured: assess_and_draft mints a notice from a CARD'S
+> AUDIENCE (impact_snapshot over the card's entities), NOT from a
+> recipient list. So piece C splits, and only one half is buildable now:
+> **C1 — THE RE-NOTIFY DELIVERY (buildable, meaty; the SUBSTANCE of "we
+> tell that person first"):** a NEW mint path that drafts a
+> harm_correction notice to the named `harmed_recipients` (a
+> recipient-list draft, not an audience draft), classed AT THE SAFETY
+> FLOOR (safety_adjacent=True — R1's fix, so §8.1 paging comes along),
+> riding piece A's never-held delivery, consuming piece B's
+> harm_correction bool. Touches the dispatching/notice_active fence gap
+> dispatch.py flagged. A real slice — gets its own fresh firing,
+> RED-first + door, NOT a tail-of-session rush.
+> **C2 — THE CONFESSION ORDERING (D-031 floored release): DOCKETED, NOT
+> PREMATURELY BUILT.** The ordering guard blocks LIBRATION'S OWN OUTWARD
+> EXPLANATION (status-page postmortem, operator broadcast, proactive
+> comms) until the harmed are reached-or-terminal. But NO such surface
+> exists in the code — there is no status page, no operator-broadcast
+> machinery to guard. Building a guard for a non-existent surface is
+> premature (a guard with nothing to guard is theater, not safety). C2
+> lands WITH the outward-explanation surface whenever that is built; the
+> ruling (floored release + the named-human terminal + the D-034 7y
+> reach-ref clock) is recorded and waits for its subject. This is
+> honest scoping, not a dodge — the delivery (C1) is the half that
+> actually protects the harmed person.
+
 > **✅ harm_correction A+B DONE — DOOR ADMIT (2026-08-10).** A: the
 > confession is never quiet-held / never queued / never refused for a
 > missing clock (cascade). B: corrections are append-only pointing-back
