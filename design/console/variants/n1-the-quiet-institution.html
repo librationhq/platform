@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N1 · THE QUIET INSTITUTION — Libration (deep variant, fictional)</title>
+<style>
+  /* ==================================================================
+     N1 · THE QUIET INSTITUTION — the two-state law, worn fully.
+     THE DEFAULT FACE IS REST: 360 nights a year this page is one
+     narrated paragraph over near-empty paper, one seal, and at most one
+     weighted object. THE STORM FACE materializes only when judgment is
+     genuinely required — and it is the same page grown structure, not a
+     different app. The AI writes the room; only a human can sign in it.
+     Type carries the covenant: serif = the institution narrating;
+     spaced mono = the honest machine; humanist sans = the working UI.
+     Presumed leans and says so. Fictional register throughout.
+     ================================================================== */
+  :root{
+    --paper:#FBFAF7; --paper-deep:#F4F2EC; --ink:#211E19; --soft:#6B665C;
+    --faint:#9B968A; --rule:#E3DFD5; --rule-strong:#C9C4B6;
+    --inst:#2E4A68; --inst-deep:#233A54;
+    --safe:#7C2B26; --crit:#A4232B; --crit-wash:#F7E9E7;
+    --urg:#8A5A14; --urg-wash:#F5EDDD;
+    --ok:#33614A; --seal:#8A7430; --machine:#7A756A; --hold:#8A6D1F;
+    --serif:"Iowan Old Style",Georgia,"Times New Roman",serif;
+    --sans:"Avenir Next","Segoe UI",system-ui,sans-serif;
+    --mono:"SF Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--paper); color:var(--ink); font:15px/1.6 var(--sans)}
+  .mono{font-family:var(--mono)}
+  .machinevoice{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--machine)}
+
+  .sandbox{background:var(--ink); color:#EFEBE0; text-align:center;
+    font:12px/1.5 var(--sans); letter-spacing:.05em; padding:6px}
+  .sandbox b{color:#F0C43A}
+  .safety{border-bottom:1px solid var(--rule); background:var(--paper-deep);
+    text-align:center; font-size:12.5px; padding:7px 14px; color:var(--soft)}
+  .safety b{color:var(--safe); text-transform:uppercase; letter-spacing:.07em; font-size:11.5px}
+  .safety .mono{color:var(--ink)}
+
+  /* ============ FACE ONE · CALM ============ */
+  .calm{max-width:660px; margin:0 auto; padding:72px 24px 90px; position:relative}
+  .calm .clock{font:13px/1 var(--sans); color:var(--faint); letter-spacing:.12em;
+    text-transform:uppercase; margin-bottom:34px; display:flex; justify-content:space-between; align-items:baseline}
+  .calm .clock .campus{color:var(--soft)}
+
+  .brief{font:23px/1.62 var(--serif); letter-spacing:.002em}
+  .brief p{margin-bottom:1.05em}
+  .brief .needs{color:var(--ink); font-weight:600;
+    border-bottom:2px solid var(--inst)}
+  .brief .fine{color:var(--soft)}
+  .brief .quiet-count{color:var(--soft)}
+  .briefsig{font:11px/1.7 var(--mono); color:var(--machine); letter-spacing:.08em;
+    text-transform:uppercase; margin:-4px 0 40px}
+
+  /* the one weighted object on the calm page */
+  .theact{background:#FFFFFF; border:1px solid var(--rule-strong); border-radius:12px;
+    box-shadow:0 1px 2px rgba(33,30,25,.04), 0 14px 40px rgba(33,30,25,.09);
+    padding:20px 22px; max-width:560px}
+  .theact .kicker{font:10.5px/1 var(--sans); letter-spacing:.16em; text-transform:uppercase;
+    color:var(--urg); font-weight:700; margin-bottom:10px}
+  .theact h2{font:600 17px/1.35 var(--sans); margin-bottom:6px}
+  .theact .draft{font:14.5px/1.55 var(--serif); color:#37332B; background:var(--paper-deep);
+    border-radius:8px; padding:12px 14px; margin:10px 0}
+  .theact .facts{font-size:12.5px; color:var(--soft); display:flex; gap:16px; flex-wrap:wrap}
+  .theact .facts b{color:var(--ink)}
+  .signline{display:flex; gap:16px; align-items:center; margin-top:14px; flex-wrap:wrap}
+  .sign{background:var(--inst); color:#fff; border:none; border-radius:9px;
+    font:600 14.5px/1.2 var(--sans); padding:13px 22px;
+    box-shadow:inset 0 -2px 0 var(--inst-deep)}
+  .sign small{display:block; font:500 10.5px/1.3 var(--sans); opacity:.85; margin-top:4px}
+  .alt{background:none; border:none; color:var(--soft); font:500 13.5px/1.2 var(--sans);
+    text-decoration:underline; text-underline-offset:3px}
+  .why{font-size:12px; color:var(--soft); max-width:250px}
+  .why b{color:var(--ink)}
+
+  /* the whisper row + the seal */
+  .whisper{margin-top:56px; padding-top:16px; border-top:1px solid var(--rule);
+    display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap}
+  .whisper .doors{font-size:13px; color:var(--soft)}
+  .whisper .doors a{color:var(--soft); text-decoration:underline; text-underline-offset:3px; margin-right:18px}
+  .sealmark{display:flex; align-items:center; gap:10px}
+  .sealmark .ring{width:34px; height:34px; border-radius:50%; border:1.5px solid var(--seal);
+    display:grid; place-items:center; color:var(--seal); font:700 13px/1 var(--serif)}
+  .sealmark .t{font:10px/1.5 var(--mono); color:var(--seal); letter-spacing:.08em; text-transform:uppercase}
+
+  /* ============ THE FOLD BETWEEN FACES (mockup label) ============ */
+  .fold{max-width:900px; margin:30px auto; padding:0 24px; text-align:center}
+  .fold .lbl{font:11px/1.6 var(--mono); color:var(--faint); letter-spacing:.14em; text-transform:uppercase;
+    border-top:1px dashed var(--rule-strong); border-bottom:1px dashed var(--rule-strong); padding:10px 0}
+
+  /* ============ FACE TWO · STORM ============ */
+  .storm{max-width:980px; margin:0 auto; padding:34px 24px 80px}
+  .stormbrief{font:17.5px/1.55 var(--serif); max-width:760px; margin-bottom:6px}
+  .stormbrief .needs{font-weight:600; border-bottom:2px solid var(--crit)}
+  .stormsig{font:10.5px/1.6 var(--mono); color:var(--machine); letter-spacing:.08em;
+    text-transform:uppercase; margin-bottom:26px}
+
+  .room{display:grid; grid-template-columns:1fr 300px; gap:18px}
+  @media (max-width:900px){ .room{grid-template-columns:1fr} }
+
+  .lane{margin-bottom:18px}
+  .lane > h3{font:700 11px/1 var(--sans); letter-spacing:.15em; text-transform:uppercase;
+    color:var(--soft); padding:0 0 8px 2px; display:flex; gap:10px; align-items:baseline}
+  .lane.crit > h3{color:var(--crit)}
+  .lane.urg > h3{color:var(--urg)}
+  .case{background:#fff; border:1px solid var(--rule); border-radius:12px; overflow:hidden;
+    box-shadow:0 1px 2px rgba(33,30,25,.03)}
+  .case.crit{border-left:4px solid var(--crit)}
+  .case.urg{border-left:4px solid #C98A2B}
+  .case .head{padding:14px 18px 10px}
+  .case .head h4{font:600 16px/1.3 var(--sans)}
+  .case .head .m{font-size:12.5px; color:var(--soft); margin-top:2px}
+  .entries{border-top:1px solid var(--rule); padding:12px 18px}
+  .entry{padding:7px 0; border-bottom:1px dashed var(--rule); font-size:14px; max-width:640px}
+  .entry:last-child{border-bottom:none}
+  .entry .prov{display:block; font:10px/1.6 var(--mono); letter-spacing:.08em;
+    text-transform:uppercase; color:var(--machine)}
+  .entry.presumed{font-style:italic; color:#4A463D}
+  .entry.presumed .prov b{color:var(--hold)}
+  .entry.withheld{color:var(--soft)}
+  .entry .sealchip{font:9.5px/1 var(--mono); color:var(--seal)}
+
+  .actbar{border-top:1px solid var(--rule); background:var(--paper-deep);
+    padding:12px 18px; display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+  .actbar .quiet{background:none; border:1px solid var(--rule-strong); color:var(--soft);
+    border-radius:8px; font:500 13px/1.2 var(--sans); padding:9px 13px}
+  .actbar .sign{padding:11px 18px; font-size:13.5px}
+  .actbar .aud{font-size:12px; color:var(--soft)}
+  .actbar .aud b{color:var(--ink); font-size:15px}
+
+  /* the rail: responsibility + what-did-not-go, storm-only */
+  .rail{background:#fff; border:1px solid var(--rule); border-radius:12px; padding:16px 18px;
+    align-self:start; position:sticky; top:14px}
+  .rail h3{font:700 10.5px/1 var(--sans); letter-spacing:.15em; text-transform:uppercase;
+    color:var(--soft); margin:14px 0 8px}
+  .rail h3:first-child{margin-top:0}
+  .rail .you{font-size:13.5px}
+  .rail .you b{display:block; font-size:15px}
+  .rail .you span{color:var(--soft); font-size:12px}
+  .kv{display:flex; justify-content:space-between; font-size:12.5px; padding:4px 0;
+    border-bottom:1px solid var(--paper-deep)}
+  .kv .k{color:var(--soft)} .kv .v{font-weight:600}
+  .kv .v.ok{color:var(--ok)} .kv .v.warn{color:var(--urg)}
+  .refuse{font-size:12.5px; padding:6px 0; border-bottom:1px dashed var(--rule)}
+  .refuse:last-of-type{border-bottom:none}
+  .refuse b{color:var(--hold)}
+  .refuse .w{color:var(--machine); font-size:11.5px; display:block}
+  .railnote{font-size:11px; color:var(--faint); margin-top:10px; line-height:1.5}
+
+  /* the machinery: present on both faces, always at the very bottom */
+  .machinery{max-width:980px; margin:6px auto 0; padding:0 24px 60px}
+  details.freeze{border:1.5px solid #3E3325; border-radius:12px; background:#26201666;
+    background:#F0EDE4}
+  details.freeze summary{cursor:pointer; list-style:none; display:flex; gap:12px;
+    justify-content:center; align-items:baseline; padding:12px 18px;
+    font:700 11px/1.5 var(--sans); letter-spacing:.16em; text-transform:uppercase; color:#6E5A1E}
+  details.freeze summary::-webkit-details-marker{display:none}
+  details.freeze summary .st{font:500 11px/1.5 var(--sans); letter-spacing:.02em;
+    text-transform:none; color:var(--soft)}
+  details.freeze .inner{border-top:1.5px solid #3E3325; background:#221D14; color:#D8D2C2;
+    padding:18px 20px 22px; text-align:center; font-size:13px}
+  details.freeze .inner b{color:#F0EBDD}
+  .fctl{display:flex; gap:12px; justify-content:center; margin-top:12px; flex-wrap:wrap}
+  .fctl input{background:#2E2818; border:1px solid #55482C; border-radius:7px; color:#F0EBDD;
+    font:13.5px/1.2 var(--sans); padding:11px 12px; min-width:220px}
+  .throw{background:#5C1E1B; color:#F7EBE8; border:1px solid #7A2E2A; border-radius:8px;
+    font:700 13.5px/1.15 var(--sans); padding:12px 20px; letter-spacing:.06em}
+  .flaw{font-size:10.5px; color:#948A6E; margin-top:10px}
+
+  footer.note{max-width:980px; margin:0 auto; padding:0 24px 40px;
+    font:11px/1.7 var(--sans); color:var(--faint)}
+</style>
+</head>
+<body>
+
+<div class="sandbox"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+<div class="safety"><b>Emergency now?</b> Call 911, then Campus Safety <span class="mono">555-0199</span> — this desk is never the fastest way to a person in danger.</div>
+
+<!-- ════════════════ FACE ONE · CALM (the default, 360 nights a year) ════════════════ -->
+<section class="calm">
+  <div class="clock"><span>Tuesday · 8:04 PM</span><span class="campus">Meridian Ridge College · the desk is R. Okafor’s tonight</span></div>
+
+  <div class="brief">
+    <p>A quiet evening so far. <span class="needs">One thing needs you now</span> — a water main
+    has broken at Cadwell Commons, and a notice to its <b>143 residents</b> is drafted and waiting
+    for your signature.</p>
+    <p class="fine">Facilities is already on site. Two earlier items resolved themselves and are
+    sealed in the record. <span class="quiet-count">Three routine matters are holding for morning
+    — quiet hours begin at 10.</span></p>
+  </div>
+  <div class="briefsig">written by the continuity mind · 20:04 · everything above is a claim until a human acts</div>
+
+  <div class="theact">
+    <div class="kicker">Awaiting your signature · urgent</div>
+    <h2>Tell Cadwell Commons about the water main</h2>
+    <div class="draft">“Water service to Cadwell Commons is interrupted while a main is repaired.
+      Kitchens close at 21:00 tonight; breakfast moves to Hargrove Hall. Updates will follow here.
+      — Meridian Ridge Facilities”</div>
+    <div class="facts">
+      <span><b>143</b> people · cap 150</span>
+      <span>SMS first · email fallback</span>
+      <span>expires on resolution · else 7 d</span>
+      <span class="mono" style="font-size:11px">epoch fresh · 2 STOPs will be honored</span>
+    </div>
+    <div class="signline">
+      <button class="sign">Hold to sign &amp; send<small>signs as R. Okafor · reason required · sealed forever</small></button>
+      <button class="alt">Hold for morning</button>
+      <div class="why"><b>143 phones will ring.</b> Signing is taking responsibility — the hold is the weight, on purpose.</div>
+    </div>
+  </div>
+
+  <div class="whisper">
+    <div class="doors">
+      <a>The ledger — everything sealed today</a>
+      <a>3 holding for morning</a>
+      <a>What did not go, and why</a>
+    </div>
+    <div class="sealmark">
+      <div class="ring">✓</div>
+      <div class="t">record sealed<br>chain verified 19:42</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ THE FOLD ════════════════ -->
+<div class="fold"><div class="lbl">the same page, the night reality demands more — the storm face materializes only when a human’s judgment is genuinely required (≥1 critical · ≥3 urgent · breaker or freeze events)</div></div>
+
+<!-- ════════════════ FACE TWO · STORM ════════════════ -->
+<section class="storm">
+  <div class="stormbrief">
+    It’s 8:12 now, and <span class="needs">two things need humans</span>. A gas odor at Halvorsen Hall
+    is with facilities and the standing line — it needs a decision on evacuation messaging.
+    Cadwell’s notice still awaits your signature. Everything else is holding.
+  </div>
+  <div class="stormsig">the brief keeps narrating in the storm · the room below is written by the machine, signable only by you</div>
+
+  <div class="room">
+    <div>
+      <div class="lane crit">
+        <h3>Critical · needs a decision</h3>
+        <div class="case crit">
+          <div class="head">
+            <h4>Gas odor — Halvorsen Hall, floor 2</h4>
+            <div class="m">2 min · tripwire “smell of gas” · reporter reached the standing line first · facilities paged 20:10</div>
+          </div>
+          <div class="entries">
+            <div class="entry">Odor reported near the second-floor stairwell; two staff corroborate.
+              <span class="prov">confirmed · three agreeing reports · sealed e-99f2 <span class="sealchip">⛓</span></span></div>
+            <div class="entry presumed">The rooftop line inspected last month may be implicated.
+              <span class="prov"><b>presumed</b> · model inference from maintenance records · no human confirmation — the lean and the dots mean the machine is guessing, and says so</span></div>
+            <div class="entry withheld">Reporter identities withheld from this seat.
+              <span class="prov">you act on the incident, not the person</span></div>
+          </div>
+          <div class="actbar">
+            <span class="aud">Evacuation-adjacent draft ready for <b>61</b> people</span>
+            <button class="quiet">Read full case</button>
+            <button class="sign">Hold to sign &amp; send<small>signs as R. Okafor · overrides quiet hours as CRITICAL — the override is recorded</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lane urg">
+        <h3>Urgent · awaiting signature</h3>
+        <div class="case urg">
+          <div class="head">
+            <h4>Water main — Cadwell Commons</h4>
+            <div class="m">19 min · the same draft from the calm face — nothing changed but the night around it</div>
+          </div>
+          <div class="actbar">
+            <span class="aud"><b>143</b> of cap 150</span>
+            <button class="quiet">Read full case</button>
+            <button class="sign">Hold to sign &amp; send<small>signs as R. Okafor · reason required</small></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="rail">
+      <h3>This seat</h3>
+      <div class="you"><b>R. Okafor</b><span>operations · on-call · every act signs this name</span></div>
+      <h3>The platform</h3>
+      <div class="kv"><span class="k">Sends</span><span class="v ok">OPEN</span></div>
+      <div class="kv"><span class="k">Model breaker</span><span class="v ok">CLOSED</span></div>
+      <div class="kv"><span class="k">AI spend</span><span class="v mono">$41.63 / $200</span></div>
+      <div class="kv"><span class="k">Record chain</span><span class="v ok">verified 19:42</span></div>
+      <h3>What did not go</h3>
+      <div class="refuse"><b>◦ 2 suppressed</b><span class="w">endpoints that texted STOP — honored ahead of the roster mirror</span></div>
+      <div class="refuse"><b>✕ 1 release refused</b><span class="w">stale authorization epoch · re-approved by D. Rivera, then re-sent</span></div>
+      <div class="refuse"><b>◦ 3 held</b><span class="w">quiet hours · release 07:00 · each hold recorded</span></div>
+      <div class="railnote">Refusals live beside the work — the machine keeping its word is part of the story, never a buried log. A case this seat may not read exists in the record; it shows only that it exists.</div>
+    </aside>
+  </div>
+</section>
+
+<!-- ════════════════ THE MACHINERY (both faces, always last) ════════════════ -->
+<div class="machinery">
+  <details class="freeze">
+    <summary><span>⛔ The kill switch — campus send freeze</span><span class="st">currently SENDING NORMALLY · lift the cover to arm</span></summary>
+    <div class="inner">
+      Throwing stops <b>every outbound notice for Meridian Ridge</b> until a named human lifts it.
+      The schema itself refuses an anonymous throw; every throw and lift is an <b>unerasable episode</b>.
+      <div class="fctl">
+        <input placeholder="your name">
+        <input placeholder="why every send must stop (recorded)">
+        <button class="throw">THROW THE FREEZE</button>
+      </div>
+      <div class="flaw">An unfreeze is an UPDATE to false — never a delete, a truncate, or a re-key. The cover you just lifted is the point: the gravest act is deliberate, named, and slow.</div>
+    </div>
+  </details>
+</div>
+
+<footer class="note">
+  N1 · THE QUIET INSTITUTION — the two-state law worn fully: the default face is REST (one narrated
+  paragraph, one seal, at most one weighted object); the storm face is the same page grown structure,
+  never a different app. Serif = the institution narrating · spaced mono = the honest machine ·
+  sans = the working surface. Presumed leans and says so; sealed entries carry their chain-mark;
+  refusals live beside the work; the freeze wears a cover. Fictional register throughout
+  (@example.edu · 555-01xx). Deep variant for the founder’s rule.
+</footer>
+
+</body>
+</html>
