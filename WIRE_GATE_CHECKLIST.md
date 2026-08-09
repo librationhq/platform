@@ -71,7 +71,7 @@ already live either way.
   STANDS** (the D-048 §7d row-13 original re-affirmed; slate H's
   21:00–08:00 was found DOUBLE-RATIFIED against it and is WITHDRAWN by
   his ruling — recorded on the policy row itself in 0082).
-- [ ] **F · the E9.2 second-approval ceremony** — a send over the
+- [x] **F · the E9.2 ceremony — RULED 2026-08-09 (card 10): CAP-REFUSE-ONLY FOR THE PILOT.** Over-cap sends refuse until a named human raises the cap with a reason; the two-person ceremony is a post-pilot ladder rung. (The original ask, kept:)** the E9.2 second-approval ceremony** — a send over the
   blast-radius cap (150) requires a *distinct second* named human's
   approval. The cap and the fence exist and refuse over-cap sends today;
   the *ceremony* (who the second approver is, how they are summoned, the

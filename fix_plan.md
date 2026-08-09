@@ -16,6 +16,24 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ FOUNDER RULINGS — 2026-08-09 (card 10): THE RE-ITERATION IS
+> COMMANDED; THE CONSOLE'S HOME IS CHOSEN.** ① **DESIGN: PROCEED TO
+> RE-ITERATION** — the quiet cockpit's direction is right; the commanded
+> refinement pass runs now: the FULL product at the bar (complete
+> case-room, the ledger view, motion + interaction states, mobile, every
+> screen), presented as THE LOCK CANDIDATE. ② **CAP EDIT + FIREWORKS KEY:
+> both landing in-sitting by his hand** — I rematerialize the oracle on
+> the cap's landing (existential since today: the suite is 947s uncapped,
+> permanently past 900 — a capped gate can never green again without it);
+> the K3-vs-k2.7 A/B opens on the key. ③ **SLATE F RATIFIED:
+> CAP-REFUSE-ONLY FOR THE PILOT** — an over-cap send cannot go until a
+> named human raises the cap with a reason; the two-person ceremony is a
+> post-pilot ladder rung. The fork CLOSES. ④ **THE CONSOLE'S BUILD HOME:
+> the platform repo's web/** — a real React+Vite app over the
+> door-confirmed API, inheriting the demo's token architecture (scoped
+> tokens · brand-check gate · the two-font brand). The demo stays the
+> demo, untouched.
+
 > **⚡⚡ FOUNDER RULINGS — 2026-08-09 (card 9): THE FINAL DRAFT'S REFERENCE
 > IS HIS HAND.** ① **THE DESIGN:** synthesis of N1/N2/N3 **+ the sister
 > demo repo as the taste reference** — his words: he crafted the demo
