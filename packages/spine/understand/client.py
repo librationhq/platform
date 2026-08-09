@@ -385,24 +385,44 @@ def anthropic_error_of(data: str):
 #: successor in the same class: one provider's protocol answered in two
 #: places.
 def openai_is_progress(data: str) -> bool:
-    """OpenAI-compatible liveness: a parseable JSON frame is progress.
+    """OpenAI-compatible progress — R3's EXACT spec, as card 6 ruled.
 
-    The SETTLED house doctrine (door-proven above on the Anthropic side:
-    four legitimate streams died under a narrower reading) is LIVENESS —
-    "any real frame IS the progress it means." So the opening
-    role-handshake chunk COUNTS: the router research's stricter reading
-    (handshake resets the watchdog but is not progress) is deliberately
-    not taken, and the trade is recorded here — the 4.0s budget is a
-    liveness clock, not a first-token clock; Q-11 holds the first-token
-    question. What is NOT progress: `[DONE]` (not JSON) and unparseable
-    garbage. Kimi K3's `reasoning_content` deltas are parseable frames
-    and therefore progress automatically — the thinking phase is never
-    read as silence (the wild bug R3 documented in openclaw #3213).
+    Progress is THE MODEL ANSWERING: a non-empty `content` or
+    `reasoning_content` delta (K3's thinking phase is progress — never
+    silence), a `tool_calls` fragment, or the usage frame (a real,
+    documented, terminal-adjacent frame). NOT progress: `[DONE]`,
+    garbage, `{}`-shaped keep-alives, empty deltas, and the bare role
+    handshake — a door on THIS build measured the wider any-parseable-
+    dict reading burning the full 30s cap against a provider sending
+    zero output and sealing `hard_timeout` when the truth was the first
+    token never arrived: the same 7.5x multiple, and the same mislabel,
+    the Anthropic-side door cured. The wider reading is retired; this
+    predicate is the ruled spec.
     """
     try:
-        return isinstance(json.loads(data), dict)
+        frame = json.loads(data)
     except ValueError:
         return False
+    if not isinstance(frame, dict):
+        return False
+    if isinstance(frame.get("usage"), dict):
+        return True
+    for choice in frame.get("choices") or []:
+        if not isinstance(choice, dict):
+            continue
+        if isinstance(choice.get("usage"), dict):
+            return True
+        delta = choice.get("delta")
+        if not isinstance(delta, dict):
+            continue
+        if isinstance(delta.get("content"), str) and delta["content"]:
+            return True
+        if isinstance(delta.get("reasoning_content"), str) \
+                and delta["reasoning_content"]:
+            return True
+        if delta.get("tool_calls"):
+            return True
+    return False
 
 
 def openai_is_terminal(data: str) -> bool:
@@ -434,8 +454,12 @@ def openai_error_of(data: str):
         frame = json.loads(data)
         if not isinstance(frame, dict):
             return None
-        if "error" in frame and frame.get("object") != "chat.completion.chunk":
-            err = frame.get("error")
+        err = frame.get("error")
+        if err:
+            # TRUTHY, not key-presence: `"error": null` on a healthy
+            # chunk must not fabricate a failure, and a REAL error must
+            # be caught whatever `object` the frame carries — both
+            # directions door-measured on this build.
             err = err if isinstance(err, dict) else {}
             return (str(err.get("type", "error")), str(err.get("message", "")))
         for choice in frame.get("choices") or []:

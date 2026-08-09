@@ -170,13 +170,20 @@ def _assemble_openai(events: list[str]) -> tuple[str, int | None,
             piece = delta.get("content") if isinstance(delta, dict) else None
             if isinstance(piece, str):
                 text.append(piece)
-        for usage in (obj.get("usage"),
-                      first.get("usage") if isinstance(first, dict) else None):
+        # LEGACY first, TOP-LEVEL last — so the standard home WINS when
+        # both are present (a door fed (1000,2000) top-level against
+        # (7,9) legacy and the old order sealed the legacy pair into the
+        # immutable ledger — the exact class LiteLLM was rejected for).
+        for usage in (first.get("usage") if isinstance(first, dict) else None,
+                      obj.get("usage")):
             if isinstance(usage, dict):
-                if "prompt_tokens" in usage:
-                    tokens_in = usage["prompt_tokens"]
-                if "completion_tokens" in usage:
-                    tokens_out = usage["completion_tokens"]
+                ti, to = usage.get("prompt_tokens"), usage.get("completion_tokens")
+                # ints only, never negative: a string seals garbage and a
+                # negative count makes the spend breaker fail OPEN.
+                if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
+                    tokens_in = ti
+                if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
+                    tokens_out = to
     return "".join(text), tokens_in, tokens_out, model_served
 
 

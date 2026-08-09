@@ -36,20 +36,29 @@ class OpenAICompatAdapter(unittest.TestCase):
         self.assertFalse(openai_is_terminal(usage_chunk))
         self.assertTrue(openai_is_progress(usage_chunk))
 
-    def test_liveness_counts_every_real_frame(self):
-        """The house doctrine (door-proven): content, reasoning_content
-        (K3's thinking phase is never silence), the role handshake, and
-        tool-call fragments are all parseable frames = progress."""
-        for frame in (
+    def test_progress_is_the_model_answering_R3_exact(self):
+        """Card 6 ruled R3's EXACT spec, and a door on this build proved
+        the wider reading re-entered the keep-alive defect. Progress:
+        non-empty content/reasoning_content, tool_calls, the usage
+        frame. NOT progress: {}, empty deltas, the bare role handshake."""
+        for yes in (
             _j(),
             _j(choices=[{"delta": {"reasoning_content": "hm"},
                          "finish_reason": None}]),
-            _j(choices=[{"delta": {"role": "assistant", "content": ""},
-                         "finish_reason": None}]),
             _j(choices=[{"delta": {"tool_calls": [
                 {"function": {"name": "f"}}]}, "finish_reason": None}]),
+            json.dumps({"usage": {"prompt_tokens": 1}}),
         ):
-            self.assertTrue(openai_is_progress(frame))
+            self.assertTrue(openai_is_progress(yes), yes)
+        for no in (
+            "{}",
+            json.dumps({"choices": []}),
+            _j(choices=[{"delta": {}, "finish_reason": None}]),
+            _j(choices=[{"delta": {"content": ""}, "finish_reason": None}]),
+            _j(choices=[{"delta": {"role": "assistant", "content": ""},
+                         "finish_reason": None}]),
+        ):
+            self.assertFalse(openai_is_progress(no), no)
 
     def test_DONE_and_garbage_are_not_progress(self):
         for frame in ("[DONE]", "", "not json", "[1,2,3]"):
@@ -87,9 +96,6 @@ class OpenAICompatAdapter(unittest.TestCase):
         self.assertIs(OPENAI_COMPAT.error_of, openai_error_of)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class OpenAIAssembly(unittest.TestCase):
     """_assemble_openai's laws — pure, like the adapter above. The
@@ -123,6 +129,34 @@ class OpenAIAssembly(unittest.TestCase):
              "usage": {"prompt_tokens": 7, "completion_tokens": 2}},
         ])
         self.assertEqual((text, ti, to, served), ("x", 7, 2, "srv-a"))
+
+    def test_top_level_usage_BEATS_the_legacy_home(self):
+        """The door fed both homes different numbers and the old order
+        sealed the LEGACY pair into the immutable ledger. The standard
+        home wins now — witnessed with both present and different."""
+        _, ti, to, _ = self._asm([
+            {"choices": [{"delta": {"content": "x"}, "finish_reason": "stop",
+                          "usage": {"prompt_tokens": 7,
+                                    "completion_tokens": 9}}],
+             "usage": {"prompt_tokens": 1000, "completion_tokens": 2000}},
+        ])
+        self.assertEqual((ti, to), (1000, 2000))
+
+    def test_hostile_usage_types_never_reach_the_ledger(self):
+        _, ti, to, _ = self._asm([
+            {"choices": [], "usage": {"prompt_tokens": "19",
+                                      "completion_tokens": -5}},
+        ])
+        self.assertEqual((ti, to), (None, None))
+
+    def test_a_real_error_on_a_chunk_object_is_caught(self):
+        kind, msg = openai_error_of(json.dumps(
+            {"object": "chat.completion.chunk",
+             "error": {"type": "rate_limit", "message": "429"}}))
+        self.assertEqual((kind, msg), ("rate_limit", "429"))
+
+    def test_error_null_on_a_healthy_chunk_is_not_a_failure(self):
+        self.assertIsNone(openai_error_of(_j(error=None)))
 
     def test_reasoning_content_is_discarded_never_output(self):
         text, *_ = self._asm([
@@ -242,3 +276,7 @@ class OpenAIWire(unittest.TestCase):
         self.assertEqual(got.output, {"ok": True})
         self.assertEqual((got.tokens_in, got.tokens_out), (19, 13))
         self.assertEqual(got.model_served, "kimi-k3")
+
+
+if __name__ == "__main__":
+    unittest.main()

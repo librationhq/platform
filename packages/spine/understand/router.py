@@ -73,7 +73,15 @@ def build_call(*, provider: str, model: str, first_progress_seconds: float,
         raise ValueError(
             f"unknown provider {provider!r} — the egress allowlist is "
             "code, and this name is not in it") from None
-    api_key = os.environ.get(spec.key_env, "")
+    if host is not None and host not in ("127.0.0.1", "localhost"):
+        raise ValueError(
+            "build_call's host override is FOR WITNESSES ONLY (loopback) — "
+            "the registry is the egress allowlist, and a non-loopback "
+            "override would carry this provider's key off it")
+    # .strip(): a trailing newline in an env var otherwise reaches the
+    # stdlib header check, which raises with THE KEY VERBATIM in the
+    # exception string — and the likelier failure is a silent 401.
+    api_key = os.environ.get(spec.key_env, "").strip()
     kw = dict(model=model, api_key=api_key,
               first_progress_seconds=first_progress_seconds,
               hard_timeout_seconds=hard_timeout_seconds,
