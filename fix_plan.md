@@ -16,6 +16,37 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ FOUNDER RULINGS — 2026-08-09 morning (card 8): THE DESIGN CHARGE +
+> THE CONFESSION TRADES RATIFIED + THE PURGE.**
+> ① **DOCKER: FULL PURGE AUTHORIZED** — he chose it knowing it resets all
+> Docker projects on the machine. Executed this turn (quit → delete
+> Docker.raw → relaunch → auto-rerun the cure-5 suite). Verification
+> infrastructure restored.
+> ② **THE CONSOLE: ALL FOUR VARIANTS REFUSED — THE BAR RISES.** His words
+> verbatim: V4 "just straight bad"; V1/V2/V3 "very average looking." The
+> command: ONE full deep, highly intentional, highly careful iteration
+> pass producing the very best variant-versions — "the most consequential
+> decision we will make in Libration's history … has to be out of the box
+> … truly exceptional in every sense … not just a dashboard [but]
+> something people can rely upon … trustworthy … reliable … easy,
+> straightforward, highly intuitive … appears simple but when needed
+> provides exactly the right information in the right places … UI, AI …
+> work together seamlessly like Apple Design … think in broad directions
+> before going into the right vertical and going deep." THE DESIGN PASS
+> IS NOW THE HEADLINE ARC: broad directions first (committed as the
+> design charge), then 2-3 verticals driven DEEP, one exceptional variant
+> per firing, full context each.
+> ③ **D-031 RATIFIED: FLOORED RELEASE** — at the 15-min escalation the
+> named human may release ONLY the forced minimum (regulator deadline /
+> court order / imminent-harm-to-others), never the narrative, until the
+> harmed are reached; every early release a named sealed act (the act
+> word awaits its own ratification at build). ④ **D-034 RATIFIED: 7
+> YEARS** from card close for audience-of-record reach-refs (the
+> institution's own safety-records horizon; counsel verifies citations
+> before anything real; seats as a founder-ratified retention_clocks row
+> at build). harm_correction pieces A→B→C are now FULLY UNBLOCKED,
+> queued behind the design pass + router build.
+
 > **⚡ Q-25 FIFTH DOOR REFUSED — CURE 5 (close the ROOT: the global row's
 > absence must be UNMANUFACTURABLE, then the arrival test is sound).** The
 > two P0s share one cause — `send_policy`'s global_send_freeze row has no
