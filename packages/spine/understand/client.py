@@ -464,7 +464,15 @@ OPENAI_COMPAT = Adapter(openai_is_terminal, openai_is_progress,
 #: real input to the spend breaker (D5 piece 1), which sums `ai_runs`'
 #: `tokens_in`/`tokens_out` — left unthreaded, that breaker sums zeros
 #: forever and a real month never trips it.
-CallResult = namedtuple("CallResult", "output tokens_in tokens_out")
+CallResult = namedtuple("CallResult",
+                        "output tokens_in tokens_out model_served",
+                        defaults=(None,))
+#: `model_served` is Q-40's enforcement input (card-6 ruling: a router
+#: acceptance criterion): the model the PROVIDER says served the call —
+#: message_start's echo on Anthropic, the per-chunk `model` field on
+#: OpenAI-compatible wires. Default None so every bare fake and every
+#: pre-router construction stays valid; the seal treats None as
+#: "provider did not say", never as agreement.
 
 
 def stream_call(*, host: str, port: int, path: str, headers: dict,

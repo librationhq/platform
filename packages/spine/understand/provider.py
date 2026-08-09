@@ -26,7 +26,8 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from packages.spine.understand.client import ANTHROPIC, CallResult, stream_call
+from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
+                                               CallResult, stream_call)
 
 #: Anthropic's streamed answer is a sequence of SSE `data:` objects; the
 #: model's text rides `content_block_delta`, and the token usage rides
@@ -38,7 +39,8 @@ _PATH = "/v1/messages"
 _VERSION = "2023-06-01"
 
 
-def _assemble(events: list[str]) -> tuple[str, int | None, int | None]:
+def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
+                                          str | None]:
     """The model's text and its token usage, read out of the streamed
     events. Unparseable frames are skipped (the transport already refused
     the ones that matter); a missing usage field stays `None` and seals as
@@ -46,6 +48,7 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None]:
     text: list[str] = []
     tokens_in: int | None = None
     tokens_out: int | None = None
+    model_served: str | None = None
     for raw in events:
         try:
             obj = json.loads(raw)
@@ -70,11 +73,14 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None]:
                 tokens_in = usage["input_tokens"]
             if "output_tokens" in usage:
                 tokens_out = usage["output_tokens"]
+            served = (obj.get("message") or {}).get("model")
+            if isinstance(served, str) and served:
+                model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
             usage = obj.get("usage") or {}
             if "output_tokens" in usage:      # cumulative — the last wins
                 tokens_out = usage["output_tokens"]
-    return "".join(text), tokens_in, tokens_out
+    return "".join(text), tokens_in, tokens_out, model_served
 
 
 def make_anthropic_call(*, model: str, api_key: str,
@@ -116,7 +122,7 @@ def make_anthropic_call(*, model: str, api_key: str,
             first_progress_seconds=first_progress_seconds,
             hard_timeout_seconds=hard_timeout_seconds,
             adapter=ANTHROPIC, tls=tls)
-        text, tokens_in, tokens_out = _assemble(raw["events"])
+        text, tokens_in, tokens_out, model_served = _assemble(raw["events"])
         # The model was PROMPTED for JSON; a well-formed answer parses to
         # the object `parse_response` validates. A malformed one is handed
         # back as the raw string, which `parse_response` turns into an
@@ -126,6 +132,104 @@ def make_anthropic_call(*, model: str, api_key: str,
             output = json.loads(text)
         except (json.JSONDecodeError, ValueError):
             output = text
-        return CallResult(output, tokens_in, tokens_out)
+        return CallResult(output, tokens_in, tokens_out, model_served)
+
+    return call
+
+
+def _assemble_openai(events: list[str]) -> tuple[str, int | None,
+                                                 int | None, str | None]:
+    """The OpenAI-compatible read: text from `delta.content` strings
+    (the same only-a-real-string law as the Anthropic side — and
+    `reasoning_content` is DISCARDED, never output: a model's thinking
+    is prose the unerasable row must not receive by a side door, W5-1);
+    usage read from BOTH homes — top-level `usage` on any frame, else
+    Moonshot's legacy `choices[0].usage` (the #1 wild bug is reading only
+    the standard home and sealing zeros); `model` taken from every frame
+    that carries it, LAST wins (the Azure lesson: a first chunk can ship
+    an empty model). Missing usage stays None — NULL, never a fabricated
+    zero."""
+    text: list[str] = []
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    model_served: str | None = None
+    for raw in events:
+        try:
+            obj = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if not isinstance(obj, dict):
+            continue
+        served = obj.get("model")
+        if isinstance(served, str) and served:
+            model_served = served
+        choices = obj.get("choices")
+        first = choices[0] if isinstance(choices, list) and choices else {}
+        if isinstance(first, dict):
+            delta = first.get("delta") or {}
+            piece = delta.get("content") if isinstance(delta, dict) else None
+            if isinstance(piece, str):
+                text.append(piece)
+        for usage in (obj.get("usage"),
+                      first.get("usage") if isinstance(first, dict) else None):
+            if isinstance(usage, dict):
+                if "prompt_tokens" in usage:
+                    tokens_in = usage["prompt_tokens"]
+                if "completion_tokens" in usage:
+                    tokens_out = usage["completion_tokens"]
+    return "".join(text), tokens_in, tokens_out, model_served
+
+
+def make_openai_compat_call(*, model: str, api_key: str,
+                            first_progress_seconds: float,
+                            hard_timeout_seconds: float,
+                            max_completion_tokens: int, host: str,
+                            port: int = 443,
+                            path: str = "/v1/chat/completions",
+                            tls: bool = True) -> Callable:
+    """Build the pipeline's `call` for an OpenAI-compatible provider
+    (Moonshot/Kimi, Fireworks, OpenAI, Groq, Together — card-6's locked
+    second protocol; the HOST decides which, and the registry that names
+    lawful hosts is code, the egress allowlist).
+
+    The no-key law is inherited verbatim: a live call the founder has not
+    funded must not be constructible. `max_completion_tokens` is the
+    K3-verified parameter name AND the TPM footgun the research named —
+    required, no invented default. `stream_options.include_usage` is
+    always sent (without it a compatible provider seals NULLs forever).
+    Sampling params are deliberately NOT sent: K3 locks them, and the
+    minimal body is the safest surface against every host's quirks.
+    """
+    if not api_key:
+        raise ValueError(
+            "make_openai_compat_call needs an API key — a live model call "
+            "the founder has not funded must not be constructible; set the "
+            "provider's key env, or this stays a seam with no real caller")
+    headers = {
+        "authorization": f"Bearer {api_key}",
+        "content-type": "application/json",
+    }
+
+    def call(step: str, prompt: str, on_progress):
+        body = {
+            "model": model,
+            "max_completion_tokens": max_completion_tokens,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        raw = stream_call(
+            host=host, port=port, path=path, headers=headers, body=body,
+            on_progress=on_progress,
+            first_progress_seconds=first_progress_seconds,
+            hard_timeout_seconds=hard_timeout_seconds,
+            adapter=OPENAI_COMPAT, tls=tls)
+        text, tokens_in, tokens_out, model_served = _assemble_openai(
+            raw["events"])
+        try:
+            output = json.loads(text)
+        except (json.JSONDecodeError, ValueError):
+            output = text
+        return CallResult(output, tokens_in, tokens_out, model_served)
 
     return call

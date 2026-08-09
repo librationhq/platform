@@ -104,12 +104,12 @@ class ProviderAssemblyTest(unittest.TestCase):
                         "usage": {"output_tokens": 7}}),
             json.dumps({"type": "message_stop"}),
         ]
-        text, t_in, t_out = provider._assemble(events)
+        text, t_in, t_out, _served = provider._assemble(events)
         self.assertEqual(text, '{"a":1}')
         self.assertEqual((t_in, t_out), (11, 7))
 
     def test_missing_usage_seals_NULL_not_a_fabricated_zero(self):
-        text, t_in, t_out = provider._assemble(
+        text, t_in, t_out, _served = provider._assemble(
             [json.dumps({"type": "content_block_delta",
                          "delta": {"type": "text_delta", "text": "hi"}})])
         self.assertEqual(text, "hi")
@@ -126,7 +126,7 @@ class ProviderAssemblyTest(unittest.TestCase):
             json.dumps({"type": "content_block_delta",
                         "delta": {"type": "text_delta", "text": 42}}),
         ]
-        text, _, _ = provider._assemble(events)
+        text, _, _, _served = provider._assemble(events)
         self.assertEqual(text, "real")
 
     def test_no_key_REFUSES_to_build_a_live_call(self):

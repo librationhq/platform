@@ -89,3 +89,60 @@ class OpenAICompatAdapter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpenAIAssembly(unittest.TestCase):
+    """_assemble_openai's laws — pure, like the adapter above. The
+    end-to-end factory witness (a _FakeOpenAI speaking documented frames
+    through stream_call) rides the router slice with the _Server harness;
+    these pin the read itself."""
+
+    def _asm(self, frames):
+        from packages.spine.understand.provider import _assemble_openai
+        return _assemble_openai([json.dumps(f) if not isinstance(f, str)
+                                 else f for f in frames])
+
+    def test_dual_home_usage_and_model_last_wins(self):
+        text, ti, to, served = self._asm([
+            {"model": "", "choices": [{"delta": {"role": "assistant",
+                                                 "content": ""}}]},
+            {"model": "kimi-k3",
+             "choices": [{"delta": {"content": "hi"}}]},
+            # Moonshot legacy home: usage INSIDE choices[0], on the
+            # finish_reason chunk — the #1 wild bug is missing this.
+            {"model": "kimi-k3", "choices": [
+                {"delta": {}, "finish_reason": "stop",
+                 "usage": {"prompt_tokens": 19, "completion_tokens": 3}}]},
+        ])
+        self.assertEqual((text, ti, to, served), ("hi", 19, 3, "kimi-k3"))
+
+    def test_top_level_usage_wins_and_empty_model_never_overwrites(self):
+        text, ti, to, served = self._asm([
+            {"model": "srv-a", "choices": [{"delta": {"content": "x"}}]},
+            {"model": "", "choices": [],
+             "usage": {"prompt_tokens": 7, "completion_tokens": 2}},
+        ])
+        self.assertEqual((text, ti, to, served), ("x", 7, 2, "srv-a"))
+
+    def test_reasoning_content_is_discarded_never_output(self):
+        text, *_ = self._asm([
+            {"choices": [{"delta": {"reasoning_content": "let me think"}}]},
+            {"choices": [{"delta": {"content": "answer"}}]},
+        ])
+        self.assertEqual(text, "answer")
+
+    def test_non_string_content_dropped_and_missing_usage_stays_NULL(self):
+        text, ti, to, served = self._asm([
+            {"choices": [{"delta": {"content": None}}]},
+            {"choices": [{"delta": {"content": 42}}]},
+            "[DONE]",
+        ])
+        self.assertEqual((text, ti, to, served), ("", None, None, None))
+
+    def test_the_no_key_law_is_inherited_verbatim(self):
+        from packages.spine.understand.provider import make_openai_compat_call
+        with self.assertRaises(ValueError):
+            make_openai_compat_call(
+                model="kimi-k3", api_key="", first_progress_seconds=4.0,
+                hard_timeout_seconds=30.0, max_completion_tokens=800,
+                host="localhost")
