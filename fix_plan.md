@@ -29,6 +29,16 @@ sorted; checked items are pruned once their proof is in the record.*
 > harm_correction bool. Touches the dispatching/notice_active fence gap
 > dispatch.py flagged. A real slice — gets its own fresh firing,
 > RED-first + door, NOT a tail-of-session rush.
+> **C1 SHARPENED (deeper measure):** recipients flow notice→approval→
+> impact_snapshot→inclusion_traces→memberships→member_ref, so the
+> delivery path is built around a SIGNED SNAPSHOT (a named human approved
+> an audience). C1 must therefore MINT a snapshot whose traces resolve to
+> exactly the harmed_recipients + an approval a named human signs — which
+> is COVENANT-CORRECT (even a confession's re-notify carries a human's
+> signature, and the endpoint-suppression + shield walks come free on the
+> existing path). So C1 = {recipient-snapshot mint · human approval ·
+> safety_adjacent notice · the never-held send} — a full signed-delivery
+> slice. Design is now clear; the next firing builds it.
 > **C2 — THE CONFESSION ORDERING (D-031 floored release): DOCKETED, NOT
 > PREMATURELY BUILT.** The ordering guard blocks LIBRATION'S OWN OUTWARD
 > EXPLANATION (status-page postmortem, operator broadcast, proactive
