@@ -171,6 +171,41 @@ class Cascade(unittest.TestCase):
                              "elevated went PARALLEL — the ruling covered "
                              "the window axis only")
 
+    # ---- Piece A: harm_correction outranks every comfort feature -------
+    def test_HARM_CORRECTION_is_NEVER_held_even_ROUTINE_at_214am(self):
+        """The confession outranks the comfort feature, always. A
+        routine-classed correction of guidance that harmed a person goes
+        NOW at 2:14 AM — the one thing the comfort feature cannot win."""
+        p = plan(urgency="routine", harm_correction=True)
+        for ch in ("sms", "email"):
+            self.assertFalse(p[ch].refused)
+            self.assertIsNone(p[ch].deferred_until,
+                              "a harm_correction is never held for morning")
+        # the control: the SAME routine notice without the flag IS held.
+        held = plan(urgency="routine")
+        self.assertIsNotNone(held["sms"].deferred_until)
+
+    def test_HARM_CORRECTION_fires_in_PARALLEL_never_queued(self):
+        """'does not sit in a queue' (ARCHITECTURE:677) — every channel
+        at once, no stagger, even at routine urgency."""
+        p = plan(urgency="routine", harm_correction=True)
+        self.assertIsNone(p["email"].deferred_until,
+                          "the fallback must not stagger behind a "
+                          "confession")
+
+    def test_HARM_CORRECTION_reaches_even_a_TENANT_WITH_NO_CLOCK(self):
+        """A held class needs a clock to know WHEN to release; a
+        confession is never held, so a missing clock cannot block it —
+        while a routine notice at the same misconfigured tenant IS
+        refused (the Q-31 backstop)."""
+        p = plan(urgency="routine", harm_correction=True,
+                 tenant_timezone=None)
+        for ch in ("sms", "email"):
+            self.assertFalse(p[ch].refused,
+                             "the confession goes even without a clock")
+        refused = plan(urgency="routine", tenant_timezone=None)
+        self.assertTrue(refused["sms"].refused)
+
     def test_the_window_END_is_read_from_POLICY_not_from_a_literal(self):
         """The 21:00–08:00 pair is a SEED in `send_policy` awaiting
         ratification (slate H), so changing the policy must move the

@@ -129,17 +129,31 @@ def _next_window_end(local: datetime, quiet: dict) -> datetime:
 def plan_channels(*, urgency: str | None, safety_adjacent: bool,
                   channels, tenant_timezone: str | None, quiet_hours: dict,
                   cascade_window_minutes: int,
-                  now: datetime) -> list[ChannelPlan]:
+                  now: datetime,
+                  harm_correction: bool = False) -> list[ChannelPlan]:
     """Return one `ChannelPlan` per channel, in cascade order.
 
     `quiet_hours` and `cascade_window_minutes` come from
     `spine.send_policy` — the caller reads them; this function never
     defaults them, so a policy change moves the behaviour.
+
+    **`harm_correction` OUTRANKS EVERY COMFORT FEATURE (§5.6, the
+    confession machinery; ARCHITECTURE.md:635-640, 677-680).** When our
+    guidance harmed a person, telling them is NEVER quiet-hours-held and
+    NEVER queued — "the confession outranks the comfort feature, always;
+    'we tell that person first' cannot wait" — regardless of the
+    original notice's own urgency class. So a harm_correction overrides
+    the window (never held) AND fires in parallel (never staggered), and
+    it is never refused for a missing clock: a held class needs a clock
+    to know WHEN to release, but a confession is never held, so the
+    clock is irrelevant to it. This is piece A — the enforcement; the
+    `correction.issued` event that SETS this flag is piece B.
     """
     ordered = [c for c in CASCADE_ORDER if c in channels]
     ordered += [c for c in channels if c not in CASCADE_ORDER]
 
-    overrides = safety_adjacent or urgency in OVERRIDES_QUIET
+    overrides = harm_correction or safety_adjacent \
+        or urgency in OVERRIDES_QUIET
     unplaced_reason = None if overrides else _UNPLACED.get(
         urgency, "") or None
     # `_UNPLACED` covers None alone since Q-32's ruling; anything else
@@ -175,7 +189,8 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         # primary fires immediately under either choice, so the stagger
         # delays nothing that matters. (It STAGGERS — it does not cancel
         # on the sibling's success; see PARALLEL's note.)
-        parallel = safety_adjacent or urgency in PARALLEL
+        parallel = harm_correction or safety_adjacent \
+            or urgency in PARALLEL
         offset = 0 if parallel else cascade_window_minutes * i
         base = start_at if start_at is not None else now
         at = base + timedelta(minutes=offset)
