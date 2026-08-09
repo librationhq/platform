@@ -62,39 +62,37 @@ class AssignmentWords(unittest.TestCase):
 
 
     def test_canons_authoritative_table_carries_every_sealed_literal(self):
-        """The re-door's P1-2, hardened twice by doors three and four: the
-        canon leg now parses ARCHITECTURE §5.7's table into NAMESPACE
-        SEGMENTS and requires each DB literal's suffix as an EXACT TOKEN
-        inside its own namespace's segment — no char-window prose, no
-        delimiter words, no sibling-namespace cover, no same-namespace
-        substring cover (dispatched vs addition_dispatched). Removing any
-        literal's own table entry turns this red."""
+        """The canon leg, hardened by doors three→five: anchored inside
+        §5.7 first (the decoy-heading lesson test_criteria_seal already
+        memorializes), the table parsed into namespace ENTRY CELLS (split
+        on ·, citations stripped, one bare token per cell), and asserted
+        SET-EQUAL to the sealed store BOTH ways — a canon-only word or a
+        DB-only word each turns this red, and gloss prose covers
+        nothing."""
         import pathlib as _pl, re as _re
         arch = _pl.Path(__file__).resolve().parents[3] / "ARCHITECTURE.md"
         text = arch.read_text()
-        i = text.find("THE CLOSED LITERAL TABLE")
-        self.assertGreater(i, 0)
-        i = text.find(":**", i) + 3          # past the header sentence
-        j = text.find("A literal not in this table does not exist")
-        self.assertGreater(j, i)
+        sect = text.index("### 5.7")
+        i = text.index("THE CLOSED LITERAL TABLE", sect)
+        i = text.index(":**", i) + 3
+        j = text.index("A literal not in this table does not exist", i)
         block = text[i:j]
-        # segments: "`ns.`" starts a namespace's run of suffix tokens
         parts = _re.split(r"`([a-z_]+)\.`", block)
-        segments = {}
+        canon = set()
         for k in range(1, len(parts), 2):
-            segments.setdefault(parts[k], []).append(parts[k + 1])
+            ns, seg = parts[k], parts[k + 1]
+            for cell in seg.split("\u00b7"):
+                cell = _re.sub(r"\*\([^)]*\)\*", "", cell)
+                toks = _re.findall(r"[a-z_]{2,}", cell)
+                if len(toks) == 1:
+                    canon.add(f"{ns}.{toks[0]}")
         with self.conn.cursor() as cur:
             cur.execute("SELECT literal FROM spine.event_literals")
-            missing = []
-            for (lit,) in cur.fetchall():
-                ns, suffix = lit.split(".", 1)
-                seg = " ".join(segments.get(ns, []))
-                tokens = set(_re.findall(r"[a-z_]+", seg))
-                if suffix not in tokens:
-                    missing.append(lit)
-        self.assertEqual(sorted(missing), [],
-                         "sealed literals absent from their own namespace "
-                         f"segment of canon's authoritative table: {missing}")
+            db = {r[0] for r in cur.fetchall()}
+        self.assertEqual(
+            db, canon,
+            f"canon/store drift — only in DB: {sorted(db - canon)}; "
+            f"only in canon's table: {sorted(canon - db)}")
 
 if __name__ == "__main__":
     unittest.main()

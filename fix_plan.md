@@ -16,6 +16,17 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ THE VOCABULARY SLICES CLOSED — FIFTH DOOR ADMIT (2026-08-09).**
+> Q-18's pair + Q-20's topic six: five door rounds (one refusal caught MY
+> OWN false briefing to the founder — both of the docket's absence claims
+> were false; he re-ruled ORTHOGONAL), the canon/store/statespec mirrors
+> now SET-EQUAL BOTH WAYS with the guard parsing §5.7's entry cells
+> (anchored past the decoy-heading class test_criteria_seal memorializes;
+> the fifth door's three latent lies L-A/L-B/L-C all closed by its own
+> pre-verified drop-in, landed same day with the retraction fence and the
+> last inline mark). The chain's lesson, again: a guard bounded by prose
+> collides with the vocabulary it bounds — bound on structure.
+
 > **⚡ Q-20 RE-RULED: ORTHOGONAL — BOTH AXES STAND (2026-08-09).** The
 > vocabulary door caught a P0 in MY OWN BRIEFING: the Q-20 DOCKET'S OWN
 > `exchange/*.md` glob (2026-08-05; the sweep inherited its claim in good
@@ -3247,8 +3258,12 @@ sorted; checked items are pruned once their proof is in the record.*
       not.** Filed as **Q-20 (P2)** — naming a send class is a decision
       about what the institution is allowed to say to a person, not a
       fixture detail. **The floor cannot be met as written by anyone
-      until the six are named.** I build the 3-lock axis over the
-      classes that ARE named, and the shortfall stays tripwired.
+      until the six are named.**
+      --- END OF THE SUPERSEDED MEASUREMENT (everything from "AND NOW
+      MEASURED (FALSELY)" to here is the retracted record — both lists
+      exist; see the marker above) --- The still-live operational line:
+      I build the 3-lock axis over the classes that ARE named, and the
+      shortfall stays tripwired.
 
 - [ ] **G-19 · CRITERIA ENGINE v1 — ALL SEVEN PIECES BUILT AND
       DOOR-CONFIRMED (2026-08-05). NOT CLOSED: Q-19 BLOCKS IT.**

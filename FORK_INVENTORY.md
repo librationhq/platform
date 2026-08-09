@@ -53,7 +53,8 @@ $ envelope once real keys land* (composes with slate I).
 ## BATCH 2 — YOURS, CHAT (nuance > options; next sitting)
 Q-18 assignment literals (one-way canon vocab; blocking G-18's close —
 "delay IS a quiet veto" until ruled) · Q-20 the six send classes (AC-2
-unclosable until named) · slate F E9.2 ceremony shape (rec: cap-refuse-
+unclosable until named — RETRACTED: both axes were already enumerated;
+see the correction header) · slate F E9.2 ceremony shape (rec: cap-refuse-
 only for pilot, ceremony post-pilot — but the two records disagree on
 whether it gates the wire; reconcile) · D-031 third bound + D-034 clock
 (via the confession brief, as you ruled) · §5.1a(iii) N-provider
