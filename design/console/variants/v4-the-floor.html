@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V4 · THE FLOOR — Libration Operator Console (design variant, fictional)</title>
+<style>
+  /* ============================================================
+     V4 · THE FLOOR — the 3 AM triage floor. Urgency-first lanes; the
+     safety voice LEADS; band-colored severity at AA+; the largest
+     weight-differentiation of the four: routine acts are quiet paper,
+     the freeze is machinery with a guard-cover. Built for the worst
+     night, calm the other 364. IA: triage board → case → act.
+     Fictional register (@example.edu · 555-01xx · Meridian Ridge).
+     ============================================================ */
+  :root{
+    --night:#15181D; --floor:#1C2026; --panel:#232830; --panel-hi:#2A3039;
+    --ink:#E8E6E0; --dim:#9BA1AB; --faint:#6E7480;
+    --line:#343A44;
+    --crit:#E4573F; --crit-deep:#3A1F1B;
+    --urg:#E8B44C;  --urg-deep:#33290F;
+    --routine:#8FA3BC; --ok:#7FC79A; --hold:#D9B44A;
+    --safe:#FF8A7A; --inst:#7FA6D9; --machine:#8E94A0;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--night); color:var(--ink);
+    font:14.5px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif; padding-bottom:70px}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+
+  .sandbox{background:#000; color:#D8D4C8; text-align:center; font-size:12px;
+    letter-spacing:.05em; padding:6px}
+  .sandbox b{color:#F5C518}
+
+  /* the safety voice LEADS the room */
+  .safety{background:#2A1512; border-bottom:2px solid #5C2A22; padding:12px 18px;
+    display:flex; gap:16px; justify-content:center; align-items:baseline; flex-wrap:wrap}
+  .safety .w{color:var(--safe); font-weight:800; letter-spacing:.08em;
+    text-transform:uppercase; font-size:14px}
+  .safety .n{font-weight:700; font-size:15px}
+  .safety .note{color:#C9A29A; font-size:12.5px}
+
+  .bar{max-width:1240px; margin:0 auto; padding:16px 20px 0; display:flex;
+    justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:10px}
+  .bar h1{font-size:17px; font-weight:700; letter-spacing:.02em}
+  .bar h1 small{color:var(--dim); font-weight:500; font-size:12px; display:block}
+  .vitals{display:flex; gap:14px; font-size:12px; color:var(--dim); flex-wrap:wrap}
+  .vitals b{color:var(--ok); font-weight:600}
+  .vitals .spend{color:var(--inst)}
+
+  /* ---------- THE LANES ---------- */
+  .lanes{max-width:1240px; margin:18px auto 0; padding:0 20px;
+    display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:14px}
+  @media (max-width:960px){ .lanes{grid-template-columns:1fr} }
+  .lane{background:var(--floor); border:1px solid var(--line); border-radius:10px; overflow:hidden}
+  .lane > h2{font-size:11px; letter-spacing:.16em; text-transform:uppercase; font-weight:800;
+    padding:10px 14px; display:flex; justify-content:space-between; align-items:baseline}
+  .lane .cnt{font-size:14px}
+  .lane.crit > h2{background:var(--crit-deep); color:var(--crit)}
+  .lane.urg  > h2{background:var(--urg-deep); color:var(--urg)}
+  .lane.rout > h2{background:#232A33; color:var(--routine)}
+  .card{border-top:1px solid var(--line); padding:12px 14px}
+  .card .t{font-weight:600; font-size:14.5px}
+  .card .m{font-size:12px; color:var(--dim); margin-top:2px}
+  .card .mono{font-size:11px; color:var(--machine)}
+  .lane.crit .card .t{color:#F4C9BF}
+  .card.presumed .t{font-style:italic; color:var(--dim)}
+  .card.shielded .t{color:var(--faint); font-weight:500}
+  .card.open{background:var(--panel-hi); box-shadow:inset 3px 0 0 var(--urg)}
+
+  /* ---------- THE CASE, floor-lit ---------- */
+  .case{max-width:1240px; margin:18px auto 0; padding:0 20px;
+    display:grid; grid-template-columns:1.6fr 1fr; gap:14px}
+  @media (max-width:960px){ .case{grid-template-columns:1fr} }
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px}
+  .panel h3{font-size:16.5px; font-weight:700}
+  .panel .sub{font-size:12px; color:var(--dim); margin:3px 0 14px}
+  .panel h4{font-size:10.5px; letter-spacing:.15em; text-transform:uppercase;
+    color:var(--faint); font-weight:800; margin:14px 0 8px}
+
+  .fact{margin-bottom:10px; max-width:560px; font-size:14px}
+  .fact .prov{display:block; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--machine); margin-top:2px}
+  .fact.confirmed{border-left:3px solid var(--inst); padding-left:12px}
+  .fact.presumed{border-left:3px dashed var(--faint); padding-left:12px; font-style:italic; color:var(--dim)}
+  .fact.presumed .prov b{color:var(--hold)}
+  .fact.withheld{border-left:3px solid var(--line); padding-left:12px; color:var(--dim)}
+
+  .draft{background:#1E232B; border:1px solid var(--line); border-radius:8px;
+    padding:12px 14px; font-size:14px; color:#DCD9D2}
+  .draft .to{font-size:11.5px; color:var(--dim); margin-bottom:6px}
+  .cap{display:flex; gap:12px; align-items:baseline; margin-top:10px; font-size:12px; color:var(--dim); flex-wrap:wrap}
+  .cap .n{font-size:19px; font-weight:800; color:var(--ink)}
+  .capbar{flex-basis:100%; height:5px; background:var(--line); border-radius:3px; overflow:hidden}
+  .capbar i{display:block; height:100%; width:95.3%; background:var(--inst)}
+
+  /* weight: routine = quiet paper; urgent-send = weighted; freeze = machinery */
+  .actrow{display:flex; gap:12px; margin-top:14px; align-items:stretch; flex-wrap:wrap}
+  .quietact{background:none; border:1px solid var(--line); color:var(--dim);
+    border-radius:8px; font:500 13px/1.2 inherit; padding:10px 14px}
+  .sendact{background:var(--inst); color:#10141B; border:none; border-radius:8px;
+    font:700 14px/1.2 inherit; padding:12px 18px; box-shadow:0 3px 0 #55779F}
+  .sendact small{display:block; font-weight:600; font-size:10px; margin-top:3px; opacity:.75}
+  .signwhy{font-size:12px; color:var(--dim); max-width:280px}
+  .signwhy b{color:var(--ink)}
+
+  .fates{font-size:12.5px; margin-top:4px}
+  .fates .r{display:flex; gap:8px; padding:5px 0; border-bottom:1px dashed var(--line); flex-wrap:wrap}
+  .mk{font-weight:800} .mk.ok{color:var(--ok)} .mk.held{color:var(--hold)} .mk.ref{color:var(--safe)}
+  .fates .why{color:var(--machine); font-size:11.5px}
+
+  /* ---------- THE MACHINERY: guard-covered freeze ---------- */
+  .machine{max-width:1240px; margin:20px auto 0; padding:0 20px}
+  .guard{border:2px solid #4A3320; border-radius:12px; background:
+    repeating-linear-gradient(-45deg, #241C12, #241C12 14px, #2A2117 14px, #2A2117 28px)}
+  .guard summary{cursor:pointer; list-style:none; padding:14px 20px; display:flex;
+    gap:14px; align-items:center; justify-content:center; flex-wrap:wrap}
+  .guard summary::-webkit-details-marker{display:none}
+  .guard summary .t{color:var(--urg); font-weight:800; letter-spacing:.18em;
+    text-transform:uppercase; font-size:12.5px}
+  .guard summary .s{color:#A6906B; font-size:12px}
+  .guard .inner{background:#17120C; border-top:2px solid #4A3320; padding:18px 20px 22px;
+    text-align:center; font-size:13px; color:#C4B79E}
+  .guard .inner b{color:#EFE7D6}
+  .gctl{display:flex; gap:12px; justify-content:center; margin-top:12px; flex-wrap:wrap}
+  .gctl input{background:#241D13; border:1px solid #55462C; border-radius:7px;
+    color:#EFE7D6; font:13.5px/1.2 inherit; padding:11px 12px; min-width:220px}
+  .throw{background:#6B1F1A; color:#FBEAE6; border:1px solid #96382F; border-radius:8px;
+    font:800 14px/1.15 inherit; padding:13px 22px; letter-spacing:.08em}
+  .throw small{display:block; font-weight:600; font-size:10px; margin-top:4px; opacity:.8; letter-spacing:.03em}
+  .glaw{font-size:11px; color:#8A7C60; margin-top:10px}
+
+  footer.note{max-width:1240px; margin:16px auto 0; padding:0 20px 26px;
+    font-size:11px; color:var(--faint)}
+</style>
+</head>
+<body>
+
+<div class="sandbox"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+
+<div class="safety">
+  <span class="w">Emergency now?</span>
+  <span class="n">Call 911 · then Campus Safety <span class="mono">555-0199</span></span>
+  <span class="note">The floor routes notices — it is never the fastest way to a person in danger.</span>
+</div>
+
+<div class="bar">
+  <h1>The Continuity Floor <small>Meridian Ridge College · Tuesday 20:04 · seat held by R. Okafor (every act signs this name)</small></h1>
+  <div class="vitals">
+    <span>Sends <b>OPEN</b></span><span>Breaker <b>CLOSED</b></span>
+    <span class="spend mono">AI $41.63/$200</span><span class="mono">chain ✓ 19:42</span>
+  </div>
+</div>
+
+<!-- ============ LANES ============ -->
+<div class="lanes">
+  <div class="lane crit">
+    <h2>Critical <span class="cnt">1</span></h2>
+    <div class="card">
+      <div class="t">Gas odor — Halvorsen Hall, floor 2</div>
+      <div class="m">2 min · tripwire “smell of gas” · reporter reached the standing line first (confirmed) · facilities paged</div>
+      <div class="m mono">held for a human — nothing sends itself</div>
+    </div>
+  </div>
+  <div class="lane urg">
+    <h2>Urgent <span class="cnt">2</span></h2>
+    <div class="card open">
+      <div class="t">Water main — Cadwell Commons</div>
+      <div class="m">11 min · draft awaiting signature · case open below</div>
+    </div>
+    <div class="card presumed">
+      <div class="t">Elevator entrapment? — Straka Library</div>
+      <div class="m">24 min · <b>presumed only</b> — single unverified report + model inference · <span class="mono">no send can mint from a presumption</span></div>
+    </div>
+  </div>
+  <div class="lane rout">
+    <h2>Routine <span class="cnt">4</span></h2>
+    <div class="card"><div class="t">Heating — Wexler 300s</div><div class="m">1 h · ticket FT-2214</div></div>
+    <div class="card"><div class="t">Parking B lights · Wi-Fi north quad</div><div class="m">2–3 h · grouped as claims, not one incident</div></div>
+    <div class="card shielded"><div class="t">A case this seat may not read</div>
+      <div class="m mono">exists · routed to the conflict seat · contents withheld by law</div></div>
+  </div>
+</div>
+
+<!-- ============ THE OPEN CASE ============ -->
+<div class="case">
+  <div class="panel">
+    <h3>Water main break — Cadwell Commons</h3>
+    <div class="sub">C-0847 · opened 19:47 by two member reports · owner R. Okafor · URGENT — overrides quiet hours, and the override is recorded with the class that earned it</div>
+
+    <h4>Evidence, as claims</h4>
+    <div class="fact confirmed">Water entering ground-floor kitchens; pressure loss floors 1–2.
+      <span class="prov">confirmed · two reports agree · facilities ack 19:52</span></div>
+    <div class="fact confirmed">Cadwell houses 143 residents; ~300 at breakfast.
+      <span class="prov">confirmed · SIS mirror · 41 min old</span></div>
+    <div class="fact presumed">Perkins Annex boiler loop may share the shutoff.
+      <span class="prov"><b>presumed</b> · model inference · no human confirmation — the machine says what it does not know</span></div>
+    <div class="fact withheld">Reporter identities withheld from this seat.
+      <span class="prov">you act on the incident, not the person</span></div>
+
+    <h4>The draft — prepared ≠ delivered</h4>
+    <div class="draft">
+      <div class="to">To residents of Cadwell Commons · SMS first, email fallback · expires on resolution / 7 d</div>
+      “Water service to Cadwell Commons is interrupted while a main is repaired. Kitchens close at 21:00 tonight;
+      breakfast moves to Hargrove Hall. Updates will follow here. — Meridian Ridge Facilities”
+    </div>
+    <div class="cap"><span><span class="n">143</span> people</span>
+      <span>cap <b class="mono">150</b> · over-cap demands a second named hand (E9.2)</span>
+      <div class="capbar"><i></i></div></div>
+
+    <div class="actrow">
+      <button class="quietact">Hold for morning</button>
+      <button class="quietact">Reassign owner</button>
+      <button class="sendact">HOLD TO SIGN &amp; SEND<small>signs as R. Okafor · reason required · recorded forever</small></button>
+      <div class="signwhy"><b>143 phones will light up.</b> The weighted button and the hold-delay exist so that fact is felt at 3 AM, not remembered after.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3 style="font-size:14px">Tonight’s honesty ledger</h3>
+    <div class="sub">what did not go, beside what did — never in a log nobody opens</div>
+    <div class="fates">
+      <div class="r"><span class="mk ok">✓ 138</span> gateway_accepted <span class="why">yesterday’s Wexler notice — “accepted” is the most the floor ever claims; never “read”</span></div>
+      <div class="r"><span class="mk held">◦ 2</span> suppressed at mint <span class="why">endpoints that texted STOP — honored ahead of the roster mirror</span></div>
+      <div class="r"><span class="mk ref">✕ 1</span> release refused <span class="why">stale authorization epoch — re-approved by D. Rivera, then re-sent</span></div>
+      <div class="r"><span class="mk held">◦ 3</span> held — quiet hours <span class="why">routine class · release 07:00 · each hold recorded on the notice</span></div>
+      <div class="r"><span class="mk ok">✎ 1</span> correction issued <span class="why">an event beside the original, never a silent rewrite — the harmed hear it through the same machinery</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ THE GUARD-COVERED FREEZE ============ -->
+<div class="machine">
+  <details class="guard">
+    <summary><span class="t">⛔ Kill switch — campus send freeze</span>
+      <span class="s">currently SENDING NORMALLY · lift the cover to arm · never anonymous, by schema</span></summary>
+    <div class="inner">
+      Throwing stops <b>every outbound notice for Meridian Ridge</b> until a named human lifts it.
+      The schema refuses a nameless or reasonless throw; each throw and lift is an <b>unerasable episode</b>.
+      <div class="gctl">
+        <input placeholder="your name">
+        <input placeholder="why every send must stop (recorded)">
+        <button class="throw">THROW THE FREEZE<small>holds 3 s · recorded forever · lifting is a second recorded act</small></button>
+      </div>
+      <div class="glaw">An unfreeze is an UPDATE to false — never a delete, never a re-key. Routine acts above are quiet paper; this is machinery, and it looks like it.</div>
+    </div>
+  </details>
+</div>
+
+<footer class="note">
+  V4 · THE FLOOR — urgency-first triage lanes; the safety voice leads; maximal weight differentiation (quiet paper → weighted send → guard-covered machinery).
+  Built for the worst night, calm the other 364. Fictional register throughout. Design variant for the founder’s shotgun — the set of four is complete.
+</footer>
+
+</body>
+</html>
