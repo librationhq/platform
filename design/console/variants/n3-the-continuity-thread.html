@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N3 · THE CONTINUITY THREAD — Libration (deep variant, fictional)</title>
+<style>
+  /* ==================================================================
+     N3 · THE CONTINUITY THREAD — ask, or act. The desk is one dialogue
+     between a named human and the continuity mind. NOT a chat cosplay:
+     an operations log — one column, speaker-ruled entries, every entry
+     sealed as it lands, because THE THREAD IS THE RECORD rendered live.
+     Machine turns are claims-cards with provenance; acts are signable
+     cards the human countersigns IN-thread, and the countersign becomes
+     the next sealed entry. One input, always ready. The deepest bet on
+     UI + AI seamless. Fictional register (@example.edu · 555-01xx).
+     ================================================================== */
+  :root{
+    --bg:#F9F8F4; --ink:#211E19; --soft:#645F54; --faint:#9B968A;
+    --rule:#E2DED3; --card:#FFFFFF;
+    --inst:#2E4A68; --inst-deep:#233A54; --human:#3D5A45;
+    --safe:#7C2B26; --crit:#A4232B; --crit-wash:#FBF1F0;
+    --seal:#8A7430; --machine:#7A756A; --hold:#8A6D1F; --ok:#33614A;
+    --serif:"Iowan Old Style",Georgia,serif;
+    --sans:"Avenir Next","Segoe UI",system-ui,sans-serif;
+    --mono:"SF Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg); color:var(--ink); font:15px/1.55 var(--sans); padding-bottom:120px}
+  .mono{font-family:var(--mono)}
+
+  .sandbox{background:var(--ink); color:#EFEBE0; text-align:center;
+    font:12px/1.5 var(--sans); letter-spacing:.05em; padding:6px}
+  .sandbox b{color:#F0C43A}
+  .safety{border-bottom:1px solid var(--rule); background:#F2F0E9; text-align:center;
+    font-size:12.5px; padding:7px 14px; color:var(--soft)}
+  .safety b{color:var(--safe); text-transform:uppercase; letter-spacing:.07em; font-size:11.5px}
+
+  /* ---- the pinned now-strip: state condensed, always visible ---- */
+  .nowstrip{position:sticky; top:0; z-index:5; background:#FFFFFFF2; backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--rule); padding:10px 18px}
+  .nowstrip .in{max-width:760px; margin:0 auto; display:flex; justify-content:space-between;
+    gap:14px; align-items:baseline; flex-wrap:wrap; font-size:12.5px; color:var(--soft)}
+  .nowstrip b{color:var(--ink)}
+  .nowstrip .urgentflag{color:var(--hold); font-weight:600}
+  .nowstrip .sealbit{font:10px/1.6 var(--mono); color:var(--seal); letter-spacing:.06em; text-transform:uppercase}
+
+  .thread{max-width:760px; margin:0 auto; padding:26px 18px 0}
+
+  .daybreak{text-align:center; font:11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase;
+    color:var(--faint); margin:26px 0 18px; display:flex; align-items:center; gap:14px}
+  .daybreak:before,.daybreak:after{content:""; flex:1; border-top:1px solid var(--rule)}
+
+  .fold{text-align:center; font-size:12.5px; color:var(--soft); margin-bottom:18px}
+  .fold a{color:var(--soft)}
+
+  /* ---- entries: one column, speaker-ruled ---- */
+  .entry{position:relative; padding:0 0 22px 92px}
+  .entry .who{position:absolute; left:0; top:1px; width:76px; text-align:right;
+    font:700 9.5px/1.5 var(--mono); letter-spacing:.1em; text-transform:uppercase}
+  .entry .who .t{display:block; font:400 9.5px/1.6 var(--mono); color:var(--faint); letter-spacing:.04em}
+  .entry.desk .who{color:var(--inst)}
+  .entry.human .who{color:var(--human)}
+  .entry .body{border-left:2px solid var(--rule); padding-left:16px; max-width:600px}
+  .entry.desk .body{border-left-color:#C4CFDD}
+  .entry.human .body{border-left-color:#C2D0C6}
+  .entry .said{font-size:15px}
+  .entry.human .said{font:16px/1.55 var(--serif)}
+  .entry .sealchip{display:block; font:9.5px/2 var(--mono); color:var(--seal); letter-spacing:.05em}
+  .entry .sealchip:before{content:"⛓ "}
+
+  /* claims-cards inside machine turns */
+  .claims{background:var(--card); border:1px solid var(--rule); border-radius:10px;
+    padding:12px 15px; margin-top:8px; box-shadow:0 1px 2px rgba(33,30,25,.03)}
+  .claims .c{padding:6px 0; border-bottom:1px dashed var(--rule); font-size:14px}
+  .claims .c:last-child{border-bottom:none}
+  .claims .prov{display:block; font:9.5px/1.7 var(--mono); letter-spacing:.08em;
+    text-transform:uppercase; color:var(--machine)}
+  .claims .c.presumed{font-style:italic; color:#4A463D}
+  .claims .c.presumed .prov b{color:var(--hold)}
+
+  /* the signable act-card, in-thread */
+  .actcard{background:var(--card); border:1px solid #CBD4E0; border-left:4px solid var(--inst);
+    border-radius:0 12px 12px 0; padding:16px 18px; margin-top:10px;
+    box-shadow:0 12px 34px rgba(33,30,25,.08)}
+  .actcard .k{font:700 10px/1 var(--sans); letter-spacing:.18em; text-transform:uppercase;
+    color:var(--inst); margin-bottom:8px}
+  .actcard .text{font:14.5px/1.55 var(--serif); background:#F7F5EF; border-radius:8px;
+    padding:11px 13px; margin-bottom:10px}
+  .actcard .terms{font-size:11.5px; color:var(--soft); display:flex; gap:14px; flex-wrap:wrap}
+  .actcard .terms b{color:var(--ink)}
+  .actrow{display:flex; gap:14px; align-items:center; margin-top:12px; flex-wrap:wrap}
+  .signbtn{background:var(--inst); color:#fff; border:none; border-radius:9px;
+    font:600 13.5px/1.2 var(--sans); padding:12px 18px; box-shadow:inset 0 -2px 0 var(--inst-deep)}
+  .signbtn small{display:block; font:500 10px/1.3 var(--sans); opacity:.85; margin-top:3px}
+  .holdbtn{background:none; border:1px solid var(--rule); color:var(--soft); border-radius:8px;
+    font:500 12.5px/1.2 var(--sans); padding:10px 14px}
+  .awaiting{font:10px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--hold)}
+
+  /* the countersign, landed as its own sealed entry */
+  .countersign{background:#F4F7F4; border:1px solid #CFDCD2; border-radius:10px;
+    padding:10px 14px; font-size:13.5px}
+  .countersign b{color:var(--human)}
+
+  /* the critical interjection: pinned, banded */
+  .interject{border:2px solid var(--crit); border-radius:12px; overflow:hidden; margin-top:6px}
+  .interject .ihead{background:var(--crit); color:#fff; font:700 10.5px/1 var(--sans);
+    letter-spacing:.22em; text-transform:uppercase; text-align:center; padding:8px}
+  .interject .ibody{background:var(--crit-wash); padding:13px 16px; font-size:14.5px}
+  .interject .ibody .mono{font-size:10px; color:var(--safe)}
+
+  /* honest-answer fates list */
+  .fates{margin-top:8px; font-size:13px}
+  .fates .r{display:flex; gap:8px; padding:4px 0; border-bottom:1px dashed var(--rule); flex-wrap:wrap}
+  .fates .r:last-child{border-bottom:none}
+  .mk{font-weight:700} .mk.ok{color:var(--ok)} .mk.held{color:var(--hold)} .mk.ref{color:var(--safe)}
+  .fates .w{color:var(--machine); font-size:11.5px}
+
+  /* the freeze, summoned by asking for it */
+  .freezecard{background:#221D14; color:#D8D2C2; border:1.5px solid #3E3325; border-radius:12px;
+    padding:16px 18px; margin-top:10px; font-size:13px}
+  .freezecard .t{color:#E8B44C; font:700 10.5px/1.6 var(--sans); letter-spacing:.2em; text-transform:uppercase}
+  .freezecard b{color:#F0EBDD}
+  .fctl{display:flex; gap:10px; margin-top:10px; flex-wrap:wrap}
+  .fctl input{background:#2E2818; border:1px solid #55482C; border-radius:7px; color:#F0EBDD;
+    font:13px/1.2 var(--sans); padding:10px 12px; min-width:190px}
+  .throw{background:#5C1E1B; color:#F7EBE8; border:1px solid #7A2E2A; border-radius:8px;
+    font:700 12.5px/1.15 var(--sans); padding:11px 16px; letter-spacing:.06em}
+  .freezecard .law{font-size:10px; color:#948A6E; margin-top:8px}
+
+  /* ---- the one input, always ready ---- */
+  .askbar{position:fixed; left:0; right:0; bottom:0; background:#FFFFFFF5; backdrop-filter:blur(8px);
+    border-top:1px solid var(--rule); padding:14px 18px}
+  .askbar .in{max-width:760px; margin:0 auto; display:flex; gap:12px; align-items:center}
+  .askbar input{flex:1; border:1.5px solid var(--rule); border-radius:12px; background:#fff;
+    font:15px/1.3 var(--sans); padding:14px 16px; color:var(--ink)}
+  .askbar input::placeholder{color:var(--faint)}
+  .askbar .go{background:var(--ink); color:#fff; border:none; border-radius:10px;
+    font:600 14px/1 var(--sans); padding:15px 20px}
+  .askbar .hint{position:absolute; right:24px; top:-24px; font:10px/1.6 var(--mono);
+    color:var(--faint); letter-spacing:.06em}
+
+  footer.note{max-width:760px; margin:24px auto 0; padding:0 18px 30px;
+    font:11px/1.7 var(--sans); color:var(--faint)}
+</style>
+</head>
+<body>
+
+<div class="sandbox"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+<div class="safety"><b>Emergency now?</b> Call 911, then Campus Safety <span class="mono">555-0199</span> — the thread routes notices; it never rescues.</div>
+
+<div class="nowstrip"><div class="in">
+  <span><b>Meridian Ridge</b> · Tue 8:04 PM · desk: <b>R. Okafor</b></span>
+  <span class="urgentflag">1 act awaits your signature</span>
+  <span>sends <b>open</b> · breaker <b>closed</b> · AI <span class="mono">$41.63/$200</span></span>
+  <span class="sealbit">thread = the sealed record · chain ✓ 7:42</span>
+</div></div>
+
+<div class="thread">
+
+  <div class="fold"><a>▲ Monday’s thread — sealed, 41 entries, one correction (beside its original, never over it)</a></div>
+  <div class="daybreak">Tuesday · the desk passed to R. Okafor at 6:00 PM</div>
+
+  <!-- morning-style check-in -->
+  <div class="entry desk">
+    <div class="who">The Desk<span class="t">8:04 PM</span></div>
+    <div class="body">
+      <div class="said">Good evening. One matter needs you — a water main at Cadwell Commons.
+      Two earlier items resolved and are sealed; three routine ones hold for morning. I’ll keep this
+      thread current, and everything I say is a claim until you act on it.</div>
+      <span class="sealchip">entry e-99d1 · sealed 8:04:02</span>
+    </div>
+  </div>
+
+  <!-- the incident lands as claims -->
+  <div class="entry desk">
+    <div class="who">The Desk<span class="t">8:05 PM</span></div>
+    <div class="body">
+      <div class="said">Here is Cadwell, as claims:</div>
+      <div class="claims">
+        <div class="c">Water entering the ground-floor kitchens; pressure loss on floors 1–2.
+          <span class="prov">confirmed · two independent reports agree · facilities ack 7:52</span></div>
+        <div class="c">143 residents; ~300 at breakfast.
+          <span class="prov">confirmed · SIS mirror · 41 min old</span></div>
+        <div class="c presumed">The Perkins Annex boiler loop may share the shutoff.
+          <span class="prov"><b>presumed</b> · my inference from the plumbing plan · no human has confirmed it</span></div>
+        <div class="c">Reporter identities withheld from this seat.
+          <span class="prov">you act on the incident, not the person</span></div>
+      </div>
+      <span class="sealchip">entry e-99d2 · sealed 8:05:11</span>
+    </div>
+  </div>
+
+  <!-- the human speaks -->
+  <div class="entry human">
+    <div class="who">R. Okafor<span class="t">8:06 PM</span></div>
+    <div class="body">
+      <div class="said">Draft the notice to Cadwell residents — kitchens close at nine, breakfast moves to Hargrove.</div>
+      <span class="sealchip">entry e-99d3 · sealed 8:06:40</span>
+    </div>
+  </div>
+
+  <!-- the machine proposes a signable act -->
+  <div class="entry desk">
+    <div class="who">The Desk<span class="t">8:06 PM</span></div>
+    <div class="body">
+      <div class="said">Drafted. It goes nowhere without your signature:</div>
+      <div class="actcard">
+        <div class="k">Signable · urgent · 143 residents of Cadwell Commons</div>
+        <div class="text">“Water service to Cadwell Commons is interrupted while a main is repaired.
+          Kitchens close at 21:00 tonight; breakfast moves to Hargrove Hall. Updates will follow here.
+          — Meridian Ridge Facilities”</div>
+        <div class="terms"><span><b>143</b> of cap 150</span><span>SMS first · email fallback</span>
+          <span>expires on resolution · else 7 d</span>
+          <span class="mono" style="font-size:10px">epoch fresh · 2 STOPs will be honored · “sent” = gateway_accepted, nothing more</span></div>
+        <div class="actrow">
+          <button class="signbtn">Hold to sign &amp; send<small>signs as R. Okafor · reason required · sealed forever</small></button>
+          <button class="holdbtn">Hold for morning</button>
+          <span class="awaiting">awaiting your countersign — 143 phones will ring</span>
+        </div>
+      </div>
+      <span class="sealchip">entry e-99d4 · sealed 8:06:58 · a proposal is a claim, not an act</span>
+    </div>
+  </div>
+
+  <!-- what a landed countersign looks like (yesterday's, for honesty of state) -->
+  <div class="entry human">
+    <div class="who">D. Rivera<span class="t">Mon 4:05 PM</span></div>
+    <div class="body">
+      <div class="countersign"><b>Signed & sent</b> — the Wexler steam notice · reason: “outage confirmed; residents need tonight’s plan.”
+        138 gateway_accepted · 2 STOPs honored · 1 release refused on a stale epoch, re-approved, re-sent.</div>
+      <span class="sealchip">entry e-97aa · sealed Mon 4:05:22 · shown from Monday’s thread — a countersign becomes the record itself</span>
+    </div>
+  </div>
+
+  <!-- ask anything: the honest answer -->
+  <div class="entry human">
+    <div class="who">R. Okafor<span class="t">8:08 PM</span></div>
+    <div class="body"><div class="said">Did everyone actually get Monday’s steam notice?</div>
+      <span class="sealchip">entry e-99d5 · sealed 8:08:12</span></div>
+  </div>
+  <div class="entry desk">
+    <div class="who">The Desk<span class="t">8:08 PM</span></div>
+    <div class="body">
+      <div class="said">Honestly: I can’t know “got.” Here is what I can prove, fate by fate:</div>
+      <div class="fates">
+        <div class="r"><span class="mk ok">✓ 138</span> gateway_accepted <span class="w">a carrier took the message — the most I will ever claim; “read” is not mine to promise</span></div>
+        <div class="r"><span class="mk held">◦ 2</span> suppressed at mint <span class="w">endpoints that texted STOP — honored ahead of the roster</span></div>
+        <div class="r"><span class="mk ref">✕ 1</span> refused on a stale epoch <span class="w">re-approved by D. Rivera · re-sent · both acts sealed</span></div>
+      </div>
+      <span class="sealchip">entry e-99d6 · sealed 8:08:14</span>
+    </div>
+  </div>
+
+  <!-- the storm, in this language: an interjection that pins -->
+  <div class="entry desk">
+    <div class="who">The Desk<span class="t">8:12 PM</span></div>
+    <div class="body">
+      <div class="interject">
+        <div class="ihead">Critical · interjecting — this pins until a human decides</div>
+        <div class="ibody">Gas odor reported on Halvorsen Hall’s second floor — tripwire matched, three agreeing
+          reports, facilities and the standing line engaged. An evacuation-adjacent draft for 61 residents is
+          ready for your signature. This entry stays pinned beneath the strip until you decide.
+          <div class="mono" style="margin-top:6px">critical overrides quiet hours — the override will be recorded with the class that earned it</div>
+        </div>
+      </div>
+      <span class="sealchip">entry e-99d7 · sealed 8:12:03</span>
+    </div>
+  </div>
+
+  <!-- the freeze, summoned -->
+  <div class="entry human">
+    <div class="who">R. Okafor<span class="t">demo</span></div>
+    <div class="body"><div class="said">freeze</div></div>
+  </div>
+  <div class="entry desk">
+    <div class="who">The Desk<span class="t">demo</span></div>
+    <div class="body">
+      <div class="freezecard">
+        <div class="t">⛔ The kill switch — campus send freeze · currently SENDING NORMALLY</div>
+        Throwing it stops <b>every outbound notice</b> until a named human lifts it. I cannot throw it —
+        the schema refuses an anonymous or reasonless freeze from anyone, me included. Every throw and
+        lift is an <b>unerasable episode</b>.
+        <div class="fctl"><input placeholder="your name"><input placeholder="why every send must stop (recorded)">
+          <button class="throw">THROW THE FREEZE</button></div>
+        <div class="law">An unfreeze is an UPDATE to false — never a delete, a truncate, or a re-key.</div>
+      </div>
+      <span class="sealchip">entry e-99d8 · sealed on throw only — asking is free; acting is forever</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="askbar"><div class="in" style="position:relative">
+  <span class="hint">asking is free · acting signs your name</span>
+  <input placeholder="Ask, or act — “who’s unreached?” · “hold everything routine” · “show me Monday’s corrections”">
+  <button class="go">Send</button>
+</div></div>
+
+<footer class="note">
+  N3 · THE CONTINUITY THREAD — one dialogue between a named human and the continuity mind; the
+  thread IS the sealed record rendered live (every entry chained as it lands). Machine turns are
+  claims-cards with provenance; presumption leans and says so; acts are signable cards countersigned
+  in-thread; the storm is an interjection that pins until decided; the freeze must be summoned and
+  still demands a name. Not a chat skin — an operations log with one always-ready input. Fictional
+  register throughout. Deep variant 3 of 3 — the set is complete for the founder’s rule.
+</footer>
+
+</body>
+</html>
