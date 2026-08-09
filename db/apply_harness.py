@@ -65,7 +65,11 @@ ROOT = pathlib.Path(__file__).resolve().parent
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
 #: can never ride the exemption.
-GLOBALS = {"spine.schema_migrations", "spine.event_literals", "spine.releases",
+GLOBALS = {
+           # send_classes (0085, Q-20 seeded): the six-class reference —
+           # platform rows, no tenant rows, no person data, ever.
+           "spine.send_classes",
+           "spine.schema_migrations", "spine.event_literals", "spine.releases",
            "spine.taxonomy_leaves", "spine.taxonomy_vocab",
            "spine.ontology_types", "spine.verification_map",
            "spine.verification_params",

@@ -54,6 +54,8 @@ MIGRATIONS = sorted(
 #: policy for its global rows — the reviewed law change is seated in
 #: db/apply_harness.py (step 3b), where the predicate is pinned.
 GLOBAL_TABLES = {
+    # 0085 (Q-20 seeded): the six send classes — platform reference rows.
+    "spine.send_classes",
     "spine.schema_migrations", "spine.event_literals",
     "spine.releases", "spine.taxonomy_leaves", "spine.taxonomy_vocab",
     "spine.ontology_types", "spine.verification_map",
