@@ -61,5 +61,29 @@ class AssignmentWords(unittest.TestCase):
             f"only in mirror: {sorted(mirror - db)}")
 
 
+    def test_canons_authoritative_table_carries_every_sealed_literal(self):
+        """The re-door's P1-2: ARCHITECTURE §5.7's table is AUTHORITATIVE
+        ("a literal not in this table does not exist") and had silently
+        fallen 3 words behind the sealed acts. This is the canon leg of
+        the sync guard: every DB literal's suffix must appear in the
+        table's block. A presence check, honestly — not a full parse —
+        but absence (the drift that happened) turns it red."""
+        import pathlib as _pl
+        arch = _pl.Path(__file__).resolve().parents[3] / "ARCHITECTURE.md"
+        text = arch.read_text()
+        i = text.find("this table is **AUTHORITATIVE**")
+        if i < 0:
+            i = text.find("AUTHORITATIVE")
+        block = text[max(0, i - 4000): i + 4000]
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_literals")
+            missing = sorted(
+                lit for (lit,) in cur.fetchall()
+                if lit.split(".", 1)[1] not in block)
+        self.assertEqual(missing, [],
+                         "sealed literals absent from canon's own "
+                         f"authoritative table: {missing}")
+
+
 if __name__ == "__main__":
     unittest.main()

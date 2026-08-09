@@ -1,5 +1,11 @@
 # RAW FORK SWEEP (agent output, verbatim; 2026-08-08)
 
+> **CORRECTION (2026-08-09, the vocabulary re-door's P1-1):** the Q-20 and
+> C12 lines below repeat the docket's claim that the six were "not
+> enumerated anywhere" — FALSE (sealed-lane DIRECTED_FLOORS.md:31; the
+> nine mutations at founder-lane :26). The agent's record stays verbatim;
+> read those lines through this correction.
+
 Both sweeps returned and I've cross-verified the claims. Here is the complete raw inventory.
 
 ---

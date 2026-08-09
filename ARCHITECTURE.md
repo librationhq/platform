@@ -931,7 +931,9 @@ reassessed · expanded · danger_flagged · `notice.` drafted · approved ·
 withdrawn · rejected · dispatched · updated · corrected · expired ·
 resolved · clarify_sent · stale_escalated · addition_dispatched ·
 `delivery.` state_changed · suppressed_shadow · reconciled_send ·
-post_gap_attested · resent_on_ambiguity · **endpoint_suppressed**
+post_gap_attested · resent_on_ambiguity · page_fetched *(0076; same
+mirror-sync act)* · release_refused *(0079; same act)* ·
+**endpoint_suppressed**
 *(admitted by the D-059 versioned act — the D-057 endpoint-invalidation
 law mandated this seal without admitting it here; the convergence read
 caught the omission)* · `redirect.` deflection_sealed ·
@@ -940,7 +942,9 @@ obligation_discharged** *(new namespace, same D-059 act — the seal of the
 protect-discharge law's DISCHARGED leg, FX-1's cure; card-scoped, actor =
 the ratifying named human)* · `correction.` issued ·
 reach_expired · `claim.` ratified · `appeal.` opened · routed · answered ·
-`card.` merged · reopened · reterminalized · `verification.`
+`card.` merged · reopened · reterminalized · proof_finalized *(0002;
+admitted by the 2026-08-09 mirror-sync act, D-059's precedent — a sealed
+literal the table had fallen behind)* · `verification.`
 class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
 `retention.` shredded · exit_accounting · clock_paused · clock_resumed ·
 hold_placed · hold_lifted · `degrade.` entered · exited · `restore.`

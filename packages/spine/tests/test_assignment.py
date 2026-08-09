@@ -430,10 +430,10 @@ class AssignmentSchema(unittest.TestCase):
                              "the write path sealed something — if a "
                              "literal was ratified, map it in REFINEMENT "
                              "and rewrite this witness to demand it")
-        # …and the ratified literal that DOES exist is still mapped to no
+        # …and the three ratified assign literals are still mapped to no
         # action, which is why the escalation is blocked and not merely
         # unwritten.
-        # …and the ratified literal that DOES exist reaches no action.
+        # …and the three ratified assign literals reach no action.
         # THE COMMENT USED TO SAY THIS AND THE CODE NEVER ASSERTED IT — a
         # door mapped the literal in REFINEMENT and the witness stayed
         # green. (The count check below is near-vacuous on its own:

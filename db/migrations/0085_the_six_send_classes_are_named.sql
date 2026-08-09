@@ -12,8 +12,8 @@
 -- ORTHOGONAL and both stand. THIS table is his TOPIC/SEVERITY axis for
 -- audience notices. It does not close AC-2 and claims nothing about it.
 --
--- HONEST SCOPE: canon's lifecycle classes carry their own locks where
--- they live (U6's clarify sends — reporter-only, template-bound; BP-6's
+-- HONEST SCOPE: canon's lock-bearing classes carry their own locks
+-- where they live (U6's clarify sends — reporter-only, template-bound; BP-6's
 -- ride-back and affected-sample asks — reporter/sample-scoped,
 -- template-bound; the life-safety handoff — the one class that must
 -- survive zero-send). This table does not restate them.

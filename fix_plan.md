@@ -76,7 +76,7 @@ sorted; checked items are pruned once their proof is in the record.*
 > ④ **Q-20 SEEDED AS RULED:** emergency_alert · safety_notice ·
 > service_disruption · health_advisory · administrative_required ·
 > community_notice — SEED-AWAITING-RATIFICATION rows anchored on canon's
-> three named classes; AC-2 becomes closable; build slice queued.
+> three named classes; AC-2 becomes closable *(SUPERSEDED same-day by the orthogonal re-rule — AC-2 closes against its own lifecycle six)*; build slice queued.
 
 > **✅ Q-25 CLOSED — SIX DOORS, ADMIT AT THE SIXTH (2026-08-09).** The
 > named-human kill switch is DONE: thrown_by + reason NOT NULL on the
@@ -9145,8 +9145,21 @@ sorted; checked items are pruned once their proof is in the record.*
   Linux runner has now supported — and the discipline that got here was
   refusing to act on it until it did.
 
-- **Q-20 (P2) — AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS CANON NEVER
-  ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
+- ✅ **Q-20 — RULED TWICE; BOTH OF THIS DOCKET'S ABSENCE CLAIMS WERE FALSE
+  (the re-door's P1-1, 2026-08-09).** THE TRUTH: both counts WERE
+  enumerated one directory below a pointer in scope — the SIX at
+  exchange/sealed-lane/DIRECTED_FLOORS.md:31 (initial notice · update ·
+  correction · clarify · reporter ride-back · affected-sample ask) and
+  the NINE mutations at exchange/founder-lane/DIRECTED_FLOORS.md:26;
+  MERGED_FLOORS_PROPOSAL.md:54's own row says "each lane saw one". The
+  founder ruled his topic six on the false premise; the door caught it;
+  he RE-RULED ORTHOGONAL (both axes stand; AC-2 closes against its own
+  lifecycle six). The scope error was THIS docket's `exchange/*.md` glob
+  (2026-08-05), inherited downstream — the sweep and the card repeated
+  it in good faith.
+  --- ORIGINAL FRAMING (kept for the record; both absence claims
+  retracted above) --- **AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS
+  CANON NEVER ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
   reads *"the 9-mutation × 3-lock × 2-channel matrix (54) AND the
   6-send-class × 3-lock matrix (18, deduped where cells coincide)"*.
   **Measured across ARCHITECTURE.md, GROUNDWORK.md, DECISIONS.md,
