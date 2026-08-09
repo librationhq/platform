@@ -1,4 +1,11 @@
 # FORK_INVENTORY — every decision that is yours, disciplined both ways
+
+> **CORRECTION (2026-08-09, the vocabulary doors):** Batch-2's "Q-20 the
+> six send classes (AC-2 unclosable until named)" repeated the docket's
+> false absence claim — both AC-2 axes were already enumerated (the six
+> at exchange/sealed-lane/DIRECTED_FLOORS.md:31; the nine mutations at
+> founder-lane :26). Q-20 was ruled twice; the founder's six stand as the
+> orthogonal TOPIC axis (0085).
 *(2026-08-08. Raw evidence: `research/FORK_SWEEP_RAW.md` — every cite.
 Discipline applied: 12 evidence-settleable items are SETTLED or assigned
 their measurement below, not brought to you; 27 silently-carried defaults

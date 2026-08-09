@@ -441,12 +441,14 @@ class AssignmentSchema(unittest.TestCase):
         # only be 0 or 1. It is kept as the anchor that the literal still
         # exists at all.)
         from packages.spine.statespec.model import REFINEMENT
-        self.assertNotIn(
-            "assign.stale_escalated",
-            {lit for lits in REFINEMENT.values() for lit in lits},
-            "assign.stale_escalated is now mapped to an action — the "
-            "escalation is no longer blocked, so BUILD it and rewrite "
-            "this witness to demand the seal")
+        mapped = {lit for lits in REFINEMENT.values() for lit in lits}
+        for lit in ("assign.stale_escalated", "assign.assigned",
+                    "assign.acknowledged"):
+            self.assertNotIn(
+                lit, mapped,
+                f"{lit} is now mapped to an action — the machinery is "
+                "arriving, so BUILD the seal and rewrite this witness "
+                "to demand it")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_literals WHERE "
                         "literal = 'assign.stale_escalated'")

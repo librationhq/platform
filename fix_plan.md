@@ -17,12 +17,14 @@ sorted; checked items are pruned once their proof is in the record.*
 ## Now (top unchecked item = next pass's work)
 
 > **⚡ Q-20 RE-RULED: ORTHOGONAL — BOTH AXES STAND (2026-08-09).** The
-> vocabulary door caught a P0 in MY OWN BRIEFING: the fork sweep's
-> `exchange/*.md` glob never descended into `exchange/sealed-lane/`, so I
-> told the founder AC-2's six were "never enumerated anywhere" — FALSE
-> (DIRECTED_FLOORS.md:31 enumerates the lifecycle six: initial notice ·
-> update · correction · clarify · reporter ride-back · affected-sample
-> ask). He ruled on my false premise; the door refused; I disclosed; he
+> vocabulary door caught a P0 in MY OWN BRIEFING: the Q-20 DOCKET'S OWN
+> `exchange/*.md` glob (2026-08-05; the sweep inherited its claim in good
+> faith) never descended into the lane subdirectories, so I told the
+> founder AC-2's six were "never enumerated anywhere" — FALSE
+> (sealed-lane/DIRECTED_FLOORS.md:31 enumerates the lifecycle six; AND
+> the nine authorization mutations were likewise already enumerated at
+> founder-lane/DIRECTED_FLOORS.md:26 — BOTH of the docket's absence
+> claims were false). He ruled on my false premise; the door refused; I disclosed; he
 > RE-RULED: his six are the TOPIC axis, orthogonal, both stand; AC-2
 > closes against its own lifecycle six. CURED same slice: 0085 re-scoped
 > honestly (header carries the whole record incl. my error), rows lead
@@ -3237,7 +3239,7 @@ sorted; checked items are pruned once their proof is in the record.*
       zero providers. The ×2-channel legs and the 6 send classes arrive
       with delivery.** The shortfall is TRIPWIRED, not quietly dropped:
       the gap is named here and must be named again in the close.
-      **AND NOW MEASURED: NEITHER LIST EXISTS IN CANON.** The phrase
+      **⚠ SUPERSEDED IN PART (vocabulary doors, 2026-08-09): BOTH lists DO exist in canon** — the nine at exchange/founder-lane/DIRECTED_FLOORS.md:26, the six at exchange/sealed-lane/DIRECTED_FLOORS.md:31 ('each lane saw one', MERGED_FLOORS_PROPOSAL.md:54); the measurement below was scoped by a glob that missed the lane subdirectories. Kept as written for the record: **AND NOW MEASURED (FALSELY): NEITHER LIST EXISTS IN CANON.** The phrase
       *"9 authorization mutations"* appears exactly once — in the AC row
       itself. Of the *"6 governed send classes"*, canon names THREE
       (clarify sends §5.6/U6 · verification/ride-back asks BP-6 · one at
@@ -9158,8 +9160,9 @@ sorted; checked items are pruned once their proof is in the record.*
   (2026-08-05), inherited downstream — the sweep and the card repeated
   it in good faith.
   --- ORIGINAL FRAMING (kept for the record; both absence claims
-  retracted above) --- **AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS
-  CANON NEVER ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
+  retracted above) ---
+  **Q-20 (P2) — AC-2's FLOOR NAMES TWO COUNTS WHOSE MEMBERS CANON NEVER
+  ENUMERATES.** [raised 2026-08-05, G-20 scope pass]. The ratified floor
   reads *"the 9-mutation × 3-lock × 2-channel matrix (54) AND the
   6-send-class × 3-lock matrix (18, deduped where cells coincide)"*.
   **Measured across ARCHITECTURE.md, GROUNDWORK.md, DECISIONS.md,

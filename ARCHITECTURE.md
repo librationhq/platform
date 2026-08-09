@@ -905,7 +905,8 @@ enumerated system-scoped namespaces (§5.9).
 redirect.* · correction.* · claim.* *(admitted to this prose list per
 D-059 — it sat in the authoritative table with no prose sibling, the
 same omission class)* · appeal.* · **card.\*** (`card.merged` ·
-`card.reopened` · `card.reterminalized` — card-level lifecycle only;
+`card.reopened` · `card.reterminalized` · `card.proof_finalized` —
+card-level lifecycle plus the terminal proof seal;
 disposition seals as `report.dispositioned`, its single home — cures W4A-3's
 double-home ambiguity) · **verification.\*** (ride-back sent · sample sent ·
 confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·

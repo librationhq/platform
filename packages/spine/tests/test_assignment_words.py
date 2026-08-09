@@ -71,10 +71,13 @@ class AssignmentWords(unittest.TestCase):
         import pathlib as _pl
         arch = _pl.Path(__file__).resolve().parents[3] / "ARCHITECTURE.md"
         text = arch.read_text()
-        i = text.find("this table is **AUTHORITATIVE**")
-        if i < 0:
-            i = text.find("AUTHORITATIVE")
-        block = text[max(0, i - 4000): i + 4000]
+        # Bound on the table's own unique delimiters (each occurs exactly
+        # once) — the third door proved a char-window swallowed the prose
+        # wildcard list the table's law outranks (21/79 vacuous).
+        i = text.find("THE CLOSED LITERAL TABLE")
+        j = text.find("A literal not in this table does not exist")
+        self.assertGreater(i, 0); self.assertGreater(j, i)
+        block = text[i:j]
         with self.conn.cursor() as cur:
             cur.execute("SELECT literal FROM spine.event_literals")
             missing = sorted(
