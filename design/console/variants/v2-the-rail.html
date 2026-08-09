@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V2 · THE RAIL — Libration Operator Console (design variant, fictional)</title>
+<style>
+  /* ============================================================
+     V2 · THE RAIL — spatial permanence. Three panes that never move:
+     LEFT  = the queues AND the refusals ("what didn't go" is never
+             buried — it holds permanent ground beside the waiting work);
+     CENTER= the evidence, read like a file;
+     RIGHT = the RESPONSIBILITY RAIL — owner · approval · expiry · YOUR
+             name — on screen at all times. You never act without seeing
+             whose act it is.
+     Presumed ≠ confirmed is TYPOGRAPHY: the honest-machine voice has its
+     own face (mono, spaced small caps) and presumption its own slope.
+     Fictional register throughout (@example.edu · 555-01xx).
+     ============================================================ */
+  :root{
+    --bg:#F4F4F1; --pane:#FFFFFF; --ink:#20242B; --soft:#565C66;
+    --line:#DEDED7; --strong:#B9B9AE;
+    --inst:#31517A; --inst-deep:#26405F;
+    --safe:#7C2B26; --crit:#A4232B; --urg:#8A5A14; --ok:#2E5E43;
+    --machine:#606672; --hold:#8A6D1F;
+    --raildark:#23262C;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg); color:var(--ink);
+    font:14.5px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+  .machinevoice{font-family:"SF Mono",ui-monospace,Menlo,monospace;
+    font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--machine)}
+
+  .sandbox{background:var(--ink); color:#EEEBE3; text-align:center;
+    font-size:12px; letter-spacing:.05em; padding:6px 10px}
+  .sandbox b{color:#F5C518}
+  .safety{background:#EFEAE2; border-bottom:1px solid var(--strong);
+    padding:8px 16px; text-align:center; font-size:13px}
+  .safety b{color:var(--safe); text-transform:uppercase; letter-spacing:.06em; font-size:12.5px}
+
+  .frame{display:grid; grid-template-columns:290px 1fr 264px; gap:0;
+    max-width:1360px; margin:0 auto; min-height:calc(100vh - 64px)}
+  @media (max-width:1020px){ .frame{grid-template-columns:1fr} }
+
+  /* ---------- LEFT: queues + refusals, permanent ground ---------- */
+  .left{border-right:1px solid var(--line); background:#FBFBF8; padding:18px 0 30px}
+  .left h1{font-size:15.5px; font-weight:700; padding:0 18px 4px}
+  .left .campus{font-size:11.5px; color:var(--soft); padding:0 18px 14px;
+    border-bottom:1px solid var(--line)}
+  .left h2{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--soft); font-weight:700; padding:16px 18px 6px}
+  .item{display:block; padding:9px 18px 9px 15px; border-left:3px solid transparent;
+    font-size:13.5px; line-height:1.35}
+  .item .t{font-weight:600}
+  .item .m{font-size:11.5px; color:var(--soft); margin-top:1px}
+  .item.critical{border-left-color:var(--crit)} .item.critical .t{color:var(--crit)}
+  .item.urgent{border-left-color:#C98A2B}
+  .item.presumed .t{font-style:italic}
+  .item.active{background:#EDF0F5; border-left-color:var(--inst)}
+  .item.shielded .t{color:var(--soft); font-weight:500}
+
+  .refusals{margin-top:6px; border-top:2px solid var(--strong); background:#F6F3EC}
+  .refusals h2{color:var(--hold)}
+  .ref{padding:8px 18px; font-size:12.5px; border-left:3px solid var(--hold)}
+  .ref b{display:block; font-size:12.5px}
+  .ref .why{color:var(--machine); font-size:11.5px}
+  .refnote{padding:10px 18px 0; font-size:11px; color:var(--soft); font-style:italic}
+
+  /* ---------- CENTER: the evidence file ---------- */
+  .center{background:var(--pane); padding:26px 30px 60px; min-width:0}
+  .crumb{font-size:11.5px; color:var(--soft); margin-bottom:14px}
+  .center h1{font-size:20px; font-weight:700}
+  .center .sub{font-size:12.5px; color:var(--soft); margin:4px 0 20px}
+  .block{border-top:1px solid var(--line); padding:16px 0}
+  .block h3{font-size:11px; letter-spacing:.13em; text-transform:uppercase;
+    color:var(--soft); font-weight:700; margin-bottom:10px}
+
+  /* typography carries epistemics */
+  .fact{margin-bottom:12px; max-width:640px}
+  .fact .body{font-size:14.5px}
+  .fact.confirmed .body{font-weight:500}
+  .fact.presumed .body{font-style:italic; color:#3A3F47}
+  .fact .prov{display:block; margin-top:2px}
+  .fact.presumed .prov b{color:var(--hold)}
+  .fact.withheld .body{color:var(--soft)}
+
+  .draft{background:#F8F7F3; border:1px solid var(--line); border-radius:8px;
+    padding:14px 16px; font-size:14px; max-width:640px}
+  .draft .to{font-size:12px; color:var(--soft); margin-bottom:6px}
+  .deliv{font-size:12.5px; color:var(--soft); max-width:640px; margin-top:10px}
+  .deliv b{color:var(--ink)}
+
+  .fates{max-width:640px; font-size:13px; margin-top:6px}
+  .fates .row{display:flex; gap:10px; padding:6px 0; border-bottom:1px dashed var(--line); flex-wrap:wrap}
+  .mk{font-weight:700} .mk.ok{color:var(--ok)} .mk.held{color:var(--hold)} .mk.ref{color:var(--safe)}
+
+  /* ---------- RIGHT: the responsibility rail ---------- */
+  .rail{background:var(--raildark); color:#D9D7CF; padding:20px 18px 30px;
+    font-size:12.5px}
+  .rail h2{font-size:10.5px; letter-spacing:.16em; text-transform:uppercase;
+    color:#9A978D; font-weight:700; margin:18px 0 8px}
+  .rail h2:first-child{margin-top:0}
+  .rail .you{background:#2C3038; border:1px solid #3C414B; border-radius:8px;
+    padding:10px 12px; margin-bottom:4px}
+  .rail .you b{color:#fff; font-size:13.5px; display:block}
+  .rail .you span{font-size:11.5px; color:#A9ADB6}
+  .kv{display:flex; justify-content:space-between; gap:8px; padding:5px 0;
+    border-bottom:1px solid #31353D}
+  .kv .k{color:#9A978D} .kv .v{color:#E6E4DC; text-align:right}
+  .kv .v.ok{color:#9CC5A9} .kv .v.warn{color:#E8B44C}
+  .railnote{font-size:11px; color:#8B8F98; margin-top:8px; line-height:1.45}
+  .sign{width:100%; margin-top:12px; background:var(--inst); color:#fff;
+    border:none; border-radius:8px; font:600 13.5px/1.2 inherit; padding:12px 14px;
+    box-shadow:inset 0 -2px 0 var(--inst-deep)}
+  .sign small{display:block; font-weight:500; font-size:10.5px; opacity:.85; margin-top:3px}
+  .freezelink{display:block; margin-top:22px; border:1px solid #4A3B34; background:#2A211D;
+    color:#E0B9A9; border-radius:8px; padding:11px 12px; font-size:12px; text-align:center}
+  .freezelink b{display:block; color:#E8B44C; letter-spacing:.12em; font-size:11px}
+  .railfoot{margin-top:20px; font-size:10.5px; color:#787C85}
+</style>
+</head>
+<body>
+
+<div class="sandbox"><b>SANDBOX</b> — non-production · every person and place is fictional · nothing here can reach a phone</div>
+<div class="safety"><b>Emergency now?</b> Call 911, then Campus Safety <span class="mono">555-0199</span> — this console is never the fastest way to a person in danger.</div>
+
+<div class="frame">
+
+  <!-- ============ LEFT ============ -->
+  <nav class="left">
+    <h1>Continuity Console</h1>
+    <div class="campus">Meridian Ridge College · Tuesday 20:04</div>
+
+    <h2>Waiting on a human · 7</h2>
+    <a class="item critical"><span class="t">Gas odor — Halvorsen Hall</span>
+      <div class="m">2 min · tripwire hit · facilities paged</div></a>
+    <a class="item urgent active"><span class="t">Water main — Cadwell Commons</span>
+      <div class="m">11 min · draft awaiting signature</div></a>
+    <a class="item presumed"><span class="t">Elevator entrapment? — Straka</span>
+      <div class="m">24 min · presumed only · no send can mint</div></a>
+    <a class="item"><span class="t">Heating — Wexler 300s</span><div class="m">1 h · routine</div></a>
+    <a class="item"><span class="t">Parking B lights</span><div class="m">2 h · routine</div></a>
+    <a class="item"><span class="t">Wi-Fi north quad</span><div class="m">3 h · routine</div></a>
+    <a class="item shielded"><span class="t">A case this seat may not read</span>
+      <div class="m machinevoice">routed to the conflict seat</div></a>
+
+    <!-- refusals hold permanent ground -->
+    <div class="refusals">
+      <h2>What did not go · today</h2>
+      <div class="ref"><b>2 endpoints suppressed at mint</b>
+        <div class="why">they had texted STOP — honored ahead of the roster mirror</div></div>
+      <div class="ref"><b>1 release refused — stale epoch</b>
+        <div class="why">audience predated a membership correction; re-approved by D. Rivera before re-send</div></div>
+      <div class="ref"><b>3 notices held — quiet hours</b>
+        <div class="why">routine class · released 07:00 · the hold is recorded on each</div></div>
+      <div class="refnote">Refusals are not errors. They are the machine keeping its word — so they live here, beside the work, never in a log nobody opens.</div>
+    </div>
+  </nav>
+
+  <!-- ============ CENTER ============ -->
+  <main class="center">
+    <div class="crumb">Queue → Case C-0847</div>
+    <h1>Water main break — Cadwell Commons</h1>
+    <div class="sub">Opened 19:47 from two member reports · urgency <b>URGENT</b> · everything below is a claim until a named human acts on it</div>
+
+    <div class="block">
+      <h3>The evidence, as claims</h3>
+      <div class="fact confirmed">
+        <span class="body">Water entering ground-floor kitchens; pressure loss on floors 1–2.</span>
+        <span class="prov machinevoice">CONFIRMED — two independent reports agree · facilities ack 19:52</span>
+      </div>
+      <div class="fact confirmed">
+        <span class="body">Cadwell houses 143 residents; dining serves ~300 at breakfast.</span>
+        <span class="prov machinevoice">CONFIRMED — SIS mirror · refreshed 41 min ago</span>
+      </div>
+      <div class="fact presumed">
+        <span class="body">The Perkins Annex boiler loop may share the shutoff.</span>
+        <span class="prov machinevoice"><b>PRESUMED</b> — model inference from the plumbing plan · no human confirmation · stated so you can see the edge of the machine’s knowledge</span>
+      </div>
+      <div class="fact withheld">
+        <span class="body">Reporter identities are withheld from this seat.</span>
+        <span class="prov machinevoice">WITHHELD — you act on the incident, not the person · the sealed record binds for everyone</span>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>The draft — prepared is not delivered</h3>
+      <div class="draft">
+        <div class="to">To <b>residents of Cadwell Commons</b> · SMS first, email fallback</div>
+        “Water service to Cadwell Commons is interrupted while a main is repaired.
+        Kitchens close at 21:00 tonight; breakfast moves to Hargrove Hall.
+        Updates will follow here. — Meridian Ridge Facilities”
+      </div>
+      <div class="deliv"><b>What “sent” will mean:</b> gateway_accepted — a carrier taking the message — and nothing more.
+      This console never claims a message was read. Quiet hours (22:00–07:00) would hold a routine notice;
+      this urgent one overrides, and the override is recorded with the class that earned it.</div>
+    </div>
+
+    <div class="block">
+      <h3>Yesterday’s notice, resolved — every fate on the record</h3>
+      <div class="fates">
+        <div class="row"><span class="mk ok">✓ 138</span> gateway_accepted <span class="machinevoice">· the most we will ever claim</span></div>
+        <div class="row"><span class="mk held">◦ 2</span> suppressed at mint <span class="machinevoice">· endpoints that said STOP</span></div>
+        <div class="row"><span class="mk ref">✕ 1</span> release refused — stale authorization epoch <span class="machinevoice">· re-approved, then re-sent</span></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ RIGHT: RESPONSIBILITY, ALWAYS ON SCREEN ============ -->
+  <aside class="rail">
+    <h2>This seat</h2>
+    <div class="you"><b>R. Okafor</b><span>operations · on-call · every act signs this name</span></div>
+
+    <h2>This case</h2>
+    <div class="kv"><span class="k">Owner</span><span class="v">R. Okafor</span></div>
+    <div class="kv"><span class="k">Approval</span><span class="v warn">unsigned</span></div>
+    <div class="kv"><span class="k">Audience</span><span class="v">143 of cap 150</span></div>
+    <div class="kv"><span class="k">Second approver</span><span class="v">not required (≤150)</span></div>
+    <div class="kv"><span class="k">Expiry</span><span class="v">on resolution · else 7 d</span></div>
+    <div class="kv"><span class="k">Epoch</span><span class="v ok">fresh</span></div>
+    <div class="railnote">Signing is taking responsibility for 143 interruptions. The rail exists so that fact is on screen at the moment of the act — never a click away.</div>
+    <button class="sign">Hold to sign &amp; send<small>signs as R. Okafor · reason required · recorded forever</small></button>
+
+    <h2>The platform</h2>
+    <div class="kv"><span class="k">Sends</span><span class="v ok">OPEN</span></div>
+    <div class="kv"><span class="k">Model breaker</span><span class="v ok">CLOSED</span></div>
+    <div class="kv"><span class="k">AI spend</span><span class="v mono">$41.63 / $200</span></div>
+    <div class="kv"><span class="k">Record chain</span><span class="v ok">verified 19:42</span></div>
+
+    <a class="freezelink"><b>⛔ THE KILL SWITCH</b>
+      opens the freeze drawer — name + reason demanded by the schema itself; every throw an unerasable episode</a>
+
+    <div class="railfoot">V2 · THE RAIL — spatial permanence: the refusals hold ground on the left, responsibility holds ground on the right, and neither ever scrolls away. Fictional register throughout.</div>
+  </aside>
+
+</div>
+</body>
+</html>
