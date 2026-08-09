@@ -37,8 +37,21 @@ sorted; checked items are pruned once their proof is in the record.*
 > is COVENANT-CORRECT (even a confession's re-notify carries a human's
 > signature, and the endpoint-suppression + shield walks come free on the
 > existing path). So C1 = {recipient-snapshot mint · human approval ·
-> safety_adjacent notice · the never-held send} — a full signed-delivery
-> slice. Design is now clear; the next firing builds it.
+> safety_adjacent notice · the never-held send}.
+> **C1 ARCHITECTURE DECIDED — MEASUREMENT CLOSED (2026-08-10):** the
+> signed-snapshot path exists for AUDIENCES COMPUTED FROM A CARD (the
+> human signs WHO is included). A harm_correction is NOT that: the named
+> human who minted the correction.issued event, NAMING the harmed people,
+> IS the signature — a second snapshot-approval would be signing the same
+> fact twice. So C1 = `deliver_correction(correction_event)`: reads the
+> sealed harm_correction, resolves harmed_recipients → member_contacts
+> endpoints (reusing send.py's suppression + shield walk), delivers
+> classed safety_adjacent (never-held, parallel, and — per Q-38 — riding
+> the emergency carve-out over the harmed person's OWN opt-out, because
+> telling someone our guidance harmed them is safety, not marketing),
+> seals the delivery + a correction.reach_expired path for the unreached.
+> The one real cost — it shares endpoint-resolution with send.py — is a
+> factor-out the door will weigh. NEXT FIRING BUILDS, no more measuring.
 > **C2 — THE CONFESSION ORDERING (D-031 floored release): DOCKETED, NOT
 > PREMATURELY BUILT.** The ordering guard blocks LIBRATION'S OWN OUTWARD
 > EXPLANATION (status-page postmortem, operator broadcast, proactive
