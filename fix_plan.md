@@ -50,8 +50,23 @@ sorted; checked items are pruned once their proof is in the record.*
 > the emergency carve-out over the harmed person's OWN opt-out, because
 > telling someone our guidance harmed them is safety, not marketing),
 > seals the delivery + a correction.reach_expired path for the unreached.
-> The one real cost — it shares endpoint-resolution with send.py — is a
-> factor-out the door will weigh. NEXT FIRING BUILDS, no more measuring.
+> **CORRECTION (the schema disproved the shortcut):** delivery_
+> projections.notice_id is NOT NULL with a hard FK to spine.notices, and
+> send.py refuses a notice with no approved signed snapshot. So a
+> confession's delivery record CANNOT exist without a real notice — the
+> direct-reach architecture is schema-blocked. C1 is therefore a full
+> HARM_CORRECTION NOTICE-MINT: mint an audience of exactly the
+> harmed_recipients + a snapshot whose traces resolve to them + a notice
+> classed safety_adjacent + an approval whose signature IS the
+> correction.issued human (not a second sign-off) + the never-held send.
+> It reuses the assess_and_draft / record_approval / run_send pipeline
+> rather than hand-rolling — a genuinely multi-part slice, the largest
+> remaining honesty-backlog piece. It gets a DEDICATED build (a clean
+> fresh firing beats half-rolling a covenant-critical notice-mint at
+> session depth — the rushed-defect pattern the doors keep catching). The
+> honest sub-order: (C1a) the harmed-audience+snapshot mint · (C1b) the
+> correction-as-approval binding · (C1c) the safety-classed never-held
+> send + reach tally. RED-first + door each.
 > **C2 — THE CONFESSION ORDERING (D-031 floored release): DOCKETED, NOT
 > PREMATURELY BUILT.** The ordering guard blocks LIBRATION'S OWN OUTWARD
 > EXPLANATION (status-page postmortem, operator broadcast, proactive
