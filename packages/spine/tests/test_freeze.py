@@ -21,6 +21,18 @@ brand-new campus OPEN moves nothing, while a brand-new campus that
 arrives FROZEN is the throw. Which is also why the fixtures below SEAT
 through `_seat` rather than calling `set_freeze` twice: seating is not
 an act, and since the cure the schema can tell.
+
+And a FIFTH door later they are aimed at the absence itself. The fourth
+door's arrival test was a reading of a store's ABSENCE, and on the
+PLATFORM store that absence could be MANUFACTURED — nothing stopped a
+`DELETE FROM spine.send_policy WHERE policy_key = 'global_send_freeze'`,
+so a delete-then-insert walked in as a "lift" no human threw. The cure
+is the guards the campus store already had, so the witnesses split in
+two: the platform row's DELETE, TRUNCATE and re-key are REFUSED BY NAME
+(and its arrival is therefore not a case any more — it cannot happen),
+and the campus row's arrival test grows its second half, because an
+arrival that moves nothing is a non-act like any other and is refused
+with the same sentence.
 """
 import pathlib, sys, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -38,15 +50,20 @@ GLOBAL_UPSERT = ("INSERT INTO spine.send_policy (policy_key, value, "
                  "(policy_key) DO UPDATE SET value = EXCLUDED.value")
 #: campuses that exist ONLY for the arrival witness. It needs a freeze
 #: store with NO ROW, and the campus switch may never be DELETEd — so the
-#: rowless campus has to be a fresh one, not a cleared one.
+#: rowless campus has to be a fresh one, not a cleared one. `refused` is
+#: the fifth door's half: an arrival that moves nothing is a non-act.
 ARRIVALS = (("00000000-0000-4000-8000-0000000000a1", "arrives-open",
-             False, []),
+             False, True, []),
             ("00000000-0000-4000-8000-0000000000a2", "arrives-frozen",
-             True, [("frozen",)]))
+             True, False, [("frozen",)]))
 #: the re-key target. Deliberately NOT a real campus: the guard refuses
 #: the write before the foreign key ever looks, which is the point — a
 #: re-key is refused for being one, not for where it was aimed.
 OTHER_CAMPUS = "00000000-0000-4000-8000-0000000000ff"
+#: the platform store's re-key target. Both directions are probed, and
+#: `quiet_hours` (0075, re-worded by 0082) is the other end: a REAL
+#: ratified policy row being renamed into the switch, not a phantom.
+OTHER_KEY = "not_the_switch_at_all"
 
 
 class FreezeEpisodes(unittest.TestCase):
@@ -148,19 +165,23 @@ class FreezeEpisodes(unittest.TestCase):
                     "UPDATE spine.tenant_send_freeze SET frozen = true "
                     f"WHERE tenant_id = '{T}'",
                     "INSERT INTO spine.tenant_send_freeze (tenant_id, "
-                    f"frozen) VALUES ('{T}', true)",
-                    # the INSERT arm of the GLOBAL store, which the first
-                    # bind missed: DELETE the ratified row and INSERT a
-                    # frozen one and the switch is thrown by an UPDATE
-                    # that never happened. (The refusal beats the primary
-                    # key here because a BEFORE trigger runs ahead of the
-                    # uniqueness check — the row never reaches the index.)
-                    "INSERT INTO spine.send_policy (policy_key, value, "
-                    "ratified_by, ratified_at) VALUES ('global_send_"
-                    "freeze', '{\"frozen\": true}', 'nobody at all', "
-                    "'2026-08-08')"):
+                    f"frozen) VALUES ('{T}', true)"):
             self._refused(psycopg.errors.RaiseException,
                           "the gravest switch is never anonymous", sql)
+        # THE FIFTH DOOR TOOK THE FOURTH CASE AWAY, and the deletion is
+        # the point. The PLATFORM store's INSERT arm was guarded here by
+        # name, because DELETE-the-ratified-row-then-INSERT-a-frozen-one
+        # throws the switch with an UPDATE that never happened. That
+        # sequence is now refused AT THE DELETE (the witness below), so
+        # the row is always there and this INSERT can only ever be a
+        # duplicate key — which is a refusal the schema already had.
+        # Witnessed anyway, and by its own name: the seat that used to
+        # answer here is gone, so something has to still be answering.
+        self._refused(psycopg.errors.UniqueViolation, "send_policy_pkey",
+                      "INSERT INTO spine.send_policy (policy_key, value, "
+                      "ratified_by, ratified_at) VALUES ('global_send_"
+                      "freeze', '{\"frozen\": true}', 'nobody at all', "
+                      "'2026-08-08')")
 
     def test_a_named_bare_sql_flip_WRITES_THE_EPISODE_ITSELF(self):
         """The bind, proven the only way it can be: no `set_freeze` in
@@ -402,55 +423,55 @@ class FreezeEpisodes(unittest.TestCase):
         about that campus — entered its history as an UNFREEZE that never
         happened, and the apply harness's own seeding probe manufactured
         exactly one. A store with no row is not a store with no STATE.
-        The FENCE reads the absence (send.py's two COALESCEs) and reads
-        the two stores in OPPOSITE directions, so the arrival test is the
-        fence's reading: a campus row that arrives OPEN moves nothing and
-        one that arrives FROZEN is the throw — and on the platform, whose
-        absence reads FROZEN, it is the other way round."""
-        for tenant, slug, frozen, episodes in ARRIVALS:
+        The FENCE reads the absence (send.py's two COALESCEs), so the
+        arrival test is the fence's reading: a campus row that arrives
+        FROZEN is the throw, and one that arrives OPEN moves nothing —
+        and since the FIFTH door, moving nothing is REFUSED BY NAME on
+        this arm too, exactly as it is on an UPDATE. The platform half of
+        this witness is gone with the path it measured: that store's row
+        can no longer be absent, so it can no longer arrive (see
+        `test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED`)."""
+        for tenant, slug, frozen, refused, episodes in ARRIVALS:
             with self.conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO spine.tenants (tenant_id, slug, "
                     "display_name, synthetic) VALUES (%s,%s,%s,true)",
                     (tenant, f"q25-{slug}",
                      f"Q-25 Arrival College ({slug}, synthetic)"))
-            set_freeze(self.conn, actor_ref=f"arrival-{slug}",
-                       reason=f"probe: a campus row {slug}", frozen=frozen,
-                       tenant_id=tenant)
+            if refused:
+                with self.assertRaisesRegex(
+                        psycopg.errors.RaiseException,
+                        "already where you are putting it",
+                        msg="a brand-new campus was SEATED OPEN and the "
+                            "write landed — the fence already reads that "
+                            "campus as open, so the row records an act "
+                            "that never happened"):
+                    set_freeze(self.conn, actor_ref=f"arrival-{slug}",
+                               reason=f"probe: a campus row {slug}",
+                               frozen=frozen, tenant_id=tenant)
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.tenant_send_freeze "
+                            "WHERE tenant_id = %s", tenant)[0][0], 0,
+                    "the refused arrival left a row behind")
+            else:
+                set_freeze(self.conn, actor_ref=f"arrival-{slug}",
+                           reason=f"probe: a campus row {slug}",
+                           frozen=frozen, tenant_id=tenant)
+                # and the BEFORE seat still STAMPS on arrival: there is no
+                # OLD to hold, so the row and its episode name the same
+                # human because both were written from the same GUCs.
+                self.assertEqual(
+                    self._q("SELECT thrown_by, reason FROM "
+                            "spine.tenant_send_freeze WHERE tenant_id = %s",
+                            tenant)[0],
+                    (f"arrival-{slug}", f"probe: a campus row {slug}"),
+                    "the arriving row was not stamped with the named human")
             self.assertEqual(
                 self._q("SELECT action FROM spine.send_freeze_episodes "
                         "WHERE tenant_id = %s", tenant), episodes,
                 "the arrival test is not the fence's reading — a campus "
                 "with no row is NOT FROZEN, so only a row arriving FROZEN "
                 "moved anything")
-            # and the BEFORE seat still STAMPS on arrival: there is no OLD
-            # to hold, and on the open arrival the row is the ONLY record
-            # of who seated it, because no episode was written (correctly).
-            self.assertEqual(
-                self._q("SELECT thrown_by, reason FROM "
-                        "spine.tenant_send_freeze WHERE tenant_id = %s",
-                        tenant)[0],
-                (f"arrival-{slug}", f"probe: a campus row {slug}"),
-                "the arriving row was not stamped with the named human")
-        # THE PLATFORM STORE, mirrored — its absence reads FROZEN. This
-        # one is reachable because the global row may lawfully be DELETEd:
-        # deleting it fails CLOSED and loudly, which is exactly why it
-        # carries no delete guard while the campus row does.
-        for value, actor, episodes in (
-                ('{"frozen": true}', "arrival-global-frozen", []),
-                ('{"frozen": false}', "arrival-global-open",
-                 [("unfrozen",)])):
-            with self.conn.cursor() as cur:
-                cur.execute("DELETE FROM spine.send_policy WHERE "
-                            "policy_key = 'global_send_freeze'")
-            self._named(actor, "probe: the platform row arrives",
-                        GLOBAL_UPSERT, value)
-            self.assertEqual(
-                self._q("SELECT action FROM spine.send_freeze_episodes "
-                        "WHERE actor_ref = %s", actor), episodes,
-                "a platform row arriving FROZEN moved nothing (a missing "
-                "row already reads frozen) and a row arriving OPEN is the "
-                "LIFT — this store read its own absence backwards")
 
     def test_the_campus_SWITCH_is_LIFTED_not_DELETED(self):
         """Q-25's ruling says the history is never DELETEd, and that was
@@ -478,6 +499,63 @@ class FreezeEpisodes(unittest.TestCase):
         set_freeze(self.conn, actor_ref="dean-rivera", tenant_id=T,
                    reason="probe done; lifting the way an unfreeze is done",
                    frozen=False)
+
+    def test_the_PLATFORM_SWITCH_is_LIFTED_not_DELETED(self):
+        """THE FIFTH DOOR'S FINDING, and the root the four before it kept
+        cornering. The campus switch got all three guards; the platform
+        switch got a written excuse — deleting it fails CLOSED (a missing
+        row reads FROZEN and every epoch read refuses), so it was left
+        open. But the fourth door's arrival test READS that absence, and
+        an absence anyone can manufacture is a fact anyone can fabricate:
+        DELETE the ratified row and INSERT one saying `false`, and the
+        log records an UNFREEZE that no human threw, signed with whatever
+        name the writer declared. The absence is now unmanufacturable, so
+        that sequence is refused AT THE DELETE — the first probe below IS
+        the fabrication, stopped at its first statement."""
+        value = ("SELECT value->>'frozen' FROM spine.send_policy WHERE "
+                 "policy_key = 'global_send_freeze'")
+        before = self._q(value)[0][0]
+        for sql in ("DELETE FROM spine.send_policy WHERE policy_key = "
+                    "'global_send_freeze'",
+                    "TRUNCATE spine.send_policy",
+                    # both directions, because a re-key is two things at
+                    # once: the switch leaving its key, and some other
+                    # ratified row arriving at it wearing its name.
+                    "UPDATE spine.send_policy SET policy_key = "
+                    f"'{OTHER_KEY}' WHERE policy_key = 'global_send_freeze'",
+                    "UPDATE spine.send_policy SET policy_key = "
+                    "'global_send_freeze' WHERE policy_key = 'quiet_hours'"):
+            self._refused(psycopg.errors.RaiseException,
+                          "an unfreeze is an UPDATE to false", sql)
+        # and the replica-mode bypass, probed shut the day the guard lands
+        # (the F-2 lesson: ENABLE ALWAYS). SET LOCAL, so the role dies
+        # with the aborted transaction and no later witness inherits it.
+        with self.assertRaisesRegex(psycopg.errors.RaiseException,
+                                    "an unfreeze is an UPDATE to false"):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                cur.execute("SET LOCAL session_replication_role = replica")
+                cur.execute("DELETE FROM spine.send_policy WHERE "
+                            "policy_key = 'global_send_freeze'")
+        self.assertEqual(
+            self._q("SELECT count(*), max(value->>'frozen') FROM "
+                    "spine.send_policy WHERE policy_key = "
+                    "'global_send_freeze'")[0], (1, before),
+            "the platform switch's row moved under the refusals above — "
+            "its absence is manufacturable again and the arrival test "
+            "reads a fabrication")
+        # the OTHER policy rows are ordinary ratified policy and stay
+        # deletable: the guard names the switch, not the table. (Rolled
+        # back, so the seeded ceiling is there for every other witness —
+        # the same shape test_spend's probe uses.)
+        with self.conn.transaction() as tx, self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.send_policy WHERE policy_key = "
+                        "'ai_spend_ceiling'")
+            deleted = cur.rowcount
+            raise psycopg.Rollback(tx)
+        self.assertEqual(deleted, 1,
+                         "the delete guard widened past the switch — an "
+                         "ordinary policy row is not the kill switch, and "
+                         "this table is where both live")
 
 
 if __name__ == "__main__":

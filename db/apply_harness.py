@@ -1168,36 +1168,50 @@ def main() -> int:
         # only on its log. Seated NAMED first, because a BEFORE DELETE row
         # trigger over zero rows never fires and the refusal below would
         # be a probe of nothing.
-        # AND THIS SEAT IS ITSELF THE FOURTH DOOR'S WITNESS. It is the
-        # FIRST row this campus has ever had, and it arrives at `false` —
-        # which changes nothing, because the fence reads a missing campus
-        # row as NOT FROZEN. Before the cure it recorded an 'unfrozen'
-        # EPISODE: this harness manufactured a lift that never happened,
-        # in the very table it was proving honest. Zero, now, and the
-        # assertion is what stops it coming back.
+        # AND THIS SEAT IS ITSELF THE FOURTH AND FIFTH DOORS' WITNESS. It
+        # is the FIRST row this campus has ever had. Arriving at `false`
+        # changes NOTHING — the fence reads a missing campus row as NOT
+        # FROZEN — and the fourth door caught this harness recording that
+        # non-act as an 'unfrozen' EPISODE, manufacturing a lift that
+        # never happened in the very table it was proving honest. The
+        # fifth door took the other half: a write that moves nothing is
+        # refused BY NAME on the UPDATE arm, so it is refused on this one
+        # too. So the seat-open is now a REFUSAL probe…
+        psql("SET app.freeze_actor = 'harness';"
+             "SET app.freeze_reason = 'probe: seating a rowless campus "
+             "open';"
+             "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
+             f" thrown_by, reason) VALUES ('{TENANT}', false, 'harness',"
+             " 'probe: seating a rowless campus open');",
+             user="postgres", expect_fail=True,
+             named="this switch is already where you are putting it")
+        # …and the row the DELETE probe needs arrives the only way a first
+        # row lawfully can: FROZEN, which IS the throw, and which IS one
+        # episode.
         psql("SET app.freeze_actor = 'harness';"
              "SET app.freeze_reason = 'probe: the campus switch has a row "
              "to guard';"
              "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
-             f" thrown_by, reason) VALUES ('{TENANT}', false, 'harness',"
-             " 'probe: the campus switch has a row to guard')"
-             " ON CONFLICT (tenant_id) DO NOTHING;", user="postgres")
+             f" thrown_by, reason) VALUES ('{TENANT}', true, 'harness',"
+             " 'probe: the campus switch has a row to guard');",
+             user="postgres")
         assert psql("SELECT count(*) FROM spine.tenant_send_freeze WHERE"
                     f" tenant_id = '{TENANT}';", user="postgres") == "1", \
             "the campus switch has no row — the DELETE probe below would " \
             "refuse nothing and read green"
         assert psql("SELECT count(*) FROM spine.send_freeze_episodes WHERE"
                     f" scope = 'tenant' AND tenant_id = '{TENANT}';",
-                    user="postgres") == "0", \
-            "seating a rowless campus OPEN was recorded as an UNFREEZE — " \
-            "the arrival test is not the fence's reading again"
+                    user="postgres") == "1", \
+            "a campus's FIRST row arriving FROZEN is the throw and must " \
+            "be exactly one episode — no more (a double-counted upsert) " \
+            "and no fewer (an arrival read as a non-act)"
         # …and the same seat's other direction, on a campus that has one:
         # a re-statement of a switch that is already where it is being put
         # is REFUSED BY NAME, instead of being passed over while the human
         # who wrote it is never told their words went nowhere.
         psql("SET app.freeze_actor = 'harness';"
              "SET app.freeze_reason = 'probe: this write moves nothing';"
-             "UPDATE spine.tenant_send_freeze SET frozen = false WHERE "
+             "UPDATE spine.tenant_send_freeze SET frozen = true WHERE "
              f"tenant_id = '{TENANT}';", user="postgres", expect_fail=True,
              named="this switch is already where you are putting it")
         psql("SET app.freeze_actor = 'harness';"
@@ -1223,16 +1237,50 @@ def main() -> int:
              f"'00000000-0000-4000-8000-0000000000ff' WHERE tenant_id = "
              f"'{TENANT}';", user="postgres", expect_fail=True,
              named="never a re-key")
+        # THE FIFTH DOOR'S CURE: the same three on the PLATFORM store,
+        # whose absence the arrival test READS. Unguarded, a DELETE (or a
+        # TRUNCATE, or an UPDATE re-keying the row away) manufactured the
+        # absence, and the INSERT after it entered the log as a LIFT no
+        # human threw. The first probe below IS that fabrication, refused
+        # at its first statement.
+        psql("DELETE FROM spine.send_policy WHERE policy_key = "
+             "'global_send_freeze';", user="postgres", expect_fail=True,
+             named="an unfreeze is an UPDATE to false")
+        psql("SET session_replication_role=replica;"
+             "DELETE FROM spine.send_policy WHERE policy_key = "
+             "'global_send_freeze';", user="postgres", expect_fail=True,
+             named="an unfreeze is an UPDATE to false")
+        psql("TRUNCATE spine.send_policy;", user="postgres",
+             expect_fail=True, named="an unfreeze is an UPDATE to false")
+        # both directions, and no GUCs on either: a key is a policy row's
+        # IDENTITY, so the re-key guard fires ahead of the naming one
+        # (trigger name order) and these refusals are its own.
+        psql("UPDATE spine.send_policy SET policy_key = 'not_the_switch' "
+             "WHERE policy_key = 'global_send_freeze';", user="postgres",
+             expect_fail=True, named="never a re-key")
+        psql("UPDATE spine.send_policy SET policy_key = "
+             "'global_send_freeze' WHERE policy_key = 'quiet_hours';",
+             user="postgres", expect_fail=True, named="never a re-key")
+        # and the campus switch is left the way an unfreeze is done —
+        # which is also the proof that a row this guarded is still
+        # LIFTABLE: the guards refuse the erasure, never the act.
+        psql("SET app.freeze_actor = 'harness';"
+             "SET app.freeze_reason = 'probe done; lifting the way an "
+             "unfreeze is done';"
+             "UPDATE spine.tenant_send_freeze SET frozen = false WHERE "
+             f"tenant_id = '{TENANT}';", user="postgres")
         print("• the gravest switch (0083): an UNNAMED flip refused BY "
               "NAME · the NAMED flip lands and its two episodes appear "
               "without anyone inserting one (the bind) · episode DELETE "
-              "refused BY NAME · a rowless campus SEATED OPEN records "
-              "NOTHING (the arrival test is the FENCE's reading) · a "
-              "re-statement that moves NEITHER switch refused BY NAME · "
-              "the CAMPUS SWITCH's own DELETE, TRUNCATE and RE-KEY "
-              "refused BY NAME (an unfreeze is an UPDATE) · BOTH DELETEs "
-              "still refused under session_replication_role=replica "
-              "(ENABLE ALWAYS)")
+              "refused BY NAME · a rowless campus SEATED OPEN refused BY "
+              "NAME and its FROZEN arrival is exactly ONE episode (the "
+              "arrival test is the FENCE's reading) · a re-statement that "
+              "moves NEITHER switch refused BY NAME · BOTH SWITCHES' own "
+              "DELETE, TRUNCATE and RE-KEY refused BY NAME (an unfreeze "
+              "is an UPDATE) — so the platform row's ABSENCE cannot be "
+              "manufactured · ALL THREE DELETEs (the log, the campus "
+              "switch, the platform switch) still refused under "
+              "session_replication_role=replica (ENABLE ALWAYS)")
         # 0078's re-witness — the ruled word lands; an unruled one dies
         # by the constraint's own name.
         psql("INSERT INTO spine.reports (tenant_id, card_id, "

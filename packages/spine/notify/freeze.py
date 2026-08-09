@@ -31,7 +31,14 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     this only when it has to move; a caller that means an ACT calls it
     and lets the refusal be heard. The fence's reading is the reading
     that counts when there is no row: a missing campus row is NOT FROZEN,
-    a missing platform row is FROZEN (send.py's two COALESCEs)."""
+    a missing platform row is FROZEN (send.py's two COALESCEs).
+    **AND SINCE THE FIFTH DOOR THAT COVERS AN ARRIVAL TOO**: calling this
+    with `frozen=False` on a campus that has no row yet is refused by the
+    same sentence, because the fence already reads that campus as open —
+    a first row seated OPEN is a non-act wearing an INSERT. A campus's
+    first row lands only on its first throw. The platform row cannot be
+    absent at all any more (0083 refuses its DELETE, TRUNCATE and
+    re-key), so `tenant_id=None` is always an UPDATE."""
     if not actor_ref or not reason:
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
@@ -53,7 +60,9 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
             if cur.rowcount != 1:
                 # the ratified row (0067) is missing: the fence reads it
                 # to decide whether bytes may move, so a silent no-op
-                # here would report a freeze that was never thrown.
+                # here would report a freeze that was never thrown. Since
+                # the fifth door this is a belt against a database BELOW
+                # 0083 — from 0083 on, the row's absence cannot be made.
                 raise RuntimeError(
                     f"the global_send_freeze row is missing (rows touched: "
                     f"{cur.rowcount}) — the switch was NOT thrown")
