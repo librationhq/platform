@@ -16,6 +16,24 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ Q-25 CLOSED — SIX DOORS, ADMIT AT THE SIXTH (2026-08-09).** The
+> named-human kill switch is DONE: thrown_by + reason NOT NULL on the
+> campus store; every flip of either store an unerasable EPISODE written
+> by the SCHEMA itself (GUC-named, refusing anonymity); transitions not
+> statements (the fence's own reading of arrival); neither store's row
+> deletable, truncatable, or re-keyable — the absence that once fooled
+> the arrival test is unmanufacturable. Five refusals each cornered the
+> class (statement-vs-transition; ON CONFLICT double-writes; the
+> fence-reading; the identity guards); the sixth door ran ~90 live
+> probes across MERGE/COPY/CTE/views/replica/deferred/races/savepoints
+> and found NOTHING — every prior hold standing, the honest-line
+> independently reproduced (pins ✓, harness GREEN, 865 OK), zero
+> overclaims (one under-claim noted). Two P3 observations recorded by
+> the door as rightly-traded/disclosed (DO NOTHING's silent skip — the
+> writer's own keyword asking for silence, witnessed; owner-level direct
+> episode INSERT — the standing disclosed superuser ceiling). The
+> cure-spec blocks above this entry are HISTORY of the chain, kept.
+
 > **⚡⚡ FOUNDER RULINGS — 2026-08-09 morning (card 8): THE DESIGN CHARGE +
 > THE CONFESSION TRADES RATIFIED + THE PURGE.**
 > ① **DOCKER: FULL PURGE AUTHORIZED** — he chose it knowing it resets all
