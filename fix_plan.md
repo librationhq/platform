@@ -16,6 +16,29 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ FOUNDER RULINGS — 2026-08-09 (card 9): THE FINAL DRAFT'S REFERENCE
+> IS HIS HAND.** ① **THE DESIGN:** synthesis of N1/N2/N3 **+ the sister
+> demo repo as the taste reference** — his words: he crafted the demo
+> "with hand, with care … simplicity, cleanliness, beauty, the UI
+> elements, the placement of buttons, the way text is written minimally
+> and to the point." PROCESS HE COMMANDED: study the demo → ONE final
+> beautiful draft (demo-inspired synthesis) → his review → one commanded
+> re-iteration → THEN the lock ("consequential; second and third order
+> consequences; highly disciplined, crafted, step by step, meticulous").
+> Step 1 (this firing): the demo design-language STUDY, committed as the
+> record. Step 2 (next firing, full freshness): the final draft.
+> ② **REAL-WIRE SITTING COMMITTED:** the 1800s cap edit + the Fireworks
+> account/key are HIS in-sitting actions (Moonshot + Twilio/SES
+> deliberately deferred). I rematerialize on the cap's landing; the K3
+> A/B unlocks on the key. ③ **Q-18 RATIFIED:** `assign.assigned` +
+> `assign.acknowledged` enter the closed vocabulary as his literals
+> (permanent; assign.stale_escalated keeps its meaning) — the resolve
+> track's quiet veto ENDS; build slice queued (0084, RED-first, door).
+> ④ **Q-20 SEEDED AS RULED:** emergency_alert · safety_notice ·
+> service_disruption · health_advisory · administrative_required ·
+> community_notice — SEED-AWAITING-RATIFICATION rows anchored on canon's
+> three named classes; AC-2 becomes closable; build slice queued.
+
 > **✅ Q-25 CLOSED — SIX DOORS, ADMIT AT THE SIXTH (2026-08-09).** The
 > named-human kill switch is DONE: thrown_by + reason NOT NULL on the
 > campus store; every flip of either store an unerasable EPISODE written
