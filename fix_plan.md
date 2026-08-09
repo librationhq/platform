@@ -16,6 +16,34 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ harm_correction A+B DONE — DOOR ADMIT (2026-08-10).** A: the
+> confession is never quiet-held / never queued / never refused for a
+> missing clock (cascade). B: corrections are append-only pointing-back
+> events (correction.issued), never edits, human-only, refusing
+> anonymity + correction-of-nothing, classing as harm_correction when
+> harmed people are named. Both honest half-builds — the payload carries
+> NO reached-claim, so presumed≠confirmed holds ("records the naming,
+> does not pretend anyone was told" — the door judged the seam gap NOT
+> 'worse than none'). CURES landed post-door: R3 (all-empty harmed refs
+> now FAIL LOUD, witnessed — the safety floor never fails quiet), R4
+> (correction.py docstring no longer claims the wiring exists), R2 (the
+> parallel witness's 677 miscitation fixed).
+> **⚡ PIECE C CARRIES (the door's R1 — load-bearing DESIGN, recorded so
+> it is not silently omitted):** (1) the RE-NOTIFY WIRING — a production
+> path that consumes B's harm_correction bool and re-notifies through A's
+> never-held delivery (zero callers today); (2) THE SAFETY-URGENCY
+> CLASSING canon names at ARCHITECTURE:638 — a harm_correction must be
+> classed AT THE SAFETY FLOOR (the existing `safety_adjacent`), not just
+> carry a quiet-override boolean, so §8.1 PAGING + the 677-680
+> coherence-escalation come along (piece A's flag is behaviorally
+> identical to safety_adjacent in plan_channels but is INERT outside it —
+> a piece-C maker must set the class, not only the flag); (3) THE
+> CONFESSION ORDERING (D-031 floored release — block our own outward
+> explanation until the harmed are reached; the named-human terminal;
+> the D-034 7y reach-ref clock into spine.retention_clocks); (4) the
+> dispatching/notice_active fence gap dispatch.py already flags as the
+> re-notify's real landing zone.
+
 > **✅ ROUTER BUILDS 1–3 CLOSED — RE-DOOR ADMIT (2026-08-09 night).**
 > fc0dc98 (OPENAI_COMPAT adapter) · adf14bc (openai factory +
 > model_served on both wires) · 8fd62c8 (router.py: the registry as the

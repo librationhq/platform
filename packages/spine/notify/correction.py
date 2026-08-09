@@ -3,10 +3,14 @@ EDITS. When guidance we sent turns out to have harmed a person, we do not
 rewrite the record: we append a `correction.issued` event that POINTS
 BACK at the event it corrects, carries a named human's reason, and — when
 the correction concerns people our guidance harmed — names those
-`harmed_recipients`. That naming is the classing that makes the re-notify
-a harm_correction: it rides piece A's never-quiet-held, never-queued
-delivery (`cascade.plan_channels(harm_correction=True)`), because the
-confession outranks the comfort feature, always.
+`harmed_recipients`. That naming is the classing that MUST make the re-notify
+a harm_correction — delivered never-quiet-held and never-queued
+(`cascade.plan_channels(harm_correction=True)`), because the confession
+outranks the comfort feature, always. THE WIRING — a production path
+that consumes this classing and re-notifies through that delivery — is
+NOT built here: this module records the naming, it does not pretend
+anyone was told (the payload carries no reached-claim). That wiring, and
+the safety-urgency CLASS that carries §8.1 paging with it, are piece C.
 
 The literal `correction.issued` is ratified (0002, v0); this module is
 the first thing that mints it. A correction is a HUMAN's act — never
@@ -50,7 +54,15 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             raise ValueError(
                 "the corrected event does not exist on this card — a "
                 "correction of nothing is not a correction")
-        harmed = [h for h in (harmed_recipients or []) if h]
+        given = harmed_recipients or []
+        harmed = [h for h in given if (h or "").strip()]
+        if given and not harmed:
+            # A caller who NAMED harmed people but handed only empty refs
+            # is a bug, and this is the safety floor — it must fail loud,
+            # never silently declass a harm_correction to a routine one.
+            raise ValueError(
+                "harmed_recipients were named but every ref is empty — a "
+                "confession must know who it is owed to")
         payload = {
             "corrects_event_id": corrects_event_id,
             "reason": reason,

@@ -186,8 +186,11 @@ class Cascade(unittest.TestCase):
         self.assertIsNotNone(held["sms"].deferred_until)
 
     def test_HARM_CORRECTION_fires_in_PARALLEL_never_queued(self):
-        """'does not sit in a queue' (ARCHITECTURE:677) — every channel
-        at once, no stagger, even at routine urgency."""
+        """A harm_correction fires like the safety floor it rides:
+        every channel at once, no stagger, even at routine urgency (the
+        confession must reach the harmed by every path now). Canon's
+        'does not sit in a queue' (ARCHITECTURE:677) is the coherence-
+        escalation, a DIFFERENT axis that piece C carries."""
         p = plan(urgency="routine", harm_correction=True)
         self.assertIsNone(p["email"].deferred_until,
                           "the fallback must not stagger behind a "

@@ -126,6 +126,17 @@ class Correction(unittest.TestCase):
             issue_correction(self.conn, tenant_id=T, card_id=card,
                              corrects_event_id=ev, reason="", actor_ref="d")
 
+    def test_naming_harmed_people_with_only_empty_refs_FAILS_LOUD(self):
+        """The safety floor never fails quiet: a caller who named harmed
+        people but handed empty refs is refused, not silently declassed
+        to a routine correction (the door's R3)."""
+        card, ev, ref = self._a_sealed_notice_event()
+        with self.assertRaises(ValueError):
+            issue_correction(self.conn, tenant_id=T, card_id=card,
+                             corrects_event_id=ev, reason="who was harmed?",
+                             actor_ref="dean-rivera",
+                             harmed_recipients=["", "  "])
+
     def test_a_correction_of_a_nonexistent_event_is_refused(self):
         card, _, ref = self._a_sealed_notice_event()
         with self.assertRaises(ValueError):
