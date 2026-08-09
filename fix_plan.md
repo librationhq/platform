@@ -67,6 +67,21 @@ sorted; checked items are pruned once their proof is in the record.*
 > honest sub-order: (C1a) the harmed-audience+snapshot mint · (C1b) the
 > correction-as-approval binding · (C1c) the safety-classed never-held
 > send + reach tally. RED-first + door each.
+> **C1a PATH FULLY SOLVED (2026-08-10):** seal_assessment(audience=,
+> criteria_version=, registry_thresholds=) takes a criteria.people
+> Audience and seals it — so C1a CONSTRUCTS an Audience from the harmed
+> member_refs (each resolved to a Recipient via its membership reason_ref,
+> deduped to people), BORROWING the CORRECTED NOTICE'S release_id +
+> criteria_version (which ties the confession to the exact graph release
+> whose guidance harmed — elegant + correct), then seals. PIECE-B
+> dependency surfaced: the correction must reference the corrected NOTICE
+> (corrects_notice_id beside corrects_event_id) to borrow its release — a
+> small issue_correction change riding C1a. WHY DEDICATED, NOT NOW:
+> impact_snapshots is INSERT-only immutable and seal_assessment calls
+> itself "the only irreversible one — a wrong record that cannot be
+> corrected"; a hand-constructed Audience sealed wrong is PERMANENT, so
+> this write earns fresh-context care + its door, not a marathon-tail
+> rush. Path known; the next firing EXECUTES it, no more mapping.
 > **C2 — THE CONFESSION ORDERING (D-031 floored release): DOCKETED, NOT
 > PREMATURELY BUILT.** The ordering guard blocks LIBRATION'S OWN OUTWARD
 > EXPLANATION (status-page postmortem, operator broadcast, proactive
