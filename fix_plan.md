@@ -3239,7 +3239,7 @@ sorted; checked items are pruned once their proof is in the record.*
       zero providers. The ×2-channel legs and the 6 send classes arrive
       with delivery.** The shortfall is TRIPWIRED, not quietly dropped:
       the gap is named here and must be named again in the close.
-      **⚠ SUPERSEDED IN PART (vocabulary doors, 2026-08-09): BOTH lists DO exist in canon** — the nine at exchange/founder-lane/DIRECTED_FLOORS.md:26, the six at exchange/sealed-lane/DIRECTED_FLOORS.md:31 ('each lane saw one', MERGED_FLOORS_PROPOSAL.md:54); the measurement below was scoped by a glob that missed the lane subdirectories. Kept as written for the record: **AND NOW MEASURED (FALSELY): NEITHER LIST EXISTS IN CANON.** The phrase
+      **⚠ SUPERSEDED IN PART (vocabulary doors, 2026-08-09): BOTH lists DO exist in canon** — the nine at exchange/founder-lane/DIRECTED_FLOORS.md:26, the six at exchange/sealed-lane/DIRECTED_FLOORS.md:31 ('each lane saw one', MERGED_FLOORS_PROPOSAL.md:54); the measurement below was scoped by a glob that missed the lane subdirectories. Kept below with the falsity marked inline (the one inserted word is the marker, not the record): **AND NOW MEASURED (FALSELY): NEITHER LIST EXISTS IN CANON.** The phrase
       *"9 authorization mutations"* appears exactly once — in the AC row
       itself. Of the *"6 governed send classes"*, canon names THREE
       (clarify sends §5.6/U6 · verification/ride-back asks BP-6 · one at

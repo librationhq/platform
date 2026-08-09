@@ -62,31 +62,39 @@ class AssignmentWords(unittest.TestCase):
 
 
     def test_canons_authoritative_table_carries_every_sealed_literal(self):
-        """The re-door's P1-2: ARCHITECTURE §5.7's table is AUTHORITATIVE
-        ("a literal not in this table does not exist") and had silently
-        fallen 3 words behind the sealed acts. This is the canon leg of
-        the sync guard: every DB literal's suffix must appear in the
-        table's block. A presence check, honestly — not a full parse —
-        but absence (the drift that happened) turns it red."""
-        import pathlib as _pl
+        """The re-door's P1-2, hardened twice by doors three and four: the
+        canon leg now parses ARCHITECTURE §5.7's table into NAMESPACE
+        SEGMENTS and requires each DB literal's suffix as an EXACT TOKEN
+        inside its own namespace's segment — no char-window prose, no
+        delimiter words, no sibling-namespace cover, no same-namespace
+        substring cover (dispatched vs addition_dispatched). Removing any
+        literal's own table entry turns this red."""
+        import pathlib as _pl, re as _re
         arch = _pl.Path(__file__).resolve().parents[3] / "ARCHITECTURE.md"
         text = arch.read_text()
-        # Bound on the table's own unique delimiters (each occurs exactly
-        # once) — the third door proved a char-window swallowed the prose
-        # wildcard list the table's law outranks (21/79 vacuous).
         i = text.find("THE CLOSED LITERAL TABLE")
+        self.assertGreater(i, 0)
+        i = text.find(":**", i) + 3          # past the header sentence
         j = text.find("A literal not in this table does not exist")
-        self.assertGreater(i, 0); self.assertGreater(j, i)
+        self.assertGreater(j, i)
         block = text[i:j]
+        # segments: "`ns.`" starts a namespace's run of suffix tokens
+        parts = _re.split(r"`([a-z_]+)\.`", block)
+        segments = {}
+        for k in range(1, len(parts), 2):
+            segments.setdefault(parts[k], []).append(parts[k + 1])
         with self.conn.cursor() as cur:
             cur.execute("SELECT literal FROM spine.event_literals")
-            missing = sorted(
-                lit for (lit,) in cur.fetchall()
-                if lit.split(".", 1)[1] not in block)
-        self.assertEqual(missing, [],
-                         "sealed literals absent from canon's own "
-                         f"authoritative table: {missing}")
-
+            missing = []
+            for (lit,) in cur.fetchall():
+                ns, suffix = lit.split(".", 1)
+                seg = " ".join(segments.get(ns, []))
+                tokens = set(_re.findall(r"[a-z_]+", seg))
+                if suffix not in tokens:
+                    missing.append(lit)
+        self.assertEqual(sorted(missing), [],
+                         "sealed literals absent from their own namespace "
+                         f"segment of canon's authoritative table: {missing}")
 
 if __name__ == "__main__":
     unittest.main()

@@ -79,8 +79,9 @@ unverifiable without it. Q-1's "health-as-governor" + slate I's $200 +
 per-route price rows form ONE coherent money-covenant: appetite ruled,
 spend measured, breaker armed — pick them together. Q-25 + the console
 lock compose: the freeze screen IS the named-human law made visible;
-ruling Q-25 now makes V1–V4 design the right thing. Q-18/Q-20 are the
-last two places canon promises machinery that vocabulary doesn't exist
-for — ruling them un-wedges the resolve track and AC-2 honestly. The
+ruling Q-25 now makes V1–V4 design the right thing. Q-18/Q-20 were
+briefed as the last two vocabulary gaps — for Q-20 that was FALSE (see
+the correction header above); ruling them still un-wedged the resolve
+track, and AC-2 closes against its own lifecycle six. The
 confession pair (D-031/D-034) is the covenant's deepest values-trade:
 nothing else should be allowed to rush it.
