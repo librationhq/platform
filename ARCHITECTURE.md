@@ -926,7 +926,7 @@ site; versioned with the export format):**
 pipeline_degraded · `route.` resolved · exception · `workorder.` drafted ·
 pushed · linked · status_changed · closed · sync_degraded ·
 conflict_detected *(the prose's bare "workorder.conflict" is UNIFIED to
-this literal)* · `assign.` stale_escalated · `impact.` assessed ·
+this literal)* · `assign.` assigned · acknowledged *(both Q-18-ratified 2026-08-09, 0084)* · stale_escalated · `impact.` assessed ·
 reassessed · expanded · danger_flagged · `notice.` drafted · approved ·
 withdrawn · rejected · dispatched · updated · corrected · expired ·
 resolved · clarify_sent · stale_escalated · addition_dispatched ·

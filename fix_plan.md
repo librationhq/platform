@@ -16,6 +16,27 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡ Q-20 RE-RULED: ORTHOGONAL — BOTH AXES STAND (2026-08-09).** The
+> vocabulary door caught a P0 in MY OWN BRIEFING: the fork sweep's
+> `exchange/*.md` glob never descended into `exchange/sealed-lane/`, so I
+> told the founder AC-2's six were "never enumerated anywhere" — FALSE
+> (DIRECTED_FLOORS.md:31 enumerates the lifecycle six: initial notice ·
+> update · correction · clarify · reporter ride-back · affected-sample
+> ask). He ruled on my false premise; the door refused; I disclosed; he
+> RE-RULED: his six are the TOPIC axis, orthogonal, both stand; AC-2
+> closes against its own lifecycle six. CURED same slice: 0085 re-scoped
+> honestly (header carries the whole record incl. my error), rows lead
+> with the greppable SEED AWAITING RATIFICATION marker (the invented "at
+> the pilot" phrase removed), the spliced 67→68 pin record repaired
+> (Q-25's ledger entry restored whole), the two canon mis-transcriptions
+> fixed (ride-back/sample asks reporter/sample-scoped; the zero-send
+> handoff class), the Q-18 tripwire docstring truth-updated, BOTH stale
+> mirrors synced (ARCHITECTURE §5.7 assign row + statespec
+> CLOSED_LITERALS — 5 words behind incl. 0076/0079 stragglers;
+> card.proof_finalized's stale proposal resolved, seal_proof seated
+> REAL), and the mirror-sync TEST added so the class can never drift
+> silently again. Gate running; commit on its result; re-door after.
+
 > **⚡⚡ FOUNDER RULINGS — 2026-08-09 (card 10): THE RE-ITERATION IS
 > COMMANDED; THE CONSOLE'S HOME IS CHOSEN.** ① **DESIGN: PROCEED TO
 > RE-ITERATION** — the quiet cockpit's direction is right; the commanded

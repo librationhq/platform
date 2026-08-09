@@ -539,12 +539,17 @@ CLOSED_LITERALS = frozenset({
     "workorder.drafted", "workorder.pushed", "workorder.linked",
     "workorder.status_changed", "workorder.closed", "workorder.sync_degraded",
     "workorder.conflict_detected",
+    "assign.assigned", "assign.acknowledged",  # Q-18 ratified (0084)
     "assign.stale_escalated",
     "impact.assessed", "impact.reassessed", "impact.expanded",
     "impact.danger_flagged",
     "notice.drafted", "notice.approved", "notice.withdrawn", "notice.rejected",
     "notice.dispatched", "notice.updated", "notice.corrected", "notice.expired",
     "notice.resolved", "notice.clarify_sent", "notice.stale_escalated",
+    # mirror-sync 2026-08-09 (the vocabulary door's P2-6): sealed acts the
+    # mirror had fallen behind — 0002's card.proof_finalized, 0076's
+    # delivery.page_fetched, 0079's delivery.release_refused.
+    "card.proof_finalized", "delivery.page_fetched", "delivery.release_refused",
     "notice.addition_dispatched",
     "delivery.state_changed", "delivery.suppressed_shadow",
     "delivery.reconciled_send", "delivery.post_gap_attested",
@@ -572,10 +577,10 @@ CLOSED_LITERALS = frozenset({
 #: (door F-2). The proposal lands with migration zero's schema act or is
 #: withdrawn there.
 PROPOSED_LITERALS: dict[str, tuple[str, ...]] = {
-    # X-11's universal terminal-proof law seals every terminal's finalized
-    # export; the table carries access.export_generated (the member-door
-    # export) but no card-scoped terminal-finalization seal.
-    "seal_proof": ("card.proof_finalized",),
+    # (empty since the 2026-08-09 mirror-sync: card.proof_finalized was
+    # discovered ALREADY IN 0002's sealed table — the proposal was stale,
+    # not pending; the vocabulary door's P2-6. A word proposed here moves
+    # to CLOSED_LITERALS only by a ratified schema act.)
 }
 
 #: Actions that seal NOTHING themselves — orchestration-internal moves whose
@@ -612,6 +617,10 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "reterminalize": ("card.reterminalized",),
     "reopen_verdict_error": ("card.reterminalized",),
     "stale_escalate": ("report.stale_escalated",),
+    # seal_proof left PROPOSED_LITERALS at the 2026-08-09 mirror-sync:
+    # card.proof_finalized was already a sealed 0002 literal, so the action
+    # maps REAL — the map's own totality test forced this seat.
+    "seal_proof": ("card.proof_finalized",),
     "overlay_engage": ("redirect.deflection_sealed",),
     "overlay_contact_attempted": ("redirect.contact_attempted",),
     "overlay_handoff_confirmed": ("redirect.handoff_confirmed",),

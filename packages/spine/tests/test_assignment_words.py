@@ -45,5 +45,21 @@ class AssignmentWords(unittest.TestCase):
             "untouched escalation sibling")
 
 
+    def test_the_statespec_mirror_matches_the_sealed_table(self):
+        """The vocabulary door's P2-6: the statespec CLOSED_LITERALS
+        mirror had silently fallen 5 words behind the sealed table. This
+        closes the class: every DB literal must be in the mirror and
+        vice versa — a new word moves BOTH or this goes red."""
+        from packages.spine.statespec import model
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_literals")
+            db = {r[0] for r in cur.fetchall()}
+        mirror = set(model.CLOSED_LITERALS)
+        self.assertEqual(
+            db, mirror,
+            f"mirror drift — only in DB: {sorted(db - mirror)}; "
+            f"only in mirror: {sorted(mirror - db)}")
+
+
 if __name__ == "__main__":
     unittest.main()

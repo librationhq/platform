@@ -26,9 +26,9 @@ class SendClasses(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], SIX,
                          "exactly the founder's ruled six, no more, no less")
         for cls_, by in rows:
-            self.assertIn("founder-seeded (card 9, Q-20)", by)
-            self.assertIn("final ratification at the pilot", by,
-                          f"{cls_} must stay honest about the pilot confirm")
+            self.assertIn("SEED AWAITING RATIFICATION (Q-20 topic axis", by)
+            self.assertIn("orthogonal re-rule 2026-08-09", by,
+                          f"{cls_} must carry the honest re-rule record")
 
 
 if __name__ == "__main__":

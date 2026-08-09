@@ -276,10 +276,13 @@ class AccessMatrixTest(unittest.TestCase):
             "endpoint-keyed opt-out an unmatched STOP needs) — GRANTED TO "
             "NO ROLE: the send mint reads it as the owner identity like "
             "member_contacts, proven by its absence from GRANTED. 67→68 "
-            "is 0083's spine. 68→69 is 0085's spine.send_classes (Q-20 seeded, card 9) — the six-class reference, GLOBAL + GRANTED TO NO ROLE.send_freeze_episodes (Q-25 ruled card 7) — "
+            "is 0083's spine.send_freeze_episodes (Q-25 ruled card 7) — "
             "the kill switch's named-human episode log, GRANTED TO NO "
             "ROLE: 0083's triggers write it under the owner identity like "
-            "every other write path, proven by its absence from GRANTED.)")
+            "every other write path, proven by its absence from GRANTED. "
+            "68→69 is 0085's spine.send_classes (Q-20 topic axis, card 9 "
+            "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
+            "+ GRANTED TO NO ROLE.)")
         self.assertEqual(
             len(self.roles), 4,
             f"the role count moved to {len(self.roles)}. A role is the "

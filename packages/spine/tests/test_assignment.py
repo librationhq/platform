@@ -410,12 +410,13 @@ class AssignmentSchema(unittest.TestCase):
                          "must be ruled person-shaped or not, here")
 
     def test_NOTHING_IN_THIS_MODULE_SEALS_ANYTHING_AND_THAT_IS_THE_GAP(self):
-        """**A witness for what is MISSING.** §5.4 says every resolve-track
-        transition is "clocked and sealed"; `0002` has no literal for an
-        assignment or an acknowledgment, and inventing one is a schema
-        act. So the write path stages NO event — and this test exists so
-        that stays a KNOWN gap rather than a forgotten one. When the
-        founder rules Q-18, this witness is what must change."""
+        """**A witness for what is STILL missing.** The founder ruled Q-18
+        (card 9, 2026-08-09) and 0084 gave the vocabulary its words —
+        `assign.assigned` and `assign.acknowledged` now EXIST. What does
+        not yet exist is the SEALING: this write path still stages no
+        event, so §5.4's "clocked and sealed" remains half-kept — clocked
+        here, sealed nowhere. This test keeps THAT the known gap; it
+        changes again only when the resolve machinery actually seals."""
         card = self._blank()
         assign_card(self.conn, tenant_id=T1, card_id=card,
                     assignee_ref="seat-locksmith-day",
