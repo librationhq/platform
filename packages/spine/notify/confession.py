@@ -241,7 +241,11 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     two-person ceremony is UNBUILT, so under a live freeze the honest act is
     to refuse and NAME the missing ceremony — pilot posture: refuse now,
     build after. Composing anyway would be the exact carve-out canon says
-    the freeze exists to close.
+    the freeze exists to close. **The switch is read TWICE — on entry and
+    again immediately before COMMIT** — because one read at the top is
+    check-then-act, and a freeze thrown mid-act would otherwise leave the
+    forbidden artifact committed, waiting for the thaw. The pre-commit
+    re-check says what that closes and the one window it does not.
 
     **THE LOAD-BEARING GUARD — THE REASON THIS FUNCTION EXISTS AT ALL.**
     `record_approval` DERIVES the newest `impact_snapshot` OF THIS NOTICE'S
@@ -260,20 +264,36 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
     ARE OWED RATHER THAN FORGOTTEN:**
 
-      * **`expiry` IS NULL, AND §5.6's TRIAD HAS THREE LEGS.** Owner and
-        approval are seated here; EXPIRY is not. `0006`'s `expiry_in_flight`
-        CHECK refuses `notice_active` while `expiry IS NULL`, so this
-        notice CANNOT reach a live state until something sets it — the
-        database enforces the gap rather than this comment promising it.
-        Setting it is C1c's, and it must happen before flight.
-      * **THE TERMINAL-REFUSAL RETRY DOOR.** Every refusal below rolls the
-        WHOLE act back, notice included, so there is nothing to retry
-        in place: the path forward is to mint a fresh audience through
-        C1a and call this again. The C1a snapshot left behind is an
-        UNAPPROVED assessment in an INSERT-only table — a sealed record
-        of a computation that happened, not a false record of a
-        confession that did not. Nothing reads an unapproved snapshot,
-        and nothing may delete one.
+      * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
+        BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
+        means this notice *"CANNOT reach a live state until something
+        sets it — the database enforces the gap"*. It does not: the
+        dispatch move in `send.py` writes
+        `expiry = COALESCE(expiry, now() + interval '7 days')`, so the
+        notice reaches `notice_active` carrying a default NOBODY CHOSE,
+        and the CHECK is satisfied by exactly the value the sentence
+        promised could not exist. That 7-day seed is already the
+        founder's to rule — **fork D6, surfaced and PENDING** — so it is
+        cited here rather than changed here, and `send.py` is left alone.
+        What is true: owner and approval are seated by this function,
+        expiry is not; C1c may set an EXPLICIT expiry before flight, and
+        until it does the confession flies on D6's unratified default
+        like every other notice.
+      * **THE TERMINAL-REFUSAL RETRY DOOR, AND IT IS NOW A REAL DOOR.**
+        Every refusal below rolls the WHOLE act back, notice included, so
+        there is nothing to retry in place: the path forward is to mint a
+        fresh audience through C1a and call this again. **That path used
+        to strand whatever it retried past** — a bare C1a mint became the
+        newest of the confession lineage and the dispatch fence refused
+        the ALREADY-APPROVED confession forever (the C1b re-door's P1).
+        The fence now verifies a confession's signed seal by IDENTITY
+        rather than recency (`dispatch.py`'s category-error chapter), so
+        minting again strands nothing: the prescription in this bullet
+        and the machinery under it finally agree. The C1a snapshot left
+        behind is an UNAPPROVED assessment in an INSERT-only table — a
+        sealed record of a computation that happened, not a false record
+        of a confession that did not. Nothing reads an unapproved
+        snapshot, and nothing may delete one.
       * **A CONFESSION NOTICE MUST NEVER BE FED TO `reassess.py`.** That
         path re-runs the §5.5 GRAPH WALK and seals an ORDINARY snapshot,
         while a confession's audience is NAMED and never computed — so a
@@ -286,13 +306,27 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         # Refused BEFORE the transaction opens, so a below-floor call
         # persists nothing at all. `None` lands here too: "unclassified"
         # is a claim nobody made about a class we KNOW.
+        # **THE REASON USED TO NAME A MECHANIC THAT DOES NOT EXIST.** It
+        # said a below-floor confession *"would be a notice the
+        # quiet-hours window is allowed to hold"* — false since Q-32 was
+        # ruled: `cascade.py` seats `elevated` in `OVERRIDES_QUIET`, and
+        # a confession is never held on ANY class anyway (the row's
+        # `harm_correction` + `safety_adjacent` carry that into
+        # `plan_channels`). The refusal is the SAFETY FLOOR itself — a
+        # reading of ARCHITECTURE.md:636-641 about how a confession is
+        # CLASSED — not a delivery consequence, and a guard that argues
+        # from a mechanic it does not have teaches the next reader a law
+        # the code has not got.
         raise ValueError(
             f"urgency {urgency!r} is below the harm_correction safety "
             f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
             f"correction of guidance that harmed a person urgency-classed "
-            f"at issuance with a safety floor, and a confession recorded "
-            f"below it would be a notice the quiet-hours window is allowed "
-            f"to hold")
+            f"at issuance WITH A SAFETY FLOOR, and the class is the "
+            f"notice's own permanent record of how grave this was. "
+            f"Recording a confession below the safety line would be a "
+            f"false record of that judgement — the refusal is the floor, "
+            f"not a claim about when the notice would go out (a "
+            f"confession is never held, whatever its class)")
     with conn.transaction():
         with conn.cursor() as cur:
             # An unset tenant GUC would hide every existing audience under
@@ -300,38 +334,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # context instead (mint_correction_audience's own reasoning),
             # never seat a colliding slot on a silent zero.
             assert_session_tenant(cur, tenant_id)
-            # ── THE FREEZE (ARCHITECTURE.md:695-698) ──
-            # **READ THE WAY THE FENCE READS IT, because a second reading
-            # of one switch is a disagreement waiting to happen.** Missing
-            # PLATFORM row = FROZEN (fail closed); absent CAMPUS row =
-            # unfrozen. Both are checked: canon says "an active
-            # send-freeze" and the global switch is one.
-            cur.execute(
-                "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
-                "                 FROM spine.send_policy p "
-                "                 WHERE p.policy_key = 'global_send_freeze'),"
-                "                true), "
-                "       COALESCE((SELECT f.frozen "
-                "                 FROM spine.tenant_send_freeze f "
-                "                 WHERE f.tenant_id = %s), false)",
-                (tenant_id,))
-            global_frozen, tenant_frozen = cur.fetchone()
-            if global_frozen or tenant_frozen:
-                which = "GLOBAL" if global_frozen else "campus"
-                raise ValueError(
-                    f"the {which} send FREEZE is live, and canon "
-                    "(ARCHITECTURE.md:695-698) requires a correction under "
-                    "an active send-freeze to carry TWO-PERSON approval "
-                    "(E9.3-class) — the freeze exists precisely for the "
-                    "compromised-approver / channel-hijack case that a "
-                    "single-approver correction would re-open. This piece "
-                    "approves on ONE named human's authority and the "
-                    "two-person ceremony is NOT BUILT, so the confession "
-                    "is refused rather than flown on the one signature the "
-                    "freeze was thrown to distrust. Nothing has been "
-                    "composed and nothing approved; lift the freeze "
-                    "(notify/freeze.py, which records who and why) or build "
-                    "the second-approver ceremony")
+            _refuse_under_freeze(cur, tenant_id, composed=False)
             # A FRESH slot, never the harming notice's (slot 0). The
             # `impact_snapshots` audience is CARD-scoped, so the slot does
             # not change what `record_approval` binds — but a confession on
@@ -410,7 +413,84 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 "of harmed people. Refusing and rolling the whole re-notify "
                 "back: a confession that bound the wrong audience is a FALSE "
                 "confession, worse than none")
+        # ── THE FREEZE, RE-READ IMMEDIATELY BEFORE COMMIT ──
+        # **THE FIRST READ WAS CHECK-THEN-ACT, WHICH §5.7 ALREADY NAMES:
+        # *"checks without a fence are a race, not a lock."*** A freeze
+        # committing between the read at the top of this transaction and
+        # this COMMIT let a SINGLE-APPROVER confession land — blocked at
+        # the wire, but the forbidden artifact EXISTS: approved, permanent
+        # (`approvals` is INSERT-only) and ready to fly the moment the
+        # freeze lifts, on exactly the one signature the freeze was thrown
+        # to distrust.
+        # **`FOR SHARE` ON THE TWO SWITCH ROWS WAS THE FIRST CURE AND IT
+        # DOES NOT HOLD — MEASURED AGAINST `set_freeze`'S ACTUAL WRITES.**
+        # The platform leg is an UPDATE of a row that always exists, so a
+        # share lock would serialize it; the CAMPUS leg is an `INSERT …
+        # ON CONFLICT`, and `freeze.py` says in words that *"a campus's
+        # first row lands only on its first throw"* — so on the throw that
+        # matters most there is no row to lock, and a lock clause taken
+        # over zero rows is a lock over nothing. (It would also make the
+        # gravest switch in the system WAIT on a confession, which is the
+        # wrong way round.) So the honest shape is check-then-act closed
+        # by RE-CHECK-then-refuse: the same read, at READ COMMITTED, which
+        # takes a fresh snapshot per statement and therefore SEES the
+        # freeze that committed since. Everything above rolls back with
+        # this refusal — the whole act or none of it.
+        # **THE RESIDUAL, NAMED:** a freeze committing between this
+        # statement and the COMMIT itself still lands after a lawful
+        # confession. That window is the transaction's own commit, not a
+        # composition and an approval; and the wire refuses it anyway
+        # (`current_epoch` reads the same switches). Closing it needs
+        # SERIALIZABLE or an advisory lock `set_freeze` also takes —
+        # neither is this piece's to introduce alone.
+        with conn.cursor() as cur:
+            _refuse_under_freeze(cur, tenant_id, composed=True)
         return notice_id
+
+
+def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool) -> None:
+    """Canon (ARCHITECTURE.md:695-698): under an active send-freeze a
+    correction requires TWO-PERSON approval, and that ceremony is unbuilt.
+
+    **READ THE WAY THE FENCE READS IT, because a second reading of one
+    switch is a disagreement waiting to happen.** Missing PLATFORM row =
+    FROZEN (fail closed); absent CAMPUS row = unfrozen. Both are checked:
+    canon says "an active send-freeze" and the global switch is one.
+
+    One function, both call sites — the entry check and the pre-commit
+    re-check — because two copies of one switch reading is the exact
+    disagreement this docstring's first paragraph warns about.
+    """
+    cur.execute(
+        "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+        "                 FROM spine.send_policy p "
+        "                 WHERE p.policy_key = 'global_send_freeze'), true), "
+        "       COALESCE((SELECT f.frozen "
+        "                 FROM spine.tenant_send_freeze f "
+        "                 WHERE f.tenant_id = %s), false)",
+        (tenant_id,))
+    global_frozen, tenant_frozen = cur.fetchone()
+    if not (global_frozen or tenant_frozen):
+        return
+    which = "GLOBAL" if global_frozen else "campus"
+    when = ("was thrown WHILE this confession was being composed and "
+            "approved" if composed else "is live")
+    left = ("the whole act — notice, audience slot, approval and staged "
+            "events — is rolled back" if composed else
+            "nothing has been composed and nothing approved")
+    raise ValueError(
+        f"the {which} send FREEZE {when}, and canon "
+        "(ARCHITECTURE.md:695-698) requires a correction under "
+        "an active send-freeze to carry TWO-PERSON approval "
+        "(E9.3-class) — the freeze exists precisely for the "
+        "compromised-approver / channel-hijack case that a "
+        "single-approver correction would re-open. This piece "
+        "approves on ONE named human's authority and the "
+        "two-person ceremony is NOT BUILT, so the confession "
+        f"is refused rather than flown on the one signature the "
+        f"freeze was thrown to distrust: {left}. Lift the freeze "
+        "(notify/freeze.py, which records who and why) or build "
+        "the second-approver ceremony")
 
 
 def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:

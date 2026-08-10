@@ -31,9 +31,16 @@ meets it first.** Content needs its own piece.
 the artifact is CARD-scoped while a notice is per-`audience_idx`.
 `spine.impact_snapshots` has no audience dimension, so a card with two
 audiences would show both approvers the same count — the card's whole
-assessed population rather than this notice's recipients. Latent today
-(nothing writes `audience_idx > 0`), and it is a gap in the schema, not
-a slip in this module.
+assessed population rather than this notice's recipients. **This used
+to say "latent today (nothing writes `audience_idx > 0`)", and that
+stopped being true the day C1b landed:** every confession seats a FRESH
+slot at `MAX(audience_idx) + 1` (`notify/confession.py`), so a corrected
+card carries two audiences as a matter of course. What keeps the gap
+from biting is the LINEAGE (0086), not the absence of a second slot —
+the two audiences on such a card are in different lineages, and each
+approval derives the newest snapshot of its own. A second ORDINARY
+audience on one card would still show both approvers one count; nothing
+writes one yet. It is a gap in the schema, not a slip in this module.
 
 **ALSO NOT HERE:** the console does not exist, so S3-10's
 byte-derivability oracle has nothing to assert against; and SEC-14's

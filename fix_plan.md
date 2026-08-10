@@ -16,6 +16,31 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚔ C1b DOOR-2 REFUSED (278e2d9) → THE IDENTITY FENCE CURED
+> (2026-08-10).** The dispatch gates still stranded confessions: a bare
+> C1a re-mint EpochStaled an approved sibling FOREVER (the docstring's
+> own retry recipe bricked it). Cure: all three dispatch reads anchor a
+> harm_correction notice to the snapshot ITS approval bound (identity,
+> not recency — sibling confession acts are independent human acts,
+> never epochs of one another); ordinary lineage byte-untouched.
+> Machine-supersede REFUSED (named-human law). Freeze TOCTOU closed by
+> re-check-before-COMMIT (residual named). Compose-existence witness
+> added; two-release witness; expiry docstring truth (D6 cited);
+> F6/F7/F8. 927 tests. DOOR 3 PENDING at this sha.
+> **NEW FOUNDER FORK (from the cancel measurement): NOTHING LEAVES
+> 'approved' EXCEPT 'dispatching'** — no human can withdraw an
+> approved-undispatched notice of ANY lineage (statespec model.py:
+> 495-506 has the single edge; lifecycle's withdraw ends at draft/
+> pending). A wrongly-approved confession therefore FLIES; the only
+> "cancel" was the accidental fence-strand this cure removed. The
+> statespec is ratified law — the edge is his to add, not mine.
+> *Rec 1: add withdraw-from-approved (named human + recorded reason,
+> append-only event, notice ends terminal-withdrawn; composes with
+> ARCH's recorded-reasons law). Rec 2: approval is final by design —
+> accept that a wrong approval flies and the correction machinery
+> (another confession) is the remedy. Rec 1 is safer: the remedy-by-
+> confession loop cannot un-send the first wrong send.*
+
 > **⚔ C1b DOOR-REFUSED (649f414) → THE LINEAGE SPLIT CURED (2026-08-10).**
 > The door proved a zero-concurrency P1: a sealed confession becomes the
 > card's newest snapshot and every newest-read was lineage-blind — an

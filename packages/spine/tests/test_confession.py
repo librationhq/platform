@@ -28,9 +28,11 @@ import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
+from packages.spine.notify import confession as confession_mod  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
@@ -52,6 +54,10 @@ T = db_util.TENANT
 #: carries this further into the past, never toward the refusal.
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 RELEASE = "confession-graph/v1"
+#: A SECOND ratified world, seeded on demand by the witness that needs two.
+#: Ratified strictly later than `RELEASE`, so `_release_in_force` moves to it
+#: — which is what makes the two lineages able to disagree about the release.
+SECOND_RELEASE = "confession-graph/v2"
 
 
 class Confession(unittest.TestCase):
@@ -129,6 +135,30 @@ class Confession(unittest.TestCase):
                 "WHERE n.notice_id=%s", (d["notice_id"],))
             corrected_snap = cur.fetchone()[0]
         return card, d["notice_id"], corrected_snap, ref
+
+    def _ratify_second_release(self):
+        """Ratify a SECOND graph release for this campus, carrying the same
+        building. `_release_in_force` is `ORDER BY ratified_at DESC`, so a
+        later ratification is what the next assessment walks."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (C1b cure)',"
+                "'2026-08-11','the second confession world') "
+                "ON CONFLICT DO NOTHING", (SECOND_RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (T, SECOND_RELEASE, self.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"conf2"}'))
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES (%s,%s,%s,'space-corr-1',"
+                "'space','Confession Hall','asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                (T, SECOND_RELEASE, self.ontology))
 
     def _borrowed(self, snapshot_id):
         with self.conn.cursor() as cur:
@@ -448,6 +478,108 @@ class Confession(unittest.TestCase):
                          "a confession sealing bricked the ordinary notice's "
                          "own send")
 
+    # ═══ THE DISPATCH-TIME STRANDING — a sibling act is not an epoch ══════
+    # The lineage split cured the CROSS-lineage reads; what it left standing
+    # was the fence reading NEWEST-IN-LINEAGE for a confession, where the two
+    # snapshots are not two versions of one audience but two INDEPENDENT
+    # human acts. Both witnesses below run at zero concurrency.
+
+    def test_a_SECOND_confession_does_not_STRAND_the_approved_FIRST_one(self):
+        """**THE RETRY DOOR THE C1b DOCSTRING PRESCRIBES, WALKED — AND IT
+        KILLED THE NOTICE THAT WAS ALREADY APPROVED.** C1b's own terminal-
+        refusal note says the path forward after a refusal is *"to mint a
+        fresh audience through C1a and call this again"*. So: approve one
+        confession, then mint a second audience — a BARE C1a mint, nothing
+        approved, no notice, no ceremony. The first confession's fence leg
+        re-derived the newest snapshot of the confession lineage, found the
+        new mint, and refused FOREVER: `approvals` and `impact_snapshots`
+        are INSERT-only, so `signed_snapshot_id` can never follow, and
+        dispatch has no dead-letter page to say so. The machine quietly
+        vetoed a named human's approved confession — ARCHITECTURE.md:630
+        (*"delay is never a quiet veto"*) and :680 (a held harm_correction
+        pages)."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="reaching the harmed now")
+        outbox = self._outbox_for(cnotice)
+        second = self._confession_snapshot(card, notice, ref)  # a BARE mint
+        self.assertNotEqual(second, conf)
+        self.assertEqual(self._newest_in_lineage(card, True), second,
+                         "precondition: the second mint must be the newest "
+                         "of the confession lineage, or the fence's leg was "
+                         "never asked the question that strands")
+        self.assertEqual(self._drive(outbox, "worker-confession"), "executed",
+                         "minting a second confession audience STRANDED the "
+                         "first one's approved re-notify — permanently, "
+                         "silently, and the retry its own docstring "
+                         "prescribes is what did it")
+
+    def test_two_sibling_confessions_DISPATCH_INDEPENDENTLY(self):
+        """Sibling confessions are two human acts, not two epochs of one:
+        each was sealed against its own named harm and approved by a named
+        human, and neither is the other's supersession. Both fly."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        c1 = self._confession_snapshot(card, notice, ref)
+        n1 = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=c1,
+            approver_ref="dean-rivera", reason="the first harmed set")
+        box1 = self._outbox_for(n1)
+        c2 = self._confession_snapshot(card, notice, ref)
+        n2 = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=c2,
+            approver_ref="dean-rivera", reason="a second harmed set, named")
+        box2 = self._outbox_for(n2)
+        self.assertEqual(self._drive(box2, "worker-conf-2"), "executed",
+                         "the NEWER confession could not dispatch")
+        self.assertEqual(self._drive(box1, "worker-conf-1"), "executed",
+                         "the EARLIER confession was vetoed by its sibling — "
+                         "a second human act read as this one's staleness")
+
+    def test_the_confession_dispatches_ANCHORED_TO_ITS_OWN_signed_world(self):
+        """**TWO LINEAGES DISAGREEING ABOUT THE RELEASE, TODAY** — the case
+        both release-leg comments called a future one. A confession BORROWS
+        the corrected notice's signed release (the C1a covenant), so the
+        moment a new graph release is ratified and the ordinary lineage
+        moves on, a LATER confession minted against the new world carries a
+        different release than the one this notice signed. The approved
+        confession must still fly, anchored to its OWN signed world: its
+        audience was sealed at mint and cannot drift, so there is nothing
+        for a newest-read to guard here."""
+        card, notice, _snap, ref = self._a_signed_notice()      # harmed under v1
+        conf = self._confession_snapshot(card, notice, ref)     # borrows v1
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="reaching the harmed now")
+        outbox = self._outbox_for(cnotice)
+        self._ratify_second_release()
+        # the ORDINARY lineage moves into the new world and is signed there
+        ord_snap, ord_notice = self._ordinary_assessment(card)
+        record_approval(self.conn, tenant_id=T, notice_id=ord_notice,
+                        approver_ref="dean-rivera",
+                        reason="the outage, reassessed under the new release")
+        # …and a LATER confession, minted against THAT signed guidance,
+        # borrows the NEW release — so the confession lineage's newest and
+        # this notice's signed seal now disagree about the world.
+        later = mint_correction_audience(
+            self.conn, tenant_id=T, card_id=card,
+            corrected_notice_id=ord_notice, harmed_recipients=[ref])
+        self.assertEqual(self._borrowed(conf)[0], RELEASE)
+        self.assertEqual(self._borrowed(later)[0], SECOND_RELEASE)
+        self.assertEqual(self._borrowed(ord_snap)[0], SECOND_RELEASE,
+                         "precondition: the ordinary lineage must have moved "
+                         "to the new release, or the two lineages agree and "
+                         "this witness proves nothing")
+        self.assertEqual(self._newest_in_lineage(card, True), later,
+                         "precondition: the newer confession must be newest "
+                         "of its lineage")
+        self.assertEqual(self._drive(outbox, "worker-two-worlds"), "executed",
+                         "the confession was refused for holding the world "
+                         "it was signed under — the release leg re-derived "
+                         "someone else's world instead of anchoring to the "
+                         "signed seal's own")
+
     # ── the FREEZE: canon's two-person ceremony is UNBUILT (:695) ──
     def test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED(self):
         """Canon (ARCHITECTURE.md:695-698): the kill switch blocks new
@@ -488,6 +620,56 @@ class Confession(unittest.TestCase):
         self.assertEqual(self._card_counts(card), before,
                          "the refused confession left rows behind — a guard "
                          "that persists half an act is worse than none")
+
+    def test_a_freeze_thrown_MID_ACT_refuses_and_rolls_the_WHOLE_act_back(self):
+        """**THE FREEZE READ WAS CHECK-THEN-ACT, AND §5.7 ALREADY NAMED
+        THAT CLASS: *"checks without a fence are a race, not a lock."***
+        The switches are read ONCE at the top of the transaction; a freeze
+        committing after that read let a SINGLE-APPROVER confession COMMIT
+        under a live freeze. The wire refuses it — but the forbidden
+        artifact EXISTS: approved, permanent (`approvals` is INSERT-only),
+        and ready to fly the moment the freeze lifts, on exactly the one
+        signature the freeze was thrown to distrust.
+
+        The switch is thrown from a SECOND connection INSIDE the act — no
+        thread, no interleaving, which is what makes it a measurement
+        rather than a flake."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        before = self._card_counts(card)
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        real = confession_mod.record_approval
+
+        def throw_the_freeze_then_approve(*a, **kw):
+            with other.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T,))
+            set_freeze(other, actor_ref="dean-rivera",
+                       reason="a channel hijack, discovered mid-act",
+                       frozen=True, tenant_id=T)
+            return real(*a, **kw)
+
+        try:
+            with mock.patch.object(confession_mod, "record_approval",
+                                   throw_the_freeze_then_approve):
+                with self.assertRaises(ValueError) as caught:
+                    compose_and_approve_confession(
+                        self.conn, tenant_id=T, card_id=card,
+                        confession_snapshot_id=conf,
+                        approver_ref="dean-rivera",
+                        reason="this must never commit under a live freeze")
+            self.assertIn("two-person", str(caught.exception).lower(),
+                          "the refusal does not name the ceremony that is "
+                          "missing")
+        finally:
+            set_freeze(other, actor_ref="dean-rivera",
+                       reason="the investigation closed", frozen=False,
+                       tenant_id=T)
+            other.close()
+        self.assertEqual(self._card_counts(card), before,
+                         "a confession COMMITTED under a freeze thrown "
+                         "mid-act — the rollback must be total, or the "
+                         "artifact the freeze exists to prevent survives it")
 
     # ── the URGENCY FLOOR: a floor is not a ceiling ──
     def test_the_urgency_FLOOR_admits_critical_and_refuses_below_it(self):

@@ -247,28 +247,46 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
         cur.execute(
             "SELECT n.state, n.approval_id, s.graph_release_ref "
             "FROM spine.notices n "
+            "LEFT JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
             "LEFT JOIN spine.impact_snapshots s "
             "  ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id "
-            # **THE LINEAGE LEG (0086) — AND A SABOTAGE OF *THIS COPY*
-            # SURVIVES TODAY, measured, and said rather than left to
-            # read as load-bearing.** "The card's newest snapshot"
-            # stopped being a single thing the day C1a sealed a
-            # confession beside an assessment: a card now carries two
-            # answers to two different questions, and the fence's
-            # signed-snapshot leg is where reading across them did its
-            # damage. What this leg alone decides is `graph_release`,
-            # and the two lineages CANNOT disagree about that yet — a
-            # confession BORROWS the corrected notice's signed release
-            # by construction (the covenant in `confession.py`), so both
-            # readings return the same string in every reachable case.
-            # It becomes load-bearing the moment an ordinary
-            # reassessment seals under a NEW release while a confession
-            # holds the old one: the claim would then pin the ordinary
-            # lineage's release and the fence's own filtered leg would
-            # refuse it. Kept because a fence and the epoch it feeds
-            # reading one table two different ways is the disagreement
-            # this module already paid for once.
+            # **THE LINEAGE LEG (0086), AND SINCE THE C1b DOOR THE
+            # ANCHOR LEG WITH IT.** "The card's newest snapshot" stopped
+            # being a single thing the day C1a sealed a confession beside
+            # an assessment: a card carries two answers to two different
+            # questions, and reading across them is what the lineage
+            # filter closes.
+            # **THE SECOND HALF WAS THE HARDER ONE, AND THE EARLIER
+            # VERSION OF THIS COMMENT GOT IT WRONG IN WORDS AS WELL AS
+            # IN CODE.** It said the two lineages "CANNOT disagree about
+            # [the release] yet", naming the disagreement as a future
+            # case. A door built it in the present tense: ratify a new
+            # graph release, let the ordinary lineage move into it, and
+            # the next confession — minted against the newly-signed
+            # guidance — borrows the NEW release while an approved
+            # confession still holds the OLD one. Newest-in-lineage then
+            # answers with somebody else's world.
+            # So this leg no longer asks the CONFESSION lineage for its
+            # newest at all: it anchors to the snapshot THIS notice's
+            # approval actually bound. A confession's audience is sealed
+            # at mint and immutable — it cannot drift — so there is no
+            # drift for a newest-read to catch here, and the release that
+            # governs it is the one it was signed under, by law rather
+            # than by coincidence. The ORDINARY lineage keeps strict
+            # newest-epoch semantics, unchanged.
+            # **THE TWO CLAUSES BELOW DO NOT CARRY EQUAL WEIGHT, AND THE
+            # DIFFERENCE IS MEASURED RATHER THAN ASSERTED.** Removing the
+            # ANCHOR alone kills the two-release witness. Removing the
+            # LINEAGE FILTER alone still SURVIVES — the anchor already
+            # decides a confession's read, and for an ordinary notice the
+            # fence's own filtered legs catch what this copy would miss.
+            # The filter is kept anyway, for the reason this module keeps
+            # paying: a filter applied to ONE of two copies of the same
+            # read is how the disagreement starts.
             "  AND s.harm_correction = n.harm_correction "
+            "  AND (NOT n.harm_correction "
+            "       OR s.snapshot_id::text = a.artifact->>'snapshot_id') "
             "WHERE n.tenant_id = %s AND n.notice_id = %s "
             "ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1",
             (tenant_id, notice_id))
@@ -699,10 +717,14 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
         #     confession the instant an ordinary reassessment sealed on
         #     the same card (`signed_snapshot_id` is immutable, newest
         #     only moves forward — so the notice canon says must never
-        #     wait waited forever),
+        #     wait waited forever). **And WITHIN the confession lineage
+        #     the test is IDENTITY, not recency** — sibling confessions
+        #     are independent human acts, never epochs of one another;
+        #     see the category-error chapter on the leg itself,
         #   · the graph release must still equal the pinned one —
         #     SUBSUMED by the leg above (release is a column on the
-        #     snapshot), kept because §5.7's list names it,
+        #     snapshot), kept because §5.7's list names it, and anchored
+        #     for a confession to the release its own signed seal carries,
         #   · and the lease must not have expired.
         # **THIS LIST SAID THREE WHILE THE FENCE HAD FIVE**, with the two
         # new legs documented below it — the shape `compose.py` names: a
@@ -737,30 +759,52 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "                      o.claimed_epoch->'approval'->>'approval_id' "
             "                  AND t.revoked_at IS NULL), '[]'::jsonb) "
             "      = o.claimed_epoch->'approval'->'live_tokens' "
-            # **THIS LEG IS NOW SUBSUMED BY THE ONE BELOW, and a
-            # sabotage of it survives — measured, and said rather than
-            # left to read as load-bearing.** `graph_release_ref` is a
-            # COLUMN ON THE SNAPSHOT, so a release cannot change
-            # without a new snapshot, and the signed-snapshot leg
-            # catches every such case first. It is kept because §5.7's
-            # own list names "graph release" as a component of the
-            # epoch, and the fence reads better as that list than as
-            # the minimal set implying it.
+            # **THIS LEG'S *COMPARISON* IS SUBSUMED BY THE ONE BELOW,
+            # and a sabotage of that comparison survives — measured, and
+            # said rather than left to read as load-bearing.**
+            # `graph_release_ref` is a COLUMN ON THE SNAPSHOT, so a
+            # release cannot change without a new snapshot, and the
+            # signed-snapshot leg catches every such case first. It is
+            # kept because §5.7's own list names "graph release" as a
+            # component of the epoch, and the fence reads better as that
+            # list than as the minimal set implying it. **What is NOT
+            # subsumed is the CONFESSION ANCHOR inside it (below):
+            # removing that alone kills the two-release witness,
+            # measured.** A leg that is decorative in one clause and
+            # load-bearing in the next has to say which is which.
             "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
             "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
             "                            AND n2.card_id = s.card_id "
-            # 0086's lineage leg. **AND IT INHERITS THE SUBSUMPTION THE
-            # PARAGRAPH ABOVE ALREADY DECLARES — a sabotage of it
-            # survives, measured.** The release cannot move without a new
-            # snapshot, and the signed-snapshot leg below catches every
-            # such case first; on top of that the two lineages agree
-            # about the release by construction (the confession borrows
-            # it). It is here because a filter applied to ONE of two
-            # copies of the same read is the shape this repo keeps
-            # paying for, and because §5.7's own list names the release.
+            # 0086's lineage leg. **AND *THE FILTER* INHERITS THE
+            # SUBSUMPTION THE PARAGRAPH ABOVE DECLARES — a sabotage of
+            # the filter alone survives, re-measured after this leg
+            # changed rather than inherited on trust.** The release
+            # cannot move without a new snapshot, and the signed-snapshot
+            # leg below catches every such case first. It is here because
+            # a filter applied to ONE of two copies of the same read is
+            # the shape this repo keeps paying for, and because §5.7's
+            # own list names the release.
+            # **THE SECOND CLAUSE OF THAT SENTENCE USED TO SAY THE TWO
+            # LINEAGES "AGREE ABOUT THE RELEASE BY CONSTRUCTION" — a door
+            # measured them disagreeing, in the present tense** (ratify a
+            # new graph release, let the ordinary lineage move into it,
+            # mint the next confession against the newly-signed guidance:
+            # it borrows the NEW release while an approved confession
+            # holds the OLD one). So this leg anchors a confession to the
+            # release of the snapshot ITS OWN approval bound — the world
+            # it was signed under — and keeps strict newest-epoch
+            # semantics for the ordinary lineage. Same anchor as
+            # `current_epoch`'s copy, which is the point: two readings of
+            # one fact is the disagreement this module already paid for.
             "                            AND s.harm_correction = "
             "                                n2.harm_correction "
+            "       LEFT JOIN spine.approvals a2 "
+            "              ON a2.tenant_id = n2.tenant_id "
+            "             AND a2.approval_id = n2.approval_id "
             "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
+            "         AND (NOT n2.harm_correction "
+            "              OR s.snapshot_id::text = "
+            "                 a2.artifact->>'snapshot_id') "
             "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
             "      = o.claimed_epoch->>'graph_release' "
             # **THE APPROVAL LEG — the one the epoch could not see.**
@@ -776,13 +820,64 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             # and an ordinary reassessment must not brick the confession.
             # Unfiltered, this leg did both — and a door proved each with
             # two sequential acts and no concurrency at all.
+            #
+            # ── THE CATEGORY ERROR, APPENDED (the C1b re-door's P1) ──
+            # **SPLITTING THE LINEAGE WAS NOT ENOUGH, BECAUSE INSIDE THE
+            # CONFESSION LINEAGE "NEWEST" MEANS NOTHING.** Two ordinary
+            # assessments of one card ARE two versions of one answer, so
+            # the newer one supersedes and this leg is right to demand
+            # it. Two confessions are not: each is an INDEPENDENT act by
+            # a named human about a DIFFERENT set of people they named as
+            # harmed. Neither is an epoch of the other. A door proved
+            # what treating them as such costs, with production calls and
+            # no concurrency: approve a confession, then mint a second
+            # audience — the BARE C1a retry this repo's own C1b docstring
+            # prescribes after a refusal — and the first confession was
+            # `EpochStale` FOREVER. `approvals` and `impact_snapshots`
+            # are INSERT-only, so `signed_snapshot_id` can never follow
+            # newest; dispatch has no dead-letter page; the notice canon
+            # says must never wait waited without end, and nobody was
+            # told. That is the machine quietly vetoing a named human's
+            # approved confession — ARCHITECTURE.md:630 (*"delay is never
+            # a quiet veto"*) and :680 (a held harm_correction PAGES).
+            #
+            # So for a confession this leg VERIFIES IDENTITY, NOT
+            # RECENCY: the snapshot the approval bound must EXIST, in the
+            # harm_correction lineage, on this notice's own card in this
+            # tenant — re-derived here from `notices → approvals →
+            # impact_snapshots`, never read back out of the pinned epoch,
+            # which would be the self-referential compare §5.7 was cured
+            # of. It cannot drift (the audience is sealed at mint and the
+            # table is INSERT-only) and its bind is already proven at
+            # approval time by C1b's own guard, so newest-wins guards
+            # nothing here and costs the whole delivery.
+            #
+            # **SUPERSEDE-SEMANTICS WAS CONSIDERED AND REFUSED**: let a
+            # new confession AUTO-KILL its sibling, recorded loudly and
+            # paged. It is coherent, and it is not this system's law —
+            # killing an approved confession would be the MACHINE ending
+            # a named human's act on a guess about what they meant. A
+            # wrong confession is ended the way every other notice is
+            # ended: by a human hand through `notify/lifecycle.py`, with
+            # a reason on the record. (Measured while writing this: those
+            # acts move from draft/pending_approval and notice_active —
+            # NOT from `approved` — so an approved-undispatched notice
+            # has no ending act at all today. That gap is real and it is
+            # the lifecycle's to close, not this fence's to paper over by
+            # stranding the notice instead.)
             "  AND (SELECT s2.snapshot_id::text "
             "       FROM spine.impact_snapshots s2 "
             "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
             "                            AND n3.card_id = s2.card_id "
             "                            AND s2.harm_correction = "
             "                                n3.harm_correction "
+            "       LEFT JOIN spine.approvals a3 "
+            "              ON a3.tenant_id = n3.tenant_id "
+            "             AND a3.approval_id = n3.approval_id "
             "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+            "         AND (NOT n3.harm_correction "
+            "              OR s2.snapshot_id::text = "
+            "                 a3.artifact->>'snapshot_id') "
             "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
             "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
             # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are

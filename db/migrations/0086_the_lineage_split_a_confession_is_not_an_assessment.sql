@@ -49,6 +49,18 @@
 -- existing snapshot and every existing notice reads `false`, which is
 -- exactly what it was: an ordinary assessment, an ordinary notice. No
 -- behaviour changes for anything that existed before this line.
+--
+-- **THAT LAST SENTENCE IS TRUE ONLY BECAUSE OF WHERE WE ARE, AND THE
+-- CONDITION BELONGS WITH IT.** It holds because NO PERSISTENT PRE-0086
+-- STORE EXISTS — T0, ephemeral containers, every database in this repo
+-- built from migration zero on each run. Where a pre-0086 row DID
+-- survive, the backfill would not be free: a confession sealed before
+-- this line has no marker to carry, so `DEFAULT false` would silently
+-- re-class it as an ORDINARY assessment — and it would then be eligible
+-- to be bound by an ordinary approval, which is P1-1 above, restored by
+-- the very column that closes it. Nothing to backfill today; the day
+-- there is, this column is a migration with a WHERE clause, not a
+-- default.
 
 BEGIN;
 

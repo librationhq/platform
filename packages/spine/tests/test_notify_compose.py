@@ -79,7 +79,8 @@ class Composition(unittest.TestCase):
                         "snapshot_id DESC LIMIT 1", (card,))
             return card, str(cur.fetchone()[0])
 
-    def _card_with_snapshot(self, *, people=8, prefix="member"):
+    def _card_with_snapshot(self, *, people=8, prefix="member",
+                            harm_correction=False):
         """**THE REAL PRODUCER, NOT A HAND-BUILT DICT.**
 
         The first version of this fixture INSERTed `inclusion_traces`
@@ -129,7 +130,8 @@ class Composition(unittest.TestCase):
                         registry_thresholds={
                             "magnitude_seeds": NO_MAGNITUDE_SEEDS,
                             "doubt_expansion_ceiling":
-                                NO_DOUBT_EXPANSION_CEILING})
+                                NO_DOUBT_EXPANSION_CEILING},
+                        harm_correction=harm_correction)
         with self.conn.cursor() as cur:
             cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
                         "WHERE card_id = %s ORDER BY created_at DESC "
@@ -234,6 +236,35 @@ class Composition(unittest.TestCase):
             cur.execute("SELECT count(*) FROM spine.notices WHERE "
                         "card_id = %s", (unassessed,))
             self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_A_CONFESSION_ONLY_CARD_CANNOT_BE_DRAFTED_AGAINST_ORDINARILY(self):
+        """The guard is LINEAGE-SCOPED since 0086, and nothing witnessed
+        that half: dropping `AND harm_correction = %s` from the existence
+        check left the whole suite green. "Could never lawfully be
+        approved" is a PER-LINEAGE fact — `record_approval` binds the
+        newest snapshot of the notice's OWN kind — so a card carrying only
+        a confession's audience is exactly the unapprovable ordinary draft
+        this check exists to refuse, and a card-wide `LIMIT 1` says it is
+        fine. (`test_confession` pins the mirror image: the confession
+        side of the same guard.)"""
+        card, _snap = self._card_with_snapshot(prefix="harmed",
+                                               harm_correction=True)
+        with self.assertRaises(ValueError) as caught:
+            compose_notice(self.conn, tenant_id=T1, card_id=card,
+                           audience_idx=0, owner_ref="ops-lead")
+        self.assertIn("ordinary", str(caught.exception),
+                      "the refusal does not name the lineage that is "
+                      "missing — a draft refused for the wrong reason "
+                      "teaches the next reader the wrong law")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "card_id = %s", (card,))
+            self.assertEqual(cur.fetchone()[0], 0)
+        # the same card DOES carry a lawful confession draft — the guard
+        # refuses the lineage, never the card.
+        self.assertTrue(compose_notice(
+            self.conn, tenant_id=T1, card_id=card, audience_idx=0,
+            owner_ref="dean-rivera", harm_correction=True))
 
     def test_AN_APPROVAL_CARRIES_A_RECORDED_REASON(self):
         """§5.6: the approval row carries *"the recorded reason"*. A
