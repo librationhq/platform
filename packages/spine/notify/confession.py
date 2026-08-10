@@ -38,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 
 from packages.spine.criteria.people import (
     Audience, Recipient, dedupe, seal_assessment)
+from packages.spine.notify.compose import compose_notice, record_approval
 from packages.spine.tenancy import assert_session_tenant
 
 #: The keys a sealed `threshold_versions` carries that THIS audience supplies
@@ -175,3 +176,103 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     return seal_assessment(conn, audience=audience,
                            criteria_version=criteria_version,
                            registry_thresholds=registry_thresholds)
+
+
+def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
+                                   confession_snapshot_id: str,
+                                   approver_ref: str, reason: str) -> str:
+    """PIECE C1b — bind the confession's re-notify to EXACTLY its own sealed
+    audience. Composes the notice on a FRESH slot and lets the correction's
+    human approve it; returns the confession notice_id.
+
+    **THE APPROVER IS THE CORRECTION'S HUMAN — NOT A SECOND CEREMONY.** A
+    confession's authority is the person who NAMED the harm in
+    `correction.issued`. C1's wiring passes that actor here as `approver_ref`,
+    and it is also the notice's `owner_ref` — the accountable name §5.6's
+    triad hangs the re-notify on. No fresh sign-off is invented.
+
+    **THE URGENCY CLASS IS `urgent` — THE SAFETY FLOOR, STATED.** Canon
+    (ARCHITECTURE.md:638; 0075): a harm_correction *"is urgency-classed at
+    issuance with a safety floor"*. U4's ratified enum is
+    (routine, elevated, urgent, critical) and canon's safety class is
+    `urgent`, so the floor is `urgent`: `None` would record "unclassified"
+    for a class we KNOW, `critical` overclaims ABOVE the floor, `elevated`
+    sits below it. The never-held/parallel DELIVERY is carried separately by
+    `safety_adjacent=True` through piece A's `plan_channels`; the class is
+    the notice's RECORDED fact, and it independently overrides the window.
+
+    **THE LOAD-BEARING GUARD — THE REASON THIS FUNCTION EXISTS AT ALL.**
+    `record_approval` DERIVES the card's newest `impact_snapshot` (it deleted
+    its `snapshot_id=` param because a parameter that can only be used to
+    show an approver one card's evidence and bind another's audience is not a
+    parameter). A CONFESSION is the first thing to seal a SECOND snapshot on
+    a card, so `record_approval`'s "newest" is now a live coupling: if
+    anything newer than the confession sealed on the card between C1a and
+    this approval, the approval would bind THAT, and the approver would
+    confess to the wrong people. So after approving we ASSERT the approval
+    bound exactly `confession_snapshot_id`; if not, we REFUSE and the whole
+    act rolls back — compose + approve are ONE transaction. A confession that
+    bound the wrong audience is a FALSE confession, worse than none.
+    """
+    with conn.transaction():
+        with conn.cursor() as cur:
+            # An unset tenant GUC would hide every existing audience under
+            # RLS and read as 'slot 0 is free' — fail loud on the missing
+            # context instead (mint_correction_audience's own reasoning),
+            # never seat a colliding slot on a silent zero.
+            assert_session_tenant(cur, tenant_id)
+            # A FRESH slot, never the harming notice's (slot 0). The
+            # `impact_snapshots` audience is CARD-scoped, so the slot does
+            # not change what `record_approval` binds — but a confession on
+            # the harming notice's own audience would read as a second notice
+            # on that same audience, which it is not. Next idx above every
+            # audience this card already carries.
+            cur.execute(
+                "SELECT COALESCE(MAX(audience_idx), -1) + 1 "
+                "FROM spine.audiences WHERE tenant_id = %s AND card_id = %s",
+                (tenant_id, card_id))
+            audience_idx = cur.fetchone()[0]
+            # `notices.audience_idx` is an FK into `spine.audiences`; seat the
+            # slot before composing, the same seat `assess_and_draft` makes
+            # for slot 0. MAX+1 is fresh by construction, so a plain INSERT.
+            # ponytail: no ON CONFLICT — a concurrent second confession
+            # racing the same idx hits the PK and aborts THIS transaction,
+            # which is a loud refusal, not a silently reused slot.
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx) VALUES (%s, %s, %s)",
+                (tenant_id, card_id, audience_idx))
+
+        notice_id = compose_notice(
+            conn, tenant_id=tenant_id, card_id=card_id,
+            audience_idx=audience_idx, owner_ref=approver_ref,
+            urgency="urgent", safety_adjacent=True)
+
+        # The correction's human signs — `record_approval` derives + binds
+        # the card's newest snapshot and seals THIS person in notice.approved.
+        record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
+                        approver_ref=approver_ref, reason=reason)
+
+        # THE GUARD: walk notice → its approval → the snapshot that approval
+        # ACTUALLY bound, and demand it is the confession's. The same join
+        # send.py uses to resolve a notice's signed snapshot.
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT a.artifact->>'snapshot_id' "
+                "FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+                "  AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, notice_id))
+            bound = cur.fetchone()[0]
+        if bound != str(confession_snapshot_id):
+            raise ValueError(
+                f"the confession's approval bound snapshot {bound!r}, not the "
+                f"confession's own {str(confession_snapshot_id)!r}: a newer "
+                "snapshot sealed on this card between the confession's seal "
+                "(C1a) and this approval, and `record_approval` binds the "
+                "NEWEST — so this approval would confess to the wrong "
+                "audience. Refusing and rolling the whole re-notify back: a "
+                "confession that bound the wrong audience is a FALSE "
+                "confession, worse than none")
+        return notice_id
