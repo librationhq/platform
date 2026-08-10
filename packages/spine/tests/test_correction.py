@@ -137,6 +137,35 @@ class Correction(unittest.TestCase):
                              actor_ref="dean-rivera",
                              harmed_recipients=["", "  "])
 
+    def test_corrects_notice_id_binds_the_corrected_notice(self):
+        """C1's dependency: a harm_correction records WHICH notice's
+        guidance it corrects, so the re-notify can borrow that notice's
+        release. A real notice on the card binds; the payload carries it."""
+        card, ev, ref = self._a_sealed_notice_event()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT notice_id FROM spine.notices WHERE "
+                        "card_id=%s LIMIT 1", (card,))
+            notice = str(cur.fetchone()[0])
+        issue_correction(
+            self.conn, tenant_id=T, card_id=card, corrects_event_id=ev,
+            reason="the guidance in this notice harmed residents",
+            actor_ref="dean-rivera", harmed_recipients=[ref],
+            corrects_notice_id=notice)
+        fold_staging(self.conn, tenant_id=T)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE card_id=%s "
+                        "AND literal='correction.issued'", (card,))
+            self.assertEqual(cur.fetchone()[0]["corrects_notice_id"], notice)
+
+    def test_corrects_notice_id_of_a_nonexistent_notice_is_refused(self):
+        card, ev, ref = self._a_sealed_notice_event()
+        with self.assertRaises(ValueError):
+            issue_correction(
+                self.conn, tenant_id=T, card_id=card, corrects_event_id=ev,
+                reason="pointing at a notice that never was",
+                actor_ref="dean-rivera",
+                corrects_notice_id="00000000-0000-4000-8000-000000000000")
+
     def test_a_correction_of_a_nonexistent_event_is_refused(self):
         card, _, ref = self._a_sealed_notice_event()
         with self.assertRaises(ValueError):

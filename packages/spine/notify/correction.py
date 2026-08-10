@@ -28,7 +28,8 @@ import json
 
 def issue_correction(conn, *, tenant_id: str, card_id: str,
                      corrects_event_id: str, reason: str, actor_ref: str,
-                     harmed_recipients: list[str] | None = None) -> bool:
+                     harmed_recipients: list[str] | None = None,
+                     corrects_notice_id: str | None = None) -> bool:
     """Stage a `correction.issued` event; return whether it is a
     harm_correction (i.e. names harmed people, so its re-notify must
     never wait).
@@ -38,6 +39,13 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     that does not exist on this card (you cannot correct what never
     happened). The event is APPENDED — the corrected event is untouched;
     `corrects_event_id` is how the record shows the tie.
+
+    `corrects_notice_id` (optional) names the NOTICE whose guidance is
+    being corrected — required for the confession's re-notify (C1) to
+    borrow that notice's graph release, so the correction's audience is
+    sealed against the exact guidance that harmed. When given it must be
+    a real notice on this card; a correction that points at a notice
+    that never existed is refused the same way an event is.
     """
     if not (actor_ref or "").strip():
         raise ValueError(
@@ -54,6 +62,15 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             raise ValueError(
                 "the corrected event does not exist on this card — a "
                 "correction of nothing is not a correction")
+        if corrects_notice_id is not None:
+            cur.execute(
+                "SELECT 1 FROM spine.notices WHERE notice_id = %s "
+                "AND tenant_id = %s AND card_id = %s",
+                (corrects_notice_id, tenant_id, card_id))
+            if cur.fetchone() is None:
+                raise ValueError(
+                    "corrects_notice_id names a notice that does not "
+                    "exist on this card")
         given = harmed_recipients or []
         harmed = [h for h in given if (h or "").strip()]
         if given and not harmed:
@@ -69,6 +86,8 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             "harmed_recipients": harmed,
             "_actor": {"type": "human", "ref": actor_ref},
         }
+        if corrects_notice_id is not None:
+            payload["corrects_notice_id"] = corrects_notice_id
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'correction.issued', %s)",
