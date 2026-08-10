@@ -249,6 +249,26 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             "FROM spine.notices n "
             "LEFT JOIN spine.impact_snapshots s "
             "  ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id "
+            # **THE LINEAGE LEG (0086) — AND A SABOTAGE OF *THIS COPY*
+            # SURVIVES TODAY, measured, and said rather than left to
+            # read as load-bearing.** "The card's newest snapshot"
+            # stopped being a single thing the day C1a sealed a
+            # confession beside an assessment: a card now carries two
+            # answers to two different questions, and the fence's
+            # signed-snapshot leg is where reading across them did its
+            # damage. What this leg alone decides is `graph_release`,
+            # and the two lineages CANNOT disagree about that yet — a
+            # confession BORROWS the corrected notice's signed release
+            # by construction (the covenant in `confession.py`), so both
+            # readings return the same string in every reachable case.
+            # It becomes load-bearing the moment an ordinary
+            # reassessment seals under a NEW release while a confession
+            # holds the old one: the claim would then pin the ordinary
+            # lineage's release and the fence's own filtered leg would
+            # refuse it. Kept because a fence and the epoch it feeds
+            # reading one table two different ways is the disagreement
+            # this module already paid for once.
+            "  AND s.harm_correction = n.harm_correction "
             "WHERE n.tenant_id = %s AND n.notice_id = %s "
             "ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1",
             (tenant_id, notice_id))
@@ -672,7 +692,14 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
         #   · the LIVE token set must still equal the pinned one,
         #   · the card's newest assessment must still be the one the
         #     human SIGNED — the leg whose absence made the epoch
-        #     self-referential,
+        #     self-referential — **and since 0086 "the card's newest"
+        #     means the newest OF THIS NOTICE'S LINEAGE**: a confession
+        #     and an assessment are two answers to two different
+        #     questions, and reading across them stranded every lawful
+        #     confession the instant an ordinary reassessment sealed on
+        #     the same card (`signed_snapshot_id` is immutable, newest
+        #     only moves forward — so the notice canon says must never
+        #     wait waited forever),
         #   · the graph release must still equal the pinned one —
         #     SUBSUMED by the leg above (release is a column on the
         #     snapshot), kept because §5.7's list names it,
@@ -722,6 +749,17 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
             "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
             "                            AND n2.card_id = s.card_id "
+            # 0086's lineage leg. **AND IT INHERITS THE SUBSUMPTION THE
+            # PARAGRAPH ABOVE ALREADY DECLARES — a sabotage of it
+            # survives, measured.** The release cannot move without a new
+            # snapshot, and the signed-snapshot leg below catches every
+            # such case first; on top of that the two lineages agree
+            # about the release by construction (the confession borrows
+            # it). It is here because a filter applied to ONE of two
+            # copies of the same read is the shape this repo keeps
+            # paying for, and because §5.7's own list names the release.
+            "                            AND s.harm_correction = "
+            "                                n2.harm_correction "
             "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
             "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
             "      = o.claimed_epoch->>'graph_release' "
@@ -729,10 +767,21 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             # The card's newest assessment must still be the one the
             # approver SIGNED. Without this, a fresh snapshot under the
             # same release replaced the audience and the send proceeded.
+            # **AND SINCE 0086 IT ASKS THE NOTICE'S OWN LINEAGE. THIS IS
+            # THE ONE OF THE THREE LINEAGE LEGS THAT IS ACTUALLY
+            # LOAD-BEARING — sabotaged alone, both witnesses fail
+            # (measured); its two siblings are subsumed and say so.** The
+            # filter keeps the leg honest in BOTH directions: a
+            # confession sealing must not brick the guidance it corrects,
+            # and an ordinary reassessment must not brick the confession.
+            # Unfiltered, this leg did both — and a door proved each with
+            # two sequential acts and no concurrency at all.
             "  AND (SELECT s2.snapshot_id::text "
             "       FROM spine.impact_snapshots s2 "
             "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
             "                            AND n3.card_id = s2.card_id "
+            "                            AND s2.harm_correction = "
+            "                                n3.harm_correction "
             "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
             "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
             "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "

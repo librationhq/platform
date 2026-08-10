@@ -53,6 +53,24 @@ _AUDIENCE_THRESHOLD_KEYS = ("depth_bound", "doubt_expansion")
 _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
                     "rules_applied")
 
+#: The urgency FLOOR a confession may be classed at — **and this is a
+#: READING of canon, declared as one, not a law I am claiming.**
+#: ARCHITECTURE.md:636-641 says a harm_correction *"is urgency-classed at
+#: issuance with a safety floor, overriding the window regardless of the
+#: original notice's class"*. It names a FLOOR and never names the class
+#: that sits on it. Canon's own pairing three lines up is *"an
+#: urgent/safety notice overrides it"*, so `urgent` is read as the safety
+#: class and therefore as the floor; `critical` sits strictly above it in
+#: U4's ordered enum and passes; `routine` and `elevated` sit below and are
+#: refused. If the founder reads the floor elsewhere, this tuple is the one
+#: line to change.
+#: **A FLOOR IS NOT A CEILING, WHICH IS THE HALF THAT WAS MISSING.** The
+#: first version of this piece hard-coded `urgent` and its docstring called
+#: it "THE CLASS" — so a confession about something WORSE than urgent could
+#: not be recorded as what it was, and canon's word "floor" was quoted in
+#: the same paragraph that contradicted it.
+URGENCY_FLOOR = ("urgent", "critical")
+
 
 def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                              corrected_notice_id: str,
@@ -173,14 +191,23 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
         k: v for k, v in sealed_thresholds.items()
         if k not in _AUDIENCE_THRESHOLD_KEYS and k not in _SEAL_TYPED_KEYS}
 
+    # ⑤ SEALED INTO THE CONFESSION'S OWN LINEAGE (0086). This is the row
+    #    that makes a card carry TWO answers at once — "who is affected?"
+    #    and "who did we harm?" — and every "the card's newest snapshot"
+    #    read in the repo was written when there was only ever one. The
+    #    marker is what lets those reads keep asking for the newest of
+    #    THEIR OWN kind; without it this line silently re-aims the next
+    #    ordinary approval on this card at the harmed handful.
     return seal_assessment(conn, audience=audience,
                            criteria_version=criteria_version,
-                           registry_thresholds=registry_thresholds)
+                           registry_thresholds=registry_thresholds,
+                           harm_correction=True)
 
 
 def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                                    confession_snapshot_id: str,
-                                   approver_ref: str, reason: str) -> str:
+                                   approver_ref: str, reason: str,
+                                   urgency: str = "urgent") -> str:
     """PIECE C1b — bind the confession's re-notify to EXACTLY its own sealed
     audience. Composes the notice on a FRESH slot and lets the correction's
     human approve it; returns the confession notice_id.
@@ -191,29 +218,81 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     and it is also the notice's `owner_ref` — the accountable name §5.6's
     triad hangs the re-notify on. No fresh sign-off is invented.
 
-    **THE URGENCY CLASS IS `urgent` — THE SAFETY FLOOR, STATED.** Canon
-    (ARCHITECTURE.md:638; 0075): a harm_correction *"is urgency-classed at
-    issuance with a safety floor"*. U4's ratified enum is
-    (routine, elevated, urgent, critical) and canon's safety class is
-    `urgent`, so the floor is `urgent`: `None` would record "unclassified"
-    for a class we KNOW, `critical` overclaims ABOVE the floor, `elevated`
-    sits below it. The never-held/parallel DELIVERY is carried separately by
-    `safety_adjacent=True` through piece A's `plan_channels`; the class is
-    the notice's RECORDED fact, and it independently overrides the window.
+    **THE URGENCY CLASS HAS A FLOOR, NOT A FIXED VALUE.** Canon
+    (ARCHITECTURE.md:636-641; 0075) says a harm_correction *"is
+    urgency-classed at issuance with a safety FLOOR"*. `URGENCY_FLOOR`
+    above states the reading — `urgent` is the floor, `critical` passes,
+    `routine`/`elevated`/`None` are refused — and states that it IS a
+    reading, because canon names a floor and never names the class. The
+    default stays `urgent`, which is the floor and the overwhelmingly
+    common case; a confession about something worse can now say so.
+    The never-held/parallel DELIVERY rides separately on the notice's own
+    `safety_adjacent` AND `harm_correction` columns through piece A's
+    `plan_channels`; the class is the notice's RECORDED fact, and it
+    independently overrides the window.
+
+    **UNDER AN ACTIVE SEND-FREEZE THIS REFUSES (ARCHITECTURE.md:695-698).**
+    Canon: the kill switch blocks new campaigns and *"a correction of an
+    active notice's content stays available (floor 1) — BUT under an active
+    send-freeze a correction requires two-person approval (E9.3-class),
+    because the freeze exists precisely for the compromised-approver /
+    channel-hijack case the single-approver carve-out would otherwise
+    re-open."* This function approves on ONE human's authority. The
+    two-person ceremony is UNBUILT, so under a live freeze the honest act is
+    to refuse and NAME the missing ceremony — pilot posture: refuse now,
+    build after. Composing anyway would be the exact carve-out canon says
+    the freeze exists to close.
 
     **THE LOAD-BEARING GUARD — THE REASON THIS FUNCTION EXISTS AT ALL.**
-    `record_approval` DERIVES the card's newest `impact_snapshot` (it deleted
-    its `snapshot_id=` param because a parameter that can only be used to
-    show an approver one card's evidence and bind another's audience is not a
-    parameter). A CONFESSION is the first thing to seal a SECOND snapshot on
-    a card, so `record_approval`'s "newest" is now a live coupling: if
-    anything newer than the confession sealed on the card between C1a and
-    this approval, the approval would bind THAT, and the approver would
-    confess to the wrong people. So after approving we ASSERT the approval
-    bound exactly `confession_snapshot_id`; if not, we REFUSE and the whole
-    act rolls back — compose + approve are ONE transaction. A confession that
+    `record_approval` DERIVES the newest `impact_snapshot` OF THIS NOTICE'S
+    LINEAGE (it deleted its `snapshot_id=` param because a parameter that
+    can only be used to show an approver one card's evidence and bind
+    another's audience is not a parameter). Since 0086 an ordinary
+    reassessment can no longer displace a confession — that whole class is
+    cured in the schema, not here. What is left is real and smaller: a
+    SECOND CONFESSION sealing on this card between C1a and this approval is
+    still newer IN THIS LINEAGE, and binding it would confess to a different
+    set of harmed people. So after approving we ASSERT the approval bound
+    exactly `confession_snapshot_id`; if not we REFUSE and the whole act
+    rolls back — compose + approve are ONE transaction. A confession that
     bound the wrong audience is a FALSE confession, worse than none.
+
+    **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
+    ARE OWED RATHER THAN FORGOTTEN:**
+
+      * **`expiry` IS NULL, AND §5.6's TRIAD HAS THREE LEGS.** Owner and
+        approval are seated here; EXPIRY is not. `0006`'s `expiry_in_flight`
+        CHECK refuses `notice_active` while `expiry IS NULL`, so this
+        notice CANNOT reach a live state until something sets it — the
+        database enforces the gap rather than this comment promising it.
+        Setting it is C1c's, and it must happen before flight.
+      * **THE TERMINAL-REFUSAL RETRY DOOR.** Every refusal below rolls the
+        WHOLE act back, notice included, so there is nothing to retry
+        in place: the path forward is to mint a fresh audience through
+        C1a and call this again. The C1a snapshot left behind is an
+        UNAPPROVED assessment in an INSERT-only table — a sealed record
+        of a computation that happened, not a false record of a
+        confession that did not. Nothing reads an unapproved snapshot,
+        and nothing may delete one.
+      * **A CONFESSION NOTICE MUST NEVER BE FED TO `reassess.py`.** That
+        path re-runs the §5.5 GRAPH WALK and seals an ORDINARY snapshot,
+        while a confession's audience is NAMED and never computed — so a
+        reassessment would diff a graph answer against a human's naming
+        and, on `retouch`, strip the confession's approval. No caller
+        does it and no guard stops it; the class-check belongs with C1c's
+        lifecycle work, and it is named rather than half-built.
     """
+    if urgency not in URGENCY_FLOOR:
+        # Refused BEFORE the transaction opens, so a below-floor call
+        # persists nothing at all. `None` lands here too: "unclassified"
+        # is a claim nobody made about a class we KNOW.
+        raise ValueError(
+            f"urgency {urgency!r} is below the harm_correction safety "
+            f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
+            f"correction of guidance that harmed a person urgency-classed "
+            f"at issuance with a safety floor, and a confession recorded "
+            f"below it would be a notice the quiet-hours window is allowed "
+            f"to hold")
     with conn.transaction():
         with conn.cursor() as cur:
             # An unset tenant GUC would hide every existing audience under
@@ -221,6 +300,38 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # context instead (mint_correction_audience's own reasoning),
             # never seat a colliding slot on a silent zero.
             assert_session_tenant(cur, tenant_id)
+            # ── THE FREEZE (ARCHITECTURE.md:695-698) ──
+            # **READ THE WAY THE FENCE READS IT, because a second reading
+            # of one switch is a disagreement waiting to happen.** Missing
+            # PLATFORM row = FROZEN (fail closed); absent CAMPUS row =
+            # unfrozen. Both are checked: canon says "an active
+            # send-freeze" and the global switch is one.
+            cur.execute(
+                "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+                "                 FROM spine.send_policy p "
+                "                 WHERE p.policy_key = 'global_send_freeze'),"
+                "                true), "
+                "       COALESCE((SELECT f.frozen "
+                "                 FROM spine.tenant_send_freeze f "
+                "                 WHERE f.tenant_id = %s), false)",
+                (tenant_id,))
+            global_frozen, tenant_frozen = cur.fetchone()
+            if global_frozen or tenant_frozen:
+                which = "GLOBAL" if global_frozen else "campus"
+                raise ValueError(
+                    f"the {which} send FREEZE is live, and canon "
+                    "(ARCHITECTURE.md:695-698) requires a correction under "
+                    "an active send-freeze to carry TWO-PERSON approval "
+                    "(E9.3-class) — the freeze exists precisely for the "
+                    "compromised-approver / channel-hijack case that a "
+                    "single-approver correction would re-open. This piece "
+                    "approves on ONE named human's authority and the "
+                    "two-person ceremony is NOT BUILT, so the confession "
+                    "is refused rather than flown on the one signature the "
+                    "freeze was thrown to distrust. Nothing has been "
+                    "composed and nothing approved; lift the freeze "
+                    "(notify/freeze.py, which records who and why) or build "
+                    "the second-approver ceremony")
             # A FRESH slot, never the harming notice's (slot 0). The
             # `impact_snapshots` audience is CARD-scoped, so the slot does
             # not change what `record_approval` binds — but a confession on
@@ -236,8 +347,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # slot before composing, the same seat `assess_and_draft` makes
             # for slot 0. MAX+1 is fresh by construction, so a plain INSERT.
             # ponytail: no ON CONFLICT — a concurrent second confession
-            # racing the same idx hits the PK and aborts THIS transaction,
-            # which is a loud refusal, not a silently reused slot.
+            # racing the same idx BLOCKS on the first transaction's lock and
+            # THEN aborts this one if that transaction committed (door P3-3;
+            # PostgreSQL's unique-index wait, not an immediate error). The
+            # earlier note said "hits the PK and aborts", which skipped the
+            # WAIT — a caller reading it would expect a fast refusal and get
+            # a stall for as long as the other confession takes. Either way
+            # the outcome is a loud refusal, never a silently reused slot.
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, "
                 "audience_idx) VALUES (%s, %s, %s)",
@@ -246,33 +362,81 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         notice_id = compose_notice(
             conn, tenant_id=tenant_id, card_id=card_id,
             audience_idx=audience_idx, owner_ref=approver_ref,
-            urgency="urgent", safety_adjacent=True)
+            urgency=urgency, safety_adjacent=True,
+            # 0086: the notice DECLARES its lineage. This is what makes
+            # `record_approval` below bind the confession's audience rather
+            # than the card's newest anything, and what carries the
+            # never-held/never-staggered law into `send.py` off the ROW.
+            harm_correction=True)
 
         # The correction's human signs — `record_approval` derives + binds
-        # the card's newest snapshot and seals THIS person in notice.approved.
+        # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
+        # in notice.approved.
         record_approval(conn, tenant_id=tenant_id, notice_id=notice_id,
                         approver_ref=approver_ref, reason=reason)
 
-        # THE GUARD: walk notice → its approval → the snapshot that approval
-        # ACTUALLY bound, and demand it is the confession's. The same join
-        # send.py uses to resolve a notice's signed snapshot.
+        # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
+        # it is the confession's.
         with conn.cursor() as cur:
-            cur.execute(
-                "SELECT a.artifact->>'snapshot_id' "
-                "FROM spine.notices n "
-                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-                "  AND a.approval_id = n.approval_id "
-                "WHERE n.tenant_id = %s AND n.notice_id = %s",
-                (tenant_id, notice_id))
-            bound = cur.fetchone()[0]
+            bound = _bound_snapshot_id(cur, tenant_id, notice_id)
+        if bound is None:
+            # **A MISSING ROW IS NOT A MATCH (door P3-4) — AND THIS BRANCH
+            # IS UNREACHABLE TODAY, measured: a sabotage replacing it with
+            # `if False:` leaves the suite green.** Said rather than left
+            # to read as a live guard. The read it replaces was
+            # `cur.fetchone()[0]`, which raises `TypeError` on no row — an
+            # untyped crash out of the one guard whose entire job is a
+            # NAMED refusal, and a caller's `except ValueError` would not
+            # catch it. Nothing can produce the no-row case from here
+            # (the approval was recorded in this same transaction three
+            # lines up), which is precisely why the shape must be a
+            # refusal rather than an assumption: the helper's `None`
+            # return IS reachable and IS witnessed
+            # (`test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION`
+            # asks it for a card with no notice), so the value exists and
+            # this is where it must not be mistaken for a match.
+            raise ValueError(
+                f"the confession's notice {notice_id!r} carries no readable "
+                "approval immediately after being approved: refusing to "
+                "confirm a binding that cannot be read")
         if bound != str(confession_snapshot_id):
             raise ValueError(
                 f"the confession's approval bound snapshot {bound!r}, not the "
                 f"confession's own {str(confession_snapshot_id)!r}: a newer "
-                "snapshot sealed on this card between the confession's seal "
-                "(C1a) and this approval, and `record_approval` binds the "
-                "NEWEST — so this approval would confess to the wrong "
-                "audience. Refusing and rolling the whole re-notify back: a "
-                "confession that bound the wrong audience is a FALSE "
+                "snapshot IN THIS LINEAGE — another confession — sealed on "
+                "this card between the confession's seal (C1a) and this "
+                "approval, and `record_approval` binds the NEWEST of the "
+                "lineage, so this approval would confess to a different set "
+                "of harmed people. Refusing and rolling the whole re-notify "
+                "back: a confession that bound the wrong audience is a FALSE "
                 "confession, worse than none")
         return notice_id
+
+
+def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
+    """The snapshot this notice's approval ACTUALLY BOUND — read back out of
+    `approvals.artifact`, never re-derived. (`send.py`'s own join.)
+
+    **THAT IT IS NOT A DERIVATION IS THE WHOLE POINT.** The guard above asks
+    "did this approval bind the confession?", and the only honest answer is
+    the approval row itself: `record_approval` writes the snapshot into the
+    artifact it then hashes, so the artifact IS the record of what the human
+    signed. Re-running the derivation instead would compare the derivation to
+    itself and agree with whatever it happened to produce — the
+    self-referential shape §5.7's authorization epoch was cured of one module
+    over. Extracted so the witness can call the same read the guard does; a
+    second copy of this join is a second thing to keep true.
+
+    Returns `None` when the notice does not exist in this tenant or carries
+    no approval — the caller REFUSES on that, because a missing row is not a
+    match and must never be allowed to read as one.
+    """
+    cur.execute(
+        "SELECT a.artifact->>'snapshot_id' "
+        "FROM spine.notices n "
+        "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+        "  AND a.approval_id = n.approval_id "
+        "WHERE n.tenant_id = %s AND n.notice_id = %s",
+        (tenant_id, notice_id))
+    row = cur.fetchone()
+    return row[0] if row else None

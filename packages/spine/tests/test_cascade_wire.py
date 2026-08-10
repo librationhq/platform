@@ -35,6 +35,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.confession import (  # noqa: E402
+    compose_and_approve_confession, mint_correction_audience)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
     release_deferred, run_send)
@@ -85,7 +87,7 @@ class CascadeWire(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d3c"}'))
             for sfx in ("day", "night", "elev", "belt", "noem", "noclk",
-                        "urgnoclk"):
+                        "urgnoclk", "harm"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -245,6 +247,73 @@ class CascadeWire(unittest.TestCase):
                            "the fallback does not trail the held primary")
         self.assertEqual(out["accepted"], 0)
         self.assertEqual(out["deferred"], 2)
+
+    def test_a_HARM_CORRECTION_is_never_held_BY_ITS_OWN_ROW(self):
+        """**PIECE A HAD A LAW AND NO CALLER.** `plan_channels` has taken
+        `harm_correction` since the day it was written — never held, never
+        staggered, *"the confession outranks the comfort feature, always"*
+        (ARCHITECTURE.md:635-641) — and NOTHING HAS EVER PASSED IT. The law
+        reached the wire only by way of `safety_adjacent`, which a
+        confession happens to also carry; a law that holds only while a
+        sibling flag stays set is one edit away from silence.
+
+        0086 puts the classing ON THE NOTICE and `run_send` reads it off the
+        row. **THE NOTICE IS A REAL ONE, WALKED THROUGH THE PRODUCTION PATH**
+        — C1a mints the harmed audience, C1b composes and approves the
+        re-notify — because the first version of this witness just flipped
+        `harm_correction` on an ordinary approved notice and the fence
+        REFUSED it, correctly: the approval had bound the ordinary lineage,
+        so the flip left the notice with no sealed audience of its own kind.
+        The fixture had manufactured a world the system cannot produce.
+
+        Then the SIBLING LEVERS ARE STRIPPED — `routine`, not
+        safety-adjacent — inside a live quiet window, so every other lever
+        in the system says HOLD and only the row's own classing can save it.
+        It goes now, on both channels at once. The control is
+        `test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end`
+        above: same class, same window, both legs held."""
+        self._set_quiet(covers_now=True)
+        harmed = "w-harm-h"
+        notice, _ = self._notice(
+            "harm", "routine", [("h", "+15550166", "wh@example.edu")])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id FROM spine.notices WHERE "
+                        "notice_id = %s", (notice,))
+            card = str(cur.fetchone()[0])
+        conf = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card, corrected_notice_id=notice,
+            harmed_recipients=[harmed])
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T1, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera",
+            reason="we sent Wire Hall the wrong exit; telling them now")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET urgency = 'routine', "
+                        "safety_adjacent = false WHERE notice_id = %s",
+                        (cnotice,))
+            cur.execute("SELECT urgency, safety_adjacent, harm_correction "
+                        "FROM spine.notices WHERE notice_id = %s", (cnotice,))
+            self.assertEqual(cur.fetchone(), ("routine", False, True),
+                             "the levers are not stripped, so this would "
+                             "pass without reading harm_correction at all")
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": cnotice})))
+            outbox = str(cur.fetchone()[0])
+        sms, email = SmsAdapter(), EmailAdapter()
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-harm", adapter=sms, email_adapter=email)
+        self.assertEqual(sms.sent, ["+15550166"],
+                         "a harm_correction was held for morning — the "
+                         "confession lost to the comfort feature")
+        self.assertEqual([e for e, _ in email.sent], ["wh@example.edu"],
+                         "the fallback was staggered behind the primary — a "
+                         "harm_correction fires every channel at once")
+        self.assertEqual(out["deferred"], 0,
+                         "a leg of the confession was held")
+        self.assertEqual(out["accepted"], 2)
 
     def test_ELEVATED_overrides_the_window_BY_RULING(self):
         """Q-32, ruled 2026-08-07: `elevated` OVERRIDES quiet hours. The

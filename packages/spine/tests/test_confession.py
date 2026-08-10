@@ -23,6 +23,7 @@ correction, and that IS the authority — so no criteria graph walk runs, and
 the Recipients are built from the harmed members' REAL membership rows so
 `seal_assessment` derives a real digest and real traces from real evidence.
 """
+import json
 import pathlib
 import sys
 import unittest
@@ -33,8 +34,13 @@ import psycopg  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
-    compose_and_approve_confession, mint_correction_audience)
+    URGENCY_FLOOR, _bound_snapshot_id, compose_and_approve_confession,
+    mint_correction_audience)
+from packages.spine.notify.dispatch import (  # noqa: E402
+    claim_for_send, proceed_to_wire)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.notify.token import issue_token  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -261,13 +267,297 @@ class Confession(unittest.TestCase):
             return row[0] if row else None
 
     def _newest_snapshot(self, card):
-        """record_approval's EXACT derivation — the snapshot it will bind."""
+        """The card's newest snapshot READ ACROSS BOTH LINEAGES — what a
+        lineage-blind derive WOULD bind. Kept exactly as `record_approval`
+        read it before 0086, because it is the precondition every witness
+        below needs: 'the wrong answer was genuinely available here'."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
                         "WHERE tenant_id=%s AND card_id=%s "
                         "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
                         (T, card))
             return str(cur.fetchone()[0])
+
+    def _newest_in_lineage(self, card, harm_correction):
+        """`record_approval`'s EXACT derivation since 0086 — the newest
+        snapshot of ONE lineage, which is the snapshot it will bind."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
+                        "WHERE tenant_id=%s AND card_id=%s "
+                        "AND harm_correction=%s "
+                        "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+                        (T, card, harm_correction))
+            return str(cur.fetchone()[0])
+
+    def _ordinary_assessment(self, card):
+        """An ORDINARY §5.5 assessment sealing on this card — a graph walk
+        over the building, which is what a reassessment during a live
+        incident is. Returns (snapshot_id, notice_id)."""
+        d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
+                             entities=["space-corr-1"], owner_ref="ops-lead",
+                             now=NOW)
+        return d["snapshot_id"], d["notice_id"]
+
+    def _count(self, snapshot_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
+                        "WHERE snapshot_id=%s", (snapshot_id,))
+            return cur.fetchone()[0]
+
+    def _card_counts(self, card):
+        """Every row class this act can create, counted DIRECTLY on the card
+        — never through a notices join.
+
+        **A STRANDED APPROVAL OR A STRANDED STAGING ROW MUST SCORE.** The
+        rollback witness's whole promise is that a refused confession leaves
+        NOTHING, and a count scoped through `spine.notices` cannot see a row
+        whose notice was rolled away — it would report success for exactly
+        the residue it exists to catch."""
+        with self.conn.cursor() as cur:
+            counts = []
+            for table in ("notices", "audiences", "approvals",
+                          "event_staging"):
+                cur.execute(f"SELECT count(*) FROM spine.{table} "
+                            "WHERE tenant_id=%s AND card_id=%s", (T, card))
+                counts.append(cur.fetchone()[0])
+        return tuple(counts)
+
+    def _outbox_for(self, notice_id):
+        """A real send authorization for an approved notice: its approval's
+        `case` token (the fence pins the LIVE token list) plus a pending item
+        on §5.7's outbox rail."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT approval_id FROM spine.notices WHERE "
+                        "tenant_id=%s AND notice_id=%s", (T, notice_id))
+            approval = str(cur.fetchone()[0])
+        issue_token(self.conn, tenant_id=T, approval_id=approval, kind="case")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T, json.dumps({"notice_id": str(notice_id)})))
+            return str(cur.fetchone()[0])
+
+    def _drive(self, outbox, claimant):
+        """Claim and run §5.7's compare-and-proceed fence; return the
+        outbox state the authorization ended in."""
+        claim_for_send(self.conn, tenant_id=T, outbox_id=outbox,
+                       claimant=claimant, lease_seconds=60)
+        proceed_to_wire(self.conn, tenant_id=T, outbox_id=outbox,
+                        claimant=claimant)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id=%s",
+                        (outbox,))
+            return cur.fetchone()[0]
+
+    # ═══ THE LINEAGE SPLIT — one card, two kinds of "newest" ═══════════════
+    # C1a is the first thing in this system to seal a SECOND snapshot on one
+    # card, and every "the card's NEWEST snapshot" read in the repo was
+    # written when a card had exactly one lineage. Both consequences below
+    # were proved at ZERO CONCURRENCY — no race, no interleaving, two
+    # sequential acts in one process — so neither is cured by a lock.
+
+    # ── P1-1: an ORDINARY approval must bind the ORDINARY audience ──
+    def test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions(self):
+        """**THE FALSEHOOD THE SPLIT EXISTS TO STOP.** Draft an ordinary
+        notice over a building, mint a confession naming the handful we
+        harmed, then let a human approve the ORDINARY notice.
+        `record_approval` derives the card's newest snapshot — which is now
+        the CONFESSION — so the approver is shown the harmed handful while
+        the notice's audience is the whole building. Nothing downstream can
+        catch it: `send.py`'s count belt compares the signed snapshot to
+        itself and balances, and the dispatch fence passes because newest
+        still equals signed. Everyone the notice was for goes unreached, and
+        a permanent, sealed record says a named human approved reaching
+        them."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        type(self)._n += 1
+        self._seed_member(f"corr-{self._n:03d}")   # the building is bigger
+        ordinary_snap, ordinary_notice = self._ordinary_assessment(card)
+        conf = self._confession_snapshot(card, notice, ref)
+        # The two preconditions that make this a REAL falsehood, asserted
+        # rather than assumed: the confession IS the card's newest snapshot
+        # (so a lineage-blind derive would genuinely bind it), and it names
+        # strictly fewer people than the notice is for (so binding it hides
+        # someone).
+        self.assertEqual(self._newest_snapshot(card), conf,
+                         "precondition: the confession must be newest")
+        self.assertGreater(self._count(ordinary_snap), self._count(conf),
+                           "precondition: the ordinary audience must be the "
+                           "larger one, or nobody goes unreached")
+        record_approval(self.conn, tenant_id=T, notice_id=ordinary_notice,
+                        approver_ref="dean-rivera",
+                        reason="the outage affects the whole hall")
+        self.assertEqual(self._bound_snapshot(ordinary_notice), ordinary_snap,
+                         "an ORDINARY approval bound the CONFESSION's "
+                         "audience: the people this notice is for are never "
+                         "reached, and the sealed record says a named human "
+                         "approved reaching them")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT a.artifact->>'recipient_count' FROM spine.approvals a "
+                "JOIN spine.notices n ON n.approval_id=a.approval_id "
+                "  AND n.tenant_id=a.tenant_id WHERE n.notice_id=%s",
+                (ordinary_notice,))
+            shown = int(cur.fetchone()[0])
+        self.assertEqual(shown, self._count(ordinary_snap),
+                         "the approver was SHOWN the confession's count over "
+                         "an ordinary send — what a human sees and what the "
+                         "approval binds must be one audience")
+
+    # ── P1-2: the lawful confession must not be stranded FOREVER ──
+    def test_an_ordinary_reassessment_does_not_STRAND_the_approved_confession(self):
+        """**THE SECOND CONSEQUENCE, AND IT IS PERMANENT.** A confession
+        approved against its own snapshot is bound to it immutably
+        (`spine.approvals` is INSERT-only). The dispatch fence re-derives
+        the card's newest assessment and demands it still equals the signed
+        one — so the moment ANY ordinary reassessment seals on that card,
+        newest moves, signed cannot follow, and the one notice canon says
+        must never wait (ARCHITECTURE.md:635-641) is undeliverable forever.
+
+        No race: the ordinary seal lands BEFORE the claim, so claim and wire
+        agree with each other and it is the fence's own leg that refuses."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="reaching the harmed now")
+        outbox = self._outbox_for(cnotice)
+        ordinary, _ = self._ordinary_assessment(card)
+        self.assertEqual(self._newest_snapshot(card), ordinary,
+                         "precondition: the ordinary seal must be newest")
+        self.assertEqual(self._drive(outbox, "worker-confession"), "executed",
+                         "an ordinary reassessment stranded the confession "
+                         "at the fence — the notice that must never wait is "
+                         "now permanently undeliverable")
+
+    def test_a_confession_sealing_does_not_STRAND_the_ordinary_notice(self):
+        """The same leg the other way round: minting a confession must not
+        brick the guidance it corrects. It did — the confession became the
+        card's newest snapshot the instant C1a sealed, so every ordinary
+        notice already signed on that card failed the fence's
+        signed-snapshot leg from that moment on. A correction that silences
+        the guidance it corrects is not a correction."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        outbox = self._outbox_for(notice)
+        conf = self._confession_snapshot(card, notice, ref)
+        self.assertEqual(self._newest_snapshot(card), conf,
+                         "precondition: the confession must be newest")
+        self.assertEqual(self._drive(outbox, "worker-ordinary"), "executed",
+                         "a confession sealing bricked the ordinary notice's "
+                         "own send")
+
+    # ── the FREEZE: canon's two-person ceremony is UNBUILT (:695) ──
+    def test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED(self):
+        """Canon (ARCHITECTURE.md:695-698): the kill switch blocks new
+        campaigns and *"a correction of an active notice's content stays
+        available"* — **BUT under an active send-freeze a correction
+        requires TWO-PERSON approval (E9.3-class), because the freeze exists
+        precisely for the compromised-approver / channel-hijack case the
+        single-approver carve-out would otherwise re-open.**
+
+        This piece approves on ONE human's authority, and the two-person
+        ceremony does not exist in this repo. Under a live freeze the only
+        honest act is to refuse and NAME what is missing — the pilot
+        posture: refuse now, build the ceremony after. Sending on one
+        signature is exactly what the freeze was thrown to stop."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        before = self._card_counts(card)
+        set_freeze(self.conn, actor_ref="dean-rivera",
+                   reason="a channel hijack is suspected", frozen=True,
+                   tenant_id=T)
+        try:
+            with self.assertRaises(ValueError) as caught:
+                compose_and_approve_confession(
+                    self.conn, tenant_id=T, card_id=card,
+                    confession_snapshot_id=conf, approver_ref="dean-rivera",
+                    reason="this must not fly on one signature")
+            said = str(caught.exception)
+            self.assertIn("two-person", said.lower(),
+                          "the refusal does not name the ceremony that is "
+                          "missing — a refusal nobody can act on is a dead "
+                          "end wearing a guard's clothes")
+            self.assertIn("695", said,
+                          "the refusal does not cite the canon line it obeys")
+        finally:
+            set_freeze(self.conn, actor_ref="dean-rivera",
+                       reason="the investigation closed", frozen=False,
+                       tenant_id=T)
+        self.assertEqual(self._card_counts(card), before,
+                         "the refused confession left rows behind — a guard "
+                         "that persists half an act is worse than none")
+
+    # ── the URGENCY FLOOR: a floor is not a ceiling ──
+    def test_the_urgency_FLOOR_admits_critical_and_refuses_below_it(self):
+        """Canon (ARCHITECTURE.md:636-641) says a harm_correction *"is
+        urgency-classed at issuance with a safety FLOOR"* — it names a FLOOR
+        and never names the class that sits on it. The first version of this
+        piece hard-coded `urgent` and its own docstring called that "THE
+        CLASS", quoting the word "floor" in the paragraph that contradicted
+        it: a confession about something WORSE than urgent could not be
+        recorded as what it was. `critical` is above the floor and lands;
+        `routine` and `elevated` are below it and are refused before
+        anything at all persists."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        before = self._card_counts(card)
+        for below in ("routine", "elevated"):
+            with self.subTest(urgency=below):
+                with self.assertRaises(ValueError) as caught:
+                    compose_and_approve_confession(
+                        self.conn, tenant_id=T, card_id=card,
+                        confession_snapshot_id=conf,
+                        approver_ref="dean-rivera",
+                        reason="below the floor", urgency=below)
+                self.assertIn("floor", str(caught.exception).lower(),
+                              "the refusal does not name the floor it is "
+                              "enforcing")
+                self.assertEqual(self._card_counts(card), before,
+                                 "a below-floor confession persisted rows — "
+                                 "the check must refuse before the "
+                                 "transaction opens")
+        self.assertNotIn("elevated", URGENCY_FLOOR,
+                         "the floor admits a class canon places BELOW the "
+                         "safety line")
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="a life is at risk",
+            urgency="critical")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT urgency, harm_correction FROM spine.notices "
+                        "WHERE notice_id=%s", (cnotice,))
+            self.assertEqual(cur.fetchone(), ("critical", True),
+                             "the floor became a ceiling — a confession "
+                             "about something worse than urgent could not "
+                             "be classed as what it is")
+
+    # ── the guard reads the BOUND value, never a re-derivation ──
+    def test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION(self):
+        """The guard asks "did this approval bind the confession?", and a
+        guard that answered by RE-RUNNING the derivation would compare the
+        derivation to itself and agree with whatever it produced — the
+        self-referential shape §5.7's epoch was cured of. Bind S1, seal a
+        newer S2, and demand the helper still says S1."""
+        card, notice, s1, _ref = self._a_signed_notice()
+        s2, _ = self._ordinary_assessment(card)
+        self.assertNotEqual(s1, s2)
+        self.assertEqual(self._newest_in_lineage(card, False), s2,
+                         "precondition: S2 must be the newer seal in the "
+                         "same lineage, or a re-derivation would agree by "
+                         "accident")
+        with self.conn.cursor() as cur:
+            self.assertEqual(_bound_snapshot_id(cur, T, notice), s1,
+                             "the guard re-DERIVED instead of reading what "
+                             "the approval BOUND")
+            # a notice that does not exist is NOT a match, and must not
+            # crash untyped inside a guard whose contract is a refusal.
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T,))
+            self.assertIsNone(
+                _bound_snapshot_id(cur, T, str(cur.fetchone()[0])),
+                "a notice_id that names nothing reported a bound snapshot")
 
     # ── the BINDING: approved, and bound to EXACTLY the confession ──
     def test_the_confession_approval_binds_EXACTLY_the_confession_snapshot(self):
@@ -374,33 +664,37 @@ class Confession(unittest.TestCase):
         self.assertGreater(conf_idx, 0, "the confession composed on slot 0 — "
                            "the original notice's own audience")
 
-    # ── the LOAD-BEARING GUARD: a newer snapshot ⇒ REFUSE, roll back ──
-    def test_a_newer_snapshot_on_the_card_makes_the_binding_REFUSE(self):
-        """The covenant's whole reason to exist. record_approval derives the
-        card's NEWEST snapshot; if a non-confession assessment sealed on the
-        card AFTER C1a, binding it would confess to the WRONG audience. The
-        guard must refuse and roll the whole act back — a false confession is
-        worse than none."""
+    # ── the LOAD-BEARING GUARD: a newer snapshot IN THE LINEAGE ⇒ REFUSE ──
+    def test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE(self):
+        """The covenant's whole reason to exist — and 0086 narrows it to
+        exactly the case that can still bite.
+
+        **THE SABOTAGE CHANGED CLASS, AND SAYING SO IS THE POINT.** This
+        witness used to race an ORDINARY reassessment onto the card, because
+        `record_approval` bound the card's newest ANYTHING. That whole class
+        is now cured in the schema — an assessment and a confession are
+        different lineages, and the two witnesses above prove an ordinary
+        seal neither steals the binding nor strands the confession. A
+        sabotage that no longer sabotages tests nothing, so this one uses
+        the only thing that can still be newer IN THIS LINEAGE: a SECOND
+        CONFESSION, sealed between C1a and the approval. Binding it would
+        confess to a different set of harmed people.
+
+        **AND THE ROLLBACK IS COUNTED DIRECTLY, NOT THROUGH A NOTICES
+        JOIN.** The first version scored it by joining `spine.approvals` to
+        `spine.notices` — so a STRANDED approval, or a staged event for a
+        notice that no longer exists, was invisible to the very witness
+        claiming nothing survived."""
         card, notice, _snap, ref = self._a_signed_notice()
         conf = self._confession_snapshot(card, notice, ref)
-        # SABOTAGE: a newer, NON-confession snapshot races onto the card
-        # (a re-assessment) after C1a sealed the confession.
-        intruder = assess_and_draft(
-            self.conn, tenant_id=T, card_id=card, entities=["space-corr-1"],
-            owner_ref="ops-lead", now=NOW)["snapshot_id"]
-        # record_approval binds the NEWEST — assert the sabotage actually put
-        # the intruder there (separate autocommit seals ⇒ later created_at),
-        # so this witness tests the guard, not a clock tie.
-        self.assertEqual(self._newest_snapshot(card), intruder,
-                         "sabotage precondition: the intruder must be newest")
+        intruder = self._confession_snapshot(card, notice, ref)
         self.assertNotEqual(intruder, conf)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.notices WHERE card_id=%s "
-                        "AND state='approved'", (card,))
-            approved_before = cur.fetchone()[0]
-            cur.execute("SELECT count(*) FROM spine.audiences WHERE "
-                        "card_id=%s", (card,))
-            audiences_before = cur.fetchone()[0]
+        # separate autocommit seals ⇒ a strictly later created_at, so this
+        # witness tests the guard and not a clock tie.
+        self.assertEqual(self._newest_in_lineage(card, True), intruder,
+                         "sabotage precondition: the intruder must be the "
+                         "newest snapshot OF THE CONFESSION LINEAGE")
+        before = self._card_counts(card)
         with self.assertRaises(ValueError) as caught:
             compose_and_approve_confession(
                 self.conn, tenant_id=T, card_id=card,
@@ -408,27 +702,20 @@ class Confession(unittest.TestCase):
                 reason="this must never bind the intruder")
         self.assertIn(intruder, str(caught.exception), "the refusal does not "
                       "name the snapshot it wrongly bound")
-        # ROLLED BACK: no approved notice bound the intruder, and the fresh
-        # audience slot the refusal opened is gone — compose + approve were
-        # one transaction.
+        self.assertEqual(
+            self._card_counts(card), before,
+            "the refused confession left rows behind: notices, audiences, "
+            "approvals and staged events are counted DIRECTLY on the card, "
+            "so a stranded approval or a stranded staging row scores here "
+            "even though its notice was rolled away")
         with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT count(*) FROM spine.notices n JOIN spine.approvals a "
-                "ON a.approval_id=n.approval_id AND a.tenant_id=n.tenant_id "
-                "WHERE n.card_id=%s AND a.artifact->>'snapshot_id'=%s",
-                (card, intruder))
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id=%s AND card_id=%s "
+                        "AND artifact->>'snapshot_id'=%s",
+                        (T, card, intruder))
             self.assertEqual(cur.fetchone()[0], 0, "an approval bound the "
                              "intruder snapshot — the wrong audience was "
                              "confessed to")
-            cur.execute("SELECT count(*) FROM spine.notices WHERE card_id=%s "
-                        "AND state='approved'", (card,))
-            self.assertEqual(cur.fetchone()[0], approved_before,
-                             "a confession notice survived the refusal")
-            cur.execute("SELECT count(*) FROM spine.audiences WHERE "
-                        "card_id=%s", (card,))
-            self.assertEqual(cur.fetchone()[0], audiences_before,
-                             "the refused confession left its audience slot "
-                             "behind — the rollback was not whole")
 
 
 if __name__ == "__main__":

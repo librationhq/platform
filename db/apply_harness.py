@@ -1285,6 +1285,38 @@ def main() -> int:
               "manufactured · ALL THREE DELETEs (the log, the campus "
               "switch, the platform switch) still refused under "
               "session_replication_role=replica (ENABLE ALWAYS)")
+        # 0086's re-witness — THE LINEAGE COLUMN IS BORN SEALED. The
+        # migration claims DDL on a guarded table is lawful because 0006's
+        # ENABLE ALWAYS trigger binds DML, and that claim is exactly the
+        # kind that must be re-measured rather than reasoned: an
+        # append-only column on an INSERT-only table has to be immutable
+        # THE DAY IT EXISTS, or the marker every "newest snapshot" read
+        # now trusts could be flipped after the fact — re-aiming a sealed
+        # approval at another lineage's audience without touching a byte
+        # the digest covers. The DEFAULT is probed first, because
+        # "false" is the claim that every row sealed before this migration
+        # is an ordinary assessment, which is what makes the change
+        # behaviour-neutral for everything that already existed.
+        snap86 = psql("INSERT INTO spine.impact_snapshots (tenant_id,"
+                      " card_id, criteria_version, graph_release_ref,"
+                      " memberships_digest, threshold_versions,"
+                      f" recipient_count) VALUES ('{TENANT}', '{card}',"
+                      " 'v0', 'synthetic-campus-ontology/v0', '\\x0a', '{}',"
+                      " 1) RETURNING harm_correction;",
+                      tenant=TENANT, user="spine_app")
+        assert snap86 == "f", \
+            f"a snapshot sealed with no lineage stated reads {snap86!r}, " \
+            "not false — every row sealed before 0086 would be claiming " \
+            "to be a confession"
+        psql("UPDATE spine.impact_snapshots SET harm_correction = true;",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="INSERT-only")
+        print("• the lineage split (0086): a snapshot sealed without a "
+              "lineage defaults to the ORDINARY one (so nothing sealed "
+              "before this migration changed meaning) · flipping "
+              "`harm_correction` after the seal refused BY NAME — the "
+              "ADD COLUMN was lawful DDL and the row's DML guard covers "
+              "the new column the day it exists")
         # 0078's re-witness — the ruled word lands; an unruled one dies
         # by the constraint's own name.
         psql("INSERT INTO spine.reports (tenant_id, card_id, "

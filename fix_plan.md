@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚔ C1b DOOR-REFUSED (649f414) → THE LINEAGE SPLIT CURED (2026-08-10).**
+> The door proved a zero-concurrency P1: a sealed confession becomes the
+> card's newest snapshot and every newest-read was lineage-blind — an
+> ordinary approval bound the confession's handful (397/400 unreached,
+> every belt balancing), an approved confession stranded EpochStale
+> forever, and minting a confession bricked the guidance it corrects.
+> CURE (0086 + the whole class): harm_correction boolean on
+> impact_snapshots + notices (the ruled word as lineage marker); all
+> five newest-reads lineage-aware (record_approval derive · dispatch
+> epoch · both fence legs · compose existence); the classing threaded to
+> plan_channels via the NOTICE row; freeze→REFUSE (ARCH:695-698 two-
+> person, unbuilt, pilot refuse-only posture); urgency floor≠ceiling;
+> witness hardening (direct approvals/event_staging counts;
+> _bound_snapshot_id bound-not-re-derived pin). 922 tests. RE-DOOR
+> PENDING at this sha.
+> **NEW FOUNDER FORK (genuine values-call, refused to guess): may a
+> harm_correction override a member's own consent revocation
+> (emergency_override-style ride past channel_suppressions)?** Canon
+> ranks the confession above quiet hours (comfort) but never names the
+> revocation override — and 0054 makes revocation irreversible by
+> design. Inert until C1c sends; his word decides. *Rec 1: NO override —
+> a person who said stop is told nothing except by a human hand (the
+> confession reaches them via the unreached-escalation path instead).
+> Rec 2: override for harm_correction only, recorded loudly on the
+> delivery row.*
+
 > **✅ harm_correction C1a DONE — DOOR ADMIT (2026-08-10, f0db944).** The
 > confession's audience seals against the EXACT graph release whose
 > guidance harmed (borrows the corrected notice's approved snapshot's

@@ -228,8 +228,19 @@ URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
 
 def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
                    owner_ref: str, urgency: str | None = None,
-                   safety_adjacent: bool = False) -> str:
+                   safety_adjacent: bool = False,
+                   harm_correction: bool = False) -> str:
     """Draft a notice against a §5.5 audience. **DRAFT, and no further.**
+
+    **`harm_correction` DECLARES WHICH LINEAGE THIS NOTICE LIVES IN
+    (0086), AND IT RIDES THE DRAFT FOR THE SAME REASON `urgency` DOES:**
+    it is a fact about the notice, decided when it is drafted, not
+    re-derived at approval or send time where nobody is looking. It
+    selects the snapshot lineage `record_approval` binds and the dispatch
+    fence re-derives, and `send.py` reads it OFF THIS ROW to give piece A
+    its never-held/never-staggered law — so the confession outranks the
+    comfort feature because the notice says what it is, not because a
+    caller remembered to say so.
 
     `0004`'s `approval_before_flight` CHECK is lock 2 and it is already
     in the schema: `state NOT IN ('approved','dispatching',
@@ -287,21 +298,31 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         # What the guard still buys is real and smaller: a card with NO
         # assessment cannot be drafted against, so no draft exists that
         # could never lawfully be approved.
+        # **AND THE GUARD IS LINEAGE-SCOPED SINCE 0086, BECAUSE "COULD
+        # NEVER LAWFULLY BE APPROVED" IS NOW A PER-LINEAGE FACT.**
+        # `record_approval` binds the newest snapshot OF THIS NOTICE'S
+        # KIND, so a harm_correction draft on a card carrying only
+        # ordinary assessments is exactly the unapprovable draft this
+        # check exists to refuse — and a card-wide `LIMIT 1` would have
+        # said it was fine.
         cur.execute("SELECT 1 FROM spine.impact_snapshots WHERE "
-                    "tenant_id = %s AND card_id = %s LIMIT 1",
-                    (tenant_id, card_id))
+                    "tenant_id = %s AND card_id = %s "
+                    "AND harm_correction = %s LIMIT 1",
+                    (tenant_id, card_id, bool(harm_correction)))
         if cur.fetchone() is None:
             raise ValueError(
-                f"card {card_id!r} has no sealed assessment: a notice "
-                f"drafted now could never lawfully be approved, because "
-                f"§5.6 binds the approval to a recipient SET")
+                f"card {card_id!r} has no sealed assessment in the "
+                f"{'harm_correction' if harm_correction else 'ordinary'} "
+                f"lineage: a notice drafted now could never lawfully be "
+                f"approved, because §5.6 binds the approval to a recipient "
+                f"SET and there is none of this notice's kind")
         cur.execute(
             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
-            "state, owner_ref, urgency, safety_adjacent) "
-            "VALUES (%s,%s,%s,'draft',%s,%s,%s) "
+            "state, owner_ref, urgency, safety_adjacent, harm_correction) "
+            "VALUES (%s,%s,%s,'draft',%s,%s,%s,%s) "
             "RETURNING notice_id",
             (tenant_id, card_id, audience_idx, owner_ref, urgency,
-             safety_adjacent))
+             safety_adjacent, bool(harm_correction)))
         notice_id = str(cur.fetchone()[0])
         # **§5.7 ATOMICITY: the draft and its proof event stage in ONE
         # transaction** (the `conn.transaction()` above). A notice that
@@ -352,13 +373,15 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             "with no reason is a signature with nothing above it")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT card_id, audience_idx, state FROM spine.notices "
+        cur.execute("SELECT card_id, audience_idx, state, harm_correction "
+                    "FROM spine.notices "
                     "WHERE tenant_id = %s AND notice_id = %s",
                     (tenant_id, notice_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
-        card_id, _idx, state = str(row[0]), row[1], row[2]
+        card_id, _idx, state, harm_correction = (
+            str(row[0]), row[1], row[2], row[3])
         # **THE SNAPSHOT IS DERIVED, BECAUSE A PARAMETER THAT CAN ONLY
         # BE USED TO BREAK THE PROOF IS NOT A PARAMETER** — `token.py`
         # already made this exact ruling one module over, deleting a
@@ -394,15 +417,42 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # card cannot tie; the tie this names becomes reachable only when
         # the Q-19 reassessment path seals a second snapshot for one card
         # (still unbuilt), and it is carried forward to that piece.
+        #
+        # **AND "NEWEST" NOW MEANS NEWEST OF *THIS NOTICE'S LINEAGE*
+        # (0086) — THE P1-1 CHAPTER, APPENDED RATHER THAN REWRITTEN.**
+        # The paragraph above carries its tie-break forward "to that
+        # piece"; the piece that arrived was not a reassessment. C1a
+        # (`notify/confession.py`) seals a CONFESSION's audience — the
+        # people a human NAMED as harmed — as a second snapshot on the
+        # same card, and a door then proved the falsehood at ZERO
+        # concurrency: draft an ordinary notice over a building, mint a
+        # confession naming three residents, then approve the ORDINARY
+        # notice. The derive below returned the CONFESSION, so the
+        # approver was shown 3 while the notice's audience was 400.
+        # **Nothing downstream could catch it:** `send.py`'s count belt
+        # compares the signed snapshot to itself and balances, and the
+        # dispatch fence passed because newest still equalled signed.
+        # 397 people never reached, under a sealed, permanent record
+        # saying a named human approved reaching them.
+        #
+        # **THE PARAMETER STAYS DELETED.** The cure is NOT to let a
+        # caller name the snapshot again — that restores exactly the hole
+        # the paragraphs above close. It is that the derive asks for the
+        # notice's OWN KIND: the notice row is already read two
+        # statements up, so its `harm_correction` rides into the filter
+        # and the derivation stays the code's, never the caller's.
         cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND card_id = %s "
+                    "AND harm_correction = %s "
                     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
-                    (tenant_id, card_id))
+                    (tenant_id, card_id, harm_correction))
         snap = cur.fetchone()
         if snap is None:
             raise ValueError(
-                f"card {card_id!r} has no sealed assessment: §5.6 binds "
-                f"the approval to the recipient SET, and there is no set")
+                f"card {card_id!r} has no sealed assessment in the "
+                f"{'harm_correction' if harm_correction else 'ordinary'} "
+                f"lineage: §5.6 binds the approval to the recipient SET, "
+                f"and there is no set of this notice's kind")
         snapshot_id = str(snap[0])
         if state not in ("draft", "pending_approval"):
             # `pending_approval` is approvable too (Q-19 door F3): after a

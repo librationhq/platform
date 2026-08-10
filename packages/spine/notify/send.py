@@ -197,7 +197,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         notice_id = cur.fetchone()[0]["notice_id"]
         cur.execute(
             "SELECT n.card_id, s.inclusion_traces, n.urgency, "
-            "       n.safety_adjacent "
+            "       n.safety_adjacent, n.harm_correction "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
             "JOIN spine.impact_snapshots s "
@@ -210,7 +210,7 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 f"notice {notice_id!r} has no approved signed snapshot — "
                 "the fence should have refused this; refusing to send to "
                 "an audience nobody signed")
-        card_id, traces, urgency, safety_adjacent = row
+        card_id, traces, urgency, safety_adjacent, harm_correction = row
         card_id = str(card_id)
         # THE SEALED TRACES CARRY NO PERSON — BY DESIGN (the minimization
         # shield: "row references and the shape of the reasoning, and no
@@ -292,13 +292,38 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # THE EMERGENCY CARVE-OUT'S BAND (Q-38, safe half built): a
         # consent opt-out is overridden by the same classes that override
         # quiet hours — safety-adjacent, urgent, critical. Routine and
-        # elevated honor the opt-out. `harm_correction` would ride here
-        # too when it is built (the confession outranks the comfort
-        # feature); it is a named residual, not yet a class.
+        # elevated honor the opt-out.
+        # **`harm_correction` IS A CLASS NOW (0086) AND IS DELIBERATELY
+        # NOT ADDED TO THIS LINE — a refusal to guess, not an oversight.**
+        # The sentence that stood here said it "would ride here too when
+        # it is built", and it is built; but the two overrides are not
+        # one act. Quiet hours are the comfort feature canon explicitly
+        # ranks the confession above (ARCHITECTURE.md:635-641). A consent
+        # opt-out is the MEMBER'S OWN revocation, and this repo states in
+        # bold one module over that putting a person back into an
+        # audience they removed themselves is precisely what `0054` makes
+        # impossible. Canon names the WINDOW and never names the opt-out,
+        # so this leg waits for a founder ruling rather than inheriting
+        # one from a sentence about a different feature. It changes
+        # nothing either way on any production path today: every
+        # confession `compose_and_approve_confession` composes also
+        # carries `safety_adjacent`, so the opt-out override is already
+        # on. (A witness can strip that flag to isolate the classing —
+        # `test_cascade_wire` does — which is exactly why the sentence
+        # says "production path" and not "always".)
         emergency_override = safety_adjacent or urgency in (
             "urgent", "critical")
+        # **THE CLASSING COMES OFF THE NOTICE ROW, NEVER OFF A CALLER'S
+        # MEMORY (0086).** `plan_channels` has accepted `harm_correction`
+        # since piece A and NOTHING HAS EVER PASSED IT — the never-held,
+        # never-staggered law canon states in the same breath as the
+        # window reached the wire only by way of `safety_adjacent`, which
+        # a confession happens to also carry. A law that holds only while
+        # a sibling flag is set correctly is one edit away from silence,
+        # so the notice now says what it IS and this reads it.
         plan = {pl.channel: pl for pl in plan_channels(
             urgency=urgency, safety_adjacent=safety_adjacent,
+            harm_correction=harm_correction,
             channels=channels, tenant_timezone=tenant_tz,
             quiet_hours=policy["quiet_hours"],
             cascade_window_minutes=int(

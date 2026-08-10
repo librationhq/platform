@@ -932,9 +932,27 @@ def _as_of_utc(recipient) -> str:
 
 
 def seal_assessment(conn, *, audience: Audience, criteria_version: str,
-                    registry_thresholds: dict) -> str:
+                    registry_thresholds: dict,
+                    harm_correction: bool = False) -> str:
     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
     release, memberships-as-of — into `impact.assessed`."*
+
+    **`harm_correction` IS THE LINEAGE THIS SEAL BELONGS TO (0086), AND
+    IT IS A FACT ABOUT THE ROW, NOT A BEHAVIOUR OF THIS FUNCTION.**
+    `False` is an ordinary §5.5 assessment answering *"who is affected?"*;
+    `True` is a CONFESSION's audience answering *"who did we harm?"* —
+    named by a human in `correction.issued`, minted by
+    `notify/confession.py`, and never computed by a graph walk. Nothing
+    else in this function changes: the digest, the traces, the threshold
+    referee and every refusal are identical either way, because the two
+    are the same KIND of evidence about different QUESTIONS.
+
+    It has to be sealed HERE rather than derived later because this row is
+    INSERT-only under an `ENABLE ALWAYS` trigger and this call is the last
+    moment anything about it can be said. Every "the card's newest
+    snapshot" read now filters on it, so an assessment can never bind a
+    confession's audience and a confession is never stranded by an
+    assessment sealing beside it.
 
     **THE LAST STEP, AND THE ONLY IRREVERSIBLE ONE.**
     `spine.impact_snapshots` is INSERT-only with an `ENABLE ALWAYS`
@@ -1177,11 +1195,15 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                 # bytewise, which is neither insertion nor lexicographic
                 # order. A verifier must hash a canonical form it
                 # defines itself and never assume either.
-                "threshold_versions, recipient_count, inclusion_traces) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+                "threshold_versions, recipient_count, inclusion_traces, "
+                # 0086's LINEAGE marker, sealed with the row because the
+                # row can never be told anything afterwards.
+                "harm_correction) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
                 (audience.tenant_id, audience.card_id, criteria_version,
                  audience.release_id, digest, json.dumps(thresholds),
-                 len(audience.people), json.dumps(traces)))
+                 len(audience.people), json.dumps(traces),
+                 bool(harm_correction)))
             snapshot_id = str(cur.fetchone()[0])
             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
             # makes each of these a VISIBLE narrowing; a seal that
