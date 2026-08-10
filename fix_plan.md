@@ -16,6 +16,30 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ harm_correction C1a DONE — DOOR ADMIT (2026-08-10, f0db944).** The
+> confession's audience seals against the EXACT graph release whose
+> guidance harmed (borrows the corrected notice's approved snapshot's
+> release/criteria/thresholds, byte-faithful), from the harmed people's
+> REAL membership rows, refusing the WHOLE confession loud rather than
+> sealing a guess — the one irreversible write, door-verified correct AND
+> C1c-deliverable (the door ran send.py's shield walk + count belt live:
+> resolves to exactly the harmed, belt balanced, survives a
+> superseded-between-seal-and-send membership). Sabotage-proven.
+> **TWO SEAMS THE C1 WIRING (C1b/C1c) MUST CLOSE (the door's F1+F2):**
+> **F1** — mint_correction_audience TRUSTS its harmed_recipients arg; the
+> C1 boundary must assert arg == the correction.issued event's
+> harmed_recipients (a witness), so it can only ever confess the people a
+> named human actually named. **F2** — a confession is REFUSED on a §5.9
+> terminal card (seal_assessment→assert_active_card); late-discovered
+> harm on a legitimately-closed card is the D-034 reach-ref scenario, so
+> C1's wiring (or the founder) must rule how a confession reaches a
+> closed card (re-activate vs route) — fail-loud today, never a wrong
+> seal. F3/F4/F5 informational (full-membership reach model; high_need
+> not in the confession trace; a cosmetic uuid-cast). **NEXT: C1b — the
+> correction-as-approval binding** (bind the correction.issued human as
+> the re-notify notice's approval so run_send accepts it), then C1c (the
+> safety-classed never-held send + reach tally), each RED-first + door.
+
 > **⚡ harm_correction PIECE C — MEASURED 2026-08-10, decomposed honestly.**
 > The mint path measured: assess_and_draft mints a notice from a CARD'S
 > AUDIENCE (impact_snapshot over the card's entities), NOT from a
