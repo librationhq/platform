@@ -215,7 +215,9 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
 def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                                    confession_snapshot_id: str,
                                    approver_ref: str, reason: str,
-                                   urgency: str = "urgent") -> str:
+                                   urgency: str = "urgent",
+                                   correction_event_id: str | None = None
+                                   ) -> str:
     """PIECE C1b — bind the confession's re-notify to EXACTLY its own sealed
     audience. Composes the notice on a FRESH slot and lets the correction's
     human approve it; returns the confession notice_id.
@@ -279,6 +281,15 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     exactly `confession_snapshot_id`; if not we REFUSE and the whole act
     rolls back — compose + approve are ONE transaction. A confession that
     bound the wrong audience is a FALSE confession, worse than none.
+
+    **`correction_event_id` IS PROVENANCE, AND ONLY THE WIRING HAS IT
+    (0087).** When a sealed `correction.issued` drove this act, C1c passes
+    its event id and this function records it ON ITS OWN DRAFT — the
+    structural key that makes one correction confessable ONCE (C1c's
+    double-arm guard) and lets `confession_reach` READ the tie-back
+    instead of deriving one. It is keyword-only and defaults to `None`, so
+    every direct caller is unchanged and its confession honestly records
+    no correction: none drove it.
 
     **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
     ARE OWED RATHER THAN FORGOTTEN:**
@@ -419,6 +430,21 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # never-held/never-staggered law into `send.py` off the ROW.
             harm_correction=True)
 
+        if correction_event_id is not None:
+            # 0087 — WHICH correction this confession is, recorded on the
+            # draft it belongs to, inside the same transaction that
+            # composes and approves it: a confession that flew without its
+            # key would be exactly the un-keyed row the guard cannot see.
+            # An UPDATE rather than a `compose_notice` parameter, because
+            # this is the CONFESSION's provenance and `compose_notice` is
+            # the constructor every ordinary notice in the system goes
+            # through.
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.notices SET correction_event_id = %s "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (correction_event_id, tenant_id, notice_id))
+
         # The correction's human signs — `record_approval` derives + binds
         # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
         # in notice.approved.
@@ -534,7 +560,44 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         person ever named;
       * a correction naming no harmed people (a typo correction is not a
         confession) or naming no `corrects_notice_id` (there is no signed
-        guidance to seal the confession against — C1a's covenant).
+        guidance to seal the confession against — C1a's covenant);
+      * a correction carrying no `reason` — the human's own words are what
+        C1b records as the approval's reason, and a payload without them
+        used to be an untyped `KeyError` out of `payload["reason"]`, one
+        function down and AFTER the seal (the C1c door's P2a);
+      * a `urgency` below canon's safety floor, and an ACTIVE send-freeze:
+        both are C1b's laws, READ HERE TOO because C1b is reached only
+        after C1a has sealed. See the two paragraphs below.
+      * a correction that has ALREADY been confessed. See the next
+        paragraph.
+
+    **ONE SEALED CORRECTION IS CONFESSED ONCE, AND IT IS STRUCTURAL
+    (0087).** A door called this twice on one `correction.issued`: both
+    calls minted, both armed, both flew, and the harmed person got the
+    same apology twice — past their live STOP twice. Nothing refused,
+    because the correction→confession relation was one-to-many with NO
+    KEY: a notice knew it was a `harm_correction` and never knew WHICH
+    correction it was. `notices.correction_event_id` is that key, and the
+    guard below reads it BEFORE C1a's irreversible seal: a notice on this
+    card already carrying this correction, and already ARMED (an item on
+    §5.7's rail) or already moved past `approved`, refuses this act by
+    name. **The UNARMED orphan does not refuse**, deliberately — that is
+    the strand this function's own residual describes, and a guard that
+    read it as a delivery would deny the harmed person their apology by a
+    second silence.
+
+    **EVERY REFUSAL ON THIS PATH LANDS ABOVE C1a's SEAL, AND THAT IS THE
+    WHOLE POINT OF WHERE THEY SIT (the C1c door's P2a).** C1b carries the
+    urgency floor and the freeze reading, but C1b is reached only after
+    `mint_correction_audience` has written the one irreversible row in
+    this system — so three refusals that read as safe were leaving ORPHAN
+    SNAPSHOTS in an INSERT-only table every time they fired. The floor is
+    re-read here as a plain argument before any read at all; the freeze is
+    read as the FIRST thing this function does against the database,
+    because *"the freeze rides the ACT"* (C1b cure-3's own law) and this
+    path's act begins here, not at C1b. The duplicated readings are the
+    same constants and the same helper — defense in depth on one law, not
+    two laws.
 
     **THE EXPIRY IS THE CALLER'S AND HAS NO DEFAULT — MEASURED, NOT
     CHOSEN.** §5.6's triad is *owner · approval · expiry/next-update*
@@ -556,20 +619,37 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     ever beat it to the column, and both writes share one transaction: an
     armed confession with an unchosen expiry cannot exist.
 
-    **SUPPRESSIONS ARE LEFT EXACTLY AS THEY ARE, AND HERE IS WHAT THEY DO
-    TODAY.** A confession is composed `safety_adjacent` at the `urgent`
-    floor, and `send.py`'s carve-out is `emergency_override =
-    safety_adjacent or urgency in ('urgent','critical')` — so a confession
-    RIDES PAST both a member's `opted_out` contact belief and a live
-    `channel_suppressions` STOP (Q-37's endpoint opt-out). That is measured
-    behaviour, not a choice made here: `send.py` states in its own comment
-    that `harm_correction` is deliberately NOT on that line, because canon
-    ranks the confession above quiet hours (a comfort feature) and never
-    ranks it against a member's own revocation, which `0054` makes
-    irreversible by design. **Whether the confession may override a
-    revocation is an open founder fork** (the C1b door's, and Q-38's band).
-    Nothing here bends it either way; `confession_reach` reports what
-    actually happened per person, which is what a ruling should land
+    **SUPPRESSIONS ARE LEFT EXACTLY AS THEY ARE, AND THAT IS THE
+    FOUNDER'S STANDING RULING — NOT AN OPEN QUESTION.** A confession is
+    composed `safety_adjacent` at the `urgent` floor, and `send.py`'s
+    carve-out is `emergency_override = safety_adjacent or urgency in
+    ('urgent','critical')` — so a confession RIDES PAST both a member's
+    `opted_out` contact belief and a live `channel_suppressions` STOP
+    (Q-37's endpoint opt-out, 0081).
+    **Q-38 IS RATIFIED (2026-08-08) AND IT NAMES THIS CASE BY NAME.** The
+    ruling confirmed the band exactly as built — `safety_adjacent ·
+    urgent · critical` OVERRIDE a consent opt-out, `routine · elevated`
+    HONOR it (an opt-out outranks a comfort feature; deliberately
+    narrower than Q-32's quiet-hours band) — and closed with *"When
+    `harm_correction` is built it joins the override band by the same law
+    ('the confession outranks the comfort feature')"*. It is built, and it
+    joins the band by exactly the two flags above. So this is his law being obeyed, witnessed as law
+    (`test_confession`, `test_consent_carveout`), and **an earlier
+    version of this paragraph called it "an open founder fork", which was
+    false framing of a ruling already made under his own hand.**
+    What `send.py`'s own comment says is narrower and still true:
+    `harm_correction` is deliberately NOT a third term on that line,
+    because the two flags already carry it and a class riding on a
+    sibling flag is not the same as a class named in the rule.
+    **AND THE REVOCATION THIS OVERRIDES IS REVERSIBLE, WHICH THE EARLIER
+    CITATION GOT WRONG.** It cited `0054` for irreversibility: `0054`/
+    `0055` govern the revocation of a member's DECLARED DEPENDENCIES, a
+    different act on a different table, made permanent by design because
+    undoing it would put a person back into an audience they removed
+    themselves from. The endpoint opt-out here is `0081`'s, where STOP and
+    START are supersessions of one another — reversible by the member's
+    own next word. `confession_reach` reports what actually happened per
+    person either way, which is what any future re-ruling should land
     against.
 
     **WHAT THIS DOES NOT DO.** It does not send (no adapter, no seam —
@@ -599,9 +679,35 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "expiry/next-update, and a notice that is over before it is "
             "sent — or one whose expiry depends on which machine reads it "
             "— is a false record of when this guidance stops standing")
+    if urgency not in URGENCY_FLOOR:
+        # **HOISTED FROM C1b, WHICH ON THIS PATH IS TOO LATE (the C1c
+        # door's P2a).** C1b refuses a below-floor class before its own
+        # transaction opens — but C1b is reached only after C1a has
+        # SEALED, so a `routine` confession refused here-and-now used to
+        # leave a permanent audience in an INSERT-only table that no human
+        # will ever approve. Refused as a plain argument, before any read
+        # at all. C1b's own check stays exactly where it is: two guards
+        # reading ONE constant is defense in depth, not two laws.
+        raise ValueError(
+            f"urgency {urgency!r} is below the harm_correction safety "
+            f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
+            f"correction of guidance that harmed a person urgency-classed "
+            f"at issuance WITH A SAFETY FLOOR, and the class is the "
+            f"notice's own permanent record of how grave this was. "
+            f"Refused before the audience is sealed, because the seal is "
+            f"the one write this system cannot take back")
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # **THE GRAVEST SWITCH IS READ BEFORE THE ONE IRREVERSIBLE WRITE
+        # (the C1c door's P2a).** `record_approval` and C1b both refuse a
+        # single-signature confession under an active freeze — and both
+        # sit BELOW C1a here, so a live freeze used to be discovered only
+        # after this act had sealed a permanent audience. C1b cure-3's law
+        # was that the freeze rides the ACT rather than a function, and on
+        # this path the act begins at this line. Same helper, same two
+        # switches, one reading.
+        _refuse_under_freeze(cur, tenant_id, composed=False)
         cur.execute(
             "SELECT literal, actor_type, actor_ref, payload, card_id "
             "FROM spine.events WHERE tenant_id = %s AND event_id = %s",
@@ -621,18 +727,22 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "NAMED the harm, and no other event carries a harmed set to be "
             "owed to")
     if str(event_card) != str(card_id):
-        # **THIS REFUSAL IS ATTRIBUTION, NOT PROTECTION — MEASURED, AND
-        # SAID RATHER THAN LEFT TO READ AS A LIVE GUARD** (the same
-        # discipline `_bound_snapshot_id`'s caller carries above). A
-        # mutation replacing this with `if False:` leaves the suite GREEN:
-        # `issue_correction` puts the corrected EVENT and the
+        # **THIS REFUSAL IS ATTRIBUTION, NOT PROTECTION — AND ITS
+        # MUTATION NOW GOES RED, WHICH IS A CORRECTION TO THE SENTENCE
+        # THAT USED TO SIT HERE.** That sentence said a mutation replacing
+        # this with `if False:` "leaves the suite GREEN", measured when
+        # the witness only asked that something refused. It is no longer
+        # true: the witness was tightened to assert BOTH card ids in the
+        # message, and only this guard can produce that sentence — so the
+        # mutation is caught (door-measured). What has not changed is WHY
+        # the guard is worth having, because the OUTCOME is still
+        # unprotected: `issue_correction` puts the corrected EVENT and the
         # `corrects_notice_id` on the correction's own card, so a caller
-        # naming a different card always misses C1a's
-        # `n.card_id = %s` and is refused one function down. What this
-        # buys is the SENTENCE: the disagreement is between the caller and
-        # the record about which incident this is, and the downstream
-        # refusal blames the corrected notice for it. The witness asserts
-        # this message, not merely that something refused.
+        # naming a different card always misses C1a's `n.card_id = %s`
+        # and is refused one function down either way. What this buys is
+        # the SENTENCE: the disagreement is between the caller and the
+        # record about which incident this is, and the downstream refusal
+        # blames the corrected notice for it.
         raise ValueError(
             f"correction {correction_event_id!r} was sealed on card "
             f"{str(event_card)!r}, not {str(card_id)!r}: the caller and the "
@@ -659,6 +769,63 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "a confession is sealed against the EXACT guidance that harmed "
             "(C1a's covenant), and a correction that never says which notice "
             "harmed anyone gives it nothing to be sealed against")
+    reason = payload.get("reason")
+    if not (reason or "").strip():
+        # **A TYPED REFUSAL WHERE THERE WAS AN UNTYPED CRASH (the C1c
+        # door's P2a).** This used to be `payload["reason"]` at the C1b
+        # call below — a `KeyError` a caller's `except ValueError` does not
+        # catch, raised AFTER C1a's seal, out of the one boundary whose
+        # entire contract is a NAMED refusal. `issue_correction` refuses a
+        # blank reason, so this shape arrives only from a doctored staging
+        # row — which is exactly the row a boundary exists to meet.
+        raise ValueError(
+            f"correction {correction_event_id!r} carries no reason: C1b's "
+            "approval is not a second ceremony, so the recorded reason must "
+            "be the human's OWN WORDS from the naming — and a correction "
+            "with none gives this act nothing to sign under")
+
+    with conn.cursor() as cur:
+        # ── THE DOUBLE-ARM GUARD (0087), ABOVE THE IRREVERSIBLE SEAL ──
+        # **ONE SEALED CORRECTION IS CONFESSED ONCE.** A door ran this
+        # function twice on one `correction.issued` and the harmed person
+        # was TEXTED TWICE, past a live STOP both times, with nothing
+        # refusing at zero concurrency. The key is the column: a notice on
+        # this card already carrying this correction AND already armed on
+        # §5.7's rail — or already moved out of `approved`, which on this
+        # path means something dispatched it — is a delivery that already
+        # happened, and a second arming would double-text the person we
+        # harmed.
+        # `approved` + no rail item is the OTHER case and it must NOT
+        # refuse: that is the strand this function's own residual
+        # describes (the arming failed after C1b committed). The orphan
+        # stays honest — unarmed, never flown, its `confession_reach`
+        # reading `no_delivery_record` forever — and this act supersedes
+        # it by doing what it could not.
+        cur.execute(
+            "SELECT n.notice_id, n.state, EXISTS ("
+            "  SELECT 1 FROM spine.outbox o "
+            "  WHERE o.tenant_id = n.tenant_id "
+            "    AND o.side_effect_type = 'notice.dispatch' "
+            "    AND o.payload_ref->>'notice_id' = n.notice_id::text) "
+            "FROM spine.notices n "
+            "WHERE n.tenant_id = %s AND n.card_id = %s "
+            "  AND n.correction_event_id = %s",
+            (tenant_id, card_id, correction_event_id))
+        confessed = [(str(n), state) for n, state, armed in cur.fetchall()
+                     if armed or state != "approved"]
+    if confessed:
+        raise ValueError(
+            f"correction {correction_event_id!r} — the naming that says we "
+            f"harmed people over notice {str(corrected_notice_id)!r} — has "
+            f"ALREADY been confessed by notice(s) "
+            f"{[f'{n} ({s})' for n, s in confessed]}: one sealed correction "
+            "is confessed ONCE. A second arming would send the people we "
+            "harmed the same apology twice — past their own STOP, because a "
+            "confession carries the emergency carve-out — and would leave "
+            "'did we tell that person?' with two tallies and no record. If "
+            "the harmed set or the words were wrong, that is a NEW "
+            "correction a named human seals, not a second flight of this "
+            "one")
 
     # C1a — the harmed people, sealed against the corrected notice's own
     # signed release. C1b — the correction's human signs their own words.
@@ -672,7 +839,11 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         # not a second ceremony, so the recorded reason must not be a
         # machine's paraphrase of one: these are the words the person wrote
         # when they named the harm, and `approvals` is INSERT-only.
-        reason=payload["reason"], urgency=urgency)
+        reason=reason, urgency=urgency,
+        # 0087 — the notice records WHICH correction it confesses, so the
+        # guard above can be asked the question at all and the tally can
+        # READ the tie-back instead of deriving one.
+        correction_event_id=correction_event_id)
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -686,6 +857,21 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                 "AND state = 'approved' AND expiry IS NULL",
                 (expiry, tenant_id, notice_id))
             if cur.rowcount != 1:
+                # **THIS REFUSAL IS EFFECTIVELY UNREACHABLE, AND SAYING SO
+                # IS THE DISCIPLINE** (`_bound_snapshot_id`'s caller and
+                # the card guard below both carry it). `notice_id` was
+                # composed, approved and committed by C1b two statements
+                # up, in this same act: nothing else knows it exists yet,
+                # nothing writes its `expiry` (C1b leaves it NULL by
+                # construction), and no dispatch can move it out of
+                # `approved` because dispatch is driven off an outbox item
+                # the NEXT statement is what creates. So no path in this
+                # repo reaches this line. It stays a CAS rather than a
+                # bare UPDATE for what it makes IMPOSSIBLE rather than
+                # what it catches: this act may only ever SEAT an expiry,
+                # never revise one somebody else chose, and the refusal is
+                # the shape that stays correct the day a second writer
+                # exists.
                 raise ValueError(
                     f"the confession's notice {notice_id!r} did not accept "
                     "an explicit expiry (it moved out of 'approved', or "
@@ -717,10 +903,10 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     """THE REACH TALLY — what actually happened, per harmed person, derived
     from the sealed record alone.
 
-    Returns `{notice_id, correction_event_id, harmed: {member_ref:
-    {outcome, channels: {channel: state}}}}`, where `outcome` is one of
-    `reached` · `pending` · `unknown` · `failed` · `suppressed` ·
-    `no_delivery_record`.
+    Returns `{notice_id, correction_event_id, harmed, unsigned_deliveries}`,
+    where the last two are `{member_ref: {outcome, channels: {channel:
+    state}}}` and `outcome` is one of `reached` · `pending` · `unknown` ·
+    `failed` · `suppressed` · `no_delivery_record`.
 
     **THIS IS D-034'S PROVABLE "WE TOLD THAT PERSON".** The Vision's
     promise — *"we tell that person first, in plain words, before we
@@ -731,9 +917,9 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     ENABLE ALWAYS trigger), the outcomes from
     `spine.delivery_projections` — never deleted, never truncated, and
     movable only along the lawful edges 0070/0077 hold in the schema.
-    Nothing here is remembered by this process or re-derived from a rule;
-    the one thing it does compute is the correction tie below, which says
-    so and refuses to guess.
+    Nothing here is remembered by this process or re-derived from a rule,
+    and since 0087 that includes the correction tie, which is READ off the
+    notice rather than computed at all.
 
     **THE HARMED SET IS THE SPINE, NOT THE DELIVERY ROWS.** A tally built
     from delivery rows alone would report an EMPTY confession as a
@@ -742,41 +928,62 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     rows only say what happened to them, and a harmed person with no row
     at all reads `no_delivery_record` rather than vanishing.
 
+    **AND `harmed` HOLDS ONLY WHAT THE HUMAN SIGNED — STRANGERS GET THEIR
+    OWN KEY (the C1c door's P2c).** A delivery row for someone OUTSIDE the
+    sealed set is a reach nobody signed for. It used to land under
+    `harmed`, which made the covenant key answer for one more person than
+    the signature under it — the one dictionary whose whole job is *"the
+    people a named human said we harmed"*, quietly widened by a row on a
+    mutable-by-INSERT table. It is now counted under `unsigned_deliveries`:
+    never hidden, never filed as harmed.
+
     **`reached` IS THE WIRE'S WORD.** It means a carrier accepted this
     person's message on that channel — never that they read it, which
     §5.6a's ceiling makes unprovable on sms and email by construction.
 
-    **THE TIE BACK TO THE CORRECTION IS DERIVED, AND SAYS SO.** No
-    ratified literal records "this notice is that correction's confession":
-    `0002`'s closed vocabulary carries `correction.issued` and
-    `correction.reach_expired`, and inventing a third is a migration and a
-    ratification, not a read function's business. So the tie is derived
-    from the one fact both rows commit to — the harmed set — and reported
-    as `None` when the card carries no single correction naming exactly
-    these people, rather than guessing between two.
+    **THE TIE BACK TO THE CORRECTION IS READ, NOT DERIVED (0087).** It
+    used to be derived from the one fact both rows commit to — the harmed
+    set — and a door measured what that costs: TWO corrections naming the
+    same residents (a first naming, then a second once more was
+    understood) made the derivation ambiguous, so it reported `None` at
+    exactly the moment there was most to answer for. `0002`'s closed
+    vocabulary is still closed and no new literal was invented; the fact
+    is provenance rather than an act, so it rides a COLUMN the wiring
+    writes (`notices.correction_event_id`).
+    **THE DERIVATION IS GONE RATHER THAN KEPT AS A FALLBACK, AND THE
+    MEASUREMENT SAYS WHY.** There are no pre-0087 rows to fall back FOR:
+    every database in this repo is built from migration zero on each run
+    (`tests/db_util.py`, `db/apply_harness.py`; 0086's header records the
+    same T0 condition). What CAN carry a NULL is a confession composed
+    straight through C1b, which no sealed correction drove — and for
+    exactly that notice the derivation would have been a guess about which
+    act it belongs to, however unique its answer looked. `None` there is
+    the honest reading, not a degraded one.
 
     Refuses a notice that is not a confession: an ordinary notice has
     recipients and no HARMED, and a tally that answered for one would
     invent a confession that never happened.
 
-    **WHICH OUTCOMES ARE WITNESSED, SAID PLAINLY.** `reached`, `suppressed`
-    and `no_delivery_record` are driven end to end by
-    `test_confession`. `pending`, `failed` and `unknown` are the ratified
-    delivery states (`queued`/`sending`/`dispatched`, `failed`,
-    `outcome_ambiguous`) carried through this mapping unchanged and
-    exercised by no witness yet — a reader should take them as a
-    translation of the schema's vocabulary, not as behaviour anything has
-    proven here.
+    **WHICH OUTCOMES ARE WITNESSED, SAID PLAINLY.** `reached`, `pending`,
+    `suppressed` and `no_delivery_record` are driven by `test_confession`.
+    `failed` and the `outcome_ambiguous` half of `unknown` are ratified
+    delivery states carried through this mapping unchanged and exercised
+    by no witness yet — a reader should take them as a translation of the
+    schema's vocabulary, not as behaviour anything has proven here. The
+    OTHER half of `unknown` — a state this mapping does not know — is
+    unreachable today by construction (0070's CHECK admits nine states and
+    all nine are mapped) and exists for the day a migration adds a tenth.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT card_id, harm_correction FROM spine.notices "
+        cur.execute("SELECT harm_correction, correction_event_id "
+                    "FROM spine.notices "
                     "WHERE tenant_id = %s AND notice_id = %s",
                     (tenant_id, notice_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
-        card_id, harm_correction = row
+        harm_correction, correction_event_id = row
         if not harm_correction:
             raise ValueError(
                 f"notice {notice_id!r} is not a harm_correction: it has "
@@ -812,41 +1019,54 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
             "notice_id = %s ORDER BY recipient_ref, channel",
             (tenant_id, notice_id))
         rows = cur.fetchall()
-        cur.execute(
-            "SELECT event_id, payload FROM spine.events WHERE tenant_id = %s "
-            "AND card_id = %s AND literal = 'correction.issued'",
-            (tenant_id, card_id))
-        named = [str(e) for e, p in cur.fetchall()
-                 if {h for h in (p.get("harmed_recipients") or [])
-                     if (h or "").strip()} == harmed_refs]
 
-    channels: dict[str, dict[str, str]] = {m: {} for m in harmed_refs}
+    signed: dict[str, dict[str, str]] = {m: {} for m in harmed_refs}
+    # A delivery row for someone outside the sealed set is a reach nobody
+    # signed for. It is COUNTED — hiding it would be the wrong way round —
+    # but never under `harmed`, which holds exactly what a human signed.
+    unsigned: dict[str, dict[str, str]] = {}
     for member_ref, channel, state in rows:
-        # A delivery row for someone outside the sealed set would be a
-        # reach nobody signed for; it is COUNTED here rather than dropped,
-        # because a tally that quietly hid it would be the wrong way round.
-        channels.setdefault(member_ref, {})[channel] = state
-    harmed = {}
-    for member_ref, per_channel in channels.items():
-        states = set(per_channel.values())
-        if states & _REACHED:
-            outcome = "reached"
-        elif states & _PENDING:
-            outcome = "pending"
-        elif "outcome_ambiguous" in states:
-            # The transport died mid-call: this person may or may not have
-            # been told, and the record says UNKNOWN rather than choosing.
-            outcome = "unknown"
-        elif "failed" in states:
-            outcome = "failed"
-        elif states:
-            outcome = "suppressed"
-        else:
-            outcome = "no_delivery_record"
-        harmed[member_ref] = {"outcome": outcome, "channels": per_channel}
+        where = signed if member_ref in harmed_refs else unsigned
+        where.setdefault(member_ref, {})[channel] = state
     return {"notice_id": str(notice_id),
-            "correction_event_id": named[0] if len(named) == 1 else None,
-            "harmed": harmed}
+            "correction_event_id": (str(correction_event_id)
+                                    if correction_event_id else None),
+            "harmed": {m: _outcome_of(c) for m, c in signed.items()},
+            "unsigned_deliveries": {m: _outcome_of(c)
+                                    for m, c in unsigned.items()}}
+
+
+def _outcome_of(per_channel: dict[str, str]) -> dict:
+    """One person's channels → their single outcome, worst-news-last: any
+    channel that reached wins, then anything still in motion, then the
+    honest unknowns, then failure, then suppression."""
+    states = set(per_channel.values())
+    if states & _REACHED:
+        outcome = "reached"
+    elif states & _PENDING:
+        outcome = "pending"
+    elif "outcome_ambiguous" in states:
+        # The transport died mid-call: this person may or may not have
+        # been told, and the record says UNKNOWN rather than choosing.
+        outcome = "unknown"
+    elif "failed" in states:
+        outcome = "failed"
+    elif "endpoint_suppressed" in states:
+        # **NAMED, NOT A CATCH-ALL (the C1c door's P3c).** This branch used
+        # to be `elif states:` — anything left over read as "suppressed",
+        # so the day a migration widens 0070's state CHECK, a brand-new
+        # state nobody has mapped would report as a member's own STOP being
+        # honoured. That is the most reassuring possible reading of a fact
+        # nothing knows.
+        outcome = "suppressed"
+    elif states:
+        # A state this mapping does not know. Unreachable today (all nine
+        # of 0070's ratified states are named above) and deliberately kept:
+        # `unknown` is the only honest word for a record we cannot read.
+        outcome = "unknown"
+    else:
+        outcome = "no_delivery_record"
+    return {"outcome": outcome, "channels": per_channel}
 
 
 def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:

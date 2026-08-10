@@ -16,6 +16,21 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C1c CURED (2026-08-11) — one sealed correction is confessed ONCE
+> (0087 provenance column + the double-arm guard; stranded retry lawful
+> + witnessed); every refusal above the irreversible seal; the STOP
+> witness carries a two-leg control; strangers under unsigned_deliveries.
+> RE-DOOR PENDING.**
+> **CORRECTION — THE CONSENT "FORK" WAS ALREADY RULED (my error, twice
+> recorded):** the cure-2 fork block and the C1c "measured truth" block
+> below both re-asked what **Q-38 (RATIFIED 2026-08-08)** already ruled
+> by name — *"When harm_correction is built it joins the override band
+> by the same law."* The override IS his standing law; the resolved-
+> stays-resolved rule applies; no ruling is requested. The behavior is
+> live and witnessed WITH CONTROLS (a confession rides past a live STOP;
+> the same STOP suppresses an ordinary notice — measured both ways).
+> Post-hoc factual note only. The docstrings now cite Q-38.
+
 > **✅ C1c BUILT (2026-08-11) — C1 IS NOW ALL BUILT; door pending.**
 > `authorize_confession_send`: the sealed correction.issued event is the
 > ONLY source (harmed/approver/notice/reason verbatim) — the F1 boundary

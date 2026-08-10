@@ -1228,6 +1228,39 @@ class Confession(unittest.TestCase):
                              "a routine notice, so 'never held' proves "
                              "nothing")
 
+    def _the_stop_really_stops(self, endpoint, member, card):
+        """THE POSITIVE CONTROL FOR A LIVE STOP — `_quiet_hours_cover_now`'s
+        own discipline, one suppression over.
+
+        "The confession rode past the STOP" is a claim about a STOP, and it
+        goes green just as loudly when there is no live suppression at all
+        (a superseded row, a typo'd endpoint, a channel mismatch). So the
+        control is asserted IN the witness that depends on it: the row is
+        LIVE, and it really does suppress an ORDINARY notice to the
+        identical endpoint. An ordinary `assess_and_draft` notice is
+        urgency-unclassified and not safety_adjacent, so `send.py`'s
+        `emergency_override` is off and the endpoint's own opt-out is the
+        only thing deciding."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT suppressed FROM spine.channel_suppressions "
+                        "WHERE tenant_id=%s AND channel='sms' AND endpoint=%s "
+                        "AND superseded_at IS NULL", (T, endpoint))
+            self.assertEqual(cur.fetchall(), [(True,)],
+                             "the control failed: there is no single LIVE "
+                             "STOP on this endpoint, so 'the confession "
+                             "rides past it' is a claim about nothing")
+        _snap, ordinary = self._ordinary_assessment(card)
+        record_approval(self.conn, tenant_id=T, notice_id=ordinary,
+                        approver_ref="dean-rivera",
+                        reason="ordinary guidance to the same endpoints")
+        run_send(self.conn, tenant_id=T, outbox_id=self._outbox_for(ordinary),
+                 claimant="c1c-stop-control", adapter=SmsAdapter())
+        self.assertIn((member, "sms", "endpoint_suppressed", "opted_out"),
+                      self._delivery_rows(ordinary),
+                      "the control failed: this STOP does not suppress an "
+                      "ORDINARY notice to this endpoint, so the confession "
+                      "riding past it proves nothing")
+
     def _sealed_correction(self, card, notice, harmed, *,
                            actor="dean-rivera",
                            reason="the room range was wrong; residents were "
@@ -1271,6 +1304,27 @@ class Confession(unittest.TestCase):
                         "notice_id=%s ORDER BY recipient_ref, channel",
                         (T, notice_id))
             return cur.fetchall()
+
+    def _mint_counts(self, card):
+        """(sealed snapshots, notices, armed sends) — the three row classes
+        one `authorize_confession_send` can create, the first of them
+        IRREVERSIBLE.
+
+        The outbox is counted TENANT-WIDE for the reason
+        `test_a_confession_without_a_SEALED_CORRECTION_is_REFUSED` states
+        one table over: an arming for a notice that was itself rolled away
+        is invisible to any count scoped through `spine.notices`."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.impact_snapshots "
+                        "WHERE tenant_id=%s AND card_id=%s", (T, card))
+            snaps = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM spine.notices "
+                        "WHERE tenant_id=%s AND card_id=%s", (T, card))
+            notices = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM spine.outbox WHERE tenant_id=%s "
+                        "AND side_effect_type='notice.dispatch'", (T,))
+            armed = cur.fetchone()[0]
+        return snaps, notices, armed
 
     # ── the BOUNDARY: the harmed and the human come OUT OF THE EVENT ──
     def test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT(self):
@@ -1462,6 +1516,214 @@ class Confession(unittest.TestCase):
                           "the refusal does not name the correction event — "
                           "so it came from downstream, not from the boundary")
 
+    # ── ONE SEALED CORRECTION, ONE CONFESSION (0087's structural key) ──
+    def test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE(self):
+        """**THE HARMED PERSON WAS TEXTED TWICE, AND D-034'S QUESTION HAD
+        TWO TRUE ANSWERS.** A door called `authorize_confession_send` twice
+        on ONE sealed `correction.issued`: both calls minted, both armed,
+        both flew — the person we harmed got the same apology twice, riding
+        past their live STOP twice — and `confession_reach` answered *"did
+        we tell that person?"* out of two separate tallies, each complete,
+        neither the record. The correction→confession relation was
+        one-to-many with NO KEY.
+
+        0087 gives it one: `notices.correction_event_id`. A second arming
+        of a correction already confessed is REFUSED, and the refusal names
+        the notice that already carries it."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, "+15550175")
+        ev = self._sealed_correction(card, notice, [harmed])
+        first = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(first),
+                 claimant="c1c-once", adapter=SmsAdapter())
+        before = self._mint_counts(card)
+        with self.assertRaises(ValueError) as caught:
+            authorize_confession_send(
+                self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+                expiry=EXPIRY)
+        said = str(caught.exception)
+        self.assertIn(str(first), said,
+                      "the refusal does not name the notice that ALREADY "
+                      "confessed this correction — a refusal nobody can "
+                      "act on is a dead end wearing a guard's clothes")
+        self.assertIn(str(notice), said,
+                      "the refusal does not name the guidance that harmed, "
+                      "so a reader cannot tell WHICH incident is already "
+                      "confessed")
+        self.assertIn(str(ev), said,
+                      "the refusal does not name the sealed correction it "
+                      "is keying on")
+        self.assertEqual(self._mint_counts(card), before,
+                         "the refused second confession minted rows — a "
+                         "snapshot, a notice or an arming — and the "
+                         "snapshot is the one write that can never be "
+                         "taken back")
+        self.assertEqual(
+            confession_reach(self.conn, tenant_id=T,
+                             notice_id=first)["harmed"][harmed]["outcome"],
+            "reached",
+            "the one lawful confession stopped reading as reached")
+
+    def test_a_STRANDED_first_attempt_does_not_block_the_real_confession(self):
+        """**THE DOCUMENTED STRAND MUST NOT BECOME A LOCKED DOOR.** C1c's
+        own header names the residual: if the arming fails after C1b has
+        committed, the confession is left APPROVED, unexpired and UNARMED
+        — never flown, because nothing can dispatch a notice with no outbox
+        item. A guard keyed on "a notice already carries this correction"
+        would read that orphan as a delivery and refuse the harmed person
+        their apology FOREVER, which is the same silence by a second door.
+
+        So the arming is broken exactly where the door broke it — a
+        temporary trigger on §5.7's rail — and the retry must go through
+        and carry ONE text. The orphan stays honest: unarmed, its tally
+        reads `no_delivery_record` forever, superseded by this act."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, "+15550176")
+        ev = self._sealed_correction(card, notice, [harmed])
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "CREATE FUNCTION spine.strand_the_arming() RETURNS trigger "
+                "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION "
+                "'the arming failed (the door''s own break)'; END $$")
+            cur.execute(
+                "CREATE TRIGGER strand_the_arming BEFORE INSERT ON "
+                "spine.outbox FOR EACH ROW "
+                "WHEN (NEW.side_effect_type = 'notice.dispatch') "
+                "EXECUTE FUNCTION spine.strand_the_arming()")
+        try:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DROP TRIGGER strand_the_arming ON spine.outbox")
+                cur.execute("DROP FUNCTION spine.strand_the_arming()")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT notice_id, state, expiry FROM spine.notices "
+                        "WHERE tenant_id=%s AND card_id=%s AND harm_correction",
+                        (T, card))
+            stranded = cur.fetchall()
+        self.assertEqual(len(stranded), 1, "the broken arming did not leave "
+                         "the documented strand, so this witness measures "
+                         "some other world")
+        orphan, state, expiry = stranded[0]
+        self.assertEqual((state, expiry), ("approved", None),
+                         "the strand is not the one C1c's header names "
+                         "(approved, no expiry, no rail item)")
+        real = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        sms = SmsAdapter()
+        run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(real),
+                 claimant="c1c-retry", adapter=sms)
+        self.assertEqual(sms.sent, ["+15550176"],
+                         "the retry did not carry EXACTLY ONE text to the "
+                         "harmed person")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT notice_id::text FROM spine.notices WHERE "
+                        "tenant_id=%s AND card_id=%s "
+                        "AND correction_event_id=%s", (T, card, ev))
+            carried = sorted(r[0] for r in cur.fetchall())
+        self.assertEqual(carried, sorted([str(orphan), str(real)]),
+                         "the confession wiring did not record WHICH "
+                         "correction each notice confesses — the key the "
+                         "tally and the double-arm guard both read")
+        self.assertEqual(
+            {v["outcome"] for v in confession_reach(
+                self.conn, tenant_id=T,
+                notice_id=str(orphan))["harmed"].values()},
+            {"no_delivery_record"},
+            "the stranded confession claims a reach it never had")
+
+    # ── the REFUSALS THAT USED TO FIRE AFTER THE IRREVERSIBLE SEAL ──
+    def test_every_refusal_lands_BEFORE_the_irreversible_seal(self):
+        """**A REFUSAL AFTER C1a's SEAL LEAVES AN ORPHAN IN AN INSERT-ONLY
+        TABLE.** A door measured three of them on this path — a
+        below-floor `urgency` (a plain argument), an ACTIVE send-freeze,
+        and a payload with no reason — each refusing only once C1b was
+        reached, by which time `mint_correction_audience` had already
+        sealed a permanent audience nobody will ever approve. The freeze
+        one is the gravest: the new path read the system's gravest switch
+        AFTER its one irreversible write, which is the exact law C1b's
+        cure-3 door landed one function over ("the freeze rides the ACT").
+
+        And the no-reason case was an untyped `KeyError` out of
+        `payload["reason"]` — a caller's `except ValueError` would not
+        catch it, on the boundary whose whole contract is a NAMED
+        refusal."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        ev = self._sealed_correction(card, notice, [harmed])
+        before = self._mint_counts(card)
+
+        # (a) a class below canon's safety floor — a plain argument
+        with self.assertRaises(ValueError) as caught:
+            authorize_confession_send(
+                self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+                expiry=EXPIRY, urgency="routine")
+        self.assertIn("floor", str(caught.exception).lower())
+        self.assertEqual(self._mint_counts(card), before,
+                         "a below-floor confession SEALED an audience "
+                         "before refusing")
+
+        # (b) an ACTIVE send-freeze — canon's unbuilt two-person ceremony
+        set_freeze(self.conn, actor_ref="dean-rivera",
+                   reason="a channel hijack is suspected", frozen=True,
+                   tenant_id=T)
+        try:
+            with self.assertRaises(ValueError) as caught:
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+            self.assertIn("two-person", str(caught.exception).lower())
+        finally:
+            set_freeze(self.conn, actor_ref="dean-rivera",
+                       reason="the investigation closed", frozen=False,
+                       tenant_id=T)
+        self.assertEqual(self._mint_counts(card), before,
+                         "the gravest switch was read AFTER the one "
+                         "irreversible write — a sealed audience survives "
+                         "a live freeze")
+
+        # (c) a correction payload with NO reason. `issue_correction`
+        #     refuses a blank one, so the row is staged directly — the
+        #     same door the machine-actor sabotage uses.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id FROM spine.events WHERE tenant_id=%s "
+                        "AND card_id=%s AND literal='notice.approved' "
+                        "ORDER BY seq LIMIT 1", (T, card))
+            approved_event = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,'correction.issued',%s)",
+                (T, card, json.dumps({
+                    "corrects_event_id": approved_event,
+                    "corrects_notice_id": notice,
+                    "harmed_recipients": [harmed],
+                    "_actor": {"type": "human", "ref": "dean-rivera"}})))
+        fold_staging(self.conn, tenant_id=T)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id FROM spine.events WHERE tenant_id=%s "
+                        "AND card_id=%s AND literal='correction.issued' "
+                        "ORDER BY seq DESC LIMIT 1", (T, card))
+            reasonless = str(cur.fetchone()[0])
+        before = self._mint_counts(card)
+        with self.assertRaises(ValueError) as caught:
+            authorize_confession_send(
+                self.conn, tenant_id=T, card_id=card,
+                correction_event_id=reasonless, expiry=EXPIRY)
+        self.assertIn("reason", str(caught.exception).lower(),
+                      "the refusal does not name the missing words — an "
+                      "untyped KeyError is not a refusal")
+        self.assertIn(reasonless, str(caught.exception),
+                      "the refusal does not name the correction event, so "
+                      "it came from downstream and not from the boundary")
+        self.assertEqual(self._mint_counts(card), before,
+                         "a reasonless correction SEALED an audience "
+                         "before refusing")
+
     # ── END TO END: the event → the wire → EXACTLY the harmed, at 2:14 AM ──
     def test_the_confession_reaches_EXACTLY_the_harmed_inside_the_window(self):
         """**THE WHOLE OF C1, DRIVEN AS A PRODUCTION PATH.** A named human
@@ -1588,6 +1850,7 @@ class Confession(unittest.TestCase):
                 "endpoint, suppressed, source, as_of) VALUES "
                 "(%s,'sms','+15550174',true,'sms_stop',%s)",
                 (T, NOW - timedelta(hours=2)))
+        self._the_stop_really_stops("+15550174", stopped, card)
         harmed = [clean, stopped, unreachable]
         ev = self._sealed_correction(card, notice, harmed)
         cnotice = authorize_confession_send(
@@ -1632,6 +1895,103 @@ class Confession(unittest.TestCase):
         self.assertEqual(sorted(sms.sent), ["+15550173", "+15550174"],
                          "the wire and the tally disagree about who was "
                          "reached")
+
+    # ── the TALLY's covenant key holds ONLY what the human signed ──
+    def test_a_delivery_row_OUTSIDE_the_sealed_set_is_counted_never_HARMED(self):
+        """A delivery row for someone the correction never named is a reach
+        NOBODY SIGNED FOR. The tally must not hide it — and must not file it
+        under `harmed`, which is the covenant key: it answers *"did we tell
+        the people a named human said we harmed?"*, and a stranger silently
+        joining that set makes the answer larger than the signature under
+        it."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        stranger = f"{harmed}-stranger"
+        ev = self._sealed_correction(card, notice, [harmed])
+        cnotice = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, endpoint, state, detail) "
+                "VALUES (%s,%s,%s,'sms','+15550178','queued',%s)",
+                (T, cnotice, stranger, "a reach nobody signed for"))
+        tally = confession_reach(self.conn, tenant_id=T, notice_id=cnotice)
+        self.assertEqual(sorted(tally["harmed"]), [harmed],
+                         "a stranger's delivery row landed under HARMED — "
+                         "the covenant key now holds someone no human named")
+        self.assertEqual(tally["unsigned_deliveries"],
+                         {stranger: {"outcome": "pending",
+                                     "channels": {"sms": "queued"}}},
+                         "the unsigned reach was hidden rather than counted")
+
+    # ── the TIE-BACK: a recorded fact, never a derivation ──
+    def test_the_tie_back_READS_the_recorded_correction_never_a_GUESS(self):
+        """**TWO CORRECTIONS NAMING THE SAME HARMED SET, WHICH IS THE
+        ORDINARY SHAPE OF AN EVOLVING INCIDENT** — a first naming, then a
+        second one after more was understood. The tie-back used to be
+        DERIVED from the one fact both rows commit to (the harmed set), so
+        two corrections over the same people made it ambiguous and it
+        reported `None`: D-034's *"which correction did we confess?"* had
+        no answer at exactly the moment there was most to answer for.
+
+        0087 records the key on the notice, so each confession says which
+        sealed correction it is — exactly, and without asking the harmed
+        set anything."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, "+15550179")
+        first = self._sealed_correction(card, notice, [harmed],
+                                        reason="the room range was wrong")
+        n1 = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=first,
+            expiry=EXPIRY)
+        second = self._sealed_correction(
+            card, notice, [harmed],
+            reason="the exit we named was closed too — the same residents")
+        self.assertNotEqual(first, second)
+        n2 = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=second,
+            expiry=EXPIRY)
+        self.assertEqual(
+            confession_reach(self.conn, tenant_id=T,
+                             notice_id=n1)["correction_event_id"], first,
+            "the tie-back cannot say WHICH correction this confession is — "
+            "two corrections named the same people, and a derivation has "
+            "two true answers")
+        self.assertEqual(
+            confession_reach(self.conn, tenant_id=T,
+                             notice_id=n2)["correction_event_id"], second)
+
+    def test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS(self):
+        """The tie-back's `None` branch, and it is not a legacy strand: a
+        confession composed straight through C1b records no correction
+        event, because no sealed correction drove it. A single correction
+        naming exactly these people sits on the card — so the old
+        derivation WOULD have answered, uniquely and confidently, and it
+        would still have been a guess about which act this notice belongs
+        to. `None` is the honest reading, and it is what a reader must be
+        able to distinguish from a recorded tie."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        ev = self._sealed_correction(card, notice, [harmed])
+        conf = self._confession_snapshot(card, notice, harmed)
+        direct = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="reaching the harmed now")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE tenant_id=%s "
+                        "AND card_id=%s AND literal='correction.issued'",
+                        (T, card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "precondition: exactly ONE correction on this "
+                             "card, or a derivation would have refused for "
+                             "ambiguity rather than guessed")
+        self.assertIsNotNone(ev)
+        self.assertIsNone(
+            confession_reach(self.conn, tenant_id=T,
+                             notice_id=direct)["correction_event_id"],
+            "the tie-back GUESSED: this notice records no correction, and "
+            "a correction that happens to name the same people is not the "
+            "same fact as this confession's own provenance")
 
     # ── the TALLY's sabotage: point it at the guidance that HARMED ──
     def test_the_tally_REFUSES_a_notice_that_is_not_a_confession(self):
