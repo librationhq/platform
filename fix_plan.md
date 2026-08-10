@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C1b DONE — DOOR 6 ADMIT (2026-08-11, d433aab). SIX DOORS.** The
+> correction's human signs the confession and the bind is PROVEN: the
+> approval binds exactly the confession's own sealed audience (guard +
+> _bound_snapshot_id, bound-not-re-derived); dispatch anchors a
+> confession to the snapshot its approval bound (identity, not recency —
+> sibling acts are independent; no fence may quietly veto one); the
+> lineage carries its own laws everywhere it can be entered (reassess
+> refuses it; the floor rides the constructor; the freeze rides entry +
+> approval + pre-COMMIT through ONE switch reading, mid-act rollback
+> total, each guard's proof its own witness, mutation-proven); and the
+> refusal messages are held to the machinery's standard (true from every
+> caller, witnessed at each). Doors 4-6 arc: machinery admitted at 4;
+> the record cured at 4→5→6 including my own mis-paste (the ninth
+> cure-recreates-defect episode, corrected plainly in d433aab's message,
+> never amended). **NEXT: C1c — the wiring and the reach:** ONE function
+> driving correction.issued → C1a mint → C1b approve → armed send, with
+> (i) the F1 boundary CLOSED (harmed_recipients + approver verified ==
+> the event's own sealed payload, witnessed); (ii) EXPLICIT expiry
+> before flight (§5.6's third leg — not D6's unratified default);
+> (iii) suppression/override behavior MEASURED and left AS-IS (the
+> consent-revocation fork is his; current law stands, reported
+> factually); (iv) the REACH TALLY — per-harmed-person delivery
+> outcomes derivable from the sealed record, tied back to the
+> correction event (D-034's provable "we told them"); (v) end-to-end
+> witness: event → mint → approve → wire → exactly the harmed, RED-first.
+
 > **⚔ DOOR 3: fence SQL ADMITTED, record REFUSED → CURE 3 LANDED
 > (2026-08-10).** The lineage now carries its own laws: reassess REFUSES
 > a confession (before _assess); the safety floor rides the constructor;
