@@ -1,7 +1,12 @@
 """Q-25 (ruled card 7): the ONE lawful way to throw the kill switch.
 
-**AND SINCE THE C1b CURE-3 DOOR THIS FILE ALSO OWNS THE ONE PYTHON-SIDE
-READING THAT REFUSES ON THE SWITCH** (`_refuse_under_freeze`, below). It
+**AND SINCE THE C1b CURE-3 DOOR THIS FILE OWNS THE SHARED PYTHON-SIDE
+READING THE COMPOSE/CONFESSION CALL SITES REFUSE ON**
+(`_refuse_under_freeze`, below — three call sites, one copy). NOT the
+only reading in the tree, deliberately: the dispatch fence keeps its OWN
+reads of these same rows (`current_epoch`, `_verify_hold_epoch`, and the
+outbox's in-SQL legs) — consolidating those here would put the fence's
+teeth behind one import, which is how a refactor weakens a fence. It
 was born inside `notify/confession.py`, which made canon's two-person
 requirement a property of ONE FUNCTION rather than of the act — a
 confession composed and approved through `compose.py` directly never met

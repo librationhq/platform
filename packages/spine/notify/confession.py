@@ -269,6 +269,25 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
     ARE OWED RATHER THAN FORGOTTEN:**
 
+      * **C1c MUST MINT THROUGH THIS FUNCTION — THE BIND PROOF LIVES
+        NOWHERE ELSE (door 4's F3: the docket the fence points at, now
+        actually carried here).** The identity fence proves the bind
+        only for notices minted here: dispatch cannot tell mints apart,
+        because the row does not record which act made it. Direct
+        composition (`compose_notice(harm_correction=True)` +
+        `record_approval`) carries the floor, the freeze, and the
+        reassess refusal — but NOT the proof that the approval bound
+        THIS confession's own snapshot. A C1c that composes directly
+        builds on an unproven bind.
+      * **THE FLOOR AND THE LINEAGE FLAG ARE PYTHON-SIDE LAW ON
+        MUTABLE ROWS.** `notices.urgency` and `notices.harm_correction`
+        carry no DML guard at rest (unlike `impact_snapshots.
+        harm_correction`, immutable by trigger): a raw UPDATE can sink
+        an approved confession below the floor or strip its lineage,
+        and nothing refuses it. Schema teeth are a future migration's
+        to seat; until then the constructors are the floor's only home,
+        and every reader of these columns inherits that ceiling.
+
       * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
         BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
         means this notice *"CANNOT reach a live state until something

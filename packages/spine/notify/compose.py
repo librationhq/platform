@@ -458,10 +458,23 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             # WIRE refuses it (`current_epoch` reads these same switches).
             # Blocking it here would invent a law canon does not carry —
             # the same defect one direction over.
+            # **THE `leaves` SENTENCE IS CALLER-AGNOSTIC BY LAW (door 4's
+            # F1).** This guard fires from TWO worlds: a standalone
+            # `record_approval` (the draft was composed by an earlier,
+            # completed act — it stays) and INSIDE C1b's one transaction
+            # (the whole act rolls back — nothing stays, draft included).
+            # The first cure hard-coded the first world's fate and was
+            # false in the second, on exactly the path the narrowed fence
+            # licence mandates for C1c. A refusal message states only
+            # what is true from every caller, and names both fates as
+            # conditional.
             _refuse_under_freeze(
                 cur, tenant_id, composed=False,
-                leaves="no approval is recorded and the draft stays a "
-                       "draft — this refusal signs nothing")
+                leaves="no approval is recorded — this refusal signs "
+                       "nothing; the draft follows its composing act "
+                       "(kept where an earlier completed act composed "
+                       "it; rolled back whole where a single confession "
+                       "act composed it)")
         # **THE SNAPSHOT IS DERIVED, BECAUSE A PARAMETER THAT CAN ONLY
         # BE USED TO BREAK THE PROOF IS NOT A PARAMETER** — `token.py`
         # already made this exact ruling one module over, deleting a

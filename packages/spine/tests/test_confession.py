@@ -633,6 +633,16 @@ class Confession(unittest.TestCase):
         and ready to fly the moment the freeze lifts, on exactly the one
         signature the freeze was thrown to distrust.
 
+        **WHICH GUARD THIS NOW MEASURES (door 4, honestly re-scoped):**
+        since cure 3 the freeze thrown HERE — after compose, before the
+        approval — is caught by `record_approval`'s approval-side read,
+        which PREEMPTS C1b's pre-COMMIT re-check on this timing. The
+        pre-COMMIT re-check has its own witness (the freeze thrown AFTER
+        the approval lands, at `_bound_snapshot_id`), so no guard's proof
+        is deleted in silence. What this witness pins: the refusal fires
+        mid-act, tells the truth for THIS caller (the whole act rolls
+        back), and leaves nothing behind.
+
         The switch is thrown from a SECOND connection INSIDE the act — no
         thread, no interleaving, which is what makes it a measurement
         rather than a flake."""
@@ -1019,11 +1029,27 @@ class Confession(unittest.TestCase):
                           "missing")
             self.assertIn("695", said,
                           "the refusal does not cite the canon line it obeys")
-            self.assertIn("the draft stays a draft", said,
-                          "the refusal tells this caller nothing was "
-                          "composed — a draft composed by an earlier act is "
-                          "sitting right there, and an error message is "
-                          "where a reader looks for the truth")
+            self.assertIn("rolled back whole", said,
+                          "door 4's F1: from INSIDE the confession act the "
+                          "refusal must name the fate that is true HERE — "
+                          "the whole act rolls back; the assertions two "
+                          "lines down prove exactly that, and the message "
+                          "may not claim otherwise")
+            self.assertNotIn("the draft stays a draft", said,
+                             "door 4's F1: no unconditional one-caller fate "
+                             "in a two-caller refusal")
+            self.assertIn("kept where an earlier completed act composed",
+                          said,
+                          "the refusal must name the STANDALONE fate — a "
+                          "draft composed by an earlier act is sitting "
+                          "right there, and an error message is where a "
+                          "reader looks for the truth")
+            self.assertNotIn("the draft stays a draft", said,
+                             "door 4's F1: the old sentence asserted one "
+                             "caller's fate unconditionally and was FALSE "
+                             "from inside C1b, where the whole act rolls "
+                             "back — the sentence must be true from every "
+                             "caller or say nothing")
             # THE ORDINARY HALF: lawful here, refused at the wire.
             self.assertTrue(record_approval(
                 self.conn, tenant_id=T, notice_id=odraft,

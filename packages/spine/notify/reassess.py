@@ -113,8 +113,14 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 "confession sealed last. `notify/confession.py` states "
                 "this law in its own docstring; this is where it is "
                 "enforced. A confession that needs a different audience is "
-                "a NEW confession through C1a + C1b, and a wrong one is "
-                "ended by a human hand")
+                "a NEW confession through C1a + C1b. A wrong APPROVED "
+                "confession currently has NO exit at all short of "
+                "dispatch: this refusal closes the machine exit by law, "
+                "and no human act moves any notice out of 'approved' "
+                "today (withdraw/reject/resolve/expire all refuse that "
+                "state) — whether a named human may withdraw one is the "
+                "founder's open fork, recorded in fix_plan, not a remedy "
+                "this guard may promise")
         cur.execute(
             "SELECT n.state, n.approval_id, s.criteria_version, "
             "s.recipient_count "
