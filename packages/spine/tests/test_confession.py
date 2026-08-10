@@ -34,14 +34,16 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 from packages.spine.notify import confession as confession_mod  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
-from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.compose import (  # noqa: E402
+    compose_notice, record_approval)
 from packages.spine.notify.confession import (  # noqa: E402
     URGENCY_FLOOR, _bound_snapshot_id, compose_and_approve_confession,
     mint_correction_audience)
 from packages.spine.notify.dispatch import (  # noqa: E402
-    claim_for_send, proceed_to_wire)
+    EpochStale, claim_for_send, proceed_to_wire)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.notify.reassess import reassess_notice  # noqa: E402
 from packages.spine.notify.token import issue_token  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -898,6 +900,214 @@ class Confession(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 0, "an approval bound the "
                              "intruder snapshot — the wrong audience was "
                              "confessed to")
+
+    # ═══ THE LINEAGE'S OWN DOORS — the guards C1b's DOCSTRING carried and
+    #     its CODE did not (the C1b cure-3 door). Each law below was
+    #     already written in this repo, in words, on a function that only
+    #     ONE path went through. ═══════════════════════════════════════════
+
+    # ── the SECOND LOOK is not a confession's (reassess refuses it) ──
+    def test_reassess_REFUSES_a_confession_notice(self):
+        """**C1b's docstring already stated this law and NOTHING ENFORCED
+        IT:** *"a confession notice must never be fed to `reassess.py`"* —
+        followed, in the same bullet, by *"no caller does it and no guard
+        stops it"*.
+
+        A door drove it end to end. `reassess_notice` re-runs the §5.5
+        GRAPH WALK against CURRENT memberships and diffs that graph answer
+        against a human's NAMING — which is a different act's audience by
+        construction. On `retouch` it CAS-moves the notice out of
+        `approved` and clears `approval_id` under a MACHINE actor
+        (`system_job` / `notify.reassess`), an edge no statespec Action
+        carries; the approver then re-approves, `record_approval` binds the
+        newest of the CONFESSION lineage — a SIBLING's snapshot — and the
+        sealed record says the dean confessed to the wrong harmed set.
+
+        A confession's audience is sealed at mint and the naming IS the
+        authority, so there is no second look to take: the refusal is the
+        law, enforced where the function starts."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="reaching the harmed now")
+
+        def state_and_approval():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state, approval_id FROM spine.notices "
+                            "WHERE notice_id=%s", (cnotice,))
+                return cur.fetchone()
+
+        before = state_and_approval()
+        self.assertEqual(before[0], "approved", "precondition: the "
+                         "confession must be standing APPROVED, which is "
+                         "the only state reassess would act on")
+        ordinary_before = self._newest_in_lineage(card, False)
+        with self.assertRaises(ValueError) as caught:
+            reassess_notice(self.conn, tenant_id=T, card_id=card,
+                            notice_id=cnotice, entities=["space-corr-1"],
+                            now=NOW)
+        said = str(caught.exception).lower()
+        self.assertIn("confession", said, "the refusal does not name what "
+                      "was fed to it — a refusal that teaches nothing is a "
+                      "dead end wearing a guard's clothes")
+        self.assertIn("named", said, "the refusal does not name the category "
+                      "error (a NAMED audience diffed against a graph walk)")
+        self.assertEqual(state_and_approval(), before,
+                         "the second look moved an APPROVED confession — a "
+                         "machine actor undoing a named human's act")
+        self.assertEqual(self._bound_snapshot(cnotice), conf,
+                         "the confession's approval no longer binds the "
+                         "audience the human named as harmed")
+        self.assertEqual(self._newest_in_lineage(card, False), ordinary_before,
+                         "the refusal came AFTER the graph walk sealed a "
+                         "fresh ordinary snapshot — a confession's second "
+                         "look must not compute at all")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "literal='impact.reassessed'", (T, card))
+            self.assertEqual(cur.fetchone()[0], 0, "a reassessment of a "
+                             "confession is IN the record — the record now "
+                             "carries a second look that must never happen")
+
+    # ── the FREEZE rides the APPROVAL, not one function (:695-698) ──
+    def test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession(self):
+        """**THE TWO-PERSON REQUIREMENT WAS A PROPERTY OF ONE FUNCTION,
+        NOT OF THE ACT.** Canon (ARCHITECTURE.md:695-698) requires a
+        correction under an active send-freeze to carry TWO-PERSON
+        approval, and that ceremony is unbuilt — but the check lived only
+        on `compose_and_approve_confession`. `compose_notice(
+        harm_correction=True)` + `record_approval` is the same forbidden
+        artifact by a second door: an APPROVED confession on ONE
+        signature, permanent (`approvals` is INSERT-only), ready to fly
+        the moment the freeze lifts. The switch reading now rides the
+        approval itself, which is where the single signature lands.
+
+        **AND THE ORDINARY LINEAGE IS DELIBERATELY UNTOUCHED.** Canon
+        freezes SENDS; an ordinary approval under a freeze is lawful and
+        the WIRE is what refuses it. Blocking it here would invent a law
+        canon does not carry — so the ordinary half is witnessed too:
+        approved lawfully, then refused at the claim by the same
+        switches."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COALESCE(MAX(audience_idx),-1)+1 FROM "
+                        "spine.audiences WHERE tenant_id=%s AND card_id=%s",
+                        (T, card))
+            idx = cur.fetchone()[0]
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,%s)", (T, card, idx))
+        # the second door, composed exactly as a caller outside C1b would
+        cdraft = compose_notice(self.conn, tenant_id=T, card_id=card,
+                                audience_idx=idx, owner_ref="dean-rivera",
+                                urgency="urgent", safety_adjacent=True,
+                                harm_correction=True)
+        _osnap, odraft = self._ordinary_assessment(card)
+        set_freeze(self.conn, actor_ref="dean-rivera",
+                   reason="a channel hijack is suspected", frozen=True,
+                   tenant_id=T)
+        try:
+            with self.assertRaises(ValueError) as caught:
+                record_approval(self.conn, tenant_id=T, notice_id=cdraft,
+                                approver_ref="dean-rivera",
+                                reason="one signature under a live freeze")
+            said = str(caught.exception)
+            self.assertIn("two-person", said.lower(),
+                          "the refusal does not name the ceremony that is "
+                          "missing")
+            self.assertIn("695", said,
+                          "the refusal does not cite the canon line it obeys")
+            self.assertIn("the draft stays a draft", said,
+                          "the refusal tells this caller nothing was "
+                          "composed — a draft composed by an earlier act is "
+                          "sitting right there, and an error message is "
+                          "where a reader looks for the truth")
+            # THE ORDINARY HALF: lawful here, refused at the wire.
+            self.assertTrue(record_approval(
+                self.conn, tenant_id=T, notice_id=odraft,
+                approver_ref="dean-rivera",
+                reason="ordinary guidance, signed while sends are frozen"),
+                "an ordinary approval was blocked by a freeze — canon "
+                "freezes SENDS, and inventing a law it does not carry is "
+                "the same defect one direction over")
+            outbox = self._outbox_for(odraft)
+            with self.assertRaises(EpochStale):
+                claim_for_send(self.conn, tenant_id=T, outbox_id=outbox,
+                               claimant="worker-frozen", lease_seconds=60)
+        finally:
+            set_freeze(self.conn, actor_ref="dean-rivera",
+                       reason="the investigation closed", frozen=False,
+                       tenant_id=T)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, approval_id FROM spine.notices "
+                        "WHERE notice_id=%s", (cdraft,))
+            self.assertEqual(cur.fetchone(), ("draft", None),
+                             "the confession was signed under a live freeze "
+                             "on one signature — the artifact the freeze "
+                             "exists to prevent survives the refusal")
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id=%s AND card_id=%s AND "
+                        "artifact->>'snapshot_id'=%s", (T, card, conf))
+            self.assertEqual(cur.fetchone()[0], 0, "an approval bound the "
+                             "harmed people's audience under a live freeze")
+
+    # ── the PRE-COMMIT re-check keeps a witness of its own ──
+    def test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval(self):
+        """**A GUARD THAT LANDS EARLIER STEALS THE OLDER GUARD'S WITNESS,
+        AND THAT IS A PROOF DELETED IN SILENCE.** Cure 2's mid-act witness
+        throws the freeze immediately BEFORE `record_approval`; the
+        approval-side check added in cure 3 now refuses exactly there, so
+        that witness no longer exercises the pre-COMMIT re-check it was
+        written for. Both stay green, and one of them stopped proving
+        anything — the shape this module keeps paying for.
+
+        The window the re-check actually owns is LATER: a freeze
+        committing after the approval row lands and before this
+        transaction commits. Thrown from a second connection at that
+        point, with `_bound_snapshot_id` — the next statement after the
+        approval — as the seam."""
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        before = self._card_counts(card)
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        real = confession_mod._bound_snapshot_id
+
+        def throw_the_freeze_then_read(*a, **kw):
+            with other.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T,))
+            set_freeze(other, actor_ref="dean-rivera",
+                       reason="a channel hijack, discovered after the "
+                              "signature", frozen=True, tenant_id=T)
+            return real(*a, **kw)
+
+        try:
+            with mock.patch.object(confession_mod, "_bound_snapshot_id",
+                                   throw_the_freeze_then_read):
+                with self.assertRaises(ValueError) as caught:
+                    compose_and_approve_confession(
+                        self.conn, tenant_id=T, card_id=card,
+                        confession_snapshot_id=conf,
+                        approver_ref="dean-rivera",
+                        reason="this must never commit under a live freeze")
+            self.assertIn("two-person", str(caught.exception).lower(),
+                          "the refusal does not name the ceremony that is "
+                          "missing")
+            self.assertIn("composed and approved", str(caught.exception),
+                          "the refusal does not say the freeze landed "
+                          "INSIDE the act — the pre-commit re-check is not "
+                          "the guard that fired")
+        finally:
+            set_freeze(other, actor_ref="dean-rivera",
+                       reason="the investigation closed", frozen=False,
+                       tenant_id=T)
+            other.close()
+        self.assertEqual(self._card_counts(card), before,
+                         "a confession COMMITTED under a freeze thrown after "
+                         "its approval — the rollback must be total, or the "
+                         "artifact the freeze exists to prevent survives it")
 
 
 if __name__ == "__main__":

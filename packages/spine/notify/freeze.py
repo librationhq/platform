@@ -1,5 +1,15 @@
 """Q-25 (ruled card 7): the ONE lawful way to throw the kill switch.
 
+**AND SINCE THE C1b CURE-3 DOOR THIS FILE ALSO OWNS THE ONE PYTHON-SIDE
+READING THAT REFUSES ON THE SWITCH** (`_refuse_under_freeze`, below). It
+was born inside `notify/confession.py`, which made canon's two-person
+requirement a property of ONE FUNCTION rather than of the act — a
+confession composed and approved through `compose.py` directly never met
+it. The reading moved to the module that owns the switches so both
+callers import ONE copy: two readings of one switch is a disagreement
+waiting to happen, which the helper's own docstring already said about
+its two call sites.
+
 The fence READS the freeze rows; until now nothing wrote them but bare
 SQL — the gravest control in the system carried no name. `set_freeze`
 declares the named human to the schema (`app.freeze_actor` /
@@ -78,3 +88,59 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                 " thrown_by, reason) VALUES (%s, %s, %s, %s) ON CONFLICT "
                 "(tenant_id) DO UPDATE SET frozen = EXCLUDED.frozen",
                 (tenant_id, frozen, actor_ref, reason))
+
+
+def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool,
+                         leaves: str | None = None) -> None:
+    """Canon (ARCHITECTURE.md:695-698): under an active send-freeze a
+    correction requires TWO-PERSON approval, and that ceremony is unbuilt.
+
+    **READ THE WAY THE FENCE READS IT, because a second reading of one
+    switch is a disagreement waiting to happen.** Missing PLATFORM row =
+    FROZEN (fail closed); absent CAMPUS row = unfrozen. Both are checked:
+    canon says "an active send-freeze" and the global switch is one.
+
+    One function, every call site — C1b's entry check and pre-commit
+    re-check, and `compose.record_approval`'s lineage check — because two
+    copies of one switch reading is the exact disagreement this
+    docstring's first paragraph warns about.
+
+    **`leaves` NAMES WHAT THE REFUSAL LEAVES BEHIND, AND IT EXISTS
+    BECAUSE THE DEFAULT SENTENCE WOULD OTHERWISE LIE AT THE NEW CALL
+    SITE.** From C1b nothing has been composed yet, so the un-composed
+    branch is exact. From `record_approval` a DRAFT already exists,
+    committed by an earlier act — telling that caller "nothing has been
+    composed" would be a false statement about the world in the one place
+    a reader is looking for the truth. The switch reading is shared; what
+    each refusal says it left is the caller's own fact.
+    """
+    cur.execute(
+        "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+        "                 FROM spine.send_policy p "
+        "                 WHERE p.policy_key = 'global_send_freeze'), true), "
+        "       COALESCE((SELECT f.frozen "
+        "                 FROM spine.tenant_send_freeze f "
+        "                 WHERE f.tenant_id = %s), false)",
+        (tenant_id,))
+    global_frozen, tenant_frozen = cur.fetchone()
+    if not (global_frozen or tenant_frozen):
+        return
+    which = "GLOBAL" if global_frozen else "campus"
+    when = ("was thrown WHILE this confession was being composed and "
+            "approved" if composed else "is live")
+    left = leaves or ("the whole act — notice, audience slot, approval and "
+                      "staged events — is rolled back" if composed else
+                      "nothing has been composed and nothing approved")
+    raise ValueError(
+        f"the {which} send FREEZE {when}, and canon "
+        "(ARCHITECTURE.md:695-698) requires a correction under "
+        "an active send-freeze to carry TWO-PERSON approval "
+        "(E9.3-class) — the freeze exists precisely for the "
+        "compromised-approver / channel-hijack case that a "
+        "single-approver correction would re-open. This piece "
+        "approves on ONE named human's authority and the "
+        "two-person ceremony is NOT BUILT, so the confession "
+        f"is refused rather than flown on the one signature the "
+        f"freeze was thrown to distrust: {left}. Lift the freeze "
+        "(notify/freeze.py, which records who and why) or build "
+        "the second-approver ceremony")

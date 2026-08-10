@@ -261,10 +261,64 @@ class Composition(unittest.TestCase):
                         "card_id = %s", (card,))
             self.assertEqual(cur.fetchone()[0], 0)
         # the same card DOES carry a lawful confession draft — the guard
-        # refuses the lineage, never the card.
+        # refuses the lineage, never the card. (`urgency="urgent"` since
+        # the cure-3 door: the harm_correction safety floor now rides this
+        # constructor, and this line composed the exact below-floor shape
+        # the floor exists to refuse — its own purpose here is the
+        # LINEAGE-scoped existence check, which is unchanged.)
         self.assertTrue(compose_notice(
             self.conn, tenant_id=T1, card_id=card, audience_idx=0,
-            owner_ref="dean-rivera", harm_correction=True))
+            owner_ref="dean-rivera", urgency="urgent", harm_correction=True))
+
+    def test_THE_HARM_CORRECTION_SAFETY_FLOOR_RIDES_THE_CONSTRUCTOR(self):
+        """**THE FLOOR LIVED ON ONE FUNCTION, SO THE LINEAGE HAD AN OPEN
+        DOOR.** `compose_and_approve_confession` refused a below-floor
+        class before its transaction opened — but a caller that composes
+        the lineage DIRECTLY (`compose_notice(harm_correction=True)` +
+        `record_approval`) minted an APPROVED confession classed
+        `routine`, below canon's safety line, which the dispatch fence
+        executes. A door measured exactly that shape, and the witness one
+        module over composed it by accident.
+
+        The class is written HERE — this constructor is where it becomes
+        the notice's permanent record — so the floor belongs here, where
+        every path routes through it.
+
+        **AND IT IS A READING OF ARCHITECTURE.md:636-641, DECLARED AS
+        ONE** (`URGENCY_FLOOR`'s own note): canon names a FLOOR and never
+        names the class that sits on it; `urgent` is read as the safety
+        class and `critical` sits above it. A floor is not a ceiling."""
+        card, _snap = self._card_with_snapshot(prefix="floor",
+                                               harm_correction=True)
+        for below in (None, "routine", "elevated"):
+            with self.subTest(urgency=below):
+                with self.assertRaises(ValueError) as caught:
+                    compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                   audience_idx=0, owner_ref="dean-rivera",
+                                   urgency=below, harm_correction=True)
+                self.assertIn("floor", str(caught.exception).lower(),
+                              "the refusal does not name the floor it is "
+                              "enforcing")
+                self.assertIn("636", str(caught.exception),
+                              "the refusal does not cite the canon lines it "
+                              "reads — a guard that argues from nothing "
+                              "teaches the next reader a law we have not got")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "card_id = %s", (card,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a below-floor confession draft persisted — the "
+                             "class is permanent, so the refusal must land "
+                             "before the INSERT")
+        for lawful in ("urgent", "critical"):
+            with self.subTest(urgency=lawful):
+                self.assertTrue(
+                    compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                   audience_idx=0, owner_ref="dean-rivera",
+                                   urgency=lawful, harm_correction=True),
+                    "the floor became a ceiling — a confession about "
+                    "something worse than urgent could not be drafted as "
+                    "what it is")
 
     def test_AN_APPROVAL_CARRIES_A_RECORDED_REASON(self):
         """§5.6: the approval row carries *"the recorded reason"*. A

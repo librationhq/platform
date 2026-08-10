@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚔ DOOR 3: fence SQL ADMITTED, record REFUSED → CURE 3 LANDED
+> (2026-08-10).** The lineage now carries its own laws: reassess REFUSES
+> a confession (before _assess); the safety floor rides the constructor;
+> the freeze reading lives in freeze.py and record_approval refuses a
+> single-signature harm_correction approval under an active freeze; the
+> fence's licence narrowed to the truth (bind proven ONLY via C1b —
+> C1c must mint through C1b, docketed). DOOR 4 PENDING.
+> **CORRECTION TO THE CURE-2 FORK BLOCK BELOW (it stands on a false
+> measurement, mine):** "NOTHING LEAVES 'approved' EXCEPT 'dispatching'"
+> is FALSE — reassess.py's CAS moves approved → pending_approval
+> (clearing the named human's approval) under system_job/notify.reassess,
+> an edge NO statespec Action carries. The TRUE state: no HUMAN act ends
+> an approved-undispatched notice; a MACHINE act un-approves ordinary
+> ones on every retouch, spec-invisibly; confessions are now refused
+> there (cure 3). **THE RE-FOOTED FORK (two rulings, his):**
+> **(i)** the ratified statespec and the code DISAGREE on the reassess
+> edge — seat approved→pending_approval in the statespec as B-5's
+> re-show law made spec-visible (*rec 1*: it is door-confirmed ratified
+> behavior; the spec should say what the machine does), or forbid the
+> machine CAS (*rec 2*: then B-5's re-show needs a human-initiated
+> path). **(ii)** the original withdraw-from-approved question stands
+> unchanged: should a NAMED HUMAN be able to end an approved-
+> undispatched notice (withdraw + recorded reason, append-only)? *Rec 1
+> unchanged: yes — the remedy-by-confession loop cannot un-send a wrong
+> send; the human kill must exist before the wire is live.*
+
 > **⚔ C1b DOOR-2 REFUSED (278e2d9) → THE IDENTITY FENCE CURED
 > (2026-08-10).** The dispatch gates still stranded confessions: a bare
 > C1a re-mint EpochStaled an approved sibling FOREVER (the docstring's

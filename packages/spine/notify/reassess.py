@@ -43,6 +43,24 @@ REVISION branch. Nothing can reach `notice_active` until delivery exists,
 so building it now would be dead code no witness can reach through real
 producers; this function REFUSES that state by name and the branch lands
 with G-21.
+
+**AND A CONFESSION IS NOT REASSESSABLE AT ALL (0086's lineage; the C1b
+cure-3 door's F1) — APPENDED, because this file's law grew one lineage
+after it was written.** `notify/confession.py` has said in words since
+C1b that *"a confession notice must never be fed to `reassess.py`"* and
+said in the same bullet that *"no caller does it and no guard stops it"*.
+A door then drove the whole path: an approved confession fed here
+re-runs the §5.5 GRAPH WALK over CURRENT memberships and diffs that
+answer against a HUMAN's NAMING of who was harmed — two different acts'
+audiences, so the delta is meaningless in either direction. On `retouch`
+or `invalidated` the CAS below moves the notice out of `approved` and
+clears `approval_id` under the MACHINE actor this module stages
+(`system_job` / `notify.reassess`) — an edge NO statespec Action carries
+— and the re-approval that follows binds the newest of the CONFESSION
+lineage, which is a SIBLING confession's snapshot. The record then says
+a named human confessed to a set of people they never named. So the
+FIRST thing this function does is refuse that class by name; the law was
+already written, and this is where it became a guard.
 """
 from __future__ import annotations
 
@@ -64,8 +82,8 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         # the notice↔card BINDING is verified, not trusted (door F5: a
         # caller pairing card X with card Y's notice CAS'd Y's notice and
         # recorded the event on X).
-        cur.execute("SELECT card_id FROM spine.notices WHERE "
-                    "tenant_id = %s AND notice_id = %s",
+        cur.execute("SELECT card_id, harm_correction FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s",
                     (tenant_id, notice_id))
         bound = cur.fetchone()
         if bound is None:
@@ -74,6 +92,29 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
             raise ValueError(
                 f"notice {notice_id!r} belongs to card {bound[0]!r}, not "
                 f"{card_id!r} — refusing a cross-card reassessment")
+        if bound[1]:
+            # THE LINEAGE REFUSAL (see the header's own chapter). It reads
+            # off the SAME row the binding check just read — one statement,
+            # both facts — and it lands BEFORE `_assess` runs, so a
+            # confession's "second look" computes nothing, seals nothing
+            # and stages nothing. A refusal after the graph walk would
+            # leave a sealed ordinary snapshot on the card as the record of
+            # a computation that should never have been made.
+            raise ValueError(
+                f"notice {notice_id!r} is a CONFESSION (harm_correction), "
+                "and a confession is not reassessable: its audience is the "
+                "people a named human NAMED as harmed, sealed at mint "
+                "against the guidance that harmed them. Re-running the "
+                "§5.5 graph walk against today's memberships answers a "
+                "DIFFERENT question — 'who is affected now?' — so the "
+                "delta would diff a graph answer against a human's naming, "
+                "and a re-touch would strip the confession's approval "
+                "under a machine actor and re-bind it to whichever "
+                "confession sealed last. `notify/confession.py` states "
+                "this law in its own docstring; this is where it is "
+                "enforced. A confession that needs a different audience is "
+                "a NEW confession through C1a + C1b, and a wrong one is "
+                "ended by a human hand")
         cur.execute(
             "SELECT n.state, n.approval_id, s.criteria_version, "
             "s.recipient_count "

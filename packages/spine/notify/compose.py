@@ -52,6 +52,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
+from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.tenancy import assert_session_tenant
 
@@ -232,6 +233,32 @@ def artifact_hash(artifact: dict) -> bytes:
 #: would refuse it at the one moment a notice is being drafted.
 URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
 
+#: The urgency FLOOR a confession may be classed at — **and this is a
+#: READING of canon, declared as one, not a law I am claiming.**
+#: ARCHITECTURE.md:636-641 says a harm_correction *"is urgency-classed at
+#: issuance with a safety floor, overriding the window regardless of the
+#: original notice's class"*. It names a FLOOR and never names the class
+#: that sits on it. Canon's own pairing three lines up is *"an
+#: urgent/safety notice overrides it"*, so `urgent` is read as the safety
+#: class and therefore as the floor; `critical` sits strictly above it in
+#: U4's ordered enum and passes; `routine` and `elevated` sit below and are
+#: refused. If the founder reads the floor elsewhere, this tuple is the one
+#: line to change.
+#: **A FLOOR IS NOT A CEILING, WHICH IS THE HALF THAT WAS MISSING.** The
+#: first version of this piece hard-coded `urgent` and its docstring called
+#: it "THE CLASS" — so a confession about something WORSE than urgent could
+#: not be recorded as what it was, and canon's word "floor" was quoted in
+#: the same paragraph that contradicted it.
+#: **IT LIVES HERE SINCE THE C1b CURE-3 DOOR, AND THE MOVE IS THE POINT.**
+#: It was born in `notify/confession.py`, one function deep, so the floor
+#: was a property of `compose_and_approve_confession` rather than of the
+#: LINEAGE: a direct `compose_notice(harm_correction=True)` drafted a
+#: confession classed `routine` and the fence flew it. The reading is
+#: seated beside the ratified enum it reads a floor WITHIN, and enforced in
+#: the constructor every path goes through. `confession.py` imports it from
+#: here — ONE reading, never a second copy to keep true.
+URGENCY_FLOOR = ("urgent", "critical")
+
 
 def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
                    owner_ref: str, urgency: str | None = None,
@@ -275,6 +302,31 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             f"urgency {urgency!r} is not one of canon U4's classes "
             f"{URGENCY_CLASSES} — a notice's class is a ratified "
             "vocabulary, not free text")
+    if harm_correction and urgency not in URGENCY_FLOOR:
+        # **THE SAFETY FLOOR RIDES THE CONSTRUCTOR (the C1b cure-3 door's
+        # F2), for the same reason the class itself does: it is a fact
+        # about the notice, decided where the notice is drafted.** C1b
+        # checked it one function up, so the floor guarded a PATH and not
+        # the LINEAGE — `compose_notice(harm_correction=True)` +
+        # `record_approval` minted an approved confession classed
+        # `routine`, below canon's safety line, and the dispatch fence
+        # executes it. Refused before the transaction opens, so a
+        # below-floor call persists nothing; `None` lands here too, because
+        # "unclassified" is a claim nobody made about a class we KNOW.
+        # C1b's own check stays where it is: it refuses before its audience
+        # slot is even seated, and two guards on one law that read the SAME
+        # constant are defense in depth, not two laws.
+        raise ValueError(
+            f"urgency {urgency!r} is below the harm_correction safety "
+            f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
+            f"correction of guidance that harmed a person urgency-classed "
+            f"at issuance WITH A SAFETY FLOOR, and this constructor is "
+            f"where that class becomes the notice's permanent record. "
+            f"Drafting a confession below the safety line would be a false "
+            f"record of how grave a named human said this was. "
+            f"`URGENCY_FLOOR` states the READING — canon names a floor and "
+            f"never names the class that sits on it — and a floor is not a "
+            f"ceiling: `critical` passes")
     if not owner_ref or not owner_ref.strip():
         # §5.6's triad is *owner · approval · expiry*. `record_approval`
         # strips-and-refuses a blank approver and a blank reason; the
@@ -389,6 +441,27 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             raise ValueError(f"no notice {notice_id!r} in this tenant")
         card_id, _idx, state, harm_correction = (
             str(row[0]), row[1], row[2], row[3])
+        if harm_correction:
+            # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
+            # cure-3 door's F2).** Canon (ARCHITECTURE.md:695-698) requires
+            # a correction under an active send-freeze to carry TWO-PERSON
+            # approval, and that ceremony is unbuilt — but the check lived
+            # only on `compose_and_approve_confession`, so the law guarded
+            # a PATH. This function is where the ONE signature actually
+            # lands, whatever composed the draft, and `approvals` is
+            # INSERT-only: an approved confession signed under a live
+            # freeze is permanent and flies the moment the freeze lifts.
+            # Read BEFORE the derive and before any write, so a refusal
+            # persists nothing.
+            # **ONLY THE CONFESSION LINEAGE, DELIBERATELY.** Canon freezes
+            # SENDS; an ordinary approval under a freeze is lawful and the
+            # WIRE refuses it (`current_epoch` reads these same switches).
+            # Blocking it here would invent a law canon does not carry —
+            # the same defect one direction over.
+            _refuse_under_freeze(
+                cur, tenant_id, composed=False,
+                leaves="no approval is recorded and the draft stays a "
+                       "draft — this refusal signs nothing")
         # **THE SNAPSHOT IS DERIVED, BECAUSE A PARAMETER THAT CAN ONLY
         # BE USED TO BREAK THE PROOF IS NOT A PARAMETER** — `token.py`
         # already made this exact ruling one module over, deleting a

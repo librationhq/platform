@@ -275,6 +275,20 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             # governs it is the one it was signed under, by law rather
             # than by coincidence. The ORDINARY lineage keeps strict
             # newest-epoch semantics, unchanged.
+            # **"UNCHANGED" MEANS SEMANTICS, MEASURED — NOT BYTES, AND THE
+            # CURE-2 RECORD SAID "BYTE-UNTOUCHED", WHICH IS FALSE (the
+            # cure-3 door's F3).** The ordinary path's SQL DID change here
+            # and at both fence legs: three LEFT JOINs onto `approvals`
+            # plus the anchor predicates. What was measured is that the
+            # ordinary READING is identical — the LEFT JOIN matches at most
+            # one approval row per notice (`approval_id` is `0006`'s
+            # PRIMARY KEY on `spine.approvals`), so a two-snapshot card
+            # still yields two candidate rows into the ORDER BY —
+            # multiplicity 2→2, no fan-out and no dropped row — and
+            # `NOT n.harm_correction` short-circuits TRUE for every
+            # ordinary notice, so the anchor disjunct is never evaluated
+            # against it. Same rows, same order, same answer — by
+            # measurement, not by the bytes being the same bytes.
             # **THE TWO CLAUSES BELOW DO NOT CARRY EQUAL WEIGHT, AND THE
             # DIFFERENCE IS MEASURED RATHER THAN ASSERTED.** Removing the
             # ANCHOR alone kills the two-release witness. Removing the
@@ -848,9 +862,26 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             # impact_snapshots`, never read back out of the pinned epoch,
             # which would be the self-referential compare §5.7 was cured
             # of. It cannot drift (the audience is sealed at mint and the
-            # table is INSERT-only) and its bind is already proven at
-            # approval time by C1b's own guard, so newest-wins guards
-            # nothing here and costs the whole delivery.
+            # table is INSERT-only) and its bind is proven at approval time
+            # by C1b's own guard, so newest-wins guards nothing here and
+            # costs the whole delivery.
+            # **THAT BIND CLAIM IS NARROWER THAN IT READ, AND THE CURE-3
+            # DOOR MEASURED THE DIFFERENCE (F2).** It read as a LINEAGE
+            # invariant — "a confession's bind is proven" — while the guard
+            # that proves it lives on `compose_and_approve_confession`
+            # ALONE. A notice minted through `compose_notice(
+            # harm_correction=True)` + `record_approval` is an approved
+            # confession this leg executes with NO bind proof behind it:
+            # `record_approval` binds the newest of the lineage, and
+            # nothing checked that it was the audience anyone meant. So,
+            # precisely: **the bind is proven for notices minted through
+            # `compose_and_approve_confession`; direct lineage composition
+            # now carries the safety floor (compose.py), the freeze
+            # (compose.py's approval-side check) and the reassess refusal
+            # (reassess.py) — but NOT the bind proof.** C1c must mint
+            # through C1b. The remaining hole is docketed there, not
+            # papered over here: this leg cannot tell the two mints apart,
+            # because the row does not record which one made it.
             #
             # **SUPERSEDE-SEMANTICS WAS CONSIDERED AND REFUSED**: let a
             # new confession AUTO-KILL its sibling, recorded loudly and
@@ -865,6 +896,26 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             # has no ending act at all today. That gap is real and it is
             # the lifecycle's to close, not this fence's to paper over by
             # stranding the notice instead.)
+            # **THE PARENTHESIS ABOVE WAS TRUE ABOUT THE *LIFECYCLE* AND
+            # FALSE ABOUT THE *SYSTEM*, AND THE CURE-3 DOOR PROVED IT
+            # (F1).** It surveyed `notify/lifecycle.py` and the statespec
+            # and concluded nothing leaves `approved` but `dispatching`.
+            # One thing does: the CAS in `reassess.py::reassess_notice`
+            # (`reassess.py:190-194` as of this commit — the statement is
+            # the citation, the line number is only where it sat) moves
+            # `approved → pending_approval` and clears `approval_id` —
+            # under a MACHINE actor (`system_job` / `notify.reassess`), on
+            # an edge NO statespec Action carries (`model.py`'s notice
+            # actions run submit · approve · withdraw · reject · dispatch ·
+            # active · resolved · expired; none of them is this one). So
+            # the honest statement is: **no HUMAN act ends an
+            # approved-undispatched notice — that gap stands, and is the
+            # founder's fork — while a MACHINE act un-approves one every
+            # time Q-19's second look re-touches.** For THIS lineage that
+            # path is now refused at the top of `reassess_notice`: a
+            # confession is not reassessable, so no machine re-touch can
+            # take a named human's confession back to pending and let the
+            # re-approval bind a sibling's snapshot.
             "  AND (SELECT s2.snapshot_id::text "
             "       FROM spine.impact_snapshots s2 "
             "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "

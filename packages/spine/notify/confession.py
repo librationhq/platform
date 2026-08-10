@@ -38,7 +38,9 @@ from datetime import datetime, timedelta, timezone
 
 from packages.spine.criteria.people import (
     Audience, Recipient, dedupe, seal_assessment)
-from packages.spine.notify.compose import compose_notice, record_approval
+from packages.spine.notify.compose import (
+    URGENCY_FLOOR, compose_notice, record_approval)
+from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.tenancy import assert_session_tenant
 
 #: The keys a sealed `threshold_versions` carries that THIS audience supplies
@@ -53,23 +55,15 @@ _AUDIENCE_THRESHOLD_KEYS = ("depth_bound", "doubt_expansion")
 _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
                     "rules_applied")
 
-#: The urgency FLOOR a confession may be classed at — **and this is a
-#: READING of canon, declared as one, not a law I am claiming.**
-#: ARCHITECTURE.md:636-641 says a harm_correction *"is urgency-classed at
-#: issuance with a safety floor, overriding the window regardless of the
-#: original notice's class"*. It names a FLOOR and never names the class
-#: that sits on it. Canon's own pairing three lines up is *"an
-#: urgent/safety notice overrides it"*, so `urgent` is read as the safety
-#: class and therefore as the floor; `critical` sits strictly above it in
-#: U4's ordered enum and passes; `routine` and `elevated` sit below and are
-#: refused. If the founder reads the floor elsewhere, this tuple is the one
-#: line to change.
-#: **A FLOOR IS NOT A CEILING, WHICH IS THE HALF THAT WAS MISSING.** The
-#: first version of this piece hard-coded `urgent` and its docstring called
-#: it "THE CLASS" — so a confession about something WORSE than urgent could
-#: not be recorded as what it was, and canon's word "floor" was quoted in
-#: the same paragraph that contradicted it.
-URGENCY_FLOOR = ("urgent", "critical")
+#: `URGENCY_FLOOR` and `_refuse_under_freeze` are IMPORTED above, not
+#: defined here, since the C1b cure-3 door. Both were born in this file and
+#: both were therefore laws about ONE FUNCTION rather than about the
+#: LINEAGE: a caller composing `compose_notice(harm_correction=True)` and
+#: approving it directly met neither. The floor now rides `compose.py`'s
+#: constructor beside canon U4's ratified enum, and the freeze reading
+#: rides `freeze.py`, which owns the switches — one reading each, imported
+#: by every path. The names stay re-exported from this module because this
+#: is where the reading was declared and where a reader of C1b looks first.
 
 
 def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
@@ -246,6 +240,17 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     check-then-act, and a freeze thrown mid-act would otherwise leave the
     forbidden artifact committed, waiting for the thaw. The pre-commit
     re-check says what that closes and the one window it does not.
+    **"TWICE" IS NOW THREE TIMES ON THIS PATH, AND THE MIDDLE ONE IS NOT
+    THIS FUNCTION'S (the cure-3 door's F2).** `record_approval` reads the
+    switch itself whenever the notice is a harm_correction, because this
+    function's check guarded a PATH while the forbidden artifact is minted
+    by the ACT — `compose_notice(harm_correction=True)` + `record_approval`
+    never came through here at all. On THIS path that middle read lands
+    between the two below, so it now catches the mid-act throw first; the
+    pre-commit re-check still owns the window AFTER the approval row lands
+    and before COMMIT, and carries its own witness rather than borrowing
+    the mid-act one (a guard that lands earlier silently steals the older
+    guard's proof).
 
     **THE LOAD-BEARING GUARD — THE REASON THIS FUNCTION EXISTS AT ALL.**
     `record_approval` DERIVES the newest `impact_snapshot` OF THIS NOTICE'S
@@ -298,9 +303,18 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         path re-runs the §5.5 GRAPH WALK and seals an ORDINARY snapshot,
         while a confession's audience is NAMED and never computed — so a
         reassessment would diff a graph answer against a human's naming
-        and, on `retouch`, strip the confession's approval. No caller
+        and, on `retouch`, strip the confession's approval. ~~No caller
         does it and no guard stops it; the class-check belongs with C1c's
-        lifecycle work, and it is named rather than half-built.
+        lifecycle work, and it is named rather than half-built.~~
+        **STRUCK, AND THE GUARD BUILT (the cure-3 door's F1).** A door
+        drove this bullet end to end — approved confession → reassess →
+        machine CAS out of `approved` → re-approval binding a SIBLING's
+        snapshot — so the record ended up saying a named human confessed
+        to people they never named. A law written in a docstring and
+        deferred to a later piece is not a law, and this one was one
+        function call away from a false confession the whole time.
+        `reassess_notice` now REFUSES a harm_correction notice by name,
+        before it computes anything (its own header carries the chapter).
     """
     if urgency not in URGENCY_FLOOR:
         # Refused BEFORE the transaction opens, so a below-floor call
@@ -446,51 +460,6 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         with conn.cursor() as cur:
             _refuse_under_freeze(cur, tenant_id, composed=True)
         return notice_id
-
-
-def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool) -> None:
-    """Canon (ARCHITECTURE.md:695-698): under an active send-freeze a
-    correction requires TWO-PERSON approval, and that ceremony is unbuilt.
-
-    **READ THE WAY THE FENCE READS IT, because a second reading of one
-    switch is a disagreement waiting to happen.** Missing PLATFORM row =
-    FROZEN (fail closed); absent CAMPUS row = unfrozen. Both are checked:
-    canon says "an active send-freeze" and the global switch is one.
-
-    One function, both call sites — the entry check and the pre-commit
-    re-check — because two copies of one switch reading is the exact
-    disagreement this docstring's first paragraph warns about.
-    """
-    cur.execute(
-        "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
-        "                 FROM spine.send_policy p "
-        "                 WHERE p.policy_key = 'global_send_freeze'), true), "
-        "       COALESCE((SELECT f.frozen "
-        "                 FROM spine.tenant_send_freeze f "
-        "                 WHERE f.tenant_id = %s), false)",
-        (tenant_id,))
-    global_frozen, tenant_frozen = cur.fetchone()
-    if not (global_frozen or tenant_frozen):
-        return
-    which = "GLOBAL" if global_frozen else "campus"
-    when = ("was thrown WHILE this confession was being composed and "
-            "approved" if composed else "is live")
-    left = ("the whole act — notice, audience slot, approval and staged "
-            "events — is rolled back" if composed else
-            "nothing has been composed and nothing approved")
-    raise ValueError(
-        f"the {which} send FREEZE {when}, and canon "
-        "(ARCHITECTURE.md:695-698) requires a correction under "
-        "an active send-freeze to carry TWO-PERSON approval "
-        "(E9.3-class) — the freeze exists precisely for the "
-        "compromised-approver / channel-hijack case that a "
-        "single-approver correction would re-open. This piece "
-        "approves on ONE named human's authority and the "
-        "two-person ceremony is NOT BUILT, so the confession "
-        f"is refused rather than flown on the one signature the "
-        f"freeze was thrown to distrust: {left}. Lift the freeze "
-        "(notify/freeze.py, which records who and why) or build "
-        "the second-approver ceremony")
 
 
 def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
