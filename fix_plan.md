@@ -16,6 +16,23 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C1c BUILT (2026-08-11) — C1 IS NOW ALL BUILT; door pending.**
+> `authorize_confession_send`: the sealed correction.issued event is the
+> ONLY source (harmed/approver/notice/reason verbatim) — the F1 boundary
+> closed BY CONSTRUCTION; six pre-seal refusals incl. NON-HUMAN ACTOR;
+> explicit EXPIRY a REQUIRED argument (canon names no duration — the D6
+> lesson; his ruling lands as the default when he names one); arms §5.7's
+> rail, reaches nobody (the name refuses presumed-as-confirmed).
+> `confession_reach`: the per-name tally off the sealed record, harmed
+> set as spine — D-034's "we told that person" checkable per name.
+> **THE CONSENT FORK NOW HAS ITS MEASURED TRUTH: a confession TODAY
+> rides past a live channel_suppressions STOP** (safety_adjacent/urgent
+> ⇒ emergency_override; harm_correction itself deliberately absent from
+> that line). Witnessed as measured. So: *Rec 1 (no override — human
+> hand via unreached-escalation) is a CHANGE to current law; Rec 2
+> (override for harm_correction, recorded loudly) RATIFIES current law.*
+> His ruling lands against a measurement either way.
+
 > **✅ C1b DONE — DOOR 6 ADMIT (2026-08-11, d433aab). SIX DOORS.** The
 > correction's human signs the confession and the bind is PROVEN: the
 > approval binds exactly the confession's own sealed audience (guard +
