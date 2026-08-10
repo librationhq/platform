@@ -4,9 +4,10 @@
 READING THE COMPOSE/CONFESSION CALL SITES REFUSE ON**
 (`_refuse_under_freeze`, below — three call sites, one copy). NOT the
 only reading in the tree, deliberately: the dispatch fence keeps its OWN
-reads of these same rows (`current_epoch`, `_verify_hold_epoch`, and the
-outbox's in-SQL legs) — consolidating those here would put the fence's
-teeth behind one import, which is how a refactor weakens a fence. It
+reads of these same rows (`current_epoch`, `verify_hold_epoch` — public,
+imported by `send.py` — and the outbox's in-SQL legs) — consolidating
+those here would put the fence's teeth behind one import, which is how a
+refactor weakens a fence. It
 was born inside `notify/confession.py`, which made canon's two-person
 requirement a property of ONE FUNCTION rather than of the act — a
 confession composed and approved through `compose.py` directly never met
@@ -112,12 +113,16 @@ def _refuse_under_freeze(cur, tenant_id: str, *, composed: bool,
 
     **`leaves` NAMES WHAT THE REFUSAL LEAVES BEHIND, AND IT EXISTS
     BECAUSE THE DEFAULT SENTENCE WOULD OTHERWISE LIE AT THE NEW CALL
-    SITE.** From C1b nothing has been composed yet, so the un-composed
-    branch is exact. From `record_approval` a DRAFT already exists,
-    committed by an earlier act — telling that caller "nothing has been
-    composed" would be a false statement about the world in the one place
-    a reader is looking for the truth. The switch reading is shared; what
-    each refusal says it left is the caller's own fact.
+    SITE.** From C1b's entry check nothing has been composed yet, so the
+    un-composed branch is exact. From `record_approval` a DRAFT already
+    exists — composed either by an earlier COMPLETED act (standalone:
+    the draft survives this refusal) or by the SAME still-open confession
+    act (C1b's path: the whole act, draft included, rolls back) — which
+    is why that call site's `leaves` sentence names both fates as
+    conditional rather than asserting either one (door 5 caught the
+    first wording asserting only the committed-earlier fate — false from
+    exactly the caller the kwarg exists to serve). The switch reading is
+    shared; what each refusal says it left is the caller's own fact.
     """
     cur.execute(
         "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "

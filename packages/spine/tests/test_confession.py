@@ -670,9 +670,20 @@ class Confession(unittest.TestCase):
                         confession_snapshot_id=conf,
                         approver_ref="dean-rivera",
                         reason="this must never commit under a live freeze")
-            self.assertIn("two-person", str(caught.exception).lower(),
+            said_mid = str(caught.exception)
+            self.assertIn("two-person", said_mid.lower(),
                           "the refusal does not name the ceremony that is "
                           "missing")
+            self.assertIn("rolled back whole", said_mid,
+                          "door 4's F1 (seated HERE by door 5 — cure 4 "
+                          "mis-pasted this into the direct witness): from "
+                          "INSIDE the confession act the refusal must name "
+                          "the fate that is true HERE, and the total-"
+                          "rollback assertion below proves exactly that — "
+                          "the message may not claim otherwise")
+            self.assertNotIn("the draft stays a draft", said_mid,
+                             "door 4's F1: no unconditional one-caller "
+                             "fate in a two-caller refusal")
         finally:
             set_freeze(other, actor_ref="dean-rivera",
                        reason="the investigation closed", frozen=False,
@@ -1029,15 +1040,6 @@ class Confession(unittest.TestCase):
                           "missing")
             self.assertIn("695", said,
                           "the refusal does not cite the canon line it obeys")
-            self.assertIn("rolled back whole", said,
-                          "door 4's F1: from INSIDE the confession act the "
-                          "refusal must name the fate that is true HERE — "
-                          "the whole act rolls back; the assertions two "
-                          "lines down prove exactly that, and the message "
-                          "may not claim otherwise")
-            self.assertNotIn("the draft stays a draft", said,
-                             "door 4's F1: no unconditional one-caller fate "
-                             "in a two-caller refusal")
             self.assertIn("kept where an earlier completed act composed",
                           said,
                           "the refusal must name the STANDALONE fate — a "
