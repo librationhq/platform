@@ -16,6 +16,22 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ CONSOLE CONDITIONS ADMITTED (1ff54f6 at tip d8f40b3) — phase
+> 1b/2 may build.** All cures independently reproduced from spec (the
+> door recomputed every WCAG ratio itself); the no-attribution class
+> 0/200; nine sabotages nine reds; A9-A12 seated with honest hand-backs.
+> Accounting swept here per its findings: **F-9 disposition** — F-9 was
+> the commit-message line-count nit; cured by statement in the next
+> commit (this one), no code; **my +162 was wrong — DESIGN.md went
+> 756→858, +102 net** (the sixth wrong narrative number, minted while
+> curing five — owned); §2.3b's two L50 cites are L49 (queued for the
+> next DESIGN.md touch); the monotonic-tiebreak line is NOW ON THE
+> QUEUE below (it had only been attributed there). The door's A12
+> number for his ruling: the unledgered real dark top stop #5fcbad
+> reads 5.27:1 over --on-seal-soft — the flat model is conservative;
+> A12 costs a drawn colour, not a floor. ARC-B DOOR PENDING; PHASE 1B
+> (the console shell) OPENS in a worktree.
+
 > **✅ THE SHARDED GATE STANDS — re-door ADMIT (2026-08-11/12, 7a60d5f
 > at tip 6f428d4).** The door's own mutant reproduced the exact
 > disaster the sweep guard prevents (it deleted the guard and its
@@ -9118,6 +9134,15 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **send_freeze_episodes needs a monotonic tiebreak (0084-class bigserial)** —
+  `at` is transaction-start so same-transaction throws tie exactly and the
+  uuid tiebreak is random; the posture read's cheap cure (action='frozen')
+  killed the no-attribution class (0/200 door-verified) but among tied
+  frozen throws the shown reason may be a superseded one (44/100 in the
+  adversarial shape; the lawful operator sequence is deterministic
+  100/100). Same class + mechanism as the event_staging fix already in
+  this ledger. One migration when you nod.
 
 - ✅ **Q-37 — DONE + DOOR-CONFIRMED 2026-08-08** (0081 channel_suppressions; the record below is the original ask) — AN UNMATCHED STOP IS NOT RECORDED, SO A LATER SIS SYNC
   CAN TEXT A NUMBER THAT OPTED OUT.** [raised 2026-08-08, the D4 door's
