@@ -1326,6 +1326,49 @@ class Confession(unittest.TestCase):
             armed = cur.fetchone()[0]
         return snaps, notices, armed
 
+    def _a_stranded_orphan(self, card, ev):
+        """THE DOCUMENTED STRAND, MADE ON PURPOSE — §5.7's rail broken
+        exactly where the C1c door broke it, so C1b commits and the arming
+        does not. Returns the orphan's notice_id: APPROVED, no expiry, no
+        rail item, never flown.
+
+        Extracted because two witnesses need the same orphan — the retry
+        one below and the two-prior refusal one — and a second copy of a
+        trigger that raises inside the gravest path in this system is a
+        second thing to keep true."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "CREATE FUNCTION spine.strand_the_arming() RETURNS trigger "
+                "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION "
+                "'the arming failed (the door''s own break)'; END $$")
+            cur.execute(
+                "CREATE TRIGGER strand_the_arming BEFORE INSERT ON "
+                "spine.outbox FOR EACH ROW "
+                "WHEN (NEW.side_effect_type = 'notice.dispatch') "
+                "EXECUTE FUNCTION spine.strand_the_arming()")
+        try:
+            with self.assertRaises(psycopg.errors.RaiseException):
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("DROP TRIGGER strand_the_arming ON spine.outbox")
+                cur.execute("DROP FUNCTION spine.strand_the_arming()")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT notice_id, state, expiry FROM spine.notices "
+                        "WHERE tenant_id=%s AND card_id=%s AND harm_correction",
+                        (T, card))
+            stranded = cur.fetchall()
+        self.assertEqual(len(stranded), 1, "the broken arming did not leave "
+                         "the documented strand, so this witness measures "
+                         "some other world")
+        orphan, state, expiry = stranded[0]
+        self.assertEqual((state, expiry), ("approved", None),
+                         "the strand is not the one C1c's header names "
+                         "(approved, no expiry, no rail item)")
+        return str(orphan)
+
     # ── the BOUNDARY: the harmed and the human come OUT OF THE EVENT ──
     def test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT(self):
         """**THE F1 BOUNDARY, CLOSED BY CONSTRUCTION.** The C1a door asked
@@ -1582,37 +1625,7 @@ class Confession(unittest.TestCase):
         card, notice, _snap, harmed = self._a_signed_notice()
         self._seed_contact(harmed, "+15550176")
         ev = self._sealed_correction(card, notice, [harmed])
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "CREATE FUNCTION spine.strand_the_arming() RETURNS trigger "
-                "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION "
-                "'the arming failed (the door''s own break)'; END $$")
-            cur.execute(
-                "CREATE TRIGGER strand_the_arming BEFORE INSERT ON "
-                "spine.outbox FOR EACH ROW "
-                "WHEN (NEW.side_effect_type = 'notice.dispatch') "
-                "EXECUTE FUNCTION spine.strand_the_arming()")
-        try:
-            with self.assertRaises(psycopg.errors.RaiseException):
-                authorize_confession_send(
-                    self.conn, tenant_id=T, card_id=card,
-                    correction_event_id=ev, expiry=EXPIRY)
-        finally:
-            with self.conn.cursor() as cur:
-                cur.execute("DROP TRIGGER strand_the_arming ON spine.outbox")
-                cur.execute("DROP FUNCTION spine.strand_the_arming()")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT notice_id, state, expiry FROM spine.notices "
-                        "WHERE tenant_id=%s AND card_id=%s AND harm_correction",
-                        (T, card))
-            stranded = cur.fetchall()
-        self.assertEqual(len(stranded), 1, "the broken arming did not leave "
-                         "the documented strand, so this witness measures "
-                         "some other world")
-        orphan, state, expiry = stranded[0]
-        self.assertEqual((state, expiry), ("approved", None),
-                         "the strand is not the one C1c's header names "
-                         "(approved, no expiry, no rail item)")
+        orphan = self._a_stranded_orphan(card, ev)
         real = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
             expiry=EXPIRY)
@@ -1637,6 +1650,173 @@ class Confession(unittest.TestCase):
                 notice_id=str(orphan))["harmed"].values()},
             {"no_delivery_record"},
             "the stranded confession claims a reach it never had")
+
+    def test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE(self):
+        """**THE GUARD WAS CHECK-THEN-ACT AND A DOOR PROVED IT ON TWO LIVE
+        CONNECTIONS.** Two interleaved `authorize_confession_send` calls on
+        ONE `correction.issued` both passed the double-arm SELECT — a bare
+        read, READ COMMITTED, no unique index under it — both sealed, both
+        armed, and the harmed person was texted TWICE past their own STOP.
+        The window is not a hairline: it spans the guard read, C1a's
+        irreversible seal, C1b's whole transaction and the expiry+arming
+        transaction, across MULTIPLE transactions on one connection (which
+        is why the lease is SESSION-scoped: `pg_advisory_xact_lock` would
+        be gone at C1b's first COMMIT).
+
+        **THIS WITNESS HAS NO TIMING RACE IN IT, DELIBERATELY.** Racing two
+        real callers would prove the defect on the run where the scheduler
+        happened to interleave and prove nothing on the run where it did
+        not. Instead a SECOND CONNECTION takes the same key's lease by
+        hand and holds it; the act must then BLOCK rather than proceed —
+        made visible as a loud refusal by bounding the wait with
+        `SET lock_timeout` (measured: `lock_timeout` covers advisory
+        locks, SQLSTATE 55P03 → `psycopg.errors.LockNotAvailable`). A
+        cure that only narrowed the window would sail past the held lease
+        and mint; this one stops dead at it and touches NOTHING."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, "+15550177")
+        ev = self._sealed_correction(card, notice, [harmed])
+        # The key the act builds, rebuilt here rather than imported: if the
+        # two ever drift apart, this connection locks a DIFFERENT key, the
+        # act sails through and this witness goes RED — which is the
+        # failure a shared constant would have hidden.
+        key = f"confession:{T}:{ev}"
+        holder = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with holder.cursor() as cur:
+                cur.execute("SELECT pg_advisory_lock(hashtextextended(%s,0))",
+                            (key,))
+            before = self._mint_counts(card)
+            with self.conn.cursor() as cur:
+                cur.execute("SET lock_timeout = '2s'")
+            try:
+                with self.assertRaises(psycopg.errors.LockNotAvailable):
+                    authorize_confession_send(
+                        self.conn, tenant_id=T, card_id=card,
+                        correction_event_id=ev, expiry=EXPIRY)
+            finally:
+                with self.conn.cursor() as cur:
+                    cur.execute("RESET lock_timeout")
+            self.assertEqual(
+                self._mint_counts(card), before,
+                "the act got PAST a held lease and minted — a snapshot, a "
+                "notice or an arming — so the second caller was never "
+                "serialised and the double is still open")
+            with holder.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_advisory_unlock(hashtextextended(%s,0))",
+                    (key,))
+                self.assertTrue(cur.fetchone()[0],
+                                "this witness never held the lease it "
+                                "thinks it just released, so the refusal "
+                                "above was about something else")
+        finally:
+            holder.close()
+        # RELEASED → the same call goes straight through, and leaves the
+        # lease behind it. A lease that refused forever would be the
+        # harmed person's apology denied by a new door.
+        real = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        self.assertTrue(self._armed_outbox(real))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM pg_locks WHERE "
+                        "locktype='advisory'")
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the act finished holding its own lease — the "
+                             "next confession of this correction would "
+                             "wait on a lock nobody is using")
+
+    def test_the_LEASE_OUTLIVES_the_acts_own_TRANSACTIONS(self):
+        """**SESSION-SCOPED IS THE LOAD-BEARING WORD, SO SOMETHING HAS TO
+        MEASURE IT.** The witness above proves a lease exists and blocks —
+        and would go green just as loudly on `pg_advisory_xact_lock`,
+        which on this autocommit connection is released the instant its
+        own statement ends, i.e. BEFORE C1a has sealed anything. That
+        cure would look identical from outside and protect nothing, which
+        is the sabotage this witness exists to bite.
+
+        So the lease is checked from a THIRD connection at the one moment
+        that tells the two apart: after C1b has COMMITTED its compose +
+        approve, mid-act, with the expiry and the arming still to come.
+        Session-scoped → still held. Transaction-scoped → long gone."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        ev = self._sealed_correction(card, notice, [harmed])
+        key = f"confession:{T}:{ev}"
+        probe = psycopg.connect(db_util.DSN, autocommit=True)
+        held = []
+        real_c1b = confession_mod.compose_and_approve_confession
+
+        def look_at_the_lease_after_C1b_commits(*a, **kw):
+            out = real_c1b(*a, **kw)
+            # TRY, and hand it straight back if it comes: taking the lease
+            # is how this asks whether anyone holds it, never a second
+            # writer sneaking in.
+            with probe.cursor() as cur:
+                cur.execute("SELECT pg_try_advisory_lock("
+                            "hashtextextended(%s,0))", (key,))
+                got = cur.fetchone()[0]
+                if got:
+                    cur.execute("SELECT pg_advisory_unlock("
+                                "hashtextextended(%s,0))", (key,))
+            held.append(not got)
+            return out
+
+        try:
+            with mock.patch.object(confession_mod,
+                                   "compose_and_approve_confession",
+                                   look_at_the_lease_after_C1b_commits):
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+        finally:
+            probe.close()
+        self.assertEqual(held, [True],
+                         "the lease was NOT held after C1b's transaction "
+                         "committed — a transaction-scoped lock leaves the "
+                         "seal, the expiry and the arming unprotected, and "
+                         "the double re-opens on the half of the act that "
+                         "actually reaches the person")
+
+    def test_the_double_arm_refusal_names_EVERY_prior_notice(self):
+        """**A REFUSAL THAT LISTS SOME OF THE WORLD IS A REFUSAL THAT
+        MISLEADS.** The message claimed to say what had already happened
+        to this correction, and named only the notices it KEYED on — so
+        with two priors on the card (a stranded orphan that never flew
+        AND a confession that did) it named the flown one and left the
+        orphan invisible, on the gravest act in this system.
+
+        Both must appear, each with its state and whether it is armed;
+        and the ONE that refuses must still be the armed one — the orphan
+        is listed, never counted (that distinction is
+        `test_a_STRANDED_first_attempt...` one witness up)."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, "+15550178")
+        ev = self._sealed_correction(card, notice, [harmed])
+        orphan = self._a_stranded_orphan(card, ev)
+        flown = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(flown),
+                 claimant="c1c-two-prior", adapter=SmsAdapter())
+        with self.assertRaises(ValueError) as caught:
+            authorize_confession_send(
+                self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+                expiry=EXPIRY)
+        said = str(caught.exception)
+        self.assertIn(orphan, said,
+                      "the refusal does not name the STRANDED prior notice "
+                      "— the reader is shown a partial account of what has "
+                      "already happened to this correction")
+        self.assertIn(flown, said,
+                      "the refusal does not name the notice that actually "
+                      "flew, which is the one it is refusing on")
+        self.assertIn("armed=True", said,
+                      "the refusal does not say which prior notice is ARMED, "
+                      "so its own list cannot be read")
+        self.assertIn("armed=False", said,
+                      "the refusal does not say which prior notice is "
+                      "UNARMED — the orphan reads as a delivery")
 
     # ── the REFUSALS THAT USED TO FIRE AFTER THE IRREVERSIBLE SEAL ──
     def test_every_refusal_lands_BEFORE_the_irreversible_seal(self):
@@ -1837,9 +2017,12 @@ class Confession(unittest.TestCase):
         `safety_adjacent` at the `urgent` floor, and `send.py`'s
         `emergency_override` is `safety_adjacent or urgency in
         ('urgent','critical')`. Whether a `harm_correction` may ride past a
-        member's OWN revocation is an open founder fork (the C1b door's, and
-        Q-38's band) — this witness records what the machine does today so
-        the ruling lands against a measurement, not a hope."""
+        member's OWN revocation is a narrow open fork (the C1b door's) —
+        and it is NOT Q-38, which the founder RULED 2026-08-08 over five
+        classes (`safety_adjacent · urgent · critical` override,
+        `routine · elevated` honor) and which never names this one. This
+        witness records what the machine does today so the ruling lands
+        against a measurement, not a hope."""
         card, notice, _snap, clean = self._a_signed_notice(bystanders=2)
         stopped, unreachable = f"{clean}-b0", f"{clean}-b1"
         self._seed_contact(clean, "+15550173")

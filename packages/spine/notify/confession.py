@@ -304,14 +304,21 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         reassess refusal — but NOT the proof that the approval bound
         THIS confession's own snapshot. A C1c that composes directly
         builds on an unproven bind.
-      * **THE FLOOR AND THE LINEAGE FLAG ARE PYTHON-SIDE LAW ON
-        MUTABLE ROWS.** `notices.urgency` and `notices.harm_correction`
-        carry no DML guard at rest (unlike `impact_snapshots.
-        harm_correction`, immutable by trigger): a raw UPDATE can sink
-        an approved confession below the floor or strip its lineage,
-        and nothing refuses it. Schema teeth are a future migration's
-        to seat; until then the constructors are the floor's only home,
-        and every reader of these columns inherits that ceiling.
+      * **THE FLOOR, THE LINEAGE FLAG AND THE CORRECTION KEY ARE
+        PYTHON-SIDE LAW ON MUTABLE ROWS.** `notices.urgency` and
+        `notices.harm_correction` carry no DML guard at rest (unlike
+        `impact_snapshots.harm_correction`, immutable by trigger): a
+        raw UPDATE can sink an approved confession below the floor or
+        strip its lineage, and nothing refuses it. **`notices.
+        correction_event_id` is now the THIRD column on that list and
+        the gravest of them** — since 0087 it is what C1c's double-arm
+        guard READS and what its advisory lease is KEYED on, so a bare
+        UPDATE clearing it re-opens the double-confession (the harmed
+        person texted twice past their STOP) and erases the tie-back
+        `confession_reach` reports, in one statement, with nothing
+        refusing. Schema teeth are a future migration's to seat; until
+        then the constructors are the floor's only home, and every
+        reader of these columns inherits that ceiling.
 
       * **`expiry` IS NULL HERE, AND THE CLAIM THAT USED TO SIT IN THIS
         BULLET WAS FALSE.** It said `0006`'s `expiry_in_flight` CHECK
@@ -584,10 +591,49 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     name. **The UNARMED orphan does not refuse**, deliberately — that is
     the strand this function's own residual describes, and a guard that
     read it as a delivery would deny the harmed person their apology by a
-    second silence.
+    second silence. The refusal NAMES EVERY notice on this card carrying
+    this correction, with its state and whether it is armed — including
+    the unarmed orphans it is deliberately not refusing on — because a
+    refusal that listed only the notices it keyed on made the reader
+    guess what else was there (the close-out door's P5).
 
-    **EVERY REFUSAL ON THIS PATH LANDS ABOVE C1a's SEAL, AND THAT IS THE
-    WHOLE POINT OF WHERE THEY SIT (the C1c door's P2a).** C1b carries the
+    **AND THAT GUARD IS A CHECK-THEN-ACT UNTIL SOMETHING SERIALISES IT
+    — SO A SESSION ADVISORY LEASE DOES (the close-out door's P1).** The
+    read above is a bare SELECT at READ COMMITTED with no unique
+    constraint under it. On TWO LIVE CONNECTIONS a door drove two
+    interleaved calls on ONE correction: both passed that read, both
+    sealed, both armed, and the harmed person was texted TWICE past
+    their own STOP. §5.7's words, one module over: *"checks without a
+    fence are a race, not a lock."* This function now takes a
+    SESSION-level `pg_advisory_lock` keyed on `(tenant_id,
+    correction_event_id)` before any read that feeds a decision, and
+    releases it in a `finally`. SESSION-level and not `_xact_` because
+    the act spans several transactions on one connection — a
+    transaction lock would die at C1b's first COMMIT and leave the
+    arming naked.
+    **WHAT IT CLOSES:** the second call BLOCKS at the lease; when it
+    proceeds, the first act's arming is COMMITTED, its guard read (a
+    fresh READ COMMITTED snapshot) sees it, and it refuses by name. The
+    race is CLOSED, not narrowed. Two DIFFERENT corrections hash to
+    different keys and never contend.
+    **WHAT IT DOES NOT CLOSE, SAID PLAINLY:** nothing structural stands
+    under it. The lease is a convention among callers OF THIS FUNCTION;
+    `notices.correction_event_id` carries no unique index and the row
+    stays MUTABLE AT REST, so a bare UPDATE clearing that column still
+    re-opens the double and erases the tie-back (C1b's seams bullet now
+    names the column for exactly this reason). Schema teeth are a future
+    migration's, and 0087's own header carries the same disclosure.
+
+    **THE THREE REFUSALS THAT USED TO SEAL AN ORPHAN NOW LAND ABOVE
+    C1a's SEAL, AND THAT IS THE WHOLE POINT OF WHERE THEY SIT (the C1c
+    door's P2a).** This heading used to say EVERY refusal on this path,
+    and that over-claimed. Everything below C1b's door still refuses
+    BELOW the seal by construction — `record_approval`'s own freeze
+    read, C1b's pre-commit freeze RE-CHECK, and C1b's wrong-snapshot
+    bind guard — because their whole job is to catch what changed AFTER
+    C1a, which cannot be done before C1a. They orphan honestly, and
+    C1b's terminal-refusal bullet says what that orphan is. What moved
+    up here are the three that had no such reason. C1b carries the
     urgency floor and the freeze reading, but C1b is reached only after
     `mint_correction_audience` has written the one irreversible row in
     this system — so three refusals that read as safe were leaving ORPHAN
@@ -619,24 +665,40 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     ever beat it to the column, and both writes share one transaction: an
     armed confession with an unchosen expiry cannot exist.
 
-    **SUPPRESSIONS ARE LEFT EXACTLY AS THEY ARE, AND THAT IS THE
-    FOUNDER'S STANDING RULING — NOT AN OPEN QUESTION.** A confession is
-    composed `safety_adjacent` at the `urgent` floor, and `send.py`'s
+    **SUPPRESSIONS ARE LEFT EXACTLY AS THEY ARE, AND A CONFESSION RIDES
+    PAST THEM BY ITS FLAGS.** A confession is composed
+    `safety_adjacent=True` at the `urgent` floor, and `send.py`'s
     carve-out is `emergency_override = safety_adjacent or urgency in
     ('urgent','critical')` — so a confession RIDES PAST both a member's
     `opted_out` contact belief and a live `channel_suppressions` STOP
     (Q-37's endpoint opt-out, 0081).
-    **Q-38 IS RATIFIED (2026-08-08) AND IT NAMES THIS CASE BY NAME.** The
-    ruling confirmed the band exactly as built — `safety_adjacent ·
-    urgent · critical` OVERRIDE a consent opt-out, `routine · elevated`
-    HONOR it (an opt-out outranks a comfort feature; deliberately
-    narrower than Q-32's quiet-hours band) — and closed with *"When
-    `harm_correction` is built it joins the override band by the same law
-    ('the confession outranks the comfort feature')"*. It is built, and it
-    joins the band by exactly the two flags above. So this is his law being obeyed, witnessed as law
-    (`test_confession`, `test_consent_carveout`), and **an earlier
-    version of this paragraph called it "an open founder fork", which was
-    false framing of a ruling already made under his own hand.**
+    **WHAT THE FOUNDER ACTUALLY RULED, QUOTED FROM HIS OWN RULING.**
+    Q-38, ruled 2026-08-08 (`WIRE_GATE_CHECKLIST.md:160-165`;
+    `fix_plan.md:626-629`): *"CONFIRMED AS BUILT — safety_adjacent /
+    urgent / critical OVERRIDE a consent opt-out; routine / elevated
+    HONOR it"* — an opt-out is a member's affirmative act, stronger than
+    a quiet-hours comfort, so `elevated` honors it (deliberately
+    narrower than Q-32's band). **Five classes. `harm_correction` is not
+    one of them, and the ruling never names it.** A confession rides the
+    band he DID ratify because of the two flags it carries, not because
+    the class was granted anything.
+    **THE SENTENCE THAT STOOD HERE ATTRIBUTED MY OWN ASK TO HIS RULING,
+    AND THAT IS THE CORRECTION THIS PARAGRAPH EXISTS TO MAKE (the
+    close-out door's P2/P3; corrections are never silent rewrites).** It
+    quoted *"When `harm_correction` is built it joins the override band
+    by the same law"* as the ruling's closing line. That line is the
+    closing line of the ASKER'S OWN QUESTION BLOCK — the machine's
+    voice, `fix_plan.md:8905-8920`, written when Q-38 was still open —
+    and reading it back as the founder's word turned a proposal I made
+    into a law he passed.
+    **SO THE NARROW RESIDUAL IS OPEN, AND IT IS SMALL:** whether
+    `harm_correction` AS A CLASS should ride a life-safety exemption
+    past a member's OWN STOP was never asked in those words and has
+    never been ruled. Nothing waits on it — the behaviour is live today
+    off the flags, witnessed with controls both ways (`test_confession`,
+    `test_consent_carveout`), and the ledger carries the question. This
+    witness records WHAT THE MACHINE DOES TODAY so that any future
+    ruling lands against a measurement rather than a hope.
     What `send.py`'s own comment says is narrower and still true:
     `harm_correction` is deliberately NOT a third term on that line,
     because the two flags already carry it and a class riding on a
@@ -697,6 +759,100 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             f"Refused before the audience is sealed, because the seal is "
             f"the one write this system cannot take back")
 
+    # ── THE LEASE: ONE CONFESSION AT A TIME PER SEALED CORRECTION ──
+    # Taken AFTER the two cheap argument refusals above (they read
+    # nothing, so a bad argument never queues behind anybody) and BEFORE
+    # the first read that feeds a decision — the freeze reading that
+    # opens `_authorize_under_the_lease`.
+    #
+    # **SESSION-SCOPED, NOT TRANSACTION-SCOPED, AND THAT IS THE WHOLE
+    # POINT.** This act spans MULTIPLE TRANSACTIONS on one connection —
+    # the guard read, C1a's seal, C1b's compose+approve transaction, and
+    # the expiry+arming transaction. `pg_advisory_xact_lock` would be
+    # released at C1b's first COMMIT and leave the arming unprotected,
+    # which is the half-cure that looks like a cure. A session lock
+    # lives on the CONNECTION: released in the `finally` below, and — if
+    # the client dies mid-act — evaporating when the connection closes,
+    # so a crash cannot strand every later confession of this
+    # correction.
+    #
+    # **THE KEY IS THE CORRECTION, SO NOTHING ELSE CONTENDS.** Two
+    # different `correction.issued` events hash to different keys and
+    # never wait on each other; only a second confession OF THE SAME
+    # NAMING blocks. `hashtextextended` (64-bit) is `pipeline.py`'s
+    # idiom rather than `damper.py`'s `hashtext` (32-bit) — the key
+    # space is shared repo-wide, and 64 bits make a cross-key collision
+    # vanishing rather than merely unlikely.
+    #
+    # **ONE PRECONDITION, NAMED RATHER THAN ENFORCED — say it, so the
+    # next reader is not surprised by it.** On a NON-autocommit
+    # connection the acquire below opens an implicit transaction; a SQL
+    # error anywhere in the act would poison it, the `finally`'s unlock
+    # would then raise, and the lease would LEAK — refusing every later
+    # confession of this correction until that connection is closed,
+    # which is the harmed person's apology denied by a new door.
+    # `pipeline.py`'s `_card_lease` REFUSES such a connection at its own
+    # door after a door measured that exact leak. This one does not,
+    # because it has no production caller yet and every witness drives
+    # it autocommit — so the guard would be unwitnessed law, and this
+    # repo has enough of that. The day C1c gets a real caller, copy
+    # `_card_lease`'s two-leg check (autocommit AND IDLE) with a witness
+    # for each leg; until then this sentence is the whole of the
+    # protection and says so.
+    #
+    # ponytail: this WAITS (`pg_advisory_lock`), it does not TRY. A
+    # waiter has no bound of its own, and that is deliberate — TRY would
+    # refuse a lawful retry that merely raced, which is the harmed
+    # person's apology denied by a second silence. A caller that cannot
+    # wait bounds it from OUTSIDE with `SET lock_timeout`, which turns
+    # the wait into a loud refusal (that is exactly how the witness
+    # drives it); a timeout chosen in here would be a policy no ruling
+    # covers.
+    key = f"confession:{tenant_id}:{correction_event_id}"
+    with conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
+                    (key,))
+    try:
+        notice_id = _authorize_under_the_lease(
+            conn, tenant_id=tenant_id, card_id=card_id,
+            correction_event_id=correction_event_id, expiry=expiry,
+            urgency=urgency)
+    finally:
+        # The release is READ, never fired-and-forgotten: `false` means
+        # this session did not hold what it just took. It is CHECKED
+        # after the `finally` block rather than inside it, so a real
+        # failure in the act propagates as itself instead of being
+        # masked by a complaint about the lease.
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))",
+                        (key,))
+            released = cur.fetchone()[0]
+    if not released:
+        raise RuntimeError(
+            f"the confession's lease on correction {correction_event_id!r} "
+            f"was not held at release: notice {notice_id!r} IS composed, "
+            "approved, expiry-seated and ARMED — this raises AFTER the act "
+            "and never instead of it. What failed is the mutual exclusion, "
+            "so a concurrent second confession of this correction may have "
+            "run unserialised and must be checked for")
+    return notice_id
+
+
+def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
+                               correction_event_id: str, expiry: datetime,
+                               urgency: str) -> str:
+    """C1c's act, everything the lease above protects. Returns the
+    confession's notice_id.
+
+    **THE CALLER HOLDS THE LEASE — this function does not take it, and
+    nothing else may call it.** Split out only because Python scopes a
+    `finally` with a block: keeping the act in `authorize_confession_send`
+    would have re-indented every line of it and buried the cure in a
+    whitespace diff. It is the same shape `pipeline.py` uses one package
+    over (`run_pipeline` takes `_card_lease`, `_run_pass` does the work).
+    Called directly, the double-arm guard below is a bare read again and
+    two concurrent callers can both pass it.
+    """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # **THE GRAVEST SWITCH IS READ BEFORE THE ONE IRREVERSIBLE WRITE
@@ -809,11 +965,23 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "    AND o.payload_ref->>'notice_id' = n.notice_id::text) "
             "FROM spine.notices n "
             "WHERE n.tenant_id = %s AND n.card_id = %s "
-            "  AND n.correction_event_id = %s",
+            "  AND n.correction_event_id = %s "
+            "ORDER BY n.notice_id",
             (tenant_id, card_id, correction_event_id))
-        confessed = [(str(n), state) for n, state, armed in cur.fetchall()
-                     if armed or state != "approved"]
+        # ORDER BY so the refusal below reads the same way twice — it is
+        # the sentence a human acts on, and a set whose order changes per
+        # run is a sentence nobody can diff.
+        prior = [(str(n), state, armed) for n, state, armed in cur.fetchall()]
+    confessed = [(n, s) for n, s, armed in prior if armed or s != "approved"]
     if confessed:
+        # **THE MESSAGE NAMES EVERY PRIOR NOTICE, NOT JUST THE ONES IT
+        # KEYED ON (the close-out door's P5).** It used to list only
+        # `confessed` while claiming to say what had already happened to
+        # this correction — so in the two-prior case (a stranded orphan
+        # AND a flown confession) it named the flown one and left the
+        # orphan invisible. A person reading a refusal about the gravest
+        # act in this system was being shown a partial world and told it
+        # was the world.
         raise ValueError(
             f"correction {correction_event_id!r} — the naming that says we "
             f"harmed people over notice {str(corrected_notice_id)!r} — has "
@@ -825,7 +993,12 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "'did we tell that person?' with two tallies and no record. If "
             "the harmed set or the words were wrong, that is a NEW "
             "correction a named human seals, not a second flight of this "
-            "one")
+            f"one. EVERY notice on this card carrying this correction: "
+            f"{[f'{n} (state={s}, armed={a})' for n, s, a in prior]} — the "
+            "unarmed `approved` ones are stranded attempts that never flew "
+            "and are NOT what refuses this act; they are listed because a "
+            "refusal that hid them would be a partial account of the one "
+            "record that has to be whole")
 
     # C1a — the harmed people, sealed against the corrected notice's own
     # signed release. C1b — the correction's human signs their own words.

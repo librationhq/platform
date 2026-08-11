@@ -289,10 +289,12 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         cur.execute("SELECT timezone FROM spine.tenants WHERE "
                     "tenant_id = %s", (tenant_id,))
         tenant_tz = cur.fetchone()[0]
-        # THE EMERGENCY CARVE-OUT'S BAND (Q-38, safe half built): a
-        # consent opt-out is overridden by the same classes that override
-        # quiet hours — safety-adjacent, urgent, critical. Routine and
-        # elevated honor the opt-out.
+        # THE EMERGENCY CARVE-OUT'S BAND (Q-38, RATIFIED 2026-08-08
+        # EXACTLY AS BUILT — five classes, no code change): a consent
+        # opt-out is overridden by safety-adjacent, urgent, critical.
+        # Routine and elevated honor the opt-out — deliberately narrower
+        # than Q-32's quiet-hours band, because an opt-out is a member's
+        # affirmative act and a quiet hour is a comfort.
         # **`harm_correction` IS A CLASS NOW (0086) AND IS DELIBERATELY
         # NOT ADDED TO THIS LINE — a refusal to guess, not an oversight.**
         # The sentence that stood here said it "would ride here too when
@@ -439,9 +441,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         # A member who opts out of routine texts is still
                         # on the evacuation list because they live there;
                         # the opt-out governs the comfort feature, never
-                        # the life-safety one. The exact class boundary is
-                        # the founder's (Q-38), same shape as Q-32's
-                        # quiet-hours override; the safe band is built.
+                        # the life-safety one. The exact class boundary
+                        # was the founder's (Q-38) and he RULED it
+                        # 2026-08-08 — this band CONFIRMED AS BUILT,
+                        # narrower than Q-32's quiet-hours override.
                         why = None
                     if why is not None:
                         cur.execute(

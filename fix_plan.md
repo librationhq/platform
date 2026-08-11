@@ -16,6 +16,29 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚠ CORRECTION OF MY CORRECTION (2026-08-11, the close-out door's
+> P2):** the block below claiming Q-38 "already ruled by name" that
+> harm_correction joins the override band was WRONG A SECOND TIME — the
+> quoted line was the closing sentence of MY OWN Q-38 ask, not his
+> ruling. HIS ruling (fix_plan Q-38 CLOSES + WIRE_GATE_CHECKLIST):
+> the five-class band ratified as built — safety_adjacent/urgent/
+> critical override a consent opt-out, routine/elevated honor it.
+> THE TRUTH: a confession rides that ratified band BY ITS FLAGS
+> (safety_adjacent, urgent floor). **The narrow residual is OPEN and
+> unblocking, never ruled:** should an APOLOGY (harm_correction as a
+> class) ride a life-safety exemption past a member's own STOP? The
+> witness records today's measured behavior either way; a ruling lands
+> against a measurement whenever he wishes. No action needed now.
+>
+> **✅ C1c FINAL CURE (2026-08-11): the double-arm race CLOSED by a
+> session advisory lease** (WAIT-not-TRY; outlives the act's
+> transactions — witnessed from a third connection); refusal names
+> every prior notice; the three below-seal refusals named exactly.
+> NAMED RESIDUALS (mine to carry): the lease's non-autocommit
+> precondition guard is unwitnessed law until C1c has a production
+> caller (ceiling + upgrade path in-code); send.py:303's stale 0054
+> citation → the sweep. C1 CLOSE-OUT RE-DOOR PENDING.
+
 > **✅ C1c CURED (2026-08-11) — one sealed correction is confessed ONCE
 > (0087 provenance column + the double-arm guard; stranded retry lawful
 > + witnessed); every refusal above the irreversible seal; the STOP
