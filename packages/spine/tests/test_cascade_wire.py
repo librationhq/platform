@@ -225,6 +225,18 @@ class CascadeWire(unittest.TestCase):
                                 email_adapter=email)
         self.assertEqual(len(email.sent), 1,
                          "the properly equipped pass did not send the leg")
+        # **AND IT LANDS ON ITS OWN RUNG.** Until now this witness followed
+        # the email leg to `queued` and stopped — the one channel whose
+        # accept means LESS than the primary's went unwatched at exactly
+        # the moment it was recorded. §5.6a: an ESP accept is
+        # `dispatched`; the recipient's MX has not spoken yet. The SMS leg
+        # in the same notice is the control at `gateway_accepted`.
+        self.assertEqual(
+            {(r[1], r[2]) for r in self._rows(notice)},
+            {("sms", "gateway_accepted"), ("email", "dispatched")},
+            "the released fallback did not land on §5.6a's email rung — "
+            "an ESP's 'accepted' recorded as the recipient's mail server "
+            "answering is the notice claiming a fact nobody has")
 
     def test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end(self):
         self._set_quiet(covers_now=True)
@@ -314,6 +326,13 @@ class CascadeWire(unittest.TestCase):
         self.assertEqual(out["deferred"], 0,
                          "a leg of the confession was held")
         self.assertEqual(out["accepted"], 2)
+        # both legs fired AT ONCE and each landed on ITS OWN rung — the
+        # confession's two channels are not two copies of one fact.
+        self.assertEqual(
+            {(r[1], r[2]) for r in self._rows(cnotice)},
+            {("sms", "gateway_accepted"), ("email", "dispatched")},
+            "the confession's email leg claims the recipient's mail "
+            "server answered on the strength of an ESP's receipt")
 
     def test_ELEVATED_overrides_the_window_BY_RULING(self):
         """Q-32, ruled 2026-08-07: `elevated` OVERRIDES quiet hours. The

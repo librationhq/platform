@@ -1354,6 +1354,40 @@ def main() -> int:
              f"'{TENANT}' AND recipient_ref = 'member-fictional-7';",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="no such edge")
+        # 0088's re-witness — the ONE INBOUND edge `dispatched` never had.
+        # 0070 minted the state and gave it four ways OUT and no way IN, so
+        # §5.6a's email rung ("ESP accept = dispatched") was unreachable and
+        # the worker landed an ESP accept one rung above it. The lawful move
+        # is proven, then the rung ABOVE it is proven reachable from there —
+        # `dispatched` is a way-point, not a dead end — and the control
+        # proves the widening is ONE edge: `sending → carrier_delivered`,
+        # the rung a DLR must earn and email may never claim at all, still
+        # dies by the guard's own sentence.
+        psql("INSERT INTO spine.delivery_projections (tenant_id, "
+             f"notice_id, recipient_ref, channel, state) VALUES ('{TENANT}',"
+             f" '{notice}', 'member-fictional-8', 'email', 'sending');",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'dispatched' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-8';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'gateway_accepted' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-8';",
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.delivery_projections (tenant_id, "
+             f"notice_id, recipient_ref, channel, state) VALUES ('{TENANT}',"
+             f" '{notice}', 'member-fictional-9', 'sms', 'sending');",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET "
+             "state = 'carrier_delivered' WHERE tenant_id = "
+             f"'{TENANT}' AND recipient_ref = 'member-fictional-9';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="no such edge")
+        print("• the email rung (0088): `sending → dispatched` is lawful and "
+              "leads on to `gateway_accepted` · `sending → "
+              "carrier_delivered` still refused BY NAME — one edge, not a "
+              "hole")
         # 0075's re-witness — the deferral clock's own law. The lawful
         # moves are proven FIRST (a deferral set, then brought FORWARD),
         # so the refusal that follows cannot be mistaken for a column that

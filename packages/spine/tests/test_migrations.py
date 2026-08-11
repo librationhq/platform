@@ -325,6 +325,40 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # lands, and an UNRULED channel word still dies by the constraint's
     # own name, named="reports_source_channel_check".
     "0078": ["DROP CONSTRAINT"],
+    # 0088 replaces the delivery guard to add ONE EDGE: `sending →
+    # dispatched` — the fourteenth, and the only INBOUND edge the
+    # `dispatched` state has ever had. 0070 minted the state with FOUR
+    # ways out and no way in, so §5.6a's email row (ARCHITECTURE.md:799 —
+    # "ESP accept = dispatched · recipient MX SMTP 250 =
+    # gateway_accepted") was unreachable by construction and the send
+    # worker recorded an ESP's "accepted" at the MX rung: the record
+    # claimed the recipient's own mail server had spoken when only the
+    # ESP had. The repo's own docket admitted it (D3 residual (c)) and
+    # `notify/email.py`'s docstring stated it in prose — which is exactly
+    # the shape this list exists to convert into a guard.
+    # NO NEW VOCABULARY: `dispatched` is in 0070's ratified state CHECK
+    # and every edge OUT of it was ratified in the same statement. NOT A
+    # WEAKENING IN ANY OTHER RESPECT: the mutable list stays at EIGHT,
+    # the jsonb inversion is 0077's byte-for-byte, and the receipt,
+    # fetch, and deferral laws are untouched. **THE "BYTE-FOR-BYTE" CLAIM
+    # IS MECHANICALLY DERIVED, NOT ASSERTED** — 0077 made the same claim
+    # about 0075 and was wrong (see the correction above); 0088's body
+    # was produced by substituting one anchor into 0077's function text,
+    # and a unified diff of the two bodies is five added lines (four of
+    # comment, one of edge) and zero removed.
+    # THE CHANNEL LAW IS NOT HERE, DELIBERATELY: the guard is an edge
+    # list, so it says which moves EXIST, never which channel may walk
+    # them. Nothing writes `dispatched` on an sms row — a Twilio accept
+    # IS that channel's gateway rung, per the same canon table — and the
+    # per-channel landing lives where the channel is known
+    # (`notify/send.py`), witnessed there.
+    # Re-witnessed LIVE in db/apply_harness.py: the NEW edge proven
+    # lawful, then `dispatched → gateway_accepted` proven still reachable
+    # from it (the rung is a way-point, not a dead end), and the control
+    # — `sending → carrier_delivered`, the rung a DLR must earn and email
+    # may never claim — still refused named="no such edge", proving the
+    # widening is one edge and not a hole.
+    "0088": ["CREATE OR REPLACE FUNCTION"],
     # 0080's DROP CONSTRAINT is the same declared act as 0075's and 0076's,
     # one key further: the $200/mo model-spend ceiling (slate I) needs an
     # `ai_spend_ceiling` policy row, and `send_policy_value_is_typed` is an

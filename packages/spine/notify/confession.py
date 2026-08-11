@@ -1254,8 +1254,11 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
 #: Per-channel delivery states that mean the wire ACCEPTED this person's
 #: message. **"reached" IS THE WIRE'S WORD, NEVER THE PERSON'S** — §5.6a's
 #: honesty ceiling makes `confirmed_read` unreachable for sms/email at all,
-#: and `gateway_accepted` says a carrier took the bytes. A tally that read
-#: these as "they know" would be the exact upgrade the ceiling forbids.
+#: and `gateway_accepted` says the far side of the channel took the bytes
+#: (a carrier on SMS; the RECIPIENT's own mail server, MX 250, on email —
+#: our ESP merely accepting is `dispatched`, one rung lower, and PENDING
+#: below). A tally that read these as "they know" would be the exact
+#: upgrade the ceiling forbids.
 _REACHED = frozenset({"gateway_accepted", "carrier_delivered",
                       "confirmed_read"})
 #: States still in motion: something may yet reach this person.
@@ -1300,9 +1303,19 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     mutable-by-INSERT table. It is now counted under `unsigned_deliveries`:
     never hidden, never filed as harmed.
 
-    **`reached` IS THE WIRE'S WORD.** It means a carrier accepted this
-    person's message on that channel — never that they read it, which
-    §5.6a's ceiling makes unprovable on sms and email by construction.
+    **`reached` IS THE WIRE'S WORD, AND EACH CHANNEL SPEAKS ITS OWN.** It
+    means the far side of that channel accepted this person's message —
+    never that they read it, which §5.6a's ceiling makes unprovable on
+    sms and email by construction. **THE SENTENCE HERE USED TO SAY "a
+    carrier accepted", WHICH IS THE SMS FACT WEARING BOTH CHANNELS'
+    CLOTHES.** Email has no carrier: its accept is the RECIPIENT MX's
+    SMTP 250 (`gateway_accepted`), and our own ESP taking the message is
+    one rung lower — `dispatched`, which reads `pending` below, because
+    the mail server that matters has not answered yet and may still
+    bounce. That distinction is load-bearing on exactly this surface:
+    D-034 asks *"did we tell that person?"*, and while the worker
+    recorded an ESP receipt at the MX rung, this tally answered YES on
+    our own vendor's word.
 
     **THE TIE BACK TO THE CORRECTION IS READ, NOT DERIVED (0087).** It
     used to be derived from the one fact both rows commit to — the harmed

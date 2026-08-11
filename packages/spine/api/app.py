@@ -30,6 +30,7 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.notify.send import ComplaintUnratified, record_dlr
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth)
@@ -194,6 +195,55 @@ class SmsInboundOut(BaseModel):
     reply: str
     disposition: Literal["admitted", "queued", "consent", "help"]
     emergency_redirect: bool = False
+
+
+#: The ESP's OWN event vocabulary → the ratified word `record_dlr` takes.
+#: SES names these in `eventType`; the translation lives HERE for the same
+#: reason `SmsInboundIn` carries Twilio's `From`/`Body` — the PROVIDER's
+#: shape is the route's business, and the library speaks the record's
+#: vocabulary only. `Complaint` is carried through DELIBERATELY rather
+#: than dropped: `record_dlr` refuses it BY NAME (there is no ratified
+#: home for it, and that is a founder ruling), and a route that silently
+#: filtered it would hide the gap instead of surfacing it.
+ESP_EVENTS = {"delivery": "delivered", "bounce": "failed",
+              "complaint": "complaint"}
+
+
+class EmailEventIn(BaseModel):
+    """An ESP delivery-event callback — SES-shaped, typed, minimal.
+
+    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY** (the sibling
+    SMS webhook's own honesty): anything that can reach this port can
+    claim any provider ref. SES signs its SNS envelopes and the real
+    endpoint verifies that signature — deferred to WIRE_GATE_CHECKLIST
+    **2c** (the SES domain + sending identity, whose "MY MOVE" line
+    already names this webhook), on the same footing as **2b**'s Twilio
+    signature validation for the inbound SMS door. That is why the
+    response below is an anti-oracle, why a repeat changes nothing, and
+    why the worst a spoofer can do is move a row it already knows the
+    ref of ALONG A LAWFUL EDGE — never invent one, never delete one,
+    never learn one it did not already have.
+
+    **THE FULL SNS ENVELOPE IS NOT PARSED HERE, AND THAT IS NOT
+    PRETENDING.** SES posts a nested JSON document (a Message string
+    inside an SNS wrapper); unpacking it belongs with the real adapter at
+    the gate. This is the two facts the record needs — WHICH send, and
+    WHAT the provider said — with `extra="forbid"` so a bigger body is
+    refused rather than half-read.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    provider_ref: str = Field(min_length=1, max_length=256)
+    event: str = Field(min_length=1, max_length=64)
+
+
+class EmailEventOut(BaseModel):
+    #: ONE value, and the type says so: this endpoint's answer may not
+    #: vary with whether the ref was known, because a varying answer is a
+    #: directory of every send we have ever made, readable by anyone who
+    #: can POST. The record's own refusals are LOUD — in the log and in
+    #: `record_dlr`'s raised sentence — just never to the caller.
+    disposition: Literal["accepted"]
 
 
 class ReportOut(BaseModel):
@@ -498,6 +548,79 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                          emergency_redirect=bool(redirect))
 
 
+@app.post("/webhooks/email/events", response_model=EmailEventOut)
+def email_events(body: EmailEventIn) -> EmailEventOut:
+    """THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
+    rung its own recipient's mail server grants it.
+
+    §5.6a (ARCHITECTURE.md:799) splits two facts that vendor dashboards
+    blur: our ESP ACCEPTING a message (`dispatched`) and the RECIPIENT's
+    MX answering SMTP 250 (`gateway_accepted`, and *"bounces demote"*).
+    The first happens in the adapter call `run_send` makes; the second —
+    and every bounce — arrives here, minutes or hours later, and until
+    this door existed the second fact could not be recorded at all. The
+    mapping itself is `record_dlr`'s (`notify/send.py`), which reads the
+    CHANNEL off the row; this route only translates the provider's own
+    event names into the record's ratified words.
+
+    **UNAUTHENTICATED IN THE SANDBOX** — see `EmailEventIn`; the SES/SNS
+    signature check is WIRE_GATE_CHECKLIST **2c**, beside **2b**'s Twilio
+    signature validation for the SMS door. Three consequences, all
+    deliberate:
+
+      * **NO ENUMERATION ORACLE.** An event about a ref this record has
+        never seen answers byte-for-byte like one it knows. The refusal
+        is real — it is raised, and logged — but it is never spoken to
+        the caller, because a differing answer would let anyone with a
+        socket walk the id space and learn which sends exist. Same law as
+        the notice page's flat 404.
+      * **A RETRY CHANGES NOTHING.** ESPs redeliver; `record_dlr` returns
+        without a write when the row is already where the answer would
+        put it, so no retry storm can grow the row's history or the
+        chain.
+      * **AN UNREADABLE OR UNRULED EVENT IS LOUD, AND WORD-KEYED.** Both
+        refusals below happen BEFORE any lookup, so refusing cannot leak
+        a ref's existence either — the caller already knows the word it
+        sent.
+
+    The status code is what an ESP acts on: 200 stops its retries, 422
+    does not. So a refusal retrying can never resolve (an unknown or
+    unratified word) says 422 and shows up in the operator's own ESP
+    console as a failed delivery — a VISIBLE gap. A ref we cannot match
+    says 200: retrying will not make it matchable, and the anti-oracle
+    forbids saying more.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    status = ESP_EVENTS.get(body.event.strip().lower())
+    if status is None:
+        raise HTTPException(
+            422, f"unknown ESP event {body.event!r} — this record refuses "
+                 "to guess what a provider meant about a person's message")
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        try:
+            record_dlr(conn, tenant_id=tenant_id,
+                       provider_ref=body.provider_ref, status=status)
+        except ComplaintUnratified as exc:
+            # The one refusal that IS spoken: it is about the WORD, not
+            # about the ref, so it leaks nothing — and swallowing a
+            # complaint into a 200 would retire the founder's open
+            # question by silence.
+            raise HTTPException(422, str(exc)) from exc
+        except ValueError as exc:
+            # THE ANTI-ORACLE'S PRICE, PAID HERE AND NOWHERE ELSE: an
+            # unmatched ref, or a row whose state has no lawful move for
+            # this answer, is refused in the record and INVISIBLE to the
+            # caller. It is not invisible to us — the reason is logged in
+            # full, which is the only place an operator can learn that a
+            # provider is answering about sends we do not have.
+            logging.getLogger(__name__).warning(
+                "email webhook: %s event refused — %s", status, exc)
+    return EmailEventOut(disposition="accepted")
+
+
 def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
     """The member's own consent act, recorded on the contact mirror.
 
@@ -590,13 +713,22 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     recipient. The record says only what it knows, in the columns' own
     names: this token was fetched, N times, first at T.
 
-    **BOT-FILTERING IS NOT BUILT (Q-28), AND UNTIL IT IS, THESE COLUMNS
-    ARE NOT REACH.** Canon's phrase has three parts and this slice landed
-    one. iOS Messages and Google Messages fetch link previews ON RECEIPT,
-    before a human touches the screen — so `fetch_count` today is expected
-    to be near-universal within seconds of dispatch and MUST NOT be read
-    as "how many people saw it". The branded short domain is likewise a
-    founder/config act at the wire gate. Both are docketed, not implied.
+    **THESE COLUMNS ARE STILL NOT REACH, AND THE PREFETCH FILTER IS NOW
+    BUILT.** Canon's phrase has three parts; this endpoint now lands two.
+    iOS Messages and Google Messages fetch link previews ON RECEIPT,
+    before a human touches the screen, so the founder RULED a suppression
+    window (Q-28, 2026-08-07: 10 seconds) and `_record_fetch` below
+    implements it — a fetch inside the window of the accept is not
+    counted. **THIS PARAGRAPH SAID "BOT-FILTERING IS NOT BUILT" LONG
+    AFTER IT WAS**, which is the more dangerous direction for stale prose
+    to point: a reader who trusts it discounts a number that is now
+    partly filtered, and the next hand builds the filter twice. What the
+    window does NOT do is make `fetch_count` reach — a forwarded link is
+    fetched by someone who is not the recipient, and a prefetcher slower
+    than the window still counts (the ANCHOR the window measures from is
+    itself docketed as narrower than the ruling's words). The branded
+    short domain remains a founder/config act at the wire gate.
+    Docketed, not implied.
 
     **NOT SEALED INTO THE PROOF CHAIN, AND THE REASON IS NAMED:** 0002's
     ratified `delivery.*` vocabulary has no literal for a page-fetch
@@ -735,6 +867,23 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     the ratified policy row; a MISSING row counts everything
     (suppression is the added feature, so its absence fails toward the
     plain fact).
+
+    **AND SINCE 0088 THIS ANCHOR NO LONGER COVERS EMAIL AT ALL — SAID
+    HERE BECAUSE THE CHANGE THAT DID IT WAS MINE.** §5.6a's email row
+    puts an ESP accept at `dispatched`, not `gateway_accepted`, so an
+    email delivery's post-accept state is a word this predicate does not
+    name and EVERY fetch on an email token now counts, prefetch or not.
+    That matters more on email than on SMS, not less: Gmail's image
+    proxy, Outlook SafeLinks, and corporate scanners fetch links with no
+    human anywhere near them. The narrow fix is one token wider; it is
+    deliberately NOT taken here, because the anchor is ALREADY docketed
+    as defective in its own right — it reads a state that moves, so a
+    fast DLR closes the window early, and the ruled cure is to anchor on
+    a moment that does not move (the accept timestamp, recordable AT the
+    move). Widening a broken anchor is how a cure re-creates the defect
+    it just fixed. Both belong to that piece, together, and until it
+    lands `fetch_count` on an email row carries even less meaning than
+    the paragraph above already denies it.
 
     **THE FIRST COUNTED FETCH SEALS `delivery.page_fetched` (Q-27,
     ratified 2026-08-07)** with the ruled band — delivery_id, fetch_count,

@@ -71,6 +71,20 @@ class FakeAdapter:
         return f"SM-{client_ref[:8]}"
 
 
+class FakeEmailAdapter:
+    """The EMAIL seam's fake (`notify/email.py`'s shape — the subject is
+    part of it). Its returned id means the ESP ACCEPTED the message and
+    nothing more: SES bounces arrive minutes or hours later on a webhook,
+    long after this call returned success."""
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, subject, body, client_ref):
+        self.sent.append((endpoint, subject, client_ref))
+        return f"SES-{client_ref[:8]}"
+
+
 class SendWorker(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -97,7 +111,7 @@ class SendWorker(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
             for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
-                        "mfrz", "ceil", "rev", "tup", "byp"):
+                        "mfrz", "ceil", "rev", "tup", "byp", "mail"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -210,6 +224,57 @@ class SendWorker(unittest.TestCase):
                    status="failed")
         self.assertEqual([s for _, s, _ in self._deliveries(notice)],
                          ["carrier_delivered", "carrier_delivered", "failed"])
+
+    def test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED(self):
+        """**§5.6a's EMAIL ROW, FINALLY WALKED (ARCHITECTURE.md:799).**
+        The canon table grounds each honest state in the evidence its
+        channel can actually give, and it separates two facts email
+        people conflate: `dispatched` = **ESP accept** ("our provider
+        took it"), `gateway_accepted` = **recipient MX SMTP 250** ("their
+        own mail server answered"). An adapter call that returns a
+        message id can only prove the first — SES bounces arrive minutes
+        or hours later, on a webhook — so recording it at
+        `gateway_accepted` claimed the recipient's mail server had spoken
+        when only the ESP had. One rung, and it is the rung the whole
+        unreached-SLA clock is measured against.
+
+        **SMS IS THE CONTROL, IN THE SAME SEND.** A Twilio accept IS that
+        channel's gateway rung per the same table, so the sms leg must
+        not move a millimetre because email learned to be honest — and a
+        witness that ran email alone could not tell a per-channel law
+        from a global demotion.
+
+        Urgent, so the cascade fires both legs in parallel: the two rungs
+        are then read off ONE send, side by side."""
+        card, notice, outbox = self._authorized("mail", people=1)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,'d1-mail-00','email','d1-mail-00@example.edu',"
+                "'sis.contacts',%s,%s)",
+                (T1, NOW - timedelta(hours=1), NOW))
+            cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
+                        "WHERE notice_id = %s", (notice,))
+        sms, email = FakeAdapter(), FakeEmailAdapter()
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-mail", adapter=sms, email_adapter=email)
+        self.assertEqual(out["accepted"], 2, out)
+        self.assertEqual(len(email.sent), 1, "the email leg never went")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, state, receipt_ref FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "ORDER BY channel", (notice,))
+            rows = cur.fetchall()
+        self.assertEqual(
+            [(c, s) for c, s, _ in rows],
+            [("email", "dispatched"), ("sms", "gateway_accepted")],
+            "an ESP accept was recorded at the recipient-MX rung (or the "
+            "sms leg was demoted with it) — §5.6a gives each channel its "
+            "own evidence, and neither may borrow the other's")
+        self.assertTrue(all(r for _, _, r in rows),
+                        "an accepted send carries no provider ref, so no "
+                        "webhook could ever be matched back to it")
 
     def test_a_REFUSAL_is_failed_never_dressed_as_delivered(self):
         card, notice, outbox = self._authorized("ref")

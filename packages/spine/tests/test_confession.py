@@ -93,6 +93,20 @@ class SmsAdapter:
         return f"SM-{client_ref[:8]}"
 
 
+class EmailAdapter:
+    """The FALLBACK seam (`notify/email.py`'s shape). Its returned id
+    means the ESP ACCEPTED the message — §5.6a's `dispatched` rung, not
+    the recipient MX's 250 — which is exactly what the tally must not
+    read as reach."""
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, subject, body, client_ref):
+        self.sent.append(endpoint)
+        return f"SES-{client_ref[:8]}"
+
+
 class Confession(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -2256,6 +2270,49 @@ class Confession(unittest.TestCase):
         self.assertEqual(sorted(sms.sent), ["+15550173", "+15550174"],
                          "the wire and the tally disagree about who was "
                          "reached")
+
+    def test_an_EMAIL_ONLY_harmed_person_at_the_ESP_reads_PENDING(self):
+        """**D-034's QUESTION IS "DID WE TELL THAT PERSON?", AND ON EMAIL
+        AN ESP's RECEIPT IS NOT AN ANSWER.** §5.6a
+        (ARCHITECTURE.md:799) puts an ESP accept at `dispatched` and
+        reserves `gateway_accepted` for the recipient MX's own SMTP 250 —
+        two different mail servers, and only the second is theirs. While
+        the worker recorded an ESP accept at the MX rung, this tally read
+        `reached`: the covenant surface answered *"we told them"* on the
+        strength of our own vendor's receipt, for a confession, which is
+        the one message this system promises hardest.
+
+        `dispatched` was ALREADY in `_PENDING` — the mapping was right
+        and the fact under it was wrong, which is the quietest way a
+        surface lies. Nothing changes here but the truth arriving.
+
+        The person is EMAIL-ONLY on purpose: their sms leg is
+        `endpoint_suppressed` for want of an endpoint, so `reached` can
+        come from nowhere else, and `pending` is the honest word — the
+        MX may still answer, or bounce."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, f"{harmed}@example.edu", channel="email")
+        ev = self._sealed_correction(card, notice, [harmed])
+        cnotice = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        email = EmailAdapter()
+        run_send(self.conn, tenant_id=T,
+                 outbox_id=self._armed_outbox(cnotice),
+                 claimant="c1c-mailonly", adapter=SmsAdapter(),
+                 email_adapter=email)
+        self.assertEqual(email.sent, [f"{harmed}@example.edu"],
+                         "the fallback never went, so this witness would "
+                         "be measuring an unsent notice")
+        tally = confession_reach(self.conn, tenant_id=T, notice_id=cnotice)
+        self.assertEqual(
+            tally["harmed"][harmed],
+            {"outcome": "pending",
+             "channels": {"email": "dispatched",
+                          "sms": "endpoint_suppressed"}},
+            "the confession tally called an ESP's receipt REACH — the "
+            "recipient's own mail server has not spoken, and this is the "
+            "surface that answers 'did we tell that person?'")
 
     # ── the TALLY's covenant key holds ONLY what the human signed ──
     def test_a_delivery_row_OUTSIDE_the_sealed_set_is_counted_never_HARMED(self):
