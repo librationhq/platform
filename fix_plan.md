@@ -16,6 +16,23 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚖ THE PACE COUNCIL CONVENED (2026-08-11, founder's charge: "same
+> soul, more throughput; talk first, lock before anything changes").**
+> Deliverable: `PACE_COUNCIL.md` — the measured anatomy (87.2% of the C1
+> arc was the refuse→cure loop; the cap tax 7.25h/47.8% of gate time;
+> cadence 38.4→13.6 commits/day), the non-agent levers ranked FIRST
+> (his 30-second cap edit · suite sharding behind db_util.py:10-11's
+> two hardcoded lines, 15× ceiling · door-gate pipelining), two
+> operating models + a §21 draft amendment (his to rule) + the
+> catch-rate tripwire (one post-ADMIT escape → auto-revert to serial) +
+> a pilot design. Recs: (1) levers 1-3 then pilot Model A (pit crew:
+> door panels + ≤2 file-disjoint arcs); (2) Model A-minus (verification
+> parallelism only). NOTHING CHANGES until "Locked — change it"; the
+> email-ladder build continues under current rhythm as the baseline.
+> **RECORD CORRECTION (forensics):** the C1-close block below says
+> "twelve adversarial doors" — the true count is FOURTEEN (it omitted
+> C1a's admitting door and the C1c build door); refusal rate 11/14.
+
 > **✅✅ C1 IS DONE — ROUND-6 DOOR ADMIT (2026-08-11, tip 4ac5f48).**
 > The §5.6 confession machinery is BUILT WHOLE and door-confirmed:
 > A (never-held classing) + B (the sealed naming) + C1a (the audience,
