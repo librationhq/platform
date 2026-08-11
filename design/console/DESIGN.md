@@ -140,8 +140,8 @@ what it is for.
 | `--seal-deep` | `#46b99a` | `#0d5f4f` | The export fill's gradient **bottom** stop. | L206–208, L267 |
 | `--on-seal` | `#04140f` | `#ffffff` | The label *on* the export fill. | L208, L267 |
 | `--on-seal-soft` | `rgba(4,20,15,.72)` | `rgba(255,255,255,.85)` | The export fill's **caption** — the seal register's twin of `.fill small`. **The light half cures a proven defect: §11-A9.** | L208, L268 |
-| `--sandbox-field` | `#000000` | `#1b1d20` | The non-production strip's ground. | L50, L266 |
-| `--sandbox-ink` | `#a9b3c9` | `#ede9e0` | Its sentence. | L50, L266 |
+| `--sandbox-field` | `#000000` | `#1b1d20` | The non-production strip's ground. | L49, L266 |
+| `--sandbox-ink` | `#a9b3c9` | `#ede9e0` | Its sentence. | L49, L266 |
 | `--sandbox-warn` | `#e2ab55` | `#e2ab55` | The word **SANDBOX** itself. **Theme-independent by cure, not by drawing: §11-A2** — the light theme re-darkened the strip and left the amber light, so the non-production marker fell to 2.66:1. Pinned to the dark amber, which reads **8.20:1** on the light strip and **10.19:1** on the dark one. | L51, L266, §11-A2 |
 
 > **AMBIGUOUS §11-A12 — the dark export gradient is flat.** The candidate
@@ -608,8 +608,7 @@ belong to the shell, not to any page.
 **Only one of the two exists in `web/src` today, and the missing one is the
 one whose contrast this file cured.** `router.tsx:50, 65` renders
 `<SafetyLine />` from the root route (and again on the stranded route) — that
-is the safety line, structural exactly as this section requires. **No sandbox
-strip is rendered anywhere in `web/src`.** Its three tokens are declared and
+is the safety line, structural exactly as this section requires. **The sandbox strip is rendered by ConsoleShell (phase 1b) per the candidate's L49-55 with the A2-cured tokens — before 1b it existed nowhere in `web/src`, a gap said plainly here because the strip's own word is what A2 keeps legible.** Its three tokens are declared and
 proven (§2.3b), the word `SANDBOX` is the string §11-A2 was cured to keep
 legible, and nothing puts it on a screen yet. The non-production marker is a
 build item, not a done one — and the cure is in place before the strip so the
@@ -828,9 +827,12 @@ network. It reads `web/src/console/console-tokens.css` and fails RED on:
 6. a colour literal outside the token sheet (the palette has exactly one
    home) — in **any** form a builder can write one: hex, `rgb`/`hsl`,
    `hwb`, `lab`/`lch`, `oklab`/`oklch`, `color()`, `color-mix()`,
-   `light-dark()`, or a CSS named colour. That guard runs over zero files
-   today (`web/src/console/` holds only the sheet), so a second test proves
-   the regex itself catches every form and cries wolf on none;
+   `light-dark()`, or a CSS named colour. That guard now runs over the
+   shell's real files (phase 1b landed ConsoleShell.tsx + its css + test —
+   and it CAUGHT the test's own prose on first contact: the word "green"
+   in a docstring; reworded rather than carved out, because a prose
+   exemption is how the one-home rule dies), and a second test proves the
+   regex itself catches every form and cries wolf on none;
 7. a `font-family` that is not one of the two voices;
 8. **a `prefers-reduced-motion` block that reaches the two safety durations**
    (§7.5) — every duration-cutting selector must exempt `data-safety-motion`,

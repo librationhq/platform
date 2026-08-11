@@ -1,0 +1,110 @@
+/* ============================================================================
+   THE CONSOLE SHELL — THE SPINE ONLY (DESIGN.md §6).
+
+   PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
+   founder's locked candidate
+   (`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`); every
+   `L<n>` cites it.
+
+   **NO COLOUR LIVES HERE.** The palette has exactly one home
+   (DESIGN.md §2.0 / §12) and this file may only reach it through a
+   `--token`. `packages/spine/tests/test_console_design.py` now scans this
+   file — before phase 1B it scanned zero.
+
+   **AND NO FONT SIZE THAT IS NOT A RUNG.** The ladder is a closed set
+   (§3.2): a builder uses a rung, never a new value. The candidate's raw
+   px values below are named by their rung in the comment.
+   ========================================================================= */
+
+/* The member surface's `web/src/tokens.css` styles the bare `main` element
+   at `max-width:40rem` for the reporter's reading column — it is imported by
+   `router.tsx` for the whole app, so it reaches this page too. The console's
+   page is 1040px (§6) and its strips are full-bleed; it must not inherit a
+   member rule it never asked for. Scoped override, not an edit to a sheet
+   this phase does not own. */
+main.console {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  /* the field is the resting state of everything (L1) — it is the page,
+     not a box on one. */
+  min-height: 100vh;
+}
+
+/* THE APP FRAME · L64–65 + §6's page rule.
+   §7.6 keeps `.surface` ("the page container, and it DOES carry into the
+   product as the app frame") and discards `.frame` (L63) as artifact
+   scaffolding — so the page rule §6 states (max-width 1040px) lands here,
+   on the one container that survives.
+
+   NOT TRANSCRIBED: `.frame`'s `padding:0 24px` gutter. It is a property of
+   the discarded class, and the surface's own 32px inner padding is wider
+   than it — no content ever reaches the edge. Below 1040px the field simply
+   stops being visible beside the frame. Recorded, not decided. */
+.console .surface {
+  max-width: 1040px;
+  margin: 0 auto;
+  background: var(--field);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--sh2);
+  /* §6: storm / case-room / ledger padding (L115). The shell carries the
+     rail, which is a storm fixture (§5.5), so it takes the storm rung. The
+     screen classes `.calm` (L83) and `.storm` (L115) arrive with the
+     screens themselves — this phase builds neither. */
+  padding: 36px 32px 48px;
+}
+
+/* THE MASTHEAD · L84–87. "The operator's name is on screen at all times"
+   (§6) — which is why it belongs to the shell and not to a screen.
+
+   AS-DRAWN, AND THE READING IS FLAGGED: the candidate draws `.mast` only on
+   the calm screen (L282) and caps it at 640px — the calm reading column's
+   width. On a shell that also carries the rail, a 640px masthead sits
+   centred above a 1040px room. The other reading is that the cap belongs to
+   the calm SCREEN and the masthead spans the frame. That is a judgment on
+   his drawing, so it is recorded here as-drawn and raised in the report. */
+.console .mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 auto 44px;
+  max-width: 640px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* L86 — 15px is `--fs-entry`; `.34em` is the wordmark's own tracking and is
+   reserved to it alone (§3.2). */
+.console .wordmark {
+  font: 600 var(--fs-entry) / 1 var(--ui);
+  letter-spacing: .34em;
+}
+/* L87 — 11.5px is `--fs-mast`. The mono meta voice carries campus · time ·
+   the named seat. */
+.console .mast .meta {
+  color: var(--ink-muted);
+  font-size: var(--fs-mast);
+}
+
+/* THE ROOM · L119–120 — content | rail, collapsing at 920px.
+   The rail is pinned to the second column rather than given an empty
+   sibling to sit beside: this phase has no content column, and a phantom
+   `<div>` that exists only to push a grid cell is scaffolding (§7.6's
+   whole point). §7.1: nothing to do is nothing rendered — never filler. */
+.console .room {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  gap: 16px;
+}
+.console .rail {
+  grid-column: 2;
+}
+@media (max-width: 920px) {
+  .console .room {
+    grid-template-columns: 1fr;
+  }
+  .console .rail {
+    grid-column: auto;
+  }
+}

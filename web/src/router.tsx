@@ -13,6 +13,7 @@ import './tokens.css'
 import { ReportPage } from './ReportPage'
 import { EmergencyHelp } from './EmergencyHelp'
 import { SafetyLine } from './SafetyLine'
+import { ConsoleShell } from './console/ConsoleShell'
 
 // §5.1a leg (i): "every intake surface renders a STANDING
 // 911/campus-safety line, ALWAYS, before any classification."
@@ -83,8 +84,20 @@ const emergencyRoute = createRoute({
   component: EmergencyHelp,
 })
 
+// PILOT ARC A · phase 1B — the operator console's shell. A CHILD of the
+// root, deliberately: the root component is what renders the standing
+// safety line, and DESIGN.md §6 names that exact render ("router.tsx:50,
+// 65") as the console's own first permanent strip. A sibling tree, or a
+// route that replaced the root's component, would take the line away from
+// the surface whose law requires it above everything.
+const consoleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/console',
+  component: ConsoleShell,
+})
+
 const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, emergencyRoute]),
+  routeTree: rootRoute.addChildren([indexRoute, emergencyRoute, consoleRoute]),
   // REDUNDANCY, not the primary cure — the root's own component is what
   // makes the line structural. These cover a CHILD match that errors or
   // 404s: without them the router falls to its own built-ins

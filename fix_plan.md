@@ -16,6 +16,24 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ PHASE 1B LANDS — the console shell (the first React surface on
+> the seated law).** ConsoleShell.tsx: the .console root, the SANDBOX
+> strip (built at last — the strip whose word A2 was cured to keep
+> legible), the masthead (the candidate's own drawn seat string as a
+> named DEMO_SEAT constant — DESIGN.md specifies NO session-less
+> placeholder, flagged), the rail's Sends card reading send-posture
+> live (open/frozen-named/frozen-unattributed/read-failed, loading =
+> materialize never a spinner). THE RAIL'S STRICTER RULE: only the
+> wired row renders — the four owed rows (Keeper/Model breaker/AI
+> spend/Chain) are REFUSED because an invented "Chain: verified" would
+> be the console asserting its own record is intact. The design guard
+> caught its own test file's prose on first contact (the word "green"
+> — reworded, not carved out). 19 vitest + 11 guard witnesses green;
+> tsc + vite build clean. SEVEN FLAGS recorded in the shell report
+> (his eye, with the seat-placeholder and the strip-order the sharpest);
+> DESIGN.md's two stale sentences updated at merge by the one hand
+> (disclosed). Door pending.
+
 > **✅ ARC B ADMITTED (d8f40b3) — THE EMAIL TAIL CLOSES; restore-reach
 > may build on the ratified slate.** Its condition landed same-hour:
 > the ORDERING WITNESS (bounce-then-complaint still suppresses —
