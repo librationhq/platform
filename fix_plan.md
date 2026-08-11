@@ -16,6 +16,49 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ EIGHT RULINGS + TWO DELEGATED EDITS EXECUTED (2026-08-11, the
+> full-autonomy sitting; every first recommendation taken):**
+> **1 · THE CAP LANDED (v1.20)** — his 2026-08-08 ruling executed by the
+> delegated hand: master:1044 timeout 900→1800; traveling copy
+> refreshed; evals/run_evals.py:144 rematerialized. The honest-line
+> protocol RETIRES; the oracle's own RESULT is the truth again.
+> **2 · §21 PILOT-TOPOLOGY AMENDMENT SEATED (v1.20, verbatim by
+> delegation)** — one signing hand · spec-bound delegates (ratifying
+> practice) · maker≠checker for concurrency · ≤2 disjoint arcs · the
+> auto-revert tripwire. Docs repo 5ab8784. He rewords at will.
+> **3 · THE HUMAN KILL RULED: BOTH** — withdraw-from-approved (named
+> human + reason, append-only, terminal) joins the statespec AND the
+> reassess edge (approved→pending_approval, machine actor named) is
+> seated as B-5's re-show law made spec-visible. A build arc; RED-first
+> + doors.
+> **4 · RESTORE-REACH SLAs RATIFIED (my slate as law):** SMS
+> channel-timeout 30 min from dispatch · email 60 min · restore-reach
+> task opens IMMEDIATELY at timeout · unreached HIGH-NEED pages the
+> named human immediately at timeout. Seed as send_policy rows with his
+> ratified_by per the Q-28/slate-I pattern.
+> **5 · BOUNCE STORE: channel_suppressions** (source='bounce'); 0007's
+> endpoint_suppressions declared DEAD by a migration that says so
+> loudly — one store for one law.
+> **6 · BOUNCE POLICY (for 2c):** hard→failed + endpoint suppression;
+> soft→failed + detail, retryable, NO suppression; diagnostic seals
+> with the row. Interim (no bounceType yet): all bounces
+> failed-with-detail, no suppression — unchanged.
+> **7 · COMPLAINT RULED:** suppress the endpoint (channel_suppressions,
+> source='complaint') + row→failed; a STOP said to a third party,
+> honored like a STOP; the ratified Q-38 band still overrides for
+> safety classes. The webhook's refusal-by-name retires when this
+> lands.
+> **8 · APOLOGY vs STOP: the band stands, NO carve-out** — a confession
+> is safety-class by nature; restore-reach adds the human hand. The
+> measured behavior is now the ruled behavior.
+> **THE AUTONOMOUS RUN ORDER:** email re-door (serial) → THE SHARDING
+> ARC (lever 2) → PILOT OPENS under §21-v1.20 (arc A: the console
+> build from the locked draft; arc B: email tail — the Q-28 anchor +
+> complaint + store-deadness — then restore-reach on the ratified
+> slate) → the human-kill arc → wire-gate items as his keys land
+> (SES/Twilio clocks started on his side). Cold-audit doors re-judge
+> every pilot ADMIT at +24-48h; the tripwire is law.
+
 > **⚡⚡ FOUR FOUNDER RULINGS (2026-08-11, the Pace Council sitting +
 > the loop-completion cards):**
 > **1 · TOPOLOGY — PILOT MODEL A RULED** (panels + door-gate pipelining

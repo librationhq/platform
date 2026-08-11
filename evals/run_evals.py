@@ -141,7 +141,7 @@ def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int
     for label, cmd in items:
         print(f"• {kind}: {label:<22} $ {cmd}")
         try:
-            r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=900)
+            r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
         except FileNotFoundError:
             print(f"  ⚠ command not found — NOT counted as a pass (wire this up): {cmd}")
             continue

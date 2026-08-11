@@ -660,6 +660,41 @@ Why: five-fold revenue-per-employee shifts are the observed frontier; a gamed me
 
 **The six orchestration patterns** (doctrine: E8.8; compose 2–4 per job): classify-and-act (router → specialists) · fan-out-and-synthesize (split, parallel, barrier-merge) · adversarial verification (producer + fresh-eyes skeptic — E3.6) · generate-and-filter (N candidates, kill the failures — make the model commit *late*) · tournament (pairwise comparison beats absolute scoring for taste-work; the bracket lives in deterministic code, not in context) · loop-until-done (spawn until a stop condition fires). Match pattern to failure mode: drift→fan-out · self-preference→adversarial · open-ended→loop-until-done · hard-to-score→tournament. Delegation (the founder's standing order, traveling from 2026-07-30): the accountable mind — all reasoning, judgment, and synthesis — is the strongest available model class; other tiers execute only zero-ambiguity mechanical work under fully-specified briefs; every delegation is disclosed in the turn it happens; cliff-path models stay pinned (E7.3).
 
+### The pilot topology (v1.20 — the Pace Council amendment)
+
+*Seated by the delegated hand on the founder's recorded rulings of
+2026-08-11 (the Pace Council sitting: "Pilot Model A" + "seat the draft
+verbatim by delegation"); measured basis + models in the platform repo's
+`PACE_COUNCIL.md`. This section AMENDS the delegation sentence above:
+clause 2 supersedes "zero-ambiguity mechanical only" for doored work.
+The founder rewords at will; corrections point back, never rewrite.*
+
+1. **The one accountable mind stands.** One orchestrator holds the
+   ledger, the commits, the canon interface, and the conversation with
+   the founder. Every commit is signed by that one hand; a commit body
+   names every agent that touched the arc and what each did. Five hands
+   may touch an arc; ONE signs.
+2. **Spec-bound delegates** (ratifying the practice the founder has
+   watched since D5): a builder may make in-scope engineering judgments
+   within a written spec, provided every judgment is disclosed in its
+   report and every output passes a door before commit.
+   Zero-ambiguity-mechanical remains the standard for undoored work.
+3. **Maker≠checker, made precise for concurrency:** no door lens may
+   share context, author, or transcript with the builder of what it
+   judges, nor with other lenses on the same panel. A door judges a
+   frozen tree; no door runs against a tree its builder is still
+   editing. Doors on different arcs may run concurrently without limit.
+4. **Authorship parallelism is bounded:** at most two arcs in flight,
+   only when their declared file-sets are disjoint; the orchestrator
+   enforces disjointness before launch and serializes the commits; any
+   overlap discovered mid-flight stops the junior arc. The ledger, the
+   gate, canon, and shared files are single-hand forever.
+5. **The tripwire is law:** every pilot-era ADMIT is re-judged by a
+   cold-audit door at +24-48h; one post-ADMIT escape that a serial-era
+   door would plausibly have caught reverts the topology to serial that
+   day, by itself, reported to the founder with the escape attached. No
+   ruling needed to go back to safe; a ruling needed to try again.
+
 ### Named interaction loops
 The recurring choreographies of working with the accountable owner (E16.6), each a self-match **trigger** → the law it enforces. Distinct from E8.3's ratified plan-*shapes* (§18): these are interaction workflows, not plan templates. They compose — KICKOFF feeds the rest; AUTONOMY-CHECKPOINT governs DRIFT-CATCH and DECISION-FORK so reversible work is acted on, not gated; VERIFICATION gates every "done"; RETRO keeps the agreement compounding.
 - **KICKOFF / ORIENT** — a terse named word, unpathed noun, or unconfirmed deploy/ingest target → resolve against the canon and check LOCAL siblings before any generic reading or cloud source; verify the real target; first pass read-only. (E8.1; E8.3.)
@@ -1055,7 +1090,7 @@ def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int
     for label, cmd in items:
         print(f"• {kind}: {label:<22} $ {cmd}")
         try:
-            r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=900)
+            r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
         except FileNotFoundError:
             print(f"  ⚠ command not found — NOT counted as a pass (wire this up): {cmd}")
             continue
@@ -1381,6 +1416,7 @@ All three live in `1_Truth/audits/`, append-only, agent-writable (the E1.4 excep
 | 2026-07-29 | v1.16: **the quiet close + THE DAMPING RULE** (semantic changes owe reviews; wording cures batch; one review per arc; founder attention guarded) — brief rule count-proofed + whole-commit · guard message + line-anchoring · tripwire teeth · null tense · pin re-seated, provenance carried |
 | 2026-07-30 | v1.17: **the covenant slate** — Card stop → harm-alone (re-pinned) · ARC-CLOSE law · cliff-8 + Vision · E16.4 de-contradicted · dispositions in disclosure · lock idiom swept · stall-runner tripwire · charter amended + truly pinned · Vision pin post-A3 |
 | 2026-07-30 | v1.18: **the threshold slate** — second witness office (Witness-Codex, foreign lineage) created + pinned; witness-execution vesting tripwire; arc-close briefs widened (guards + latest witness report); pin-row/guard-constant moves are semantic by definition; ceremonial second control named (counsel; letter's person as alternate); **P0 push channel WIRED** (ntfy, ⚠ pre-vested until the founder's device confirms); first-charter + Initiation + second-charter pins join `verify-pins.sh` |
+| 2026-08-11 | v1.20: **THE PACE COUNCIL** — pilot-topology amendment seated in §21 (one signing hand · spec-bound delegates · maker≠checker for concurrency · ≤2 disjoint arcs · the auto-revert tripwire) + the ruled gate cap landed (timeout 900→1800, ruling 2026-08-08) — both on the founder's recorded card rulings, executed by the delegated hand |
 | 2026-07-30 | v1.19: **THE SIGNAL PASS** — 24 founding-era rows → `3_Engineering.archive.md` (pointers seated); two cuts + three compressions; §21 delegation doctrine travels; worked example → wiki; E10.6 covenant-derived; zero pinned bytes moved |
 
 ---
