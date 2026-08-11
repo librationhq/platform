@@ -16,6 +16,25 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ EMAIL PIECES 1-4 CLOSE — panel lens A ADMIT (2026-08-11,
+> cb40cc3).** The no-eaten-bounce property is STRUCTURAL: every
+> interleaving of the full Delivery/Bounce cross-product ends honest
+> (no resurrection is even constructible — _DLR_MOVE carries no key for
+> it), the 3-attempt bound is PROVEN sufficient from 0070/0088's
+> acyclic edge list (max 2 losses per call), and the collision witness
+> measured 24/24 real CAS losses under full shard load. Lens A's four
+> P3s fold into THE EMAIL TAIL's spec: (F1) a duplicate Bounce takes
+> the loud-refusal path and the tail clause tells it its fact was lost
+> — add the ("email","failed","failed") identity key or branch the
+> tail sentence (the noisiest wrong line on the door once real SNS
+> retries arrive); (F2) the commit overclaimed the refusal sentence
+> (carries now-reads only, not from→attempted); (F3) "a dozen rows" —
+> the witness is two dozen; (F4) pin the exhaustion bound (one unit
+> assertion: longest non-identity _DLR_MOVE path < _DLR_ATTEMPTS) so a
+> future retry edge cannot silently make exhaustion — which answers
+> 200 — reachable again. Panel lens B (the sharded gate) still in
+> judgment. PILOT ARC A (console) OPENS in a worktree.
+
 > **⚡⚡ EIGHT RULINGS + TWO DELEGATED EDITS EXECUTED (2026-08-11, the
 > full-autonomy sitting; every first recommendation taken):**
 > **1 · THE CAP LANDED (v1.20)** — his 2026-08-08 ruling executed by the
