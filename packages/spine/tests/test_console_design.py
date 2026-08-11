@@ -35,13 +35,30 @@ CONSOLE_DIR = REPO / "web" / "src" / "console"
 THE_TWO_VOICES = ("Switzer", "JetBrains Mono")
 
 #: DESIGN.md §3.2 — the ladder is a CLOSED SET. A builder uses a rung, never
-#: a new value. Recorded as-drawn from the candidate (19 rungs; the seven
-#: ±0.5px clusters are flagged §11-A3, not collapsed).
+#: a new value. Recorded as-drawn from the candidate (the seven ±0.5px
+#: clusters are flagged §11-A3, not collapsed).
+#:
+#: **19 RUNGS, AND THE CANDIDATE DRAWS 20 — the one exclusion, named.** The
+#: twentieth is `22px`, used exactly once, at L60 on `.screenhead h2`: the
+#: per-screen title of the six-screen presentation page, which §7.6 lists as
+#: artifact scaffolding that MUST NOT be built. A bare "19" here read as a
+#: miscount of his drawing; it is a product ladder with one excluded value.
 THE_LADDER = {
     "21px", "19px", "18px", "17px", "16.5px", "16px", "15.5px", "15px",
     "14.5px", "14px", "13.5px", "13px", "12.5px", "12px", "11.5px", "11px",
     "10.5px", "10px", "9px",
 }
+
+#: DESIGN.md §2.5 — the ledger's SIZE is part of the law. A pair that
+#: disappears takes its floor with it silently, so the count is pinned and
+#: the narrative in DESIGN.md §2.5 quotes these same numbers.
+LEDGER_PAIRS_PER_THEME = 34
+
+#: DESIGN.md §7.5 — the two durations that are DELIBERATION TIME, not
+#: decoration, and therefore survive `prefers-reduced-motion` (§11-A10).
+SAFETY_DURATIONS = {"--dur-hold-sign": "900ms", "--dur-freeze-throw": "3000ms"}
+SAFETY_MARKER = "[data-safety-motion]"
+_REDUCED_SCOPE = "@media (prefers-reduced-motion: reduce)"
 
 
 # ── WCAG 2.x sRGB relative luminance — the same math the sister repo's
@@ -97,11 +114,76 @@ def resolve(value: str, over: tuple[int, int, int] | None):
     return tuple(round(c * a + o * (1 - a)) for c, o in zip((r, g, b), over))
 
 
+#: DESIGN.md §2.0/§12 — "the palette has exactly one home". The forms a
+#: builder can actually write a colour in, ALL of them: the first cut knew
+#: only `#hex`, `rgb()` and `hsl()`, so `oklch(.7 .1 160)` — which every
+#: current browser renders and every design tool now exports — walked
+#: straight past a guard whose whole claim is that nothing gets past it.
+#: `color-mix` before `color`, and every leg word-anchored, so `oklch` is
+#: not read as an `lch` inside it.
+_COLOUR_FN = re.compile(
+    r"\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color|light-dark)"
+    r"\s*\(", re.I)
+_HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+_VALUE = re.compile(r":\s*([^;{}]+)")
+#: The CSS named set — the other way to write a colour without a function
+#: or a hash. Kept to the unambiguous basics: these are colours in a value
+#: and nothing else, so a false positive costs a rename and a miss costs
+#: an unprovable, unthemeable literal.
+NAMED_COLOURS = frozenset(
+    "aqua black blue fuchsia gray grey green lime maroon navy olive orange "
+    "purple red silver teal white yellow".split())
+
+
+def _colour_literals(text: str) -> list[str]:
+    """Every raw colour in `text` — the one function both callers use.
+
+    A named colour counts when it is the WHOLE value (`color: 'white'`) or a
+    bare word in an unquoted one (`border: 1px solid red`). Inside a quoted
+    string of prose it does not: this console names real buildings, and a
+    guard that fails on `"Silver Creek Hall"` is a guard someone turns off.
+    """
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    found = [m.group(0) for m in _HEX.finditer(text)]
+    found += [m.group(0) for m in _COLOUR_FN.finditer(text)]
+    for value in _VALUE.findall(text):
+        bare = value.strip().strip("'\"").strip()
+        if bare.lower() in NAMED_COLOURS:
+            found.append(bare)
+            continue
+        unquoted = re.sub(r"'[^']*'|\"[^\"]*\"", " ", value)
+        found += [w for w in re.findall(r"[a-zA-Z-]+", unquoted)
+                  if w.lower() in NAMED_COLOURS]
+    return found
+
+
 _LIGHT_SCOPE = "@media (prefers-color-scheme: light)"
 _DECL = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 _PAIR = re.compile(
     r"@contrast-(dark|light)\s+(--[a-z0-9-]+)\s+on\s+(--[a-z0-9-]+)"
     r"\s*>=\s*([\d.]+)\s*--\s*(.+)")
+
+
+def _brace_block(css: str, marker: str) -> str | None:
+    """The brace-matched `{…}` that follows `marker`; None when absent.
+
+    One matcher for the two at-rule blocks this file reads — the light
+    theme's and the reduced-motion override's. `None` is a real answer and
+    every caller must treat it as one: a block that is not there is not a
+    block that is empty.
+    """
+    _, sep, tail = css.partition(marker)
+    if not sep:
+        return None
+    depth = 0
+    for i, ch in enumerate(tail):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return tail[:i]
+    return tail
 
 
 def _themes(css: str) -> dict[str, dict[str, str]]:
@@ -121,20 +203,10 @@ def _themes(css: str) -> dict[str, dict[str, str]]:
     lives inside a comment and is parsed separately, off the raw text.
     """
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    head, _, tail = css.partition(_LIGHT_SCOPE)
+    head, _, _ = css.partition(_LIGHT_SCOPE)
     dark = dict(_DECL.findall(head))
     light = dict(dark)
-    depth, end = 0, None
-    for i, ch in enumerate(tail):
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                end = i
-                break
-    self_test_block = tail[:end] if end is not None else tail
-    light.update(dict(_DECL.findall(self_test_block)))
+    light.update(dict(_DECL.findall(_brace_block(css, _LIGHT_SCOPE) or "")))
     return {"dark": dark, "light": light}
 
 
@@ -156,6 +228,18 @@ class ConsoleContrastLedgerTest(unittest.TestCase):
         themes = {p[0] for p in self.pairs}
         self.assertEqual(themes, {"dark", "light"},
                          f"both themes must be proven; declared: {themes}")
+        # AND THE COUNT IS PINNED. DESIGN.md §2.5 narrates this ledger by
+        # its size ("32 pairs per theme, 64 assertions") and a narrated
+        # number that no machine holds is a number that drifts. A pair
+        # deleted here takes its floor with it in silence; this is what
+        # makes that deletion loud.
+        for theme in ("dark", "light"):
+            n = sum(1 for p in self.pairs if p[0] == theme)
+            self.assertEqual(
+                n, LEDGER_PAIRS_PER_THEME,
+                f"the {theme} ledger declares {n} pairs, not "
+                f"{LEDGER_PAIRS_PER_THEME} — if that is intended, DESIGN.md "
+                f"§2.5's narrative numbers move in the same commit")
 
     def test_both_themes_actually_redeclare_tokens(self):
         # A theme with pairs but no tokens of its own has nothing to check
@@ -197,7 +281,7 @@ class ConsoleContrastLedgerTest(unittest.TestCase):
                     f"{ratio:.2f}:1 — under AA {minimum}:1  ({why.strip()})")
         self.assertEqual(failures, [], "\n  " + "\n  ".join(failures))
 
-    def test_the_two_CURED_defects_are_still_CATCHABLE(self):
+    def test_the_THREE_CURED_defects_are_still_CATCHABLE(self):
         # **THE DOOR.** Every assertion above passes because the palette was
         # cured before the file was written — which is precisely the shape of
         # a witness that proves nothing. This runs the same math on the
@@ -232,6 +316,45 @@ class ConsoleContrastLedgerTest(unittest.TestCase):
         self.assertGreaterEqual(
             contrast_ratio(_hex_rgb("#e2ab55"), strip), 4.5)
 
+        # A9 (L208/L268): the export button's caption — and **the pair A1's
+        # own argument cited as its exculpating evidence.** A1 reasoned that
+        # `.fill small` was an oversight *because its sibling `.sealbtn
+        # small` IS cured at L268*; the sibling's light cure,
+        # rgba(255,255,255,.75), is itself 4.18:1 on the gradient's TOP stop.
+        # The audit found two defects of three and used the third as proof of
+        # the first.
+        top = _hex_rgb("#0f6f5c")
+        self.assertLess(contrast_ratio(resolve("rgba(255,255,255,.75)", top),
+                                       top), 4.5,
+                        "the A9 defect no longer reproduces — this guard has "
+                        "stopped discriminating")
+        for stop in ("--seal", "--seal-deep"):
+            for theme in ("dark", "light"):
+                bg = _hex_rgb(self.themes[theme][stop])
+                self.assertGreaterEqual(
+                    contrast_ratio(
+                        resolve(self.themes[theme]["--on-seal-soft"], bg), bg),
+                    4.5, f"the A9 cure fails on {stop} in {theme}")
+
+    def test_the_TIGHTEST_translucent_pair_is_pinned_to_its_VALUE(self):
+        # **EVERY OTHER ASSERTION IN THIS FILE IS AN INEQUALITY, AND AN
+        # INEQUALITY SURVIVES THE COMPOSITING BEING DELETED.** Drop the alpha
+        # blend and `--on-seal-soft` dark stops being the ink that renders
+        # and becomes flat #04140f, which reads 7.79:1 — a BIGGER number,
+        # comfortably over every `>=` in this file, describing a caption
+        # nobody will ever see. A floor cannot catch that; a value can. This
+        # pins the number itself, on the tightest pair in the ledger — so the
+        # one pair whose margin is worth watching is also the one holding the
+        # compositing in place. (Mutation-verified: neutering `resolve`'s
+        # compositing line moves this to 7.79 and turns it red.)
+        seal = _hex_rgb(self.themes["dark"]["--seal"])
+        self.assertAlmostEqual(
+            contrast_ratio(resolve(self.themes["dark"]["--on-seal-soft"],
+                                   seal), seal),
+            4.64, delta=0.05,
+            msg="--on-seal-soft on --seal (dark) is no longer 4.64:1 — either "
+                "the token moved or the alpha compositing stopped happening")
+
 
 class ConsoleTokenDisciplineTest(unittest.TestCase):
     """DESIGN.md §2 (one home of colour), §3.1 (two voices), §3.2 (ladder)."""
@@ -245,19 +368,84 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         # "The palette has exactly one home." A raw hex in a component is how
         # a design system stops being one — it is invisible to the ledger
         # above, so it can never be proven and never be re-themed.
-        hexes = re.compile(r"#[0-9a-fA-F]{3,8}\b")
-        funcs = re.compile(r"\b(?:rgba?|hsla?)\s*\(")
         offenders = []
         for path in self._console_sources():
-            text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"),
-                          flags=re.S)
             rel = path.relative_to(REPO)
-            offenders += [f"{rel}: raw {m.group(0)} — colour comes from a "
-                          f"--token in console-tokens.css"
-                          for m in hexes.finditer(text)]
-            offenders += [f"{rel}: raw {m.group(0)} colour literal — move it "
-                          f"into a token" for m in funcs.finditer(text)]
+            offenders += [
+                f"{rel}: raw {lit} — colour comes from a --token in "
+                f"console-tokens.css"
+                for lit in _colour_literals(path.read_text(encoding="utf-8"))]
         self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
+
+    def test_the_literal_guard_CATCHES_every_form_it_claims_to(self):
+        # **THE DOOR ON THE GUARD ABOVE, and it is not optional here.**
+        # `web/src/console/` holds exactly ONE file today — the token sheet,
+        # which that scan excludes — so it runs over zero files and reports
+        # green either way. Its regex is the whole of it, and an untested
+        # regex that matches nothing is indistinguishable from a clean tree.
+        for literal in ("#0d0e10", "#0d0e10ff", "#abc", "rgb(1,2,3)",
+                        "rgba(1,2,3,.5)", "hsl(1 2% 3%)", "hsla(1,2%,3%,.5)",
+                        "hwb(90 10% 20%)", "lab(52% 40 60)", "lch(52% 60 40)",
+                        "oklab(.5 .1 .1)", "oklch(.5 .1 200)",
+                        "color(display-p3 1 0 0)",
+                        "color-mix(in oklch, #fff, #000)",
+                        "light-dark(#fff, #000)", "white", "red",
+                        "1px solid teal"):
+            self.assertTrue(
+                _colour_literals(".x { color: %s; }" % literal),
+                f"a builder could write `{literal}` in a component and this "
+                f"guard would not see it")
+        self.assertTrue(_colour_literals("const s = { color: 'white' }"),
+                        "a named colour as a whole JS value is still a colour")
+        # …and it does not cry wolf on what a console legitimately writes.
+        for innocent in ('{ "aria-label": "Silver Creek Hall" }',
+                         ".x { white-space: nowrap; }",
+                         ".x { color: var(--ink); }",
+                         ".x { font: 500 13px/1.7 var(--mono); }",
+                         "/* the amber kicker, on white paper */"):
+            self.assertEqual(_colour_literals(innocent), [],
+                             f"the guard fires on {innocent!r} — a guard that "
+                             f"cries wolf is a guard someone turns off")
+
+    def test_the_two_SAFETY_durations_survive_REDUCED_MOTION(self):
+        # **DESIGN.md §7.5 IS A SAFETY LAW, AND THE SHEET WAS BREAKING IT IN
+        # THE PARAGRAPH THAT STATED IT.** The comment above the block said
+        # the sign-hold and the freeze throw keep their duration because they
+        # are deliberation, not decoration — and the block underneath it set
+        # `.console *` to 1ms !important, which cuts exactly those two. The
+        # 900ms that makes a signature deliberate and the 3000ms that makes a
+        # freeze a decision were deleted for the operator with a vestibular
+        # disorder: the one least able to afford a signature landing by
+        # accident. A comment is not a rule; the exemption is in the selector
+        # and this is what holds it there.
+        css = re.sub(r"/\*.*?\*/", "",
+                     CONSOLE_CSS.read_text(encoding="utf-8"), flags=re.S)
+        tokens = _themes(css)["dark"]
+        for name, value in SAFETY_DURATIONS.items():
+            self.assertEqual(tokens.get(name, "").strip(), value,
+                             f"{name} is deliberation time drawn by the "
+                             f"founder (L500-507) — it is not tunable here")
+        block = _brace_block(css, _REDUCED_SCOPE)
+        self.assertIsNotNone(
+            block, "no prefers-reduced-motion block at all — the sheet "
+                   "stopped honouring reduced motion rather than exempting "
+                   "two things from it")
+        self.assertNotIn(
+            "--dur", block, "the reduced-motion block redeclares a duration "
+                            "token; the two safety durations are reachable "
+                            "that way and must not be")
+        rules = re.findall(r"([^{}]+)\{([^{}]*)\}", block)
+        self.assertTrue(rules, "the reduced-motion block declares nothing")
+        for selectors, body in rules:
+            if not re.search(r"(animation|transition)-duration", body):
+                continue
+            for sel in selectors.split(","):
+                self.assertIn(
+                    SAFETY_MARKER, sel,
+                    f"`{sel.strip()}` cuts durations under reduced motion and "
+                    f"does not exempt {SAFETY_MARKER} — it reaches the "
+                    f"sign-hold and the freeze throw, which DESIGN.md §7.5 "
+                    f"says survive intact")
 
     def test_font_family_is_only_ever_one_of_the_two_voices(self):
         css = CONSOLE_CSS.read_text(encoding="utf-8")

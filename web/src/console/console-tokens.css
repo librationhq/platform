@@ -72,9 +72,24 @@
   --seal-text: #5fcbad;
   --seal-wash: #0c1b18;
   --seal-line: rgba(70, 185, 154, .3);
-  /* the export fill's gradient — L206–208 (dark) / L267 (light) */
+  /* the export fill's gradient — L206–208 (dark) / L267 (light).
+     NOTE (DESIGN.md §11-A12): in DARK the candidate draws the gradient
+     #5fcbad → #46b99a, i.e. (--seal-text → --seal); in LIGHT it draws
+     #0f6f5c → #0d5f4f, i.e. (--seal → --seal-deep). This sheet models
+     BOTH themes as (--seal → --seal-deep), which makes the dark gradient
+     FLAT and drops the founder's lighter dark top stop. Kept as recorded;
+     flagged, not decided. */
   --seal-deep: #46b99a;
   --on-seal: #04140f;
+  /* THE A9 CURE — DESIGN.md §11-A9. The export button's caption
+     (".sealbtn small", L208 dark / L268 light) is the seal register's twin
+     of `.fill small`, and the LIGHT half it was cited as the cure FOR is
+     itself under AA: rgba(255,255,255,.75) on the gradient's TOP stop
+     #0f6f5c computes to 4.18:1. No token expressed it at all, so a builder
+     had to hardcode the literal the §12 guard then rejects. Dark is the
+     founder's own value, as-drawn (it clears both stops at 4.64:1); light
+     is raised to the alpha that clears BOTH stops (4.88:1 / 5.99:1). */
+  --on-seal-soft: rgba(4, 20, 15, .72);
 
   --struct-text: #909bb4;
   --struct-wash: #14161a;
@@ -96,7 +111,9 @@
      on it, and the light override (L266) re-darkens the background without
      re-lighting the amber → #7d590f on #1b1d20 = 2.66:1, under AA, on the
      word "SANDBOX" itself — the non-production marker. Pinned to the dark
-     amber, which reads 10.15:1 on the light strip. FLAGGED. */
+     amber, which reads 8.20:1 on the LIGHT strip (#1b1d20) and 10.19:1 on
+     the dark one (#000000). The 10.15 first recorded here was the DARK
+     strip's number quoted against the light strip's background. FLAGGED. */
   --sandbox-field: #000000;
   --sandbox-ink: #a9b3c9;
   --sandbox-warn: #e2ab55;
@@ -181,6 +198,7 @@
     --seal-line: rgba(15, 111, 92, .3);
     --seal-deep: #0d5f4f;
     --on-seal: #ffffff;
+    --on-seal-soft: rgba(255, 255, 255, .85);  /* the A9 cure, light half */
 
     --struct-text: #4a5670;
     --struct-wash: #eaecee;
@@ -207,8 +225,21 @@
    themes, alpha-compositing translucent inks over their stated background.
 
    The candidate claims "every text pair inside the proven set" (L11). That
-   claim was CHECKED, not taken: 28 of 30 held; the two that did not are
-   --on-acc-soft and --sandbox-warn, cured above and pinned below.
+   claim was CHECKED, not taken, and the check found three defects — the
+   third of which the audit had already touched and mistaken for evidence
+   (A9). Against the candidate's ORIGINAL values, EVERY failure is in LIGHT:
+
+     the 32 pairs/theme audited first  ·  61 of 64 hold (dark 32/32, light
+       29/32) — --on-acc-soft on BOTH accent stops (A1) and --sandbox-warn
+       (A2);
+     the 34 pairs/theme declared here  ·  64 of 68 hold (dark 34/34, light
+       30/34) — the same three, plus --on-seal-soft on the seal gradient's
+       top stop (A9), whose two pairs this ledger did not have.
+
+   All three are cured above and pinned below. Tightest pair in the cured
+   palette: --on-seal-soft on --seal, 4.64:1 dark — the founder's own drawn
+   caption ink, kept as-drawn because it clears. Tightest that no cure
+   created: --alarm-text on --alarm-wash, 5.11:1 light.
 
    SILENCE IS NEVER A PASS: the witness fails on an empty ledger, on a theme
    that redeclares tokens with no pairs, and on a light pair missing its dark
@@ -250,6 +281,8 @@
    @contrast-dark --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
    @contrast-dark --on-seal on --seal >= 4.5 -- the export fill label
    @contrast-dark --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-dark --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-dark --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
    @contrast-dark --sandbox-ink on --sandbox-field >= 4.5 -- the strip
    @contrast-dark --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
 
@@ -283,6 +316,8 @@
    @contrast-light --on-acc-soft on --acc-hi >= 4.5 -- THE SIGNER'S NAME (A1)
    @contrast-light --on-seal on --seal >= 4.5 -- the export fill label
    @contrast-light --on-seal on --seal-deep >= 4.5 -- the export gradient
+   @contrast-light --on-seal-soft on --seal >= 4.5 -- THE EXPORT CAPTION (A9)
+   @contrast-light --on-seal-soft on --seal-deep >= 4.5 -- THE EXPORT CAPTION (A9)
    @contrast-light --sandbox-ink on --sandbox-field >= 4.5 -- the strip
    @contrast-light --sandbox-warn on --sandbox-field >= 4.5 -- "SANDBOX" (A2)
    ========================================================================= */
@@ -420,10 +455,24 @@
 }
 
 /* MOTION CARRIES MEANING OR IT DOES NOT EXIST · L515–518.
-   The sign-hold and the freeze throw KEEP their duration under reduced
-   motion — they are safety, not decoration. */
+   The sign-hold (--dur-hold-sign 900ms) and the freeze throw
+   (--dur-freeze-throw 3000ms) KEEP their duration under reduced motion —
+   they are safety, not decoration (DESIGN.md §7.5).
+
+   AND THE EXEMPTION IS IN THE SELECTOR, because a comment is not a rule:
+   the cut before this one said those two survive and then cut them with a
+   blanket `.console *` at 1ms !important — the deliberation time the
+   founder drew was deleted for exactly the operator least able to afford
+   losing it. An element that spends a SAFETY duration marks itself
+   `data-safety-motion` and the override does not reach it (nor its own
+   ::before/::after — the hold ring is a pseudo-element). Everything else
+   still cuts. The marker, not a class list, because the two components
+   that will carry it are unbuilt and unruled (§11-A7) — marking the
+   BEHAVIOUR invents no component name. DESIGN.md §11-A10. */
 @media (prefers-reduced-motion: reduce) {
-  .console *, .console *::before, .console *::after {
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }

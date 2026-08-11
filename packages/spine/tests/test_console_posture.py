@@ -82,12 +82,16 @@ class SendPostureTest(unittest.TestCase):
         # (0083) — there is no lawful way to clear it between tests, and
         # there should not be. A new tenant gets a pristine switch and a
         # pristine log without anything pretending an act did not happen.
-        self.campus = str(uuid.uuid4())
+        self.campus = self._new_campus()
+        self._seat_global(False)
+
+    def _new_campus(self) -> str:
+        campus = str(uuid.uuid4())
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
                         "display_name, synthetic) VALUES (%s, %s, %s, true)",
-                        (self.campus, f"c-{self.campus[:8]}", "Test Campus"))
-        self._seat_global(False)
+                        (campus, f"c-{campus[:8]}", "Test Campus"))
+        return campus
 
     def tearDown(self):
         self._seat_global(False)
@@ -108,6 +112,10 @@ class SendPostureTest(unittest.TestCase):
     def _posture(self, tenant_id=None):
         return read_send_posture(self.conn,
                                  tenant_id=tenant_id or self.campus)
+
+    def _throw(self, campus, who, why, *, frozen):
+        set_freeze(self.conn, actor_ref=who, reason=why, frozen=frozen,
+                   tenant_id=campus)
 
     def _fence_says_open(self, tenant_id=None) -> bool:
         with self.conn.cursor() as cur:
@@ -189,6 +197,74 @@ class SendPostureTest(unittest.TestCase):
         self.assertEqual(p.thrown_by, "R.Okafor")
         self.assertEqual(p.reason, "gateway returning 500s")
         self.assertIsNotNone(p.at)
+
+    def test_the_ATTRIBUTION_holds_when_episodes_SHARE_A_TIMESTAMP(self):
+        # **THE DEFECT THIS WAS WRITTEN AGAINST WAS LIVE, AND IT IS THE ONE
+        # THE ROW EXISTS TO PREVENT.** `send_freeze_episodes.at` defaults to
+        # `now()` — TRANSACTION start — so every episode written inside one
+        # transaction carries an identical timestamp; `episode_id` is
+        # `gen_random_uuid()`; so `ORDER BY at DESC, episode_id DESC` picked
+        # among tied episodes AT RANDOM. **Measured against the read as
+        # shipped: 21 of these 60 assertions failed** — 12/30 in the first
+        # sequence and 9/30 in the second, every one of them a rail telling a
+        # named operator that a live freeze was thrown by NOBODY. (The tip
+        # distribution of the second sequence, of which this test asserts
+        # only the third class: 13 correct · 12 superseded freeze · 5
+        # unattributed.)
+        #
+        # Two sequences, because the cure's guarantee differs between them
+        # and the weaker one is not hidden:
+        #
+        #   1. THE LAWFUL OPERATOR SEQUENCE — a freeze, then a lift and an
+        #      immediate re-throw in ONE unit of work. Exactly one `frozen`
+        #      episode is newest, so the cured read is DETERMINISTIC and the
+        #      assertion is the strong one: the right human, the right words.
+        #   2. ALL THREE THROWS IN ONE TRANSACTION. Two `frozen` episodes tie
+        #      exactly and no key in the schema orders them, so the cured
+        #      read still cannot say WHICH — the NAMED RESIDUAL (`posture.py`
+        #      `_EPISODE`; the complete cure is a monotonic key, 0084-class).
+        #      What it must never do is report NOBODY beside a live freeze —
+        #      which it did, 5 times in 30 — or the LIFT's words, which the
+        #      shipped read turned into the first failure and a later one
+        #      dropping the guard without the SQL filter would turn into the
+        #      second. Both are asserted; neither is the residual.
+        #
+        # Failures accumulate rather than stopping the run: a random defect
+        # is reported by its RATE, and a witness that dies on run 1 tells the
+        # next reader nothing about how often.
+        first = ("R.Okafor", "gateway returning 500s")
+        lift = ("R.Okafor", "service restored")
+        again = ("D.Rivera", "the gateway is failing again")
+        runs, wrong = 30, []
+        for i in range(runs):
+            campus = self._new_campus()
+            self._throw(campus, *first, frozen=True)
+            with self.conn.transaction():
+                self._throw(campus, *lift, frozen=False)
+                self._throw(campus, *again, frozen=True)
+            p = self._posture(campus)
+            if (p.thrown_by, p.reason) != again:
+                wrong.append(f"run {i}: the lawful sequence's live freeze is "
+                             f"attributed to {p.thrown_by!r} / {p.reason!r}, "
+                             f"not {again[0]!r} / {again[1]!r}")
+
+            campus = self._new_campus()
+            with self.conn.transaction():
+                self._throw(campus, *first, frozen=True)
+                self._throw(campus, *lift, frozen=False)
+                self._throw(campus, *again, frozen=True)
+            p = self._posture(campus)
+            if p.thrown_by is None:
+                wrong.append(f"run {i}: a live freeze reads as unrecorded — "
+                             f"the rail would say 'frozen · no episode "
+                             f"recorded' about an episode that is right there")
+            elif (p.thrown_by, p.reason) == lift:
+                wrong.append(f"run {i}: a live freeze is explained by the "
+                             f"LIFT that ended the previous one — the rail "
+                             f"would print {lift[1]!r} beside a shut switch")
+        self.assertEqual(wrong, [], f"\n  {len(wrong)}/{runs * 2} "
+                                    f"attributions wrong:\n  "
+                                    + "\n  ".join(wrong))
 
     def test_a_GLOBAL_freeze_is_reported_as_the_wider_truth(self):
         set_freeze(self.conn, actor_ref="founder", reason="platform incident",

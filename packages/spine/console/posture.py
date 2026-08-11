@@ -52,21 +52,40 @@ _FENCE = (
     "WHERE f.tenant_id = %(t)s), false) AS frozen_for_campus"
 )
 
-#: **THE LATEST EPISODE OF ONE SCOPE, WHATEVER ITS ACTION.** The first cut
-#: asked for the latest `action = 'frozen'` episode across both scopes, and
-#: `test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON` caught what that
-#: means: after any earlier global freeze has been LIFTED, its `frozen`
-#: episode is still the most recent `frozen` row in the table, so a campus
-#: freeze got attributed to a platform incident that ended hours ago — or, as
-#: the guard below then chose, to nobody at all.
+#: **THE LATEST `frozen` EPISODE OF THIS SCOPE.** Both halves are load-bearing
+#: and each was learned the hard way.
 #:
-#: The episode that explains a switch is the LAST thing that happened to THAT
-#: switch. If that last thing was an `unfrozen`, the switch being frozen now
-#: was not this log's doing, and the honest answer is no attribution.
+#: SCOPE, because the first cut asked across both: after any earlier global
+#: freeze has been LIFTED, its `frozen` episode is still the most recent
+#: `frozen` row in the table, so a campus freeze got attributed to a platform
+#: incident that ended hours ago (`test_a_campus_freeze_carries_its_NAMED_
+#: HUMAN_and_REASON` caught it).
+#:
+#: `action`, because dropping it was measured LIVE and wrong. **`at` DEFAULTs
+#: to `now()`, which is TRANSACTION start — every episode written in one
+#: transaction carries the SAME timestamp, to the microsecond — and
+#: `episode_id` is `gen_random_uuid()`, so `ORDER BY at DESC, episode_id DESC`
+#: resolves that tie by a COIN TOSS.** Measured at 30 lawful
+#: frozen→unfrozen→frozen runs with the three throws in one transaction: 13
+#: correct, 12 attributed to the superseded freeze, 5 attributed to NOBODY —
+#: the read landing on the `unfrozen` row and reporting a live freeze as
+#: unrecorded, which is the branch the class docstring below once called
+#: unmakeable.
+#:
+#: A frozen switch is ALWAYS explained by a `frozen` episode of its own scope,
+#: so asking for one costs nothing and removes the no-attribution answer
+#: entirely. **The residual, named rather than hidden:** among several
+#: `frozen` throws sharing ONE transaction the tie is still a coin toss, so
+#: the reason shown may be a superseded one — both are real, named, and of
+#: this scope, but they are not the same act. The complete cure is a
+#: monotonic per-episode key (0084-class, ordered by insertion rather than by
+#: clock); it is the founder's to queue, and this read gets it for free the
+#: day it lands.
 _EPISODE = """
-SELECT action, actor_ref, reason, at
+SELECT actor_ref, reason, at
 FROM spine.send_freeze_episodes
 WHERE scope = %(s)s
+  AND action = 'frozen'
   AND (%(s)s = 'global' OR tenant_id = %(t)s)
 ORDER BY at DESC, episode_id DESC
 LIMIT 1
@@ -75,8 +94,6 @@ LIMIT 1
 # once per human throw, never per send. This is the first READ of the table;
 # when a campus has enough episodes for a seq scan to show up in the rail's
 # latency, add (tenant_id, at) as 0083 already prescribes.
-# `episode_id DESC` is a determinism tiebreak only: two throws inside one
-# microsecond would otherwise order arbitrarily between runs.
 
 
 class SendPosture(BaseModel):
@@ -101,16 +118,25 @@ class SendPosture(BaseModel):
     #: history, and showing its name beside an open switch reads as a live
     #: one.
     #:
-    #: Also `None` in one other case: a freeze in force whose scope's LAST
-    #: episode is not a `frozen` — i.e. a switch that moved without the log.
-    #: **Measured while writing the witness: that state is UNMAKEABLE in a
-    #: 0083+ database.** Every guard trigger there is `ENABLE ALWAYS`, so not
-    #: even `session_replication_role = replica` can slip a row past them
-    #: (`test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all`). The branch
-    #: survives for a database restored from below 0083, and the surface must
-    #: render it as "frozen · no episode recorded" — never "frozen by —":
-    #: an unattributed freeze is a fact about our record, not a nameless
-    #: human.
+    #: Also `None` in one other case: a freeze in force whose scope has NO
+    #: `frozen` episode at all — a switch that moved without the log.
+    #:
+    #: **THE UNMAKEABLE CLAIM THAT USED TO STAND HERE WAS TRUE OF THE SCHEMA
+    #: AND FALSE OF THIS READ.** What 0083 makes unmakeable is an
+    #: *unrecorded throw*: every guard trigger is `ENABLE ALWAYS`, so not even
+    #: `session_replication_role = replica` slips one past
+    #: (`test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all`, which still
+    #: holds). It could not make this field's `None` unreachable, because the
+    #: read reached it on its own: while the query ranked episodes by a
+    #: timestamp that ties inside a transaction, a live freeze whose episode
+    #: exists could still be read as unattributed — measured 5 times in 30
+    #: (see `_EPISODE`). The schema was never the thing being asserted.
+    #: **What is true now** is that no lawful sequence produces it: this scope
+    #: is frozen, so a `frozen` episode of it exists, so the query finds one.
+    #: The branch survives for a database restored from below 0083, and the
+    #: surface must render it as "frozen · no episode recorded" — never
+    #: "frozen by —": an unattributed freeze is a fact about our record, not a
+    #: nameless human.
     thrown_by: str | None = None
     reason: str | None = None
     at: datetime | None = None
@@ -136,8 +162,8 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
         scope = "global" if posture.frozen_globally else "tenant"
         cur.execute(_EPISODE, {"t": tenant_id, "s": scope})
         row = cur.fetchone()
-        if row and row[0] == "frozen":
-            _, actor_ref, reason, at = row
+        if row:
+            actor_ref, reason, at = row
             posture = posture.model_copy(update={
                 "scope": scope, "thrown_by": actor_ref,
                 "reason": reason, "at": at})

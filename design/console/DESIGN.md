@@ -90,7 +90,7 @@ never be proven and never be re-themed.
 |---|---|---|---|---|
 | `--ink` | `#e8eaed` | `#1b1d20` | Primary text; headings; numbers that matter. | L27, L255 |
 | `--ink-soft` | `#a9b3c9` | `#3a4459` | Secondary prose — the rest of the brief, quoted drafts, entry bodies. | L27, L255 |
-| `--ink-muted` | `#8792ab` | `#46536e` | Captions, meta, attributions, key labels. **The tightest text pair in the system** (5.69:1 dark on `--raised`). | L27, L255 |
+| `--ink-muted` | `#8792ab` | `#46536e` | Captions, meta, attributions, key labels. 5.69:1 dark on `--raised` — the tightest *ink* pair, though not the tightest in the ledger (§2.5). | L27, L255 |
 | `--acc` | `#e8eaed` | `#1b1d20` | The action fill's base. **Note it equals `--ink`** — this is L3 made literal: the accent is not a hue, it is the ink. | L28, L256 |
 | `--acc-hi` | `#ffffff` | `#26282c` | The action fill's gradient top. | L28, L256 |
 | `--on-acc` | `#101214` | `#ffffff` | The label *on* an action fill. | L28, L256 |
@@ -124,6 +124,33 @@ never be proven and never be re-themed.
 > while `--seal-line` and `--acc-line` *are* exactly their register's colour.
 > Kept as-drawn. Flagged §11-A6.
 
+### 2.3b · The six tokens these tables did not name
+
+The tables above were extracted from the candidate's **token block** (L23–L39).
+Six tokens in the shipped sheet come from somewhere else — three lifted out of
+`.sealbtn` (L206–208 / L267–268) and three out of `.sandbox` (L49–55 / L266),
+component rules the token block never hoisted. Two of the six carry a cure
+rather than a drawing (`--sandbox-warn`, §11-A2; `--on-seal-soft`'s light
+half, §11-A9). Until now they existed in the CSS and in no law, which is how a
+token gets re-invented by the next builder — or deleted by one who cannot find
+what it is for.
+
+| Token | Dark | Light | What it is | Cites |
+|---|---|---|---|---|
+| `--seal-deep` | `#46b99a` | `#0d5f4f` | The export fill's gradient **bottom** stop. | L206–208, L267 |
+| `--on-seal` | `#04140f` | `#ffffff` | The label *on* the export fill. | L208, L267 |
+| `--on-seal-soft` | `rgba(4,20,15,.72)` | `rgba(255,255,255,.85)` | The export fill's **caption** — the seal register's twin of `.fill small`. **The light half cures a proven defect: §11-A9.** | L208, L268 |
+| `--sandbox-field` | `#000000` | `#1b1d20` | The non-production strip's ground. | L50, L266 |
+| `--sandbox-ink` | `#a9b3c9` | `#ede9e0` | Its sentence. | L50, L266 |
+| `--sandbox-warn` | `#e2ab55` | `#e2ab55` | The word **SANDBOX** itself. **Theme-independent by cure, not by drawing: §11-A2** — the light theme re-darkened the strip and left the amber light, so the non-production marker fell to 2.66:1. Pinned to the dark amber, which reads **8.20:1** on the light strip and **10.19:1** on the dark one. | L51, L266, §11-A2 |
+
+> **AMBIGUOUS §11-A12 — the dark export gradient is flat.** The candidate
+> draws the export fill as `#5fcbad → #46b99a` in dark (i.e.
+> `--seal-text → --seal`) and `#0f6f5c → #0d5f4f` in light (`--seal →
+> --seal-deep`). The sheet models both as `--seal → --seal-deep`, which is
+> exact in light and **collapses the dark gradient to one colour**. Recorded,
+> not corrected — naming the dark top stop is a choice about his drawing.
+
 ### 2.4 · Hairlines and lift (L4)
 
 | Token | Dark | Light | Use | Cites |
@@ -147,26 +174,45 @@ low-vision operator.
 
 The candidate claims *"every text pair inside the proven set"* (L11). I did
 not take the claim — I computed it (WCAG 2.x sRGB relative luminance, the same
-math the sister repo's `pulse-brand-check.mjs` uses). **30 load-bearing pairs
-× 2 themes.**
+math the sister repo's `pulse-brand-check.mjs` uses).
 
-Result: **28/30 pass AA 4.5:1 in both themes.** Worst passing pair:
-`--ink-muted` on `--raised`, **5.69:1** dark / 7.71:1 light. Two pairs FAILED
-and are cured in §11-A1/A2 — both were light-theme oversights on
-theme-independent surfaces, and both are now pinned by the witness.
+**The ledger declares 34 pairs per theme — 68 assertions.** Run against the
+candidate's **original** values, **64 of 68** hold, and **every failure is in
+light** (dark 34/34, light 30/34):
+
+| Failing pair, on the originals | Measured | Cured as |
+|---|---|---|
+| `--on-acc-soft` on `--acc` (light) | **1.08:1** | §11-A1 |
+| `--on-acc-soft` on `--acc-hi` (light) | **1.20:1** | §11-A1 |
+| `--sandbox-warn` on `--sandbox-field` (light) | **2.66:1** | §11-A2 |
+| `--on-seal-soft` on `--seal` (light) | **4.18:1** | §11-A9 |
+
+**The first audit measured 32 pairs per theme and found three of the four**
+(61/64; light 29/32) — because the ledger it measured had no pair for the
+export button's caption at all. That fourth is A9, and A1's own argument had
+already leaned on it as *evidence*: see §11-A1.
+
+Tightest pair in the cured palette: **`--on-seal-soft` on `--seal`, 4.64:1
+dark** — the founder's own drawn caption ink, kept as-drawn because it clears,
+and pinned to that exact value by the witness (§12). Tightest pair that no
+cure created: **`--alarm-text` on `--alarm-wash`, 5.11:1 light.** *(An earlier
+draft of this section named `--ink-muted` on `--raised` at 5.69:1 dark; that
+is the tightest pair among the inks, not in the ledger.)*
 
 The ledger is **declared as data inside the token sheet**, in the sister
 repo's proven directive form, so the guard reads the law rather than a copy
 of it:
 
 ```
-   @contrast      <fg-token> on <bg-token> >= 4.5   -- why it is load-bearing
-   @contrast-dark <fg-token> on <bg-token> >= 4.5
+   @contrast-dark  <fg-token> on <bg-token> >= 4.5   -- why it is load-bearing
+   @contrast-light <fg-token> on <bg-token> >= 4.5   -- why it is load-bearing
 ```
 
 **Silence is never a pass.** The witness fails if the ledger is empty, if a
-theme redeclares tokens but has no pairs, or if a light pair is not mirrored
-in dark. (`packages/spine/tests/test_console_design.py`.)
+theme redeclares tokens but has no pairs, if a light pair is not mirrored in
+dark — **or if either theme stops declaring exactly 34 pairs**, because a
+deleted pair takes its floor with it quietly and the numbers above would go
+on being quoted. (`packages/spine/tests/test_console_design.py`.)
 
 ---
 
@@ -196,9 +242,12 @@ L372, L428, L275.
 
 ### 3.2 · The ladder (closed set)
 
-The candidate uses **19 distinct font sizes**. They are recorded here as a
-**closed ladder** — a builder may use a rung, never a new value. Product
-rungs only; the artifact's own presentation furniture (§7.4) is excluded.
+The candidate uses **20 distinct font sizes; 19 of them are product.** They
+are recorded here as a **closed ladder** — a builder may use a rung, never a
+new value. The one exclusion, named rather than rounded away: **`22px`**,
+used once, at L60 on `.screenhead h2` — the per-screen title of the
+six-screen presentation page, which §7.6 lists as artifact scaffolding that
+must not be built.
 
 | Rung | Size / line-height | Where it speaks | Cites |
 |---|---|---|---|
@@ -419,7 +468,7 @@ carve-out overrides, *and that override is recorded too*.
 > This is not aspiration — the schema already enforces it. `spine.delivery_projections`
 > carries a `delivery_honesty_ceiling` CHECK forbidding `confirmed_read`
 > except on `in_app`/`push`/`voice`
-> (`db/migrations/0006_approvals_and_projections.sql:107`). **The surface law
+> (`db/migrations/0006_approvals_and_projections.sql:124`). **The surface law
 > and the storage law already agree; the console must not be the layer that
 > breaks the chain.**
 
@@ -553,9 +602,18 @@ right carrying **campus · time · the named seat**: `Meridian Ridge · Tue
 20:04 · desk R. Okafor`. **The operator's name is on screen at all times.**
 
 **Two permanent strips above everything** (L274–275): the black `.sandbox`
-non-production strip, and the `.safety` line. Both are structural — they are
-rendered by the shell, not by any page, exactly as
-`web/src/router.tsx:61–72` already does for the member surface.
+non-production strip, and the `.safety` line. Both are structural — they
+belong to the shell, not to any page.
+
+**Only one of the two exists in `web/src` today, and the missing one is the
+one whose contrast this file cured.** `router.tsx:50, 65` renders
+`<SafetyLine />` from the root route (and again on the stranded route) — that
+is the safety line, structural exactly as this section requires. **No sandbox
+strip is rendered anywhere in `web/src`.** Its three tokens are declared and
+proven (§2.3b), the word `SANDBOX` is the string §11-A2 was cured to keep
+legible, and nothing puts it on a screen yet. The non-production marker is a
+build item, not a done one — and the cure is in place before the strip so the
+strip cannot arrive carrying the defect.
 
 ---
 
@@ -613,6 +671,29 @@ act visibly becomes record (L501–502).
 **The reduced-motion rule is a safety law, not an accessibility courtesy.**
 The 900ms hold and the 3000ms freeze throw are *deliberation time*. They
 survive `prefers-reduced-motion` intact.
+
+**LAW — the exemption is written in the selector, never in a comment.** A
+blanket `prefers-reduced-motion` override (`.console * { animation-duration:
+1ms !important }`) reaches `--dur-hold-sign` and `--dur-freeze-throw` and
+deletes them, whatever the paragraph above it says; the first cut of the token
+sheet stated this law and then broke it three lines later. The rule the sheet
+now carries:
+
+- an element that spends a **safety duration** marks itself
+  **`data-safety-motion`**;
+- **every** duration-cutting selector inside a `prefers-reduced-motion` block
+  excludes that marker — the element *and its own* `::before` / `::after`,
+  because the hold ring is a pseudo-element;
+- nothing inside such a block may redeclare a `--dur-*` token;
+- the two durations keep their drawn values, and the witness pins both
+  (§12).
+
+**Who this protects, exactly:** the operator whose vestibular disorder set
+`prefers-reduced-motion`. Cutting the hold to 1ms for them turns a signature
+that must be *deliberate* into one that lands on a twitch, and turns the
+freeze — the gravest control in the product — into a control with no
+deliberation at all. Reduced motion removes *decoration*; it may not remove
+*ceremony*. The marker itself is flagged §11-A10.
 
 ### 7.6 · What is artifact scaffolding, not product
 
@@ -684,14 +765,14 @@ does not yet expose.
 
 | Screen | Needs | Status |
 |---|---|---|
-| Calm brief, storm cases | the operator queue | **BUILT** — `GET /api/console/queue` → `packages/spine/console/queue.py::read_queue` (`app.py:332`) |
-| Case-room entries + provenance | one card's evidence | **BUILT** — `GET /api/console/cards/{card_id}/evidence` (`app.py:349`) |
+| Calm brief, storm cases | the operator queue | **BUILT** — `GET /api/console/queue` → `packages/spine/console/queue.py::read_queue` (`app.py:340`) |
+| Case-room entries + provenance | one card's evidence | **BUILT** — `GET /api/console/cards/{card_id}/evidence` (`app.py:357`) |
 | Rail `This seat` → `Sends` | `spine.send_policy` + `spine.tenant_send_freeze` | **owed** (phase 1) |
 | Rail `This seat` → `Model breaker` | `spine.provider_health` | **owed** — reader exists (`understand/health_store.py`), no route |
 | Rail `This seat` → `AI spend` | the model-spend ceiling (migration 0080) | **owed** |
 | Rail `This seat` → `Chain` | `spine.chain_state` / `spine.checkpoints` | **owed** (phase 2) |
 | The act card / terms row | `spine.notices` + `spine.approvals` (owner · approval · expiry) | **owed** (phase 2) |
-| Rail `What did not go`; ledger fates | `spine.delivery_projections`, `spine.endpoint_suppressions`, `spine.channel_suppressions` | **owed** (phase 2) |
+| Rail `What did not go`; ledger fates | `spine.delivery_projections`, `spine.channel_suppressions` (0007's `endpoint_suppressions` is DECLARED DEAD — ruling 5, migration 0090; one store for one law) | **owed** (phase 2) |
 | The ledger | `spine.events` (INSERT-only chain) | **owed** (phase 2) |
 | Export sealed proof | `packages/spine/proof/export.py::export_card` | **owed route** (phase 2) — the function exists |
 | Hold to sign | `record_approval`; the §5.6 triad | **owed** (phase 3 — an ACTING surface) |
@@ -706,8 +787,9 @@ Collected so he can rule on them as a set. **Nothing below was decided.**
 
 | # | The ambiguity | My reading | Why I did not decide |
 |---|---|---|---|
-| **A1** | `.fill small` (L71) hardcodes `rgba(16,18,20,.72)`. In **light** theme the fill face is dark (`--acc:#1b1d20`) with white text — so this caption computes to **1.08:1–1.20:1: invisible.** Its sibling `.sealbtn small` (L208) has the identical shape and **is** cured at L268. | An oversight, not intent — the asymmetry with L268 is the evidence. **Cured in the token sheet** as `--on-acc-soft` (the lineage's own `--pl-on-acc-soft` name), per-theme, now pinned by the witness. | It changes a drawn value. But the string it hides is *"signs R. Okafor · reason required · sealed"* — losing the signer's name is a soul failure, so I cured it and flagged it rather than shipping a known-invisible accountability line. **Please confirm.** |
-| **A2** | `.sandbox b` (L51) uses `--warn-text`. The light override (L266) keeps the strip **dark** (`#1b1d20`) but does not re-light the amber → `#7d590f` on `#1b1d20` = **2.66:1**, under AA. The word failing is **"SANDBOX"** — the non-production marker. | The `.sandbox` strip is an **inverted surface in both themes**, so its inks must be theme-independent. Pinned to the dark-theme amber `#e2ab55` (10.15:1 on `#1b1d20`). | Same reason as A1: a cure to a proven, measured failure on a safety-bearing string. **Please confirm.** |
+| **A1** | `.fill small` (L71) hardcodes `rgba(16,18,20,.72)`. In **light** theme the fill face is dark (`--acc:#1b1d20`) with white text — so this caption computes to **1.08:1 / 1.20:1: invisible.** | An oversight, not intent. **Cured in the token sheet** as `--on-acc-soft` (the lineage's own `--pl-on-acc-soft` name), per-theme, now pinned by the witness. | It changes a drawn value. But the string it hides is *"signs R. Okafor · reason required · sealed"* — losing the signer's name is a soul failure, so I cured it and flagged it rather than shipping a known-invisible accountability line. **Please confirm.** |
+| **A1 · CORRECTION** | **The argument printed above was wrong, and the way it was wrong matters more than the conclusion.** It read: *"its sibling `.sealbtn small` (L208) has the identical shape and IS cured at L268, which is the evidence this was an oversight."* The sibling's cure is **itself under AA** — `rgba(255,255,255,.75)` on the export gradient's top stop `#0f6f5c` is **4.18:1** (§11-A9). **The audit found two defects of three and used the third as proof of the first.** | The conclusion survives on its own legs: the light value is invisible, and an invisible accountability line is a soul failure whether or not a sibling was cured. The *evidence* does not survive and is withdrawn. | Recorded rather than quietly rewritten: an audit that cites an unchecked pair as proof is the failure mode the ledger exists to end, and hiding the instance would repeat it. The pair is now IN the ledger, both themes, so the citation can never again be made without being measured. |
+| **A2** | `.sandbox b` (L51) uses `--warn-text`. The light override (L266) keeps the strip **dark** (`#1b1d20`) but does not re-light the amber → `#7d590f` on `#1b1d20` = **2.66:1**, under AA. The word failing is **"SANDBOX"** — the non-production marker. | The `.sandbox` strip is an **inverted surface in both themes**, so its inks must be theme-independent. Pinned to the dark-theme amber `#e2ab55`, which reads **8.20:1** on the light strip (`#1b1d20`) and 10.19:1 on the dark one (`#000000`). *(A first draft of this row quoted 10.15 against the light strip — the dark strip's number, measured against the wrong background and repeated twice.)* | Same reason as A1: a cure to a proven, measured failure on a safety-bearing string. **Please confirm.** |
 | **A3** | 19 font sizes, seven of them ±0.5px apart. | Drawing artefacts; the ladder wants collapsing to ~12 rungs. | Collapsing type is a judgment on his drawing. **Recorded as-drawn.** |
 | **A3b** | No named spacing scale (its lineage has `--pl-s1..s6`). | A 6-rung scale `4·6·10·14·18·24` + `36·48` covers ~90% of as-used values. | Same — structural. Ships as-drawn. |
 | **A4** | The rail exists only on storm (L347); calm has the `.whisper` row instead (L309–312). | The rail **materializes with the storm**; the whisper row is the same information at rest. | Could equally be "the rail is always there and calm just isn't shown with it." |
@@ -716,6 +798,10 @@ Collected so he can rule on them as a set. **Nothing below was decided.**
 | **A6** | `--warn-line` is `rgba(221,160,74,…)` = `#dda04a`, **not** `--warn-text` `#e2ab55` — while `--seal-line`/`--acc-line` *are* exact. | Incidental drift. | Non-text hairline; harmless; not mine to normalize. |
 | **A7** | **THE FREEZE SWITCH IS NEVER DRAWN.** It is specified only by its motion (L504–507) and its readout (L350). | §5.8 records the reading I would build from what *is* specified. | **This is the gravest control in the product** (`CONSOLE_VISION.md` L74–84) and the one screen where "the weight must be most felt". It needs his hand before it gets a face. **Phase 3 is blocked on this.** |
 | **A8** | The ask-well accepts *acts* ("hold everything routine", L314) but the candidate never draws what an act typed into it looks like. | It must raise into a normal `.fill` act with hold + name + reason (§5.9) — it can never commit from the input. | The confirm surface is undrawn. |
+| **A9** | **THE THIRD CONTRAST DEFECT, and the one the audit walked past.** `.sealbtn small` (L208) is the export button's caption. Its light half (L268) is `rgba(255,255,255,.75)` on the gradient's **top** stop `#0f6f5c` = **4.18:1** — under AA. It was in no ledger, and **no token expressed it at all**, so a builder had to hardcode the literal that §12's guard then rejects: the system could not say the export button's caption. | Minted as `--on-seal-soft`, per-theme. **Dark is the founder's own value as-drawn** (`rgba(4,20,15,.72)` — 4.64:1 on both stops, it clears, so it stands). **Light is raised to `.85`** — the alpha that clears BOTH stops (4.88:1 / 5.99:1); `.80` was the bare minimum and left 0.02 of margin. Both pairs, both themes, are now in the ledger (§2.5). | Same class as A1 and A2 — a measured failure on a string that names what the record is (*"a file a skeptic verifies offline"*). Raising the alpha is the smallest change that clears; **the dark value I did not touch**, because it passes and it is his. **Please confirm the light alpha.** |
+| **A10** | **The reduced-motion exemption needs a hook, and the candidate draws none.** §7.5's law — the sign-hold and the freeze throw keep their duration — cannot be expressed by a blanket override, and the two components that will carry it (the hold ring, the freeze throw face) are unbuilt and, for the freeze, unruled (A7). | An attribute, **`data-safety-motion`**, excluded from every duration-cutting selector in the block. A marker on the *behaviour* invents no component name and survives whatever those two components end up being called. | It is a new authoring contract on a sealed surface: from here on a builder must remember to mark. The alternative — naming `.holdring` / `.freezethrow` now — would invent two component names before he has ruled on one of them. **His call on the hook; the law itself is his own words (L515–518).** |
+| **A11** | `.kv .v.warn` exists in the token sheet and **not in the candidate**, which draws only `.kv .v.seal` (L139). | An invented complement, and probably a right one: the rail's `Sends` row is teal when open, and the row has an amber state to be in when it is not — §5.5's law is that teal is earned by the value being the *good* state, which implies a not-good one. | It is a component rule I added, not one he drew. Cheap either way: delete it and the rail loses an amber it may need; keep it and a builder may reach for amber where the state does not earn it. **His eye.** |
+| **A12** | The export fill's **dark** gradient. The candidate draws `#5fcbad → #46b99a` in dark (`--seal-text → --seal`) and `#0f6f5c → #0d5f4f` in light (`--seal → --seal-deep`); the sheet models both as `--seal → --seal-deep`, which is exact in light and leaves **dark flat**. | Incidental — one gradient expressed by two different token pairs across themes, resolved to one pair. | It drops a colour he drew. Naming `--seal-text` as the dark top stop would fix it in one line; that is a change to his gradient. **Recorded as-shipped.** |
 
 ---
 
@@ -724,16 +810,32 @@ Collected so he can rule on them as a set. **Nothing below was decided.**
 `packages/spine/tests/test_console_design.py` — stdlib only, no container, no
 network. It reads `web/src/console/console-tokens.css` and fails RED on:
 
-1. any `@contrast` / `@contrast-dark` pair under its declared floor (real
-   WCAG 2.x relative-luminance math, alpha-composited where the ink is
+1. any `@contrast-dark` / `@contrast-light` pair under its declared floor
+   (real WCAG 2.x relative-luminance math, alpha-composited where the ink is
    translucent);
-2. an **empty** ledger, or a theme that redeclares tokens with no pairs
-   declared against it — *silence is never a pass*;
+2. an **empty** ledger, a theme that redeclares tokens with no pairs declared
+   against it, or **either theme declaring other than 34 pairs** — *silence is
+   never a pass, and neither is a ledger that quietly shrank*;
 3. a light pair **not mirrored** in dark;
-4. regression of **A1** or **A2** — the two proven defects are pinned by name;
-5. a colour literal outside the token sheet (the palette has exactly one
-   home);
-6. a `font-family` that is not one of the two voices.
+4. regression of **A1**, **A2** or **A9** — the three proven defects are
+   re-measured on the candidate's original values and must still fail;
+5. **the tightest translucent pair drifting off its exact value** —
+   `--on-seal-soft` on `--seal` is pinned at **4.64:1 ± 0.05**, not merely
+   ≥ 4.5. Every other assertion here is an inequality, and an inequality
+   cannot tell a composited ink from a raw one: delete the alpha blend and
+   that pair reads 7.79:1 — a *better* number for a colour that is not on
+   the screen;
+6. a colour literal outside the token sheet (the palette has exactly one
+   home) — in **any** form a builder can write one: hex, `rgb`/`hsl`,
+   `hwb`, `lab`/`lch`, `oklab`/`oklch`, `color()`, `color-mix()`,
+   `light-dark()`, or a CSS named colour. That guard runs over zero files
+   today (`web/src/console/` holds only the sheet), so a second test proves
+   the regex itself catches every form and cries wolf on none;
+7. a `font-family` that is not one of the two voices;
+8. **a `prefers-reduced-motion` block that reaches the two safety durations**
+   (§7.5) — every duration-cutting selector must exempt `data-safety-motion`,
+   the block may not redeclare a `--dur-*` token, and `--dur-hold-sign` /
+   `--dur-freeze-throw` are pinned at 900ms / 3000ms.
 
 **Why Python and not vitest:** `web/` sits outside every gate — CI runs
 `python evals/run_evals.py`, whose GATES are three Python commands, and
