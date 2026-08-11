@@ -541,9 +541,15 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
 #: `conn.transaction()` stacks collide on the one connection and destroy
 #: each other: ZERO armings, both callers dead of
 #: `psycopg.errors.OutOfOrderTransactionNesting` ("transaction commit at
-#: the wrong nesting level"), the shared connection left INTRANS — and TWO
-#: permanent orphan `impact_snapshots`, because C1a's seal commits before
-#: the collision. Nobody's apology is sent at all and the
+#: the wrong nesting level"), the shared connection left in a transaction
+#: — and SOMETIMES permanent orphan `impact_snapshots` (the round-4 door
+#: drove this 15 times: two rows twice, one row once, ZERO twelve times —
+#: the seals usually die inside the doomed connection's own still-open
+#: transaction, so "C1a's seal commits before the collision" was the
+#: MINORITY mechanism stated as fact, the round-3 defect class
+#: re-committed inside its own cure). The invariants are the zero armings
+#: (15/15) and the wrecked connection; the permanent-row count is a roll
+#: of timing. Nobody's apology is sent at all and the
 #: operator is handed an opaque psycopg traceback. **The double-text lives
 #: on the OTHER axis — two CONNECTIONS — and the pg lease is what closes
 #: that.** What this lock buys HERE is that ONE confession completes
@@ -662,8 +668,10 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     TO CLAIM, AND THE ROUND-3 DOOR MEASURED THE DIFFERENCE (its P2).**
     With no module lock the two threads' `conn.transaction()` stacks
     collide before either can arm: zero armings, both callers dead of an
-    opaque `OutOfOrderTransactionNesting`, two permanent orphan
-    `impact_snapshots` sealed, and no apology reaching anyone. The act
+    opaque `OutOfOrderTransactionNesting`, sometimes permanent orphan
+    `impact_snapshots` (a timing roll — 3 of 15 door runs left any; the
+    constant above carries the counts), and no apology reaching anyone.
+    The act
     therefore ALSO holds
     `_ONE_CONFESSION_AT_A_TIME`, a module-level `threading.Lock` taken
     OUTSIDE the lease and released after it (that constant carries the
@@ -936,8 +944,9 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         # confessed. Under the lock the connection is quiescent and the
         # reading means what it says. ponytail: the cost is that a
         # bad-mode caller waits behind one in-process confession before
-        # being refused — bounded by a single act, on a path that runs
-        # when a named human has sealed a correction.
+        # being refused — one act deep, NOT time-bounded (the act's own
+        # lease WAITS, so the act ahead has no clock of its own), on a
+        # path that runs when a named human has sealed a correction.
         busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
         if not conn.autocommit or busy:
             raise ValueError(
@@ -967,12 +976,17 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             # this session did not hold what it just took. It is CHECKED
             # after the `finally` block rather than inside it, so a real
             # failure in the act propagates as itself instead of being
-            # masked by a complaint about the lease. The one shape where
-            # this UNLOCK could mask a real error — a poisoned implicit
-            # transaction raising `InFailedSqlTransaction` here, leaving
-            # the real failure as its `__context__` — needed a
-            # non-autocommit connection, which the door at the top of this
-            # lock now refuses. Closed at the door, not narrowed here.
+            # masked by a complaint about the lease. Two shapes could make
+            # this UNLOCK itself raise over the real failure: a poisoned
+            # implicit transaction (`InFailedSqlTransaction`) — needed a
+            # non-autocommit connection, closed at the door above — and a
+            # connection that DIED mid-act (`OperationalError: the
+            # connection is closed`, the round-4 door's measurement),
+            # which no door can refuse in advance. The second is mild by
+            # construction: the masking error IS the death itself, so the
+            # `__context__` chain hides no different failure — named
+            # rather than rounded to "the one shape", because 'one' was
+            # too strong the same way 'ever' once was.
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",

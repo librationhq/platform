@@ -1790,10 +1790,14 @@ class Confession(unittest.TestCase):
         MEASURED IT AND THIS DOCSTRING HAD IT WRONG (its P2).** Run this
         shape with the module lock lifted and the two threads'
         `conn.transaction()` stacks collide before either can arm: ZERO
-        armings, both callers dead of an opaque
+        armings (15/15 door runs), both callers dead of an opaque
         `psycopg.errors.OutOfOrderTransactionNesting`, the shared
-        connection left INTRANS, and TWO permanent orphan
-        `impact_snapshots` (C1a's seal commits before the collision). Not
+        connection left in a transaction, and SOMETIMES permanent orphan
+        `impact_snapshots` — a timing roll, not a law: the round-4 door
+        counted two rows twice, one row once, and ZERO twelve times out
+        of fifteen (the seals usually die inside the doomed connection's
+        own still-open transaction; the first writing here stated the
+        minority mechanism as fact). Not
         one apology reaches anybody. The double-text lives on the OTHER
         axis — two CONNECTIONS — and the lease is what closes that.
 
