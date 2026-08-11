@@ -51,6 +51,8 @@ import json
 import threading
 from datetime import datetime, timedelta, timezone
 
+from psycopg import pq
+
 from packages.spine.criteria.people import (
     Audience, Recipient, dedupe, seal_assessment)
 from packages.spine.notify.compose import (
@@ -532,13 +534,34 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
 #: ONE CONFESSION AT A TIME **INSIDE THIS PROCESS** — the leg the database
 #: lease below cannot carry, and the reason the earlier cure's "CLOSED" was
 #: only half earned. `pg_advisory_lock` is SESSION-scoped and RE-ENTRANT:
-#: two threads sharing ONE connection are BOTH granted it instantly, both
-#: run the whole act, both arm, and the harmed person is texted twice —
-#: and both unlocks return `true`, so even the release check below cannot
-#: see that it happened. (`pipeline.py`'s `_card_lease` carries exactly
-#: this caveat in words; a door forced it there, and the same door's probe
-#: shape is the witness here.) This closes the WITHIN-A-PROCESS half; the
-#: pg lease closes the ACROSS-CONNECTIONS half. Neither is enough alone.
+#: two threads sharing ONE connection are BOTH granted it instantly, so the
+#: lease serialises nothing between them.
+#: **WHAT THAT COSTS WAS MEASURED, AND IT IS NOT THE DOUBLE-TEXT THE FIRST
+#: TWO WRITINGS OF THIS NOTE CLAIMED.** Lift this lock and the two threads'
+#: `conn.transaction()` stacks collide on the one connection and destroy
+#: each other: ZERO armings, both callers dead of
+#: `psycopg.errors.OutOfOrderTransactionNesting` ("transaction commit at
+#: the wrong nesting level"), the shared connection left INTRANS — and TWO
+#: permanent orphan `impact_snapshots`, because C1a's seal commits before
+#: the collision. Nobody's apology is sent at all and the
+#: operator is handed an opaque psycopg traceback. **The double-text lives
+#: on the OTHER axis — two CONNECTIONS — and the pg lease is what closes
+#: that.** What this lock buys HERE is that ONE confession completes
+#: cleanly and the loser is refused BY NAME by the double-arm guard.
+#: (Re-measured after the connection-mode door landed below: with this lock
+#: lifted the loser now usually trips that door instead — 3/3 runs, one
+#: clean confession and one refusal reading `idle=False`. That door reads a
+#: SAMPLE of a connection another thread may be between statements on, so
+#: it is a coincidence of timing, never a replacement for this lock, and it
+#: refuses for the shape rather than naming the confession that already
+#: happened.)
+#: (`pipeline.py`'s `_card_lease` carries the re-entrancy FACT in words and
+#: then explicitly declines to extrapolate from it — "which is a larger
+#: problem than this lock". The extrapolation above is this file's own
+#: measurement, not a caveat borrowed from there; the borrowed part is the
+#: probe shape its door left behind.) This closes the WITHIN-A-PROCESS
+#: half; the pg lease closes the ACROSS-PROCESSES half. Neither is enough
+#: alone.
 #: ponytail: ONE COARSE LOCK — every in-process confession serialises,
 #: not only the ones naming the same correction. A confession follows a
 #: named human sealing a correction, so it is rare, and correctness is the
@@ -634,34 +657,53 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     **AND THE LEASE ALONE WAS HALF THE CURE, WHILE THIS PARAGRAPH
     CLAIMED THE WHOLE (the close-out RE-door's P1).** `pg_advisory_lock`
     is SESSION-scoped and RE-ENTRANT: two threads on ONE connection are
-    BOTH granted it instantly, both run the act, both arm — and both
-    unlocks return `true`, so the release check below cannot even see
-    that it happened. The act therefore ALSO holds
+    BOTH granted it instantly, so between them the lease serialises
+    nothing. **WHAT THAT COSTS IS NOT THE DOUBLE-TEXT THIS PARAGRAPH USED
+    TO CLAIM, AND THE ROUND-3 DOOR MEASURED THE DIFFERENCE (its P2).**
+    With no module lock the two threads' `conn.transaction()` stacks
+    collide before either can arm: zero armings, both callers dead of an
+    opaque `OutOfOrderTransactionNesting`, two permanent orphan
+    `impact_snapshots` sealed, and no apology reaching anyone. The act
+    therefore ALSO holds
     `_ONE_CONFESSION_AT_A_TIME`, a module-level `threading.Lock` taken
     OUTSIDE the lease and released after it (that constant carries the
-    ordering argument and the coarse-lock ceiling).
-    **WHAT IT CLOSES:** ACROSS CONNECTIONS the second call blocks at the
-    lease; WITHIN THIS PROCESS the second thread blocks at the module
-    lock. Either way it proceeds only once the first act's arming is
-    COMMITTED, its guard read (a fresh READ COMMITTED snapshot) sees it,
-    and it refuses by name. CLOSED on both axes, not narrowed — and it
-    took both, which is what the first writing of this paragraph got
-    wrong. Two DIFFERENT corrections hash to different keys and never
-    contend at the lease (they do serialise at the module lock, which is
-    that lock's named ceiling, not a correctness claim).
+    measurement, the ordering argument and the coarse-lock ceiling), so
+    that ONE confession completes cleanly and the loser is refused BY
+    NAME instead of both being destroyed.
+    **WHAT IT CLOSES:** IN THIS PROCESS — however many connections the
+    threads hold — the second call blocks at the module lock, which is
+    outermost; ACROSS PROCESSES it blocks at the lease, which is what the
+    database carries and Python cannot. Either way it proceeds only once
+    the first act's arming is COMMITTED, its guard read (a fresh READ
+    COMMITTED snapshot) sees it, and it refuses by name. CLOSED on both
+    axes, not narrowed — and it took both, which is what the first
+    writing of this paragraph got wrong. Two DIFFERENT corrections hash
+    to different keys and never contend at the lease (they do serialise
+    at the module lock, which is that lock's named ceiling, not a
+    correctness claim).
     **WHAT IT DOES NOT CLOSE, SAID PLAINLY:** nothing structural stands
     under either. A process FORKED mid-act would inherit the parent's
     session lease (one backend, granted re-entrantly) and a fresh copy of
     the module lock, so it is excluded by neither — nothing in this repo
     constructs that, and a psycopg connection does not survive a fork
-    intact, so it is named rather than guarded. The two older escapes
-    stand as they were: the lease is a convention among callers OF THIS
-    FUNCTION, and `notices.correction_event_id` carries no unique index
-    while the row stays MUTABLE AT REST, so a bare UPDATE clearing that
-    column still re-opens the double and erases the tie-back (C1b's
-    seams bullet now names the column for exactly this reason). Schema
-    teeth are a future migration's, and 0087's own header carries the
-    same disclosure.
+    intact, so it is named rather than guarded. The symmetric axis is
+    closed rather than named: there is no ASYNC caller to interleave
+    inside the act, because the act is synchronous Python and `packages/`
+    holds no `async def` or `await` at all (measured; its concurrency is
+    `threading`, and `web/`'s async code is TypeScript that never calls
+    this function). The two older escapes stand as they were: the lease
+    is a convention among callers OF THIS FUNCTION, and
+    `notices.correction_event_id` carries no unique index while the row
+    stays MUTABLE AT REST, so a bare UPDATE clearing that column still
+    re-opens the double and erases the tie-back (C1b's seams bullet now
+    names the column for exactly this reason). Schema teeth are a future
+    migration's, and 0087's own header carries the same disclosure.
+    **AND ONE ESCAPE THAT USED TO STAND HERE IS NOW CLOSED:** a caller
+    handing this act a connection that is inside a transaction — the
+    psycopg3 default among them — made both locks decorative, because the
+    act's every row stayed invisible and the double-arm guard read a
+    world where the confession had not happened. That is refused at the
+    door now (the top of the module lock below), with a witness per leg.
 
     **THE THREE REFUSALS THAT USED TO SEAL AN ORPHAN NOW LAND ABOVE
     C1a's SEAL, AND THAT IS THE WHOLE POINT OF WHERE THEY SIT (the C1c
@@ -829,32 +871,13 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     # space is shared repo-wide, and 64 bits make a cross-key collision
     # vanishing rather than merely unlikely.
     #
-    # **ONE PRECONDITION, NAMED RATHER THAN ENFORCED — say it, so the
-    # next reader is not surprised by it.** On a NON-autocommit
-    # connection the acquire below opens an implicit transaction; a SQL
-    # error in the act would poison it, the `finally`'s unlock would then
-    # raise, and the lease would LEAK — HANGING every later confession of
-    # this correction until that connection is closed, which is the
-    # harmed person's apology denied by a new door. **HANGING, not
-    # refusing**, and the first writing of this line had it wrong: this
-    # WAITS, so a leaked lease is a silent stall, and only a caller that
-    # bounds it from outside with `SET lock_timeout` ever sees a loud
-    # error instead. **AND NOT A SQL ERROR "ANYWHERE", WHICH OVERSTATED
-    # IT:** an error inside a `conn.transaction()` block — C1a's seal,
-    # C1b's whole act, the expiry+arming below — rolls back to that
-    # block's own savepoint and leaves the connection usable, so what can
-    # poison the implicit transaction is only the statements outside one:
-    # the four reads `_authorize_under_the_lease` makes above C1a (the
-    # tenant assert, the freeze read, the correction event, the
-    # double-arm guard) and C1a's own three before it seals.
-    # `pipeline.py`'s `_card_lease` REFUSES such a connection at its own
-    # door after a door measured that exact leak. This one does not,
-    # because it has no production caller yet and every witness drives
-    # it autocommit — so the guard would be unwitnessed law, and this
-    # repo has enough of that. The day C1c gets a real caller, copy
-    # `_card_lease`'s two-leg check (autocommit AND IDLE) with a witness
-    # for each leg; until then this sentence is the whole of the
-    # protection and says so.
+    # **THE CONNECTION-MODE PRECONDITION IS ENFORCED AT THE DOOR BELOW,
+    # SO THE OLD RESIDUAL HERE IS CLOSED BY CONSTRUCTION.** It described a
+    # leaked lease on a non-autocommit connection; the round-3 door
+    # measured something worse and the guard now refuses both shapes
+    # before anything is taken (see it, and its measurement, at the top of
+    # the lock below). The first two writings of this residual described a
+    # reachable world; the door closed it.
     #
     # ponytail: this WAITS (`pg_advisory_lock`), it does not TRY. A
     # waiter has no bound of its own, and that is deliberate — TRY would
@@ -877,6 +900,60 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     # in the `finally` below (and after a failed acquire, so a lease this
     # call never got cannot strand every later confession in the process).
     with _ONE_CONFESSION_AT_A_TIME:
+        # **AN AUTOCOMMIT, IDLE CONNECTION IS A PRECONDITION, AND THE
+        # ROUND-3 DOOR MADE IT WITNESSABLE.** The earlier writing named
+        # this and declined to guard it ("no production caller yet"); the
+        # door then measured what a `psycopg.connect(DSN)` caller — the
+        # psycopg3 DEFAULT — actually gets, and it is not a leaked lease.
+        # The act RUNS TO COMPLETION and RETURNS a notice id while every
+        # row it wrote sits in one never-committed transaction; the
+        # `finally`'s unlock fires anyway, because the lease is
+        # SESSION-scoped and this act spans transactions, so **0 advisory
+        # locks are held while the act is still invisible and the lease
+        # excludes NOBODY.** A second caller then passes the double-arm
+        # guard — a bare SELECT cannot see uncommitted rows — and seals a
+        # SECOND irreversible `impact_snapshot` for one correction before
+        # blocking on `audiences_pkey` against the first act's uncommitted
+        # row (forever, unless it bounded itself with `lock_timeout`). And
+        # if that first transaction rolls back, the confession the caller
+        # was told it had evaporates entirely.
+        # **BOTH LEGS, because neither implies the other** — the lesson
+        # `_card_lease` paid for one package over, whose check and message
+        # shape this mirrors: a caller-held transaction on an AUTOCOMMIT
+        # connection makes the act's writes exactly as invisible (its
+        # `conn.transaction()` blocks become savepoints inside the
+        # caller's), and a non-autocommit connection is not caught by an
+        # IDLE test alone.
+        # **INSIDE THE MODULE LOCK, NOT ABOVE IT, AND THAT IS MEASURED
+        # TOO — the obvious placement was the wrong one.** `conn.info` is
+        # a live reading of a connection another thread may be
+        # mid-statement on: sampled at the top of this function, the
+        # second of two threads sharing one connection read ACTIVE in 6 of
+        # 6 runs, and with the check actually placed up there
+        # `test_TWO_THREADS_on_ONE_connection_confess_ONCE` goes RED 5 of
+        # 5 — the loser refused for the SHAPE (`idle=False`) instead of
+        # being told, by name, that this correction has already been
+        # confessed. Under the lock the connection is quiescent and the
+        # reading means what it says. ponytail: the cost is that a
+        # bad-mode caller waits behind one in-process confession before
+        # being refused — bounded by a single act, on a path that runs
+        # when a named human has sealed a correction.
+        busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
+        if not conn.autocommit or busy:
+            raise ValueError(
+                "a confession needs an AUTOCOMMIT, IDLE connection "
+                f"(autocommit={conn.autocommit}, idle={not busy}): the "
+                "lease below is SESSION-scoped and this act spans several "
+                "transactions, so on a connection already inside one the "
+                "unlock still fires while every row the act wrote is "
+                "uncommitted — the lease then excludes NOBODY and the "
+                "double-arm guard, which can only read committed rows, "
+                "goes blind: a second caller passes it and seals a SECOND "
+                "irreversible impact_snapshot for one correction (measured, "
+                "the round-3 door). This act manages its own transactions "
+                "(C1a's seal, C1b's, and the expiry+arming); what it needs "
+                "from the caller is a connection that is not already in "
+                "one")
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
                         (key,))
@@ -890,12 +967,12 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             # this session did not hold what it just took. It is CHECKED
             # after the `finally` block rather than inside it, so a real
             # failure in the act propagates as itself instead of being
-            # masked by a complaint about the lease — true of the CHECK,
-            # and NOT true of this UNLOCK on a poisoned non-autocommit
-            # connection, where the statement below raises
-            # `InFailedSqlTransaction` and the real error survives only as
-            # its `__context__`. That is the named residual above, from its
-            # other end.
+            # masked by a complaint about the lease. The one shape where
+            # this UNLOCK could mask a real error — a poisoned implicit
+            # transaction raising `InFailedSqlTransaction` here, leaving
+            # the real failure as its `__context__` — needed a
+            # non-autocommit connection, which the door at the top of this
+            # lock now refuses. Closed at the door, not narrowed here.
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",

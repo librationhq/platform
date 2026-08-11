@@ -34,10 +34,11 @@ sorted; checked items are pruned once their proof is in the record.*
 > session advisory lease** (WAIT-not-TRY; outlives the act's
 > transactions — witnessed from a third connection); refusal names
 > every prior notice; the three below-seal refusals named exactly.
-> NAMED RESIDUALS (mine to carry): the lease's non-autocommit
-> precondition guard is unwitnessed law until C1c has a production
-> caller (ceiling + upgrade path in-code); send.py:303's stale 0054
-> citation → the sweep. C1 CLOSE-OUT RE-DOOR PENDING.
+> RESIDUALS SINCE CLOSED (2026-08-11): the non-autocommit
+> precondition is now a GUARD at the door (typed refusal, witnessed,
+> sabotaged three ways — round 3 measured the escape sealing a second
+> irreversible snapshot; the cure measured a returned notice id
+> EVAPORATING on rollback); send.py's 0054 citation fixed to 0081. C1 CLOSE-OUT RE-DOOR PENDING.
 
 > **✅ C1c CURED (2026-08-11) — one sealed correction is confessed ONCE
 > (0087 provenance column + the double-arm guard; stranded retry lawful

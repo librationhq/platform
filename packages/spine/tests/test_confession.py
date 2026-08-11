@@ -1784,18 +1784,27 @@ class Confession(unittest.TestCase):
         WITNESS ABOVE CAN SEE.** Both drive a SECOND CONNECTION, and
         `pg_advisory_lock` excludes CONNECTIONS. Two threads sharing ONE
         connection are one SESSION: both acquires are granted instantly,
-        both acts run, both arm, and the harmed person is texted twice —
-        and both unlocks return `true`, so the release check cannot see it
-        either. `pipeline.py`'s `_card_lease` carries exactly this caveat
-        in words, forced by its own door.
+        so between them the lease serialises nothing.
+
+        **AND WHAT THAT COSTS IS NOT A DOUBLE TEXT — THE ROUND-3 DOOR
+        MEASURED IT AND THIS DOCSTRING HAD IT WRONG (its P2).** Run this
+        shape with the module lock lifted and the two threads'
+        `conn.transaction()` stacks collide before either can arm: ZERO
+        armings, both callers dead of an opaque
+        `psycopg.errors.OutOfOrderTransactionNesting`, the shared
+        connection left INTRANS, and TWO permanent orphan
+        `impact_snapshots` (C1a's seal commits before the collision). Not
+        one apology reaches anybody. The double-text lives on the OTHER
+        axis — two CONNECTIONS — and the lease is what closes that.
 
         So the act ALSO holds a module-level `threading.Lock`, outside the
-        pg lease, and this is the shape that measures it: two threads, ONE
-        connection, one sealed correction. **No parking and no timing
-        race** — with the lock, thread 2 begins only after thread 1's act
-        is COMPLETE, so its guard read (a fresh READ COMMITTED snapshot)
-        sees the committed arming and it refuses BY NAME whichever order
-        the scheduler picked. Without it, both sail through."""
+        pg lease, and this is the shape that measures what it buys: two
+        threads, ONE connection, one sealed correction. **No parking and
+        no timing race** — with the lock, thread 2 begins only after
+        thread 1's act is COMPLETE, so exactly ONE confession completes
+        cleanly, and the loser's guard read (a fresh READ COMMITTED
+        snapshot) sees the committed arming and refuses BY NAME whichever
+        order the scheduler picked."""
         card, notice, _snap, harmed = self._a_signed_notice()
         self._seed_contact(harmed, "+15550179")
         ev = self._sealed_correction(card, notice, [harmed])
@@ -1852,6 +1861,93 @@ class Confession(unittest.TestCase):
                  claimant="c1c-threads", adapter=sms)
         self.assertEqual(sms.sent, ["+15550179"],
                          "the harmed person did not get EXACTLY ONE text")
+
+    def test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door(self):
+        """**THE ESCAPE BOTH LOCKS LEAVE OPEN, AND THE ROUND-3 DOOR
+        MEASURED IT WHOLE.** On psycopg3's DEFAULT connection
+        (`psycopg.connect(DSN)` — NOT autocommit) the act does not fail:
+        it runs to completion and RETURNS a notice id, while every row it
+        wrote sits in one never-committed transaction that nobody outside
+        can see. In that state, measured: the `finally`'s
+        `pg_advisory_unlock` fires anyway — the lease is SESSION-scoped,
+        not transaction-scoped — so **0 advisory locks are held while the
+        act is still invisible, and the lease excludes NOBODY**. A second
+        caller on its own connection then passes the double-arm guard
+        (which can only read committed rows), **seals a SECOND
+        irreversible `impact_snapshot` for one correction**, and dies at
+        `audiences_pkey` on the first act's uncommitted row — or waits
+        there forever, unless it bounded itself with `lock_timeout`. And
+        when the first caller's transaction rolled back, its whole
+        confession evaporated: the notice id it had already returned
+        named nothing.
+
+        So the connection mode is refused at the door, the way
+        `pipeline.py`'s `_card_lease` refuses one. **BOTH LEGS, because
+        neither implies the other** — a non-autocommit connection, and an
+        AUTOCOMMIT one whose caller already holds a transaction (its
+        savepoints are just as invisible and the guard just as blind).
+        Each leg is driven here with the OTHER leg satisfied, so a cure
+        that swapped one for the other goes red."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        ev = self._sealed_correction(card, notice, [harmed])
+        before = self._mint_counts(card)
+        # LEG 1 — non-autocommit, and IDLE: the tenant is set and committed
+        # first, so this connection differs from a lawful one in exactly
+        # one property.
+        plain = psycopg.connect(db_util.DSN)          # psycopg3's DEFAULT
+        try:
+            with plain.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T,))
+            plain.commit()
+            with self.assertRaises(ValueError) as caught:
+                authorize_confession_send(
+                    plain, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+            self.assertIn("autocommit=False", str(caught.exception),
+                          "the refusal does not name the connection mode it "
+                          "refused on")
+            self.assertIn("idle=True", str(caught.exception),
+                          "this connection was NOT idle, so the busy leg "
+                          "could have produced this refusal and the "
+                          "autocommit leg is still unwitnessed")
+        finally:
+            plain.close()
+        # LEG 2 — AUTOCOMMIT, but the caller holds the transaction. The
+        # leg `_card_lease` learned the hard way: `autocommit` alone is a
+        # proxy that is wrong in exactly the case that matters.
+        with self.conn.transaction():
+            with self.assertRaises(ValueError) as caught:
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+            self.assertIn("autocommit=True", str(caught.exception),
+                          "this connection was not autocommit, so the first "
+                          "leg could have produced this refusal and the "
+                          "caller-held-transaction leg is unwitnessed")
+            self.assertIn("idle=False", str(caught.exception),
+                          "the refusal does not name the open transaction it "
+                          "refused on")
+        # AND IT REFUSED BEFORE TAKING ANYTHING — the whole point of a
+        # door: nothing minted, no lease left behind, no module lock left
+        # held for every later confession in this process to wait on.
+        self.assertEqual(self._mint_counts(card), before,
+                         "the refused act minted rows — a snapshot, a notice "
+                         "or an arming — and the snapshot is the write that "
+                         "can never be taken back")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM pg_locks WHERE "
+                        "locktype='advisory'")
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the refusal itself left the lease held, so "
+                             "every later confession of this correction "
+                             "would wait on a lock nobody is using")
+        free = confession_mod._ONE_CONFESSION_AT_A_TIME.acquire(blocking=False)
+        if free:
+            confession_mod._ONE_CONFESSION_AT_A_TIME.release()
+        self.assertTrue(free,
+                        "the refusal left the module lock held — every later "
+                        "confession in this process would block forever")
 
     def test_the_double_arm_refusal_names_EVERY_prior_notice(self):
         """**A REFUSAL THAT LISTS SOME OF THE WORLD IS A REFUSAL THAT
