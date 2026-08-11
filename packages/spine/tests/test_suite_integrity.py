@@ -41,6 +41,17 @@ TESTS = pathlib.Path(__file__).resolve().parent
 #: guard. Matching discover's own pattern is the only way this file
 #: sees exactly what the suite sees; anything narrower is a guard
 #: with a blind spot shaped like a missing underscore.
+#:
+#: **AND `glob`, NOT `rglob`, WHICH IS THE SAME BLIND SPOT ONE AXIS OVER**
+#: (found by the sharded gate's reviewing lens, 2026-08-11, in the runner
+#: that shares this pattern — so it is cured in both files, one class not
+#: one instance). `discover` RECURSES into any directory holding an
+#: `__init__.py`; this does not. A `tests/foo/test_bar.py` would be RUN by
+#: the suite and never scanned here. The depth axis is guarded by
+#: `test_this_guard_can_actually_SEE_the_suite` REFUSING a subpackage
+#: outright rather than by widening to `rglob`: there is none today, and a
+#: loud stop at the door is honest where dotted-name plumbing for an
+#: imaginary shape is not.
 _SUITE_GLOB = "test*.py"
 
 
@@ -271,7 +282,22 @@ class SuiteIntegrityTest(unittest.TestCase):
     def test_this_guard_can_actually_SEE_the_suite(self):
         """The reachability half. A glob that matched nothing, or a scan
         that matched nothing, would make every check above pass over an
-        empty world — which is how a guard becomes decorative."""
+        empty world — which is how a guard becomes decorative.
+
+        **AND THE DEPTH AXIS, WHICH IS THE SAME QUESTION ASKED DOWNWARD.**
+        Every check in this file globs ONE directory. `unittest discover`
+        walks INTO any directory carrying an `__init__.py` (3.11 dropped
+        namespace-package discovery, so that file is exactly the recursion
+        condition), and `evals/statespec_shards.py` — the sharded gate that
+        replaces discovery — walks into none. So a `tests/foo/test_bar.py`
+        would run under one path, be invisible to the other, and be scanned
+        by no guard here. There is no subpackage today (`golden/` holds
+        fixtures and carries no `__init__.py`), and the honest cure for a
+        blind spot with nothing in it is to make it LOUD, not to widen four
+        globs for a shape that does not exist. Whoever adds the first one
+        gets this test, by name, telling them what else must learn dotted
+        module names first.
+        """
         files = list(TESTS.glob(_SUITE_GLOB))
         self.assertGreater(len(files), 10,
                            "the suite glob found almost nothing")
@@ -279,6 +305,14 @@ class SuiteIntegrityTest(unittest.TestCase):
         self.assertGreater(total, 100,
                            "the AST scan stopped finding this repo's tests, "
                            "so every check above is vacuous")
+        self.assertEqual(
+            sorted(p.parent.name for p in TESTS.glob("*/__init__.py")), [],
+            "a test SUBPACKAGE exists under this directory. `unittest "
+            "discover` recurses into it; every guard in this file and the "
+            "whole of evals/statespec_shards.py do not — so its tests are "
+            "unscanned here and missing from the sharded gate, which would "
+            "still print GREEN. Teach both to use dotted module names "
+            "(rglob + `pkg.sub.mod`) before adding one")
 
 
 def _scan(path):

@@ -16,6 +16,33 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚔ LENS B CURED — the gate's own machinery pinned (2026-08-11).**
+> The runner is the FIFTH drift-guarded EXECUTABLE block (a one-byte
+> tamper now reads RED where it read green); discovery divergence
+> REFUSES loudly (a test subpackage stops the gate at the door — both
+> the runner and test_suite_integrity, the CLASS-EDIT); the sweep
+> guard + the concurrency flock + the HEAVY guard each carry standing
+> witnesses (F-5 fired LIVE between my own two pilot arcs mid-cure —
+> the flock's residual honestly named: it cannot bind pre-lock copies
+> in other worktrees until they update); shard children die in process
+> groups on TERM/INT (SIGKILL residual named — curing it means
+> run_evals TERMs first, a canon-block change under review); SPINE_
+> SHARDS clamped; E8.8 cited as a READING. Latent root-fix: ROOT now
+> .resolve()d (a symlinked tests root silently disabled three guards).
+> RE-DOOR PENDING. **FOUNDER ITEMS QUEUED (batch on his next sitting):**
+> **(i) CI BILLING — P1, overdue since 08-07: every "gate green" since
+> is LOCAL-ONLY (gh: "account payments have failed"); his billing
+> hand.** (ii) §22 prose says "the four files below" — now five; one
+> word, master + traveling, his hand (canon body). (iii) THE CONSOLE
+> BATCH: A1/A2 — two light-theme contrast defects CURED in his locked
+> candidate (the signer's name at 1.08:1; the SANDBOX marker at 2.66:1)
+> — confirm the cures; A7 — THE FREEZE SWITCH IS NEVER DRAWN in the
+> candidate (phase 3, the gravest control, blocked on his drawing or
+> his blessing of §5.8's reading); the AUTH line (rec: no ACTING
+> console route ever lands unauthenticated; phase 3's first commit is
+> the session layer); the web-gate row (wiring `npm --prefix web test`
+> into GATES is a gate-definition change — his call).
+
 > **✅ EMAIL PIECES 1-4 CLOSE — panel lens A ADMIT (2026-08-11,
 > cb40cc3).** The no-eaten-bounce property is STRUCTURAL: every
 > interleaving of the full Delivery/Bounce cross-product ends honest
