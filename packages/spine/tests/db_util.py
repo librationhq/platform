@@ -2,13 +2,28 @@
 # duplicated minimally on purpose — the harness stays the gate, tests stay
 # tests; drift between them is caught by both running migration zero).
 # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
+import os
 import subprocess
 import time
 from pathlib import Path
 
 IMAGE = "pgvector/pgvector:pg18"
-CONTAINER = "spine-intake-test-pg"
-PORT = 5501
+
+#: **THE ONE-TEST-PROCESS LAW, KEPT BY GIVING EACH PROCESS ITS OWN DATABASE.**
+#: The law's intent is DB isolation per process — never a global lock on the
+#: number of processes. A worker index names a container and a port, so N
+#: worker processes are still exactly ONE process per database; nothing is
+#: shared and nothing races. `evals/statespec_shards.py` sets this per worker
+#: (the founder's ruled lever 2, 2026-08-11).
+#:
+#: **Worker 0 — the default, i.e. an UNSET env var — is the legacy identity
+#: byte for byte**, so `python3 -m unittest discover -s packages/spine/tests`
+#: run by hand is unchanged: same container name, same 5501. The shard runner
+#: numbers its workers from 1 precisely so it can never collide with a
+#: hand-run legacy suite on the same machine.
+WORKER = int(os.environ.get("SPINE_TEST_WORKER", "0"))
+CONTAINER = "spine-intake-test-pg" + (f"-{WORKER}" if WORKER else "")
+PORT = 5501 + WORKER
 DSN = f"postgresql://postgres:test@127.0.0.1:{PORT}/postgres"
 REPO = Path(__file__).resolve().parents[3]
 MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))

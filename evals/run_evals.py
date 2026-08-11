@@ -48,7 +48,21 @@ GATES: list[tuple[str, str]] = [
     # written completion command as its amendment, disclosed there): the H-5
     # state-spec suite — the explicit-state model checker + every law-pinned
     # case, stdlib-only; the spine's first real test gate.
-    ("spine-statespec", "python3 -m unittest discover -s packages/spine/tests -t ."),
+    # SHARDED 2026-08-11 (the founder's ruled lever 2). The suite's ~19
+    # minutes were never its assertions: 64 `start_db()` call sites each
+    # stand up a container and apply 88 migrations before their first
+    # assert, one after another, and two constants in db_util.py were the
+    # only reason that was serial. Measured on a 10-core machine: 19 min
+    # serial → 291s at 6 workers, the same 968 tests.
+    # The runner splits the modules across worker processes, each
+    # with its OWN container and port (SPINE_TEST_WORKER) — which KEEPS the
+    # one-test-process law rather than bending it: the law asks for DATABASE
+    # ISOLATION PER PROCESS, and there is still exactly one process per
+    # database. Same modules, same asserts, same discovery pattern; only the
+    # process count changed. The runner REFUSES to start unless every
+    # discovered module is assigned to exactly one shard, because a shard
+    # that quietly drops a module runs faster and prints the same word.
+    ("spine-statespec", "python3 evals/statespec_shards.py"),
     # Wired 2026-07-31 (G-5; D-079's disclosed anchor-branch authority;
     # wire-AFTER-proof — the harness ran GREEN on real PostgreSQL before this
     # row existed): the LIVE migration apply + catalog-level RLS proof +
