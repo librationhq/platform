@@ -301,12 +301,20 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # it is built", and it is built; but the two overrides are not
         # one act. Quiet hours are the comfort feature canon explicitly
         # ranks the confession above (ARCHITECTURE.md:635-641). A consent
-        # opt-out is the MEMBER'S OWN revocation, and this repo states in
-        # bold one module over that putting a person back into an
-        # audience they removed themselves is precisely what `0054` makes
-        # impossible. Canon names the WINDOW and never names the opt-out,
-        # so this leg waits for a founder ruling rather than inheriting
-        # one from a sentence about a different feature. It changes
+        # opt-out is the MEMBER'S OWN act — **and the citation that stood
+        # here for its permanence was the wrong migration, corrected now
+        # rather than carried (two doors flagged it).** It said putting a
+        # person back into an audience they removed themselves from is
+        # "precisely what `0054` makes impossible": `0054`/`0055` govern
+        # the revocation of a member's DECLARED DEPENDENCIES, a different
+        # act on a different table, permanent by design. The opt-out on
+        # THIS line is `0081`'s endpoint suppression, where STOP and
+        # START are supersessions of one another — reversible by the
+        # member's own next word (`confession.py`'s Q-38 chapter carries
+        # the same repair). What the wrong citation was propping up
+        # survives without it: canon names the WINDOW and never names the
+        # opt-out, so this leg waits for a founder ruling rather than
+        # inheriting one from a sentence about a different feature. It changes
         # nothing either way on any production path today: every
         # confession `compose_and_approve_confession` composes also
         # carries `safety_adjacent`, so the opt-out override is already

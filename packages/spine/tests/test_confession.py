@@ -26,6 +26,7 @@ the Recipients are built from the harmed members' REAL membership rows so
 import json
 import pathlib
 import sys
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -1777,6 +1778,80 @@ class Confession(unittest.TestCase):
                          "seal, the expiry and the arming unprotected, and "
                          "the double re-opens on the half of the act that "
                          "actually reaches the person")
+
+    def test_TWO_THREADS_on_ONE_connection_confess_ONCE(self):
+        """**THE SESSION LEASE IS RE-ENTRANT, WHICH IS THE HOLE NEITHER
+        WITNESS ABOVE CAN SEE.** Both drive a SECOND CONNECTION, and
+        `pg_advisory_lock` excludes CONNECTIONS. Two threads sharing ONE
+        connection are one SESSION: both acquires are granted instantly,
+        both acts run, both arm, and the harmed person is texted twice —
+        and both unlocks return `true`, so the release check cannot see it
+        either. `pipeline.py`'s `_card_lease` carries exactly this caveat
+        in words, forced by its own door.
+
+        So the act ALSO holds a module-level `threading.Lock`, outside the
+        pg lease, and this is the shape that measures it: two threads, ONE
+        connection, one sealed correction. **No parking and no timing
+        race** — with the lock, thread 2 begins only after thread 1's act
+        is COMPLETE, so its guard read (a fresh READ COMMITTED snapshot)
+        sees the committed arming and it refuses BY NAME whichever order
+        the scheduler picked. Without it, both sail through."""
+        card, notice, _snap, harmed = self._a_signed_notice()
+        self._seed_contact(harmed, "+15550179")
+        ev = self._sealed_correction(card, notice, [harmed])
+        before = self._mint_counts(card)
+        out = []
+
+        def confess():
+            try:
+                out.append(("armed", authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)))
+            except Exception as exc:   # RECORDED, never swallowed: the
+                out.append(("refused", exc))   # refusal IS the evidence
+
+        threads = [threading.Thread(target=confess) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=120)
+        self.assertEqual([t for t in threads if t.is_alive()], [],
+                         "a confession thread never finished — the two "
+                         "locks deadlocked, which is what taking the "
+                         "python lock OUTSIDE the pg lease exists to make "
+                         "impossible")
+        armed = [n for kind, n in out if kind == "armed"]
+        refused = [e for kind, e in out if kind == "refused"]
+        self.assertEqual(len(armed), 1,
+                         f"one sealed correction was confessed {len(armed)} "
+                         f"times by two threads on ONE connection — the "
+                         f"session lease is re-entrant and granted both "
+                         f"(outcomes: {out})")
+        self.assertEqual(len(refused), 1,
+                         f"the second thread neither confessed nor refused "
+                         f"by name (outcomes: {out})")
+        self.assertIsInstance(refused[0], ValueError,
+                              f"the second thread died of something other "
+                              f"than the double-arm refusal: "
+                              f"{refused[0]!r}")
+        self.assertIn("ALREADY been confessed", str(refused[0]),
+                      "the second thread was not refused by the double-arm "
+                      "guard — it lost to something else, and what it lost "
+                      "to is not the thing this witness measures")
+        self.assertIn(str(armed[0]), str(refused[0]),
+                      "the refusal does not name the notice that actually "
+                      "confessed this correction")
+        self.assertEqual(self._mint_counts(card),
+                         (before[0] + 1, before[1] + 1, before[2] + 1),
+                         "two threads left more than ONE sealed audience, "
+                         "notice and arming behind — the snapshot is the "
+                         "write that can never be taken back")
+        sms = SmsAdapter()
+        run_send(self.conn, tenant_id=T,
+                 outbox_id=self._armed_outbox(armed[0]),
+                 claimant="c1c-threads", adapter=sms)
+        self.assertEqual(sms.sent, ["+15550179"],
+                         "the harmed person did not get EXACTLY ONE text")
 
     def test_the_double_arm_refusal_names_EVERY_prior_notice(self):
         """**A REFUSAL THAT LISTS SOME OF THE WORLD IS A REFUSAL THAT
