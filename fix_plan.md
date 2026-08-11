@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ PHASE 1B ADMITTED WHOLE (d295d5e) — phase 2 may build.** The
+> refusal is a machine that reads the DOM (bites per-row on the exact
+> paste; a comment can neither satisfy nor trip it). THIS BLOCK ALSO
+> CURES F7: the earlier 1b entry below is stale — the true tallies are
+> 21 vitest (11 the shell's), THREE §6 sentences cured, the flags live
+> in §11 as A13-A19 (not "the shell report"), and the door verdict is
+> ADMIT. **F1-F9 QUEUED:** F1+F2 land WITH phase 2 (an off-sheet
+> `--fs-*` mint passes the ladder guard; React camelCase inline styles
+> evade the CSS-syntax regexes — and the candidate's own L352 carries
+> an inline font-size, so transcription would walk it in); F3 the
+> tsx comment-stripper (block-strip eats code after a stray `/*` in a
+> // comment; // prose unstripped); F4 my new wrong cite (the rail
+> rows are L349-353, not L348-352 — the commit message repeats it,
+> corrected here); F5 the §10 queue/evidence cites drifted +2 (routes
+> at app.py:342/359 now); F6 P8's prose mis-names its mechanism (a
+> truly empty 200 already failed safe via r.json() rejection; the
+> cured case is a falsy PARSED body — null/0/false/""); F8 a literal
+> family in the font: shorthand's slot passes both guards (predates
+> the cure; the comment above the check names this exact sneak); F9
+> the commit title says P1-P10, the body evidences seven — P7 was the
+> safety-line/light-palette flag (now A19), P9 the message
+> corrections (stated in d295d5e), P10 the §10 map staleness (cured in
+> d295d5e) — their landing sites named here so the numbers resolve.
+> **NEXT: PHASE 2 (the sealed-record surfaces, with F1/F2/F4/F5/F6/F8
+> folded in) + RESTORE-REACH (arc B, on the ratified slate).**
+
 > **✅ PHASE 1B LANDS — the console shell (the first React surface on
 > the seated law).** ConsoleShell.tsx: the .console root, the SANDBOX
 > strip (built at last — the strip whose word A2 was cured to keep
