@@ -1,0 +1,274 @@
+# PILOT ARC A · phase 1 — THE RAIL'S `Sends` ROW. RED-FIRST.
+#
+# The witness to protect is
+# `test_the_display_AGREES_with_the_fences_own_sql`. Every other test here
+# could pass against a read that is confidently wrong in the one way that
+# matters: telling a named human "Sends: open" in seal-teal while the
+# dispatch fence refuses every byte. A console that lies about the switch is
+# worse than a console with no switch row at all, because the operator stops
+# looking.
+#
+# That test does not restate the fence's predicate — restating it is exactly
+# how the two drift apart. It READS THE FENCE'S OWN SQL out of
+# `notify/send.py` (which pilot arc B owns and this arc never edits), runs it,
+# and holds the answer against the posture read. The day the fence changes,
+# this test uses the NEW fence and fails if the display did not follow.
+#
+# **THE FIXTURE MOVES SWITCHES THE LAWFUL WAY, AND THE FIRST RUN IS WHY.**
+# `setUp` originally reset the world with bare `UPDATE`/`DELETE`, and all 8
+# tests ERRORED on 0083's trigger: "the gravest switch is never anonymous …
+# a bare-SQL flip names no human." The schema was right and the fixture was
+# wrong. Everything below moves a switch through `set_freeze`, with a name and
+# a reason, and reads the switch first so it only ever calls on a real move —
+# which is exactly the protocol `notify/freeze.py:41-50` prescribes for "a
+# caller that wants a STATE … a fixture seating the world".
+import pathlib
+import re
+import sys
+import unittest
+import uuid
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.console.posture import read_send_posture  # noqa: E402
+from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+T1 = db_util.TENANT
+SEND_PY = pathlib.Path(__file__).resolve().parents[1] / "notify" / "send.py"
+
+
+def _fence_predicate() -> str:
+    """The fence's own freeze legs, lifted from `notify/send.py`.
+
+    `send.py:161-167` builds them as adjacent string literals inside
+    `_transition`; they are not importable, so they are read as source. The
+    match anchors on the two policy keys rather than on line numbers, so
+    reformatting the file does not silently turn this witness off — and if the
+    legs cannot be found at all this RAISES, because a drift witness that
+    quietly compares nothing is worse than no witness.
+    """
+    src = SEND_PY.read_text(encoding="utf-8")
+    m = re.search(r"freeze_legs = \((.*?)\)\n", src, re.S)
+    if not m:
+        raise AssertionError(
+            "could not find `freeze_legs` in notify/send.py — the fence moved "
+            "and this drift witness is now blind; re-anchor it before "
+            "trusting any green run")
+    legs = "".join(re.findall(r'"([^"]*)"', m.group(1)))
+    if "global_send_freeze" not in legs or "tenant_send_freeze" not in legs:
+        raise AssertionError(f"the extracted fence legs look wrong: {legs!r}")
+    # The legs are a WHERE-clause tail (" AND NOT (global) AND NOT (campus)").
+    # As the predicate of a one-row SELECT they read exactly "may bytes move".
+    return f"SELECT true {legs.strip()}"
+
+
+class SendPostureTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def setUp(self):
+        # A FRESH CAMPUS PER TEST. The episode log is INSERT-only by law
+        # (0083) — there is no lawful way to clear it between tests, and
+        # there should not be. A new tenant gets a pristine switch and a
+        # pristine log without anything pretending an act did not happen.
+        self.campus = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (self.campus, f"c-{self.campus[:8]}", "Test Campus"))
+        self._seat_global(False)
+
+    def tearDown(self):
+        self._seat_global(False)
+
+    def _seat_global(self, frozen: bool) -> None:
+        """Put the platform switch WHERE IT MUST BE, calling only on a move.
+
+        0083 refuses by name a write that puts a switch where it already is,
+        rather than dropping the reason on the floor — so a fixture reads
+        first. `freeze.py:41-50` names this exact protocol.
+        """
+        if read_send_posture(self.conn,
+                             tenant_id=self.campus).frozen_globally != frozen:
+            set_freeze(self.conn, actor_ref="fixture",
+                       reason="seating the world for a test",
+                       frozen=frozen, tenant_id=None)
+
+    def _posture(self, tenant_id=None):
+        return read_send_posture(self.conn,
+                                 tenant_id=tenant_id or self.campus)
+
+    def _fence_says_open(self, tenant_id=None) -> bool:
+        with self.conn.cursor() as cur:
+            cur.execute(_fence_predicate(),
+                        {"t": tenant_id or self.campus})
+            return cur.fetchone()[0]
+
+    # ── the protected witness ────────────────────────────────────────────
+    def test_the_display_AGREES_with_the_fences_own_sql(self):
+        seen = set()
+        steps = [
+            ("seeded — neither switch thrown", lambda: None),
+            ("campus frozen", lambda: set_freeze(
+                self.conn, actor_ref="R.Okafor", reason="provider outage",
+                frozen=True, tenant_id=self.campus)),
+            ("campus AND platform frozen", lambda: set_freeze(
+                self.conn, actor_ref="founder", reason="platform incident",
+                frozen=True, tenant_id=None)),
+            ("platform only", lambda: set_freeze(
+                self.conn, actor_ref="R.Okafor", reason="campus restored",
+                frozen=False, tenant_id=self.campus)),
+            ("reopened", lambda: set_freeze(
+                self.conn, actor_ref="founder", reason="incident closed",
+                frozen=False, tenant_id=None)),
+        ]
+        for label, act in steps:
+            act()
+            display = self._posture().sends_open
+            fence = self._fence_says_open()
+            self.assertEqual(
+                display, fence,
+                f"[{label}] the rail says sends_open={display} while the "
+                f"fence says {fence} — the console would show a state the "
+                f"machine will not honour")
+            seen.add(fence)
+
+        # **AND THE COMPARISON IS NOT VACUOUS.** Without this, a posture
+        # hardwired to True and a fence that never froze would agree at every
+        # step and prove nothing. The sequence must actually have visited
+        # both answers.
+        self.assertEqual(seen, {True, False},
+                         "the sequence never reached both answers — this "
+                         "witness did not discriminate")
+
+    # ── the two asymmetric defaults ──────────────────────────────────────
+    def test_a_campus_that_never_threw_its_switch_is_OPEN(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.tenant_send_freeze "
+                        "WHERE tenant_id = %s", (self.campus,))
+            self.assertEqual(cur.fetchone()[0], 0, "fixture precondition")
+        p = self._posture()
+        self.assertTrue(p.sends_open)
+        self.assertFalse(p.frozen_for_campus)
+
+    def test_a_MISSING_platform_row_reads_as_FROZEN(self):
+        # The fence's other default, and the one a "tidy" read gets
+        # backwards: if the platform row cannot be found, the machine cannot
+        # PROVE sends are permitted, so it refuses. 0083 makes that row's
+        # absence unmakeable, so this asserts the shared COALESCE's direction
+        # rather than deleting a row the database will not let anyone delete.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COALESCE((SELECT (p.value->>'frozen')::boolean"
+                        " FROM spine.send_policy p WHERE p.policy_key = "
+                        "'no_such_key'), true)")
+            self.assertTrue(cur.fetchone()[0],
+                            "the COALESCE default this read shares with the "
+                            "fence is no longer fail-closed")
+
+    # ── the attribution the gravest switch owes ──────────────────────────
+    def test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON(self):
+        set_freeze(self.conn, actor_ref="R.Okafor",
+                   reason="gateway returning 500s", frozen=True,
+                   tenant_id=self.campus)
+        p = self._posture()
+        self.assertFalse(p.sends_open)
+        self.assertTrue(p.frozen_for_campus)
+        self.assertFalse(p.frozen_globally)
+        self.assertEqual(p.scope, "tenant")
+        self.assertEqual(p.thrown_by, "R.Okafor")
+        self.assertEqual(p.reason, "gateway returning 500s")
+        self.assertIsNotNone(p.at)
+
+    def test_a_GLOBAL_freeze_is_reported_as_the_wider_truth(self):
+        set_freeze(self.conn, actor_ref="founder", reason="platform incident",
+                   frozen=True, tenant_id=None)
+        p = self._posture()
+        self.assertFalse(p.sends_open)
+        self.assertTrue(p.frozen_globally)
+        self.assertFalse(p.frozen_for_campus)
+        self.assertEqual(p.scope, "global")
+        self.assertEqual(p.thrown_by, "founder")
+        self.assertEqual(p.reason, "platform incident")
+
+    def test_an_OPEN_switch_shows_NO_episode(self):
+        # A lifted freeze is history. Rendering the last freeze's name and
+        # reason beside an OPEN switch reads as a live freeze — the same class
+        # of lie as showing prepared guidance as delivered.
+        set_freeze(self.conn, actor_ref="R.Okafor", reason="outage",
+                   frozen=True, tenant_id=self.campus)
+        set_freeze(self.conn, actor_ref="R.Okafor", reason="service restored",
+                   frozen=False, tenant_id=self.campus)
+        p = self._posture()
+        self.assertTrue(p.sends_open)
+        self.assertIsNone(p.thrown_by)
+        self.assertIsNone(p.reason)
+        self.assertIsNone(p.at)
+        self.assertIsNone(p.scope)
+        # …and NOTHING was erased. Lifting is a new episode, never a deletion.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT action FROM spine.send_freeze_episodes "
+                        "WHERE tenant_id = %s ORDER BY at", (self.campus,))
+            self.assertEqual([r[0] for r in cur.fetchall()],
+                             ["frozen", "unfrozen"])
+
+    def test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all(self):
+        # **THIS TEST ASSERTS THE OPPOSITE OF WHAT IT FIRST TRIED TO.** It was
+        # written to fabricate a frozen switch with no episode — the pre-0083
+        # state the read still handles — by suspending the trigger with
+        # `session_replication_role = replica`. That ERRORED, and the reason
+        # is better than the test: every guard trigger in 0083 is declared
+        # `ENABLE ALWAYS` (lines 395-409), which is precisely the declaration
+        # that survives replication mode. An anonymous freeze is not merely
+        # refused on the ordinary path; it is UNMAKEABLE.
+        #
+        # So the honest assertion is that the state cannot be reached. The
+        # read's `thrown_by is None` branch stays for a database restored from
+        # below 0083, and that is the only way it can ever be exercised.
+        with self.conn.cursor() as cur:
+            cur.execute("SET session_replication_role = replica")
+            with self.assertRaises(psycopg.errors.RaiseException) as caught:
+                cur.execute("INSERT INTO spine.tenant_send_freeze (tenant_id,"
+                            " frozen) VALUES (%s, true)", (self.campus,))
+            self.assertIn("never anonymous", str(caught.exception))
+        with self.conn.cursor() as cur:
+            cur.execute("SET session_replication_role = origin")
+        # …and the switch is still open, because nothing landed.
+        self.assertTrue(self._posture().sends_open)
+
+    # ── tenancy: the belt is in the WHERE, so prove the WHERE ────────────
+    def test_a_FOREIGN_campus_freeze_does_not_close_THIS_campus(self):
+        # The application connects as a superuser, so RLS does not bind on
+        # this path (`console/queue.py` measured exactly that). The tenant
+        # predicate is therefore load-bearing, and this proves it is there —
+        # BOTH halves: the foreign freeze is invisible here, AND it really did
+        # land for the other campus. Without the second half this passes
+        # against a read that returns "open" unconditionally.
+        other = str(uuid.uuid4())
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s, %s, %s, true)",
+                        (other, f"c-{other[:8]}", "Neighbouring Campus"))
+        set_freeze(self.conn, actor_ref="D.Rivera", reason="their outage",
+                   frozen=True, tenant_id=other)
+        self.assertTrue(self._posture().sends_open,
+                        "a neighbouring campus's freeze closed this seat")
+        foreign = self._posture(other)
+        self.assertFalse(foreign.sends_open,
+                         "the foreign freeze never landed — this test would "
+                         "have proven nothing")
+        self.assertEqual(foreign.thrown_by, "D.Rivera")
+
+
+if __name__ == "__main__":
+    unittest.main()

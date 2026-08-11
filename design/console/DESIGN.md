@@ -1,0 +1,756 @@
+# DESIGN.md — the Libration Operator Console
+
+**Status: LAW.** The founder locked the console design on 2026-08-11 —
+*"Locked — build it"* — on
+[`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`](variants/LOCK-CANDIDATE-the-quiet-cockpit.html)
+(533 lines; every `L<n>` below cites it).
+
+This file is the **extraction** of that artifact into buildable law. It is
+written for a builder who has never opened the HTML: the token tables, the
+component grammar, the layout spine, the states, and the DON'Ts are all here,
+each traceable to the line it came from.
+
+**The structure is the founder's and is SEALED.** Nothing here invents a
+screen, a control, or a hierarchy the candidate does not draw. Where the
+candidate is silent or self-contradictory, this file says **AMBIGUOUS**,
+records my reading, and flags it for his eye — it never quietly decides.
+Every AMBIGUOUS flag is also collected in §11 so he can rule on them as a set.
+
+**What binds above this file:** `3_Engineering.md` (the constitution) and
+`CONSOLE_VISION.md` (the human's six jobs, each mapped to a built API half).
+This file governs *the surface only*. It cannot license a surface that
+overstates what the spine did — §9's DON'Ts are the surface half of the
+covenant, not decoration.
+
+---
+
+## 1 · THE FIVE LAWS (the physics of this console)
+
+The candidate states its own physics in its header comment, L8–L22. These
+five are the whole design; every rule later in this file is one of them made
+specific.
+
+| # | Law | Source |
+|---|-----|--------|
+| **L1** | **Darkness means all is well; illumination means deviation.** The resting console is a dark graphite field with almost nothing lit. Light is a *signal*, spent only where something deviates. | L12, L279 |
+| **L2** | **Chroma is earned by state — never by decoration, never by taste.** Teal only for the sealed record; amber for attention; alarm-red only for truth-of-breakage. A surface with nothing wrong is monochrome. | L13–14, L323 |
+| **L3** | **Interaction is carried by INK, not hue.** No colour means "clickable". The action fill is white ink (`--acc` *is* `--ink`); focus is an ink ring; the hold-to-sign progress is an ink ring. | L15, L28, L501, L512 |
+| **L4** | **Elevation is light, never a border.** Cards lift by a top highlight + a deep soft shadow. Hairlines separate *within* a surface; they never draw a box around one. | L16, L34–35, L76–77 |
+| **L5** | **Two voices, minimal words.** Switzer speaks every human word; JetBrains Mono speaks only what the machine produced. Always the fewest words that are still true. | L17–18, L527 |
+
+**The covenant these serve** (`CONSOLE_VISION.md` L11–13): honest AI · a named
+human always in the loop · proof that earns trust · care for the real person ·
+the machine binds its own power.
+
+---
+
+## 2 · COLOUR TOKENS
+
+**Dark is the primary theme** — the field the design was composed on. Light is
+*derived* and runs **the same physics** (L20, L249). Light is not an
+inversion: the field goes to hueless paper, cards go to white, and the action
+ink flips to near-black — but "elevation is light" and "chroma is earned"
+hold unchanged.
+
+Every value below is **as used**, verbatim.
+
+### 2.0 · The scoping contract
+
+**Every token lives under `.console`, never `:root`.** The candidate uses
+`:root` (L23) because it is a standalone artifact with one surface on the
+page — the platform is not. `web/src/tokens.css` already owns `:root` with
+the member surface's `--lb-*` palette, and two palettes on one root is a
+collision that surfaces as a wrong colour in somebody else's screen. The
+lineage does exactly this for exactly this reason: the demo's
+`pulse-tokens.css` scopes everything under `.pulse` / `.drive` *"so the
+palette cannot leak to any other root."*
+
+**And the palette has exactly one home.** A colour literal anywhere in
+`web/src/console/` other than `console-tokens.css` is a build failure
+(§12) — a hex in a component is invisible to the contrast ledger, so it can
+never be proven and never be re-themed.
+
+### 2.1 · The field (the graphite instrument surface)
+
+| Token | Dark | Light | Meaning | Cites |
+|---|---|---|---|---|
+| `--field` | `#0d0e10` | `#f1f2f4` | The page. The resting state of everything. | L24, L252 |
+| `--raised` | `#17181b` | `#ffffff` | A card's base — the *bottom* of its gradient. | L24, L252 |
+| `--raised-hi` | `#1b1c20` | `#ffffff` | A card's *top* — cards are a vertical gradient `raised-hi → raised`. | L24, L252, L76 |
+| `--sunk` | `#08090b` | `#e5e7ea` | A well: recessed, for machine-authored text the human did not write. | L24, L252, L78 |
+
+> In light the card gradient collapses (`raised-hi` = `raised` = `#ffffff`).
+> That is deliberate: on paper, elevation is carried by the shadow alone
+> (L262–263). Keep the gradient declaration — it is a no-op in light, and
+> removing it would fork the two themes' component CSS.
+
+### 2.2 · Ink (every word, and every interaction)
+
+| Token | Dark | Light | Speaks | Cites |
+|---|---|---|---|---|
+| `--ink` | `#e8eaed` | `#1b1d20` | Primary text; headings; numbers that matter. | L27, L255 |
+| `--ink-soft` | `#a9b3c9` | `#3a4459` | Secondary prose — the rest of the brief, quoted drafts, entry bodies. | L27, L255 |
+| `--ink-muted` | `#8792ab` | `#46536e` | Captions, meta, attributions, key labels. **The tightest text pair in the system** (5.69:1 dark on `--raised`). | L27, L255 |
+| `--acc` | `#e8eaed` | `#1b1d20` | The action fill's base. **Note it equals `--ink`** — this is L3 made literal: the accent is not a hue, it is the ink. | L28, L256 |
+| `--acc-hi` | `#ffffff` | `#26282c` | The action fill's gradient top. | L28, L256 |
+| `--on-acc` | `#101214` | `#ffffff` | The label *on* an action fill. | L28, L256 |
+| `--on-acc-soft` | `rgba(16,18,20,.72)` | `rgba(255,255,255,.75)` | **NEW — cures a proven defect. See §11-A1.** The secondary line inside an action fill (`signs R. Okafor · reason required · sealed`). | derived from L71, L208, L268 |
+| `--acc-line` | `rgba(232,234,237,.22)` | `rgba(27,29,32,.24)` | The underline beneath the sentence that names what needs a human. | L29, L257 |
+| `--acc-wash` | `#1d1f24` | `#e7e9ec` | An active/selected wash. *Declared but unused in the candidate — see §11-A5.* | L29, L257 |
+
+### 2.3 · The earned chroma (L2 — a register may only speak when its state is true)
+
+| Register | Token | Dark | Light | May speak ONLY for | Cites |
+|---|---|---|---|---|---|
+| **Seal** (teal) | `--seal` | `#46b99a` | `#0f6f5c` | the sealed record's own fill (the export button) | L30, L258 |
+| | `--seal-text` | `#5fcbad` | `#0f6f5c` | seal chips, chain-verified values, the one earned tick | L30, L258 |
+| | `--seal-wash` | `#0c1b18` | `#e4f4ec` | a seal-register background | L30, L258 |
+| | `--seal-line` | `rgba(70,185,154,.3)` | `rgba(15,111,92,.3)` | a seal-register hairline | L30, L258 |
+| **Warn** (amber) | `--warn-text` | `#e2ab55` | `#7d590f` | *attention earned by state* — critical kickers, held marks, the correction label, presumption | L32, L260 |
+| | `--warn-wash` | `#1d1610` | `#f5ecdd` | the critical band behind a case that needs a decision | L32, L260 |
+| | `--warn-line` | `rgba(221,160,74,.3)` | `rgba(125,89,15,.32)` | the critical band's edge | L32, L260 |
+| **Alarm** (red) | `--alarm-text` | `#ec8580` | `#b3362e` | **truth-of-breakage ONLY** — the chain broke, tamper shows | L33, L261 |
+| | `--alarm-wash` | `#211112` | `#f8e9e7` | the breakage panel | L33, L261 |
+| **Struct** (grey-blue) | `--struct-text` | `#909bb4` | `#4a5670` | machine-structural labels — panel headings, provenance lines | L31, L259 |
+| | `--struct-wash` | `#14161a` | `#eaecee` | a structural band (the act row under a case; a correction body) | L31, L259 |
+
+> **Alarm is never urgency theatre** (L360). The candidate's own storm screen
+> ships the breakage panel with *nothing to say* — that is the specification,
+> not a placeholder. A console that renders alarm red on a busy-but-working
+> night is in violation of L2.
+
+> **Note (minor drift, recorded not corrected):** `--warn-line`'s RGB triple
+> `(221,160,74)` = `#dda04a`, which is **not** `--warn-text` (`#e2ab55`),
+> while `--seal-line` and `--acc-line` *are* exactly their register's colour.
+> Kept as-drawn. Flagged §11-A6.
+
+### 2.4 · Hairlines and lift (L4)
+
+| Token | Dark | Light | Use | Cites |
+|---|---|---|---|---|
+| `--hair` | `rgba(235,237,240,.09)` | `rgba(23,25,28,.1)` | a real division (under the safety line; the whisper rule) | L25, L253 |
+| `--hair2` | `rgba(235,237,240,.055)` | `rgba(23,25,28,.06)` | a *list* division — between rows that belong together | L25, L253 |
+| `--hair-strong` | `rgba(235,237,240,.18)` | `rgba(23,25,28,.2)` | the `.quiet` button edge; an input edge; the phone bezel | L26, L253 |
+| `--top-hi` | `rgba(255,255,255,.055)` | `rgba(255,255,255,.55)` | the 1px inset top highlight that *is* the lift | L26, L254 |
+| `--sh1` | `0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0,0,0,.85)` | `0 1px 2px rgba(20,22,25,.06), 0 2px 8px rgba(20,22,25,.05)` | a card | L34, L262 |
+| `--sh2` | `0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0,0,0,.9)` | `0 4px 14px rgba(20,22,25,.09), 0 10px 34px rgba(20,22,25,.08)` | the page surface / a phone | L35, L263 |
+
+**Hairlines are never the sole carrier of meaning.** Measured: `--hair-strong`
+against `--raised` is **1.66:1** dark / **1.53:1** light — far under the 3:1
+WCAG non-text floor. That is *lawful* here only because every control it
+bounds also carries `--ink-soft` text at ≥8:1 (`.quiet`, L74–75), so the text
+identifies the control and the hairline is decoration. **A control whose only
+affordance is a hairline is a violation** — it would be invisible to a
+low-vision operator.
+
+### 2.5 · The machine-proven contrast ledger
+
+The candidate claims *"every text pair inside the proven set"* (L11). I did
+not take the claim — I computed it (WCAG 2.x sRGB relative luminance, the same
+math the sister repo's `pulse-brand-check.mjs` uses). **30 load-bearing pairs
+× 2 themes.**
+
+Result: **28/30 pass AA 4.5:1 in both themes.** Worst passing pair:
+`--ink-muted` on `--raised`, **5.69:1** dark / 7.71:1 light. Two pairs FAILED
+and are cured in §11-A1/A2 — both were light-theme oversights on
+theme-independent surfaces, and both are now pinned by the witness.
+
+The ledger is **declared as data inside the token sheet**, in the sister
+repo's proven directive form, so the guard reads the law rather than a copy
+of it:
+
+```
+   @contrast      <fg-token> on <bg-token> >= 4.5   -- why it is load-bearing
+   @contrast-dark <fg-token> on <bg-token> >= 4.5
+```
+
+**Silence is never a pass.** The witness fails if the ledger is empty, if a
+theme redeclares tokens but has no pairs, or if a light pair is not mirrored
+in dark. (`packages/spine/tests/test_console_design.py`.)
+
+---
+
+## 3 · TYPE
+
+### 3.1 · The two voices (L5)
+
+| Token | Value | Speaks | Cites |
+|---|---|---|---|
+| `--ui` | `'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif` | **every human word** — briefs, headings, labels, button faces, prose | L36 |
+| `--mono` | `'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace` | **only what the machine produced** — IDs, timestamps, seals, spend figures, phone numbers, state literals | L37 |
+
+**The rule that decides which:** ask *who authored this string.* A human wrote
+"Tell Cadwell Commons" → Switzer. The machine minted `e-99f2`, `19:42`,
+`$41.63 / $200`, `gateway_accepted`, `555-0199` → Mono. A number a human
+*chose* (the cap of 150) is Switzer; a number the machine *counted* (143
+people) is Switzer too — it is prose about people, not a machine artefact.
+Mono is for machine *identity*, not for arithmetic. Cites: L46–47, L302, L352,
+L372, L428, L275.
+
+> **The third voice.** `CONSOLE_VISION.md` L99–107 names *three* voices — the
+> calm institutional voice, the urgent-but-never-panicked safety voice, and
+> the honest-machine voice. The candidate resolves this **without a third
+> font**: the three voices are carried by *register and placement*, and only
+> two typefaces exist (L17, and the sister repo's guard likewise approves a
+> closed 3-family list). See §4.
+
+### 3.2 · The ladder (closed set)
+
+The candidate uses **19 distinct font sizes**. They are recorded here as a
+**closed ladder** — a builder may use a rung, never a new value. Product
+rungs only; the artifact's own presentation furniture (§7.4) is excluded.
+
+| Rung | Size / line-height | Where it speaks | Cites |
+|---|---|---|---|
+| `--fs-brief` | 21px / 1.62 | the calm brief — the largest thing on a quiet night | L89 |
+| `--fs-count` | 19px / — | the audience number in the act panel | L169 |
+| `--fs-act` | 18px / 1.4 | the act's title; the storm brief | L96, L116 |
+| `--fs-case` | 17px / 1.35 | a case title in the room | L126 |
+| `--fs-brief-m` | 16.5px / 1.55 | the mobile brief | L220 |
+| `--fs-body` | 16px / 1.6 | body default; the bolded term inside `.terms` | L44, L99 |
+| `--fs-entry-l` | 15.5px / 1.4 | a ledger entry's headline | L193 |
+| `--fs-entry` | 15px / — | the action fill's face; draft wells; case-room entries; the ask-well | L69, L97, L157, L109, L225 |
+| `--fs-btn-m` | 14.5px / — | the mobile action fill | L227 |
+| `--fs-link` | 14px / 1.2 | ghost buttons; the safety line; door links; the export fill | L72, L53, L105, L207 |
+| `--fs-note` | 13.5px / — | the grave-act body and its input; a correction's body | L178, L180, L197 |
+| `--fs-meta` | 13px / 1.7 | **the mono meta voice**; `.quiet`; key/value rows; refs; audience lines; fates | L46, L75, L135, L140, L168, L201 |
+| `--fs-caption` | 12.5px / 1.6 | the sandbox strip; the breakage note; the weight-note; the honesty panel; `who` lines | L50, L145, L101, L172, L194 |
+| `--fs-fine` | 12px / — | the export note; a ref's *why*; mobile door links | L209, L143, L229 |
+| `--fs-mast` | 11.5px / — | the masthead meta; mobile terms | L87, L226 |
+| `--fs-kicker` | 11px / 1.6 | **the kicker voice**; rail + panel headings; ledger times; case meta | L47, L133, L166, L192, L127 |
+| `--fs-chip` | 10.5px / — | the fill button's second line; the ledger's verify chip | L71, L189 |
+| `--fs-seal` | 10px / 1.8 | **the seal chip**; provenance lines; correction labels; the export button's second line | L79, L159, L199, L208 |
+| `--fs-seal-m` | 9px / — | the mobile seal chip | L471, L484 |
+
+**Weights: a closed set of three.** `500` (mono meta, quiet labels, `.ghost`),
+`600` (every heading, every button face, `.terms b`, `.needs`), `700` (the
+fate marks `✓ ◦ ✕` only). Cites: L46–47, L60, L69, L91, L204.
+
+**Letter-spacing: a closed set of five.** `.06em` (every uppercase mono
+label — the default), `.08em` (the correction label), `.14em` (the mobile
+screen label), `.2em` (a screen number), `.34em` (**the wordmark only**).
+Cites: L46, L199, L218, L59, L86.
+
+**Uppercase is mono-only.** `text-transform:uppercase` appears exclusively on
+`--mono` classes (L46, L47, L133, L160, L166, L200, L219, L239). **A human
+sentence is never uppercased** — shouting is not a register this console has.
+
+> **AMBIGUOUS §11-A3 — the ±0.5px clusters.** Seven pairs sit half a pixel
+> apart (16.5/16, 15.5/15, 14.5/14, 13.5/13, 12.5/12, 11.5/11, 10.5/10). At
+> these sizes that difference is below perceptual threshold and reads as
+> incidental rather than intentional. My reading: they are drawing artefacts
+> and the ladder wants collapsing to 12 rungs. **I did not collapse them** —
+> that is a judgment on his drawing. Recorded as-drawn; his call.
+
+---
+
+## 4 · THE THREE VOICES — where each speaks
+
+Not three fonts (§3.1). Three *registers*, each with a fixed vocabulary of
+tokens, and a rule about who may raise their voice.
+
+### Voice 1 · The calm institutional voice
+**Owns the brief.** Switzer, `--fs-brief`, `--ink` for the sentence that names
+what needs a human and `--ink-soft` for everything already handled (L89–92).
+It **narrates in whole sentences** and never lists when it can say. It is the
+console's default and largest voice — *on a quiet night it is the entire
+product* (L280).
+
+Its signature move: `.needs` — the clause naming what needs the human is
+**600 weight with a `--acc-line` underline** (L91). Ink, not colour. On the
+storm screen the same clause takes a `--warn-line` underline instead (L117) —
+the register rises, the voice does not.
+
+### Voice 2 · The urgent-but-never-panicked safety voice
+**Owns the critical band and the safety strip.** It earns `--warn-text` and
+`--warn-wash` and *nothing more* — it never takes alarm-red, and it never
+takes size (a critical kicker is 11px, L47/L125). **Urgency is carried by
+band, position, and word order — never by scale.**
+
+Its permanent fixture is the safety line (L275): `Emergency now?` with `911`
+and Campus Safety in **mono**, and the sentence that refuses a false promise —
+*"This console routes notices — it never rescues."* This is the surface half
+of `§5.1a`; it stands above everything, always, on every route.
+
+### Voice 3 · The honest-machine voice
+**Owns provenance, meta, and refusal.** Mono, uppercase, `--fs-kicker` or
+`--fs-seal`, `--struct-text` when structural and `--warn-text` when it is
+admitting a limit. It says `presumed`, `no human has confirmed it`,
+`gateway_accepted is the most this room will claim — never "read"`,
+`contents withheld by law`, `a claim until you act`. Cites: L293, L382, L400,
+L447.
+
+**The design problem `CONSOLE_VISION.md` L104–106 names, and how the candidate
+solves it:** the three coexist because they are *separated by surface*, not by
+volume. The calm voice owns the open field. The safety voice owns bands and
+the top strip. The machine voice owns the *underside* of things — the line
+beneath an entry, the chip beneath a record, the caption beneath a button.
+**No two voices ever compete for the same block.** That is the rule; a screen
+where the machine voice sits inline mid-sentence with the human voice is in
+violation.
+
+---
+
+## 5 · COMPONENT GRAMMAR
+
+### 5.1 · Atoms
+
+| Atom | Spec | Cites |
+|---|---|---|
+| `.fill` — **the act** | `linear-gradient(--acc-hi, --acc)`, `--on-acc` text, **no border**, `--r-md`, 600/15px, padding `13px 22px`, inset top highlight + `0 2px 6px -2px rgba(0,0,0,.4)` | L68–70 |
+| `.fill small` — **the accountability line** | block, 500/10.5px, `--on-acc-soft`, `margin-top:3px`. **Every `.fill` that sends carries one, and it names the signer.** | L71, §11-A1 |
+| `.ghost` — **the gentle alternative** | no background, no border, `--ink-soft`, underline at `4px` offset, 500/14px | L72–73 |
+| `.quiet` — **a lateral move** | transparent, `1px solid --hair-strong`, `--ink-soft`, `--r-md`, 500/13px | L74–75 |
+| `.card` — **a raised thing** | `linear-gradient(--raised-hi, --raised)`, `--r-lg`, `--sh1`, **NO border** | L76–77 |
+| `.well` — **a recessed thing** | `--sunk`, `--r-md`. Holds text the operator did **not** write. | L78 |
+| `.sealchip` — **the record's mark** | `--seal-text`, 500/10px mono, uppercase, `.06em`, `⛓ ` prefix via `::before` | L79–80 |
+| `.meta` / `.kicker` | mono, uppercase, `.06em`; 13px/1.7 and 11px/1.6 | L46–47 |
+
+**The gravest button and the gentlest never wear the same clothes**
+(`CONSOLE_VISION.md` L23–24). Measured in the candidate: `.fill` is a filled
+white-ink slab that *holds*; `.ghost` is an underlined word with no box at
+all; `.quiet` is a hairline outline. Three visibly different weights for
+three different gravities.
+
+### 5.2 · The action row (`.actrow`, L100)
+
+`.fill` + `.ghost` + a **weight-note** — 12.5px `--ink-muted`, max 240px,
+carrying the human consequence in bold ink: **"143 phones will ring. The hold
+is the weight."** (L306).
+
+**LAW: every send act states its human consequence in the action row, in
+people, beside the button.** Not a count in a table — a sentence about phones
+ringing. This is the single most important sentence on the calm screen and it
+is not optional.
+
+### 5.3 · The act card (`.theact`, L94–99)
+
+Order is fixed: **kicker → title → draft well → terms → action row.**
+
+- **kicker** (`--warn-text`): the state and its cost —
+  `Awaiting signature · urgent · overrides quiet hours, recorded` (L295).
+  When an act overrides a policy, **the kicker says so and says it is
+  recorded.**
+- **title**: 600/18px, an imperative in plain words — `Tell Cadwell Commons`.
+- **draft well**: `.well.draftwell`, `--ink-soft`, in **typographic quotes**
+  — the machine's proposed words, visibly not yet the operator's (L297–299).
+- **terms** (L98–99, L300–302): a flex row of the send's whole truth —
+  audience count **bold in `--ink`** with its cap, channel order, expiry, and
+  a mono meta tail carrying the machine's own state:
+  `epoch fresh · 2 stops honored · sent = gateway_accepted`.
+
+**LAW: the terms row is never abbreviated.** Count, cap, channels, expiry, and
+the delivery ceiling all appear before the button. The operator signs a
+*specific set of people* (`CONSOLE_VISION.md` L59–61) and the surface must
+show the set's size and its basis.
+
+### 5.4 · The case card (`.case`, L121–131)
+
+`.band` (title + kicker + mono elapsed) over `.caseact` (audience + `.fill` +
+`.quiet` "Open the case-room").
+
+**`.case.critical`** adds `--warn-wash` behind the band and a `--warn-line`
+under it (L124). **That is the entire visual difference between a critical
+case and a routine one** — a wash and a hairline. No size change, no icon,
+no red. A routine case's kicker drops to `--struct-text` (L339).
+
+### 5.5 · The rail (`.rail`, L132–146) — the console's standing truth
+
+Three cards, in this order, and the order is meaning:
+
+1. **This seat** (L348–353) — `.kv` rows: `Keeper` (the named human),
+   `Sends` (open/frozen), `Model breaker` (open/closed), `AI spend` (mono,
+   spent/ceiling), `Chain` (verified + time). **A `.kv .v.seal` renders
+   `--seal-text` only when the value is the *good* state** (L139) — teal is
+   earned by the state being true, never by the row existing.
+2. **What did not go** (L354–357) — `.ref` rows, each a mark + a count in
+   `--warn-text` and a `--ink-muted` *reason*: suppressed / refused / held.
+   **LAW: no refusal is ever a bare number.** `◦ 2 suppressed` must carry
+   *"they texted STOP — honored ahead of the roster"*. Every mark has a
+   because.
+3. **Truth of breakage** (L358–360) — the alarm register's only home, and it
+   sits there saying it has nothing to say.
+
+**AMBIGUOUS §11-A4:** the rail appears only on the storm screen (L347). Calm
+(Screen 1) has no rail — its equivalents are the `.whisper` door links and one
+seal chip (L309–312). My reading: the rail **materializes with the storm** and
+is not merely hidden on calm; the calm screen's whisper row is the resting
+form of the same information. His call.
+
+### 5.6 · The case-room (Screen 3, L369–416)
+
+`.cr-grid` = `1.5fr 1fr` (evidence | act), stacking under 920px (L154–155).
+
+**The evidence entry (`.entry`, L157–164) — the console's most load-bearing
+component.** Two lines: `.said` (the claim, 15px) and `.prov` (mono, 10px,
+uppercase, `--struct-text` — *provenance and tier*).
+
+Three variants, and the differences are **law, not style**:
+
+| Variant | Renders | Says | Cites |
+|---|---|---|---|
+| *(confirmed)* | plain `--ink` | `confirmed · three agreeing reports · sealed e-99f2 ⛓` | L377–380 |
+| `.presumed` | `.said` **italic**, `--ink-soft`, **dotted** bottom border; `.prov b` in `--warn-text` | `**presumed** · model inference from maintenance records · **no human has confirmed it**` | L161–163, L381–382 |
+| `.withheld` | `.said` in `--ink-soft` | *"Reporter identities withheld from this seat"* + **why**: `you act on the incident, not the person` | L164, L383–384 |
+
+**LAW — presumed ≠ confirmed, on the surface.** A presumed claim *leans* (it
+is italic), it is *underlined dotted* (an unfinished line), and its provenance
+carries the word **presumed** in amber plus an explicit sentence that no human
+has confirmed it. Three independent signals. **A model inference rendered in
+the confirmed style is the gravest surface defect this console can have** —
+it is `CONSOLE_VISION.md` L47–49's "a tier is provenance, never a verdict"
+broken at the last inch.
+
+**LAW — a withheld thing says it is withheld, and why.** Never an absence,
+never a blank. The ledger equivalent (L444–447) shows *that a case exists*,
+its time, and its seal — and states `contents withheld by law`.
+
+**The act panel** (L389–397): the same draft-well → `.audline` → `.fill`
+sequence as §5.3, plus `.capbar` — a 5px `--sunk` track with an `--ink` fill
+showing audience-against-cap (L170–171, L394). Ink, not colour, for a
+proportion.
+
+**The delivery-honesty panel** (L399–403) is a **required fixture** of any
+surface that sends. Its content is law, not copy: `gateway_accepted` is the
+ceiling claim, never "read"; a quiet-hours override is recorded *with the
+class that earned it*; endpoints that said STOP stay honored unless a lawful
+carve-out overrides, *and that override is recorded too*.
+
+> This is not aspiration — the schema already enforces it. `spine.delivery_projections`
+> carries a `delivery_honesty_ceiling` CHECK forbidding `confirmed_read`
+> except on `in_app`/`push`/`voice`
+> (`db/migrations/0006_approvals_and_projections.sql:107`). **The surface law
+> and the storage law already agree; the console must not be the layer that
+> breaks the chain.**
+
+**The grave acts (`.grave`, L174–180, L404–413)** — `<details>` folded shut,
+below everything, behind a hairline. Each opens to a **required reason input**
+and a `.quiet` (never `.fill`) commit. Their summaries state the law in the
+label:
+- `▸ End this notice early — **a recorded act, never an erasure**` → *"The page will say ENDED by name and reason; the original stays sealed."*
+- `▸ Issue a correction — **an event beside the original, never over it**` → *"The correction reaches the same audience through the same machinery."*
+
+**LAW: gravity folds down and slows down.** The gravest acts are *lower on the
+page, folded, slower to open, and require typed reasons* — the inverse of the
+usual "primary action top-right".
+
+### 5.7 · The ledger (Screen 4, L419–453) — the sealed-record read surface
+
+Single column, `max-width:760px`, centred (L184). **Time is the spine**:
+`.lentry` is a `74px | 1fr` grid with a right-aligned **mono** timestamp
+(L190–192).
+
+Every entry: headline → `.who` (**act of *name*** — always attributed) →
+optional body → **`.sealchip` carrying the event id and its sealed time**
+(`e-99b1 · sealed 18:22:40`).
+
+- **A correction** (L437–443) renders `.correction` on `--struct-wash` with a
+  `--warn-text` label `corrects e-9987`, the old text **struck through** in
+  `--ink-muted`, then `→` and the new text. **The original is never removed.**
+  The chip states it *"reached the same audience through the same machinery"*.
+- **Fates** (L432–435) — one row per outcome, each a bold mark + a count + the
+  reason: `✓ 138` in `--seal-text` labelled **"gateway_accepted — the ceiling
+  claim"**; `◦ 2` in `--warn-text` suppressed *at mint*, endpoints that said
+  STOP; `✕ 1` in `--ink-soft` release refused, stale epoch, **re-approved,
+  re-sent**. Note the refusal mark is *ink*, not alarm — a refusal that worked
+  is the system behaving, not breaking (L204).
+- **The export** (L448–452) is the **only** `.fill` in the system that is not
+  ink: `.sealbtn` is a teal gradient (L206–208). It is the one place chroma
+  earns a *fill*, because the act is the record proving itself. Its caption:
+  *"a file a skeptic verifies offline — no database, no trust in us"*, beside
+  a note that the export carries the chain, the Merkle root, and the anchor
+  receipt.
+
+**LAW: the ledger's header states the chain's condition** —
+`chain verified 19:42 · 41 entries · 0 breaks` (L424). Entry count and break
+count are **both** shown; "verified" without "0 breaks" is a soft claim.
+
+### 5.8 · The freeze switch — **specified only by its motion and its readout**
+
+The candidate specifies the freeze switch **twice, and draws it zero times**:
+
+1. **Its motion** (L504–507): a **cover** that lifts over 180ms, then a
+   **throw face** requiring a further **3000ms press** with an ink ring
+   rendered *in the alarm register* — *"the only place alarm ever animates"*.
+2. **Its readout** (L350): the rail's `This seat` card, row `Sends: open`, in
+   `--seal-text` when open.
+
+Everything else — where the switch lives, what its face says, how lifting is
+distinguished from throwing, whether it takes the reason before or after the
+hold — **is not drawn.**
+
+**AMBIGUOUS §11-A7. This is the largest gap in the artifact and it is the
+gravest control in the product** (`CONSOLE_VISION.md` L74–84). My reading,
+for his ruling, built strictly from what *is* specified:
+
+- It lives at the **bottom of the case-room's grave stack** (§5.6's law:
+  gravity folds down), or on its own surface reachable from the rail's
+  `Sends` row.
+- The **cover** is a `.card` face carrying the consequence in the
+  weight-note's voice — *"Every send stops. The ones already held stop too."*
+- Under the cover, the **throw face** is the one `.fill` rendered in the alarm
+  register, with a **required reason input** above it (the schema refuses an
+  unnamed actor or empty reason — `packages/spine/notify/freeze.py:58–60`).
+- The `.fill small` reads `signs <name> · reason required · recorded as an
+  episode`.
+- **Lifting a freeze is the same ceremony as throwing one** — it is a new
+  episode, never an erasure (`freeze.py:26–27`).
+
+**What the design must make unmissable** (`CONSOLE_VISION.md` L81–84): the
+switch records *what* and *when* — the named human and the reason are the
+design's job to demand. The spine now demands them too (migration 0083); the
+surface must not offer a path that the schema will refuse.
+
+**I did not build the freeze switch and did not invent its face.** It is
+phase 3, and it needs his ruling first.
+
+### 5.9 · The ask-well (`.askwell`, L107–112, L313–316)
+
+A `--sunk` input + an ink `.go` button, **at the bottom of the calm screen**,
+placeholder: `Ask, or act — "who's unreached?" · "hold everything routine"`.
+
+The law is in the founder's own caption (L280): **"asking is free; acting
+signs your name."** The ask-well may answer freely; anything that *acts* must
+raise the act into a `.fill` with a hold, a name, and a reason. **A natural-
+language act must never commit from inside the input.**
+
+---
+
+## 6 · THE SPINE (layout)
+
+| Rule | Value | Cites |
+|---|---|---|
+| Page max width | **1040px**, `padding:0 24px` | L63 |
+| The reading column (calm brief, act card, ask-well) | **640px**, centred | L85, L88, L107 |
+| The act card | max **600px** | L94 |
+| The storm brief | max **720px** | L116 |
+| The ledger column | max **760px**, centred | L184 |
+| Storm room | `1fr 288px` (content | rail), collapses to `1fr` at **920px** | L119–120 |
+| Case-room | `1.5fr 1fr`, collapses to `1fr` at **920px** | L154–155 |
+| A card's body padding | `14px 16px` (rail) · `16px 18px` (panel) · `20px 22px` (act) | L132, L165, L94 |
+| Calm page padding | `64px 32px 56px` | L83 |
+| Storm / case-room / ledger padding | `36px 32px 48px` | L115, L149, L183 |
+| Radii | `--r-sm:7px` · `--r-md:11px` · `--r-lg:14px` · `--r-xl:20px` | L39 |
+
+**Radius means scale, and the mapping is fixed:** `--r-sm` inputs inside a
+folded act; `--r-md` buttons, wells, washes; `--r-lg` cards; `--r-xl` the page
+surface. Cites L179, L69/L78, L77, L65.
+
+**Spacing.** The candidate's px values cluster on a **2px grid with a
+6/10/14/16/18 core** (`14px` is by far the most used — 22 occurrences; then
+`16px`, `12px`, `10px`). Section gaps are `36px`/`44px`/`48px`; the whisper
+row sits `48px` below the act (L103).
+
+> **AMBIGUOUS §11-A3b:** the candidate does not use a named spacing scale
+> (unlike its lineage, which has `--pl-s1..s6`). My reading is that a 6-rung
+> scale `4 · 6 · 10 · 14 · 18 · 24` plus section rungs `36 · 48` covers ~90%
+> of as-used values, but **collapsing his spacing is a structural edit** and I
+> did not make it. Phase 1 ships the values as-drawn.
+
+**The masthead** (L84–87, L282–285): wordmark left (`600/15px`, **`.34em`
+tracking** — the wordmark's tracking is unique and reserved), and a mono meta
+right carrying **campus · time · the named seat**: `Meridian Ridge · Tue
+20:04 · desk R. Okafor`. **The operator's name is on screen at all times.**
+
+**Two permanent strips above everything** (L274–275): the black `.sandbox`
+non-production strip, and the `.safety` line. Both are structural — they are
+rendered by the shell, not by any page, exactly as
+`web/src/router.tsx:61–72` already does for the member surface.
+
+---
+
+## 7 · STATES
+
+### 7.1 · Empty — **the product's best state**
+The calm screen *is* the empty state (L279–280): one paragraph, one seal, at
+most one act. **There is no "no data" illustration and no zero-state card.**
+Nothing to do is expressed as a *sentence in the calm voice*, and the correct
+rendering of a perfect night is a nearly dark page. Never invent filler to
+occupy the space.
+
+### 7.2 · Loading — **materialize, never spin**
+The candidate specifies no spinner anywhere. The transition into structure is
+the *materialize* (L496–499): cases fade-rise 12px over **260ms**, staggered
+**40ms**, **the brief re-flows first so the narration never jumps**, and
+nothing slides in from off-screen.
+
+> **AMBIGUOUS §11-A5b:** a first-paint state (before any data) is not drawn.
+> My reading: render the shell (strips, masthead, brief slot) immediately and
+> materialize content when it lands — never a full-page spinner, never a
+> skeleton that mimics content that may not exist. His call if he wants
+> something explicit.
+
+### 7.3 · Refusal — **a fact with a reason, never a silent drop**
+Refusals have a permanent home (§5.5's rail card) and a permanent grammar:
+**mark + count + reason**. The ledger renders the same fate rows inline
+(§5.7). `CONSOLE_VISION.md` L86–95 is the law: a hold is a fact with a release
+moment; a suppression names its reason; **an unreached person is a task for a
+named human, never a dashboard number nobody works.**
+
+**Alarm-red is reserved for breakage** — a refusal is *not* breakage. `✕ 1
+release refused` renders in `--ink-soft` (L204).
+
+### 7.4 · Sealed — **the one earned flourish**
+A new seal **ticks once**: scale `1 → 1.06 → 1` over **320ms** in seal-teal
+(L519–522) — *"the record's only flourish, earned each time."* After a
+successful hold-to-sign, **the button itself becomes the sealed entry** — the
+act visibly becomes record (L501–502).
+
+### 7.5 · Motion (Screen 6, L489–523) — complete and binding
+
+| Rule | Value | Cites |
+|---|---|---|
+| **The one easing** | `cubic-bezier(.22,.61,.36,1)` — settling, never springing. **No bounce exists in this product.** | L38, L493–495 |
+| Calm ⇄ storm | 260ms fade-rise 12px, 40ms stagger, opacity + translateY **only** | L496–499 |
+| **Hold to sign** | ink ring fills over **900ms**; early release drains at **2×** (450ms); completion commits, then the button becomes the sealed entry; ring **2px ink** | L500–503 |
+| Freeze | cover lifts **180ms**; throw face holds **3000ms**; ring in the alarm register — the only animated alarm | L504–507 |
+| Theme crossfade | **200ms** on background-color, color, border-color, box-shadow — *"the world dims, never repaints"* | L508–510 |
+| Focus | **ink ring 2px, offset 2px, on every interactive element** | L511–514 |
+| Keyboard | `/` focuses the ask-well from anywhere; **sign requires pointer-hold or Space-hold — no accidental Enter** | L512–514 |
+| **Reduced motion** | crossfades become cuts; materialize is instant; **the sign-hold keeps its full duration — "it is safety, not decoration"** — with a static progress arc | L515–518 |
+| Seal tick | 320ms, scale 1→1.06→1 | L519–522 |
+
+**The reduced-motion rule is a safety law, not an accessibility courtesy.**
+The 900ms hold and the 3000ms freeze throw are *deliberation time*. They
+survive `prefers-reduced-motion` intact.
+
+### 7.6 · What is artifact scaffolding, not product
+
+These classes exist only to present six screens on one page and **must not be
+built**: `.screenhead` (L58–61), `.frame` (L63), `.mobilewrap` / `.phone` /
+`.notch` / `.plabel` (L212–219), `footer.colo` (L245–247), `.mo-grid` / `.mo`
+(L236–243). `.surface` (L64–65) is the page container and **does** carry into
+the product as the app frame.
+
+---
+
+## 8 · MOBILE (Screen 5, L456–486)
+
+**The same two faces, one hand.** Calm is a paragraph + one act. Storm leads
+with the case, band first.
+
+Fixed rules: **the sign act stays full-width and heavy** (`.pcard .fill`
+`width:100%`, 14.5px, `padding:14px 16px` — L227); nothing shrinks below
+legibility; the brief drops to 16.5px and its `.rest` to 14px (L220–222); the
+seal chip drops to 9px but **never disappears** (L471). The card body padding
+tightens to `14px 15px` (L223).
+
+**LAW: mobile removes structure, never honesty.** The count, the signer's
+name, and the seal chip survive at every width. The mobile storm card still
+carries `signs R. Okafor · critical override recorded` (L480).
+
+---
+
+## 9 · THE DON'Ts (each one embodied by the candidate)
+
+1. **No decorative chrome.** No borders around cards (L4/L76–77), no icon
+   set, no illustrations, no gradients that are not the two functional ones
+   (card lift; action fill).
+2. **No unearned chroma.** A hue may appear only when its state is true (L2).
+   Teal for the sealed record; amber for attention; **alarm only for
+   breakage**. No brand colour, no category colours, no chart palette.
+3. **No hue for interaction.** Buttons, links, focus and progress are all ink
+   (L3). If a thing is clickable, its *weight* says so.
+4. **No soft claims — presumed is never confirmed.** §5.6's three signals are
+   mandatory. Prepared guidance is **never** shown as delivered; a targeted
+   reach is **never** "everyone notified"; the sealed record **never** claims
+   a delivery was read. `gateway_accepted` is the ceiling (L400).
+5. **No bare numbers.** Every count carries its basis or its reason — an
+   audience carries its cap, a refusal carries its why, a fate carries its
+   label (§5.5, §5.7).
+6. **No silent anything.** No silent drop, no silent edit, no silent
+   expiry. Corrections stand *beside* originals (L439); ending a notice says
+   ENDED by name and reason and the original stays sealed (L406).
+7. **No urgency theatre.** No red for busy, no size jumps for importance, no
+   badges, no counts that blink. Critical earns a wash and a hairline (L124).
+8. **No uppercase human speech.** Uppercase belongs to the mono machine voice
+   alone (§3.2).
+9. **No commit without ceremony.** Every send requires a **hold** (900ms), a
+   **name**, and — for grave acts — a **typed reason**. No Enter-to-send, no
+   one-click send, no undo-instead-of-confirm (L513, L396, L407).
+10. **No spinner, no bounce, no slide-in.** Content materializes in place with
+    the one easing (L494, L498).
+11. **No anonymous gravity.** The operator's name is in the masthead, in the
+    button's second line, and in every ledger entry's `who`. A screen where an
+    act could be taken without a name on it is in violation.
+
+---
+
+## 10 · SURFACE ↔ SPINE MAP (what each screen reads)
+
+Written so the build plan's routes are traceable to a screen. **Built** = the
+API half exists today; **owed** = a read path this console needs and the API
+does not yet expose.
+
+| Screen | Needs | Status |
+|---|---|---|
+| Calm brief, storm cases | the operator queue | **BUILT** — `GET /api/console/queue` → `packages/spine/console/queue.py::read_queue` (`app.py:332`) |
+| Case-room entries + provenance | one card's evidence | **BUILT** — `GET /api/console/cards/{card_id}/evidence` (`app.py:349`) |
+| Rail `This seat` → `Sends` | `spine.send_policy` + `spine.tenant_send_freeze` | **owed** (phase 1) |
+| Rail `This seat` → `Model breaker` | `spine.provider_health` | **owed** — reader exists (`understand/health_store.py`), no route |
+| Rail `This seat` → `AI spend` | the model-spend ceiling (migration 0080) | **owed** |
+| Rail `This seat` → `Chain` | `spine.chain_state` / `spine.checkpoints` | **owed** (phase 2) |
+| The act card / terms row | `spine.notices` + `spine.approvals` (owner · approval · expiry) | **owed** (phase 2) |
+| Rail `What did not go`; ledger fates | `spine.delivery_projections`, `spine.endpoint_suppressions`, `spine.channel_suppressions` | **owed** (phase 2) |
+| The ledger | `spine.events` (INSERT-only chain) | **owed** (phase 2) |
+| Export sealed proof | `packages/spine/proof/export.py::export_card` | **owed route** (phase 2) — the function exists |
+| Hold to sign | `record_approval`; the §5.6 triad | **owed** (phase 3 — an ACTING surface) |
+| Freeze switch | `packages/spine/notify/freeze.py::set_freeze` | **owed** (phase 3) — **and its face is unruled, §11-A7** |
+| End / correct | `notify/lifecycle.py`, `notify/correction.py` | **owed** (phase 3) |
+
+---
+
+## 11 · THE AMBIGUOUS REGISTER — flagged for the founder
+
+Collected so he can rule on them as a set. **Nothing below was decided.**
+
+| # | The ambiguity | My reading | Why I did not decide |
+|---|---|---|---|
+| **A1** | `.fill small` (L71) hardcodes `rgba(16,18,20,.72)`. In **light** theme the fill face is dark (`--acc:#1b1d20`) with white text — so this caption computes to **1.08:1–1.20:1: invisible.** Its sibling `.sealbtn small` (L208) has the identical shape and **is** cured at L268. | An oversight, not intent — the asymmetry with L268 is the evidence. **Cured in the token sheet** as `--on-acc-soft` (the lineage's own `--pl-on-acc-soft` name), per-theme, now pinned by the witness. | It changes a drawn value. But the string it hides is *"signs R. Okafor · reason required · sealed"* — losing the signer's name is a soul failure, so I cured it and flagged it rather than shipping a known-invisible accountability line. **Please confirm.** |
+| **A2** | `.sandbox b` (L51) uses `--warn-text`. The light override (L266) keeps the strip **dark** (`#1b1d20`) but does not re-light the amber → `#7d590f` on `#1b1d20` = **2.66:1**, under AA. The word failing is **"SANDBOX"** — the non-production marker. | The `.sandbox` strip is an **inverted surface in both themes**, so its inks must be theme-independent. Pinned to the dark-theme amber `#e2ab55` (10.15:1 on `#1b1d20`). | Same reason as A1: a cure to a proven, measured failure on a safety-bearing string. **Please confirm.** |
+| **A3** | 19 font sizes, seven of them ±0.5px apart. | Drawing artefacts; the ladder wants collapsing to ~12 rungs. | Collapsing type is a judgment on his drawing. **Recorded as-drawn.** |
+| **A3b** | No named spacing scale (its lineage has `--pl-s1..s6`). | A 6-rung scale `4·6·10·14·18·24` + `36·48` covers ~90% of as-used values. | Same — structural. Ships as-drawn. |
+| **A4** | The rail exists only on storm (L347); calm has the `.whisper` row instead (L309–312). | The rail **materializes with the storm**; the whisper row is the same information at rest. | Could equally be "the rail is always there and calm just isn't shown with it." |
+| **A5** | `--acc-wash` (L29/L257) is declared and **never used**. | Reserved for an active/selected state the candidate never had to draw. | Kept in the token sheet, marked reserved. Deleting a founder token is not mine. |
+| **A5b** | No first-paint / loading state is drawn (only the calm⇄storm materialize). | Shell paints immediately; content materializes; **never** a full-page spinner or a content-mimicking skeleton. | He may want something explicit. |
+| **A6** | `--warn-line` is `rgba(221,160,74,…)` = `#dda04a`, **not** `--warn-text` `#e2ab55` — while `--seal-line`/`--acc-line` *are* exact. | Incidental drift. | Non-text hairline; harmless; not mine to normalize. |
+| **A7** | **THE FREEZE SWITCH IS NEVER DRAWN.** It is specified only by its motion (L504–507) and its readout (L350). | §5.8 records the reading I would build from what *is* specified. | **This is the gravest control in the product** (`CONSOLE_VISION.md` L74–84) and the one screen where "the weight must be most felt". It needs his hand before it gets a face. **Phase 3 is blocked on this.** |
+| **A8** | The ask-well accepts *acts* ("hold everything routine", L314) but the candidate never draws what an act typed into it looks like. | It must raise into a normal `.fill` act with hold + name + reason (§5.9) — it can never commit from the input. | The confirm surface is undrawn. |
+
+---
+
+## 12 · THE MACHINE-PROOF
+
+`packages/spine/tests/test_console_design.py` — stdlib only, no container, no
+network. It reads `web/src/console/console-tokens.css` and fails RED on:
+
+1. any `@contrast` / `@contrast-dark` pair under its declared floor (real
+   WCAG 2.x relative-luminance math, alpha-composited where the ink is
+   translucent);
+2. an **empty** ledger, or a theme that redeclares tokens with no pairs
+   declared against it — *silence is never a pass*;
+3. a light pair **not mirrored** in dark;
+4. regression of **A1** or **A2** — the two proven defects are pinned by name;
+5. a colour literal outside the token sheet (the palette has exactly one
+   home);
+6. a `font-family` that is not one of the two voices.
+
+**Why Python and not vitest:** `web/` sits outside every gate — CI runs
+`python evals/run_evals.py`, whose GATES are three Python commands, and
+`web/src/a11y.test.tsx:25–29` says so in its own words: *"`npm test` is a
+command a human must remember."* A Python module under
+`packages/spine/tests/` is **auto-discovered** by `evals/statespec_shards.py`
+(`GLOB = "test*.py"`, round-robin partition, `check_complete` refuses to run
+if any discovered module is unassigned) — so this witness **rides the existing
+gate today, with zero edits to `evals/`.**
+
+**And it closes a hole nothing else can reach:** `a11y.test.tsx:141–144`
+records that under jsdom, colour-contrast is `incomplete`, not a pass —
+axe *cannot* check contrast in this harness. A token-level proof is the only
+layer that can.
+
+---
+
+*Extracted 2026-08-11 from the locked candidate. Where this file and the
+HTML disagree, the HTML is the founder's hand and wins — tell me and I will
+re-extract.*

@@ -38,6 +38,14 @@ from packages.spine.understand.health_store import (
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
+# PILOT ARC A — the operator console's read edge lives in its OWN module, so
+# every console route from here on costs this shared file nothing. Imported
+# late (after `app`) purely for readability; `console_api` does not import
+# this module, so there is no cycle either way.
+from packages.spine.api.console_api import router as console_router  # noqa: E402
+
+app.include_router(console_router)
+
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
 MEMBER_WEB_CHANNEL = "member_web"
