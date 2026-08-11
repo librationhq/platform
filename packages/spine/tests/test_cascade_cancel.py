@@ -113,7 +113,7 @@ class CascadeCancel(unittest.TestCase):
                 "ON CONFLICT DO NOTHING", (T1, cls.rel, ont,
                 '{"source":"synthetic fixture","ingestion_run":"cc"}'))
             for sfx in ("held", "failed", "wire", "mx", "bnc", "abnc",
-                        "cmp", "cmpidem", "smscmp", "dupbnc", "idem",
+                        "cmp", "cmpidem", "smscmp", "dupbnc", "cmpbnc", "idem",
                         "cd", "sib",
                         "hook", "hookid",
                         "hookcmp", "hookrace", "hookbnc"):
@@ -369,6 +369,35 @@ class CascadeCancel(unittest.TestCase):
                          "the seal does not say the complaint ended this "
                          "row — a bounce and a complaint would read the "
                          "same in the record forever")
+
+    def test_a_COMPLAINT_AFTER_A_BOUNCE_still_SUPPRESSES(self):
+        """**THE ORDERING LAW, HELD (the arc-B door's P2-1).** The
+        suppression is written FIRST and OUTSIDE the move's CAS for
+        exactly one scenario: a complaint arriving AFTER a bounce
+        already parked the row at `failed`. There the move is the
+        identity return — and a suppression written behind it would be
+        LOST, silently dropping ruling 7's whole consequence for
+        precisely the person who bounced and then said "this is spam".
+        The door proved the hole live: folding the write into the loop
+        left 53/53 witnesses green while this exact person's STOP
+        vanished. This witness is what now goes red instead."""
+        notice, ref, receipt = self._email_leg("cmpbnc", "dispatched",
+                                               endpoint="cb@example.edu")
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="failed")
+        self.assertEqual(self._state(notice, ref, "email"), "failed",
+                         "the bounce did not park the row")
+        self.assertEqual(self._live_suppression("cb@example.edu"), [],
+                         "a bare bounce must not suppress (ruling 6's "
+                         "interim: no bounceType, no suppression)")
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="complaint")
+        self.assertEqual(
+            self._live_suppression("cb@example.edu"),
+            [(True, "complaint")],
+            "the complaint after the bounce suppressed NOTHING — the "
+            "write sat behind the identity return and the person who "
+            "bounced then said spam lost their STOP")
 
     def test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW(self):
         """SNS retries. The endpoint is already stopped and the row is

@@ -16,6 +16,21 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ ARC B ADMITTED (d8f40b3) — THE EMAIL TAIL CLOSES; restore-reach
+> may build on the ratified slate.** Its condition landed same-hour:
+> the ORDERING WITNESS (bounce-then-complaint still suppresses —
+> sabotage-proven: the door's fold left 53/53 green while the person
+> who bounced then said spam lost their STOP; now it reads RED).
+> **COUNT CORRECTION OWNED (the door's P2-2, my SEVENTH wrong
+> narrative number): d8f40b3's "+11 net (1009 total)" is +10 net,
+> 1002 total** (one witness retired with the refusal it replaced).
+> P3s queued on the next touch of their files: the scanner-efficacy
+> clause sits far from its hedge; the accept-array is channel-blind
+> where the comment says channel-specific (identical today); the
+> exhaustion pin measures the longest SIMPLE walk while the prose says
+> ACYCLIC. The sharded oracle re-ran GREEN post-condition (the arc-B
+> door judged under a held lock, module-level — stated).
+
 > **✅ CONSOLE CONDITIONS ADMITTED (1ff54f6 at tip d8f40b3) — phase
 > 1b/2 may build.** All cures independently reproduced from spec (the
 > door recomputed every WCAG ratio itself); the no-attribution class
