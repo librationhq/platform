@@ -33,11 +33,15 @@ exists), which is canon's duplicates-over-drops rule run backwards. The
 cancel is keyed on the RUNG REACHED, not on the word received, so it
 stays where the proof is.
 
-**AN ESP COMPLAINT IS REFUSED BY NAME.** A complaint is a real event with
-a real meaning and NO ratified home in this record: what it should do —
-suppress the endpoint, and on what hard/soft policy — is the founder's
-word to mint. Absorbing it as a bounce would invent that ruling; the
-refusal names the gap instead.
+**AN ESP COMPLAINT LANDS (founder ruling 7, 2026-08-11).** A complaint is
+the RECIPIENT's own STOP, said to their provider instead of to us, and it
+is honored like one: the endpoint is suppressed in `channel_suppressions`
+(source='complaint' — ruling 5's ONE store) and the row goes `failed`,
+with 'dlr:complaint' in the seal so a complaint and a hard bounce never
+read the same. It was refused BY NAME until the ruling existed, which was
+honest then and would be a silent drop now. The ratified Q-38 band still
+overrides the suppression for safety classes — `test_cascade_wire` holds
+that half.
 
 **HALF THREE: TWO PROVIDER EVENTS RACING ABOUT ONE SEND DO NOT CANCEL
 EACH OTHER OUT.** A Delivery and a Bounce can both read `dispatched`,
@@ -50,7 +54,10 @@ the same fact only when they carry the same word. So `record_dlr`
 RE-DECIDES a lost race against what the winner actually wrote, and the
 losing bounce lands `gateway_accepted → failed` — the demote edge this
 file's own half-two witness ratifies. The witness below races both
-events on a dozen rows and holds every one of them to `failed`.
+events on TWO DOZEN rows and holds every one of them to `failed` — the
+count said "a dozen" and the witness runs 24 (lens A's F3: a witness
+described smaller than it is teaches the next reader to trust a weaker
+proof than the one that actually ran).
 """
 import json
 import os
@@ -106,7 +113,9 @@ class CascadeCancel(unittest.TestCase):
                 "ON CONFLICT DO NOTHING", (T1, cls.rel, ont,
                 '{"source":"synthetic fixture","ingestion_run":"cc"}'))
             for sfx in ("held", "failed", "wire", "mx", "bnc", "abnc",
-                        "cmp", "idem", "cd", "sib", "hook", "hookid",
+                        "cmp", "cmpidem", "smscmp", "dupbnc", "idem",
+                        "cd", "sib",
+                        "hook", "hookid",
                         "hookcmp", "hookrace", "hookbnc"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -168,22 +177,27 @@ class CascadeCancel(unittest.TestCase):
                 (T1, notice, ref, sib_state))
         return notice, ref, receipt
 
-    def _email_leg(self, sfx, state, *, sms_state=None):
+    def _email_leg(self, sfx, state, *, sms_state=None,
+                   endpoint="m@example.edu"):
         """A notice whose EMAIL row sits in `state` carrying an ESP
         receipt — the shape a provider webhook answers about. `sms_state`
         adds a sibling SMS leg for the same person when the witness needs
         one. Rows are INSERTed at the state under test rather than driven
         there: creation-state freedom is `delivery_projections`' ratified
         grain (0070), and the WORKER's own landing has its own witness in
-        `test_send_worker`."""
+        `test_send_worker`.
+
+        `endpoint` is a witness's own when it writes a SUPPRESSION: the
+        store holds ONE LIVE row per (channel, endpoint), so witnesses
+        sharing a mailbox would read each other's stops."""
         notice, ref = self._active_notice(sfx)
         receipt = f"SES-{sfx}"
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
-                "receipt_ref) VALUES (%s,%s,%s,'email','m@example.edu',"
-                "%s,%s)", (T1, notice, ref, state, receipt))
+                "receipt_ref) VALUES (%s,%s,%s,'email',%s,"
+                "%s,%s)", (T1, notice, ref, endpoint, state, receipt))
             if sms_state is not None:
                 cur.execute(
                     "INSERT INTO spine.delivery_projections (tenant_id, "
@@ -304,22 +318,140 @@ class CascadeCancel(unittest.TestCase):
             "a bounce arriving after the MX accept left the row claiming "
             "the mail server still has it")
 
-    def test_an_ESP_COMPLAINT_HAS_NO_HOME_and_is_REFUSED_BY_NAME(self):
-        """A complaint ("this is spam") is a real ESP event we UNDERSTAND
-        and have nowhere lawful to put: what it should do — suppress the
-        endpoint, under what hard/soft policy — is the founder's word to
-        mint, not a mapping to guess. So it is refused by its OWN name,
-        never absorbed as a bounce (which would silently rule the
-        question) and never swallowed by the unknown-word refusal (which
-        would say we could not read it, when we can)."""
-        notice, ref, receipt = self._email_leg("cmp", "gateway_accepted")
-        with self.assertRaises(send_mod.ComplaintUnratified) as caught:
+    def _live_suppression(self, endpoint, channel="email"):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT suppressed, source FROM "
+                        "spine.channel_suppressions WHERE tenant_id = %s "
+                        "AND channel = %s AND endpoint = %s "
+                        "AND superseded_at IS NULL",
+                        (T1, channel, endpoint))
+            return cur.fetchall()
+
+    def _seal_details(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "card_id = %s AND literal = "
+                        "'delivery.state_changed' ORDER BY created_at",
+                        (self.card,))
+            return [p["detail"] for (p,) in cur.fetchall()]
+
+    def test_an_ESP_COMPLAINT_SUPPRESSES_the_ENDPOINT_and_FAILS_the_row(self):
+        """**FOUNDER RULING 7 (2026-08-11): THE COMPLAINT LANDS.** A
+        complaint ("this is spam") is not evidence about anyone's mail
+        server — it is the RECIPIENT's own STOP, said to their provider
+        instead of to us, and the ruling honors it exactly like the STOP
+        it is: the endpoint suppressed in `channel_suppressions`
+        (source='complaint' — ruling 5's one store, 0007's table declared
+        dead by 0090) and the row `failed` down its own ratified edge.
+
+        Until the ruling it was refused BY NAME, which was honest while
+        the question was open and would be a silent drop the day it was
+        answered. THE SEAL SAYS WHICH FACT ENDED IT: 'dlr:complaint',
+        never a bare failure — a complaint and a hard bounce are
+        different things about a person and the record does not blur
+        them. The suppression is not a silence: `test_cascade_wire` holds
+        the other half, where the ratified Q-38 band still overrides
+        it."""
+        notice, ref, receipt = self._email_leg("cmp", "gateway_accepted",
+                                               endpoint="cmp@example.edu")
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="complaint")
+        self.assertEqual(
+            self._state(notice, ref, "email"), "failed",
+            "the complaint left the row claiming the recipient's mail "
+            "server still holds a message they reported as spam")
+        self.assertEqual(
+            self._live_suppression("cmp@example.edu"),
+            [(True, "complaint")],
+            "the endpoint was not suppressed — the ruling's whole "
+            "consequence, and the half a person actually feels")
+        self.assertEqual(self._seal_details(), ["dlr:complaint"],
+                         "the seal does not say the complaint ended this "
+                         "row — a bounce and a complaint would read the "
+                         "same in the record forever")
+
+    def test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW(self):
+        """SNS retries. The endpoint is already stopped and the row is
+        already `failed`, so a second complaint must add no second
+        suppression row — the store is UNDELETABLE, so churn from an
+        unauthenticated port is permanent — and seal no second state
+        change (`_sms_consent`'s lesson and the notice page's
+        first-counted-fetch-only seal, the same law a third time)."""
+        notice, ref, receipt = self._email_leg("cmpidem", "dispatched",
+                                               endpoint="idem@example.edu")
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="complaint")
+        seals = self._state_seals()
+        for _ in range(3):
             record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
                        status="complaint")
-        self.assertIn("complaint", str(caught.exception).lower())
+        self.assertEqual(self._state_seals(), seals,
+                         "a retried complaint sealed another state change "
+                         "— the record churns on the provider's retry "
+                         "schedule")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.channel_suppressions "
+                        "WHERE tenant_id = %s AND endpoint = %s",
+                        (T1, "idem@example.edu"))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the retries grew the suppression store, "
+                             "which cannot be pruned afterwards")
+
+    def test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING(self):
+        """**A CONSENT ACT MUST NOT BE INVENTED AT AN UNAUTHENTICATED
+        PORT.** Ruling 7 is about an ESP complaint; `_dlr_row` finds a row
+        by its PROVIDER REF and does not care which door the event came
+        through. So an SMS receipt posted to the email webhook would stop
+        a PHONE on a ruling that never mentioned one — unless the
+        suppression is gated on the channels whose complaint law actually
+        exists, which is derived from `_DLR_MOVE` itself so it can never
+        outrun the moves. An unruled complaint suppresses nothing and
+        refuses loudly: that is what unruled means."""
+        notice, ref = self._active_notice("smscmp")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, "
+                "notice_id, recipient_ref, channel, endpoint, state, "
+                "receipt_ref) VALUES (%s,%s,%s,'sms','+15550151',"
+                "'gateway_accepted','SM-smscmp')", (T1, notice, ref))
+        with self.assertRaises(ValueError) as caught:
+            record_dlr(self.conn, tenant_id=T1, provider_ref="SM-smscmp",
+                       status="complaint")
+        self.assertIn("no lawful move", str(caught.exception))
         self.assertEqual(
-            self._state(notice, ref, "email"), "gateway_accepted",
-            "the refused complaint moved the row anyway")
+            self._live_suppression("+15550151", channel="sms"), [],
+            "an ESP-shaped complaint stopped a PHONE — no ruling covers "
+            "that, and the store cannot be un-written")
+        self.assertEqual(self._state(notice, ref, "sms"), "gateway_accepted",
+                         "the unruled complaint moved the row anyway")
+
+    def test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN(self):
+        """**LENS A's F1: THE TAIL CLAUSE TOLD A DUPLICATE ITS FACT WAS
+        LOST.** A retried Bounce reads a row already `failed` — the same
+        fact told twice, exactly like the retried Delivery its twin
+        witness covers. But `_DLR_MOVE` carried no
+        ("email","failed","failed") key, so the duplicate fell through to
+        the LOUD refusal and the webhook logged that this bounce is NOT
+        on the record — about a bounce that IS on the record, by this
+        function's own hand. That line is the only place an operator
+        learns a provider is answering about sends we do not have, and
+        every real SNS retry would have filled it with noise.
+
+        So the log silence is asserted, not just the state: a witness
+        that only checked the row would pass while the operator's one
+        signal drowned."""
+        notice, ref, receipt = self._email_leg("dupbnc", "dispatched",
+                                               endpoint="dup@example.edu")
+        self.assertEqual(self._hook(receipt, "Bounce").status_code, 200)
+        self.assertEqual(self._state(notice, ref, "email"), "failed")
+        seals = self._state_seals()
+        with self.assertNoLogs("packages.spine.api.app", level="WARNING"):
+            self.assertEqual(self._hook(receipt, "Bounce").status_code, 200,
+                             "a duplicate bounce answered outside the "
+                             "anti-oracle 200")
+        self.assertEqual(self._state_seals(), seals,
+                         "the duplicate bounce grew the chain")
+        self.assertEqual(self._state(notice, ref, "email"), "failed")
 
     def test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL(self):
         """**AN UNAUTHENTICATED PORT MUST NOT BE AN UNBOUNDED
@@ -533,8 +665,8 @@ class CascadeCancel(unittest.TestCase):
         once spends the timing budget on GIL and connect jitter, and the
         pairs drift apart — the door's first pass at this collided on
         only half the rows. Two threads per round collide nearly every
-        time, so a regression is caught by a dozen independent chances,
-        not by luck."""
+        time, so a regression is caught by TWO DOZEN independent chances
+        (one per row, `n` below), not by luck."""
         import threading
         notice, ref = self._active_notice("hookbnc")
         n = 24
@@ -584,7 +716,8 @@ class CascadeCancel(unittest.TestCase):
             "mail server accepted a message that bounced")
 
     def test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY(self):
-        notice, ref, receipt = self._email_leg("hookcmp", "dispatched")
+        notice, ref, receipt = self._email_leg("hookcmp", "dispatched",
+                                               endpoint="hook@example.edu")
         self.assertEqual(self._hook(receipt, "Delivery").status_code, 200)
         seals = self._state_seals()
         for _ in range(3):
@@ -592,14 +725,25 @@ class CascadeCancel(unittest.TestCase):
                              200)
         self.assertEqual(self._state_seals(), seals,
                          "the ESP's retries grew the chain")
-        # ...and the complaint is refused AT THE DOOR, loudly, so the gap
-        # is visible in the operator's own ESP console rather than
-        # absorbed into a 200.
-        refused = self._hook(receipt, "Complaint")
-        self.assertEqual(refused.status_code, 422, refused.text)
-        self.assertIn("complaint", refused.text.lower())
-        self.assertEqual(self._state(notice, ref, "email"),
-                         "gateway_accepted")
+        # ...and the complaint now RIDES THIS DOOR (founder ruling 7).
+        # It answered 422 while it had no ratified home — visible in the
+        # operator's ESP console, which was the right shape for an open
+        # question. Now it is an ordinary accepted event: the row is
+        # demoted along the ratified `gateway_accepted → failed` edge and
+        # the endpoint is stopped.
+        landed = self._hook(receipt, "Complaint")
+        self.assertEqual(landed.status_code, 200, landed.text)
+        self.assertEqual(self._state(notice, ref, "email"), "failed",
+                         "the complaint reached the door and the record "
+                         "still says the mail server has it")
+        self.assertEqual(self._live_suppression("hook@example.edu"),
+                         [(True, "complaint")],
+                         "the webhook accepted the complaint and "
+                         "suppressed nothing")
+        # (this line used to assert the row was still `gateway_accepted`
+        # — the refused complaint's proof that it moved nothing. Ruling 7
+        # replaced the refusal with a landing, so the row's honest state
+        # here is `failed`, asserted above.)
         # an event word no ESP of ours sends is refused the same way, and
         # BEFORE any lookup — so refusing it cannot leak a ref's existence.
         self.assertEqual(self._hook(receipt, "Rendering Failure").status_code,
@@ -608,6 +752,55 @@ class CascadeCancel(unittest.TestCase):
             self._hook("SES-nothing-here", "Rendering Failure").status_code,
             422, "an unknown event word answered differently for an "
                  "unknown ref — the refusal became an oracle")
+
+
+class TheExhaustionBoundIsPinned(unittest.TestCase):
+    """**LENS A's F4: THE 3-ATTEMPT BOUND IS DERIVED, SO PIN WHAT IT IS
+    DERIVED FROM.** `record_dlr` re-decides a lost CAS against what the
+    winner wrote, bounded by `_DLR_ATTEMPTS`. Exhausting that bound is
+    NOT a harmless outcome: the route answers the anti-oracle 200, which
+    stops the ESP's retries, so the answer that did not land is gone —
+    exactly the destroyed-bounce failure the re-decide loop exists to
+    close. Today exhaustion is unreachable, and the reason is structural
+    rather than lucky: `_DLR_MOVE`'s non-identity moves form an ACYCLIC
+    chain at most two edges long (`dispatched → gateway_accepted →
+    failed`), so a caller can lose at most twice before the table has no
+    key left to re-decide with.
+
+    That is a property of the TABLE, and the table is edited whenever a
+    channel learns a new provider word — this piece added three
+    complaint keys to it. So the property is measured here, from the
+    table itself, and a future retry edge that made a three-loss walk
+    possible goes RED on the day it lands instead of on the day an
+    operator loses a bounce. No DB: the law is in the data structure."""
+
+    def _chain(self):
+        edges = {}
+        for (_channel, _status, frm), to in send_mod._DLR_MOVE.items():
+            if to != frm:                       # identities are not walks
+                edges.setdefault(frm, set()).add(to)
+
+        def longest(state, seen):
+            return max((1 + longest(nxt, seen | {nxt})
+                        for nxt in edges.get(state, ())
+                        if nxt not in seen), default=0)
+
+        return max((longest(s, {s}) for s in edges), default=0)
+
+    def test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound(self):
+        walk = self._chain()
+        self.assertGreater(walk, 0,
+                           "no non-identity move was found — the pin is "
+                           "measuring an empty table and would pass "
+                           "against any bound at all")
+        self.assertLess(
+            walk, send_mod._DLR_ATTEMPTS,
+            f"the longest non-identity walk through _DLR_MOVE is {walk} "
+            f"moves and the retry bound is {send_mod._DLR_ATTEMPTS}: a "
+            "caller can now lose every attempt and reach the exhaustion "
+            "backstop, which answers 200 and destroys the provider's "
+            "answer. Raise _DLR_ATTEMPTS in the same edit that lengthens "
+            "the chain, or the bound is a guess again")
 
 
 if __name__ == "__main__":

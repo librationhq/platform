@@ -39,7 +39,7 @@ from packages.spine.notify.confession import (  # noqa: E402
     compose_and_approve_confession, mint_correction_audience)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
-    release_deferred, run_send)
+    record_dlr, release_deferred, run_send)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -87,7 +87,8 @@ class CascadeWire(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d3c"}'))
             for sfx in ("day", "night", "elev", "belt", "noem", "noclk",
-                        "urgnoclk", "harm"):
+                        "urgnoclk", "harm", "cmpl", "cmpl2", "cmplu",
+                        "anchor"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -436,6 +437,153 @@ class CascadeWire(unittest.TestCase):
                             "WHERE tenant_id = %s", (TZ, T1))
         self.assertEqual(sms.sent, ["+15550167"],
                          "a missing campus clock blocked an URGENT notice")
+
+    def _receipt(self, notice, channel="email"):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "AND channel = %s", (notice, channel))
+            return cur.fetchone()[0]
+
+    def _stop_the_endpoint(self, endpoint, source):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.channel_suppressions (tenant_id, "
+                "channel, endpoint, suppressed, source, as_of) VALUES "
+                "(%s,'email',%s,true,%s,now())", (T1, endpoint, source))
+
+    def test_a_COMPLAINT_SUPPRESSION_STOPS_the_NEXT_ROUTINE_EMAIL(self):
+        """**FOUNDER RULING 7's OTHER HALF — where the person feels it.**
+        `record_dlr` writes the complaint's suppression
+        (`test_cascade_cancel`); this is the MINT reading it. The store is
+        the same one an SMS STOP writes — 0081, ruling 5's *"one store for
+        one law"* — and the mint has read it since Q-37, so a complaint
+        needed no new read path and deliberately gets none: a second
+        reader is how the two stores drifted in the first place.
+
+        THE WHOLE RULING IN ONE WALK: a real send of ours, a real
+        complaint about it, and the next routine notice to that mailbox.
+        Nothing here inserts a suppression by hand — the row under test
+        is the one `record_dlr` wrote.
+
+        THE CONTROL IS THE PHONE. A complaint about a MAILBOX must not
+        silence the person's SMS: the suppression is endpoint-keyed, not
+        person-keyed, and a witness that only checked the email row would
+        pass while the machine quietly over-refused."""
+        self._set_quiet(covers_now=False)
+        ep = "cmpl@example.edu"
+        # ① a real urgent send puts a real email row on the wire...
+        first, outbox = self._notice("cmpl", "urgent",
+                                     [("a", "+15550168", ep)])
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-cmpl-1", adapter=SmsAdapter(),
+                 email_adapter=EmailAdapter())
+        # ② ...the recipient reports it as spam...
+        record_dlr(self.conn, tenant_id=T1,
+                   provider_ref=self._receipt(first), status="complaint")
+        # ③ ...and the NEXT routine notice to that mailbox is not minted.
+        notice, outbox = self._notice("cmpl2", "routine",
+                                      [("b", "+15550168", ep)])
+        sms, email = SmsAdapter(), EmailAdapter()
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-cmpl-2", adapter=sms, email_adapter=email)
+        rows = {(r[0], r[1]): r for r in self._rows(notice)}
+        self.assertEqual(
+            rows[("w-cmpl2-b", "email")][2], "endpoint_suppressed",
+            "a routine notice was minted for a mailbox that reported us "
+            "as spam — the complaint's whole consequence, and the half a "
+            "person actually feels")
+        self.assertEqual(email.sent, [],
+                         "the routine mail went to the complaining "
+                         "mailbox anyway")
+        self.assertEqual(sms.sent, ["+15550168"],
+                         "a complaint about a MAILBOX silenced the "
+                         "person's phone — the suppression is keyed on "
+                         "the endpoint, never on the person")
+
+    def test_the_Q38_BAND_still_OVERRIDES_a_COMPLAINT_SUPPRESSION(self):
+        """**Q-38 (RATIFIED 2026-08-08) RULES WHAT AN OPT-OUT CANNOT
+        DO**, and a complaint is an opt-out: safety_adjacent, urgent and
+        critical override it; routine and elevated honor it. So the same
+        suppressed mailbox that just refused a routine notice still
+        receives an URGENT one. Canon 833 is the reason — the FCC school
+        ruling exempts the emergency exception from consent, and
+        *"routine notices are expressly not emergencies"*.
+
+        THE MINT READS THE STORE, NOT THE REASON: nothing about
+        source='complaint' narrows or widens the band, which is exactly
+        why ruling 7 could reuse the store instead of minting a policy.
+        (A confession rides the same leg: `compose_and_approve_confession`
+        always sets `safety_adjacent`, witnessed above.)"""
+        ep = "cmplu@example.edu"
+        self._stop_the_endpoint(ep, "complaint")
+        notice, outbox = self._notice("cmplu", "urgent",
+                                      [("a", "+15550169", ep)])
+        sms, email = SmsAdapter(), EmailAdapter()
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-cmplu", adapter=sms, email_adapter=email)
+        self.assertEqual(
+            [e for e, _ in email.sent], [ep],
+            "an URGENT notice was stopped by a complaint suppression — "
+            "the ratified emergency carve-out is not reaching the one "
+            "store it is supposed to override")
+        rows = {(r[0], r[1]): r for r in self._rows(notice)}
+        self.assertEqual(rows[("w-cmplu-a", "email")][2], "dispatched",
+                         "the emergency mail went out and the record put "
+                         "it somewhere other than §5.6a's ESP-accept rung")
+
+    def test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED(self):
+        """**0089's ANCHOR, AT THE WIRE.** Q-28's prefetch window has to
+        measure from the moment the bytes left, and every clock on the row
+        before this column MOVED. So `_move` stamps `accepted_at` at the
+        FIRST accept-class rung — sms `gateway_accepted`, email
+        `dispatched` (`_ACCEPT_STATE`, §5.6a's own table).
+
+        Email reaches an accept-class rung TWICE: the MX's later
+        `gateway_accepted` is the second, and re-stamping there would
+        re-open the ten seconds on the PROVIDER's clock — the exact
+        defect the column exists to end. The schema refuses the re-stamp;
+        this witnesses that the worker never even asks, and that the
+        MOVER's clock still moves (so the two are not the same column
+        wearing two names)."""
+        notice, outbox = self._notice("anchor", "urgent",
+                                      [("a", "+15550170", "anc@example.edu")])
+        sms, email = SmsAdapter(), EmailAdapter()
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-anchor", adapter=sms, email_adapter=email)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, state, accepted_at, updated_at, "
+                        "receipt_ref FROM spine.delivery_projections "
+                        "WHERE notice_id = %s ORDER BY channel", (notice,))
+            before = {c: (s, a, u, r) for c, s, a, u, r in cur.fetchall()}
+        self.assertEqual([s for s, _, _, _ in before.values()],
+                         ["dispatched", "gateway_accepted"],
+                         "each channel must land on its OWN accept rung "
+                         "before the anchor means anything")
+        for channel, (_s, accepted, _u, _r) in before.items():
+            self.assertIsNotNone(accepted,
+                                 f"the {channel} accept recorded no "
+                                 "moment — the window has nothing to "
+                                 "measure from and counts every prefetch")
+        record_dlr(self.conn, tenant_id=T1,
+                   provider_ref=before["email"][3], status="delivered")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, accepted_at, updated_at FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "AND channel = 'email'", (notice,))
+            state, accepted, updated = cur.fetchone()
+        self.assertEqual(state, "gateway_accepted",
+                         "the MX answer did not land, so this witness is "
+                         "not measuring a second accept-class move")
+        self.assertEqual(accepted, before["email"][1],
+                         "the MX's `gateway_accepted` RE-DATED the accept "
+                         "moment — Q-28's window just re-opened on the "
+                         "provider's clock, which is the defect 0089 "
+                         "exists to end")
+        self.assertGreater(updated, before["email"][2],
+                           "the mover's clock did NOT move on a real "
+                           "move — this witness would then pass with both "
+                           "columns frozen")
 
 
 if __name__ == "__main__":

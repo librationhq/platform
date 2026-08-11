@@ -31,7 +31,8 @@ from packages.spine.console.queue import (
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
-from packages.spine.notify.send import ComplaintUnratified, record_dlr
+from packages.spine.notify.send import (record_dlr,
+                                        record_endpoint_suppression)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth)
@@ -210,10 +211,11 @@ class SmsInboundOut(BaseModel):
 #: SES names these in `eventType`; the translation lives HERE for the same
 #: reason `SmsInboundIn` carries Twilio's `From`/`Body` — the PROVIDER's
 #: shape is the route's business, and the library speaks the record's
-#: vocabulary only. `Complaint` is carried through DELIBERATELY rather
-#: than dropped: `record_dlr` refuses it BY NAME (there is no ratified
-#: home for it, and that is a founder ruling), and a route that silently
-#: filtered it would hide the gap instead of surfacing it.
+#: vocabulary only. `Complaint` is carried through as its OWN word and is
+#: never folded into `bounce`: since founder ruling 7 (2026-08-11) it
+#: suppresses the endpoint and fails the row, and the two facts are
+#: different things about a person — mapping one onto the other here
+#: would erase which one happened before the record ever saw it.
 ESP_EVENTS = {"delivery": "delivered", "bounce": "failed",
               "complaint": "complaint"}
 
@@ -587,17 +589,22 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
         without a write when the row is already where the answer would
         put it, so no retry storm can grow the row's history or the
         chain.
-      * **AN UNREADABLE OR UNRULED EVENT IS LOUD, AND WORD-KEYED.** Both
-        refusals below happen BEFORE any lookup, so refusing cannot leak
-        a ref's existence either — the caller already knows the word it
-        sent.
+      * **AN UNREADABLE EVENT IS LOUD, AND WORD-KEYED.** The refusal
+        below happens BEFORE any lookup, so refusing cannot leak a ref's
+        existence either — the caller already knows the word it sent.
 
     The status code is what an ESP acts on: 200 stops its retries, 422
-    does not. So a refusal retrying can never resolve (an unknown or
-    unratified word) says 422 and shows up in the operator's own ESP
+    does not. So a refusal retrying can never resolve (a word this record
+    does not know) says 422 and shows up in the operator's own ESP
     console as a failed delivery — a VISIBLE gap. A ref we cannot match
     says 200: retrying will not make it matchable, and the anti-oracle
     forbids saying more.
+
+    **THE COMPLAINT USED TO BE THE SECOND 422, AND SINCE FOUNDER RULING 7
+    (2026-08-11) IT IS AN ORDINARY 200.** It was refused by name while
+    there was no ruling for it — the honest posture then, a silent drop
+    the day it was answered. Now it lands where the ruling puts it: the
+    endpoint suppressed in `channel_suppressions` and the row `failed`.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     status = ESP_EVENTS.get(body.event.strip().lower())
@@ -612,12 +619,6 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
         try:
             record_dlr(conn, tenant_id=tenant_id,
                        provider_ref=body.provider_ref, status=status)
-        except ComplaintUnratified as exc:
-            # The one refusal that IS spoken: it is about the WORD, not
-            # about the ref, so it leaks nothing — and swallowing a
-            # complaint into a 200 would retire the founder's open
-            # question by silence.
-            raise HTTPException(422, str(exc)) from exc
         except (ValueError, EpochStale) as exc:
             # EpochStale rides here since the email-ladder door's F1:
             # two CONCURRENT retries both read the row, one loses the
@@ -696,27 +697,19 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
             # member matched, in the SAME transaction as the member belief.
             # This is the number an UNMATCHED STOP had nowhere to go: a
             # later roster sync must still find that this endpoint said
-            # STOP. Supersede-then-insert the ONE live suppression for this
-            # (sms, endpoint), and ONLY when the state changes — a repeated
-            # STOP from an unauthenticated port must not grow unbounded,
-            # undeletable churn (the lesson member_contacts learned above).
-            ep_src = "sms_stop" if opted_out else "sms_start"
-            cur.execute(
-                "UPDATE spine.channel_suppressions SET superseded_at = now() "
-                "WHERE tenant_id = %s AND channel = 'sms' AND endpoint = %s "
-                "AND superseded_at IS NULL AND suppressed IS DISTINCT FROM %s",
-                (tenant_id, endpoint, opted_out))
-            cur.execute(
-                "SELECT 1 FROM spine.channel_suppressions WHERE tenant_id = %s "
-                "AND channel = 'sms' AND endpoint = %s "
-                "AND superseded_at IS NULL",
-                (tenant_id, endpoint))
-            if cur.fetchone() is None:
-                cur.execute(
-                    "INSERT INTO spine.channel_suppressions (tenant_id, "
-                    "channel, endpoint, suppressed, source, as_of) "
-                    "VALUES (%s, 'sms', %s, %s, %s, now())",
-                    (tenant_id, endpoint, opted_out, ep_src))
+            # STOP. The write idiom — supersede-then-insert, ONLY on a
+            # change, so a repeated STOP from an unauthenticated port
+            # cannot grow unbounded undeletable churn (the lesson
+            # member_contacts learned above) — now lives in
+            # `notify/send.py`, because founder ruling 7 gave the ESP
+            # complaint the same store and two hands spelling one law is
+            # how the two drift apart.
+            record_endpoint_suppression(
+                cur, tenant_id=tenant_id, channel="sms", endpoint=endpoint,
+                suppressed=opted_out,
+                # the source names the ENDPOINT's own act, stop from
+                # start, for the same reason the member row above does.
+                source="sms_stop" if opted_out else "sms_start")
 
 
 @app.get("/n/{token}", response_class=HTMLResponse)
@@ -748,8 +741,10 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     partly filtered, and the next hand builds the filter twice. What the
     window does NOT do is make `fetch_count` reach — a forwarded link is
     fetched by someone who is not the recipient, and a prefetcher slower
-    than the window still counts (the ANCHOR the window measures from is
-    itself docketed as narrower than the ruling's words). The branded
+    than the window still counts. The ANCHOR the window measures from
+    was itself docketed as defective (it read a state that MOVES) and
+    0089 cured it: the window now measures from `accepted_at`, the
+    accept moment itself, on every channel. The branded
     short domain remains a founder/config act at the wire gate.
     Docketed, not implied.
 
@@ -880,40 +875,32 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
 
     **THE PREFETCH WINDOW (Q-28, ruled 2026-08-07: 10 seconds).** iOS and
     Android fetch link previews ON RECEIPT, with no human present, so a
-    fetch inside the first seconds of the gateway accept is expected for
-    essentially every delivery and must not fill the record. The honest
-    anchor for "the moment the bytes arrived" is: `state` still
-    `gateway_accepted` AND `updated_at` inside the window — if the state
-    is still gateway_accepted, nothing has moved the row since the accept,
-    so `updated_at` IS the accept moment; any later move (a DLR, a sweep)
-    changes the state and the window closes with it. The seconds come from
-    the ratified policy row; a MISSING row counts everything
-    (suppression is the added feature, so its absence fails toward the
-    plain fact).
+    fetch inside the first seconds of the accept is expected for
+    essentially every delivery and must not fill the record. The anchor is
+    `accepted_at` (0089) — the moment this row reached its OWN channel's
+    accept rung, stamped by `_move` at that move and fill-once at the
+    schema. There is NO state predicate, and that is the point: an anchor
+    that never moves needs no state to tell it when it is valid. The
+    seconds come from the ratified policy row; a MISSING row counts
+    everything, and so does a NULL anchor (a row that never recorded an
+    accept, including every row minted before 0089) — suppression is the
+    added feature, so its absence fails toward the plain fact.
 
-    **AND SINCE 0088 THIS ANCHOR NO LONGER COVERS EMAIL AT ALL — SAID
-    HERE BECAUSE THE CHANGE THAT DID IT WAS MINE.** §5.6a's email row
-    puts an ESP accept at `dispatched`, not `gateway_accepted`, so an
-    email delivery's post-accept state is a word this predicate does not
-    name and EVERY fetch on an email token now counts, prefetch or not —
-    UNTIL THE MX ANSWERS, and then the error flips direction (the door's
-    F3): the webhook's dispatched → gateway_accepted move stamps
-    updated_at at the WEBHOOK'S arrival, so the 10s window re-opens on
-    the PROVIDER'S clock — a real human tap inside 10s of SES's Delivery
-    event is silently dropped, an UNDERCOUNT, the opposite error. 0088
-    created this class (email is now the only channel that ENTERS
-    gateway_accepted late); both halves belong to the anchor piece.
-    That matters more on email than on SMS, not less: Gmail's image
-    proxy, Outlook SafeLinks, and corporate scanners fetch links with no
-    human anywhere near them. The narrow fix is one token wider; it is
-    deliberately NOT taken here, because the anchor is ALREADY docketed
-    as defective in its own right — it reads a state that moves, so a
-    fast DLR closes the window early, and the ruled cure is to anchor on
-    a moment that does not move (the accept timestamp, recordable AT the
-    move). Widening a broken anchor is how a cure re-creates the defect
-    it just fixed. Both belong to that piece, together, and until it
-    lands `fetch_count` on an email row carries even less meaning than
-    the paragraph above already denies it.
+    **THE ANCHOR USED TO MOVE, AND BOTH DIRECTIONS WERE MEASURED (0089's
+    header carries the full docket).** It read `state = 'gateway_accepted'
+    AND updated_at > now() - N`: a carrier DLR two seconds after the
+    accept moved the row off that state and ENDED the founder's ten
+    seconds on the provider's clock; §5.6a's email accept rung is
+    `dispatched`, a word the predicate never named, so every fetch on an
+    email token counted; and when the MX finally answered, `updated_at`
+    moved to the WEBHOOK's arrival and the window RE-OPENED hours late,
+    silently dropping a real human tap. Overcount then undercount, one
+    moving anchor. Email is where it mattered most — Gmail's image proxy,
+    Outlook SafeLinks and corporate scanners fetch links with no human
+    anywhere near them — and the cure covers it without naming a channel.
+    What the window still does NOT do is make `fetch_count` reach: a
+    forwarded link is fetched by someone who is not the recipient, and a
+    prefetcher slower than the window still counts.
 
     **THE FIRST COUNTED FETCH SEALS `delivery.page_fetched` (Q-27,
     ratified 2026-08-07)** with the ruled band — delivery_id, fetch_count,
@@ -938,7 +925,13 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
             "first_fetched_at = COALESCE(d.first_fetched_at, now()), "
             "fetch_count = d.fetch_count + 1 "
             "WHERE d.tenant_id = %s AND d.delivery_id = %s "
-            "AND NOT (d.state = 'gateway_accepted' AND d.updated_at > "
+            # THE ANCHOR, NULL-SAFE AND STATELESS (0089). Written as
+            # `IS NULL OR <=` rather than `NOT (> ...)` because a NULL
+            # anchor makes the negated form NULL — which no row matches —
+            # and every pre-0089 row would have had its fetches silently
+            # dropped by three-valued logic. The absence of an accept
+            # counts the fetch, like the absence of the policy row does.
+            "AND (d.accepted_at IS NULL OR d.accepted_at <= "
             "  now() - make_interval(secs => COALESCE((SELECT "
             "    (p.value->>'seconds')::numeric FROM spine.send_policy p "
             "    WHERE p.policy_key = 'page_fetch_suppression'), 0))) "

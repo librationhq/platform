@@ -1388,6 +1388,54 @@ def main() -> int:
               "leads on to `gateway_accepted` · `sending → "
               "carrier_delivered` still refused BY NAME — one edge, not a "
               "hole")
+        # 0089's re-witness — the anchor that does not move. TWO laws, the
+        # lawful write proven FIRST so the refusal cannot be mistaken for
+        # a column that simply never accepts a write:
+        #  (1) THE WIDENED MUTABLE LIST — `accepted_at` is writable at
+        #      all, which unwidened it would not be (the jsonb inversion
+        #      freezes every column added after 0073 until a migration a
+        #      reviewer reads says otherwise). That is the entire purchase
+        #      of the widening, and it is what the L6 entry authorizes;
+        #  (2) IT FILLS ONCE — the second write dies by the guard's own
+        #      sentence. This is the cure itself, not a nicety: email
+        #      reaches an accept-class rung TWICE (`dispatched`, then
+        #      `gateway_accepted` when the MX answers), and an anchor a
+        #      later provider event can re-date is the defect 0089 closed.
+        psql("UPDATE spine.delivery_projections SET accepted_at = now()"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-8';",
+             tenant=TENANT, user="spine_app")
+        psql("UPDATE spine.delivery_projections SET"
+             " accepted_at = '2026-01-01T00:00:00Z'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-8';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="not a second accept")
+        # ...and ERASING it is the same rewrite from the other side: an
+        # anchor that can be nulled is one the next write re-stamps.
+        psql("UPDATE spine.delivery_projections SET accepted_at = NULL"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND recipient_ref = 'member-fictional-8';",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="not a second accept")
+        print("• the accept anchor (0089): `accepted_at` is writable ONCE "
+              "— the re-stamp and the erase both refused BY NAME, which is "
+              "what makes it an anchor a suppression window can trust")
+        # 0090's re-witness — founder ruling 5, in the LIVE catalog rather
+        # than in prose. A marker nobody reads is the same defect as the
+        # comment that claimed a guard existed; this makes the declaration
+        # machine-held, so a later migration that quietly replaces it
+        # fails the gate instead of restoring the ambiguity.
+        dead = psql("SELECT obj_description("
+                    "'spine.endpoint_suppressions'::regclass, 'pg_class');",
+                    tenant=TENANT, user="spine_app")
+        assert "DEAD" in dead and "channel_suppressions" in dead, \
+            ("0007's endpoint_suppressions carries no deadness marker, so "
+             "founder ruling 5 is prose again and the next reader meets "
+             f"two stores for one law: {dead!r}")
+        print("• one store for one law (0090): endpoint_suppressions "
+              "declares its own deadness in the live catalog and names "
+              "channel_suppressions as the store")
         # 0075's re-witness — the deferral clock's own law. The lawful
         # moves are proven FIRST (a deferral set, then brought FORWARD),
         # so the refusal that follows cannot be mistaken for a column that

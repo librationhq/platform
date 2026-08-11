@@ -360,6 +360,37 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # may never claim — still refused named="no such edge", proving the
     # widening is one edge and not a hole.
     "0088": ["CREATE OR REPLACE FUNCTION"],
+    # 0089 replaces the delivery guard for the SECOND declared reason in
+    # its history, and both halves of the change are weakening-shaped on
+    # purpose: the mutable array gains `accepted_at` (0073's jsonb
+    # INVERSION freezes every column added after it, so a new column is
+    # unwritable until a migration a reviewer reads says otherwise — that
+    # is the widening, and it is the only thing the widening buys), and a
+    # fills-once guard is added beside `receipt_ref`'s.
+    # WHY THE COLUMN EXISTS: Q-28's ruled 10-second prefetch window was
+    # anchored on `state = 'gateway_accepted' AND updated_at`, a predicate
+    # on a state the record LEAVES. Measured, both directions: a carrier
+    # DLR two seconds after the accept ended the founder's ten seconds on
+    # the PROVIDER's clock (overcount), §5.6a's email accept rung
+    # `dispatched` was never named by the predicate at all (overcount, on
+    # the channel of mail scanners), and the MX answer re-stamped
+    # `updated_at` so the window RE-OPENED hours late (undercount). One
+    # moving anchor, three faces. THE RULING IS UNTOUCHED — N is still ten
+    # seconds and still the ratified policy row; only the moment it is
+    # measured from stops moving.
+    # NOT A WEAKENING IN ANY OTHER RESPECT: the edge list stays at
+    # FOURTEEN, byte for byte; the receipt, fetch and deferral laws are
+    # untouched; the widening is one array element and the guard beside it
+    # makes that element STRICTER than mutable — writable exactly once.
+    # THE CLAIM IS MEASURED, NOT ASSERTED (0077's header claimed
+    # byte-for-byte and was wrong): a unified diff of 0088's and 0089's
+    # function bodies is thirteen added lines and one removed — the mutable
+    # array's own line, re-spelled one element longer.
+    # Re-witnessed LIVE in db/apply_harness.py: the lawful FIRST write
+    # proven first (so the refusal is not a column that never accepts a
+    # write), then the re-stamp AND the erase both refused
+    # named="not a second accept" — the two ways an anchor could move.
+    "0089": ["CREATE OR REPLACE FUNCTION"],
     # 0080's DROP CONSTRAINT is the same declared act as 0075's and 0076's,
     # one key further: the $200/mo model-spend ceiling (slate I) needs an
     # `ai_spend_ceiling` policy row, and `send_policy_value_is_typed` is an

@@ -155,7 +155,18 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     the next person's send; already-authorized bytes for the CURRENT
     person are the per-item boundary §5.7's two-transaction design
     rules. Recording a carrier's DLR or an ambiguity during a freeze is
-    NOT a send and is not blocked."""
+    NOT a send and is not blocked.
+
+    **THE ACCEPT MOMENT IS STAMPED HERE, AND ONLY THE FIRST ONE (0089).**
+    Q-28's prefetch window has to measure from the moment the bytes left,
+    and every timestamp on the row before this one MOVED: `updated_at` is
+    the mover's clock, and the state the old filter keyed on is a state
+    the record leaves. So the first move to an accept-class rung —
+    `_ACCEPT_STATE`'s own values, `gateway_accepted` for sms and
+    `dispatched` for email — records `accepted_at`, and the COALESCE means
+    email's SECOND accept-class rung (`dispatched → gateway_accepted`,
+    when the MX answers) cannot re-date it. The schema refuses a re-stamp
+    too; this expression simply never asks."""
     freeze_legs = ""
     if to == "sending":
         freeze_legs = (
@@ -171,11 +182,14 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 "UPDATE spine.delivery_projections SET state = %(to)s, "
                 "detail = COALESCE(%(detail)s, detail), "
                 "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+                "accepted_at = COALESCE(accepted_at, CASE WHEN "
+                "%(to)s = ANY(%(accept)s) THEN now() END), "
                 "attempt_count = attempt_count + CASE WHEN "
                 "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = now() "
                 "WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
                 "AND state = %(expect)s" + freeze_legs,
                 {"to": to, "detail": detail, "ref": provider_ref,
+                 "accept": sorted(set(_ACCEPT_STATE.values())),
                  "t": tenant_id, "d": delivery_id, "expect": expect})
             if cur.rowcount != 1:
                 if to == "sending":
@@ -805,18 +819,46 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     return released
 
 
-class ComplaintUnratified(ValueError):
-    """An ESP COMPLAINT ("this is spam") has NO ratified home in this
-    record, and that is a founder question, not a mapping gap.
+def record_endpoint_suppression(cur, *, tenant_id: str, channel: str,
+                                endpoint: str, suppressed: bool,
+                                source: str) -> None:
+    """THE ONE SUPPRESSION STORE'S ONE WRITE IDIOM (0081; founder ruling
+    5, 2026-08-11: *"one store for one law"* — 0007's
+    `endpoint_suppressions` is declared dead by 0090).
 
-    We understand the event perfectly — which is why it must not be
-    absorbed by the unknown-word refusal below, whose sentence would say
-    we could not read it. What is missing is the RULING: a complaint's
-    consequence is endpoint SUPPRESSION, and who it suppresses, for how
-    long, and how a hard bounce differs from a soft one is exactly the
-    policy `0081`'s suppression store would be written from. Mapping it
-    to `failed` would settle that question by accident, on an
-    unauthenticated port, one person at a time."""
+    SUPERSEDE-THEN-INSERT, and ONLY when the endpoint's state actually
+    changes. The order is not a preference: the one-live partial index
+    refuses the reverse, and the table is undeletable by design (a
+    delivery may have relied on it), so a repeated STOP that
+    re-superseded and re-inserted an identical row would grow unbounded,
+    unremovable churn from an unauthenticated port. `suppressed IS
+    DISTINCT FROM` writes the act exactly once until it changes.
+
+    **A LIVE ROW STANDS EVEN WHEN A NEW SOURCE ARRIVES**, and that is the
+    honest reading rather than a shortcut: an endpoint already stopped is
+    not stopped harder by a second STOP, and re-sourcing it in place is
+    the in-place rewrite 0081's supersession law exists to forbid. The
+    first record of the stop is the one that holds.
+
+    Extracted from `api/app.py`'s `_sms_consent`, which was the only
+    writer until founder ruling 7 gave the ESP complaint the same
+    treatment — one store, one law, and now one write idiom, so the two
+    doors cannot drift apart in their spelling of it."""
+    cur.execute(
+        "UPDATE spine.channel_suppressions SET superseded_at = now() "
+        "WHERE tenant_id = %s AND channel = %s AND endpoint = %s "
+        "AND superseded_at IS NULL AND suppressed IS DISTINCT FROM %s",
+        (tenant_id, channel, endpoint, suppressed))
+    cur.execute(
+        "SELECT 1 FROM spine.channel_suppressions WHERE tenant_id = %s "
+        "AND channel = %s AND endpoint = %s AND superseded_at IS NULL",
+        (tenant_id, channel, endpoint))
+    if cur.fetchone() is None:
+        cur.execute(
+            "INSERT INTO spine.channel_suppressions (tenant_id, channel, "
+            "endpoint, suppressed, source, as_of) "
+            "VALUES (%s,%s,%s,%s,%s,now())",
+            (tenant_id, channel, endpoint, suppressed, source))
 
 
 #: THE PROVIDER'S ANSWER → THE RUNG IT GROUNDS: (channel, the provider's
@@ -846,10 +888,41 @@ class ComplaintUnratified(ValueError):
 #: And one identity move, which is not a move at all: an MX answering
 #: twice is one fact told twice (see the idempotence leg below).
 #:
+#: **AND `complaint` IS THE THIRD WORD, RULED 2026-08-11 (founder ruling
+#: 7).** A complaint is not evidence about any mail server: it is the
+#: RECIPIENT's own act — *"this is spam"* said to their provider instead
+#: of to us — and the ruling honors it exactly like the STOP it is. Two
+#: consequences, and the record makes both: the endpoint is suppressed in
+#: `channel_suppressions` (source='complaint', the one store — founder
+#: ruling 5), and the row lands `failed` down its own ratified edge. It
+#: was refused BY NAME until this ruling, which was the honest posture
+#: while the question was open and would be a silent drop the day it was
+#: answered. The suppression is not a silence: the ratified Q-38 band
+#: (safety_adjacent · urgent · critical) still overrides it at the mint,
+#: exactly as it overrides a texted STOP — an opt-out governs the comfort
+#: feature, never the life-safety one.
+#:
 #: A triple absent from this table is REFUSED BY NAME. That is where a
 #: bounce arriving after `carrier_delivered` dies: no such edge exists in
 #: the schema either (0070's list), and a late contradiction to a
 #: reported delivery is a recordability question nobody has ruled.
+#:
+#: **THE IDENTITY TRIPLES ARE LOAD-BEARING, NOT DECORATION (lens A's
+#: F1).** A provider retries, and the retry reads a row already carrying
+#: its answer: `to == state` takes the silent idempotent return below.
+#: The duplicate DELIVERY had that key from the start; the duplicate
+#: BOUNCE did not, so it fell through to the loud refusal and the
+#: webhook logged that this bounce is NOT on the record — about a bounce
+#: that is on the record, by this function's own hand. Noise on the one
+#: line an operator reads to learn a provider is answering about sends we
+#: do not have, arriving with every real SNS retry.
+#: **THE SAME SHAPE IS STILL OPEN ON SMS AND IS DELIBERATELY NOT CLOSED
+#: HERE:** ("sms","delivered","carrier_delivered") and
+#: ("sms","failed","failed") are absent, so a duplicate carrier DLR takes
+#: the loud refusal too. No door reaches it today — the SMS DLR path is
+#: library-only, with no inbound route — so nothing is measured, and
+#: widening a canon-derived table on a defect nobody has seen is how a
+#: table stops meaning what §5.6a says. Docketed, not fixed by guess.
 _DLR_MOVE = {
     ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
     ("sms", "failed", "gateway_accepted"): "failed",
@@ -857,7 +930,22 @@ _DLR_MOVE = {
     ("email", "delivered", "gateway_accepted"): "gateway_accepted",
     ("email", "failed", "dispatched"): "failed",
     ("email", "failed", "gateway_accepted"): "failed",
+    ("email", "failed", "failed"): "failed",
+    ("email", "complaint", "dispatched"): "failed",
+    ("email", "complaint", "gateway_accepted"): "failed",
+    ("email", "complaint", "failed"): "failed",
 }
+
+#: THE CHANNELS WHOSE COMPLAINT LAW IS RATIFIED — derived from the table
+#: above so the SUPPRESSION can never outrun the MOVES. Founder ruling 7
+#: is about an ESP complaint; `_dlr_row` finds a row by its provider ref
+#: and does not care which door the event came through, so without this
+#: an SMS receipt posted to the email webhook would stop a PHONE on a
+#: ruling that never mentioned one — a consent act invented at an
+#: unauthenticated port. A complaint on a channel with no ratified law
+#: suppresses nothing and refuses loudly, which is what "unruled" means.
+_COMPLAINT_CHANNELS = frozenset(
+    channel for channel, status, _state in _DLR_MOVE if status == "complaint")
 
 #: HOW MANY TIMES A LOST RACE IS RE-DECIDED before the record gives up.
 #: Two provider events answering about one send settle in ONE extra pass
@@ -877,7 +965,7 @@ def _dlr_row(conn, *, tenant_id, provider_ref):
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT d.delivery_id, n.card_id, d.notice_id, "
-            "       d.recipient_ref, d.channel, d.state "
+            "       d.recipient_ref, d.channel, d.state, d.endpoint "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "AND n.notice_id = d.notice_id "
@@ -917,16 +1005,36 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     entirely. Both halves are cured by reading the channel off the row.
 
     **A HARD BOUNCE LANDS AT `failed` WITH ITS DETAIL AND WRITES NO
-    SUPPRESSION — the interim posture, named rather than assumed.** Canon's
-    endpoint-invalidation law and `0081`'s `channel_suppressions` are what
-    a bounce SHOULD eventually feed, and the hard/soft policy that decides
-    which bounces retire an address is the founder's (it is a
-    consent-shaped ruling: suppressing an address stops future EMERGENCY
-    mail to it too). Until he rules it, the record says the send FAILED —
-    and only that: detail carries 'dlr:failed', not the bounce's type or
-    diagnostic, because EmailEventIn refuses extra fields by design and
-    the hard-vs-soft evidence his ruling needs arrives with the real SES
-    adapter at wire-gate 2c. Nothing is retired on our own authority.
+    SUPPRESSION — the interim posture, RE-RULED rather than inherited.**
+    Founder ruling 6 (2026-08-11) settles the eventual policy — hard →
+    failed + endpoint suppression, soft → failed + detail and retryable,
+    no suppression, the diagnostic sealed with the row — and leaves the
+    INTERIM exactly as it stands, because the hard-vs-soft evidence it
+    turns on does not exist yet: `EmailEventIn` refuses extra fields by
+    design and `bounceType` arrives with the real SES adapter at
+    wire-gate 2c. So the record says the send FAILED and only that
+    (detail 'dlr:failed'), and no address is retired on a guess.
+
+    **A COMPLAINT IS THE OTHER ANSWER, AND IT LANDS (founder ruling 7,
+    2026-08-11).** *"This is spam"* is not evidence about a mail server;
+    it is the recipient's own STOP, said to a third party, and it is
+    honored like one: the endpoint is suppressed in
+    `channel_suppressions` (source='complaint' — ruling 5's one store)
+    and the row moves to `failed` down its own ratified edge, detail
+    'dlr:complaint' so the seal says WHICH fact ended it. A complaint and
+    a hard bounce are different things about a person and the record does
+    not blur them into one word. THE SUPPRESSION IS WRITTEN FIRST AND
+    OUTSIDE THE MOVE'S CAS, deliberately: it is the consumer-protection
+    half, it is idempotent by construction, and behind the identity
+    return it would be LOST for the complaint that arrives after a
+    bounce already parked the row at `failed`. THE BAND STILL OVERRIDES
+    IT — Q-38 (ratified 2026-08-08): safety_adjacent, urgent and critical
+    reach a suppressed endpoint anyway, so a complaint about a routine
+    notice never silences an evacuation. And the port is still
+    unauthenticated in the sandbox (SES/SNS signature = wire gate 2c),
+    which this ruling makes worth restating: a spoofer who already knows
+    a provider ref can now suppress that endpoint for ROUTINE mail. The
+    band is why that is bounded, and the signature is why it ends.
 
     **A LOST CAS IS RE-DECIDED HERE, BECAUSE TWO PROVIDER EVENTS CAN
     CARRY DIFFERENT FACTS (the email re-door's F1-half).** A Delivery and
@@ -943,22 +1051,45 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     table has no key for the state the winner left (the loud refusal
     below, now saying so). Only exhaustion reaches the route's backstop
     — and it says, in the log, that the answer did not land. This is the
-    RECORD's half, not the route's, so the SMS DLR path inherits it."""
-    if status == "complaint":
-        raise ComplaintUnratified(
-            f"an ESP complaint for ref {provider_ref!r} has no ratified "
-            "home: its consequence is endpoint suppression, and which "
-            "complaints retire which addresses is a founder ruling this "
-            "record refuses to make by mapping — the event is refused, "
-            "not absorbed as a bounce")
-    if status not in ("delivered", "failed"):
+    RECORD's half, not the route's, so the SMS DLR path inherits it.
+
+    **WHAT THE TWO SENTENCES ACTUALLY CARRY — the commit that shipped
+    them claimed more than they say (lens A's F2, corrected here because
+    the log cannot be).** That commit body reads *"both DLR sentences
+    carry from → attempted → now-reads"*. They do not. Only the
+    EXHAUSTION sentence can: it names the state it read, the rung it
+    attempted, and what the row reads now. The REFUSAL sentence has no
+    attempted rung to name — it is raised precisely because the table had
+    no key, so nothing was ever attempted — and it carries the channel,
+    the state the row reads NOW, and the provider's word, plus the tail
+    clause naming ANOTHER PROVIDER EVENT when a race put it there. That
+    is enough to tell a destroyed fact from a harmless duplicate, which
+    was the point; it is not what the commit said."""
+    if status not in ("delivered", "failed", "complaint"):
         raise ValueError(f"unknown DLR status {status!r} — refusing to "
                          "guess what the carrier meant")
+    if status == "complaint":
+        # **FOUNDER RULING 7's FIRST HALF, AND IT RUNS BEFORE THE MOVE.**
+        # The suppression is the consequence the ruling is ABOUT; the
+        # state move is bookkeeping beside it. Ordering it first is not
+        # style: a complaint arriving after a bounce already parked the
+        # row at `failed` takes the identity return below and never
+        # reaches a line after it, so a suppression written there would
+        # be silently dropped for exactly the person who asked hardest.
+        # It is idempotent by construction (supersede-then-insert on
+        # CHANGE only), so running it on every retry writes nothing new.
+        _, _, _, _, channel, _, endpoint = _dlr_row(
+            conn, tenant_id=tenant_id, provider_ref=provider_ref)
+        if endpoint and channel in _COMPLAINT_CHANNELS:
+            with conn.transaction(), conn.cursor() as cur:
+                record_endpoint_suppression(
+                    cur, tenant_id=tenant_id, channel=channel,
+                    endpoint=endpoint, suppressed=True, source="complaint")
     lost = None
     for _ in range(_DLR_ATTEMPTS):
         (delivery_id, card_id, notice_id, recipient_ref, channel,
-         state) = _dlr_row(conn, tenant_id=tenant_id,
-                           provider_ref=provider_ref)
+         state, _endpoint) = _dlr_row(conn, tenant_id=tenant_id,
+                                      provider_ref=provider_ref)
         to = _DLR_MOVE.get((channel, status, state))
         if to is None:
             raise ValueError(

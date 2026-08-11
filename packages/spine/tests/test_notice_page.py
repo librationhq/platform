@@ -42,6 +42,7 @@ honest, the fact lived on the row, and the founder ratified the word.
 import json
 import pathlib
 import sys
+import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -70,6 +71,18 @@ class Adapter:
     def send(self, *, endpoint, body, client_ref):
         self.sent.append((endpoint, body, client_ref))
         return f"SM-{client_ref[:8]}"
+
+
+class EmailAdapter:
+    """The ESP seam — its accept lands at §5.6a's `dispatched` rung, which
+    is the whole reason the email witnesses below exist."""
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, subject, body, client_ref):
+        self.sent.append((endpoint, subject, body, client_ref))
+        return f"SES-{client_ref[:8]}"
 
 
 class LifecycleMap(unittest.TestCase):
@@ -149,7 +162,8 @@ class NoticePage(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d2"}'))
             for sfx in ("page", "exp", "two", "tok", "many", "fail",
-                        "stop", "noexp", "unk", "pre", "seal",
+                        "stop", "noexp", "unk", "pre", "seal", "dlr",
+                        "mail", "mx",
                         "closed0", "closed1", "closed2", "closed3"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -164,7 +178,13 @@ class NoticePage(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
 
-    def _sent_notice(self, sfx, people=1):
+    def _sent_notice(self, sfx, people=1, email=False):
+        """`email=True` adds an email contact and drives BOTH channels on
+        one pass. The notice is raised to `urgent` for exactly that
+        reason: a routine notice's email leg is HELD behind the ratified
+        cascade window (slate H), so it would never reach a rung at all —
+        and the anchor witnesses need a driven email row, not a queued
+        one. Same shape `test_send_worker` uses for its email leg."""
         space = f"space-d2-{sfx}"
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
@@ -188,6 +208,14 @@ class NoticePage(unittest.TestCase):
                     # member, not the number.
                     "%s,%s)", (T1, ref, f"+1555010{i}",
                                NOW - timedelta(hours=1), NOW))
+                if email:
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts (tenant_id, "
+                        "member_ref, channel, endpoint, source, as_of, "
+                        "mirrored_at) VALUES (%s,%s,'email',%s,"
+                        "'sis.contacts',%s,%s)",
+                        (T1, ref, f"{ref}@example.edu",
+                         NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(
             self.conn, tenant_id=T1, card_id=card, entities=[space],
             owner_ref="ops-lead", now=NOW)
@@ -195,6 +223,9 @@ class NoticePage(unittest.TestCase):
                         notice_id=drafted["notice_id"], approver_ref=APPROVER,
                         reason="the outage affects Page Hall")
         with self.conn.cursor() as cur:
+            if email:
+                cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
+                            "WHERE notice_id = %s", (drafted["notice_id"],))
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "
@@ -203,7 +234,8 @@ class NoticePage(unittest.TestCase):
             outbox = str(cur.fetchone()[0])
         adapter = Adapter()
         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                 claimant=f"w-{sfx}", adapter=adapter)
+                 claimant=f"w-{sfx}", adapter=adapter,
+                 email_adapter=EmailAdapter() if email else None)
         with self.conn.cursor() as cur:
             cur.execute("SELECT page_token, delivery_id FROM "
                         "spine.delivery_projections WHERE notice_id = %s "
@@ -599,6 +631,110 @@ class NoticePage(unittest.TestCase):
         self.assertNotIn(mine_ref, r.text,
                          "the page prints the recipient's own member ref")
 
+    def _window(self, seconds):
+        """The ruled window is DATA (Q-28: 10 seconds). This module pins
+        it to 0 in setUpClass; the witnesses below move the POLICY, never
+        the clock, and put it back."""
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s WHERE "
+                        "policy_key = 'page_fetch_suppression'",
+                        (json.dumps({"seconds": seconds}),))
+
+    def _leg(self, notice, channel):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT page_token, delivery_id FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "AND channel = %s", (notice, channel))
+            return cur.fetchone()
+
+    def _fetch_record(self, delivery_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT fetch_count, first_fetched_at FROM "
+                        "spine.delivery_projections WHERE delivery_id = %s",
+                        (delivery_id,))
+            return cur.fetchone()
+
+    def test_a_FAST_DLR_does_NOT_END_the_window_EARLY(self):
+        """**Q-28's DOCKETED DEFECT: THE ANCHOR MOVED.** The filter read
+        `state = 'gateway_accepted' AND updated_at > now() - N` — a
+        predicate on a state the record LEAVES. A carrier DLR two seconds
+        after the accept moves the row to `carrier_delivered`, the
+        predicate goes false, and the founder's ruled ten seconds end
+        whenever the PROVIDER happens to answer: the handset preview fetch
+        this window exists to drop is counted, on a clock nobody here
+        controls. The ruling is untouched — N is still 10s, still the
+        policy row — and only the anchor stops moving: the accept moment,
+        recorded AT the move."""
+        notice, rows, _ = self._sent_notice("dlr")
+        token, delivery_id = rows[0]
+        self._window(10)
+        self.addCleanup(self._window, 0)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET state = "
+                        "'carrier_delivered', updated_at = now() "
+                        "WHERE delivery_id = %s", (delivery_id,))
+        r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200, "the record cost the page")
+        count, first = self._fetch_record(delivery_id)
+        self.assertEqual(
+            count, 0,
+            "a fetch INSIDE the ruled window was counted because a fast "
+            "DLR moved the row out of the filter's one-state predicate — "
+            "the window was anchored on the provider's clock")
+        self.assertIsNone(first, "the prefetch filled the first-fetch "
+                                 "moment")
+        self.assertIn("was not added", r.text,
+                      "a suppressed fetch was disclosed as counted")
+
+    def test_an_EMAIL_row_at_DISPATCHED_is_INSIDE_the_window_TOO(self):
+        """**THE HOLE 0088 OPENED, ON THE CHANNEL WHERE IT MATTERS
+        MOST.** §5.6a puts an ESP accept at `dispatched`, so after 0088 an
+        email row's post-accept state was a word the one-state filter did
+        not name at all and EVERY fetch on an email token counted,
+        prefetch or not. Gmail's image proxy, Outlook SafeLinks and
+        corporate scanners fetch links with no human anywhere near them —
+        far more reliably than a handset previews an SMS."""
+        notice, _, _ = self._sent_notice("mail", email=True)
+        token, delivery_id = self._leg(notice, "email")
+        self._window(10)
+        self.addCleanup(self._window, 0)
+        r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200, "the record cost the page")
+        count, first = self._fetch_record(delivery_id)
+        self.assertEqual(count, 0,
+                         "a scanner's fetch one second after the ESP "
+                         "accept was counted — the window does not reach "
+                         "email's own accept rung")
+        self.assertIsNone(first, "the prefetch filled the first-fetch "
+                                 "moment")
+        self.assertIn("was not added", r.text)
+
+    def test_the_MX_ANSWER_does_NOT_RE_OPEN_the_window(self):
+        """**THE SAME DEFECT'S OTHER DIRECTION — AN UNDERCOUNT.** The
+        webhook's `dispatched → gateway_accepted` move stamps `updated_at`
+        at the WEBHOOK's arrival, so the ten seconds RE-OPENED minutes or
+        hours after the accept and a real human tap inside them was
+        silently dropped. The window here is ONE second and the witness
+        waits it out, so nothing has to age a column: the accept is
+        genuinely past, the MX answer is genuinely now."""
+        notice, _, _ = self._sent_notice("mx", email=True)
+        token, delivery_id = self._leg(notice, "email")
+        self._window(1)
+        self.addCleanup(self._window, 0)
+        time.sleep(1.2)          # the accept is now OUTSIDE the window
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET state = "
+                        "'gateway_accepted', updated_at = now() "
+                        "WHERE delivery_id = %s", (delivery_id,))
+        r = self.client.get(f"/n/{token}")
+        self.assertEqual(r.status_code, 200, "the record cost the page")
+        count, _ = self._fetch_record(delivery_id)
+        self.assertEqual(count, 1,
+                         "a human tap a full window after the ESP accept "
+                         "was dropped because the MX answer re-opened the "
+                         "window on the provider's clock")
+        self.assertIn("was counted", r.text)
+
     def test_a_PREFETCH_inside_the_ruled_window_is_NOT_COUNTED(self):
         """Q-28, ruled 2026-08-07: fetches within 10 seconds of the
         gateway accept are the handset-prefetch window — no human is
@@ -625,12 +761,16 @@ class NoticePage(unittest.TestCase):
             self.assertEqual(count, 0, "a prefetch-window fetch counted")
             self.assertIsNone(first, "a prefetch filled the first-fetch "
                                      "moment")
-            # age the row past the window — the human tapping a minute
-            # later — and the fetch counts.
-            with self.conn.cursor() as cur:
-                cur.execute("UPDATE spine.delivery_projections SET "
-                            "updated_at = now() - interval '11 seconds' "
-                            "WHERE delivery_id = %s", (delivery_id,))
+            # ...and past the window — the human tapping later — the fetch
+            # counts. **THIS LEG USED TO AGE `updated_at`, AND THE ANCHOR
+            # MOVED HOUSES.** The window now measures from `accepted_at`,
+            # which 0089 makes FILL-ONCE at the schema: no witness can age
+            # it, by design (the whole point is an anchor that does not
+            # move). So this waits out a one-second window instead — real
+            # time against a real clock, which is the stronger witness
+            # anyway.
+            self._window(1)
+            time.sleep(1.2)
             r = self.client.get(f"/n/{token}")
             self.assertIn("was counted", r.text)
             with self.conn.cursor() as cur:
