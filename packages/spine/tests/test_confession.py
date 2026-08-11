@@ -1788,16 +1788,19 @@ class Confession(unittest.TestCase):
 
         **AND WHAT THAT COSTS IS NOT A DOUBLE TEXT — THE ROUND-3 DOOR
         MEASURED IT AND THIS DOCSTRING HAD IT WRONG (its P2).** Run this
-        shape with the module lock lifted and the two threads'
+        shape with the module lock lifted AND the connection-mode door
+        also out of the way (the configuration matters — with the door
+        IN PLACE the loser trips it instead: one clean confession + one
+        mode refusal, 17/17 round-5 runs) and the two threads'
         `conn.transaction()` stacks collide before either can arm: ZERO
-        armings (15/15 door runs), both callers dead of an opaque
-        `psycopg.errors.OutOfOrderTransactionNesting`, the shared
-        connection left in a transaction, and SOMETIMES permanent orphan
-        `impact_snapshots` — a timing roll, not a law: the round-4 door
-        counted two rows twice, one row once, and ZERO twelve times out
-        of fifteen (the seals usually die inside the doomed connection's
-        own still-open transaction; the first writing here stated the
-        minority mechanism as fact). Not
+        armings — the one invariant — with everything else a counted
+        roll (usually `OutOfOrderTransactionNesting`, 15/17; the
+        connection usually left mid-transaction, 14/17, sometimes clean
+        IDLE; permanent orphan `impact_snapshots` SOMETIMES — round-4:
+        3 of 15 runs left any; round-5: 5 of 17; the seals usually die
+        inside the doomed connection's own still-open transaction, and
+        the first writing here stated that minority mechanism as fact).
+        Not
         one apology reaches anybody. The double-text lives on the OTHER
         axis — two CONNECTIONS — and the lease is what closes that.
 
