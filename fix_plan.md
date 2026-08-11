@@ -16,6 +16,59 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅✅ C1 IS DONE — ROUND-6 DOOR ADMIT (2026-08-11, tip 4ac5f48).**
+> The §5.6 confession machinery is BUILT WHOLE and door-confirmed:
+> A (never-held classing) + B (the sealed naming) + C1a (the audience,
+> sealed against the exact harming release) + C1b (the proven bind —
+> six doors) + C1c (the wiring and the reach — six close-out rounds).
+> Twelve adversarial doors across the arc; every finding cured or
+> honestly named. C2 (confession ordering) stays DOCKETED on its
+> missing outward-explanation surface. The round-6 door's full
+> guarantee paragraph is the arc's permanent summary — recorded here:
+>
+> When our guidance harms a person, the platform can now carry the vow
+> end to end and prove each link: a named human's naming is recorded as
+> an event, never an edit — correction.issued points back at what it
+> corrects, refuses anonymity and a correction of nothing, and names
+> the harmed (B); that naming — not a graph walk — is the authority for
+> the audience, sealed into the INSERT-only impact_snapshots against
+> the exact guidance that harmed (its release, ontology, criteria, and
+> threshold context), from the harmed members' real membership rows,
+> refusing a correction of unsigned guidance and a harmed member with
+> no resolvable membership — loud, never fabricated (C1a); the bind is
+> proven at approval — the correction's own human signs on a fresh
+> slot, and the act rolls back whole unless the approval bound exactly
+> the confession's snapshot (C1b); the identity fence holds at dispatch
+> — sibling confessions are independent acts, each anchored to its own
+> signed world, and no fence may quietly veto one; the never-held
+> classing rides the notice row itself through plan_channels; the floor
+> and the freeze are read at every entrance (argument-level floor;
+> freeze first-thing, mid-act, and pre-commit; the commit-window
+> residual named); one sealed correction is confessed ONCE on every
+> measured axis — the double-arm guard naming every prior notice, the
+> session lease across processes, the module lock in-process, and the
+> connection-mode door that keeps both from being decorative — with the
+> pre-door cost stated configuration-first, one named invariant, every
+> other outcome a counted roll; the expiry is the human's and has NO
+> default (canon searched, names none; a required argument, CAS-seated
+> before any outbox item exists); and the reach is answerable PER NAME
+> off the sealed record alone — harmed from the sealed snapshot,
+> outcomes from delivery rows, strangers under unsigned_deliveries,
+> the unreached shown as no_delivery_record, and "reached" meaning
+> only what the wire can prove. Residuals named, not hidden: the fork
+> shape (unconstructible), the caller convention, the mutable
+> correction key awaiting schema teeth, the never-asked
+> apology-vs-life-safety class question (Q-38 ratified the BAND; the
+> confession rides it by its flags), and D-034's reach-ref retention
+> docketed with C2 — which is exactly why an unresolvable harmed member
+> refuses the whole confession today instead of sealing a guess into
+> the one row this system can never take back.
+>
+> **NEXT ARC (per the ruled honesty backlog): the email-rung + Q-28
+> dockets** (bounce webhook: email dispatched=ESP-accept,
+> gateway_accepted=MX; Q-28's stable gateway-accept anchor) → then
+> restore-reach/unreached escalation → Q-29 re-mint act.
+
 > **⚠ CORRECTION OF MY CORRECTION (2026-08-11, the close-out door's
 > P2):** the block below claiming Q-38 "already ruled by name" that
 > harm_correction joins the override band was WRONG A SECOND TIME — the
