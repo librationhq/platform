@@ -86,8 +86,8 @@ const emergencyRoute = createRoute({
 
 // PILOT ARC A · phase 1B — the operator console's shell. A CHILD of the
 // root, deliberately: the root component is what renders the standing
-// safety line, and DESIGN.md §6 names that exact render ("router.tsx:50,
-// 65") as the console's own first permanent strip. A sibling tree, or a
+// safety line, and DESIGN.md §6 names that exact render ("router.tsx:51,
+// 66") as the console's own first permanent strip. A sibling tree, or a
 // route that replaced the root's component, would take the line away from
 // the surface whose law requires it above everything.
 const consoleRoute = createRoute({

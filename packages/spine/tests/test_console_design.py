@@ -364,6 +364,27 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             if path.suffix in (".css", ".ts", ".tsx") and path != CONSOLE_CSS:
                 yield path
 
+    def _every_console_file(self):
+        """`(path, comment-stripped text)` for the sheet AND every file beside it.
+
+        **THE SHEET IS NOT THE SURFACE, and two of the three witnesses below
+        were reading only the sheet.** The colour guard has scanned the whole
+        directory since it was written; the voices guard and the ladder guard
+        had been reading `console-tokens.css` alone — so
+        `font-family:"Comic Sans MS"` and a raw `21.3px` in
+        `console-shell.css` sat under a fully green run of this file. Both laws are about what a BUILDER writes (§3.1: there is
+        no third face; §3.2: the ladder is a closed set), and a builder does
+        not write in the token sheet — the sheet is the one file where the
+        rungs are *declared*. The guards had been pointed at the one place
+        the violation cannot occur.
+
+        Comments are stripped by the same rule `_themes` uses and for the
+        same reason: this file's own prose quotes the values it is about.
+        """
+        for path in (CONSOLE_CSS, *self._console_sources()):
+            yield path, re.sub(r"/\*.*?\*/", "",
+                               path.read_text(encoding="utf-8"), flags=re.S)
+
     def test_colour_literals_live_ONLY_in_the_token_sheet(self):
         # "The palette has exactly one home." A raw hex in a component is how
         # a design system stops being one — it is invisible to the ledger
@@ -379,10 +400,15 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
 
     def test_the_literal_guard_CATCHES_every_form_it_claims_to(self):
         # **THE DOOR ON THE GUARD ABOVE, and it is not optional here.**
-        # `web/src/console/` holds exactly ONE file today — the token sheet,
-        # which that scan excludes — so it runs over zero files and reports
-        # green either way. Its regex is the whole of it, and an untested
-        # regex that matches nothing is indistinguishable from a clean tree.
+        # Written when `web/src/console/` held exactly ONE file — the token
+        # sheet, which that scan excludes — so the scan ran over ZERO files
+        # and reported green either way. Phase 1b ended that: it reads
+        # `console-shell.css`, `ConsoleShell.tsx` and `ConsoleShell.test.tsx`
+        # today, and it caught the test file's own prose on first contact.
+        # The door stays, and not out of sentiment — three files are not a
+        # proof of the twenty forms below. A scan is only ever as good as its
+        # regex, and an untested regex that matches nothing is
+        # indistinguishable from a clean tree.
         for literal in ("#0d0e10", "#0d0e10ff", "#abc", "rgb(1,2,3)",
                         "rgba(1,2,3,.5)", "hsl(1 2% 3%)", "hsla(1,2%,3%,.5)",
                         "hwb(90 10% 20%)", "lab(52% 40 60)", "lch(52% 60 40)",
@@ -448,25 +474,33 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
                     f"says survive intact")
 
     def test_font_family_is_only_ever_one_of_the_two_voices(self):
-        css = CONSOLE_CSS.read_text(encoding="utf-8")
-        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        # OVER EVERY FILE IN THE DIRECTORY, not the token sheet alone — see
+        # `_every_console_file`. A third face can only enter where a builder
+        # writes, and until phase 1b there was nowhere else to look.
         offenders = []
-        for stack in re.findall(r"--(?:ui|mono)\s*:\s*([^;]+);", css):
-            lead = stack.strip().split(",")[0].strip().strip("'\"")
-            if lead not in THE_TWO_VOICES:
-                offenders.append(f"a voice stack leads with {lead!r} — it "
-                                 f"must lead with one of {THE_TWO_VOICES}")
-        # Every other font declaration must go through those two tokens.
-        for decl in re.findall(r"font-family\s*:\s*([^;}]+)", css):
-            if not re.fullmatch(r"var\(--(?:ui|mono)\)|inherit", decl.strip()):
-                offenders.append(f"font-family {decl.strip()!r} is not a "
-                                 f"voice — use var(--ui) or var(--mono)")
-        # …including the `font:` shorthand, which is where a third face would
-        # actually sneak in.
-        for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", css):
-            for family in re.findall(r"var\(--([a-z0-9-]+)\)", decl):
-                if family not in ("ui", "mono") and not family.startswith("fs-"):
-                    offenders.append(f"font shorthand pulls --{family}")
+        for path, css in self._every_console_file():
+            rel = path.relative_to(REPO)
+            for stack in re.findall(r"--(?:ui|mono)\s*:\s*([^;]+);", css):
+                lead = stack.strip().split(",")[0].strip().strip("'\"")
+                if lead not in THE_TWO_VOICES:
+                    offenders.append(f"{rel}: a voice stack leads with "
+                                     f"{lead!r} — it must lead with one of "
+                                     f"{THE_TWO_VOICES}")
+            # Every other font declaration must go through those two tokens.
+            for decl in re.findall(r"font-family\s*:\s*([^;}]+)", css):
+                if not re.fullmatch(r"var\(--(?:ui|mono)\)|inherit",
+                                    decl.strip()):
+                    offenders.append(f"{rel}: font-family {decl.strip()!r} is "
+                                     f"not a voice — use var(--ui) or "
+                                     f"var(--mono)")
+            # …including the `font:` shorthand, which is where a third face
+            # would actually sneak in.
+            for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", css):
+                for family in re.findall(r"var\(--([a-z0-9-]+)\)", decl):
+                    if (family not in ("ui", "mono")
+                            and not family.startswith("fs-")):
+                        offenders.append(f"{rel}: font shorthand pulls "
+                                         f"--{family}")
         self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
 
     def test_every_font_size_comes_from_the_closed_ladder(self):
@@ -474,20 +508,27 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         # (DESIGN.md §3.2). The point of a closed set is that a TWENTIETH
         # cannot appear — a scale that grows by one value per screen is not a
         # scale.
-        css = re.sub(r"/\*.*?\*/", "",
-                     CONSOLE_CSS.read_text(encoding="utf-8"), flags=re.S)
-        declared = {v.strip() for k, v in _DECL.findall(css)
+        #
+        # THE RUNGS ARE DECLARED IN THE SHEET; THEY ARE USED EVERYWHERE ELSE.
+        # So the declared set is read from the sheet and the raw-value scan
+        # runs over every file in the directory — `console-shell.css:14-16`
+        # claims "no font size that is not a rung" about ITSELF, and until
+        # this scan reached it that claim was a sentence, not a fact.
+        files = dict(self._every_console_file())
+        declared = {v.strip() for k, v in _DECL.findall(files[CONSOLE_CSS])
                     if k.startswith("--fs-")}
         self.assertEqual(declared, THE_LADDER,
                          "the --fs-* rungs drifted from the ladder "
                          "DESIGN.md §3.2 records as-drawn")
         raw = []
-        for decl in re.findall(r"font-size\s*:\s*([^;}]+)", css):
-            if not decl.strip().startswith("var(--fs-"):
-                raw.append(decl.strip())
-        for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", css):
-            for lit in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?px)", decl):
-                raw.append(lit)
+        for path, css in files.items():
+            rel = path.relative_to(REPO)
+            for decl in re.findall(r"font-size\s*:\s*([^;}]+)", css):
+                if not decl.strip().startswith("var(--fs-"):
+                    raw.append(f"{rel}: {decl.strip()}")
+            for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", css):
+                for lit in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?px)", decl):
+                    raw.append(f"{rel}: {lit}")
         self.assertEqual(raw, [], f"raw font-size(s) outside the ladder: "
                                   f"{raw} — use a var(--fs-*) rung")
 

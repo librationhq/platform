@@ -605,14 +605,19 @@ right carrying **campus · time · the named seat**: `Meridian Ridge · Tue
 non-production strip, and the `.safety` line. Both are structural — they
 belong to the shell, not to any page.
 
-**Only one of the two exists in `web/src` today, and the missing one is the
-one whose contrast this file cured.** `router.tsx:50, 65` renders
+**Both exist in `web/src` as of phase 1b, and the one that arrived last is the
+one whose contrast this file cured.** `router.tsx:51, 66` renders
 `<SafetyLine />` from the root route (and again on the stranded route) — that
 is the safety line, structural exactly as this section requires. **The sandbox strip is rendered by ConsoleShell (phase 1b) per the candidate's L49-55 with the A2-cured tokens — before 1b it existed nowhere in `web/src`, a gap said plainly here because the strip's own word is what A2 keeps legible.** Its three tokens are declared and
 proven (§2.3b), the word `SANDBOX` is the string §11-A2 was cured to keep
-legible, and nothing puts it on a screen yet. The non-production marker is a
-build item, not a done one — and the cure is in place before the strip so the
-strip cannot arrive carrying the defect.
+legible, and `ConsoleShell.tsx` is what puts it on the screen — with
+`ConsoleShell.test.tsx` holding both its wording verbatim and the `<b>` that
+A2 keeps amber. The non-production marker **was** a build item and is a done
+one; the cure was in place before the strip, so the strip could not arrive
+carrying the defect. **Two flags came with it, neither decided: the strips
+render in the opposite order to the candidate's (§11-A16), and the line the
+console shows is the member surface's wording, not the console's own drawn
+sentence (§11-A19).**
 
 ---
 
@@ -766,7 +771,7 @@ does not yet expose.
 |---|---|---|
 | Calm brief, storm cases | the operator queue | **BUILT** — `GET /api/console/queue` → `packages/spine/console/queue.py::read_queue` (`app.py:340`) |
 | Case-room entries + provenance | one card's evidence | **BUILT** — `GET /api/console/cards/{card_id}/evidence` (`app.py:357`) |
-| Rail `This seat` → `Sends` | `spine.send_policy` + `spine.tenant_send_freeze` | **owed** (phase 1) |
+| Rail `This seat` → `Sends` | `spine.send_policy` + `spine.tenant_send_freeze` | **BUILT** — `GET /api/console/send-posture` → `packages/spine/console/posture.py::read_send_posture` (`api/console_api.py:57`, mounted `app.py:48`), and **rendered live** by the rail since phase 1b |
 | Rail `This seat` → `Model breaker` | `spine.provider_health` | **owed** — reader exists (`understand/health_store.py`), no route |
 | Rail `This seat` → `AI spend` | the model-spend ceiling (migration 0080) | **owed** |
 | Rail `This seat` → `Chain` | `spine.chain_state` / `spine.checkpoints` | **owed** (phase 2) |
@@ -777,6 +782,17 @@ does not yet expose.
 | Hold to sign | `record_approval`; the §5.6 triad | **owed** (phase 3 — an ACTING surface) |
 | Freeze switch | `packages/spine/notify/freeze.py::set_freeze` | **owed** (phase 3) — **and its face is unruled, §11-A7** |
 | End / correct | `notify/lifecycle.py`, `notify/correction.py` | **owed** (phase 3) |
+
+**THE RAIL DRAWS FIVE ROWS AND THIS MAP CARRIES FOUR — the missing one is
+not an omission.** §5.5 draws `Keeper`, `Sends`, `Model breaker`, `AI spend`,
+`Chain`; the rows above are `Sends`, `Model breaker`, `AI spend`, `Chain`.
+**`Keeper` has no row here and will never get one:** the named human comes
+from the session layer §6 puts in phase 2, not from a spine read — the same
+wall the masthead's seat meets (§11-A14). So the arithmetic the built shell
+works to is: **one row rendered** (`Sends`, BUILT above), **three owed in this
+map** (`Model breaker`, `AI spend`, `Chain`), and **four refused on the
+surface** — the three owed plus `Keeper`. Two lists that differ by exactly
+that one row, said here rather than left for a reader to reconcile.
 
 ---
 
@@ -799,15 +815,25 @@ Collected so he can rule on them as a set. **Nothing below was decided.**
 | **A8** | The ask-well accepts *acts* ("hold everything routine", L314) but the candidate never draws what an act typed into it looks like. | It must raise into a normal `.fill` act with hold + name + reason (§5.9) — it can never commit from the input. | The confirm surface is undrawn. |
 | **A9** | **THE THIRD CONTRAST DEFECT, and the one the audit walked past.** `.sealbtn small` (L208) is the export button's caption. Its light half (L268) is `rgba(255,255,255,.75)` on the gradient's **top** stop `#0f6f5c` = **4.18:1** — under AA. It was in no ledger, and **no token expressed it at all**, so a builder had to hardcode the literal that §12's guard then rejects: the system could not say the export button's caption. | Minted as `--on-seal-soft`, per-theme. **Dark is the founder's own value as-drawn** (`rgba(4,20,15,.72)` — 4.64:1 on both stops, it clears, so it stands). **Light is raised to `.85`** — the alpha that clears BOTH stops (4.88:1 / 5.99:1); `.80` was the bare minimum and left 0.02 of margin. Both pairs, both themes, are now in the ledger (§2.5). | Same class as A1 and A2 — a measured failure on a string that names what the record is (*"a file a skeptic verifies offline"*). Raising the alpha is the smallest change that clears; **the dark value I did not touch**, because it passes and it is his. **Please confirm the light alpha.** |
 | **A10** | **The reduced-motion exemption needs a hook, and the candidate draws none.** §7.5's law — the sign-hold and the freeze throw keep their duration — cannot be expressed by a blanket override, and the two components that will carry it (the hold ring, the freeze throw face) are unbuilt and, for the freeze, unruled (A7). | An attribute, **`data-safety-motion`**, excluded from every duration-cutting selector in the block. A marker on the *behaviour* invents no component name and survives whatever those two components end up being called. | It is a new authoring contract on a sealed surface: from here on a builder must remember to mark. The alternative — naming `.holdring` / `.freezethrow` now — would invent two component names before he has ruled on one of them. **His call on the hook; the law itself is his own words (L515–518).** |
-| **A11** | `.kv .v.warn` exists in the token sheet and **not in the candidate**, which draws only `.kv .v.seal` (L139). | An invented complement, and probably a right one: the rail's `Sends` row is teal when open, and the row has an amber state to be in when it is not — §5.5's law is that teal is earned by the value being the *good* state, which implies a not-good one. | It is a component rule I added, not one he drew. Cheap either way: delete it and the rail loses an amber it may need; keep it and a builder may reach for amber where the state does not earn it. **His eye.** |
+| **A11** | `.kv .v.warn` exists in the token sheet and **not in the candidate**, which draws only `.kv .v.seal` (L139). | An invented complement, and probably a right one: the rail's `Sends` row is teal when open, and the row has an amber state to be in when it is not — §5.5's law is that teal is earned by the value being the *good* state, which implies a not-good one. | It is a component rule I added, not one he drew. Cheap either way: delete it and the rail loses an amber it may need; keep it and a builder may reach for amber where the state does not earn it. **His eye.** **Phase 1b gave it a live consumer:** the rail's `Sends` row renders `.v.warn` on a frozen switch and again on a read that failed, so the amber is now earned by a state the wire reports — deleting the rule would take the clothes off a state already on screen. |
 | **A12** | The export fill's **dark** gradient. The candidate draws `#5fcbad → #46b99a` in dark (`--seal-text → --seal`) and `#0f6f5c → #0d5f4f` in light (`--seal → --seal-deep`); the sheet models both as `--seal → --seal-deep`, which is exact in light and leaves **dark flat**. | Incidental — one gradient expressed by two different token pairs across themes, resolved to one pair. | It drops a colour he drew. Naming `--seal-text` as the dark top stop would fix it in one line; that is a change to his gradient. **Recorded as-shipped.** |
+| **A13** | **THE RAIL'S `Thrown by` AND `Reason` ROWS ARE SERVED BY THE WIRE AND DRAWN BY NOBODY.** `posture.py` returns the attribution out of the INSERT-only episode log (migration 0083) and §7.3 / DON'T 5 say no state on this rail is ever bare — but the candidate draws a single `Sends` value (L350) and no rows beneath it. Phase 1b renders two. | An invented complement, and probably a right one — **the A11 precedent, one layer up**: a freeze in force that does not name the human who threw it and the reason they gave is precisely the bare state DON'T 5 forbids, and `notify/freeze.py` refuses a throw that carries neither, so the fact always exists to be shown. Each row is gated on its own value, so a missing one is absent rather than blank (DON'T 6). | Two rows I added to his rail, not two he drew. He may want them folded into the `Sends` value, given to a `What did not go`-shaped card, or held for a freeze face that does not exist yet (A7). **His eye.** |
+| **A14** | **THE SEAT HAS NO SESSION-LESS FORM.** §6's masthead meta carries `campus · time · the named seat` and the candidate draws exactly one such string (L284). It draws **no placeholder variant**, and T0 has no session layer to ask instead — `console_api.py` states the house posture in its own words: "§6 puts SSO in Phase 2, so there is no session layer to authenticate against." | Render his drawn string as a named `DEMO_SEAT` fixture rather than invent a placeholder or blank the slot. DON'T 11 is that no screen may allow an act to be taken without a name on it, the SANDBOX strip above says on every console screen that every person and place is fictional, and `ReportPage.tsx` meets the same wall on the member surface with a named `DEV_MEMBER`. | **The masthead takes a fixture while the rail refuses one, and that line is mine, not his:** a masthead label is an identity claim about the room, a rail row is a readout of machine state. He may want an explicit session-less string instead. Phase 2's session layer replaces the fixture either way. |
+| **A15** | **A 640px MASTHEAD OVER A 1040px ROOM.** `.mast` is drawn only on the calm screen (L282) and capped at the calm reading column's width (L85). The shell also carries the rail, whose room is the 1040px page — so the masthead sits centred and narrow above a wider composition. | Recorded as-drawn, seam and all. The other reading is that the 640px cap belongs to the calm **screen** and the masthead spans the frame. | Widening his masthead is a judgment on his drawing (A3's class), and the seam resolves the day the calm and storm screens land — A4 may take the rail off calm entirely, which would make the cap right as drawn. **His call.** |
+| **A16** | **THE TWO STRIPS RENDER IN THE OPPOSITE ORDER.** The candidate draws `.sandbox` above `.safety` (L274 then L275). The built shell shows the safety line first, because that line belongs to the root route's own `<header>` and the console is a child of it. | Kept as inherited. The property that buys it — every matched route carries the line **by construction**, including routes that do not exist yet — is the one `router.tsx`'s own comment says was bought at the cost of a proven door, after a "structural" fix that was not. Order is a preference; the line's reach is a floor. | Restoring his order means either a console-local second line (two lines in different words, which §6 says must not happen) or moving the sandbox strip into the root, where it would ride every member page too. **His call.** |
+| **A17** | **THE CONSOLE'S OWN `.safety` RULES ARE DECLARED AND UNUSED.** The token sheet carries `.console .safety`, its `b`, and its mono numbers — while §6 blesses `router.tsx`'s existing `<SafetyLine />` as this section's line, and that component renders with the member surface's classes. | Kept, unused, on the `--acc-wash` precedent (A5): they are his drawn rules for the day the line moves inside the console's scope. | Deleting a founder rule is not mine, and *using* them means building the second line §6 says must not exist. **Recorded.** |
+| **A18** | **`.frame`'s `padding:0 24px` GUTTER WAS DISCARDED WITH ITS CLASS.** §7.6 lists `.frame` (L63) as artifact scaffolding that must not be built and keeps `.surface`; §6's page rule (max-width 1040px) moved onto `.surface`, and the gutter did not move with it. | Harmless as-built: `.surface`'s own 32px inner padding is wider than the discarded 24px, so no content reaches the edge, and below 1040px the field simply stops being visible beside the frame. | It drops a value he drew, in a class §7.6 says must not be built — which is exactly the kind of quiet loss this register exists to make loud. **Recorded, not decided.** |
+| **A19** | **TWO CONSEQUENCES OF INHERITING THE MEMBER SHELL, both measured on the built page.** **(i)** The line on the console reads *"This page never waits on AI for an emergency"* — the member surface's wording. The console's own drawn sentence, *"This console routes notices — **it never rescues**"* (L275), is on **no screen in the product**. **(ii)** `web/src/tokens.css` declares one dark `:root` and no `prefers-color-scheme` at all, while `console-tokens.css` carries a full light theme (L171): **on a machine set to light, the console renders light with a dark member-palette safety band across the top of it.** | (i) One standing line beats two competing ones (§6), so the member's words stand and his sentence waits for the day the line is the console's own (A17's day). (ii) Recorded, not patched: theming the member sheet is the member surface's work, not this phase's, and scoping a console override onto `.safety-line` would restyle a component this phase does not own. | Both are the price of the structural inheritance §6 blessed, and both are visible to him in one look at `/console` on a light machine. **His ruling — the second especially: it is the first place the two design systems touch, and the answer decides whether the console theme leads the app or is scoped inside it.** |
 
 ---
 
 ## 12 · THE MACHINE-PROOF
 
 `packages/spine/tests/test_console_design.py` — stdlib only, no container, no
-network. It reads `web/src/console/console-tokens.css` and fails RED on:
+network. It reads `web/src/console/console-tokens.css` for everything about
+the palette itself, and — for items **6**, **7** and **9**, the three laws
+about what a *builder* writes — **every file in `web/src/console/`**. It
+fails RED on:
 
 1. any `@contrast-dark` / `@contrast-light` pair under its declared floor
    (real WCAG 2.x relative-luminance math, alpha-composited where the ink is
@@ -827,17 +853,30 @@ network. It reads `web/src/console/console-tokens.css` and fails RED on:
 6. a colour literal outside the token sheet (the palette has exactly one
    home) — in **any** form a builder can write one: hex, `rgb`/`hsl`,
    `hwb`, `lab`/`lch`, `oklab`/`oklch`, `color()`, `color-mix()`,
-   `light-dark()`, or a CSS named colour. That guard now runs over the
-   shell's real files (phase 1b landed ConsoleShell.tsx + its css + test —
-   and it CAUGHT the test's own prose on first contact: the word "green"
-   in a docstring; reworded rather than carved out, because a prose
-   exemption is how the one-home rule dies), and a second test proves the
-   regex itself catches every form and cries wolf on none;
+   `light-dark()`, or a CSS named colour. This guard has read the whole
+   directory since it was written (phase 1b landed ConsoleShell.tsx + its
+   css + test — and it CAUGHT the test's own prose on first contact: the
+   word "green" in a comment; reworded rather than carved out, because a
+   prose exemption is how the one-home rule dies), and a second test proves
+   the regex itself catches every form and cries wolf on none;
 7. a `font-family` that is not one of the two voices;
 8. **a `prefers-reduced-motion` block that reaches the two safety durations**
    (§7.5) — every duration-cutting selector must exempt `data-safety-motion`,
    the block may not redeclare a `--dur-*` token, and `--dur-hold-sign` /
-   `--dur-freeze-throw` are pinned at 900ms / 3000ms.
+   `--dur-freeze-throw` are pinned at 900ms / 3000ms;
+9. **a font size that is not a rung** — the `--fs-*` set must be exactly the
+   closed ladder §3.2 records, and no file may write a raw `px` size beside
+   it.
+
+**Items 7 and 9 only reached the directory when a door asked them to.** Both
+were reading `console-tokens.css` alone — the one file in the console where a
+builder never writes and a rung is only ever *declared* — so
+`font-family:"Comic Sans MS"` and a raw `21.3px` in `console-shell.css` sat
+under a fully green run of this file, and `console-shell.css:14-16`'s own
+claim ("no font size that is not a rung") was a sentence rather than a fact.
+Item 6 had been pointed at the whole directory from the start; 7 and 9 are now
+pointed the same way, and the mutation that was invisible to both is the
+mutation that turns them red.
 
 **Why Python and not vitest:** `web/` sits outside every gate — CI runs
 `python evals/run_evals.py`, whose GATES are three Python commands, and

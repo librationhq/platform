@@ -13,7 +13,11 @@
 
    **AND NO FONT SIZE THAT IS NOT A RUNG.** The ladder is a closed set
    (§3.2): a builder uses a rung, never a new value. The candidate's raw
-   px values below are named by their rung in the comment.
+   px values below are named by their rung in the comment. That sentence
+   was an assertion until the ladder and voices witnesses were pointed at
+   this file too — they read the token sheet alone, which is the one place
+   a builder never writes, so a `21.3px` here passed the design gate. They
+   read it now.
    ========================================================================= */
 
 /* The member surface's `web/src/tokens.css` styles the bare `main` element
@@ -40,7 +44,7 @@ main.console {
    NOT TRANSCRIBED: `.frame`'s `padding:0 24px` gutter. It is a property of
    the discarded class, and the surface's own 32px inner padding is wider
    than it — no content ever reaches the edge. Below 1040px the field simply
-   stops being visible beside the frame. Recorded, not decided. */
+   stops being visible beside the frame. Recorded, not decided — §11-A18. */
 .console .surface {
   max-width: 1040px;
   margin: 0 auto;
@@ -64,7 +68,8 @@ main.console {
    width. On a shell that also carries the rail, a 640px masthead sits
    centred above a 1040px room. The other reading is that the cap belongs to
    the calm SCREEN and the masthead spans the frame. That is a judgment on
-   his drawing, so it is recorded here as-drawn and raised in the report. */
+   his drawing, so it is recorded here as-drawn and raised for his ruling as
+   §11-A15. */
 .console .mast {
   display: flex;
   justify-content: space-between;

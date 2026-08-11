@@ -24,7 +24,7 @@ import './console-shell.css'
 // seat`, and the candidate draws exactly one such string (L284). It draws
 // NO session-less variant, and neither does DESIGN.md — so there is no
 // "placeholder" to transcribe, only the seat itself. Recorded rather than
-// invented, and raised for his eye.
+// invented, and now standing in the register as §11-A14.
 //
 // T0 has no session layer to ask instead: `packages/spine/api/console_api.py`
 // states the house posture in its own words — "§6 puts SSO in Phase 2, so
@@ -63,7 +63,16 @@ function ThisSeat() {
     let live = true
     fetch('/api/console/send-posture')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
-      .then((p) => { if (live) setPosture(p as SendPosture) })
+      // A 200 CARRYING NO PAYLOAD IS A READ THAT DID NOT ANSWER, and it
+      // takes the same admission as a read that failed. Both branches below
+      // are gated on a value, so an empty body would leave this card
+      // painted and permanently blank — a silent nothing (DON'T 6) wearing
+      // the one appearance this rail reserves for a read still in flight.
+      .then((p) => {
+        if (!live) return
+        if (p) setPosture(p as SendPosture)
+        else setUnread(true)
+      })
       .catch(() => { if (live) setUnread(true) })
     return () => { live = false }
   }, [])
@@ -73,15 +82,23 @@ function ThisSeat() {
       <div className="card railcard">
         <h4>This seat</h4>
         {/* **THE FOUR ROWS THIS CARD DOES NOT RENDER.** §5.5 draws five —
-            Keeper, Sends, Model breaker, AI spend, Chain. §10's map marks
-            four of them `owed`: no read exists behind them. A rail row is a
+            Keeper, Sends, Model breaker, AI spend, Chain — and exactly one
+            of them has a read. §10 marks `Sends` BUILT
+            (`console_api.py:57`) and marks `Model breaker`, `AI spend` and
+            `Chain` owed: no read exists behind them. `Keeper` has no row in
+            that map at all — the named human comes from the session layer
+            §6 puts in phase 2, which is the same wall the masthead's seat
+            meets. So this card refuses four while the map owes three, and
+            the two lists differ by exactly that one. A rail row is a
             READOUT OF MACHINE STATE, and a readout filled from a fixture is
             a claim nobody checked — `Chain: verified 19:42` invented here
             would be the console asserting its own record is intact. That is
             categorically worse than a fictional seat label on a page whose
             first line declares itself fictional, which is why the masthead
             takes the fixture and this card refuses one. §7.1: nothing to
-            show is nothing shown; never filler. */}
+            show is nothing shown; never filler. **And this is no longer
+            only a comment:** `ConsoleShell.test.tsx` goes RED on any of the
+            four appearing here. */}
 
         {/* LOADING IS THIS — the shell already painted, and this row not yet
             materialized (§7.2, §11-A5b). No spinner exists in the product
@@ -118,7 +135,10 @@ function ThisSeat() {
             {/* §7.3 / DON'T 5 — no state on this rail is ever bare. A freeze
                 in force names the human who threw it and the reason they
                 gave; the schema refuses a throw that carries neither
-                (`notify/freeze.py`). Each row is gated on its OWN value, so
+                (`notify/freeze.py`). **NEITHER ROW IS DRAWN** — the wire
+                serves them and the candidate does not, so they are an
+                invention on the A11 precedent, flagged §11-A13.
+                Each row is gated on its OWN value, so
                 a missing one is absent rather than blank — a key with an
                 empty value is the silent nothing DON'T 6 forbids. */}
             {!posture.sends_open && posture.thrown_by && (
@@ -157,7 +177,7 @@ export function ConsoleShell() {
 
       {/* STRIP 2 · THE SAFETY LINE — NOT BUILT HERE, AND THAT IS THE
           MEASUREMENT, NOT AN OMISSION. DESIGN.md §6 names the existing
-          component by file and line: "`router.tsx:50, 65` renders
+          component by file and line: "`router.tsx:51, 66` renders
           `<SafetyLine />` from the root route — **that is the safety line,
           structural exactly as this section requires**." It is rendered by
           the root's own `<header>` banner, so it stands above every matched
@@ -166,11 +186,14 @@ export function ConsoleShell() {
           door. A second line inside this scope would compete with it in
           different words, and the law asks for one standing line, not two.
 
-          TWO RESIDUALS, both raised rather than decided: the candidate
-          draws the sandbox strip ABOVE the safety line (L274 then L275) and
-          the inherited banner puts it below; and the console's own `.safety`
-          rules in the token sheet (its `b` and its mono numbers) go unused
-          while the member surface's wording stands in. */}
+          THE RESIDUALS, raised rather than decided, and now his to rule on
+          in the register: the candidate draws the sandbox strip ABOVE the
+          safety line (L274 then L275) and the inherited banner puts it
+          below (§11-A16); the console's own `.safety` rules in the token
+          sheet (its `b` and its mono numbers) go unused (§11-A17); and the
+          member surface's wording stands in, so the console's own drawn
+          sentence — "it never rescues" — is on no screen, over a member
+          palette that has no light theme at all (§11-A19). */}
 
       <div className="surface">
         <header className="mast">

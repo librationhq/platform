@@ -16,8 +16,11 @@
 // The layer that IS gated over these files is
 // `packages/spine/tests/test_console_design.py`, which rides the sharded
 // python gate and scans `web/src/console/**` — including this file — for
-// colour literals outside the token sheet. Before phase 1B it scanned zero
-// files; that guard now has something to hold.
+// colour literals outside the token sheet, for a third font face, and for a
+// size that is not a rung of the closed ladder. Before phase 1B it scanned
+// zero files; that guard now has something to hold. (The last two only
+// reached this directory when the door asked them to: they had been reading
+// the token sheet alone — the one file a builder never writes in.)
 import { render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
@@ -213,6 +216,56 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     expect(v.textContent).toBe('could not read')
     expect(v.className).toContain('warn')
     expect(document.body.textContent).not.toContain('open')
+  })
+
+  it('admits it could not read when a 200 carries NO PAYLOAD', async () => {
+    // `response_model=SendPosture` cannot answer `null` and FastAPI would
+    // not serialize one — but a proxy, a cache, or any 200 that did not
+    // come from the API can, and `r.ok` is true for all of them. Both
+    // branches of this card are gated on a value: with neither the posture
+    // nor the failure flag set, the card would sit showing its heading and
+    // NOTHING ELSE, permanently, with no admission that the read did not
+    // answer. §7.1's "nothing to show is nothing shown" is about having
+    // nothing to SAY; this is something to say, and saying it silently is
+    // DON'T 6. A blank that will never fill is indistinguishable from a
+    // read still in flight — the one state on this rail that is allowed to
+    // look like that is the one that IS still in flight.
+    await withPosture(null)
+    const v = await waitFor(() => {
+      const el = sendsValue()
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(v.textContent).toBe('could not read')
+    expect(v.className).toContain('warn')
+  })
+
+  it('REFUSES the four rows that have no read behind them', async () => {
+    // **THE RAIL'S STRICTER RULE, PUT IN A MACHINE'S HANDS.** §5.5 draws
+    // five rows — `Keeper`, `Sends`, `Model breaker`, `AI spend`, `Chain`
+    // (L348–352) — and exactly one of them has a read today. A rail row is
+    // a READOUT OF MACHINE STATE, so a row filled from the candidate's
+    // fixture is a claim nobody checked: `Chain: verified 19:42` rendered
+    // here is **the console asserting that its own record is intact**, on
+    // the one surface whose entire job is that the record can be doubted.
+    // That is categorically worse than a fictional seat label on a page
+    // whose first line declares itself fictional — which is why the
+    // masthead takes the fixture and this card refuses one (§7.1: nothing
+    // to show is nothing shown; never filler).
+    //
+    // **AND UNTIL NOW THE RULE WAS A COMMENT.** It was written in
+    // `ConsoleShell.tsx` beside the empty space where the four rows are
+    // not — and pasting the candidate's own four rows back in left every
+    // witness in this file green. A rule no machine holds is a rule that
+    // survives exactly as long as the next person who reads the comment.
+    // These four assertions are what make that paste RED, and they were
+    // mutation-verified against precisely it.
+    await withPosture({ sends_open: true, thrown_by: null, reason: null })
+    await waitFor(() => expect(sendsValue()).toBeTruthy())
+    expect(screen.queryByText('Chain')).toBeNull()
+    expect(screen.queryByText('Keeper')).toBeNull()
+    expect(screen.queryByText('Model breaker')).toBeNull()
+    expect(screen.queryByText('AI spend')).toBeNull()
   })
 })
 
