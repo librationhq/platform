@@ -612,11 +612,19 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
             raise HTTPException(422, str(exc)) from exc
         except (ValueError, EpochStale) as exc:
             # EpochStale rides here since the email-ladder door's F1:
-            # two CONCURRENT ESP retries both read the row, one loses
-            # the CAS inside record_dlr and surfaces EpochStale — the
-            # SAME FACT as the sequential identity-return (the answer
-            # is already on the row), and a 500 for it would be an
-            # enumeration oracle: only a REAL ref can lose a race.
+            # two CONCURRENT retries both read the row, one loses the
+            # CAS inside record_dlr, and a 500 for that would be an
+            # enumeration oracle — only a REAL ref can lose a race.
+            # **BUT A LOST RACE IS NOT AUTOMATICALLY THE SAME FACT AS
+            # THE IDENTITY-RETURN, AND THIS COMMENT USED TO SAY IT WAS
+            # (the re-door's F1-half).** Two DIFFERENT provider events —
+            # a Delivery and a Bounce — race too, and answering the
+            # losing bounce 200 stops the ESP's retries and destroys it.
+            # The resolution belongs to the RECORD, so `record_dlr` now
+            # re-decides a lost CAS against what the winner wrote; what
+            # reaches here is the bounded-retry EXHAUSTION backstop
+            # (pathological contention), and its sentence says plainly
+            # that the answer did not land.
             # THE ANTI-ORACLE'S PRICE, PAID HERE AND NOWHERE ELSE: an
             # unmatched ref, or a row whose state has no lawful move for
             # this answer, is refused in the record and INVISIBLE to the

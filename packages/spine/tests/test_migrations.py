@@ -329,14 +329,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # dispatched` — the fourteenth, and the only INBOUND edge the
     # `dispatched` state has ever had. The state is 0006's (and its
     # column DEFAULT — INSERTs could be born there); 0070's EDGE LIST
-    # gave it four ways out and no way in, so §5.6a's email row (ARCHITECTURE.md:799 —
-    # "ESP accept = dispatched · recipient MX SMTP 250 =
-    # gateway_accepted") was unreachable by construction and the send
-    # worker recorded an ESP's "accepted" at the MX rung: the record
-    # claimed the recipient's own mail server had spoken when only the
-    # ESP had. The repo's own docket admitted it (D3 residual (c)) and
-    # `notify/email.py`'s docstring stated it in prose — which is exactly
-    # the shape this list exists to convert into a guard.
+    # gave it four ways out and no way in, so §5.6a's email row
+    # (ARCHITECTURE.md:799 — "ESP accept = dispatched · recipient MX
+    # SMTP 250 = gateway_accepted") was unreachable by construction and
+    # the send worker recorded an ESP's "accepted" at the MX rung: the
+    # record claimed the recipient's own mail server had spoken when
+    # only the ESP had. The repo's own docket admitted it (D3 residual
+    # (c)) and `notify/email.py`'s docstring stated it in prose — which
+    # is exactly the shape this list exists to convert into a guard.
     # NO NEW VOCABULARY: `dispatched` is in 0070's ratified state CHECK
     # and every edge OUT of it was ratified in the same statement. NOT A
     # WEAKENING IN ANY OTHER RESPECT: the mutable list stays at EIGHT,

@@ -16,15 +16,15 @@ and never anything stronger. **THIS PARAGRAPH USED TO SAY
 belongs to the RECIPIENT MX's SMTP 250 — their mail server, not our
 vendor's — and it is earned later, at `record_dlr`, off the bounce/DLR
 webhook, where a bounce can also DEMOTE the row back to `failed`.
-Migration 0088 gave `dispatched` the inbound edge it had never had
-(0006 minted the state as the column DEFAULT; 0070's edge list gave it
-four ways out and no way in, which is how a rung canon
-assigns can sit unreachable for eighteen migrations while prose asserts
-a different one). §5.6a is blunter still for this channel than for SMS:
-confirmed-read is **"never claimed"** for email (SMS at least has the
-link-tap proxy). 0006's honesty ceiling already refuses `confirmed_read`
-on an email row in the database, and the apply harness witnesses that
-refusal by name — this docstring is not the guard, the CHECK is.
+Migration 0088 gave `dispatched` the inbound edge it had never had (0006
+minted the state as the column DEFAULT; 0070's edge list gave it four
+ways out and no way in, which is how a rung canon assigns can sit
+unreachable for eighteen migrations while prose asserts a different one).
+§5.6a is blunter still for this channel than for SMS: confirmed-read is
+**"never claimed"** for email (SMS at least has the link-tap proxy).
+0006's honesty ceiling already refuses `confirmed_read` on an email row
+in the database, and the apply harness witnesses that refusal by name —
+this docstring is not the guard, the CHECK is.
 
 **A SUBJECT IS PART OF THE MESSAGE, SO IT IS PART OF THE SEAM.** An email
 with no subject line reads as junk and gets filtered, which would make the

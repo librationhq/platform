@@ -859,6 +859,46 @@ _DLR_MOVE = {
     ("email", "failed", "gateway_accepted"): "failed",
 }
 
+#: HOW MANY TIMES A LOST RACE IS RE-DECIDED before the record gives up.
+#: Two provider events answering about one send settle in ONE extra pass
+#: — the loser re-reads what the winner wrote and asks `_DLR_MOVE`
+#: again. The bound is what stops a webhook thread from spinning under
+#: pathological contention, and exhausting it is not a silent outcome:
+#: the sentence raised there says the answer did NOT land.
+_DLR_ATTEMPTS = 3
+
+
+def _dlr_row(conn, *, tenant_id, provider_ref):
+    """The ONE delivery a provider ref answers about, or the refusal that
+    says why there is not one. Re-read on EVERY attempt: after a lost CAS
+    the row is no longer what this thread read, and re-deciding against
+    the stale read is exactly how a losing answer gets thrown away."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT d.delivery_id, n.card_id, d.notice_id, "
+            "       d.recipient_ref, d.channel, d.state "
+            "FROM spine.delivery_projections d "
+            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+            "AND n.notice_id = d.notice_id "
+            "WHERE d.tenant_id = %s AND d.receipt_ref = %s",
+            (tenant_id, provider_ref))
+        rows = cur.fetchall()
+    if not rows:
+        raise ValueError(
+            f"no delivery carries ref {provider_ref!r} — "
+            "a DLR for a send this record does not know is refused, "
+            "never absorbed")
+    if len(rows) > 1:
+        # A receipt fills once and never moves (0071's law, schema-held),
+        # so two rows answering to one ref is a provider or an ingestion
+        # bug — and moving an arbitrary one of them would write a
+        # provider's answer onto some other person's record.
+        raise ValueError(
+            f"{len(rows)} deliveries carry ref {provider_ref!r} — refusing "
+            "to guess which person this answer is about")
+    return rows[0]
+
 
 def record_dlr(conn, *, tenant_id: str, provider_ref: str,
                status: str) -> None:
@@ -886,7 +926,24 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     and only that: detail carries 'dlr:failed', not the bounce's type or
     diagnostic, because EmailEventIn refuses extra fields by design and
     the hard-vs-soft evidence his ruling needs arrives with the real SES
-    adapter at wire-gate 2c. Nothing is retired on our own authority."""
+    adapter at wire-gate 2c. Nothing is retired on our own authority.
+
+    **A LOST CAS IS RE-DECIDED HERE, BECAUSE TWO PROVIDER EVENTS CAN
+    CARRY DIFFERENT FACTS (the email re-door's F1-half).** A Delivery and
+    a Bounce both read `dispatched`; the Delivery wins the CAS and the
+    Bounce's `_move` refuses. Treating that refusal as a duplicate — the
+    route's anti-oracle 200, correct when both racers carry the SAME word
+    — STOPS the ESP's retries, so the bounce is gone forever and the row
+    claims the recipient's mail server accepted a message that bounced.
+    So the loser re-reads what the winner wrote and asks `_DLR_MOVE`
+    again, bounded by `_DLR_ATTEMPTS`. Three outcomes, every one of them
+    already law: the winner wrote OUR answer (identity — the idempotent
+    return below), a lawful move still exists (the losing bounce lands
+    `gateway_accepted → failed`, the ratified async-bounce edge), or the
+    table has no key for the state the winner left (the loud refusal
+    below, now saying so). Only exhaustion reaches the route's backstop
+    — and it says, in the log, that the answer did not land. This is the
+    RECORD's half, not the route's, so the SMS DLR path inherits it."""
     if status == "complaint":
         raise ComplaintUnratified(
             f"an ESP complaint for ref {provider_ref!r} has no ratified "
@@ -897,51 +954,56 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     if status not in ("delivered", "failed"):
         raise ValueError(f"unknown DLR status {status!r} — refusing to "
                          "guess what the carrier meant")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT d.delivery_id, n.card_id, d.notice_id, "
-            "       d.recipient_ref, d.channel, d.state "
-            "FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.receipt_ref = %s",
-            (tenant_id, provider_ref))
-        rows = cur.fetchall()
-    if not rows:
-        raise ValueError(
-            f"no delivery carries ref {provider_ref!r} — "
-            "a DLR for a send this record does not know is refused, "
-            "never absorbed")
-    if len(rows) > 1:
-        # A receipt fills once and never moves (0071's law, schema-held),
-        # so two rows answering to one ref is a provider or an ingestion
-        # bug — and moving an arbitrary one of them would write a
-        # provider's answer onto some other person's record.
-        raise ValueError(
-            f"{len(rows)} deliveries carry ref {provider_ref!r} — refusing "
-            "to guess which person this answer is about")
-    delivery_id, card_id, notice_id, recipient_ref, channel, state = rows[0]
-    to = _DLR_MOVE.get((channel, status, state))
-    if to is None:
-        raise ValueError(
-            f"a {channel!r} delivery at {state!r} has no lawful move for a "
-            f"provider {status!r} — §5.6a licenses no such rung, and a "
-            "late contradiction to a state already recorded is refused "
-            "loudly rather than written over")
-    if to == state:
-        # **IDEMPOTENT, AND THE REASON IS NOT TIDINESS.** ESPs retry, and
-        # a same-state move is LAWFUL in the schema (`OLD.state =
-        # NEW.state` returns NEW) — so without this line every retry
-        # would rewrite the row and seal another `delivery.state_changed`,
-        # handing anything that can reach the webhook port an unbounded
-        # chain-append primitive. `api/app.py` carries the same law twice
-        # already (`_sms_consent`'s `IS DISTINCT FROM`, the notice page's
-        # first-counted-fetch-only seal); this is the third door.
-        return
-    _move(conn, tenant_id=tenant_id, card_id=str(card_id),
-          delivery_id=delivery_id, expect=state, to=to,
-          detail=f"dlr:{status}")
+    lost = None
+    for _ in range(_DLR_ATTEMPTS):
+        (delivery_id, card_id, notice_id, recipient_ref, channel,
+         state) = _dlr_row(conn, tenant_id=tenant_id,
+                           provider_ref=provider_ref)
+        to = _DLR_MOVE.get((channel, status, state))
+        if to is None:
+            raise ValueError(
+                f"a {channel!r} delivery at {state!r} has no lawful move "
+                f"for a provider {status!r} — §5.6a licenses no such rung, "
+                "and a late contradiction to a state already recorded is "
+                "refused loudly rather than written over"
+                + ("" if lost is None else
+                   " — and ANOTHER PROVIDER EVENT put the row at "
+                   f"{state!r} while this one was deciding, so this "
+                   f"{status!r} is NOT on the record"))
+        if to == state:
+            # **IDEMPOTENT, AND THE REASON IS NOT TIDINESS.** ESPs retry,
+            # and a same-state move is LAWFUL in the schema (`OLD.state =
+            # NEW.state` returns NEW) — so without this line every retry
+            # would rewrite the row and seal another
+            # `delivery.state_changed`, handing anything that can reach
+            # the webhook port an unbounded chain-append primitive.
+            # `api/app.py` carries the same law twice already
+            # (`_sms_consent`'s `IS DISTINCT FROM`, the notice page's
+            # first-counted-fetch-only seal); this is the third door.
+            # It is ALSO the whole answer for the racer that lost to
+            # another event carrying the SAME word.
+            return
+        try:
+            _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+                  delivery_id=delivery_id, expect=state, to=to,
+                  detail=f"dlr:{status}")
+        except EpochStale as exc:
+            # THE ROW MOVED UNDER US — re-read and re-decide against what
+            # the winner wrote. `_move`'s own sentence names a resumer or
+            # a sweeper, which cannot be true here (neither can touch a
+            # row at a DLR-answerable rung); the exhaustion sentence
+            # below names who it really was.
+            lost = exc
+            continue
+        break
+    else:
+        now = _dlr_row(conn, tenant_id=tenant_id,
+                       provider_ref=provider_ref)[5]
+        raise EpochStale(
+            f"delivery {delivery_id!r} lost {_DLR_ATTEMPTS} races to "
+            f"ANOTHER PROVIDER EVENT: {state!r} → attempted {to!r}, the "
+            f"row now reads {now!r} — this {channel!r} {status!r} is NOT "
+            "on the record") from lost
     if to == "carrier_delivered":
         # **THE CASCADE FINALLY CANCELS ITS FALLBACK (D3 docket d).** The
         # stagger holds the fallback channel behind the primary by the

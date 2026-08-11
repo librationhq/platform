@@ -38,6 +38,19 @@ a real meaning and NO ratified home in this record: what it should do —
 suppress the endpoint, and on what hard/soft policy — is the founder's
 word to mint. Absorbing it as a bounce would invent that ruling; the
 refusal names the gap instead.
+
+**HALF THREE: TWO PROVIDER EVENTS RACING ABOUT ONE SEND DO NOT CANCEL
+EACH OTHER OUT.** A Delivery and a Bounce can both read `dispatched`,
+and the CAS admits exactly one of them. Answering the LOSER like a
+duplicate — which the route's anti-oracle 200 does — stops the ESP's
+retries, so a Bounce that lost to a Delivery is GONE FOREVER and the row
+reads *"their mail server accepted it"* for a message that bounced: no
+restore-reach opens, no hard bounce ever suppresses. The two racers are
+the same fact only when they carry the same word. So `record_dlr`
+RE-DECIDES a lost race against what the winner actually wrote, and the
+losing bounce lands `gateway_accepted → failed` — the demote edge this
+file's own half-two witness ratifies. The witness below races both
+events on a dozen rows and holds every one of them to `failed`.
 """
 import json
 import os
@@ -69,6 +82,13 @@ class CascadeCancel(unittest.TestCase):
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
         cls.client = TestClient(app)
+        #: THE SAME APP, ANSWERING LIKE THE REAL SOCKET DOES. The default
+        #: TestClient RE-RAISES a route's exception in the CALLER's thread
+        #: instead of returning the 500 an ESP would receive — which in a
+        #: barrier race means the losing racer DIES SILENTLY and its
+        #: status code never reaches the assertion. The race witnesses
+        #: below use this one, so a regression reads as an actual 5xx.
+        cls.raw = TestClient(app, raise_server_exceptions=False)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.rel = "cascade-cancel/v1"
         with cls.conn.cursor() as cur:
@@ -87,7 +107,7 @@ class CascadeCancel(unittest.TestCase):
                 '{"source":"synthetic fixture","ingestion_run":"cc"}'))
             for sfx in ("held", "failed", "wire", "mx", "bnc", "abnc",
                         "cmp", "idem", "cd", "sib", "hook", "hookid",
-                        "hookcmp", "hookrace"):
+                        "hookcmp", "hookrace", "hookbnc"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -385,10 +405,10 @@ class CascadeCancel(unittest.TestCase):
 
     # ── THE ESP'S OWN DOOR: POST /webhooks/email/events ──
 
-    def _hook(self, provider_ref, event):
-        return self.client.post("/webhooks/email/events",
-                                json={"provider_ref": provider_ref,
-                                      "event": event})
+    def _hook(self, provider_ref, event, client=None):
+        return (client or self.client).post(
+            "/webhooks/email/events",
+            json={"provider_ref": provider_ref, "event": event})
 
     def test_the_WEBHOOK_carries_an_MX_accept_to_the_record(self):
         notice, ref, receipt = self._email_leg("hook", "dispatched")
@@ -436,7 +456,18 @@ class CascadeCancel(unittest.TestCase):
         gets the identical anti-oracle 200 and exactly ONE
         delivery.state_changed is sealed — the CAS refuses the losers,
         the route treats a lost race as the same fact as the sequential
-        identity-return."""
+        identity-return.
+
+        **AND THIS WITNESS USED TO GO RED THE WRONG WAY, WHICH THE
+        COMMIT THAT SHIPPED IT NARRATED WRONG (the re-door's P2).** It
+        ran on the default `TestClient`, which RE-RAISES the route's
+        exception in the racer's own thread rather than answering the
+        500 a real socket would: the loser died silently, `results`
+        came back SHORT, and the sabotage read `Lists differ` on
+        LENGTH — never a status code. It never "read 500s". So the
+        race clients are `raise_server_exceptions=False`, the count is
+        pinned FIRST and separately, and the codes are compared after:
+        a hollowing refactor cannot pass this on an empty list."""
         import threading
         notice, ref, receipt = self._email_leg("hookrace", "dispatched")
         n = 8
@@ -445,13 +476,18 @@ class CascadeCancel(unittest.TestCase):
 
         def racer():
             barrier.wait()
-            results.append(self._hook(receipt, "Delivery").status_code)
+            results.append(
+                self._hook(receipt, "Delivery", client=self.raw).status_code)
 
         threads = [threading.Thread(target=racer) for _ in range(n)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
+        self.assertEqual(len(results), n,
+                         "a racer never answered at all — the witness may "
+                         "only be red about STATUS CODES, never about a "
+                         "thread that died before recording one")
         self.assertEqual(results, [200] * n,
                          "a concurrent retry answered something other "
                          "than the anti-oracle 200 — only a real ref can "
@@ -471,6 +507,81 @@ class CascadeCancel(unittest.TestCase):
         self.assertEqual(n_seals, 1,
                          "the racers grew the chain — the CAS must admit "
                          "exactly one winner")
+
+    def test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS(self):
+        """**THE LOST RACE IS THE SAME FACT ONLY WHEN BOTH RACERS CARRY
+        THE SAME WORD, AND SES SENDS TWO WORDS.** A Delivery and a Bounce
+        both read `dispatched`; the Delivery wins the CAS and the
+        Bounce's move refuses. Answer that refusal like a duplicate and
+        the harm is total, not cosmetic: the 200 STOPS SNS's retries, so
+        the bounce is gone FOREVER, the row claims the recipient's own
+        mail server accepted a message that bounced, no restore-reach
+        opens for the person nothing reached, and a hard bounce never
+        reaches the suppression it was supposed to feed.
+
+        So `record_dlr` RE-DECIDES a lost race against what the winner
+        wrote: the losing bounce reads `gateway_accepted` and lands the
+        ratified demote edge `gateway_accepted → failed`. Two dozen
+        rows, each racing ONE Delivery against ONE Bounce on its own
+        barrier: whichever racer wins, EVERY row must end `failed`.
+        Before the cure roughly half of them end `gateway_accepted` with
+        the bounce eaten, and every racer still answers 200 — which is
+        exactly why nothing downstream could ever notice.
+
+        **THE ROWS RACE ONE AT A TIME, AND THAT IS WHAT MAKES THE
+        WITNESS DISCRIMINATE.** Releasing all forty-eight threads at
+        once spends the timing budget on GIL and connect jitter, and the
+        pairs drift apart — the door's first pass at this collided on
+        only half the rows. Two threads per round collide nearly every
+        time, so a regression is caught by a dozen independent chances,
+        not by luck."""
+        import threading
+        notice, ref = self._active_notice("hookbnc")
+        n = 24
+        receipts = [f"SES-hookbnc-{i}" for i in range(n)]
+        with self.conn.cursor() as cur:
+            for i, receipt in enumerate(receipts):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state, "
+                    "receipt_ref) VALUES (%s,%s,%s,'email','m@example.edu',"
+                    "'dispatched',%s)", (T1, notice, f"{ref}-{i}", receipt))
+        answers = {}
+
+        def racer(receipt, event, gate):
+            gate.wait()
+            answers[(receipt, event)] = self._hook(
+                receipt, event, client=self.raw).status_code
+
+        for receipt in receipts:
+            gate = threading.Barrier(2)
+            pair = [threading.Thread(target=racer,
+                                     args=(receipt, event, gate))
+                    for event in ("Delivery", "Bounce")]
+            for t in pair:
+                t.start()
+            for t in pair:
+                t.join()
+        self.assertEqual(len(answers), 2 * n,
+                         "a racer never answered — the witness may only be "
+                         "red about the RECORD and the codes, never about "
+                         "a thread that died before recording one")
+        self.assertEqual(sorted(set(answers.values())), [200],
+                         f"a racer answered outside the anti-oracle 200: "
+                         f"{sorted(set(answers.values()))}")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT receipt_ref, state FROM "
+                        "spine.delivery_projections WHERE notice_id = %s",
+                        (notice,))
+            landed = dict(cur.fetchall())
+        eaten = sorted(r for r in receipts if landed[r] != "failed")
+        self.assertEqual(
+            eaten, [],
+            f"{len(eaten)} of {n} bounces were EATEN by a lost CAS "
+            f"({[landed[r] for r in eaten]}): the Bounce read the same "
+            "`dispatched` as the Delivery, lost the race, and was answered "
+            "200 — so SNS stops retrying and the record now says their "
+            "mail server accepted a message that bounced")
 
     def test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY(self):
         notice, ref, receipt = self._email_leg("hookcmp", "dispatched")
