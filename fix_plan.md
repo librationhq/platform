@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ THE SHARDED GATE STANDS — re-door ADMIT (2026-08-11/12, 7a60d5f
+> at tip 6f428d4).** The door's own mutant reproduced the exact
+> disaster the sweep guard prevents (it deleted the guard and its
+> nested runner ate shard 1 mid-migration — the RED was its own, proven
+> and owned). The flock survives a SIGKILLed holder (kernel releases;
+> no stale-lock wedge). **CORRECTION of the block below (P2-2, mine):
+> the HEAVY guard / clamp / process-group flag / signal handlers ship
+> UNWITNESSED** — only the sweep + flock + traversal + drift carry
+> standing witnesses; M5/M6/M8/M9 are caught by nobody. QUEUED for the
+> next gate-machinery pass: (i) P2-1 LATENT — a TestCase or load_tests
+> in the package __init__.py is RUN by discover and INVISIBLE to the
+> runner (the second divergence axis; ~3 lines reusing the AST scan;
+> the file is 0 bytes today); (ii) the four missing witnesses; (iii)
+> the flock's BY-NAME witnessed against a REAL holder pid; (iv) memory
+> range widened to 129-180MiB (three measurements, two outside my
+> stated range); (v) HEAVY's check is one-directional (a NEW slow
+> module is silent — the likelier rot); (vi) lock-path hardening
+> residuals named (/tmp fixed path, symlink-follow, foreign-owner);
+> (vii) pool-exception container leak (_die covers TERM/INT only);
+> (viii) CI SENTENCE PRECISE: runs EXIST and FAIL red (3s, zero steps,
+> billing) — main carries red runs; the founder's billing hand remains
+> item 1. **PILOT ARC B OPENS: the email tail** (the Q-28 accept
+> anchor + the email-token filter hole · the complaint build per
+> ruling 7 · the 0007-deadness migration per ruling 5 · lens A's four
+> P3s) then restore-reach on the ratified slate.
+
 > **⚔ LENS B CURED — the gate's own machinery pinned (2026-08-11).**
 > The runner is the FIFTH drift-guarded EXECUTABLE block (a one-byte
 > tamper now reads RED where it read green); discovery divergence
