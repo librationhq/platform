@@ -129,8 +129,9 @@ stays green — the wire never hard-fails for being unwired.
   is the fallback channel; the adapter is a seam (`notify/email.py`).
   **YOUR MOVE:** verify the SES domain, set up the sending identity under
   the 2024+ bulk-sender rules. **MY MOVE:** the real SES adapter + the
-  bounce/DLR webhook (which also makes email's honesty rung real — see the
-  docketed email-rung item).
+  bounce/DLR webhook's request-signature validation (SNS message signing —
+  the sandbox route defers it here by name) — the webhook itself landed
+  2026-08-11 and made email's honesty rung real.
 - [ ] **2d · the AWS runway (the deploy target for the live model + SES).**
   **YOUR MOVE:** the AWS account/role. **MY MOVE:** the runway slice, itself
   door-reviewed before anything live runs on it.

@@ -30,6 +30,7 @@ from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.send import ComplaintUnratified, record_dlr
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
@@ -609,7 +610,13 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
             # complaint into a 200 would retire the founder's open
             # question by silence.
             raise HTTPException(422, str(exc)) from exc
-        except ValueError as exc:
+        except (ValueError, EpochStale) as exc:
+            # EpochStale rides here since the email-ladder door's F1:
+            # two CONCURRENT ESP retries both read the row, one loses
+            # the CAS inside record_dlr and surfaces EpochStale — the
+            # SAME FACT as the sequential identity-return (the answer
+            # is already on the row), and a 500 for it would be an
+            # enumeration oracle: only a REAL ref can lose a race.
             # THE ANTI-ORACLE'S PRICE, PAID HERE AND NOWHERE ELSE: an
             # unmatched ref, or a row whose state has no lawful move for
             # this answer, is refused in the record and INVISIBLE to the
@@ -872,7 +879,14 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     HERE BECAUSE THE CHANGE THAT DID IT WAS MINE.** §5.6a's email row
     puts an ESP accept at `dispatched`, not `gateway_accepted`, so an
     email delivery's post-accept state is a word this predicate does not
-    name and EVERY fetch on an email token now counts, prefetch or not.
+    name and EVERY fetch on an email token now counts, prefetch or not —
+    UNTIL THE MX ANSWERS, and then the error flips direction (the door's
+    F3): the webhook's dispatched → gateway_accepted move stamps
+    updated_at at the WEBHOOK'S arrival, so the 10s window re-opens on
+    the PROVIDER'S clock — a real human tap inside 10s of SES's Delivery
+    event is silently dropped, an UNDERCOUNT, the opposite error. 0088
+    created this class (email is now the only channel that ENTERS
+    gateway_accepted late); both halves belong to the anchor piece.
     That matters more on email than on SMS, not less: Gmail's image
     proxy, Outlook SafeLinks, and corporate scanners fetch links with no
     human anywhere near them. The narrow fix is one token wider; it is

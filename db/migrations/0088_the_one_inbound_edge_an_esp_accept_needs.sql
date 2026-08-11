@@ -4,10 +4,12 @@
 -- honest state in the evidence that channel can actually give, and for
 -- EMAIL it reads: `dispatched` = ESP accept · `gateway_accepted` =
 -- recipient MX SMTP 250 (bounces demote) · confirmed-read = **never
--- claimed**. 0070 minted the `dispatched` state and gave it FOUR ways OUT
--- (`gateway_accepted`, `failed`, `confirmed_read`, `outcome_ambiguous`)
--- and NO WAY IN. So the rung canon assigns to an ESP's "yes" was
--- unreachable by construction, and the send worker recorded that "yes" at
+-- claimed**. `dispatched` is 0006's state — and 0006's column DEFAULT,
+-- so an INSERT could always be born there — but 0070's EDGE LIST gave it
+-- FOUR ways OUT (`gateway_accepted`, `failed`, `confirmed_read`,
+-- `outcome_ambiguous`) and NO WAY IN: no lawful MOVE could reach it. So
+-- the rung canon assigns to an ESP's "yes" was unreachable by any state
+-- machine walk, and the send worker recorded that "yes" at
 -- `gateway_accepted` — one rung above canon, claiming the recipient's own
 -- mail server had spoken when only the ESP had. The repo's own docket
 -- admits it (fix_plan.md, D3 residual (c)); `notify/email.py`'s docstring

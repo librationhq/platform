@@ -882,8 +882,11 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     a bounce SHOULD eventually feed, and the hard/soft policy that decides
     which bounces retire an address is the founder's (it is a
     consent-shaped ruling: suppressing an address stops future EMERGENCY
-    mail to it too). Until he rules it, the record says the send failed and
-    says why, and nothing is retired on our own authority."""
+    mail to it too). Until he rules it, the record says the send FAILED —
+    and only that: detail carries 'dlr:failed', not the bounce's type or
+    diagnostic, because EmailEventIn refuses extra fields by design and
+    the hard-vs-soft evidence his ruling needs arrives with the real SES
+    adapter at wire-gate 2c. Nothing is retired on our own authority."""
     if status == "complaint":
         raise ComplaintUnratified(
             f"an ESP complaint for ref {provider_ref!r} has no ratified "

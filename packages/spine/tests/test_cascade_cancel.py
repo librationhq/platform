@@ -87,7 +87,7 @@ class CascadeCancel(unittest.TestCase):
                 '{"source":"synthetic fixture","ingestion_run":"cc"}'))
             for sfx in ("held", "failed", "wire", "mx", "bnc", "abnc",
                         "cmp", "idem", "cd", "sib", "hook", "hookid",
-                        "hookcmp"):
+                        "hookcmp", "hookrace"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -408,12 +408,69 @@ class CascadeCancel(unittest.TestCase):
         notice page's flat-404 rule, one door over."""
         notice, ref, receipt = self._email_leg("hookid", "dispatched")
         known = self._hook(receipt, "Delivery")
+        self.assertEqual(known.status_code, 200,
+                         "the KNOWN leg must be a real 200 — without this "
+                         "pin, 'identical' can mean identically absent "
+                         "(the email-ladder door ran this witness green "
+                         "over a dead 503 endpoint)")
+        self.assertEqual(self._state(notice, ref, "email"),
+                         "gateway_accepted",
+                         "the known leg must have MOVED the record — the "
+                         "oracle comparison is only meaningful between a "
+                         "door that worked and a ref that does not exist")
         unknown = self._hook("SES-nothing-here", "Delivery")
         self.assertEqual((unknown.status_code, unknown.json()),
                          (known.status_code, known.json()),
                          "the webhook answers differently for a ref it "
                          "knows — an enumeration oracle on an "
                          "unauthenticated port")
+
+    def test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal(self):
+        """THE EMAIL-LADDER DOOR'S F1, made a witness: two SIMULTANEOUS
+        retries both read the row, one loses record_dlr's CAS and
+        surfaces EpochStale — and before the cure that escaped the route
+        as HTTP 500, reachable ONLY for a ref that exists (the door
+        measured 7 of 8 racers at 500). A 500 is an enumeration oracle
+        on an unauthenticated port AND an ESP-retry amplifier (a 500
+        does not stop the retries; it breeds them). Now every racer
+        gets the identical anti-oracle 200 and exactly ONE
+        delivery.state_changed is sealed — the CAS refuses the losers,
+        the route treats a lost race as the same fact as the sequential
+        identity-return."""
+        import threading
+        notice, ref, receipt = self._email_leg("hookrace", "dispatched")
+        n = 8
+        barrier = threading.Barrier(n)
+        results = []
+
+        def racer():
+            barrier.wait()
+            results.append(self._hook(receipt, "Delivery").status_code)
+
+        threads = [threading.Thread(target=racer) for _ in range(n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(results, [200] * n,
+                         "a concurrent retry answered something other "
+                         "than the anti-oracle 200 — only a real ref can "
+                         "lose a race, so any other answer walks the id "
+                         "space")
+        self.assertEqual(self._state(notice, ref, "email"),
+                         "gateway_accepted", "the record did not land")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE literal = 'delivery.state_changed' "
+                "AND payload->>'delivery_id' = ("
+                "  SELECT delivery_id::text FROM spine.delivery_projections"
+                "  WHERE receipt_ref = %s) "
+                "AND payload->>'to' = 'gateway_accepted'", (receipt,))
+            n_seals = cur.fetchone()[0]
+        self.assertEqual(n_seals, 1,
+                         "the racers grew the chain — the CAS must admit "
+                         "exactly one winner")
 
     def test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY(self):
         notice, ref, receipt = self._email_leg("hookcmp", "dispatched")

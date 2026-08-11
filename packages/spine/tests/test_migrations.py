@@ -327,8 +327,9 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     "0078": ["DROP CONSTRAINT"],
     # 0088 replaces the delivery guard to add ONE EDGE: `sending →
     # dispatched` — the fourteenth, and the only INBOUND edge the
-    # `dispatched` state has ever had. 0070 minted the state with FOUR
-    # ways out and no way in, so §5.6a's email row (ARCHITECTURE.md:799 —
+    # `dispatched` state has ever had. The state is 0006's (and its
+    # column DEFAULT — INSERTs could be born there); 0070's EDGE LIST
+    # gave it four ways out and no way in, so §5.6a's email row (ARCHITECTURE.md:799 —
     # "ESP accept = dispatched · recipient MX SMTP 250 =
     # gateway_accepted") was unreachable by construction and the send
     # worker recorded an ESP's "accepted" at the MX rung: the record
