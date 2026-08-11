@@ -16,6 +16,33 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ FOUR FOUNDER RULINGS (2026-08-11, the Pace Council sitting +
+> the loop-completion cards):**
+> **1 · TOPOLOGY — PILOT MODEL A RULED** (panels + door-gate pipelining
+> + ≤2 file-disjoint arcs; tripwire: one post-ADMIT escape → auto-revert
+> to serial that day, reported). SEQUENCE per the endorsed rec: levers
+> 1-3 land FIRST (his cap edit · my sharding arc · pipelining), then the
+> pilot on restore-reach + the console as the two arcs. **ON HIS HAND
+> STILL: seating the §21 amendment text** (draft in PACE_COUNCIL.md §II)
+> into master 3_Engineering.md — the constitution is his hand; the pilot
+> starts when both his edits land.
+> **2 · THE CAP — land 1800 NOW + re-rule after sharding.** His
+> 30-second edit at master 3_Engineering.md:1044 (timeout=900→1800); I
+> rematerialize evals/run_evals.py:144 the moment it lands and the
+> honest-line protocol retires. Post-sharding I bring measured numbers
+> for the final ceiling.
+> **3 · THE CONSOLE — "Locked — build it."** The quiet-cockpit final
+> draft becomes design/console/DESIGN.md law; the build runs in platform
+> web/ as the pilot's second arc (file-disjoint from spine by design).
+> **4 · WIRE KEYS — AWS/SES + Twilio START NOW** (Fireworks not
+> selected this sitting). His checklist, longest-lead first:
+> *AWS/SES*: account → SES production-access request (the multi-day
+> gate) → sending domain + DKIM/SPF → an SNS topic for bounces/
+> complaints (the webhook we just built is its consumer).
+> *Twilio*: account → A2P 10DLC brand + campaign registration (the
+> multi-day gate) → a number. Hand me read-scoped credentials when they
+> exist; everything stays behind the wire gate until then.
+
 > **⚖ THE PACE COUNCIL CONVENED (2026-08-11, founder's charge: "same
 > soul, more throughput; talk first, lock before anything changes").**
 > Deliverable: `PACE_COUNCIL.md` — the measured anatomy (87.2% of the C1
