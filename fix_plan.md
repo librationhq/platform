@@ -16,6 +16,36 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ SAFETY FORK #2 ADMITTED on behaviour (1b34085) — the last inch is
+> visible; no reach implied, no person dropped, no leak (all door-proven
+> LIVE, incl. a rival-campus secret-person cross-tenant probe).** FIVE
+> findings in the PROOF/RECORD queued — CURED IN A FOCUSED PASS AFTER
+> the approvals arc lands (they share console_api.py/DESIGN.md/web with
+> the in-flight approvals build; serialize, don't three-way-conflict):
+> **F1 (the important one) — the tenant predicate is the WHOLE belt and
+> is UNWITNESSED** on the one console read that names a person (the app
+> connects as superuser so RLS doesn't bind; `WHERE t.tenant_id=%(t)s`
+> is the only isolation; an `OR true` sabotage passed GREEN;
+> assert_session_tenant can't cover a MISSING predicate). Every sibling
+> console read seeds a 2nd tenant; this one seeds none. LATENT not live
+> (the predicate is correct) but a future edit could publish every
+> campus's named unreached people — a cross-tenant witness owed (~15
+> lines, the door's probe is the test). **F2 — amber-not-alarm honored
+> but UNPROVEN** (flip .esc.high to --alarm-* → green; jsdom loads no
+> CSS). Assert the block carries no --alarm- token (3 lines in the
+> design guard). **F5 — TWO STALE DECLARATIONS contradict what shipped:**
+> console_api.py:15-24's auth comment still says "not person-data" (the
+> escalations route returns member_ref with no cookie — 200); DESIGN.md
+> §11-A26 still says "unbuilt / aggregate is the safe floor" while §10
+> says BUILT — the register he reads for open questions contradicts the
+> built-status. **F4 — opened_at renders bare HH:MM** on a standing
+> seat-scoped queue (a 3-day wait reads like 3-min; the ISO age is on
+> the wire, discarded) — show elapsed age. **F3 — LEFT JOIN unwitnessed**
+> (latent; 0091's FK blocks the orphan today). **F6 nit — "four console
+> views" → THREE** (card_assignment dropped at 0049). The A26 person-
+> data flag is honestly HIS call (the commit leads with it) — only the
+> §11-vs-§10 contradiction (F5) needs reconciling.
+
 > **⚡⚡ THE STRATEGIC COUNCIL — FOUR RULINGS SEATED AS LAW (2026-08-12):**
 > **NORTH STAR: A REAL FIRST-CAMPUS PILOT.** The destination is a real
 > campus actually using the loop — real human, real inputs, real
