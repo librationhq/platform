@@ -224,11 +224,16 @@ class WithdrawIn(BaseModel):
 
     The withdrawer is NOT here and cannot be: it is the session's witnessed
     operator (`require_operator`), resolved from the signed cookie, never a
-    string the client supplies. A body field that names a withdrawer is
-    IGNORED — this model carries only the reason, and the route feeds the act
-    `operator.handle`. That is the whole point of the seam `session.py` lays:
-    the identity comes from the session or the request is refused.
+    string the client supplies. A body that even TRIES to name a withdrawer
+    is REFUSED (`extra="forbid"` → 422), not silently dropped — because on an
+    act whose whole point is WHO did it, quietly discarding the client's
+    stated actor and attributing to a different person is the reinterpretation
+    the covenant distrusts (the withdraw door's parity nit, taken as the
+    honest posture, matching `session.py::LoginIn`). The identity comes from
+    the session or the request is refused; it is never re-decided for the
+    caller.
     """
+    model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
 
 

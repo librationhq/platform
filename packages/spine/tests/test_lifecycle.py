@@ -100,7 +100,8 @@ class Lifecycle(unittest.TestCase):
             for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard",
                         # safety fork #1 (withdraw-from-approved) fixtures:
                         "wfa", "fly", "cas1", "cas2", "blank", "route",
-                        "noauth", "bodyname", "route409", "route422"):
+                        "noauth", "bodyname", "route409", "route422",
+                        "forbidbody"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -481,23 +482,35 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], "approved")
 
     def test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body(self):
-        """A body that smuggles a withdrawer is IGNORED — the seal names the
-        session operator, never the client's string. The withdrawer comes
-        from the signed cookie or the request is refused; there is no body
-        field it can come from."""
+        """A reason-only body + the session → the seal names the SESSION
+        operator. The withdrawer comes from the signed cookie; there is no
+        body field it can come from."""
         notice, card, ref, _ = self._approved("bodyname", "+15550205")
         self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
         r = self.client.post(
             f"/api/console/notices/{notice}/withdraw",
-            json={"reason": "recalled",
-                  "actor_ref": "ghost-in-the-body",
-                  "withdrawer": "ghost-in-the-body",
-                  "operator": "dean-rivera"})
+            json={"reason": "recalled"})
         self.assertEqual(r.status_code, 200, r.text)
         seal = self._seal_of(card, "notice.withdrawn")[0][0]
         self.assertEqual(seal["actor_ref"], "ops-lead",
-                         "the body's withdrawer leaked into the seal")
-        self.assertNotIn("ghost", seal["actor_ref"])
+                         "the seal does not name the session operator")
+
+    def test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer(self):
+        """The withdraw door's parity nit, taken as the honest posture: a body
+        that smuggles a withdrawer is REFUSED (extra=forbid → 422), NOT
+        silently dropped. On an identity-bearing act, quietly discarding the
+        client's stated actor and attributing to the session operator is the
+        reinterpretation the covenant distrusts — the request is refused
+        outright. RED at be70bdf (extra ignored → 200 with the drop); GREEN
+        with WithdrawIn's extra=forbid, matching LoginIn."""
+        notice, card, ref, _ = self._approved("forbidbody", "+15550206")
+        self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
+        r = self.client.post(
+            f"/api/console/notices/{notice}/withdraw",
+            json={"reason": "recalled", "withdrawer": "ghost-in-the-body"})
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertEqual(self._seal_of(card, "notice.withdrawn"), [],
+                         "a refused withdraw still sealed an event")
 
     def test_route_flat_404_for_a_notice_this_seat_cannot_see(self):
         """A nonexistent (or cross-tenant — the same tenant-scoped miss) id
