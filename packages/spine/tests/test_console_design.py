@@ -541,6 +541,37 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
                     f"sign-hold and the freeze throw, which DESIGN.md §7.5 "
                     f"says survive intact")
 
+    def test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws(self):
+        # **THE SHEET'S 900ms IS THE RING; THE COMPONENT'S IS THE SIGNATURE.**
+        # The test above pins the token, so the ink ring can be trusted to take
+        # 900ms — and a `setTimeout` in the .tsx is what actually COMMITS the
+        # approval. Cut that to 1ms and the ring still crawls for 900ms while
+        # the signature has already landed: the ceremony becomes theatre over
+        # an act that happened on the twitch, which is precisely §7.5's law
+        # broken in the layer the CSS guard cannot see. One number, two
+        # spellings, held equal here.
+        # **AND IT IS PART OF THIS FILE BECAUSE `web/` SITS OUTSIDE EVERY
+        # GATE** (§12's own reason): `CaseRoom.test.tsx` asserts the same
+        # constant, but "npm test is a command a human must remember".
+        sign_hold = int(SAFETY_DURATIONS["--dur-hold-sign"].removesuffix("ms"))
+        declared = {}
+        for path in sorted(CONSOLE_DIR.rglob("*.tsx")):
+            for name, value in re.findall(
+                    r"\bconst\s+(HOLD_MS)\s*=\s*(\d+)\b",
+                    path.read_text(encoding="utf-8")):
+                declared[f"{path.name}:{name}"] = int(value)
+        self.assertTrue(
+            declared,
+            "no HOLD_MS constant in any console component — the hold-to-sign "
+            "act declares the clock that commits it, and a guard that finds "
+            "nothing to check passes exactly like one that checked")
+        for where, value in declared.items():
+            self.assertEqual(
+                value, sign_hold,
+                f"{where} commits after {value}ms while the ring drawn beside "
+                f"it fills over {sign_hold}ms (--dur-hold-sign). §7.5's hold "
+                f"is deliberation time — it is not tunable in the component")
+
     def test_font_family_is_only_ever_one_of_the_two_voices(self):
         # OVER EVERY FILE IN THE DIRECTORY, not the token sheet alone — see
         # `_every_console_file`. A third face can only enter where a builder

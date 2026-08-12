@@ -412,7 +412,17 @@ export function ConsoleShell() {
               it is §7.1's near-dark calm, not filler. */}
           <Escalations />
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
-          {card && <CaseRoom cardId={card} />}
+          {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
+              a human: the panel shows WHO will sign, and shows no signature
+              affordance at all when nobody is signed in (DON'T 11). It is
+              only a LABEL — the approver the server records comes from the
+              signed cookie, never from this prop. */}
+          {card && (
+            <CaseRoom
+              cardId={card}
+              seat={seat.at === 'in' ? seat.who : null}
+            />
+          )}
           {card && <Ledger cardId={card} />}
           <ThisSeat />
         </div>

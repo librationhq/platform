@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Entry } from './Entry'
 
@@ -71,10 +71,19 @@ export type CardNotice = {
   harm_correction: boolean
   expiry: string | null
   approval: Approval | null
+  /** THE CONSEQUENCE, IN PEOPLE (§5.2) — the recipient_count of the snapshot
+   *  the approval BINDS, read through `compose.NEWEST_SNAPSHOT`. `null` where
+   *  this notice's lineage has no sealed assessment; the surface then says it
+   *  cannot state the consequence and offers no signature. */
+  recipient_count: number | null
   deliveries: DeliveryRung[]
   confession: Confession | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
+
+/** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
+ *  down rather than re-fetched: the masthead already asked. */
+export type Seat = { handle: string; display_name: string }
 
 /** 24-hour local clock — the same shape `Ledger.tsx` uses, kept local rather
  *  than imported: a component reaching into another component's private
@@ -213,9 +222,210 @@ function ConfessionLine({ c }: { c: Confession }) {
   )
 }
 
-export function CaseRoom({ cardId }: { cardId: string }) {
+/** THE SIGN-HOLD'S DURATION (§7.5, L500-503: *"ink ring fills over 900ms"*).
+ *  It is the SAME number as `--dur-hold-sign` in `console-tokens.css`, and
+ *  `test_console_design.py` holds the two equal — the ring's animation and the
+ *  clock that actually commits must not drift, or the ceremony becomes theatre
+ *  over a signature that lands earlier. **Reduced motion does not touch it:**
+ *  the ring carries `data-safety-motion` (§11-A10) and this timer is plain JS.
+ *  It is deliberation time, not decoration. */
+export const HOLD_MS = 900
+
+/** The states a notice may be signed from — `record_approval`'s own CAS
+ *  (`compose.py`): an approval MOVES a draft or a re-touched
+ *  `pending_approval`. Anything already in flight (approved, dispatching,
+ *  active) or ended shows NO signature affordance: re-signing would record a
+ *  ceremony that did not happen, and the server refuses it 409 regardless. */
+const APPROVABLE = ['draft', 'pending_approval']
+
+/** **THE ACT PANEL — §5.6's `.fill` + hold, and §5.2's action-row LAW.**
+ *
+ *  The law it exists to keep: *"every send act states its human consequence in
+ *  the action row, in people, beside the button"* — not a count in a table, a
+ *  sentence about phones ringing (L306: "143 phones will ring. The hold is the
+ *  weight."). The number is the REAL `recipient_count` of the snapshot this
+ *  approval will bind; it is never invented, and where the read cannot state
+ *  it the panel offers no signature at all rather than a consequence-free act.
+ *
+ *  **YOU APPROVE WHAT YOU ARE LOOKING AT.** The panel sits under the notice's
+ *  own triad and delivery evidence in the case-room — the shown-evidence-binds-
+ *  audience law made a UI truth, and the count it prints is the count the
+ *  server binds (one derivation, `compose.NEWEST_SNAPSHOT`).
+ *
+ *  **THE NAMED HUMAN IS THE SESSION'S.** The panel shows who will sign and
+ *  sends only a reason; the approver rides the signed cookie and there is no
+ *  field here that could name one. Signed out, there is no button — DON'T 11,
+ *  and §5.9's law in the founder's own caption: *"asking is free; acting signs
+ *  your name."* */
+function SignPanel(
+  { n, seat, onSigned }:
+  { n: CardNotice; seat: Seat | null; onSigned: () => void },
+) {
+  const [reason, setReason] = useState('')
+  const [holding, setHolding] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const ready = reason.trim().length > 0 && !sending
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => stop, [stop])
+
+  async function commit() {
+    stop()
+    setSending(true)
+    setRefused(null)
+    try {
+      const r = await fetch(`/api/console/notices/${n.notice_id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
+        // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
+        // the name comes from the session or the request is refused.
+        body: JSON.stringify({ reason }),
+      })
+      if (!r.ok) {
+        const body = await r.json().catch(() => null)
+        // The server's own sentence, never narrowed (§7.3: mark + reason).
+        throw new Error(body?.detail || `the approval was refused (${r.status})`)
+      }
+      onSigned()
+    } catch (e) {
+      setRefused((e as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function start() {
+    if (!ready || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  // A notice whose lineage carries no sealed assessment has no consequence to
+  // state, so §5.2's law cannot be kept and no signature is offered. The
+  // server refuses the same case (409, "no sealed assessment … to bind").
+  const people = n.recipient_count
+
+  return (
+    <div className="theact">
+      {/* §5.3 — the kicker names the state AND its cost. Amber: a signature
+          owed is a thing waiting on a human (Voice 2, attention not alarm). */}
+      <div className="kicker notekick attn">
+        Awaiting signature{n.urgency ? ` · ${n.urgency}` : ''}
+        {n.harm_correction ? ' · harm correction' : ''}
+      </div>
+      <h4>Approve this notice</h4>
+
+      {/* §5.3's TERMS — the send's truth before the button, and an explicit
+          statement of the parts this seat cannot state rather than a silently
+          abbreviated row (§5.6's withheld law; flagged §11). */}
+      <p className="terms">
+        {people === null ? (
+          <b className="warn">
+            no sealed assessment in this notice’s lineage — the consequence
+            cannot be stated, so this notice cannot be signed here
+          </b>
+        ) : (
+          <>
+            <b>{people}</b>
+            {people === 1 ? ' person' : ' people'} in the bound audience ·
+            {n.expiry ? ` valid until ${clock(n.expiry)}` : ' no expiry set yet'}
+          </>
+        )}
+      </p>
+      <p className="termsmeta">
+        cap · channel order withheld from this read — not yet on the wire
+      </p>
+
+      {people !== null && (seat ? (
+        <>
+          <label className="reasonlabel" htmlFor={`why-${n.notice_id}`}>
+            Why this notice, in your words
+          </label>
+          <input
+            id={`why-${n.notice_id}`}
+            className="reasonin"
+            value={reason}
+            disabled={sending}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="actrow">
+            <button
+              type="button"
+              className={`fill signhold${holding ? ' holding' : ''}`}
+              disabled={!ready}
+              aria-describedby={`weight-${n.notice_id}`}
+              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
+              // a signature must not land on a keypress that happens to be
+              // where the focus was. Enter is swallowed explicitly.
+              onPointerDown={start}
+              onPointerUp={stop}
+              onPointerLeave={stop}
+              onPointerCancel={stop}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
+              }}
+              onKeyUp={(e) => { if (e.key === ' ') stop() }}
+              onBlur={stop}
+            >
+              Hold to sign
+              {/* §5.1's `.fill small` — the accountability line, never
+                  optional, and it names the signer the SERVER will record. */}
+              <small>
+                signs {seat.display_name} · reason required · sealed
+              </small>
+              {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
+                  reduced-motion block does not reach it, so the 900ms stands
+                  for the operator who most needs the deliberation. */}
+              <span className="holdring" data-safety-motion aria-hidden="true" />
+            </button>
+            {/* §5.2's LAW, in the weight-note's voice. */}
+            <p className="wnote" id={`weight-${n.notice_id}`}>
+              <b>{people} {people === 1 ? 'phone' : 'phones'} will ring.</b>{' '}
+              The hold is the weight.
+              {/* Voice 3 — what the number IS. A to-be-reached audience is not
+                  a delivery: nothing here claims anyone was reached, let alone
+                  read (§5.6a, DON'T 4). */}
+              <span className="wmeta">
+                a to-be-reached count — the audience this signature binds,
+                never a delivery
+              </span>
+            </p>
+          </div>
+          {refused && (
+            <p className="refused" role="status">{refused}</p>
+          )}
+        </>
+      ) : (
+        // DON'T 11 / §5.9 — no name, no act. The room's offer when nobody is
+        // at the seat is the sign-in the shell already renders.
+        <p className="unsigned">
+          Asking is free; acting signs your name. Sign in to approve this
+          notice.
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export function CaseRoom(
+  { cardId, seat = null }: { cardId: string; seat?: Seat | null },
+) {
   const [data, setData] = useState<CardNotices | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  // A RE-READ AFTER THE SIGNATURE, not a local state patch: the triad the
+  // surface then shows (the named approver, the reason, the time) is the
+  // RECORD's, read back from the wire. A component that painted "approved by
+  // you" from its own memory would be showing a claim rather than the seal.
+  const [signed, setSigned] = useState(0)
+  const reload = useCallback(() => setSigned((n) => n + 1), [])
 
   useEffect(() => {
     let live = true
@@ -239,7 +449,7 @@ export function CaseRoom({ cardId }: { cardId: string }) {
       })
       .catch((e: Error) => { if (live) setRefused(e.message) })
     return () => { live = false }
-  }, [cardId])
+  }, [cardId, signed])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // column materializes when the read lands. No spinner, no skeleton.
@@ -270,6 +480,13 @@ export function CaseRoom({ cardId }: { cardId: string }) {
           <Triad n={n} />
           <Delivery n={n} />
           {n.confession && <ConfessionLine c={n.confession} />}
+          {/* THE ACT SITS BELOW THE EVIDENCE, and only on a notice that can
+              lawfully be signed. An approved / withdrawn / dispatched / active
+              notice shows NO signature affordance — the record already has its
+              ceremony and a second one would be a false one. */}
+          {APPROVABLE.includes(n.state) && (
+            <SignPanel n={n} seat={seat} onSigned={reload} />
+          )}
         </article>
       ))}
     </section>

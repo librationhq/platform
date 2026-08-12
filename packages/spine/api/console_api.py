@@ -38,6 +38,7 @@ from packages.spine.console.escalation_read import (
 from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.notify.compose import record_approval
 from packages.spine.notify.lifecycle import withdraw_from_approved_notice
 from packages.spine.proof.export import export_card
 
@@ -181,11 +182,12 @@ def console_card_notices(card_id: uuid.UUID) -> CardNotices:
     delivery ladder classed presumed-vs-confirmed, and its confession
     linkage where it corrects a sealed event.
 
-    A READ, and only a read. Drafting, approving, dispatching, ending and
-    correcting a notice are the ACTING surfaces (§5.6's act panel and grave
-    acts, §5.8's freeze switch) — phase 3, blocked on the founder's ruling
-    for the gravest of them (§11-A7). This endpoint cannot change a notice
-    and is not a step toward one.
+    A READ, and only a read. This endpoint cannot change a notice; the acts
+    are their own routes behind `require_operator` (`…/approve` and
+    `…/withdraw` below). **It carries `recipient_count` for the act that sits
+    on it** — §5.2's consequence-in-people, and the number the approval binds
+    (`compose.NEWEST_SNAPSHOT`, one home). §5.8's freeze switch is still
+    unbuilt and still blocked on the founder's ruling (§11-A7).
 
     **THE ROLE IS A MEASUREMENT**, recorded in `console/notice_read.py`'s
     docstring: `spine_console_reader` holds no grant on `spine.notices`,
@@ -320,3 +322,96 @@ def console_withdraw_notice(
             # conflict, distinct from the missing-record 404 above; the
             # message names the state it actually found.
             raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+# ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
+class ApproveIn(BaseModel):
+    """The approve body — a REASON, and only a reason.
+
+    **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
+    this route: `record_approval` has always taken `approver_ref` as an
+    ARGUMENT (the C1 door's F1), and its own comment admits membership cannot
+    be verified there. Here the name is the session's witnessed operator, and
+    a body that even TRIES to name an approver is REFUSED (`extra="forbid"` →
+    422) rather than silently dropped — on the act whose entire meaning is WHO
+    signed, quietly discarding the client's stated approver and attributing to
+    someone else is the reinterpretation the covenant distrusts (`WithdrawIn`'s
+    posture, and `session.py::LoginIn`'s).
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/notices/{notice_id}/approve")
+def console_approve_notice(
+    notice_id: uuid.UUID, body: ApproveIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN, AT THEIR SEAT, APPROVES A NOTICE WITH THEIR OWN HAND.**
+
+    §5.6's invariant says *"a named human decides who a machine may reach"*.
+    Until this route the name was a string a caller supplied — the last major
+    trust-the-arg boundary in the acting plane. `approver_ref` is now
+    `operator.handle`, resolved from the SIGNED COOKIE against the directory,
+    so the human sealed into `notice.approved` is one the system WITNESSED.
+    `record_approval` is unchanged; what feeds it is not.
+
+    **ONLY A NAMED HUMAN — there is no machine path.** `Depends(require_operator)`
+    has no parameter a body, query or path could bind to, so this route cannot
+    be handed a forged approver, and it is the only writer of `approved` this
+    API exposes.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming an approver → 422 (`extra="forbid"`, never a silent
+        re-attribution);
+      * a blank/whitespace reason → 422 (a signature with nothing above it);
+      * a notice this seat cannot see (absent / cross-campus) → 404, the FLAT
+        miss the sibling reads use, so the route is not an enumeration oracle
+        for which notice ids exist;
+      * anything else `record_approval` refuses → 409, the wrong-state
+        conflict, carrying its own sentence: a notice already in flight (the
+        CAS — an approval MOVES a `draft` or a re-touched `pending_approval`,
+        and re-signing what already flew would record a ceremony that did not
+        happen), a lineage with no sealed assessment to bind, or a confession
+        under a live send-freeze.
+
+    **WHY THE MISS IS READ HERE AND NOT INFERRED FROM THE ERROR.**
+    `record_approval` raises `ValueError` for every refusal including the
+    missing notice, so — unlike `lifecycle.py`, which has a `LookupError` leg —
+    the route cannot tell "no such notice" from "wrong state" without asking.
+    It asks, with the same tenant-scoped predicate `record_approval` itself
+    uses, so a cross-campus notice is the same flat miss as a fabricated id.
+    String-matching the exception message would make the 404/409 boundary a
+    property of a sentence somebody might reword. **The residual, named:** a
+    notice that vanished between this read and the act would answer 409 with
+    "no notice …" — unreachable today (nothing in the schema deletes a notice)
+    and honest when it is not, because the sentence says what happened.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not body.reason.strip():
+        # `Field(min_length=1)` refuses "" at the model; this refuses the
+        # whitespace-only reason, which is the same false record one space
+        # over. Refused before the connection opens — nothing is written.
+        raise HTTPException(
+            status_code=422,
+            detail="§5.6 has the approval carry a RECORDED REASON — an "
+                   "approval with no reason is a signature with nothing "
+                   "above it")
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+                        "AND notice_id = %s", (tenant_id, str(notice_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_NOTICE)
+        try:
+            approval_id = record_approval(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                approver_ref=operator.handle, reason=body.reason)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    # The witnessed name rides back so the surface can say who signed without
+    # re-asking — it is the server's own answer, never the client's claim.
+    return {"approval_id": approval_id, "state": "approved",
+            "approved_by": operator.handle}

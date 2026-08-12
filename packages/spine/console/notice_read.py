@@ -9,8 +9,11 @@ This is the read behind that boundary: the notice/case read §10 re-marked
 
 It is a READ, and only a read. Nothing on this path drafts, approves,
 dispatches, ends, or corrects a notice — those are the ACTING surfaces
-(§5.6's act panel, the grave acts, the freeze switch) and they are phase 3,
-blocked on the founder's ruling for the gravest of them (§11-A7).
+(§5.6's act panel, the grave acts, the freeze switch), which land as their own
+routes behind `require_operator`. **This read now serves one of them**: the
+hold-to-sign act reads the count below and shows it as §5.2's
+consequence-in-people; the FREEZE switch is still unbuilt and still blocked on
+the founder's ruling (§11-A7).
 
 **THE ROLE THIS RUNS AS IS A MEASUREMENT, THE SAME ONE `console/ledger.py`
 AND `console/posture.py` RECORD.** `spine_console_reader` (migration 0015)
@@ -84,6 +87,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.notify.compose import NEWEST_SNAPSHOT
 from packages.spine.tenancy import assert_session_tenant
 
 #: The one delivery state that IS a read. The 0006 CHECK guarantees it can
@@ -184,6 +188,17 @@ class CardNotice(BaseModel):
     #: `None` until a human signs — an unapproved notice has no named human,
     #: and the surface says so rather than inventing one.
     approval: Approval | None
+    #: **THE CONSEQUENCE, IN PEOPLE** (DESIGN.md §5.2: *"every send act states
+    #: its human consequence in the action row, in people, beside the button"*
+    #: — "143 phones will ring"). It is the `recipient_count` of the snapshot
+    #: `record_approval` BINDS, read through that function's own
+    #: `NEWEST_SNAPSHOT` derivation so the shown number and the bound number
+    #: cannot be two different questions. PEOPLE, not rows (0057) — one entry
+    #: per person however many reasons reached them.
+    #: `None` where this notice's LINEAGE has no sealed assessment: a silent
+    #: `0` would put "0 phones will ring" over an audience nobody assessed
+    #: (DON'T 6), and the surface says it cannot state the consequence instead.
+    recipient_count: int | None
     #: The delivery ladder, aggregated by channel and state.
     deliveries: list[DeliveryRung]
     confession: Confession | None
@@ -257,6 +272,17 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
         cur.execute(_DELIVERIES, {"t": tenant_id, "c": wanted})
         dcols = [d.name for d in cur.description]
         drows = [dict(zip(dcols, r)) for r in cur.fetchall()]
+        # THE COUNT THE APPROVAL WILL BIND, per LINEAGE (0086) — at most two
+        # queries for a card, because a notice is ordinary or a confession and
+        # nothing else. Asked through `compose.NEWEST_SNAPSHOT` rather than a
+        # second statement of the same `ORDER BY`: the number this surface
+        # shows a human before they sign IS the number the approval binds, and
+        # a copy is how those two start to disagree (P1-1).
+        counts: dict[bool, int | None] = {}
+        for lineage in {bool(r["harm_correction"]) for r in rows}:
+            cur.execute(NEWEST_SNAPSHOT, (tenant_id, wanted, lineage))
+            snap = cur.fetchone()
+            counts[lineage] = None if snap is None else snap[1]
 
     by_notice: dict[str, list[DeliveryRung]] = {}
     for d in drows:
@@ -282,6 +308,7 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             notice_id=nid, state=r["state"], owner_ref=r["owner_ref"],
             urgency=r["urgency"], harm_correction=r["harm_correction"],
             expiry=r["expiry"], approval=approval,
+            recipient_count=counts[bool(r["harm_correction"])],
             deliveries=by_notice.get(nid, []), confession=confession))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason

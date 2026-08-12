@@ -328,6 +328,131 @@ main.console {
 .console .confession b { color: var(--warn-text); }
 
 /* ============================================================================
+   THE ACT PANEL · §5.6 L389-397 + §5.2's ACTION ROW (L100, L306) — the
+   hold-to-sign. THIS IS DRAWN, unlike the freeze switch (§11-A7, still his):
+   the candidate specifies the act card's order (kicker → title → terms →
+   action row), the `.fill` + its `small`, the weight-note carrying the
+   consequence IN PEOPLE, and the 900ms ink ring (§7.5 L500-503). Nothing here
+   invents a face; the `.capbar` (audience-against-cap) is NOT built because no
+   cap read exists — a proportion drawn from a cap nobody served would be the
+   invention this house refuses. Every colour a token, every size a rung.
+   ========================================================================= */
+.console .theact { margin-top: 16px; }
+/* the act title · L96 — 18px is `--fs-act`. */
+.console .theact h4 {
+  font: 600 var(--fs-act) / 1.3 var(--ui);
+  margin: 2px 0 10px;
+}
+
+/* §5.3's TERMS — the send's truth before the button; the count is BOLD INK
+   (L98-99), because the operator signs a specific set of people. */
+.console .terms {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+}
+.console .terms b { color: var(--ink); font-weight: 600; }
+.console .terms b.warn { color: var(--warn-text); }
+/* the machine's own tail (§5.3) — Voice 3, naming what this seat cannot
+   state rather than abbreviating the row silently (§5.6's withheld law). */
+.console .termsmeta {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin: 0 0 12px;
+}
+
+/* the typed reason — a sunk well, the ask-well's proven `--ink on --sunk`. */
+.console .reasonlabel {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.console .reasonin {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+/* THE ACTION ROW · L100 — the act, and beside it the consequence in people. */
+.console .actrow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.console .signhold { position: relative; }
+.console .signhold:disabled { opacity: .55; }
+/* **THE WEIGHT-NOTE** · L101, L306 — 12.5px `--ink-muted`, max 240px, the
+   consequence in BOLD INK. §5.2: "not a count in a table — a sentence about
+   phones ringing", and it is not optional. */
+.console .wnote {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  max-width: 240px;
+  margin: 0;
+}
+.console .wnote b { color: var(--ink); font-weight: 600; }
+/* Voice 3 under it: what the number IS. Never a delivery claim (DON'T 4). */
+.console .wnote .wmeta {
+  display: block;
+  font: 500 var(--fs-seal) / 1.7 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-top: 4px;
+}
+
+/* THE INK RING · §7.5 L500-503 — 2px, filling over `--dur-hold-sign`, on the
+   fill face (so the ink here is `--on-acc`, the proven ink ON the accent).
+   It fills left-to-right by revealing the ring; early release simply removes
+   the class and the ring is gone — the drain is the same 2x-faster nothing.
+   **`data-safety-motion` (§11-A10) is on the element in the TSX**, so the
+   reduced-motion block in `console-tokens.css` does not reach this duration:
+   the hold is deliberation, not decoration, and the operator whose vestibular
+   disorder set the preference is exactly the one who must not lose it. */
+.console .holdring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--on-acc);
+  border-radius: var(--r-md);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.console .signhold.holding .holdring {
+  animation: holdfill var(--dur-hold-sign) var(--ease) forwards;
+}
+@keyframes holdfill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
+   and it carries the server's own sentence. `--warn-text` on `--raised`. */
+.console .theact .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 12px 0 0;
+}
+/* no session, no act (DON'T 11 / §5.9's "asking is free; acting signs your
+   name") — a calm sentence, not a disabled button teasing an act. */
+.console .unsigned {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ============================================================================
    THE OPERATOR SIGN-IN · THE HUMAN'S SEAT (the auth/session foundation).
    The login seam — rendered only when whoami answers 401 (no session), the
    room's one offer when no one is at the seat. Every colour a token, every

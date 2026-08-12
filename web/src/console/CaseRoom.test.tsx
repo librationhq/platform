@@ -8,12 +8,12 @@
 // reaches the SCREEN as three signals, that a gateway_accepted rung never
 // wears the confirmed style, that the named human is always shown, and that a
 // refusal is quiet rather than alarming.
-import { render, waitFor } from '@testing-library/react'
+import { fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { CaseRoom } from './CaseRoom'
-import type { CardNotices, CardNotice } from './CaseRoom'
+import { CaseRoom, HOLD_MS } from './CaseRoom'
+import type { CardNotices, CardNotice, Seat } from './CaseRoom'
 
 const CARD = '11111111-2222-4333-8444-555555555555'
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -35,6 +35,7 @@ function approved(): CardNotice {
       reason: 'the outage affects Cadwell Commons',
       approved_at: '2026-08-12T20:14:41.000Z',
     },
+    recipient_count: 143,
     deliveries: [
       { channel: 'in_app', state: 'confirmed_read', count: 3,
         honesty: 'confirmed', claims_read: true },
@@ -245,7 +246,234 @@ describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
   })
 })
 
+// ── THE ACT: HOLD TO SIGN (§5.2's action row + §5.6's act panel + §7.5) ─────
+//
+// The properties the python witnesses cannot see: that the consequence reaches
+// the SCREEN in people, that the signature needs a name and a typed reason and
+// a 900ms hold, that an early release commits NOTHING, and that a notice
+// already in flight is never offered a second ceremony.
+const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
+
+function draft(over: Partial<CardNotice> = {}): CardNotice {
+  return { ...approved(), state: 'draft', approval: null, deliveries: [],
+           ...over }
+}
+
+/** The wire, dispatching on URL so the POST is a real, separately-asserted
+ *  call rather than an echo of the read's body. Returns the call log. */
+function mockWire(body: unknown, status = 200) {
+  const calls: Array<{ url: string; init?: RequestInit }> = []
+  const json = (b: unknown, s: number) =>
+    new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' },
+    })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                     init?: RequestInit) => {
+    calls.push({ url: String(url), init })
+    return Promise.resolve(
+      String(url).includes('/approve')
+        ? json({ approval_id: 'ap-1', state: 'approved',
+                 approved_by: SEAT.handle }, 200)
+        : json(body, status))
+  }) as typeof fetch)
+  return calls
+}
+
+async function withAct(n: CardNotice, seat: Seat | null = SEAT) {
+  const calls = mockWire(notices([n]))
+  const view = render(
+    <main className="console"><CaseRoom cardId={CARD} seat={seat} /></main>,
+  )
+  await waitFor(() =>
+    expect(view.container.querySelector('.casenote')).toBeTruthy())
+  return { ...view, calls }
+}
+
+describe('§5.2 — the consequence is stated IN PEOPLE, beside the button', () => {
+  it('says how many phones will ring, from the WIRE\'s count', async () => {
+    const { container } = await withAct(draft())
+    const note = container.querySelector('.wnote')!
+    expect(note.textContent).toContain('143 phones will ring')
+    expect(note.textContent).toContain('The hold is the weight')
+  })
+
+  it('follows the count the read carries — never a number of its own',
+     async () => {
+    // The same surface with a DIFFERENT audience. A hardcoded consequence
+    // passes the test above and fails this one; showing a wrong count is the
+    // sabotage this pair exists to catch.
+    const { container } = await withAct(draft({ recipient_count: 7 }))
+    expect(container.querySelector('.wnote')!.textContent)
+      .toContain('7 phones will ring')
+    expect(container.textContent).not.toContain('143')
+    // and the terms row states the same set the signature binds.
+    expect(container.querySelector('.terms')!.textContent)
+      .toContain('7 people')
+  })
+
+  it('is a TO-BE-REACHED count and never claims a delivery (DON\'T 4)',
+     async () => {
+    const { container } = await withAct(draft())
+    expect(container.querySelector('.wnote')!.textContent)
+      .toContain('never a delivery')
+  })
+
+  it('offers NO signature when the lineage has no assessed count', async () => {
+    // DON'T 6 / the silent-zero law: `null` is not `0`. With no consequence to
+    // state, §5.2's law cannot be kept — so there is no button, and the panel
+    // says why (the server refuses the same case).
+    const { container } = await withAct(draft({ recipient_count: null }))
+    expect(container.querySelector('.signhold')).toBeNull()
+    expect(container.textContent).toContain('cannot be stated')
+    expect(container.textContent).not.toContain('0 phones will ring')
+  })
+})
+
+describe('§5.6 — only a DRAFT is offered a signature', () => {
+  it('shows the act on a draft and on a re-touched pending_approval',
+     async () => {
+    for (const state of ['draft', 'pending_approval']) {
+      const { container, unmount } = await withAct(draft({ state }))
+      expect(container.querySelector('.signhold')).toBeTruthy()
+      unmount()
+    }
+  })
+
+  it('shows NO signature on a notice already in flight or ended', async () => {
+    for (const state of ['approved', 'dispatching', 'notice_active',
+                         'withdrawn']) {
+      const { container, unmount } = await withAct(draft({ state }))
+      expect(container.querySelector('.signhold')).toBeNull()
+      expect(container.textContent).not.toContain('Hold to sign')
+      unmount()
+    }
+  })
+})
+
+describe('DON\'T 11 / §5.9 — asking is free; acting signs your name', () => {
+  it('names the human who will sign, on the button itself', async () => {
+    const { container } = await withAct(draft())
+    expect(container.querySelector('.signhold small')!.textContent)
+      .toContain('signs Dean Rivera')
+    expect(container.querySelector('.signhold small')!.textContent)
+      .toContain('reason required')
+  })
+
+  it('offers NO act at all when no one is at the seat', async () => {
+    const { container } = await withAct(draft(), null)
+    expect(container.querySelector('.signhold')).toBeNull()
+    expect(container.querySelector('.reasonin')).toBeNull()
+    expect(container.textContent).toContain('Asking is free')
+  })
+})
+
+describe('§7.5 — the hold IS the ceremony', () => {
+  it('refuses to arm without a typed reason', async () => {
+    const { container } = await withAct(draft())
+    const btn = container.querySelector('.signhold') as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'the outage affects Cadwell' } })
+    expect((container.querySelector('.signhold') as HTMLButtonElement).disabled)
+      .toBe(false)
+  })
+
+  it('commits NOTHING on an early release', async () => {
+    const { container, calls } = await withAct(draft())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'too quick' } })
+    const btn = container.querySelector('.signhold')!
+    fireEvent.pointerDown(btn)
+    expect(btn.className).toContain('holding')
+    fireEvent.pointerUp(btn)
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(0)
+  })
+
+  it('a full hold POSTS a reason and NOTHING that names an approver',
+     async () => {
+    const { container, calls } = await withAct(draft())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'the outage affects Cadwell Commons' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    const post = await waitFor(() => {
+      const c = calls.find((x) => x.url.includes('/approve'))
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.init!.method).toBe('POST')
+    const body = JSON.parse(String(post.init!.body))
+    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons' })
+    // THE LOAD-BEARING NEGATIVE: no approver rides the body. The name is the
+    // session's, and the server FORBIDS a body that carries one.
+    expect(Object.keys(body)).not.toContain('approver_ref')
+    expect(JSON.stringify(body)).not.toContain(SEAT.handle)
+  })
+
+  it('never signs on Enter — pointer-hold or Space-hold only', async () => {
+    const { container, calls } = await withAct(draft())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a reason' } })
+    const btn = container.querySelector('.signhold')!
+    fireEvent.keyDown(btn, { key: 'Enter' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(0)
+    expect(btn.className).not.toContain('holding')
+  })
+
+  it('keeps its SAFETY DURATION and marks itself for reduced motion',
+     async () => {
+    // §7.5's law: the sign-hold keeps its full duration under
+    // `prefers-reduced-motion` — "it is safety, not decoration". The CSS half
+    // is the `data-safety-motion` marker (§11-A10) that the reduced-motion
+    // block excludes; the JS half is this clock. A re-hardcoded 1ms here would
+    // land a signature on a twitch, and the token stays 900ms while it does —
+    // which is why the number is asserted and not merely the marker.
+    expect(HOLD_MS).toBe(900)
+    const { container } = await withAct(draft())
+    const ring = container.querySelector('.holdring')!
+    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+  })
+
+  it('shows the server\'s refusal, quietly, and stays unsigned', async () => {
+    const calls = mockWire(notices([draft()]))
+    vi.mocked(globalThis.fetch).mockImplementation(((url: string,
+                                                     init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      const detail = 'notice … is \'approved\': an approval MOVES a draft'
+      return Promise.resolve(new Response(
+        JSON.stringify(String(url).includes('/approve')
+          ? { detail } : notices([draft()])),
+        { status: String(url).includes('/approve') ? 409 : 200,
+          headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a reason' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.theact .refused')).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    // the server's own sentence, not narrowed — and never the alarm register.
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain('an approval MOVES a draft')
+    expect(container.querySelector('.breakage')).toBeNull()
+  })
+})
+
 describe('axe — the necessary layer, never the sufficient one', () => {
+  it('finds no violation on the act panel', async () => {
+    const { container } = await withAct(draft())
+    const result = await axe.run(container, {
+      resultTypes: ['violations', 'incomplete'],
+    })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
   it('finds no violation on the case-room', async () => {
     const { container } = await withNotices(notices([approved()]))
     await waitFor(() =>

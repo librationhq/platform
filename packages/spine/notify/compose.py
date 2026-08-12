@@ -63,6 +63,26 @@ from packages.spine.tenancy import assert_session_tenant
 #: were already law, so this one was looked up before it was used.
 K_THRESHOLD = 5
 
+#: **THE NEWEST SNAPSHOT OF ONE LINEAGE — ONE HOME, BECAUSE SHOWN AND BOUND
+#: MAY NOT DISAGREE.** `record_approval` below binds the row this returns;
+#: `console/notice_read.py` SHOWS its `recipient_count` as §5.2's
+#: consequence-in-people ("143 phones will ring"), which is the number a human
+#: reads before they hold to sign. The derivation was inline in
+#: `record_approval` until the console had to ask the same question — and a
+#: SECOND copy of this `ORDER BY`/lineage filter is exactly the divergence the
+#: paragraphs in `record_approval` spend forty lines closing (P1-1: an approver
+#: shown 3 while the notice's audience was 400). It is a constant, not a second
+#: statement, for the reason `URGENCY_FLOOR` is one: ONE reading, never a copy
+#: to keep true. **The lineage filter is load-bearing** (0086) — dropping it
+#: restores P1-1 from the read side.
+#: `recipient_count` rides along unused by `record_approval` (it re-reads the
+#: whole snapshot through `rendering_artifact`); selecting it here is what lets
+#: the console read the SAME row rather than a second one.
+NEWEST_SNAPSHOT = (
+    "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
+    "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+    "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1")
+
 
 def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
     """The restrained view §5.6 lets exist outside a live approval.
@@ -534,11 +554,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # notice's OWN KIND: the notice row is already read two
         # statements up, so its `harm_correction` rides into the filter
         # and the derivation stays the code's, never the caller's.
-        cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
-                    "WHERE tenant_id = %s AND card_id = %s "
-                    "AND harm_correction = %s "
-                    "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
-                    (tenant_id, card_id, harm_correction))
+        # THE STATEMENT MOVED TO `NEWEST_SNAPSHOT` (module top) AND NOTHING
+        # ELSE ABOUT THIS DERIVE CHANGED. The console must show the count of
+        # the row this binds; two spellings of one `ORDER BY` is how they
+        # start to disagree. The derivation is still the CODE'S — the caller
+        # names no snapshot, which is the whole ruling above.
+        cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
         snap = cur.fetchone()
         if snap is None:
             raise ValueError(
