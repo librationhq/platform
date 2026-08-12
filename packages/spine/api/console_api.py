@@ -32,6 +32,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException
 
 from packages.spine.console.ledger import CardLedger, read_ledger
+from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
 from packages.spine.proof.export import export_card
 
@@ -48,6 +49,16 @@ _FLAT_MISS = ("no sealed record is readable for that card from this seat — "
               "it may not exist, may belong to another campus, or may have "
               "nothing sealed yet. This refusal does not say which, "
               "deliberately.")
+
+#: The notice read's own flat miss — a card with no notice is not the same
+#: fact as a card with no sealed record, so it says its own true thing; but
+#: it stays FLAT for the same reason (§6's SSO owed): a fabricated id, a
+#: cross-campus id, and a real card that has drafted no notice yet must be
+#: one answer, or the route is an enumeration oracle.
+_FLAT_MISS_NOTICE = ("no notice record is readable for that card from this "
+                     "seat — it may not exist, may belong to another campus, "
+                     "or may carry no notice yet. This refusal does not say "
+                     "which, deliberately.")
 
 
 # ponytail: `app.py` has the identical pair. It is not imported from there
@@ -123,6 +134,35 @@ def console_card_ledger(card_id: uuid.UUID) -> CardLedger:
                                card_id=str(card_id))
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+@router.get("/cards/{card_id}/notices", response_model=CardNotices)
+def console_card_notices(card_id: uuid.UUID) -> CardNotices:
+    """One card's notices — §5.6's case-room read: each notice's triad
+    (owner · the named approver + reason + time · expiry), its per-channel
+    delivery ladder classed presumed-vs-confirmed, and its confession
+    linkage where it corrects a sealed event.
+
+    A READ, and only a read. Drafting, approving, dispatching, ending and
+    correcting a notice are the ACTING surfaces (§5.6's act panel and grave
+    acts, §5.8's freeze switch) — phase 3, blocked on the founder's ruling
+    for the gravest of them (§11-A7). This endpoint cannot change a notice
+    and is not a step toward one.
+
+    **THE ROLE IS A MEASUREMENT**, recorded in `console/notice_read.py`'s
+    docstring: `spine_console_reader` holds no grant on `spine.notices`,
+    `spine.approvals` or `spine.delivery_projections`, so — like the ledger
+    and posture reads — this carries its tenant predicate explicitly instead
+    of a `console.` DEFINER view this arc may not mint.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_notices(conn, tenant_id=tenant_id,
+                                card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
 
 
 @router.get("/cards/{card_id}/export")

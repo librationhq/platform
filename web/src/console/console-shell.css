@@ -1,13 +1,14 @@
 /* ============================================================================
-   THE CONSOLE SHELL — §6's SPINE, AND (phase 2) THE LEDGER SCREEN'S OWN
-   COMPONENT RULES (DESIGN.md §5.7).
+   THE CONSOLE SHELL — §6's SPINE, (phase 2) THE LEDGER SCREEN (DESIGN.md
+   §5.7), AND (phase 2b) THE CASE-ROOM'S READ HALF (DESIGN.md §5.6).
 
    **THE HEADING ABOVE SAID "THE SPINE ONLY" AND PHASE 2 MADE THAT FALSE, so
-   it was widened rather than left standing.** A stylesheet whose own comment
-   describes a smaller file than it is, is the same defect as a test whose
-   name describes a smaller property than it holds. The ledger's rules are in
-   THIS file rather than a fourth one because the design guard reads the whole
-   directory either way, and one sheet per screen is a file per screen.
+   it was widened rather than left standing** — and phase 2b widened it again
+   for the same reason. A stylesheet whose own comment describes a smaller
+   file than it is, is the same defect as a test whose name describes a
+   smaller property than it holds. The screens' rules are in THIS file rather
+   than a sheet each because the design guard reads the whole directory either
+   way, and one sheet per screen is a file per screen.
 
    PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
    founder's locked candidate
@@ -239,3 +240,89 @@ main.console {
   color: var(--ink-muted);
   max-width: 320px;
 }
+
+/* ============================================================================
+   THE CASE-ROOM · SCREEN 3 (DESIGN.md §5.6) — the notice/case READ half.
+   The act panel, the grave acts and the freeze switch are the ACTING
+   surfaces (§5.6's `.fill` + hold, §5.8) and are phase 3 (§11-A7) — so this
+   is the EVIDENCE column's grammar, not the `1.5fr 1fr` grid (L154-155),
+   which lands with its act half. Every colour a token, every size a rung.
+   ========================================================================= */
+
+/* the read column — the evidence side (L154); it reads at the ledger
+   column's width until its act half arrives to make the room a grid. */
+.console .caseroom { max-width: 760px; }
+
+/* a notice — a raised thing (L76-77) at the act rung's body padding (L94). */
+.console .casenote { padding: 20px 22px; margin-bottom: 16px; }
+/* a case title · L126 — 17px is `--fs-case`. */
+.console .casenote h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 4px 0 12px;
+}
+
+/* the notice's kicker · L295/L339 — the machine STATE (struct-text) by
+   default, amber only when the state earns attention (§5.4). */
+.console .notekick { color: var(--struct-text); margin-bottom: 2px; }
+.console .notekick.attn { color: var(--warn-text); }
+
+/* §5.6's EVIDENCE ENTRY · L157-164 — `.said` (15px = `--fs-entry`) over
+   `.prov` (10px mono = `--fs-seal`, uppercase, struct-text). */
+.console .entry { padding: 9px 0; border-bottom: 1px solid var(--hair2); }
+.console .entry:last-child { border-bottom: none; }
+.console .entry .said {
+  display: block;
+  font: var(--fs-entry) / 1.4 var(--ui);
+  color: var(--ink);
+}
+.console .entry .prov {
+  display: block;
+  margin-top: 3px;
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+/* .presumed — SIGNAL ONE and SIGNAL TWO (L161-163): the claim LEANS (italic)
+   on an UNFINISHED line (dotted). Signal three — `presumed` + `no human has
+   confirmed it` in amber (`.prov b`) — is minted by `Entry.tsx` on every
+   presumed entry, so no caller can drop it. */
+.console .entry.presumed .said {
+  font-style: italic;
+  color: var(--ink-soft);
+  border-bottom: 1px dotted var(--hair-strong);
+  padding-bottom: 4px;
+}
+.console .entry.presumed .prov b { color: var(--warn-text); font-weight: 600; }
+/* .withheld · L164 — ink-soft, and it says it is withheld and why. */
+.console .entry.withheld .said { color: var(--ink-soft); }
+
+/* the delivery-honesty panel · L399-403 — a required fixture of a surface
+   that sends. */
+.console .deliverypanel { margin-top: 14px; }
+.console .nodeliv { font-size: var(--fs-caption); color: var(--ink-muted); }
+
+/* the fates that did not go · §5.7 L432-435 — a mark + a count + a reason.
+   The marks are the only 700 weight in the type system (§3.2). `◦` is amber
+   (a suppression honored); `✕` is INK, never alarm — a refusal that worked
+   is the system behaving (§7.3, L204). */
+.console .fate {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+.console .fate b { font-weight: 700; }
+.console .fate.held b { color: var(--warn-text); }
+.console .fate.gone b { color: var(--ink-soft); }
+
+/* the confession linkage · §5.6/§5.7 L437-443 — on a structural band, the
+   `corrects …` label in amber (the founder's own correction pairing). */
+.console .confession {
+  margin-top: 10px;
+  background: var(--struct-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .confession b { color: var(--warn-text); }

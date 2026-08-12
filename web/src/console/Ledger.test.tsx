@@ -294,9 +294,15 @@ describe('the shell mounts it, and only when a card was asked for', () => {
     try {
       vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
         const url = String(input)
+        // The shell now mounts the case-room beside the ledger (phase 2b),
+        // so `?card=` fires a third read — `/notices`. Answered with an empty
+        // (but well-formed) notice list so the case-room materializes its
+        // calm empty state without contending for this test's assertion.
         const body = url.endsWith('/ledger')
           ? cleanLedger()
-          : { sends_open: true, thrown_by: null, reason: null }
+          : url.endsWith('/notices')
+            ? { card_id: CARD, notices: [] }
+            : { sends_open: true, thrown_by: null, reason: null }
         return Promise.resolve(new Response(JSON.stringify(body), {
           status: 200, headers: { 'Content-Type': 'application/json' },
         }))

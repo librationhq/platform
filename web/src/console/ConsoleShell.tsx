@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import './console-tokens.css'
 import './console-shell.css'
+import { CaseRoom } from './CaseRoom'
 import { Ledger } from './Ledger'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -255,7 +256,16 @@ export function ConsoleShell() {
               The ledger is the first thing with a right to stand in it, and
               it stands there only when a card was asked for — otherwise the
               grid's first column is genuinely empty, which is the same §7.1
-              answer, not a new one. */}
+              answer, not a new one.
+
+              **PHASE 2B ADDS THE CASE-ROOM ABOVE IT** (§5.6, the notice/case
+              READ): both are card-scoped reads of the SAME `?card=`, so the
+              case-room's live notices and the ledger's sealed record stand
+              together for one card — no picker invented, the A23 precedent
+              held. How an operator MOVES between the case-room (Screen 3) and
+              the ledger (Screen 4) is the case-room's "Open the case-room"
+              door (L344), which needs the act surfaces — phase 3. */}
+          {card && <CaseRoom cardId={card} />}
           {card && <Ledger cardId={card} />}
           <ThisSeat />
         </div>

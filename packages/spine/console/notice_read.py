@@ -1,0 +1,289 @@
+"""A card's NOTICES, and what the wire can honestly say about each one.
+
+PILOT ARC A · phase 2b (DESIGN.md §5.6, "the case-room"). Phase 2 built the
+two SEALED-RECORD surfaces — the ledger (§5.7) and the export — and stopped
+at the boundary between the RECORD (events, the chain) and the DELIVERY (a
+notice's triad, its per-person per-channel rungs, the confession linkage).
+This is the read behind that boundary: the notice/case read §10 re-marked
+`owed (phase 2b)` when phase 2 closed without it.
+
+It is a READ, and only a read. Nothing on this path drafts, approves,
+dispatches, ends, or corrects a notice — those are the ACTING surfaces
+(§5.6's act panel, the grave acts, the freeze switch) and they are phase 3,
+blocked on the founder's ruling for the gravest of them (§11-A7).
+
+**THE ROLE THIS RUNS AS IS A MEASUREMENT, THE SAME ONE `console/ledger.py`
+AND `console/posture.py` RECORD.** `spine_console_reader` (migration 0015)
+holds SELECT on four `console.` views and no base table — `spine.notices`,
+`spine.approvals`, `spine.delivery_projections` and `spine.events` are all
+outside its grants, and minting a `console.` DEFINER view over them is a
+migration, which `db/migrations` owns and this arc may not write. So this
+read does what its two siblings did at the same wall: **it runs as the
+connected role with the tenant predicate written explicitly into every
+statement.** The application connects as `postgres` — `rolsuper`/
+`rolbypassrls` — so RLS does not bind on this path and the `WHERE
+tenant_id = %s` is the whole belt. `assert_session_tenant` proves the
+SESSION may see that tenant at all before any read runs, so an unset GUC
+refuses LOUDLY rather than reading empty (the silent-zero law).
+`test_console_notices.py` holds that refusal as a live witness.
+
+**PERSON-DATA STAYS OUT, WHICH IS WHAT 0015 EXISTS FOR — AND IT IS §5.6's
+WITHHELD VARIANT, MEASURED.** `spine.delivery_projections.recipient_ref`
+and `.endpoint` are the people a notice reached; this is the operator
+console, the one surface 0015 keeps person-data off. So the delivery read
+is an AGGREGATE — `(channel, state) → count` — and carries no recipient
+identity at all. §5.6's law is that a withheld thing SAYS it is withheld and
+why; the surface states exactly that ("recipient identities withheld from
+this seat · you act on the audience, not the person"). The aggregate is the
+data half of that withholding, not a shortcut around it.
+
+**PRESUMED ≠ CONFIRMED, DECIDED HERE AND BACKSTOPPED BY THE SCHEMA.** Every
+delivery rung is classed by what the wire PROVES, never by what it hopes:
+`claims_read` is True for exactly one state — `confirmed_read` — and the
+0006 `delivery_honesty_ceiling` CHECK forbids that state on any channel but
+`in_app`/`push`/`voice`, so the classing cannot lie on SMS or email even if
+a row did. Everything else is `presumed`: `gateway_accepted` is the ceiling
+this room will claim and it is NOT a read (§5.6a: a landing-page fetch is a
+link-tap proxy, a handset prefetch, a forwarded link — never a person
+reading); `carrier_delivered` is the carrier's hand-off, not a human's eye;
+`dispatched`/`sending`/`queued` are in flight; `outcome_ambiguous` is the
+channel never answering. `endpoint_suppressed` and `failed` are the fates
+that did not go. **A rung this read does not recognise is classed `presumed`,
+never `confirmed`** — the safe direction for an unknown to be wrong in.
+
+**WHAT `confirmed` DOES NOT MEAN HERE, said out loud** (DON'T 4): §5.6's
+evidence entry draws a `confirmed` variant meaning *"three agreeing reports"*
+— an INCIDENT tier, carried by `spine.reports.verification_tier` and exposed
+only through `console.queue` (the reduced-role view), never on the notice or
+its deliveries. Joining it into this card-scoped read is a reach outside this
+read's grant and its scope, so this read does not make it and does not claim
+it: it classes delivery honestly (a `confirmed_read` rung is a delivery
+confirmation, not an incident one) and leaves the incident-evidence
+`confirmed` tier to the surface that already reads it. Flagged in the phase
+report, not decided.
+
+**THE CONFESSION LINKAGE, WHERE `notices.correction_event_id` IS SET** (0087,
+the C1 arc): a notice that IS the `harm_correction` re-notify records the
+sealed `correction.issued` event it confesses. This read carries that event
+ref and — because 0087 gives it NO foreign key, deliberately — LEFT JOINs
+`spine.events` for the corrected event's literal and time, surfacing them
+when the event is readable in this tenant and `None` when it is not. The tie
+points back; it does not re-verify the act the writer already sealed.
+
+**THE FLAT REFUSAL.** A card with no notices in this tenant raises
+`LookupError`, which `console_api.py` turns into ONE flat 404 — a fabricated
+id, a cross-campus id, and a real card that has drafted no notice yet are
+indistinguishable from outside, or the route is an enumeration oracle for an
+unauthenticated caller (§6's SSO still owed).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from packages.spine.tenancy import assert_session_tenant
+
+#: The one delivery state that IS a read. The 0006 CHECK guarantees it can
+#: only exist on `in_app`/`push`/`voice`, so `claims_read` cannot lie on a
+#: channel with no first-party evidence — the schema is the backstop under
+#: this classing, not a parallel opinion of it.
+_A_READ = "confirmed_read"
+#: The fates that did not reach a person — the §5.7 `◦`/`✕` rows. A refusal
+#: that worked is the system behaving, not breaking (§7.3), so neither takes
+#: alarm on the surface.
+_DID_NOT_GO = frozenset({"endpoint_suppressed", "failed"})
+
+
+def _classify(state: str) -> tuple[str, bool]:
+    """`(honesty, claims_read)` for one delivery rung — the whole honesty
+    decision, in one place a test can drive every state through."""
+    if state == _A_READ:
+        return "confirmed", True
+    if state in _DID_NOT_GO:
+        return "did_not_go", False
+    # gateway_accepted, carrier_delivered, dispatched, sending, queued,
+    # outcome_ambiguous — AND anything a later migration adds that this read
+    # has not learned yet. Presumed, never a read.
+    return "presumed", False
+
+
+class Approval(BaseModel):
+    """§5.6's second lock — the NAMED human. `approver_ref` is `NOT NULL` in
+    `spine.approvals`, so an approved notice always names who signed it; a
+    draft carries `None` here and the surface says a human has not signed it
+    rather than showing an anonymous gravity (DON'T 11)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approver_ref: str
+    reason: str
+    approved_at: datetime
+
+
+class DeliveryRung(BaseModel):
+    """One `(channel, state)` aggregate — the ladder rung as built, with its
+    honesty classed and NO recipient identity on it (the module docstring
+    says why)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    channel: str
+    #: The raw state, in the machine voice — mono on the surface (§3.1).
+    state: str
+    count: int
+    #: `confirmed` · `presumed` · `did_not_go`. The surface picks §5.6's
+    #: variant off this, and the three presumption signals off `presumed`.
+    honesty: Literal["confirmed", "presumed", "did_not_go"]
+    #: **THE ONE CLAIM THAT MAY NOT LIE.** True for `confirmed_read` and
+    #: nothing else. A gateway_accepted rung rendering "read" is the gravest
+    #: surface defect this console can have (DON'T 4); this boolean is where
+    #: that defect is refused before it can reach a pixel.
+    claims_read: bool
+
+
+class Confession(BaseModel):
+    """§5.6/§5.7's confession linkage — this notice corrects that event."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    correction_event_id: str
+    #: The corrected event's own literal and time, LEFT JOINed from
+    #: `spine.events`; `None` when the event is not readable in this tenant
+    #: (0087 gives the column no FK, so the reference can outlive its target
+    #: in a restored database). The tie is shown either way; only the body
+    #: waits on the event.
+    corrected_literal: str | None
+    corrected_at: datetime | None
+
+
+class CardNotice(BaseModel):
+    """One notice on a card, as the case-room reads it (§5.6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str
+    #: 0003's ratified lifecycle — `draft` … `notice_active` … `expired`.
+    #: Shown in the machine voice; the surface never guesses live-vs-over.
+    state: str
+    #: §5.6's first lock — the owner, `NOT NULL` in `spine.notices`.
+    owner_ref: str
+    #: 0075's ratified urgency (`routine`…`critical`) — the kicker's honest
+    #: state; `None` is unclassified, not a claim.
+    urgency: str | None
+    #: 0086's founder-ruled word: this notice IS the `harm_correction`
+    #: re-notify. Paired with `confession` below when it confesses a sealed
+    #: correction.
+    harm_correction: bool
+    #: §5.6's third lock. `None` on a draft (the `expiry_in_flight` CHECK
+    #: only binds it at `notice_active`); the surface never renders
+    #: "valid until None".
+    expiry: datetime | None
+    #: `None` until a human signs — an unapproved notice has no named human,
+    #: and the surface says so rather than inventing one.
+    approval: Approval | None
+    #: The delivery ladder, aggregated by channel and state.
+    deliveries: list[DeliveryRung]
+    confession: Confession | None
+
+
+class CardNotices(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    card_id: str
+    notices: list[CardNotice]
+
+
+_NOTICES = """
+SELECT n.notice_id, n.state, n.owner_ref, n.urgency, n.harm_correction,
+       n.expiry, n.correction_event_id,
+       a.approver_ref, a.reason, a.approved_at,
+       ce.literal AS corrected_literal, ce.recorded_at AS corrected_at
+FROM spine.notices n
+LEFT JOIN spine.approvals a
+       ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+LEFT JOIN spine.events ce
+       ON ce.tenant_id = n.tenant_id AND ce.event_id = n.correction_event_id
+WHERE n.tenant_id = %(t)s AND n.card_id = %(c)s
+ORDER BY n.created_at, n.notice_id
+"""
+
+# THE AGGREGATE, AND THE AGGREGATE IS THE POINT: no `recipient_ref`, no
+# `endpoint`, no `page_token` — nothing that names or reaches a person. The
+# join to `spine.notices` scopes by card, because `delivery_projections`
+# carries `notice_id`, not `card_id`.
+_DELIVERIES = """
+SELECT d.notice_id, d.channel, d.state, count(*) AS n
+FROM spine.delivery_projections d
+JOIN spine.notices n
+  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id
+WHERE d.tenant_id = %(t)s AND n.card_id = %(c)s
+GROUP BY d.notice_id, d.channel, d.state
+ORDER BY d.notice_id, d.channel, d.state
+"""
+
+
+def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
+    """One card's notices, each with its triad, its delivery ladder, and its
+    confession linkage.
+
+    Raises `LookupError` when this card has no notices in this tenant — the
+    caller turns that into ONE flat refusal (`console_api.py`).
+    """
+    # AS A UUID, NOT AS A STRING THE CALLER TYPED — `console/ledger.py`
+    # records the door that measured why: an upper-case UUID matched the row
+    # in PostgreSQL but a naive string compare refused it, which here would be
+    # an operator told their card does not exist because of its
+    # capitalisation. A malformed id lands in the same flat refusal, never a
+    # 500.
+    try:
+        wanted = str(uuid.UUID(str(card_id)))
+    except (ValueError, AttributeError, TypeError):
+        raise LookupError(card_id) from None
+    with conn.cursor() as cur:
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW. With
+        # `app.tenant_id` unset, RLS on these FORCE-RLS tables returns EMPTY
+        # and this read would report a card's notices as "none" — zero rows
+        # mistaken for good news. `assert_session_tenant` refuses loudly
+        # (naming the GUC) instead.
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_NOTICES, {"t": tenant_id, "c": wanted})
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if not rows:
+            raise LookupError(card_id)
+        cur.execute(_DELIVERIES, {"t": tenant_id, "c": wanted})
+        dcols = [d.name for d in cur.description]
+        drows = [dict(zip(dcols, r)) for r in cur.fetchall()]
+
+    by_notice: dict[str, list[DeliveryRung]] = {}
+    for d in drows:
+        honesty, claims_read = _classify(d["state"])
+        by_notice.setdefault(str(d["notice_id"]), []).append(DeliveryRung(
+            channel=d["channel"], state=d["state"], count=d["n"],
+            honesty=honesty, claims_read=claims_read))
+
+    notices = []
+    for r in rows:
+        nid = str(r["notice_id"])
+        approval = None
+        if r["approver_ref"] is not None:
+            approval = Approval(approver_ref=r["approver_ref"],
+                                reason=r["reason"], approved_at=r["approved_at"])
+        confession = None
+        if r["correction_event_id"] is not None:
+            confession = Confession(
+                correction_event_id=str(r["correction_event_id"]),
+                corrected_literal=r["corrected_literal"],
+                corrected_at=r["corrected_at"])
+        notices.append(CardNotice(
+            notice_id=nid, state=r["state"], owner_ref=r["owner_ref"],
+            urgency=r["urgency"], harm_correction=r["harm_correction"],
+            expiry=r["expiry"], approval=approval,
+            deliveries=by_notice.get(nid, []), confession=confession))
+
+    # THE CANONICAL FORM, not the caller's spelling — the same reason
+    # `ledger.py` echoes the normalised id: the surface builds links from it.
+    return CardNotices(card_id=wanted, notices=notices)
