@@ -65,7 +65,7 @@ _FENCE = (
 #: to `now()`, which is TRANSACTION start — every episode written in one
 #: transaction carries the SAME timestamp, to the microsecond — and
 #: `episode_id` is `gen_random_uuid()`, so `ORDER BY at DESC, episode_id DESC`
-#: resolves that tie by a COIN TOSS.** Measured at 30 lawful
+#: resolved that tie by a COIN TOSS.** Measured at 30 lawful
 #: frozen→unfrozen→frozen runs with the three throws in one transaction: 13
 #: correct, 12 attributed to the superseded freeze, 5 attributed to NOBODY —
 #: the read landing on the `unfrozen` row and reporting a live freeze as
@@ -74,20 +74,30 @@ _FENCE = (
 #:
 #: A frozen switch is ALWAYS explained by a `frozen` episode of its own scope,
 #: so asking for one costs nothing and removes the no-attribution answer
-#: entirely. **The residual, named rather than hidden:** among several
-#: `frozen` throws sharing ONE transaction the tie is still a coin toss, so
-#: the reason shown may be a superseded one — both are real, named, and of
-#: this scope, but they are not the same act. The complete cure is a
-#: monotonic per-episode key (0084-class, ordered by insertion rather than by
-#: clock); it is the founder's to queue, and this read gets it for free the
-#: day it lands.
+#: entirely.
+#:
+#: **AND THE RESIDUAL THAT WAS NAMED HERE IS NOW CLOSED — `episode_seq`
+#: (0093, founder ruling R7a 2026-08-12).** Among several `frozen` throws
+#: sharing ONE transaction the tie used to be a coin toss, so the reason shown
+#: could be a SUPERSEDED one — real, named, of this scope, but not the act
+#: that shut the switch (measured 52/100 correct on the adversarial shape the
+#: day before the migration; the ledger's earlier run of the same shape read
+#: 44/100 — a coin toss has no stable rate). The monotonic key orders
+#: insertions, which is exactly what a shared transaction timestamp cannot do.
+#:
+#: **`at DESC` STAYS FIRST, and the order of these two clauses is a law, not a
+#: style.** Sequence values are drawn before COMMIT, so two SEPARATE
+#: transactions can commit in the opposite order to the values they drew;
+#: between two different throws the human-meaningful order is the clock.
+#: Inside one transaction the clock is a constant and this key is the whole
+#: answer.
 _EPISODE = """
 SELECT actor_ref, reason, at
 FROM spine.send_freeze_episodes
 WHERE scope = %(s)s
   AND action = 'frozen'
   AND (%(s)s = 'global' OR tenant_id = %(t)s)
-ORDER BY at DESC, episode_id DESC
+ORDER BY at DESC, episode_seq DESC
 LIMIT 1
 """
 # ponytail: still no index, and 0083's own note is why — an episode is written

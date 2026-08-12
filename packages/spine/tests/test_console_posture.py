@@ -220,14 +220,25 @@ class SendPostureTest(unittest.TestCase):
         #      episode is newest, so the cured read is DETERMINISTIC and the
         #      assertion is the strong one: the right human, the right words.
         #   2. ALL THREE THROWS IN ONE TRANSACTION. Two `frozen` episodes tie
-        #      exactly and no key in the schema orders them, so the cured
-        #      read still cannot say WHICH — the NAMED RESIDUAL (`posture.py`
-        #      `_EPISODE`; the complete cure is a monotonic key, 0084-class).
-        #      What it must never do is report NOBODY beside a live freeze —
-        #      which it did, 5 times in 30 — or the LIFT's words, which the
-        #      shipped read turned into the first failure and a later one
-        #      dropping the guard without the SQL filter would turn into the
-        #      second. Both are asserted; neither is the residual.
+        #      exactly — and **THE RESIDUAL THAT USED TO LIVE HERE IS CLOSED
+        #      (0093 `episode_seq`, founder ruling R7a 2026-08-12).** Until
+        #      that key existed no column in the schema ordered them, so this
+        #      leg could only assert the two things the read must NEVER do
+        #      (report NOBODY beside a live freeze — which it did, 5 times in
+        #      30 — or print the LIFT's words beside a shut switch). Now the
+        #      monotonic key orders insertions, so this leg asserts the SAME
+        #      STRONG CLAIM as the lawful sequence: the re-throw's own human
+        #      and the re-throw's own words. Measured on the tree the day
+        #      before 0093, this shape read **52/100 correct · 48 attributed
+        #      to the SUPERSEDED freeze** (the ledger's earlier run of the
+        #      identical shape read 44/100 — a coin toss has no stable rate);
+        #      after 0093 it is 100/100, and reverting `episode_seq` out of
+        #      `posture.py`'s ORDER BY turns roughly half these runs red.
+        #      The two weaker assertions stay BESIDE the strong one, because
+        #      they name two different failures a future edit could make
+        #      (dropping the `action = 'frozen'` filter brings back the
+        #      LIFT's words; losing the episode read entirely brings back
+        #      NOBODY) and the strong claim alone would report them as one.
         #
         # Failures accumulate rather than stopping the run: a random defect
         # is reported by its RATE, and a witness that dies on run 1 tells the
@@ -262,6 +273,13 @@ class SendPostureTest(unittest.TestCase):
                 wrong.append(f"run {i}: a live freeze is explained by the "
                              f"LIFT that ended the previous one — the rail "
                              f"would print {lift[1]!r} beside a shut switch")
+            elif (p.thrown_by, p.reason) != again:
+                wrong.append(f"run {i}: TIED THROWS — the live freeze is "
+                             f"attributed to {p.thrown_by!r} / {p.reason!r}, "
+                             f"a SUPERSEDED throw, not the re-throw "
+                             f"{again[0]!r} / {again[1]!r} that actually shut "
+                             f"the switch. 0093's episode_seq exists to make "
+                             f"this deterministic (founder ruling R7a)")
         self.assertEqual(wrong, [], f"\n  {len(wrong)}/{runs * 2} "
                                     f"attributions wrong:\n  "
                                     + "\n  ".join(wrong))
@@ -294,7 +312,8 @@ class SendPostureTest(unittest.TestCase):
         # …and NOTHING was erased. Lifting is a new episode, never a deletion.
         with self.conn.cursor() as cur:
             cur.execute("SELECT action FROM spine.send_freeze_episodes "
-                        "WHERE tenant_id = %s ORDER BY at", (self.campus,))
+                        "WHERE tenant_id = %s ORDER BY at, episode_seq",
+                        (self.campus,))
             self.assertEqual([r[0] for r in cur.fetchall()],
                              ["frozen", "unfrozen"])
 

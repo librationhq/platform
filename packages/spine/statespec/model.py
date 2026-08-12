@@ -582,6 +582,10 @@ CLOSED_LITERALS = frozenset({
     "retention.shredded", "retention.exit_accounting", "retention.clock_paused",
     "retention.clock_resumed", "retention.hold_placed", "retention.hold_lifted",
     "degrade.entered", "degrade.exited", "restore.performed",
+    # R6 ratified 2026-08-12 (0094): the last inch's own word. A NEW
+    # namespace, and card-scoped — `restore.` is retention's and system-
+    # scoped; this one seals beside the notice's card.
+    "restore_reach.opened",
     "anchor.superseded",
     "access.member_view", "access.export_generated", "access.export_superseded",
     "access.audience_viewed", "access.door_answered", "access.holder_registered",

@@ -452,6 +452,34 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # in 0091's header as founder-shaped: if he wants a different shape,
     # that migration is the one place to change.**
     "0091": ["DROP CONSTRAINT"],
+    # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
+    # and one word wider: the founder's R6 (frontier council 2026-08-12)
+    # opens the restore-reach task from a THIRD fact — a channel the
+    # machine KNOWS is dead, either wire-refused before it ever left
+    # (flag 2) or hard-failed after accept (flag 5) — and 0091's
+    # `restore_reach_tasks_reason_check` is an ALLOWLIST over the two
+    # facts canon opened it from. Dropped and re-added WIDER in the same
+    # BEGIN; the TWO prior arms are byte-identical and the constraint
+    # keeps its NAME, so the probe that re-witnesses it still names the
+    # thing that refuses. Recording a dead channel as `unreached_timeout`
+    # instead would have told the human working the last inch that a
+    # clock ran out when none did — the exact claim the reason column
+    # exists to prevent, which is why the allowlist widened rather than
+    # an existing word quietly stretching.
+    # Re-witnessed LIVE in db/apply_harness.py, both directions:
+    # named="restore_reach_tasks_reason_check" still refuses the unruled
+    # `seemed_quiet` AFTER the widening (the harness applies every
+    # migration before it probes), and the ratified `channel_failed`
+    # LANDS on a real task row — a one-sided probe would pass a
+    # constraint that had been dropped and never re-added.
+    # ALSO IN 0094 AND DELIBERATELY NOT A WEAKENING SHAPE: the minted
+    # literal `restore_reach.opened` (R6's flag 3 — the 0076/0079/0084
+    # precedent, an INSERT into the closed vocabulary) and two COMMENT
+    # refreshes. The literal's own guard is re-witnessed live too:
+    # `restore_reach.*` is not one of 0002's four system-scoped
+    # namespaces, so a card-free seal is refused named="card_scope",
+    # which is why the worker seals beside the notice's card.
+    "0094": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which

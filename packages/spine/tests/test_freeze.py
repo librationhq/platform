@@ -145,7 +145,7 @@ class FreezeEpisodes(unittest.TestCase):
         eps = self._q("SELECT action, actor_ref, reason, tenant_id FROM "
                       "spine.send_freeze_episodes WHERE scope='global' AND "
                       "reason IN ('suspected bad audience join',"
-                      "'join verified; lifting') ORDER BY at")
+                      "'join verified; lifting') ORDER BY at, episode_seq")
         self.assertGreaterEqual(len(eps), 2, "history, not overwrite")
         self.assertEqual(eps[0][:2], ("frozen", "dean-rivera"))
         self.assertEqual(eps[-1][:2], ("unfrozen", "ops-lead"))
@@ -302,7 +302,7 @@ class FreezeEpisodes(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT action, reason, scope FROM "
                     "spine.send_freeze_episodes WHERE actor_ref = "
-                    "'count-probe' ORDER BY at"),
+                    "'count-probe' ORDER BY at, episode_seq"),
             [("frozen", "count: throw", "tenant"),
              ("unfrozen", "count: lift", "tenant"),
              ("frozen", "count: throw again", "tenant")],
@@ -411,7 +411,8 @@ class FreezeEpisodes(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT actor_ref FROM spine.send_freeze_episodes "
                     "WHERE scope='tenant' AND tenant_id=%s "
-                    "ORDER BY at DESC LIMIT 1", T)[0][0], "dean-rivera",
+                    "ORDER BY at DESC, episode_seq DESC LIMIT 1", T)[0][0],
+            "dean-rivera",
             "the row's thrower and the last episode's actor are two "
             "different people for one throw")
 

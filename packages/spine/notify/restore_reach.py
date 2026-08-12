@@ -31,51 +31,74 @@ timestamp on the row that means *the bytes left, at this moment*.
 count a routine notice HELD for quiet hours as a failure to reach a
 person — the exact false positive canon:634 names.
 
-**SO A ROW WITH NO ACCEPT MOMENT HAS NO TIMER, AND THAT IS A NAMED GAP,
-NOT A DESIGN.** A send the provider REFUSED at the wire (`sending →
-failed`) never reaches an accept rung, so it never gets an `accepted_at`,
-so no timeout can elapse from it and this module opens nothing. The
-machine knows immediately that it did not reach that person and says
-nothing to a human. The honest alternatives both require a ruling — anchor
-such rows on `updated_at` (which re-dates on every touch), or open
-immediately on a clean wire refusal (which the founder's "opens at
-timeout" slate does not say) — so this module refuses to pick one.
-**FOUNDER FLAG, carried in the report: a wire-refused send is currently
-invisible to restore-reach.** The email fallback cascade (D3) covers the
-common case; it does not cover a person whose every channel refused.
+**A ROW WITH NO ACCEPT MOMENT HAS NO TIMER — AND SINCE R6 IT NO LONGER
+NEEDS ONE.** A send the provider REFUSED at the wire (`sending → failed`,
+`send.py:644-648`) never reaches an accept rung, so it never gets an
+`accepted_at` and no timeout can ever elapse from it. That used to mean
+this module opened NOTHING: the machine knew immediately that it had not
+reached the person and told no human. **FOUNDER RULING R6, flag 2
+(frontier council, 2026-08-12):** *"a wire-refused send opens the task
+IMMEDIATELY"* — no clock is waited, because no clock can help. The
+derivation reads the refusal itself (a `failed` row) as a CLOSED channel;
+`updated_at`, the other candidate anchor, was refused for the reason it
+always was — it re-dates on every touch.
 
-**THE PERSON'S CLOCK IS THE EARLIEST CHANNEL'S, AND THAT IS A READING —
-FOUNDER FLAG 7.** Reach is asked of the PERSON because canon asks it
-that way, but the timeout he ratified is PER CHANNEL, and a person on
-two channels has two of them. Two honest readings exist:
+**AND ITS TWIN, R6 FLAG 5:** *"a hard-failed SMS fast-paths"*. A carrier
+DLR that demotes `gateway_accepted → failed` (`send.py:946`) is the same
+fact one rung later — the channel is DEAD — and waiting out the rest of a
+ratified window before telling a human is pure delay on a person nobody
+is going to reach that way. `failed` is the state that means dead, and it
+is measured, not assumed: it is the only below-the-bar state the schema's
+edge list (0070) lets a row REST in after an accept, and it has no
+outbound edge except itself.
 
-  * **ANY CHANNEL EXPIRED (built).** The person is unreached the moment
-    their FIRST window closes — so a dual-channel person's task opens at
-    `min(sms + 30, email + 60)`, and the ratified email-60 governs alone
-    only for an email-ONLY recipient.
-  * **EVERY CHANNEL EXPIRED.** The person is unreached only when the
-    LAST window closes: while any channel's window is still open the
-    machine may yet land the notice, and the last inch is not owed a
-    human yet.
+**THE MEASURED CONSEQUENCE OF FLAG 5, STATED RATHER THAN DISCOVERED: the
+ratified SMS 30-minute window now governs no reachable row.** An SMS's
+accept rung IS `gateway_accepted` (`_ACCEPT_STATE`), which is AT the bar —
+so an SMS row that carries an `accepted_at` is either reached
+(`gateway_accepted`/`carrier_delivered`/`confirmed_read`) or `failed`, and
+`failed` now fast-paths. The 30 stays ratified and stays read (a missing
+row still refuses); it simply has nothing left to time. **Email's 60 is
+the live clock**, because `dispatched` — *"our ESP took it"* — is a real
+below-the-bar resting state and the recipient's own MX may answer at any
+minute. `outcome_ambiguous` is deliberately NOT dead (canon resends on
+ambiguity); a person whose only row is ambiguous has no accept moment and
+so no clock — **that gap is the wire-refusal gap one state over, it is
+NOT ruled, and it is flagged rather than cured here.**
 
-The first is built, on canon's duplicate-over-drop trade — opening early
-spends an operator's time on someone the machine may still reach;
-opening late leaves a person unreached with nobody told. **NEITHER
-READING DROPS ANYONE**; the difference is whose time is spent, which is
-precisely why it is a founder question and not this module's to settle
-quietly. **AND THE COST IS MEASURED, NOT HYPOTHETICAL:** the cascade
-staggers the fallback channel fifteen minutes behind the primary
-(`cascade.py:194`, the ratified slate-G window), so a routine notice's
-email leg accepts ~15 minutes after its SMS and the person's task opens
-at SMS+30 with ~45 minutes of live email window still to run; a parallel
-notice (urgent/safety) fires both at once and the same gap is 30
-minutes. The cascade's ordinary shape — an email following a demoted
-SMS — is therefore the shape that fills the last-inch queue with people
-the machine is still reaching. He may re-rule it either way and the
-change is ONE CLAUSE of the derivation (`bool_or` → `bool_and` on the
-clock leg); `test_a_DUAL_CHANNEL_persons_clock_is_the_EARLIEST_one` pins
-the reading as built, so a re-rule lands against a measurement rather
-than a memory.
+**THE CLOCK SPLITS BY NEED — FOUNDER RULING R5 (2026-08-12), which
+replaced the reading this module used to carry as FLAG 7.** Reach is
+asked of the PERSON because canon asks it that way, but the timeout he
+ratified is PER CHANNEL, and a person on two channels has two of them.
+He ruled the split:
+
+  * **HIGH-NEED: the EARLIEST channel's lapse** (`bool_or`). §5.5's
+    most-at-risk person gets human eyes the moment the first window
+    closes, at `min(sms + 30, email + 60)` — the gravest case pays the
+    duplicate.
+  * **ORDINARY: only when ALL channels have lapsed** (`bool_and`). While
+    any channel's window is still open the machine may yet land the
+    notice, and a queue full of people it is still honestly reaching is
+    a queue an operator stops reading.
+
+**AND THE COST WAS MEASURED BEFORE HE RULED, WHICH IS WHY THE SPLIT IS
+THE ANSWER:** the cascade staggers the fallback channel fifteen minutes
+behind the primary (`cascade.py:194`, the ratified slate-G window), so a
+routine notice's email leg accepts ~15 minutes after its SMS and the
+any-channel reading opened the task at SMS+30 with ~45 minutes of live
+email window still to run. That ordinary cascade shape — an email
+following a demoted SMS — was the shape filling the last-inch queue with
+people the machine was still reaching.
+
+**THE ORDINARY CLOCK'S OWN CEILING, NAMED:** a channel that has not been
+dispatched at all (a `queued` leg held for quiet hours, a `sending` row)
+is not closed, so it holds an ordinary person's task open-ended — if that
+leg never moves, no task is ever opened for them. That is the trade R5
+makes on purpose ("no queue noise while the machine still honestly
+works"), and it is bounded by the machine actually working: the leg — EXCEPT `outcome_ambiguous`, which is terminal by schema (no outbound edge): an ordinary person with one ambiguous leg is dropped PERMANENTLY, not pending — a different trade than `queued`, named here (door P1-1)
+either accepts (reached, or a clock starts) or fails (dead, closed). A
+worker that has stopped is a different failure, and §8.4's honest
+visibility is where it belongs — not a task opened on a guess.
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
@@ -88,12 +111,28 @@ it"* — and `gateway_accepted` belongs to the RECIPIENT's own MX, which
 answers later on a webhook or never. **The 60-minute email timeout exists
 precisely for that silence.**
 
-**IT SEALS NOTHING, AND THAT IS DELIBERATE.** `spine.event_literals` is a
-closed, insert-only allowlist and carries no ratified word for opening
-this task. Minting vocabulary is a founder act (the 0076 / 0079 / 0084
-precedent, each one a ruling), so the task ROW is the record and the seal
-awaits his word — named here rather than smuggled in as a plausible new
-literal. `send.py` carries the same sentence about its own Q-34 refusal.
+**AND IT SEALS NOW — R6, FLAG 3.** This module used to say it sealed
+nothing, and that was right at the time: `spine.event_literals` is a
+closed, insert-only allowlist, minting vocabulary is a founder act (the
+0076 / 0079 / 0084 precedent, each one a ruling), so the task ROW was the
+whole record and the seal waited for his word. He gave it —
+`restore_reach.opened`, minted in 0094 — and the seal now stages in the
+SAME transaction as the row it records, carrying the task's identity, the
+reason it opened and the high-need mark. **ONE SEAL PER TASK ACTUALLY
+OPENED:** an idempotent re-sweep that opens nothing seals nothing, or the
+chain would fill with a record of a worker running rather than of
+anything happening.
+
+**AND EACH TASK IS ITS OWN TRANSACTION, WHICH IS A FOLD PROPERTY AND NOT
+A STYLE.** `store/fold.py` orders staged rows `(created_at, staging_id)`,
+`created_at` is TRANSACTION start, and `staging_id` is a random uuid — so
+two events staged in ONE transaction tie exactly and fold in a
+non-reproducible order (the docketed F2). A sweep opening five tasks in
+one transaction would stage five tied rows; opening each in its own gives
+each its own moment. The refusals that must land before ANY task is
+written (the unruled channel, the unknown suppression word, the ghost
+recipient) all happen in the derivation, before this loop begins, so
+per-task transactions cost nothing there.
 
 **AND NO HUMAN IS TOLD BY THIS MODULE.** No paging channel exists anywhere
 in `packages/`: every outbound seam is a bare `typing.Protocol` with no
@@ -106,9 +145,32 @@ what canon §8.4 promises for the pilot (*"honest visibility, never a
 pretended NOC"*) and it is not more. A reader must not take an open task
 for someone having been told.
 
+**AND `high_need` MEANS `declared`, PINNED — R6, FLAG 6.** The mark is
+not decided here or in the criteria engine's own head: it is one
+release-wide ontology boolean (`declared_depends_on.high_need_on_blocks`)
+applied to every DECLARATION holder, sealed per person into the
+snapshot's `inclusion_traces` and read back below. The founder ruled that
+identity HELD *"until criteria-engine v2"*, so
+`test_HIGH_NEED_is_the_DECLARED_class_and_R6_PINS_it` asserts it in both
+directions and goes red on any reclassification — naming criteria-engine
+v2 as the lawful door, so the next change to who counts as most-at-risk
+is a ruling and not a diff.
+
 R1 NOTE (2026-08-13): a person whose one endpoint carried a STOP but whose other channel was dispatched still opens a task (dispatched is below _REACHED; the surviving obligation reads the stopped row). Before R1 this partial-reach shape was rare; now EVERY confession to a stopped endpoint produces it — duplicate-over-drop, canon's side, named here so the queue's shape is not a surprise.
+
+R5 NOTE (2026-08-13, carried to the founder in the same report): that
+person — the harmed one whose confession hit a STOP — opens ORDINARY
+today, because `high_need` is the DECLARED class (flag 6) and being
+harmed is not a declaration. Under R5 they therefore wait the ALL-LAPSED
+clock. It is NOT special-cased here: the founder's queue flags it as
+unruled and inventing a third class quietly is the act this module
+exists to refuse. Their obligation still opens on the suppression arm the
+moment the STOP is written, with no clock at all — so the shape is a
+slower TIMEOUT task, never a dropped one.
 """
 from __future__ import annotations
+
+import json
 
 from packages.spine.tenancy import assert_session_tenant
 
@@ -129,6 +191,29 @@ _TIMEOUT_ROW = {"sms": "channel_timeout_sms", "email": "channel_timeout_email"}
 #: an operator sets that the machine ignores is worse than no policy.
 _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
                   "high_need_pages_at_timeout")
+
+#: **WHEN IS A CHANNEL CLOSED — the one predicate R5 and R6 both stand
+#: on, written once so the two legs can never disagree about it.** Two
+#: ways, and the schema tells them apart with no join:
+#:
+#:   * `state = 'failed'` — the channel is DEAD. R6's flag 2 (the wire
+#:     refused it; `accepted_at` is NULL and always will be) and flag 5
+#:     (a carrier/ESP DLR failed it after accept) are the same fact here,
+#:     and `failed` is measured-terminal: 0070's edge list gives it no
+#:     outbound edge but itself. No clock is waited because none can help.
+#:   * the ratified window has run out from the ACCEPT MOMENT — 0089's
+#:     `accepted_at`, the only column that means *the bytes left, at this
+#:     moment*. `<=`, inclusive: a window that has run out is the whole
+#:     of the founder's clause.
+#:
+#: A row on a channel with no ratified timeout yields NULL here (the CASE
+#: has no arm), which `bool_or`/`bool_and` would silently skip — so the
+#: derivation refuses on an unknown channel BEFORE this predicate can
+#: answer for it.
+_CLOSED = ("(d.state = 'failed' OR (d.accepted_at IS NOT NULL "
+           "AND d.accepted_at + make_interval(mins => CASE d.channel "
+           "  WHEN 'sms' THEN %(sms)s "
+           "  WHEN 'email' THEN %(email)s END) <= now()))")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -273,9 +358,21 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     them. This is `run_send`'s own belt one aggregate over (send.py:550-
     556), where the same mistake once drove a count negative.
 
+    **AND SINCE R5 IT READS THE NEED TOO, because the clock depends on
+    it.** The split is `bool_or` for a high-need person and `bool_and`
+    for an ordinary one over the SAME `_CLOSED` predicate, so this read
+    must know which class each person is in before it can say whether
+    they are unreached. `_high_need` is therefore asked here, of the
+    CANDIDATES — everyone not reached who has either a closed channel or
+    a suppression — rather than of the final set: a person the sealed
+    traces cannot classify makes the answer UNREADABLE for the clock as
+    well as for the mark, and refusing over the wider set is the safe
+    direction of that (it refuses in one shape more than the mark alone
+    would, never one fewer).
+
     `notice_id` omitted = every notice this campus has rows for: the
     sweep. Returns one dict per unreached person: `notice_id`,
-    `member_ref`, `reason`.
+    `member_ref`, `reason`, `high_need`.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -284,13 +381,14 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             "SELECT d.notice_id, d.recipient_ref, "
             # the bar, asked of the PERSON
             "  bool_or(d.state = ANY(%(reached)s)), "
-            # the clock: per-channel windows, from the accept moment
-            # ONLY, asked as ANY — the header's FOUNDER FLAG 7, where
-            # the earliest window governs the whole person.
-            "  bool_or(d.accepted_at IS NOT NULL AND d.accepted_at "
-            "          + make_interval(mins => CASE d.channel "
-            "              WHEN 'sms' THEN %(sms)s "
-            "              WHEN 'email' THEN %(email)s END) <= now()), "
+            # R5's two clocks, both computed, one chosen per person once
+            # the need is known: ANY channel closed (the high-need leg)
+            # and EVERY channel closed (the ordinary leg).
+            f"  bool_or({_CLOSED}), "
+            f"  bool_and({_CLOSED}), "
+            # …and whether any of it was a DEAD channel rather than a
+            # clock, which is the difference between two honest reasons.
+            "  bool_or(d.state = 'failed'), "
             "  array_agg(DISTINCT coalesce(d.detail,'')) FILTER "
             "    (WHERE d.state = 'endpoint_suppressed'), "
             "  array_agg(DISTINCT d.channel) FILTER "
@@ -304,28 +402,50 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
              "sms": timeouts["sms"], "email": timeouts["email"],
              "t": tenant_id, "n": notice_id})
         rows = cur.fetchall()
+        candidates = []
+        for (nid, member_ref, reached, any_closed, all_closed, any_dead,
+             suppressions, unknown) in rows:
+            if reached:
+                continue
+            if unknown:
+                # The person is NOT reached and one of their rows rides a
+                # channel with no ratified timeout — so whether they are
+                # unreached depends on a number nobody ruled. Loud, here,
+                # rather than a silent "not yet" forever.
+                raise ValueError(
+                    f"{member_ref} has a delivery on {sorted(unknown)}, "
+                    "which has no ratified channel-timeout — refusing to "
+                    "decide whether they are unreached on a clock nobody "
+                    f"set (ratified today: {sorted(_TIMEOUT_ROW)})")
+            if not any_closed and not suppressions:
+                # every channel still live and nothing suppressed: the
+                # machine is still working, under either leg of R5.
+                continue
+            candidates.append((str(nid), member_ref, any_closed, all_closed,
+                               any_dead, suppressions))
+        if not candidates:
+            return []
+        owed: dict[str, set[str]] = {}
+        for nid, member_ref, *_ in candidates:
+            owed.setdefault(nid, set()).add(member_ref)
+        high = {nid: _high_need(cur, tenant_id, nid, refs)
+                for nid, refs in sorted(owed.items())}
     unreached = []
-    for nid, member_ref, reached, timed_out, suppressions, unknown in rows:
-        if reached:
-            continue
-        if unknown:
-            # The person is NOT reached and one of their rows rides a
-            # channel with no ratified timeout — so whether they are
-            # unreached depends on a number nobody ruled. Loud, here,
-            # rather than a silent "not yet" forever.
-            raise ValueError(
-                f"{member_ref} has a delivery on {sorted(unknown)}, which "
-                "has no ratified channel-timeout — refusing to decide "
-                "whether they are unreached on a clock nobody set "
-                f"(ratified today: {sorted(_TIMEOUT_ROW)})")
-        if timed_out:
-            reason = "unreached_timeout"
+    for nid, member_ref, any_closed, all_closed, any_dead, suppressions \
+            in candidates:
+        mark = member_ref in high[nid]
+        # **R5, THE WHOLE RULING, IN ONE LINE.** High-need: the earliest
+        # channel's lapse. Ordinary: only when the last one has closed.
+        if any_closed if mark else all_closed:
+            # a dead channel is not a clock that ran out, and the human
+            # working the last inch is owed the difference (R6, 0094).
+            reason = "channel_failed" if any_dead else "unreached_timeout"
         elif suppressions and _obligation_survives(suppressions, member_ref):
             reason = "endpoint_suppressed"
         else:
             continue
-        unreached.append({"notice_id": str(nid), "member_ref": member_ref,
-                          "reason": reason})
+        unreached.append({"notice_id": nid, "member_ref": member_ref,
+                          "reason": reason, "high_need": mark})
     return unreached
 
 
@@ -352,9 +472,12 @@ def _high_need(cur, tenant_id: str, notice_id: str,
 
     **AND A PERSON THE TRACES DO NOT CARRY AT ALL REFUSES FOR THE SAME
     REASON, by the same idiom, reached by a different road.** `owed` is
-    the set this sweep is about to mark, every name in it derived from a
-    delivery row of THIS notice — and `run_send` writes those rows only
-    for people the sealed snapshot signed. So a name in `owed` that the
+    the CANDIDATE set — since R5 the clock itself depends on this answer,
+    so the callers ask before they know who will be tasked, and the set is
+    everyone not reached with a closed channel or a suppression. Every
+    name in it is derived from a delivery row of THIS notice — and
+    `run_send` writes those rows only for people the sealed snapshot
+    signed. So a name in `owed` that the
     traces do not resolve to is a shape this repo did not write either:
     the flag is not FALSE, it is UNREADABLE, and returning a set that
     merely omits them would record the most-at-risk class as ordinary in
@@ -416,6 +539,14 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     no state to get wrong. A RESOLVED task stops blocking: the same person
     unreached again on the same notice is a new fact.
 
+    **AND IT SEALS WHAT IT OPENS (R6, flag 3).** The task row and its
+    `restore_reach.opened` event stage in ONE transaction, per task: a
+    task with no seal behind it would be a row somebody wrote outside
+    this worker, and a seal with no task would be a record of something
+    that is not so. Nothing is sealed for a task that was already
+    standing — a re-sweep records that the worker ran, which is not a
+    fact about a person.
+
     Returns one dict per unreached person — `notice_id`, `member_ref`,
     `reason`, `high_need`, `opened`, `task_id`. `opened=False` means a
     task was already standing, which is a normal sweep result and not a
@@ -425,30 +556,45 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                                  notice_id=notice_id)
     if not unreached:
         return []
-    # the people this sweep is about to mark, per notice — carried into
-    # the read so a name the sealed traces cannot classify REFUSES
-    # instead of arriving as ordinary.
-    owed: dict[str, set[str]] = {}
-    for u in unreached:
-        owed.setdefault(u["notice_id"], set()).add(u["member_ref"])
+    opened = []
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        high = {nid: _high_need(cur, tenant_id, nid, refs)
-                for nid, refs in sorted(owed.items())}
-    opened = []
-    with conn.transaction(), conn.cursor() as cur:
+        # THE SEAL'S CARD, read from the notice rather than invented:
+        # `restore_reach.*` is not one of §5.9's system-scoped
+        # namespaces, so 0002's `card_scope` CHECK requires one, and the
+        # card the incident hangs off is the card this task is about.
+        cur.execute("SELECT notice_id, card_id FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = ANY(%s::uuid[])",
+                    (tenant_id, sorted({u["notice_id"] for u in unreached})))
+        cards = {str(n): str(c) for n, c in cur.fetchall()}
         for u in unreached:
-            mark = u["member_ref"] in high[u["notice_id"]]
-            cur.execute(
-                "INSERT INTO spine.restore_reach_tasks (tenant_id, "
-                "notice_id, member_ref, reason, high_need) "
-                "VALUES (%s,%s,%s,%s,%s) "
-                "ON CONFLICT (tenant_id, notice_id, member_ref) "
-                "WHERE resolved_at IS NULL DO NOTHING "
-                "RETURNING task_id",
-                (tenant_id, u["notice_id"], u["member_ref"], u["reason"],
-                 mark))
-            row = cur.fetchone()
-            opened.append({**u, "high_need": mark, "opened": row is not None,
+            with conn.transaction():
+                cur.execute(
+                    "INSERT INTO spine.restore_reach_tasks (tenant_id, "
+                    "notice_id, member_ref, reason, high_need) "
+                    "VALUES (%s,%s,%s,%s,%s) "
+                    "ON CONFLICT (tenant_id, notice_id, member_ref) "
+                    "WHERE resolved_at IS NULL DO NOTHING "
+                    "RETURNING task_id",
+                    (tenant_id, u["notice_id"], u["member_ref"],
+                     u["reason"], u["high_need"]))
+                row = cur.fetchone()
+                if row is not None:
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, "
+                        "card_id, literal, payload) VALUES "
+                        "(%s,%s,'restore_reach.opened',%s)",
+                        (tenant_id, cards[u["notice_id"]], json.dumps({
+                            "task_id": str(row[0]),
+                            "notice_id": u["notice_id"],
+                            "member_ref": u["member_ref"],
+                            "reason": u["reason"],
+                            "high_need": u["high_need"],
+                            # the machine opened it; a NAMED HUMAN
+                            # enters when they resolve it, and that act
+                            # is the resolve slice's to seal.
+                            "_actor": {"type": "system_job",
+                                       "ref": "notify.restore_reach"}})))
+            opened.append({**u, "opened": row is not None,
                            "task_id": str(row[0]) if row else None})
     return opened

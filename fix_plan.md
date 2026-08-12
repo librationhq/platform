@@ -9548,6 +9548,26 @@ sorted; checked items are pruned once their proof is in the record.*
   ruling: does the T0 unauthenticated export stay open?** Gating = one
   `Depends(require_operator)` line on the existing precedent. My rec:
   gate it (same logic as R3 — a person's ref behind the seat).
+- **ARC-β door dockets (2026-08-13; none live today — zero production
+  callers of the sweep; ALL ARM when R4a wires the worker):** **P2-1** the
+  one-transaction-per-task fold property holds only on AUTOCOMMIT (a
+  caller-owned txn collapses it to savepoints → tied created_at — the
+  exact tie it exists to prevent); the R4a worker MUST call on autocommit
+  or the property is a lie. **P2-2** `_high_need`'s widened refusal is
+  CAMPUS-WIDE: one ghost row (failed, no accept) on any notice denies the
+  whole sweep — the never-drop module can drop everyone at once; cure at
+  R4a (per-notice or per-person refusal scope). **P3-1** the ending-arm
+  is now need-class-dependent (high-need short-circuits it) — unruled,
+  his eye. **P3-2** identical facts seal different reason words by need
+  class. **P4-1** 0094 header + one cite say 0002/namespace-access where
+  the live constraint is 0003's named-literals. **P4-2** `_ENDING_MARKS`
+  comment says twelve, is fifteen (substance re-verified true). **P4-3**
+  no pin seats a high-need CLOCK-closed + live-sibling shape (behavior
+  verified correct; pin owed). **Also his eye: the F2 fold-tie docket's
+  premise is ALREADY FALSE** — send.py stages notice.dispatched + N
+  suppression seals in ONE txn (measured: 3 events tied at one µs);
+  row_hash is already non-reproducible for any suppressing dispatch. The
+  fold-tie cure moves from "before a producer lands" to OWED NOW.
 - **ARC-α door F3 (LOW/MED, docketed):** a mid-loop freeze (EpochStale)
   or unroutable channel can leave confession rows `queued`; a later
   `release_deferred` drives them with NO fresh suppression read — a STOP

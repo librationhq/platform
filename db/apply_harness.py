@@ -1249,6 +1249,44 @@ def main() -> int:
               "name, a RESOLVED one no longer blocking, an unruled reason "
               "refused, and a task about a notice this campus does not "
               "have refused by the tenancy-carrying FK")
+        # 0094's re-witness — R6 (frontier council, 2026-08-12). The
+        # allowlist WIDENED by one arm, so both directions are probed on
+        # the live server: the ratified third word LANDS, and an unruled
+        # fourth still dies by the constraint's own name (the probe above,
+        # `named="restore_reach_tasks_reason_check"`, which re-witnesses
+        # the RE-ADDED constraint because this harness applies every
+        # migration before it runs).
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now()"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-rr';"
+             " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'channel_failed', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app")
+        # …and the minted WORD, with the property that decides where its
+        # seal may live: `restore_reach.*` is NOT one of the four
+        # system-scoped namespaces, so a seal without a card is refused
+        # by 0002's own CHECK. The worker therefore carries the notice's
+        # card, and this is the proof it must.
+        assert psql("SELECT namespace || '/' || added_version FROM"
+                    " spine.event_literals WHERE literal ="
+                    " 'restore_reach.opened';", user="postgres") == \
+            "restore_reach/v1-r6", \
+            "the R6-ratified last-inch word is not seated as its own " \
+            "namespace — a literal nobody minted cannot be sealed"
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 941, 'restore_reach.opened', 'system_job',"
+             " 'harness', '{}', '\\x00', '\\x00');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="card_scope")
+        print("• the last inch's word + widened reason (0094, R6 "
+              "2026-08-12): `restore_reach.opened` is minted in its own "
+              "namespace and REFUSED a card-free seal by card_scope; the "
+              "task's reason allowlist admits the ratified "
+              "`channel_failed` and still refuses an unruled word")
         # 0083's witnesses — Q-25's BIND, which is the whole point of the
         # migration: the door refused a version where the episode was
         # written by one Python caller, because the schema still let a

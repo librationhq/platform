@@ -18,10 +18,33 @@ ungated (`notify/send.py`'s own note on the 0006 harness witness).
 `notify/restore_reach.py` existed. THE THREE ADDED LATER did not, and each
 says so where it sits:** the ghost-recipient refusal was RED-FIRST against
 the FINISHED module (which opened that person's task marked ordinary, in
-silence), while the two clock witnesses are GREEN AT BIRTH BY CONSTRUCTION
-— they PIN a reading the module already had, so their proof is the sabotage
-named in each docstring and not a red. Every sabotage named in a docstring
-was run against the finished module and restored.
+silence), while the two clock witnesses were GREEN AT BIRTH BY CONSTRUCTION
+— they PINNED a reading the module already had, so their proof is the
+sabotage named in each docstring and not a red. Every sabotage named in a
+docstring was run against the finished module and restored.
+
+**THE FRONTIER COUNCIL'S RULINGS R5 + R6 (2026-08-12) LAND HERE, AND TWO
+PINNED MEASUREMENTS MOVED WITH THEM — each said out loud where it moved
+rather than quietly re-seated:**
+
+  * **R5 · THE SPLIT CLOCK** — *"HIGH-NEED opens at the EARLIEST channel
+    lapse; ordinary opens at ALL-LAPSED."* This RETIRES the reading
+    `test_a_DUAL_CHANNEL_persons_clock_is_the_EARLIEST_one` pinned (the
+    module's old FOUNDER FLAG 7, which existed to be re-ruled and now has
+    been). Its replacement below witnesses BOTH legs and went RED-FIRST on
+    both.
+  * **R6 · FLAGS 2 AND 5** — a wire-refused send and a hard-failed channel
+    open the task with NO clock. That MOVED the SMS half of
+    `test_the_TIMEOUT_is_a_BOUNDARY_and_it_is_PER_CHANNEL`: a `failed` SMS
+    29 minutes old used to be "inside the window, not yet unreached" and
+    is now unreached on sight. The migration-free consequence is measured
+    and stated there — the ratified SMS window has nothing left to time,
+    because an SMS's accept rung IS the bar.
+  * **R6 · FLAG 3** — the task-opening seals `restore_reach.opened`
+    (minted in 0094), witnessed here through the fold into
+    `spine.events`, because "staged" and "sealed" are different claims.
+  * **R6 · FLAG 6** — `high_need == declared` is PINNED, in both
+    directions, naming criteria-engine v2 as the only lawful door.
 """
 import pathlib
 import sys
@@ -36,6 +59,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     derive_unreached, open_restore_reach_tasks)
+from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -73,7 +97,7 @@ class RestoreReach(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"rr"}'))
             for sfx in ("main", "hn", "supp", "grain", "clock", "edge",
-                        "ghost"):
+                        "ghost", "wire", "seal", "pin"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -154,23 +178,40 @@ class RestoreReach(unittest.TestCase):
     # ── the witnesses ────────────────────────────────────────────────
 
     def test_the_TIMEOUT_is_a_BOUNDARY_and_it_is_PER_CHANNEL(self):
-        """The founder's two numbers, both sides of each. 30 minutes for
-        SMS and 60 for email (ARCHITECTURE.md:803-807's channel-timeout,
-        ruled 2026-08-11), measured from the ACCEPT MOMENT — canon's
-        *"the unreached timer runs from actual dispatch"* (:634).
+        """The founder's ratified email window, both sides of it — and
+        the SMS half of this witness MOVED with R6's flag 5, which is
+        recorded here rather than quietly re-seated.
 
-        SABOTAGE (`>=` flipped to `<=` in the derivation): this test goes
-        red on all four people at once — the two early ones appear and
-        the two late ones vanish. SABOTAGE (one timeout read for both
-        channels): the sms-at-31 and email-at-59 legs cross and fail,
-        which is why both channels are witnessed on BOTH sides rather
-        than one number twice."""
+        **WHAT MOVED AND WHY.** This test used to assert that a `failed`
+        SMS 29 minutes old was NOT unreached (inside the ratified 30) and
+        one at 31 was. R6 (frontier council, 2026-08-12) ruled that *"a
+        hard-failed SMS fast-paths"* — a channel the machine KNOWS is dead
+        does not wait out a window — so the 29-minute row is unreached on
+        sight and the old assertion is now the opposite of the law.
+
+        **AND THE MEASURED CONSEQUENCE, STATED:** the ratified SMS
+        30-minute window now times NOTHING REACHABLE. An SMS's accept rung
+        IS `gateway_accepted` (`_ACCEPT_STATE`), which is AT canon's bar —
+        so an SMS row carrying an `accepted_at` is either reached or
+        `failed`, and `failed` fast-paths. There is no constructible SMS
+        row that waits an SMS clock, which is why no leg of this test
+        measures one any more. The row stays ratified and stays READ (an
+        unseeded one still refuses, two tests down); it simply has nothing
+        left to time. EMAIL's 60 is the live clock, and it is witnessed on
+        both sides here.
+
+        SABOTAGE (`<=` flipped to `>=` in `_CLOSED`): the email legs cross
+        — 59 appears and 61 vanishes. SABOTAGE (one timeout read for both
+        channels): with the SMS legs no longer clock-driven this test
+        stops seeing it, and `test_an_UNSEEDED_timeout_REFUSES` plus the
+        harness's own value pins are what hold the two numbers apart."""
         n = self._notice("main", members=[
             "rr-sms-early", "rr-sms-late", "rr-mail-early", "rr-mail-late"])
         # SMS reaches its accept rung AT `gateway_accepted` (§5.6a: a
         # provider accept IS that channel's gateway fact) and is demoted
         # by the carrier's own DLR — so an unreached SMS is a row that
-        # WAS accepted and then failed.
+        # WAS accepted and then failed. R6 flag 5: that row is DEAD, at
+        # 29 minutes exactly as much as at 31.
         self._row(n, "rr-sms-early", "sms", "failed", ago_minutes=29)
         self._row(n, "rr-sms-late", "sms", "failed", ago_minutes=31)
         # EMAIL's accept rung is `dispatched` — our ESP took it. The
@@ -179,87 +220,114 @@ class RestoreReach(unittest.TestCase):
         self._row(n, "rr-mail-early", "email", "dispatched", ago_minutes=59)
         self._row(n, "rr-mail-late", "email", "dispatched", ago_minutes=61)
 
-        found = self._people(derive_unreached(self.conn, tenant_id=T1,
-                                              notice_id=n))
-        self.assertIn("rr-sms-late", found,
-                      "31 minutes past an SMS dispatch is UNREACHED and the "
-                      "derivation did not say so")
+        rows = derive_unreached(self.conn, tenant_id=T1, notice_id=n)
+        found = self._people(rows)
+        reasons = {r["member_ref"]: r["reason"] for r in rows}
         self.assertIn("rr-mail-late", found,
                       "61 minutes past an email dispatch is UNREACHED and "
                       "the derivation did not say so")
-        self.assertNotIn("rr-sms-early", found,
-                         "29 minutes is INSIDE the ratified SMS window — "
+        self.assertNotIn("rr-mail-early", found,
+                         "59 minutes is INSIDE the ratified email window — "
                          "calling it unreached opens a task on a person the "
                          "machine may still reach")
-        self.assertNotIn("rr-mail-early", found,
-                         "59 minutes is INSIDE the ratified email window")
+        self.assertEqual(reasons.get("rr-mail-late"), "unreached_timeout",
+                         "a window that ran out is a CLOCK, and the human "
+                         "working the last inch is owed that word")
+        self.assertIn("rr-sms-late", found,
+                      "a failed SMS is a dead channel and must be unreached")
+        self.assertIn("rr-sms-early", found,
+                      "R6 flag 5 (2026-08-12): a hard-failed SMS FAST-PATHS "
+                      "— 29 minutes of a window nobody can be reached "
+                      "through is delay, not patience. THIS ASSERTION IS "
+                      "THE MOVED PIN: it read assertNotIn until the ruling")
+        self.assertEqual(reasons.get("rr-sms-early"), "channel_failed",
+                         "a dead channel must not be recorded as a clock "
+                         "that ran out — no clock ran out")
 
-    def test_a_DUAL_CHANNEL_persons_clock_is_the_EARLIEST_one(self):
-        """**PINS A READING, NOT A RULING** — the module header's FOUNDER
-        FLAG 7. He ratified two numbers, one per channel; the derivation
-        asks them of the PERSON with `bool_or`, so someone on both
-        channels is unreached the moment their FIRST window closes:
-        `min(sms + 30, email + 60)`, and the ratified email-60 governs
-        alone only for an email-ONLY recipient.
+    def test_the_CLOCK_SPLITS_BY_NEED_earliest_for_HIGH_NEED(self):
+        """**FOUNDER RULING R5 (frontier council, 2026-08-12), both legs:**
+        *"HIGH-NEED opens at the EARLIEST channel lapse; ordinary opens at
+        ALL-LAPSED."* This REPLACES the reading the module carried as
+        FOUNDER FLAG 7 (`test_a_DUAL_CHANNEL_persons_clock_is_the_
+        EARLIEST_one`, retired here), which pinned any-channel-expired for
+        EVERYONE and existed precisely so a re-rule would land against a
+        measurement.
 
-        THE SHAPE HERE IS THE CASCADE'S OWN — the fallback email is
-        staggered fifteen minutes behind the primary SMS (`cascade.py:
-        194`, the ratified slate-G window) — so this person's task opens
-        at SMS+31 with ~44 minutes of live email window still to run. The
-        other honest reading (unreached only when the LAST window closes)
-        is the founder's to rule; this pins what the machine does TODAY
-        so a re-rule lands against a measurement rather than a memory.
+        THE SHAPE IS THE CASCADE'S OWN and it is the cost he ruled on: the
+        fallback email is staggered fifteen minutes behind the primary SMS
+        (`cascade.py:194`, the ratified slate-G window), so a person whose
+        SMS died at 31 minutes still has ~44 minutes of live email window.
+        The ordinary one is left alone; the most-at-risk one is not.
 
-        SABOTAGE (`bool_or` → `bool_and` on the clock clause — the
-        every-channel reading): this witness goes red and the rest of the
-        suite does not notice, which is the whole reason it exists."""
-        n = self._notice("clock", members=["rr-both", "rr-mail-only"])
-        # the cascade's shape: an SMS accepted and then demoted by the
-        # carrier, the fallback email dispatched fifteen minutes behind.
-        self._row(n, "rr-both", "sms", "failed", ago_minutes=31)
-        self._row(n, "rr-both", "email", "dispatched", ago_minutes=16)
-        # THE SAME EMAIL LEG, ALONE. 16 minutes is deep inside the
-        # ratified hour, so this person is not unreached — which is what
-        # makes the assertion above a measurement of the SMS clock and
-        # not of the email one.
-        self._row(n, "rr-mail-only", "email", "dispatched", ago_minutes=16)
+        (The SMS leg closes by DEATH rather than by clock because a live
+        accepted SMS window cannot exist — an SMS accept IS the bar. That
+        is R6 flag 5's consequence, one test up, and it does not change
+        what this measures: one channel closed, one still running.)
+
+        RED-FIRST, BOTH LEGS, against the pre-R5 module: `rr-ord-live`
+        derived (the any-channel reading) and this test failed on the
+        first assertion. SABOTAGE (`bool_and` → `bool_or` on the ordinary
+        leg): `rr-ord-live` appears — red. SABOTAGE (`any_closed if mark
+        else all_closed` → `all_closed`): `rr-hn-live` vanishes — red."""
+        n = self._notice("clock", members=["rr-ord-live", "rr-ord-lapsed"],
+                         declared=["rr-hn-live"])
+        # ORDINARY, dual-channel, ONE WINDOW STILL LIVE — the person R5
+        # keeps out of the queue.
+        self._row(n, "rr-ord-live", "sms", "failed", ago_minutes=31)
+        self._row(n, "rr-ord-live", "email", "dispatched", ago_minutes=16)
+        # HIGH-NEED, the IDENTICAL rows. The only difference between these
+        # two people is the declared dependency, which is the whole ruling.
+        self._row(n, "rr-hn-live", "sms", "failed", ago_minutes=31)
+        self._row(n, "rr-hn-live", "email", "dispatched", ago_minutes=16)
+        # ORDINARY with EVERY channel closed — the positive control, so
+        # "the ordinary leg opens nothing ever" cannot pass this test.
+        self._row(n, "rr-ord-lapsed", "sms", "failed", ago_minutes=31)
+        self._row(n, "rr-ord-lapsed", "email", "dispatched", ago_minutes=61)
 
         found = self._people(derive_unreached(self.conn, tenant_id=T1,
                                               notice_id=n))
-        self.assertIn("rr-both", found,
-                      "the reading as built is ANY-channel-expired: this "
-                      "person's SMS window closed at 30 minutes, so the "
-                      "derivation must say unreached. If this fails the "
-                      "reading changed and FOUNDER FLAG 7 is stale")
-        self.assertNotIn("rr-mail-only", found,
-                         "16 minutes is INSIDE the ratified email window "
-                         "— if this person derives, the assertion above "
-                         "measures nothing about which clock governs")
+        self.assertNotIn("rr-ord-live", found,
+                         "R5: an ORDINARY person opens only when ALL "
+                         "channels have lapsed — this one's email has ~44 "
+                         "minutes to run and the machine is still working. "
+                         "A task here is the queue noise the ruling removes")
+        self.assertIn("rr-hn-live", found,
+                      "R5: a HIGH-NEED person opens at the EARLIEST lapse "
+                      "— §5.5's most-at-risk person gets human eyes at the "
+                      "first closed channel, and this one did not")
+        self.assertIn("rr-ord-lapsed", found,
+                      "the ordinary leg's positive control did not derive, "
+                      "so the assertNotIn above measures nothing")
 
     def test_the_TIMEOUT_EDGE_ITSELF_is_INCLUSIVE(self):
         """The boundary is `<=`, and WALL-CLOCK DRIFT CANNOT WITNESS IT:
-        a row seated "30 minutes ago" in one statement and read in the
-        next is really 30 minutes and some microseconds old, which an
+        a row seated "60 minutes ago" in one statement and read in the
+        next is really 60 minutes and some microseconds old, which an
         exclusive `<` passes just as happily. So the seat and the read
         share ONE TRANSACTION — `now()` is the transaction timestamp,
-        identical in both statements — and `accepted_at + 30 min <=
+        identical in both statements — and `accepted_at + 60 min <=
         now()` becomes an exact equality.
 
-        SABOTAGE (`<=` → `<`): both people vanish and this is the only
-        witness that goes red; the 29/31 and 59/61 legs one test up
-        straddle the edge and cannot see it."""
-        n = self._notice("edge", members=["rr-edge-sms", "rr-edge-mail"])
+        **THE SMS LEG WAS RETIRED FROM THIS WITNESS BY R6 FLAG 5**, not
+        dropped quietly: a `failed` SMS is now unreached by the dead-channel
+        arm, so it would pass this test with the boundary broken — an
+        assertion that cannot fail is worse than no assertion. Email's 60
+        is the one live clock and it is what this measures.
+
+        SABOTAGE (`<=` → `<`): this person vanishes and this is the only
+        witness that goes red; the 59/61 legs one test up straddle the
+        edge and cannot see it."""
+        n = self._notice("edge", members=["rr-edge-mail"])
         with self.conn.transaction():
-            self._row(n, "rr-edge-sms", "sms", "failed", ago_minutes=30)
             self._row(n, "rr-edge-mail", "email", "dispatched",
                       ago_minutes=60)
             found = self._people(derive_unreached(self.conn, tenant_id=T1,
                                                   notice_id=n))
         self.assertEqual(
-            found, {"rr-edge-sms", "rr-edge-mail"},
-            "EXACTLY 30 minutes past an SMS dispatch and EXACTLY 60 past "
-            "an email's are UNREACHED — the ratified window has run out, "
-            "and a window that has run out is the whole of his clause")
+            found, {"rr-edge-mail"},
+            "EXACTLY 60 minutes past an email dispatch is UNREACHED — the "
+            "ratified window has run out, and a window that has run out is "
+            "the whole of his clause")
 
     def test_a_REACHED_person_is_NEVER_tasked_and_reach_is_PER_PERSON(self):
         """`gateway-accepted-or-better` is the bar (ARCHITECTURE.md:803),
@@ -430,6 +498,189 @@ class RestoreReach(unittest.TestCase):
              ("rr-hn-plain", "unreached_timeout", False)],
             "the declared-dependency person is §5.5's most-at-risk class "
             "and their task must carry the mark the founder's page rides on")
+
+    def test_a_WIRE_REFUSED_send_opens_the_task_with_NO_CLOCK(self):
+        """**FOUNDER RULING R6, FLAG 2 (2026-08-12):** *"a wire-refused
+        send opens the task IMMEDIATELY"*. The provider refused the send
+        at the wire (`sending → failed`, `send.py:644-648`), so the row
+        never reached an accept rung, so it has no `accepted_at` and NO
+        CLOCK CAN EVER ELAPSE FROM IT.
+
+        RED-FIRST against the pre-R6 module: this person did not derive at
+        all — the machine knew instantly it had not reached them and told
+        no human, which is the gap the flag named.
+
+        **AND THE SEAM WITH R5 IS WITNESSED, NOT ASSUMED — the one place
+        this build reconciled two rulings and the founder should see how.**
+        R6 says a wire refusal opens the task immediately; R5 says an
+        ORDINARY person opens only when ALL channels have lapsed. Read
+        strictly against each other they collide on one shape: an ordinary
+        person whose SMS was refused while the fallback email is still in
+        flight. This build resolves it by making the REFUSAL close its own
+        channel instantly (no clock waited, which is R6's whole point) and
+        letting R5 decide how many closed channels open a task — so
+        `rr-wire-alone` (every channel refused) opens NOW under either
+        ruling, `rr-wire-hn` (high-need, one refused) opens NOW, and
+        `rr-wire-fallback` waits for the email the cascade is still
+        driving. The alternative reading — any refusal opens any task at
+        once — would re-create for the cascade's ordinary shape exactly
+        the queue noise R5 was ruled to remove.
+
+        SABOTAGE (`d.state = 'failed'` dropped from `_CLOSED`): all three
+        people vanish and the wire refusal is invisible again."""
+        n = self._notice("wire", members=["rr-wire-alone",
+                                          "rr-wire-fallback"],
+                         declared=["rr-wire-hn"])
+        # THE BYTES NEVER LEFT: no accept moment, ever.
+        self._row(n, "rr-wire-alone", "sms", "failed",
+                  detail="provider refused: endpoint unroutable")
+        self._row(n, "rr-wire-hn", "sms", "failed",
+                  detail="provider refused: endpoint unroutable")
+        self._row(n, "rr-wire-hn", "email", "dispatched", ago_minutes=16)
+        self._row(n, "rr-wire-fallback", "sms", "failed",
+                  detail="provider refused: endpoint unroutable")
+        self._row(n, "rr-wire-fallback", "email", "dispatched",
+                  ago_minutes=16)
+
+        rows = derive_unreached(self.conn, tenant_id=T1, notice_id=n)
+        found = self._people(rows)
+        reasons = {r["member_ref"]: r["reason"] for r in rows}
+        self.assertIn("rr-wire-alone", found,
+                      "a send the wire REFUSED left this person unreached "
+                      "with no clock that can ever elapse — R6 flag 2 says "
+                      "the task opens now, and nothing opened")
+        self.assertEqual(reasons.get("rr-wire-alone"), "channel_failed",
+                         "the refusal must be recorded as a dead channel, "
+                         "never as a clock that ran out — no clock ran")
+        self.assertIn("rr-wire-hn", found,
+                      "a HIGH-NEED person with a refused channel waits for "
+                      "nothing (R5's earliest-lapse leg + R6 flag 2)")
+        self.assertNotIn("rr-wire-fallback", found,
+                         "R5: this ordinary person's fallback email is 16 "
+                         "minutes into a live hour and the cascade is still "
+                         "driving it. If this derives, the R5/R6 seam moved "
+                         "and the founder's queue-noise ruling with it")
+
+    def test_the_TASK_OPENING_SEALS_the_ratified_word(self):
+        """**FOUNDER RULING R6, FLAG 3 (2026-08-12):** *"task-opening
+        seals a minted `restore_reach.opened` event"* — the word he minted
+        against the flag this module carried (*"IT SEALS NOTHING"*), landed
+        in 0094.
+
+        **STAGED IS NOT SEALED, so this witness FOLDS.** The staged row
+        proves the worker wrote something; only `fold_staging` proves the
+        closed vocabulary ADMITS it — the `events_literal_fkey` and 0002's
+        `card_scope` CHECK both have to pass, and the second is why the
+        seal carries the notice's own card (`restore_reach.*` is not one of
+        the four system-scoped namespaces). A quarantined row would count
+        as folded and seal nothing, so the event is read back out of
+        `spine.events` by name.
+
+        RED-FIRST against the pre-0094 tree twice over: the literal did not
+        exist (FK refusal) and the worker staged nothing.
+
+        SABOTAGE (the `event_staging` INSERT dropped): nothing is sealed
+        and this goes red. SABOTAGE (the seal moved outside the
+        `if row is not None`): the re-sweep leg goes red — a sweep that
+        opens nothing would seal a record of the worker running."""
+        n = self._notice("seal", members=["rr-sealed"])
+        self._row(n, "rr-sealed", "email", "dispatched", ago_minutes=61)
+        out = open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
+        task_id = out[0]["task_id"]
+        fold_staging(self.conn, tenant_id=T1)
+
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT e.card_id, e.actor_type, e.actor_ref, e.payload, "
+                "  (SELECT n.card_id FROM spine.notices n "
+                "     WHERE n.notice_id = %s) "
+                "FROM spine.events e WHERE e.tenant_id = %s "
+                "AND e.literal = 'restore_reach.opened' "
+                "AND e.payload->>'task_id' = %s", (n, T1, task_id))
+            sealed = cur.fetchall()
+        self.assertEqual(len(sealed), 1,
+                         "opening a task sealed no `restore_reach.opened` "
+                         "event — the task row is back to being the only "
+                         "record of the last inch")
+        card_id, actor_type, actor_ref, payload, notice_card = sealed[0]
+        self.assertEqual(card_id, notice_card,
+                         "the seal did not carry the NOTICE'S OWN card — a "
+                         "card-free `restore_reach.*` seal is refused by "
+                         "card_scope, and a wrong card files a person's "
+                         "last inch under another incident")
+        self.assertEqual((actor_type, actor_ref),
+                         ("system_job", "notify.restore_reach"),
+                         "the sweep is the machine's act and must say so: a "
+                         "named human enters when they RESOLVE the task")
+        self.assertEqual(
+            {k: payload[k] for k in ("member_ref", "reason", "high_need")},
+            {"member_ref": "rr-sealed", "reason": "unreached_timeout",
+             "high_need": False},
+            "the seal must carry the task's identity, the reason it opened "
+            "and the high-need mark — a seal that says only 'a task opened' "
+            "cannot be read back as the record of THIS person's last inch")
+
+        # …and a re-sweep, which opens nothing, seals nothing.
+        open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
+        fold_staging(self.conn, tenant_id=T1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id = %s AND literal = 'restore_reach.opened' "
+                        "AND payload->>'member_ref' = 'rr-sealed'", (T1,))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "an idempotent re-sweep sealed a SECOND event "
+                             "for a task that was already standing — the "
+                             "chain would fill with a record of the worker "
+                             "running, not of anything happening")
+
+    def test_HIGH_NEED_is_the_DECLARED_class_and_R6_PINS_it(self):
+        """**FOUNDER RULING R6, FLAG 6 (2026-08-12):** *"high_need ==
+        declared until criteria-engine v2"*. Pinned in BOTH directions,
+        because the mark is what his page rides on and a silent
+        reclassification would move who the most-at-risk people are
+        without anyone ruling it.
+
+        The identity has two halves and both are asserted: the ratified
+        ontology rule that MAKES it true (`declared_depends_on.
+        high_need_on_blocks`, one release-wide boolean — `people.py:532`
+        applies it to every declaration holder), and the mark as it lands
+        on real tasks (exactly the declaration holder, never the
+        membership-only person).
+
+        **IF THIS GOES RED, IT IS NOT A BUG TO FIX HERE.** Changing who
+        counts as high-need is a criteria-engine v2 act with the founder's
+        ruling behind it; the fix is a new ruling and a new pin in the same
+        commit, never a quiet edit to this expectation."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rule FROM graph.edge_expansion WHERE "
+                        "release_id = %s AND edge_type = "
+                        "'declared_depends_on'", (self.ontology,))
+            rule = cur.fetchone()
+        self.assertIsNotNone(rule, "the ratified `declared_depends_on` rule "
+                                   "is gone — §5.5 step 4 has no law behind "
+                                   "it and every holder reads NOT high-need")
+        self.assertIs(
+            rule[0].get("high_need_on_blocks"), True,
+            "R6 (2026-08-12) pins high_need == declared until "
+            "criteria-engine v2: the ratified ontology says a declared "
+            "dependency does NOT make its holder high-need, so the "
+            "most-at-risk class just changed size. The lawful door is "
+            "criteria-engine v2 with his ruling — not this rule quietly "
+            "moving under the same release")
+
+        n = self._notice("pin", members=["rr-pin-member"],
+                         declared=["rr-pin-declared"])
+        self._row(n, "rr-pin-member", "email", "dispatched", ago_minutes=61)
+        self._row(n, "rr-pin-declared", "email", "dispatched", ago_minutes=61)
+        open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
+        self.assertEqual(
+            {ref for ref, _reason, high in self._open_tasks(n) if high},
+            {"rr-pin-declared"},
+            "R6's pin: the high-need class is EXACTLY the declared-"
+            "dependency holders. Either a membership-only person became "
+            "most-at-risk or a declaration holder stopped being one — both "
+            "are criteria-engine v2's to rule, and neither may arrive as a "
+            "diff nobody had to sign")
 
     def test_a_GHOST_recipient_REFUSES_rather_than_marking_them_ORDINARY(self):
         """A delivery row for someone the notice's SEALED snapshot never

@@ -949,7 +949,11 @@ literal the table had fallen behind)* · `verification.`
 class_selected · ride_back_sent · sample_sent · confirmed · unobtainable ·
 `retention.` shredded · exit_accounting · clock_paused · clock_resumed ·
 hold_placed · hold_lifted · `degrade.` entered · exited · `restore.`
-performed · `anchor.` superseded · `access.` member_view ·
+performed · **`restore_reach.` opened**
+*(new namespace, ratified by the founder's R6 2026-08-12 and minted in
+0094 — the last-inch task waiting for a named human; CARD-SCOPED, sealed
+beside the notice's own card, never `restore.*` which is retention's and
+system-scoped)* · `anchor.` superseded · `access.` member_view ·
 export_generated · export_superseded · audience_viewed · door_answered ·
 holder_registered. **A literal not in this table does not exist; adding
 one is a versioned schema act.**
