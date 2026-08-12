@@ -16,6 +16,17 @@ defaults, and `test_console_posture.py` reads the fence's own SQL out of
 rather than discovered by an operator who was told sends were open while
 every send was being refused.
 
+**AND SINCE R2 THIS READ IS ALSO WHAT THE ACTS ANSWER WITH, WHICH CHANGES
+NOTHING ABOVE.** `console_api.py::console_throw_freeze` / `console_lift_freeze`
+return this function's own model, so the act's report and the rail's standing
+row are one reading and cannot disagree. That makes the paragraph above matter
+MORE, not less: this file is now the sentence an operator reads immediately
+after stopping a campus, and it is still a DISPLAY read. It does not authorize
+anything, the fence keeps its own teeth in `send.py`, and the one thing this
+read must never do — say `open` while bytes are being refused — is now also
+the one thing a freshly-thrown switch must never say back to the human who
+threw it.
+
 The fence (`notify/send.py:161-167`), verbatim in its logic:
 
     global : COALESCE((SELECT (value->>'frozen') FROM send_policy

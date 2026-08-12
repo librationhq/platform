@@ -553,24 +553,44 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         # **AND IT IS PART OF THIS FILE BECAUSE `web/` SITS OUTSIDE EVERY
         # GATE** (§12's own reason): `CaseRoom.test.tsx` asserts the same
         # constant, but "npm test is a command a human must remember".
-        sign_hold = int(SAFETY_DURATIONS["--dur-hold-sign"].removesuffix("ms"))
+        # **AND IT COVERS BOTH DRAWN CLOCKS SINCE R2.** §7.5's motion table
+        # gives the freeze its OWN row — the throw face holds 3000ms — beside
+        # the 900ms sign-hold. Two acts, two deliberation times, and the
+        # gravest of the two would have been the UNGUARDED one if this guard
+        # had kept reading a single name: a `FREEZE_HOLD_MS` cut to 1ms ships
+        # a kill switch with no deliberation at all, on the surface `web/`'s
+        # missing gate cannot catch. One map, both names, each bound to the
+        # token its own ring spends.
+        expected = {
+            "HOLD_MS": int(
+                SAFETY_DURATIONS["--dur-hold-sign"].removesuffix("ms")),
+            "FREEZE_HOLD_MS": int(
+                SAFETY_DURATIONS["--dur-freeze-throw"].removesuffix("ms")),
+        }
+        token_of = {"HOLD_MS": "--dur-hold-sign",
+                    "FREEZE_HOLD_MS": "--dur-freeze-throw"}
         declared = {}
         for path in sorted(CONSOLE_DIR.rglob("*.tsx")):
             for name, value in re.findall(
-                    r"\bconst\s+(HOLD_MS)\s*=\s*(\d+)\b",
+                    r"\bconst\s+(FREEZE_HOLD_MS|HOLD_MS)\s*=\s*(\d+)\b",
                     path.read_text(encoding="utf-8")):
-                declared[f"{path.name}:{name}"] = int(value)
-        self.assertTrue(
-            declared,
-            "no HOLD_MS constant in any console component — the hold-to-sign "
-            "act declares the clock that commits it, and a guard that finds "
-            "nothing to check passes exactly like one that checked")
-        for where, value in declared.items():
+                declared[f"{path.name}:{name}"] = (name, int(value))
+        # EACH name must be found, not merely one of them: a guard that finds
+        # nothing to check passes exactly like one that checked, and after R2
+        # "nothing" includes "the freeze face was deleted or renamed".
+        for name in expected:
+            self.assertTrue(
+                any(n == name for n, _ in declared.values()),
+                f"no {name} constant in any console component — the act "
+                f"declares the clock that commits it, and this guard would "
+                f"have nothing to hold it to")
+        for where, (name, value) in declared.items():
             self.assertEqual(
-                value, sign_hold,
+                value, expected[name],
                 f"{where} commits after {value}ms while the ring drawn beside "
-                f"it fills over {sign_hold}ms (--dur-hold-sign). §7.5's hold "
-                f"is deliberation time — it is not tunable in the component")
+                f"it fills over {expected[name]}ms ({token_of[name]}). §7.5's "
+                f"hold is deliberation time — it is not tunable in the "
+                f"component")
 
     def test_font_family_is_only_ever_one_of_the_two_voices(self):
         # OVER EVERY FILE IN THE DIRECTORY, not the token sheet alone — see
@@ -713,6 +733,36 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             "alarm is truth-of-breakage only; an unreached person is amber "
             "attention, never alarm")
 
+
+    def test_no_console_act_commits_on_an_INLINED_setTimeout_literal(self):
+        """R2 door F1: the hold guards bind the CONSTANT, but the act commits
+        in a setTimeout the CSS scan never reads — `setTimeout(commit, 1)`
+        beside an untouched FREEZE_HOLD_MS shipped a 1ms kill switch fully
+        green. LAW: a console act's timer takes a NAMED constant, never a
+        numeric literal (the constant is what the drawn-clock guards hold)."""
+        for tsx in sorted(CONSOLE_DIR.glob("*.tsx")):
+            src = tsx.read_text()
+            for m in re.finditer(r"setTimeout\s*\(", src):
+                # walk to the matching close-paren (arrow bodies carry commas)
+                i, depth = m.end(), 1
+                while i < len(src) and depth:
+                    depth += {"(": 1, ")": -1}.get(src[i], 0)
+                    i += 1
+                call = src[m.end():i - 1]
+                # the delay is the LAST top-level comma-separated token
+                d, last = 0, 0
+                for j, ch in enumerate(call):
+                    if ch in "([{":
+                        d += 1
+                    elif ch in ")]}":
+                        d -= 1
+                    elif ch == "," and d == 0:
+                        last = j + 1
+                delay = call[last:].strip()
+                if delay.isdigit():
+                    self.fail(f"{tsx.name}: setTimeout with the numeric "
+                              f"literal {delay} — an act's clock must be a "
+                              f"named constant the drawn-clock guards hold")
 
 if __name__ == "__main__":
     unittest.main()

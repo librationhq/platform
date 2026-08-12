@@ -243,10 +243,11 @@ main.console {
 
 /* ============================================================================
    THE CASE-ROOM · SCREEN 3 (DESIGN.md §5.6) — the notice/case READ half.
-   The act panel, the grave acts and the freeze switch are the ACTING
-   surfaces (§5.6's `.fill` + hold, §5.8) and are phase 3 (§11-A7) — so this
-   is the EVIDENCE column's grammar, not the `1.5fr 1fr` grid (L154-155),
-   which lands with its act half. Every colour a token, every size a rung.
+   The grave acts are still owed; the freeze switch (§5.8) is BUILT since R2
+   and lives on the RAIL, a campus-wide act on a seat-scoped surface rather
+   than a card's. So this is still the EVIDENCE column's grammar, not the
+   `1.5fr 1fr` grid (L154-155), which lands with its act half. Every colour a
+   token, every size a rung.
    ========================================================================= */
 
 /* the read column — the evidence side (L154); it reads at the ledger
@@ -329,8 +330,10 @@ main.console {
 
 /* ============================================================================
    THE ACT PANEL · §5.6 L389-397 + §5.2's ACTION ROW (L100, L306) — the
-   hold-to-sign. THIS IS DRAWN, unlike the freeze switch (§11-A7, still his):
-   the candidate specifies the act card's order (kicker → title → terms →
+   hold-to-sign. THIS IS DRAWN, where the freeze switch was only SPECIFIED
+   (§11-A7, blessed at R2 and built at the foot of this sheet from what §5.8
+   does specify): the candidate gives the act card's order (kicker → title →
+   terms →
    action row), the `.fill` + its `small`, the weight-note carrying the
    consequence IN PEOPLE, and the 900ms ink ring (§7.5 L500-503). Nothing here
    invents a face; the `.capbar` (audience-against-cap) is NOT built because no
@@ -439,11 +442,13 @@ main.console {
 
 /* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
    and it carries the server's own sentence. `--warn-text` on `--raised`.
-   `.escact` shares the rule rather than restating it: the resolve act (R4a)
-   is the SAME ceremony on a queue row, and a refusal that looked different
-   there would be a second contract to keep in sync. */
+   `.escact` and `.freezebox` share the rule rather than restating it: the
+   resolve act (R4a) is the SAME ceremony on a queue row and the freeze switch
+   (R2) is the same ceremony on the rail, and a refusal that looked different
+   in any of the three would be a second contract to keep in sync. */
 .console .theact .refused,
-.console .escact .refused {
+.console .escact .refused,
+.console .freezebox .refused {
   color: var(--warn-text);
   font-size: var(--fs-caption);
   margin: 12px 0 0;
@@ -607,3 +612,80 @@ main.console {
 /* narrower than the act card's 420px well: this sits inside a queue row, and
    a full-width input would read as the card's field rather than the row's. */
 .console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
+
+/* ============================================================================
+   THE FREEZE SWITCH · §5.8 + §7.5's Freeze row (L504-507) — THE GRAVEST
+   CONTROL IN THE PRODUCT, and the first rule in this sheet written for a face
+   the candidate never drew. Founder ruling R2 (2026-08-12) blessed §5.8's
+   reading as the drawing, so what IS specified is built exactly: a COVER, a
+   throw face that is the one `.fill` in the alarm register, a required reason
+   above it, and the ring that is the only animated alarm in the system.
+
+   IT INVENTS NO ATOMS. The reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the weight-note, the ink ring and the
+   refusal line are the act panel's own components, reused the way `.escact`
+   reuses them — §7.5's ceremony is ONE ceremony, and a second dialect of it is
+   one more thing for an operator to learn while a campus is flooding.
+
+   WHAT IS UNRULED IS FLAGGED, NOT SMUGGLED (§11-A32): the cover's affordance
+   wording, both button labels, and the LIFT's whole face. The lift stays in
+   ORDINARY ink — §2.3 lets a register speak only when its state is true, and
+   lifting a freeze is a return to normal, not a breakage.
+   ========================================================================= */
+.console .freezebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+/* the consequence sits above a narrow rail card, not beside a wide act card,
+   so it takes the column rather than the weight-note's 240px measure. */
+.console .freezebox .wnote { max-width: none; margin: 0 0 10px; }
+/* the reason well fills the rail's column — a 420px well would overflow it. */
+.console .freezebox .reasonin { max-width: 100%; margin-bottom: 10px; }
+/* THE COVER — the deliberate second step before the act is even reachable.
+   `.ghost` (L72-73) is the gentle alternative and it is exactly right here:
+   the calm thing on this card must never look like the grave thing. */
+.console .freezecover { padding: 0; }
+
+/* THE COVER LIFTS · 180ms (L507). It is NOT marked `data-safety-motion`,
+   deliberately: §7.5 names TWO safety durations — the 900ms sign-hold and the
+   3000ms freeze throw — and this is not one of them. Reduced motion cuts this
+   reveal to a cut, which is what §7.5 asks for ("crossfades become cuts"),
+   while the deliberation time below survives intact. */
+.console .freezeface {
+  animation: freezeuncover var(--dur-freeze-cover) var(--ease) both;
+}
+@keyframes freezeuncover {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* THE THROW FACE — "the one `.fill` rendered in the alarm register" (§5.8).
+   `--alarm-text on --alarm-wash` is a PROVEN pair in the §2.5 ledger (>= 4.5
+   in both themes), so the gravest button in the product borrows no contrast
+   it has not earned. The `.fill`'s inset highlight is dropped with its
+   gradient: a raised accent bevel over a flat alarm wash reads as a different
+   material. */
+.console .freezethrow {
+  background: var(--alarm-wash);
+  color: var(--alarm-text);
+  border: 1px solid var(--alarm-text);
+  box-shadow: none;
+}
+/* the accountability line stays on the SAME proven pair rather than reaching
+   for an `--alarm-soft` that does not exist and would owe the ledger a row. */
+.console .freezethrow small { color: var(--alarm-text); }
+/* THE ONLY ANIMATED ALARM IN THE SYSTEM (§5.8, §7.5). The colour is the
+   FACE's, so the lift's identical ring stays ink. */
+.console .freezethrow .holdring { border-color: var(--alarm-text); }
+
+/* AND THE RING FILLS OVER THE DRAWN 3000ms, BOTH DIRECTIONS. `.holdring`'s
+   base rule spends `--dur-hold-sign` because it was written for the 900ms
+   signature; this is a different act with its own drawn deliberation time
+   (§7.5's Freeze row), and the ring must fill over exactly as long as the
+   timer that commits — `FREEZE_HOLD_MS` in `ConsoleShell.tsx`, held to this
+   same token by `test_console_design.py`. A ring that finished early would
+   make the ceremony theatre over an act that had not happened yet. */
+.console .signhold.holding .holdring.freezering {
+  animation-duration: var(--dur-freeze-throw);
+}

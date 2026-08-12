@@ -12,8 +12,9 @@ dispatches, ends, or corrects a notice — those are the ACTING surfaces
 (§5.6's act panel, the grave acts, the freeze switch), which land as their own
 routes behind `require_operator`. **This read now serves one of them**: the
 hold-to-sign act reads the count below and shows it as §5.2's
-consequence-in-people; the FREEZE switch is still unbuilt and still blocked on
-the founder's ruling (§11-A7).
+consequence-in-people. The FREEZE switch is built (R2, §11-A7 closed) and
+serves itself off `/send-posture` — it is campus-wide, so no card read feeds
+it and this one is not its wire.
 
 **THE ROLE THIS RUNS AS IS A MEASUREMENT, THE SAME ONE `console/ledger.py`
 AND `console/posture.py` RECORD.** `spine_console_reader` (migration 0015)

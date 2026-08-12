@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import './console-tokens.css'
 import './console-shell.css'
@@ -10,10 +10,15 @@ import { Ledger } from './Ledger'
 // surface on the seated law.
 //
 // The law is `design/console/DESIGN.md`, extracted from the founder's
-// locked candidate; every `L<n>` here cites that HTML. This file builds
-// §6's spine and §4's voices and NOTHING MORE — no brief, no case, no act,
-// no hold-ring, no freeze face. §5.8/§11-A7 blocks the gravest control on
-// his ruling and phase 3 owns it.
+// locked candidate; every `L<n>` here cites that HTML. It built §6's spine
+// and §4's voices and NOTHING MORE — no brief, no case, no act, no
+// hold-ring, no freeze face — because §5.8/§11-A7 blocked the gravest
+// control on his ruling.
+//
+// **THAT RULING CAME (R2, 2026-08-12) AND THE FREEZE SWITCH IS HERE**, at
+// the foot of the rail's `This seat` card: §5.8 puts it "on its own surface
+// reachable from the rail's `Sends` row", and this file owns that row. It is
+// the one ACT on this shell; everything else here is still spine and read.
 //
 // **WHAT THE SHELL IS, EXACTLY** (§6): the two permanent strips above
 // everything, the masthead that keeps a name on screen at all times, and
@@ -174,18 +179,269 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 }
 
 // The subset of `SendPosture` (`packages/spine/console/posture.py`) this
-// surface actually renders. The model also carries `frozen_globally`,
-// `frozen_for_campus`, `scope` and `at`; the law draws ONE `Sends` row
-// (§5.5, L350), so those four are read by the API and shown by nothing.
-// Declared nowhere rather than declared and unused — a type that promises
-// a field no pixel carries is the same soft claim in another layer.
+// surface actually renders. `frozen_globally` and `scope` are still read by
+// the API and shown by nothing, so they stay undeclared — a type that
+// promises a field no pixel carries is the same soft claim in another layer.
+//
+// **TWO OF THE FOUR THIS COMMENT USED TO REFUSE ARE NOW LOAD-BEARING (R2).**
+// `frozen_for_campus` decides which act the freeze switch offers, and it is
+// NOT `sends_open`: that folds in the PLATFORM switch, which this seat cannot
+// move, so a campus whose own switch is open under a global freeze must still
+// be offered the THROW and never a lift of a switch it does not own. `at` is
+// the `time` in the founder's own R2 sentence — *"the standing strip flips
+// FROZEN with owner/reason/time"* — and it rides the A13 precedent with the
+// two rows already beside it.
 type SendPosture = {
   sends_open: boolean
+  frozen_for_campus: boolean
   thrown_by: string | null
   reason: string | null
+  at: string | null
 }
 
-function ThisSeat() {
+/** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
+ *  sentence, rendered as ELAPSED AGE rather than a bare clock. That is the
+ *  safety-fork-#2 F4 lesson taken as the class it is: a standing state that
+ *  began three days ago must not read like it began at three minutes past.
+ *  A local helper, on the house's own convention — `Escalations.tsx::age`,
+ *  `CaseRoom.tsx::clock` and `Ledger.tsx::clock` are three copies of this
+ *  same call, each declining to reach into a sibling component for a
+ *  function. */
+function since(iso: string | null): string {
+  if (!iso) return ''
+  const at = new Date(iso).getTime()
+  if (Number.isNaN(at)) return ''
+  const mins = Math.max(0, Math.floor((Date.now() - at) / 60000))
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
+/** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
+ *
+ *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
+ *  §7.5's motion table gives the freeze its own row — *"cover lifts 180ms;
+ *  throw face holds 3000ms; ring in the alarm register — the only animated
+ *  alarm"* — beside the hold-to-sign row's 900ms. Two acts, two deliberation
+ *  times, and this is the one the founder called the gravest control in the
+ *  product. `--dur-freeze-throw` carries the same number in the token sheet
+ *  and `test_console_design.py` pins both; a `HOLD_MS` here would be bound to
+ *  the WRONG token by that guard, which is why this constant has its own
+ *  name.
+ *
+ *  **Reduced motion does not touch it** — the ring carries
+ *  `data-safety-motion` (§11-A10) and this timer is plain JS. §7.5: *"Reduced
+ *  motion removes decoration; it may not remove ceremony."* */
+export const FREEZE_HOLD_MS = 3000
+
+/** **THE FREEZE SWITCH — the gravest control in the product** (founder ruling
+ *  R2, 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE DRAWING"*).
+ *
+ *  Built strictly from what §5.8 specifies: it lives on *"its own surface
+ *  reachable from the rail's `Sends` row"* — this card, which IS that row's
+ *  home and is SEAT-scoped exactly as a campus-wide act is (the case-room's
+ *  grave stack, §5.8's other option, is CARD-scoped and would put a
+ *  campus-wide stop on one card's surface). The COVER carries the consequence
+ *  in the weight-note's voice, in the candidate's own words. The throw face is
+ *  the one `.fill` in the alarm register with the REQUIRED reason input above
+ *  it, and the `.fill small` reads the drawn line. Lifting is the same
+ *  ceremony.
+ *
+ *  **WHAT IS MINE AND NOT HIS, FLAGGED §11-A32 RATHER THAN PASSED OFF AS
+ *  DRAWN:** the cover's own affordance wording, both button labels, and the
+ *  LIFT's entire face — §5.8 says lifting is "the same ceremony" and draws
+ *  none of its words. The lift is rendered in ORDINARY ink and not the alarm
+ *  register, because §2.3 lets a register speak only when its state is true
+ *  and *lifting* a freeze is a return to normal, not a breakage; §5.8 puts
+ *  alarm on the THROW's ring alone (*"the only place alarm ever animates"*).
+ *  His eye on all of it.
+ *
+ *  **THE SURFACE NEVER OFFERS A PATH THE SCHEMA WILL REFUSE** (§5.8's own
+ *  law): the direction comes from `frozen_for_campus`, so a frozen campus is
+ *  offered only the lift and an open one only the throw. 0083 refuses a write
+ *  that moves nothing, and a face that offered one would be inviting a
+ *  refusal. */
+function FreezeSwitch(
+  { posture, seat, onMoved }:
+  { posture: SendPosture; seat: WhoAmI | null
+    onMoved: (next: SendPosture) => void },
+) {
+  const throwing = !posture.frozen_for_campus
+  const [uncovered, setUncovered] = useState(false)
+  const [reason, setReason] = useState('')
+  const [holding, setHolding] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const ready = reason.trim().length > 0 && !sending
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => stop, [stop])
+
+  async function commit() {
+    stop()
+    setSending(true)
+    setRefused(null)
+    try {
+      const r = await fetch(
+        throwing
+          ? '/api/console/send-posture/freeze'
+          : '/api/console/send-posture/freeze/lift',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no actor
+          // field here and the server FORBIDS one (`FreezeIn`, extra=forbid)
+          // — the name comes from the session or the request is refused.
+          body: JSON.stringify({ reason }),
+        },
+      )
+      if (!r.ok) {
+        const body = await r.json().catch(() => null)
+        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+        // 409 telling this operator that a colleague already stopped the
+        // campus, and why, is the most useful thing this surface can say.
+        throw new Error(body?.detail || `the switch was refused (${r.status})`)
+      }
+      // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
+      // `read_send_posture`), so the standing row above updates from the
+      // server's reading and never from an assumption made here about what
+      // the act must have done.
+      onMoved((await r.json()) as SendPosture)
+      setReason('')
+      setUncovered(false)
+    } catch (err) {
+      setRefused((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function start() {
+    if (!ready || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, FREEZE_HOLD_MS)
+  }
+
+  // DON'T 11 / §5.9 — no name, no act. Said plainly rather than shown as a
+  // disabled button teasing the gravest control in the product. It keeps the
+  // `.freezebox` wrapper: the sentence stands in the place the act would,
+  // under the same hairline that separates the switch from the readout it
+  // moves. A bare paragraph would float against the `Sends` rows as if it
+  // were one of them.
+  if (!seat) {
+    return (
+      <div className="freezebox">
+        <p className="unsigned">
+          Asking is free; acting signs your name. Sign in to move this switch.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="freezebox">
+      {/* THE COVER'S CONSEQUENCE, IN HIS OWN WORDS for the throw (§5.8), and
+          it STAYS on screen after the cover is lifted: §5.2's law puts the
+          consequence beside the button, and a sentence that vanished at the
+          moment of the act would state the weight everywhere except where it
+          is felt. */}
+      <p className="wnote">
+        <b>
+          {throwing
+            ? 'Every send stops. The ones already held stop too.'
+            : 'Sends can move again. The fence re-opens; nothing is re-sent '
+              + 'by lifting.'}
+        </b>
+      </p>
+      {!uncovered && (
+        <button
+          type="button"
+          className="ghost freezecover"
+          onClick={() => setUncovered(true)}
+        >
+          {throwing ? 'Lift the cover' : 'Lift the cover to thaw'}
+        </button>
+      )}
+      {uncovered && (
+        <div className="freezeface">
+          <label className="reasonlabel" htmlFor="freeze-reason">
+            {throwing
+              ? 'Why this campus stops, in your words'
+              : 'Why it is safe to send again, in your words'}
+          </label>
+          <input
+            id="freeze-reason"
+            className="reasonin"
+            value={reason}
+            disabled={sending}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="actrow">
+            <button
+              type="button"
+              className={`fill signhold${throwing ? ' freezethrow' : ''}`
+                + `${holding ? ' holding' : ''}`}
+              disabled={!ready}
+              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard
+              // law). It matters most here: stopping every send on a campus
+              // must not land on a keypress that happens to be where the
+              // focus was.
+              onPointerDown={start}
+              onPointerUp={stop}
+              onPointerLeave={stop}
+              onPointerCancel={stop}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
+              }}
+              onKeyUp={(e) => { if (e.key === ' ') stop() }}
+              onBlur={stop}
+            >
+              {throwing ? 'Hold to stop every send' : 'Hold to let sends resume'}
+              {/* §5.8's DRAWN accountability line, verbatim — and it names
+                  the human the SERVER will record, never a name this page
+                  could send. */}
+              <small>
+                signs {seat.display_name} · reason required · recorded as an
+                episode
+              </small>
+              {/* THE INK RING. `freezering` is UNCONDITIONAL and carries the
+                  3000ms: the ring must fill over exactly as long as the timer
+                  that commits, and a LIFT whose ring finished at 900ms while
+                  the act landed at 3000ms would be §7.5's theatre-over-the-act
+                  defect in the other direction. The ALARM COLOUR is the
+                  FACE's, not the ring's (`.freezethrow .holdring` in the
+                  sheet) — §5.8 animates alarm on the throw, and §2.3 lets a
+                  register speak only when its state is true.
+                  `data-safety-motion` is §11-A10's hook: the reduced-motion
+                  block does not reach it, so the drawn 3000ms stands for the
+                  operator who most needs the deliberation. */}
+              <span
+                className="holdring freezering"
+                data-safety-motion
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+      )}
+      {refused && (
+        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's own
+        // sentence, never alarm, and the switch STAYS WHERE IT WAS: a
+        // refused throw must leave the campus exactly as it found it.
+        <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
+function ThisSeat({ seat }: { seat: WhoAmI | null }) {
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
 
@@ -294,6 +550,27 @@ function ThisSeat() {
                 <span className="v">{posture.reason}</span>
               </div>
             )}
+            {/* THE `time` IN THE FOUNDER'S OWN R2 SENTENCE — *"the standing
+                strip flips FROZEN with owner/reason/time"*. It rides the same
+                A13 precedent as the two rows above it (invented rows on his
+                rail, flagged not smuggled), and it is rendered as ELAPSED AGE
+                for the F4 reason: a campus stopped three days ago must not
+                read as a clock time from this morning. */}
+            {!posture.sends_open && since(posture.at) && (
+              <div className="kv">
+                <span className="k">Since</span>
+                <span className="v mono">{since(posture.at)}</span>
+              </div>
+            )}
+            {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
+                readout it moves, because that readout is where §5.8 says the
+                switch is reached from — and the strip it flips is the one
+                directly above it, updated from the act's own answer. */}
+            <FreezeSwitch
+              posture={posture}
+              seat={seat}
+              onMoved={setPosture}
+            />
           </>
         )}
       </div>
@@ -433,7 +710,14 @@ export function ConsoleShell() {
             />
           )}
           {card && <Ledger cardId={card} />}
-          <ThisSeat />
+          {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
+              reason: the `Sends` row now carries the FREEZE SWITCH, the act
+              names the human who throws it, and a rail offers no ceremony at
+              all when nobody is signed in (DON'T 11). It is only a LABEL —
+              the human the server records comes from the signed cookie, never
+              from this prop. The READ above it stands regardless: the
+              acting-plane guard gates acts, never reads. */}
+          <ThisSeat seat={seat.at === 'in' ? seat.who : null} />
         </div>
       </div>
     </main>

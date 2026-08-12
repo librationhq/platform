@@ -6,11 +6,12 @@ import { Entry } from './Entry'
 //
 // PILOT ARC A · phase 2b. Every claim here arrives on the wire from
 // `GET /api/console/cards/{id}/notices`; nothing is a fixture and nothing is
-// guessed. This is the READ half only — the act panel, the grave acts and
-// the freeze switch are the ACTING surfaces (§5.6's `.fill` + hold, §5.8's
-// freeze), which are phase 3, blocked on the founder's ruling for the
-// gravest of them (§11-A7). This surface takes no acts and offers no path to
-// one.
+// guessed. This is the READ half plus the ONE act that belongs to a card —
+// the hold-to-sign approval below. The grave acts are still owed here, and
+// the FREEZE SWITCH is not owed here at all: it was built at R2 and it lives
+// on the RAIL (`ConsoleShell.tsx`), because stopping every send on a campus
+// is seat-scoped and a card's surface is the wrong place to keep it
+// (§5.8, §11-A7 closed).
 //
 // **WHAT IT RENDERS, AND WHERE EACH THING COMES FROM:**
 //

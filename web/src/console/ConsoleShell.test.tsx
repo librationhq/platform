@@ -21,11 +21,12 @@
 // zero files; that guard now has something to hold. (The last two only
 // reached this directory when the door asked them to: they had been reading
 // the token sheet alone — the one file a builder never writes in.)
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { FREEZE_HOLD_MS } from './ConsoleShell'
 import { router } from '../router'
 
 // The masthead no longer renders a constant — it renders whatever
@@ -401,6 +402,295 @@ describe('axe — the necessary layer, never the sufficient one', () => {
         + `INCOMPLETE (not passes): `
         + result.incomplete.map((r) => r.id).join(', '))
     }
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})
+
+// ============================================================================
+// R2 · THE FREEZE SWITCH — the gravest control in the product, on the rail.
+//
+// Founder ruling R2 (2026-08-12): *"A7 BLESSED — §5.8's READING IS THE
+// DRAWING."* These witnesses hold the ceremony §5.8 draws and the two
+// properties the python gate cannot see from here: that the surface offers
+// only the direction the schema will accept, and that the clock which THROWS
+// is the drawn 3000ms rather than the 900ms belonging to a different act.
+// ============================================================================
+const OPEN_POSTURE = {
+  sends_open: true, frozen_for_campus: false,
+  thrown_by: null, reason: null, at: null,
+}
+const FROZEN_POSTURE = {
+  sends_open: false, frozen_for_campus: true,
+  thrown_by: 'dean-rivera',
+  reason: 'the west quad is flooding',
+  at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+}
+
+type Call = { url: string; init?: RequestInit }
+
+/** Mount `/console` with a posture, RECORDING every call, and answer the
+ *  freeze POST with `answer`. The default answer is the frozen posture — the
+ *  route really does return `read_send_posture`, so the mock returning a
+ *  posture is the wire's own shape and not a convenience. */
+async function withFreeze({
+  posture = OPEN_POSTURE as Record<string, unknown>,
+  session = OPERATOR as Record<string, unknown> | null,
+  answer = [FROZEN_POSTURE, 200] as [unknown, number],
+} = {}) {
+  const calls: Call[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url
+    calls.push({ url, init })
+    if (url.includes('/session/whoami')) {
+      return Promise.resolve(
+        session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
+      )
+    }
+    if (url.includes('/escalations')) {
+      return Promise.resolve(jsonResponse({ escalations: [] }))
+    }
+    if (url.includes('/send-posture/freeze')) {
+      return Promise.resolve(jsonResponse(answer[0], answer[1]))
+    }
+    return Promise.resolve(jsonResponse(posture))
+  })
+  const view = await at('/console')
+  await waitFor(() =>
+    expect(view.container.querySelector('.freezebox')).toBeTruthy())
+  return { ...view, calls }
+}
+
+const throws = (calls: Call[]) =>
+  calls.filter((c) => c.url.includes('/send-posture/freeze'))
+
+/** Lift the cover — the deliberate second step §5.8 puts before the act. */
+function uncover(container: HTMLElement) {
+  fireEvent.click(container.querySelector('.freezecover')!)
+  return container.querySelector('.signhold') as HTMLButtonElement
+}
+
+describe('§5.8 — the freeze switch, built from the drawing', () => {
+  it('keeps the ACT BEHIND A COVER — nothing to hold until it is lifted',
+     async () => {
+    // §5.8's motion (L504-507) begins with a cover, and a cover that is not a
+    // real barrier is decoration. The throw face does not EXIST until it is
+    // lifted, so there is no button under the pointer to press by accident.
+    const { container } = await withFreeze()
+    expect(container.querySelector('.signhold')).toBeNull()
+    expect(container.querySelector('.reasonin')).toBeNull()
+    expect(uncover(container)).toBeTruthy()
+  })
+
+  it('states the CONSEQUENCE in his own words, and keeps it on screen',
+     async () => {
+    // §5.8: the cover is "a `.card` face carrying the consequence in the
+    // weight-note's voice — *'Every send stops. The ones already held stop
+    // too.'*" It STAYS after the cover lifts, because §5.2 puts the
+    // consequence beside the button and a sentence that vanished at the
+    // moment of the act would state the weight everywhere except where it is
+    // felt.
+    const { container } = await withFreeze()
+    const said = () => container.querySelector('.freezebox .wnote')!.textContent
+    expect(said()).toContain('Every send stops. The ones already held stop too')
+    uncover(container)
+    expect(said()).toContain('Every send stops. The ones already held stop too')
+  })
+
+  it('refuses to arm without a typed reason', async () => {
+    const { container } = await withFreeze()
+    const btn = uncover(container)
+    expect(btn.disabled).toBe(true)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a burst main in Cadwell Commons' } })
+    expect((container.querySelector('.signhold') as HTMLButtonElement).disabled)
+      .toBe(false)
+  })
+
+  it('commits NOTHING on an early release', async () => {
+    const { container, calls } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'too quick' } })
+    fireEvent.pointerDown(btn)
+    expect(btn.className).toContain('holding')
+    fireEvent.pointerUp(btn)
+    await new Promise((r) => setTimeout(r, FREEZE_HOLD_MS + 200))
+    expect(throws(calls)).toHaveLength(0)
+  }, 20000)
+
+  it('a full hold POSTS a reason and NOTHING that names a thrower',
+     async () => {
+    const { container, calls } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a burst main in Cadwell Commons' } })
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = throws(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: FREEZE_HOLD_MS * 3 })
+    expect(post.url).toContain('/api/console/send-posture/freeze')
+    expect(post.url).not.toContain('/lift')
+    expect(post.init!.method).toBe('POST')
+    const body = JSON.parse(String(post.init!.body))
+    expect(body).toEqual({ reason: 'a burst main in Cadwell Commons' })
+    // THE LOAD-BEARING NEGATIVE: no actor rides the body. The name is the
+    // session's, and the server FORBIDS a body that carries one — on the
+    // gravest control in the product, a name the page could send is a name
+    // anyone could send.
+    expect(JSON.stringify(body)).not.toContain(OPERATOR.handle)
+  }, 20000)
+
+  it('never throws on Enter — pointer-hold or Space-hold only', async () => {
+    // §7.5's keyboard law, and it matters most here: stopping every send on a
+    // campus must not land on a keypress that happens to be where focus was.
+    const { container, calls } = await withFreeze()
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a reason' } })
+    fireEvent.keyDown(btn, { key: 'Enter' })
+    await new Promise((r) => setTimeout(r, FREEZE_HOLD_MS + 200))
+    expect(throws(calls)).toHaveLength(0)
+    expect(btn.className).not.toContain('holding')
+  }, 20000)
+
+  it('spends the DRAWN 3000ms and marks itself for reduced motion',
+     async () => {
+    // §7.5's Freeze row: "throw face holds **3000ms**". It is NOT the 900ms
+    // sign-hold — two acts, two deliberation times — and it survives
+    // `prefers-reduced-motion` intact via `data-safety-motion` (§11-A10).
+    // `test_console_design.py` binds this constant to `--dur-freeze-throw`;
+    // this holds the SURFACE that spends it.
+    expect(FREEZE_HOLD_MS).toBe(3000)
+    const { container } = await withFreeze()
+    uncover(container)
+    const ring = container.querySelector('.freezering')!
+    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+    expect(ring.className).toContain('holdring')
+  })
+
+  it('names the human the SERVER will record, on the button itself',
+     async () => {
+    // §5.8's drawn `.fill small`: "signs <name> · reason required · recorded
+    // as an episode". DON'T 11 — no act without a name on it.
+    const { container } = await withFreeze()
+    const btn = uncover(container)
+    expect(btn.querySelector('small')!.textContent!.replace(/\s+/g, ' '))
+      .toBe(`signs ${OPERATOR.display_name} · reason required · recorded as `
+        + 'an episode')
+  })
+
+  it('offers NO ACT AT ALL when nobody is at the seat', async () => {
+    // DON'T 11 / §5.9 — "asking is free; acting signs your name". A calm
+    // sentence, never a disabled button teasing the gravest control.
+    const { container } = await withFreeze({ session: null })
+    expect(container.querySelector('.freezebox .unsigned')).toBeTruthy()
+    expect(container.querySelector('.freezecover')).toBeNull()
+    expect(container.querySelector('.signhold')).toBeNull()
+  })
+})
+
+describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
+  it('offers only the LIFT on a frozen campus, and NOT in the alarm register',
+     async () => {
+    // §5.8's own law: "the surface must not offer a path that the schema will
+    // refuse". 0083 refuses a write that moves nothing, so a frozen campus is
+    // offered the lift alone. And the lift is ORDINARY INK: §2.3 lets a
+    // register speak only when its state is true, and lifting a freeze is a
+    // return to normal, not a breakage (§11-A32 — his eye).
+    const { container, calls } = await withFreeze({
+      posture: FROZEN_POSTURE,
+      answer: [OPEN_POSTURE, 200],
+    })
+    const btn = uncover(container)
+    expect(btn.textContent).toContain('Hold to let sends resume')
+    expect(btn.className).not.toContain('freezethrow')
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'the main is capped' } })
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = throws(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: FREEZE_HOLD_MS * 3 })
+    expect(post.url).toContain('/send-posture/freeze/lift')
+    expect(JSON.parse(String(post.init!.body)))
+      .toEqual({ reason: 'the main is capped' })
+  }, 20000)
+
+  it('wears the ALARM REGISTER on the throw and only there', async () => {
+    // §5.8: the throw face is "the one `.fill` rendered in the alarm
+    // register", and its ring is "the only place alarm ever animates".
+    const { container } = await withFreeze()
+    const btn = uncover(container)
+    expect(btn.className).toContain('freezethrow')
+    expect(btn.textContent).toContain('Hold to stop every send')
+  })
+
+  it('flips the STANDING STRIP from the act\'s own answer', async () => {
+    // R2's blessed sentence, end to end: *"the standing strip flips FROZEN
+    // with owner/reason/time"*. The route returns `read_send_posture`, so the
+    // row above updates from the SERVER's reading of the switch and never
+    // from an assumption this page made about what its own POST must have
+    // done.
+    const { container } = await withFreeze()
+    await waitFor(() => expect(sendsValue()!.textContent).toBe('open'))
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a burst main' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(sendsValue()!.textContent).toBe('frozen'),
+                  { timeout: FREEZE_HOLD_MS * 3 })
+    // owner · reason · time — the three the founder named, each on its own row
+    // and each gated on its own value (DON'T 6: never a key with a blank).
+    expect(screen.getByText('Thrown by')).toBeTruthy()
+    expect(container.textContent).toContain('dean-rivera')
+    expect(screen.getByText('Reason')).toBeTruthy()
+    expect(container.textContent).toContain('the west quad is flooding')
+    expect(screen.getByText('Since')).toBeTruthy()
+    expect(container.textContent).toContain('3h ago')
+    // the cover is BACK DOWN over the act it just took — the next act starts
+    // from the same deliberate first step.
+    expect(container.querySelector('.signhold')).toBeNull()
+  }, 20000)
+
+  it('shows the server\'s refusal quietly and leaves the switch WHERE IT WAS',
+     async () => {
+    // The 409 that names the colleague who already stopped the campus is the
+    // most useful sentence this surface can carry, so it is shown VERBATIM
+    // (§7.3: mark + reason) in amber ATTENTION — never alarm (DON'T 2/7),
+    // because a refused throw is the machine working, not breaking.
+    const detail = "this campus's sends are ALREADY frozen — 'ops-lead' "
+      + 'stopped them at 2026-08-13T09:00:00+00:00'
+    const { container, calls } = await withFreeze({ answer: [{ detail }, 409] })
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'I also think we should stop' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() =>
+      expect(container.querySelector('.freezebox .refused')).toBeTruthy(),
+                  { timeout: FREEZE_HOLD_MS * 3 })
+    expect(container.querySelector('.freezebox .refused')!.textContent)
+      .toContain('ALREADY frozen')
+    expect(container.querySelector('.breakage')).toBeNull()
+    // THE SWITCH DID NOT MOVE ON SCREEN EITHER — a refused throw must leave
+    // the rail reading exactly what it read before.
+    expect(sendsValue()!.textContent).toBe('open')
+    expect(throws(calls)).toHaveLength(1)
+  }, 20000)
+})
+
+describe('axe — the freeze switch', () => {
+  it('finds no violation on the throw face', async () => {
+    const { container } = await withFreeze()
+    uncover(container)
+    const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
 })

@@ -16,7 +16,25 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **✅ R4a — THE RESOLVE ACT LANDED (this commit, door-cured).** A named
+> **✅ R2 — THE FREEZE SWITCH LANDED (this commit, door ADMIT). §11-A7
+> CLOSED.** The gravest control is real at the fence: a route-thrown
+> freeze refuses a real send (EpochStale driven); lift → proceeds.
+> 3000ms per HIS DRAWING (§5.8/§7.5/§12 machine-pinned; my ruling-prose
+> "900ms" was the error — the conflict seated as §11-A33 with the
+> reversal honestly priced). Campus-scope only (A32); no event word
+> minted (A34 — the episode row is the record; a campus being silenced
+> is not in the chain, said out loud). Attribution CAS both layers,
+> double-throw 409 names the standing owner. Door findings cured in this
+> commit: F1 (the setTimeout-literal hole — a 1ms kill switch shipped
+> green off one character; the design guard now paren-walks every
+> console setTimeout and refuses a numeric-literal clock, RED-first
+> proven class-wide) · F3 (psycopg CONTEXT stripped from operator 409s)
+> · F4 (A10's two homes re-agree) · F5 (A34 cite) · F6 (A33 price).
+> **DOCKETED:** F2 — the race-arm's except class is live-correct but
+> unwitnessed through the route (a wrong-class edit ships a 500 on a
+> two-operator race, green; 6-line mock test owed). U+2028/29 pass the
+> one-line-reason edge (one char if he wants it); CONSOLE_VISION.md:81
+> "not who (Q-25)" stale since 0083 — HIS sealed doc, his hand. A named
 > human closes the last inch: require_operator + extra=forbid + typed
 > reason; CAS on resolved_at IS NULL (double-close = 409 naming the first
 > resolver, first account intact — concurrent race driven safe by the

@@ -57,10 +57,19 @@ are frozen and names the human who threw the switch — operational intelligence
 about a campus's safety machinery, but not reporter data and not person-data.
 That is the line R3 draws: a person's ref is behind the seat, a campus's
 posture is not.
+
+**AND SINCE R2 THAT READ HAS THE GRAVEST ACT IN THE PRODUCT UNDER IT** —
+`POST /api/console/send-posture/freeze` and `…/freeze/lift`, behind the same
+`require_operator` and fed the same `operator.handle`. The READ stays open and
+the ACTS are gated, which is the whole shape of this router: seeing a campus's
+posture is not the same permission as stopping every send on it. Four acting
+routes now sit behind one guard (withdraw · approve · resolve · freeze), and
+not one of them can be handed a name by a caller.
 """
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from contextlib import contextmanager
 
@@ -75,6 +84,7 @@ from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
 from packages.spine.notify.compose import record_approval
+from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import withdraw_from_approved_notice
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.proof.export import export_card
@@ -150,11 +160,18 @@ def console_send_posture() -> SendPosture:
     """The rail's `Sends` row — may this campus send right now, and if not,
     who stopped it and why.
 
-    A READ, and only a read. Throwing or lifting a freeze is
-    `notify/freeze.py::set_freeze`, it is the gravest control in the product,
-    and it belongs to phase 3 — behind a cover, a 3-second hold, a name and a
-    typed reason (DESIGN.md §5.8). This endpoint cannot change the switch and
-    is not a step toward one.
+    A READ, and only a read — and **the acts that MOVE the switch are now
+    built, one route down** (`console_throw_freeze` / `console_lift_freeze`,
+    founder ruling R2). This docstring used to name them as phase 3's, behind
+    *"a cover, a 3-second hold, a name and a typed reason (DESIGN.md §5.8)"*;
+    they landed on exactly that shape, and the 3-second hold is §5.8's own
+    drawn `3000ms` press (`--dur-freeze-throw`), not the 900ms sign-hold.
+    THIS endpoint still cannot change the switch: it has no body, no
+    dependency, and no writer.
+
+    **AND IT IS THE ACTS' OWN ANSWER.** Both freeze routes return this exact
+    model from this exact function, so the rail's standing row and the act's
+    report are one read and cannot disagree.
 
     It reproduces the dispatch fence's predicate exactly, defaults and all,
     because a rail that says `open` while the fence refuses every send is a
@@ -256,8 +273,9 @@ def console_card_notices(card_id: uuid.UUID) -> CardNotices:
     are their own routes behind `require_operator` (`…/approve` and
     `…/withdraw` below). **It carries `recipient_count` for the act that sits
     on it** — §5.2's consequence-in-people, and the number the approval binds
-    (`compose.NEWEST_SNAPSHOT`, one home). §5.8's freeze switch is still
-    unbuilt and still blocked on the founder's ruling (§11-A7).
+    (`compose.NEWEST_SNAPSHOT`, one home). §5.8's freeze switch is BUILT since
+    R2 and lives on the RAIL, not here: a campus-wide stop is seat-scoped and
+    would be a stranger on one card's surface (§11-A7 closed).
 
     **THE ROLE IS A MEASUREMENT**, recorded in `console/notice_read.py`'s
     docstring: `spine_console_reader` holds no grant on `spine.notices`,
@@ -596,3 +614,254 @@ def console_resolve_escalation(
             # own sentence — which names the OPERATOR who closed it and the
             # time, and never the person.
             raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+# ── THE GRAVEST CONTROL IN THE PRODUCT — the freeze switch (R2 · §5.8) ───────
+#: 0083's CHECK, on BOTH the episode log and the campus row: a reason is
+#: `length BETWEEN 1 AND 512`, non-blank, and carries no control character.
+#: This edge refuses all three BEFORE the connection opens, so a typed reason
+#: never dies in the database as a 500 — `freeze.py:37-40`'s own posture one
+#: layer out ("this check is the earlier, kinder error, never the only one").
+#: The class here is WIDER than postgres's `[[:cntrl:]]` (it adds C1),
+#: deliberately: a stricter edge can only turn a 500 into a 422, never the
+#: reverse, and the reasons this refuses are ones no single-line field types.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+class FreezeIn(BaseModel):
+    """The throw/lift body — a REASON, and only a reason.
+
+    **THE HUMAN WHO MOVES IT IS NOT HERE AND CANNOT BE** — the fourth time
+    this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
+    `session.py::LoginIn`) and the time it matters most. This is the gravest
+    control in the product (`CONSOLE_VISION.md` L74-84): a false throw
+    silences a campus and a false lift un-silences one, and both are acts a
+    named human owns. A body that even TRIES to name an actor is REFUSED
+    (`extra="forbid"` → 422) rather than silently dropped and re-attributed to
+    whoever happens to hold the cookie.
+
+    **`max_length` IS 512, NOT THE SIBLINGS' 2000**, and the number is not a
+    taste: 0083 caps `send_freeze_episodes.reason` and
+    `tenant_send_freeze.reason` at 512. An edge that admitted 2000 would hand
+    the database a reason it must refuse, and a reason a human typed under
+    pressure is not a thing to lose to a 500.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+def _campus_switch(cur, tenant_id: str):
+    """The campus switch's OWN row — the standing state, and the human and
+    reason the ROW itself carries. `None` when this campus has never thrown
+    it, which the fence reads as NOT FROZEN (`send.py`'s COALESCE, and
+    `posture.py` reproduces it).
+
+    **THE ROW IS ASKED FOR THE ATTRIBUTION, NOT THE EPISODE LOG, AND THAT IS A
+    MEASUREMENT.** `read_send_posture` ranks EPISODES and reports the WIDER
+    truth when both switches are thrown — so under a simultaneous PLATFORM
+    freeze it names the platform's human, which is right for the rail and
+    WRONG for a refusal about the campus switch. The row cannot make that
+    mistake: 0083's BEFORE seat assigns `thrown_by`/`reason` from the GUCs and
+    the AFTER seat mints the episode FROM the row, so "the row and its episode
+    cannot name two different humans for one throw".
+    """
+    cur.execute("SELECT frozen, thrown_by, reason, updated_at FROM "
+                "spine.tenant_send_freeze WHERE tenant_id = %s", (tenant_id,))
+    return cur.fetchone()
+
+
+def _already_there(row, frozen: bool) -> str:
+    """The CAS refusal's sentence — the standing state, and who owns it.
+
+    On a double THROW it names the human who already stopped the campus, their
+    reason and their clock: the second operator learns a colleague got there
+    first instead of putting their own name over a stop they did not make
+    (0093 had just cured tied-throw attribution in the READ — a route that
+    re-threw would re-create the same defect in the WRITE).
+
+    On a double LIFT it names NOBODY, and that asymmetry is `posture.py`'s own
+    law: a lifted freeze is history, and the human who lifted it is not the
+    owner of a switch that is now open — printing their name beside "not
+    frozen" reads as a live freeze thrown by them.
+    """
+    if frozen:
+        _, thrown_by, reason, at = row
+        return (f"this campus's sends are ALREADY frozen — {thrown_by!r} "
+                f"stopped them at {at.isoformat()} for the recorded reason "
+                f"{reason!r}. Nothing moved and nothing was recorded: a "
+                "second throw would put your name over theirs on a stop you "
+                "did not make. Lift theirs and throw your own if the reason "
+                "on the record is wrong.")
+    return ("this campus's sends are NOT frozen — there is nothing to lift, "
+            "and nothing was recorded. This refusal names nobody, "
+            "deliberately: a freeze that was lifted is history, and the human "
+            "who lifted it does not own a switch that is now open.")
+
+
+def _move_switch(*, frozen: bool, reason: str,
+                 operator: WitnessedOperator) -> SendPosture:
+    """**ONE BODY, TWO DOORS** — §5.8's law that *"lifting a freeze is the
+    same ceremony as throwing one — it is a new episode, never an erasure"*
+    (`freeze.py:26-27`), kept in code rather than in a comment. Two routes, so
+    each declares its own `require_operator` and answers its own honest
+    refusal; ONE implementation, so the throw and the lift cannot drift into
+    two dialects of one act under pressure.
+
+    **THE SCOPE IS THE CAMPUS, AND THE PLATFORM SWITCH IS NOT OFFERED HERE.**
+    `set_freeze` takes `tenant_id=None` for the platform-wide switch, which
+    stops EVERY campus's sends. This seat is bound to ONE campus
+    (`SPINE_TENANT_ID`, the T0 house posture) and one campus's operator does
+    not get to stop every other campus from their rail. No route exposes the
+    platform switch; it stays `notify/freeze.py`'s, thrown by a hand that has
+    the whole platform in view. **Flagged §11-A32** — §5.8 does not say which
+    switch its face throws, and this is the reading, not his ruling.
+
+    **THE ANSWER IS THE RAIL'S OWN READ.** It returns `read_send_posture`, so
+    the act's report and the standing row are one read. That is also why a
+    campus lift under a live PLATFORM freeze answers `sends_open: false` — the
+    campus switch really did move, and the fence really does still refuse, and
+    the honest answer is the fence's reading rather than a report about the
+    one row this call touched.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not reason.strip():
+        # `Field(min_length=1)` refuses "" at the model; this refuses the
+        # whitespace-only reason, which is the same false record one space
+        # over. Refused before the connection opens — nothing is written, and
+        # 0083 refuses it again for any caller that does not come through
+        # here.
+        raise HTTPException(
+            status_code=422,
+            detail="the gravest switch is never unexplained — say what is "
+                   "happening on this campus. A freeze with no account of "
+                   "itself is every send stopped on nobody's stated grounds, "
+                   "and a lift with none is a campus un-silenced the same way")
+    if _CONTROL.search(reason):
+        raise HTTPException(
+            status_code=422,
+            detail="the recorded reason is one line of plain text — 0083 "
+                   "refuses control characters at the schema, and this reason "
+                   "is read back on a standing row beside the human who "
+                   "typed it")
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            row = _campus_switch(cur, tenant_id)
+        standing = bool(row[0]) if row else False
+        if standing == frozen:
+            # THE CAS, READ-FIRST — the protocol `freeze.py:41-50` prescribes
+            # for "a console offering a toggle". It exists on top of the
+            # schema's own refusal (below) so the sentence can name the
+            # STANDING OWNER, which 0083's refusal does not.
+            raise HTTPException(status_code=409,
+                                detail=_already_there(row, frozen))
+        try:
+            # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
+            # RATHER THAN ASSUMED: 0092's `operators_handle_is_a_name` is
+            # `CHECK (handle ~ '^[!-~]{1,64}$')` and 0083's `actor_ref` CHECK
+            # is the SAME PATTERN, byte for byte. Every handle the directory
+            # admits is an actor_ref the episode log admits, so the reason is
+            # the only field that needed refusing above. (Said here so the
+            # next reader does not add a redundant guard — or, worse, assume
+            # one is missing and add a wrong one.)
+            set_freeze(conn, actor_ref=operator.handle, reason=reason,
+                       frozen=frozen, tenant_id=tenant_id)
+        except psycopg.errors.RaiseException as exc:
+            # THE RACE, AND IT IS THE SCHEMA'S REFUSAL HEARD RATHER THAN
+            # HIDDEN. Between the read above and this write another operator
+            # can move the switch; 0083 then refuses BY NAME ("this switch is
+            # already where you are putting it"). Same conflict, one layer
+            # down, and the layer that cannot be raced. The attribution the
+            # first thrower earned is untouched — the refused write never
+            # landed, so nothing re-wrote `thrown_by` and no episode was
+            # minted.
+            raise HTTPException(status_code=409,
+                                detail=str(exc).split("\nCONTEXT:")[0].strip()) from None
+        return read_send_posture(conn, tenant_id=tenant_id)
+
+
+@router.post("/send-posture/freeze", response_model=SendPosture)
+def console_throw_freeze(
+    body: FreezeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SendPosture:
+    """**A NAMED HUMAN STOPS EVERY SEND ON THIS CAMPUS** (founder ruling R2,
+    frontier council 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE
+    DRAWING"*).
+
+    This is the gravest control in the product. Until this route the switch
+    the dispatch fence reads could be moved only by `notify/freeze.py` from a
+    python shell — the console could see a freeze and never throw one.
+
+    **THE PATH IS THE ONE `session.py` PREDICTED** (`session.py:44-46`, which
+    wrote `@router.post("/send-posture/freeze")` as the shape the seam was
+    laid for) and it sits under the readout it governs: §5.8 puts the switch
+    *"on its own surface reachable from the rail's `Sends` row"*, and that row
+    IS `GET /send-posture`.
+
+    **THE THROWER IS THE SESSION'S, NEVER THE BODY'S** — `operator.handle`
+    from `Depends(require_operator)`, the signed cookie resolved against the
+    directory. `set_freeze` has always taken `actor_ref` as an argument a
+    caller supplied (`session.py:15-16` names it as one of the three
+    trust-the-arg boundaries the seam exists to close); here it is a name the
+    system witnessed, and 0083's trigger then binds that name to the episode
+    so the row and its record cannot disagree.
+
+    **NOTHING IS SEALED INTO `spine.events`, AND THAT IS MEASURED, NOT
+    FORGOTTEN.** The record of a freeze is its `send_freeze_episodes` row —
+    INSERT-only, ENABLE ALWAYS-guarded, already carrying actor · reason · at ·
+    a monotonic order (0083 + 0093). §5.8 says *"recorded as an episode"* and
+    names no event word; no `freeze.*` literal exists in any of the three
+    homes a literal must live in (`spine.event_literals`,
+    `statespec/model.py::CLOSED_LITERALS`, ARCHITECTURE §5.7's authoritative
+    table), and minting one is a versioned schema act — plus a global freeze
+    has no card, so `freeze.*` would force `0002`'s `card_scope` CHECK to
+    widen to a fifth system-scoped namespace. That is his to rule, not mine to
+    invent. **Flagged §11-A34.**
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs), naming no
+        operator handle — an unwitnessed caller may not learn who sits here;
+      * a body naming an actor → 422 (`extra="forbid"`, never a silent
+        re-attribution);
+      * a blank/whitespace reason, one over 512, or one carrying control
+        characters → 422, refused at the edge so the schema's own refusal is
+        never the thing a typed reason dies on;
+      * a campus already frozen → 409 naming the human who stopped it, their
+        reason and their clock — never a silent re-throw that puts a second
+        name over the first (0093's lesson, one layer up).
+    """
+    return _move_switch(frozen=True, reason=body.reason, operator=operator)
+
+
+@router.post("/send-posture/freeze/lift", response_model=SendPosture)
+def console_lift_freeze(
+    body: FreezeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SendPosture:
+    """**THE SAME CEREMONY, REVERSED** — a named human lets this campus send
+    again (R2: *"unfreeze is the same ceremony reversed; both sealed"*).
+
+    **A POST TO `…/lift`, NEVER A `DELETE`.** §5.8: *"Lifting a freeze is the
+    same ceremony as throwing one — it is a new episode, never an erasure"*,
+    and `freeze.py`'s own header says the log is INSERT-only precisely because
+    "unfreezing is a new episode, never an erasure". A `DELETE` verb over an
+    append-only record would be the wrong word for the act in the one place
+    the word matters.
+
+    It carries the same REQUIRED typed reason as the throw, and the symmetry
+    is deliberate: un-silencing a campus is exactly as much a named human's
+    act as silencing one, and the record of why the hazard is over is the
+    record a later reader needs most.
+
+    Its refusals are the throw's, with one asymmetry that is `posture.py`'s
+    law rather than an oversight: **a lift on a campus that is not frozen
+    answers 409 and names NOBODY.** There is no standing freeze to have an
+    owner, and printing the last human to lift one beside "not frozen" reads
+    as a live freeze thrown by them.
+
+    **AND IT NEVER OVER-CLAIMS.** If the PLATFORM switch is also thrown, this
+    lift moves the campus row and the answer still reads `sends_open: false`,
+    naming the platform's freeze — because the route answers with the fence's
+    own reading and not with a report about the row it touched.
+    """
+    return _move_switch(frozen=False, reason=body.reason, operator=operator)

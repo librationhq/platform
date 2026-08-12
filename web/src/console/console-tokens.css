@@ -466,9 +466,12 @@
    losing it. An element that spends a SAFETY duration marks itself
    `data-safety-motion` and the override does not reach it (nor its own
    ::before/::after — the hold ring is a pseudo-element). Everything else
-   still cuts. The marker, not a class list, because the two components
-   that will carry it are unbuilt and unruled (§11-A7) — marking the
-   BEHAVIOUR invents no component name. DESIGN.md §11-A10. */
+   still cuts. The marker, not a class list, and BOTH components that carry
+   it have now arrived under it without this block changing a character:
+   `.holdring` (the 900ms signature) and `.freezering` (R2's 3000ms throw,
+   which was unbuilt and unruled — §11-A7 — when this was written). Marking
+   the BEHAVIOUR invented no component name, and that is exactly why the
+   second one cost nothing. DESIGN.md §11-A10. */
 @media (prefers-reduced-motion: reduce) {
   .console *:not([data-safety-motion]),
   .console *:not([data-safety-motion])::before,

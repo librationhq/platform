@@ -13,7 +13,9 @@ ARGUMENT the caller supplies:
     "no tenant-registry table exists yet, so membership cannot be verified
     here";
   * `notify/freeze.py::set_freeze(..., actor_ref=...)` — the gravest switch in
-    the product, whose named human is whatever string the call passes;
+    the product, whose named human is whatever string the call passes
+    (CLOSED at the console since R2: `console_api.py::console_throw_freeze`
+    and `console_lift_freeze` feed it `operator.handle` and nothing else);
   * the console masthead drew a HARDCODED seat (§11-A14).
 
 A signature is only as honest as the identity behind it, and an ARGUMENT is
@@ -32,9 +34,12 @@ ledger, the notices, the send-posture — all unauthenticated by declared design
 §6 puts SSO in Phase 2) still answers; this guard gates the ACTING plane —
 and, since R3 (2026-08-12), the ONE person-naming read (`/escalations`).
 
-**HOW THE NEXT ARCS PLUG IN (NAMED, NOT BUILT — those files are not this
-arc's).** This arc builds no act. When withdraw-from-approved and the freeze
-switch land, each acting route does exactly this and nothing more:
+**HOW THE NEXT ARCS PLUG IN — AND BOTH HAVE NOW LANDED ON EXACTLY THIS
+SHAPE.** This arc built no act; withdraw-from-approved (safety fork #1),
+hold-to-sign (the approve act), the resolve act (R4a) and the freeze switch
+(R2) each does exactly this and nothing more. The second sketch below is not a
+prediction any more — `POST /api/console/send-posture/freeze` is the built
+route's real path, and its `/lift` twin is the same body reversed:
 
     @router.post("/cards/{card_id}/notices/{notice_id}/withdraw")
     def withdraw(..., operator: WitnessedOperator = Depends(require_operator)):
