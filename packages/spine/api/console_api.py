@@ -33,6 +33,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from packages.spine.api.session import WitnessedOperator, require_operator
+from packages.spine.console.escalation_read import (
+    OpenEscalations, read_escalations)
 from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
@@ -113,6 +115,39 @@ def console_send_posture() -> SendPosture:
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         return read_send_posture(conn, tenant_id=tenant_id)
+
+
+@router.get("/escalations", response_model=OpenEscalations)
+def console_escalations() -> OpenEscalations:
+    """THE LAST INCH — the OPEN restore-reach tasks a named human must work,
+    high-need first (safety fork #2). An unreached high-need recipient's
+    escalation task (ARCHITECTURE.md:803-807) landing LOUDLY on the seat,
+    read from the record the machine already wrote.
+
+    A READ, and only a read — and NOT a pretended NOC (canon §8.4:
+    *"honest visibility, never a pretended NOC"*). There is no pager behind
+    this; it surfaces the mark `notify/restore_reach.py` set (`high_need`)
+    because no paging channel exists in the repo and the honest T0 act is to
+    make the unreached-high-need undeniable on the console.
+
+    Seat-scoped like `/send-posture` — no card in the path, and **no flat
+    404**: an empty queue is §7.1's calm best-state (no one unreached), a
+    truthful answer, not a missing record. The one refusal that CAN fire is
+    `assert_session_tenant`'s, on an unset/mismatched `app.tenant_id` — but
+    `_conn` sets it from `SPINE_TENANT_ID`, so that branch is unreachable
+    here and this route serves the list or nothing.
+
+    **WHERE THE 'WORK IT' ACT PLUGS IN — NAMED, NOT BUILT (the next arc).**
+    Resolving a task (marking a person reached by hand → `restore_reach_tasks.
+    resolved_at`) is a named human's deed, so it lands as a POST behind
+    `Depends(require_operator)` fed `operator.handle` — the exact shape
+    `console_withdraw_notice` above already carries for safety fork #1. This
+    read is the surface it will act on; it takes no acts and offers no path
+    to one.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_escalations(conn, tenant_id=tenant_id)
 
 
 @router.get("/cards/{card_id}/ledger", response_model=CardLedger)

@@ -85,6 +85,14 @@ function mockConsole({
         session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
       )
     }
+    // the last-inch read (safety fork #2) — a SEAT-scoped read the shell now
+    // makes unconditionally, so this suite must route it too. These tests are
+    // about the shell's strips/masthead/rail, not the escalations surface
+    // (`Escalations.test.tsx` owns that), so it answers the calm best-state
+    // (§7.1, no one unreached) — a clean empty rather than a wrong-shape body.
+    if (url.includes('/escalations')) {
+      return Promise.resolve(jsonResponse({ escalations: [] }))
+    }
     // the send-posture read (the rail); login is driven directly in its own test
     return Promise.resolve(jsonResponse(posture))
   })

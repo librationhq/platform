@@ -375,3 +375,91 @@ main.console {
   font-size: var(--fs-caption);
   margin: 0 0 14px;
 }
+
+/* ============================================================================
+   THE LAST INCH · the unreached-person-as-task surface (safety fork #2).
+   §7.3's law — "an unreached person is a task for a named human, never a
+   dashboard number nobody works" — and CONSOLE_VISION.md job 6. NOT a drawn
+   SCREEN in the candidate: DESIGN.md §11-A26 flags this follow-up-list as
+   "real and unbuilt", so it is built in the DRAWN grammar and invents no new
+   visual language — §5.4's critical register (attention earned by state, no
+   size, no red) is the loudness a high-need unreached person earns, and
+   §7.1's calm sentence is the empty state. Every colour a token, every size
+   a rung; the design guard reads this file. Escalations.tsx carries the full
+   note; §11-A26 the flag.
+   ========================================================================= */
+.console .escalations { max-width: 760px; margin-bottom: 16px; }
+
+/* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
+   never a zero-state card. --ink-soft on --field is a proven pair. */
+.console .esccalm { color: var(--ink-soft); font-size: var(--fs-body); }
+
+/* §7.3 / DON'T 2 — a read that FAILED is an amber ADMISSION (Voice 3, a limit
+   named), never the calm sentence and NEVER alarm: showing "no one unreached"
+   because the read failed is the false-calm posture.py refuses. --warn-text
+   on --field is proven. */
+.console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+.console .escrefused b { font-weight: 600; }
+
+/* the standing card + its machine-voice heading (§5.5 rail-card idiom). */
+.console .esccard { padding: 16px 18px; }
+.console .esccard .escwhat {
+  font: 600 var(--fs-kicker) / 1 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+  margin-bottom: 10px;
+}
+
+/* one task — a person a named human is owed. Ordinary is quiet. */
+.console .esc { padding: 10px 0; border-bottom: 1px solid var(--hair2); }
+.console .esc:last-child { border-bottom: none; }
+
+/* HIGH-NEED lands LOUDLY — the AMBER attention register on the PROVEN
+   --raised ground: an amber classification + an amber left-rule, sorted
+   first by the read. No size jump, no icon, NO red (DON'T 7; §2.3 alarm is
+   truth-of-breakage ONLY — nothing broke, a person was not reached). §5.4
+   draws the critical band as a WASH + a hairline, but a per-task row carries
+   mixed voices (a mono ref, a Switzer why) and the contrast ledger proves
+   ONLY --warn-text on --warn-wash — so the loudness is amber text + the amber
+   rule on --raised, where every text pair is proven, not a wash only amber
+   ink may sit on. */
+.console .esc.high {
+  border-left: 2px solid var(--warn-line);
+  border-bottom: none;
+  padding: 12px 0 12px 12px;
+  margin-bottom: 8px;
+}
+
+/* the machine's classification · §3.1 mono, uppercase — amber when high-need
+   earns it (§5.4: attention is earned by state), struct when ordinary. Both
+   --warn-text and --struct-text on --raised are proven. */
+.console .esckick {
+  font: 500 var(--fs-seal) / 1.8 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--struct-text);
+}
+.console .esc.high .esckick { color: var(--warn-text); font-weight: 600; }
+
+/* the WHO — the member ref, machine identity (mono), the row's headline. */
+.console .escwho {
+  font: 600 var(--fs-entry) / 1.4 var(--mono);
+  color: var(--ink);
+}
+
+/* the WHY — the human voice (Switzer, inherited). --ink-soft on --raised is
+   proven. */
+.console .escwhy {
+  font-size: var(--fs-note);
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* the notice context + age — muted; the mono refs inline via .mono.
+   --ink-muted on --raised is proven. */
+.console .escmeta {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}

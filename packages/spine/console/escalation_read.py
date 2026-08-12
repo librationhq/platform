@@ -1,0 +1,181 @@
+"""THE LAST INCH — the OPEN restore-reach tasks a named human must work.
+
+PILOT ARC · SAFETY FORK #2 (founder ruling: the ascent's safety forks close
+as a HARD PRECONDITION before any realness). Today the gravest escalation is
+a MARK NO ONE RECEIVES: `notify/restore_reach.py` opens a
+`spine.restore_reach_tasks` row and sets `high_need = true` — and nothing
+surfaces it to the named human. `restore_reach.py`'s own header says so
+plainly: *"no paging channel exists anywhere in `packages/`… so the
+founder's 'pages the named human immediately' lands as
+`restore_reach_tasks.high_need = true` — a recorded, urgent MARK on a row a
+human must come look at."* This read is the coming-to-look-at. It is the
+CARE half of the loop made visible on the console.
+
+**THIS IS NOT A PRETENDED NOC, AND THAT IS THE COVENANT LAW MEASURED.**
+Canon §8.4 (ARCHITECTURE.md:1880-1884): *"the 2:14 AM promise is safe
+degradation and honest visibility, **never a pretended NOC**."* So the
+"page" the escalation law names (ARCHITECTURE.md:803-807 — *"an unreached
+high-need recipient opens an escalation task routed to a named human who
+works the last inch"*) is NOT a fake pager wired to nothing. At T0 it is the
+console making the unreached-high-need land LOUDLY on the operator's seat,
+visible and undeniable, read from the record the machine already wrote.
+There is no `paged_at`, no bell, no simulated alert — only the honest
+rendering of a mark that already exists. A reader must not take an open task
+for someone having been told; the surface says *unreached*, and unreached is
+the whole of it.
+
+**IT IS A READ, AND ONLY A READ.** Working a task — resolving it, marking a
+person reached by hand — is an ACT: it sets `restore_reach_tasks.resolved_at`
+and it is a named human's deed, so it belongs behind `require_operator` in
+the next arc (the `console_api.py` withdraw route is its exact precedent —
+safety fork #1). This module SURFACES; it never resolves. The seam where the
+"work it" act plugs in is named in the route and nowhere built here.
+
+**THE ROLE THIS RUNS AS IS A MEASUREMENT — the same wall `console/ledger.py`,
+`console/notice_read.py` and `console/posture.py` all met.** `spine_console_
+reader` (migration 0015) holds SELECT on four `console.` views and **no base
+table** (0015:139, 0017:128, 0020:50, 0028:151, 0048:164; 0017:70-71 REVOKE
+the two it once had). `spine.restore_reach_tasks` (0007 + 0091) and
+`spine.notices` are both outside its grants, and minting a `console.`
+DEFINER view over them is a migration `db/migrations` owns and this arc may
+not write. So this read does what its three siblings did: **it runs as the
+connected role with the tenant predicate written explicitly into every
+statement.** The application connects as `postgres` — `rolsuper`/
+`rolbypassrls` — so RLS does not bind and the `WHERE tenant_id = %s` is the
+whole belt. `assert_session_tenant` proves the SESSION may see that tenant
+before any row is read, so an unset GUC refuses LOUDLY rather than reading
+empty (the silent-zero law) — and empty here is the calm best-state (§7.1),
+which is exactly why a silent RLS-empty would be the most dangerous possible
+lie: "no one is unreached" said because the tenant context was forgotten.
+`test_console_escalations.py` holds both the role-denial and the unset-GUC
+refusal as live witnesses.
+
+**IT NAMES THE PERSON, AND THAT IS A DEPARTURE THIS ARC OWES A FLAG.** Every
+other console read keeps person-data OFF the seat — `notice_read.py`
+aggregates deliveries to `(channel, state) → count` carrying no
+`recipient_ref`, which is 0015's whole reason. This read CANNOT: a last-inch
+task is *"a task for a named human, never a dashboard number nobody works"*
+(§7.3, CONSOLE_VISION.md job 6), and a human cannot work the last inch
+without knowing WHO to reach. `restore_reach_tasks.member_ref` is therefore
+carried. This is the follow-up-list DESIGN.md §11-A26 flags as *"real and
+unbuilt… whether it lives on this seat, behind a named lawful reach, or on a
+different surface is his to rule"* — the founder ruled it built this arc, so
+it carries the person; whether it stays on this seat is his, and the flag is
+in the report. It invents no `endpoint` and no more of the person than the
+one ref the task itself already holds.
+
+**DERIVED FROM THE RECORD, INVENTING NOTHING.** Every field traces to a
+column: who/why/high-need/opened from `restore_reach_tasks` (the mark the
+opener wrote), the notice's own context (owner · urgency · class · state)
+from `spine.notices`. The notice is LEFT-joined, not INNER, ON PURPOSE:
+0091's FK makes an unresolvable notice unreachable today, but an INNER join
+would DROP an escalation whose context did not resolve — hiding an unreached
+high-need person is the one failure this surface exists to prevent. So a
+task whose notice will not resolve surfaces anyway, its context shown
+honestly as unreadable, never faked and never dropped. (Defensive, and named
+as such: the FK closes the branch today, exactly as `notify/confession.py`
+names its own unreachable-by-construction arms rather than trusting the
+reader to know they cannot fire.)
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+from packages.spine.tenancy import assert_session_tenant
+
+# THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
+# (`high_need DESC`), then the person waiting longest (`opened_at ASC`) — the
+# most-at-risk, longest-unreached person is the first thing the seat meets.
+# `member_ref` is the stable final tiebreak so two reads render one order.
+_OPEN = """
+SELECT t.member_ref, t.notice_id, t.reason, t.high_need, t.opened_at,
+       n.owner_ref, n.urgency, n.harm_correction, n.state
+FROM spine.restore_reach_tasks t
+LEFT JOIN spine.notices n
+       ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id
+WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
+ORDER BY t.high_need DESC, t.opened_at ASC, t.member_ref
+"""
+
+
+class Escalation(BaseModel):
+    """One OPEN restore-reach task — a person a named human is owed.
+
+    `extra="forbid"` — this crosses the API boundary, and a field that
+    arrives without passing through this docstring is a claim nobody read.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: WHO is unreached — the machine-minted member ref the task itself holds.
+    #: The one piece of person-data on this seat, and the reason the module
+    #: docstring flags a departure from the aggregate posture.
+    member_ref: str
+    #: WHICH notice/incident this person is owed.
+    notice_id: str
+    #: WHY the task opened — 0091's CHECK admits exactly two words:
+    #: `unreached_timeout` (a channel window ran out with no accept) and
+    #: `endpoint_suppressed` (the obligation SURVIVES a suppression). The raw
+    #: word, in the machine voice; the surface renders each as a sentence.
+    reason: str
+    #: THE FOUNDER'S PAGE MARK. `true` is the §5.5 most-at-risk person, the
+    #: one the ruling pages immediately. This is the boolean the surface's
+    #: loudness is earned by — never a decoration.
+    high_need: bool
+    #: When the machine marked it. The age a human reads as "how long has this
+    #: person been waiting on the last inch".
+    opened_at: datetime
+
+    #: THE NOTICE'S OWN CONTEXT, LEFT-joined and therefore `None` when the
+    #: notice does not resolve (unreachable today under 0091's FK; carried so
+    #: the person surfaces honestly rather than being dropped). `owner_ref` is
+    #: the accountable human §5.6's triad hangs the notice on; `harm_correction`
+    #: is load-bearing — a `true` means this unreached person is a HARMED
+    #: person owed a confession, graver than an ordinary reach.
+    notice_owner_ref: str | None
+    notice_urgency: str | None
+    notice_harm_correction: bool | None
+    notice_state: str | None
+
+
+class OpenEscalations(BaseModel):
+    """The whole open last-inch queue for this seat. An EMPTY list is not a
+    miss and never a 404 — it is §7.1's best state, the calm near-dark page
+    that says no one is unreached. The surface renders it as a sentence, and
+    the distinction between empty-because-empty and empty-because-the-read-
+    failed is the surface's to keep honest (it never shows the calm sentence
+    on a failed read)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    escalations: list[Escalation]
+
+
+def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
+    """The open restore-reach tasks a named human must work, high-need first.
+
+    Read-only; opens no transaction. Returns every OPEN task for the tenant —
+    a RESOLVED task has been worked and drops out, which is what makes this
+    the live queue rather than a history. Never raises `LookupError`: this is
+    a seat-scoped read like `read_send_posture`, and its empty answer is a
+    truthful calm, not a missing record.
+    """
+    with conn.cursor() as cur:
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW. Both
+        # tables are FORCE-RLS; with `app.tenant_id` unset RLS returns EMPTY
+        # and this read would report "no one is unreached" — the silent zero
+        # that reads as the best possible news. Refuse loudly (naming the GUC)
+        # instead.
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_OPEN, {"t": tenant_id})
+        rows = cur.fetchall()
+    return OpenEscalations(escalations=[
+        Escalation(
+            member_ref=member_ref, notice_id=str(notice_id), reason=reason,
+            high_need=high_need, opened_at=opened_at,
+            notice_owner_ref=owner_ref, notice_urgency=urgency,
+            notice_harm_correction=harm_correction, notice_state=state)
+        for (member_ref, notice_id, reason, high_need, opened_at,
+             owner_ref, urgency, harm_correction, state) in rows])

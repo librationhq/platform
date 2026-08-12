@@ -777,6 +777,7 @@ does not yet expose.
 | Rail `This seat` → `Chain` | `spine.chain_state` / `spine.checkpoints` | **half owed** — the CONDITION is now read (`console/ledger.py::ChainCondition`: entries, breaks, first break, and the layers it did and did not check), but only card-scoped and only on the ledger's own header. **No seat-scoped route feeds this rail row, so the rail still refuses it** — a `Chain: verified` filled from a card's walk would be a claim about the campus made from one card |
 | The act card / terms row | `spine.notices` + `spine.approvals` (owner · approval · expiry) | **BUILT (phase 2b — the READ half)** — `GET /api/console/cards/{card_id}/notices` → `packages/spine/console/notice_read.py::read_notices` (`api/console_api.py`), rendered by `web/src/console/CaseRoom.tsx`'s triad. The ACT card (the send `.fill` + hold) is an ACTING surface — phase 3 |
 | Rail `What did not go`; ledger fates | `spine.delivery_projections` (0007's `endpoint_suppressions` is DECLARED DEAD — ruling 5, migration 0090; one store for one law) | **half BUILT (phase 2b)** — the per-channel delivery ladder is read and classed presumed-vs-confirmed (`notice_read.py`, aggregated so no recipient identity rides out), and the FATES render in the case-room's delivery panel (§5.6, `CaseRoom.tsx`). Still owed: the RAIL's `What did not go` is SEAT-scoped, not this card-scoped read; the LEDGER-screen fates + correction body are §5.7's L432-443 block, whose correction body waits on the payload-disclosure ruling (§11-A22); `spine.channel_suppressions` itself is not read here — the `◦ suppressed` fate is the delivery row's own `endpoint_suppressed` state |
+| **The last inch** — the unreached-person-as-task (§7.3, CONSOLE_VISION job 6; §11-A26's follow-up list) | `spine.restore_reach_tasks` (0007 + 0091) + `spine.notices` for context | **BUILT (read) — safety fork #2** — `GET /api/console/escalations` → `packages/spine/console/escalation_read.py::read_escalations` (`api/console_api.py`), rendered by `web/src/console/Escalations.tsx`. The OPEN restore-reach tasks a named human must work, HIGH-NEED first: who is unreached (`member_ref`), on which notice, why (`unreached_timeout` vs `endpoint_suppressed`), the founder's page mark, when it opened, and the notice's own context (owner · urgency · whether it is a harm correction · state). **NOT a pretended NOC** (§8.4) — it surfaces the mark `notify/restore_reach.py` set (`high_need = true`; no pager exists in the repo), landing LOUDLY on the seat. High-need earns AMBER, never alarm (§2.3/§7.3: attention, not truth-of-breakage — nothing broke, a person was not reached). **It NAMES the person** — the first console read to, the §11-A26 departure the founder ruled built this arc (whether it stays on this seat is still his). The **"work it" act** (resolve → `restore_reach_tasks.resolved_at`, behind `require_operator`) is **owed (phase 3)** — `console_api.py`'s withdraw route (safety fork #1) is its exact precedent |
 | The ledger | `spine.events` (INSERT-only chain) | **BUILT** — `GET /api/console/cards/{card_id}/ledger` → `packages/spine/console/ledger.py::read_ledger` (`api/console_api.py`), rendered by `web/src/console/Ledger.tsx` |
 | Export sealed proof | `packages/spine/proof/export.py::export_card` | **BUILT** — `GET /api/console/cards/{card_id}/export`, round-tripped through `proof/verify.py::verify_export` in `test_console_ledger.py`. **Two measured limits ride with it: it serves the tenant's WHOLE genesis-rooted chain (export.py's own inherited residual), and a campus with more than one card and one checkpoint gets a bundle that fails COVERAGE rather than one that verifies** |
 | Hold to sign | `record_approval`; the §5.6 triad | **owed** (phase 3 — an ACTING surface) |
@@ -826,6 +827,26 @@ works to is: **one row rendered** (`Sends`, BUILT above), **three owed in this
 map** (`Model breaker`, `AI spend`, `Chain`), and **four refused on the
 surface** — the three owed plus `Keeper`. Two lists that differ by exactly
 that one row, said here rather than left for a reader to reconcile.
+
+**SAFETY FORK #2 BUILT THE LAST INCH (read), AND THE TABLE SAYS SO.** The
+founder ruled that the ascent's safety forks close as a hard precondition
+before any realness; #2 is THE REAL PAGE PATH. The gravest escalation was a
+mark no one received — `notify/restore_reach.py` opens a task and sets
+`high_need = true`, and nothing surfaced it to the named human. This arc is
+the coming-to-look-at: `escalation_read.py` + `GET …/escalations` +
+`Escalations.tsx` render the OPEN restore-reach tasks on the seat,
+high-need LOUDLY in amber. **What it is NOT, said plainly: a pretended NOC.**
+Canon §8.4 is *"honest visibility, never a pretended NOC"*, so the "page"
+the escalation law names (ARCHITECTURE.md:803-807) is not a faked pager — it
+is the mark, already written, made undeniable. **What it does NOT do, each
+named: it takes no ACT** — working a task (resolve → `resolved_at`) is a
+named human's deed behind `require_operator`, phase 3, on the withdraw
+route's precedent; **and it is the first console read to NAME a person**
+(`member_ref`), because a last-inch task cannot be an aggregate the way the
+case-room's deliveries are (0015/§11-A26) — a human cannot walk the last
+inch without knowing WHO. That person-data-on-the-seat is §11-A26's flag,
+ruled built for this surface and still the founder's as to whether it lives
+here; the amber-not-alarm reading is §2.3/§7.3, honored as law.
 
 ---
 

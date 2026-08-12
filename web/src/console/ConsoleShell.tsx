@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import './console-tokens.css'
 import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
+import { Escalations } from './Escalations'
 import { Ledger } from './Ledger'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -399,6 +400,17 @@ export function ConsoleShell() {
               an act needs a name (DON'T 11), and signing in is how the name
               arrives. The READS below (the rail's send-posture) stay open
               regardless: the acting-plane guard gates acts, never reads. */}
+          {/* THE LAST INCH stands FIRST and UNCONDITIONALLY (safety fork #2).
+              It is a SEAT-scoped read — the tenant's OPEN restore-reach tasks,
+              not this card's — so it does not wait on a `?card=` the way the
+              case-room and ledger do; it is the standing "who is unreached"
+              truth §7.3 puts on the operator's seat, and the most-at-risk
+              person the machine did not reach is the first weight the seat
+              meets (most-important-first). Like the rail's send-posture it is
+              a READ, so it stands whether or not anyone is signed in — the
+              acting-plane guard gates acts, never reads; and when it is empty
+              it is §7.1's near-dark calm, not filler. */}
+          <Escalations />
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {card && <CaseRoom cardId={card} />}
           {card && <Ledger cardId={card} />}
