@@ -268,8 +268,9 @@ class ConsoleLedgerTest(unittest.TestCase):
         """**THIS IS A MEASUREMENT, AND IT IS WHY `ledger.py` DOES NOT USE
         THE ROLE.** `console/queue.py` reads under `SET LOCAL ROLE
         spine_console_reader` and calls that the shield. Every GRANT to that
-        role in the tree gives it four `console.` views and no base table
-        (0015:139, 0017:128, 0020:50, 0028:151, 0048:164; 0017:70-71 REVOKEs
+        role in the tree gives it three `console.` views and no base table
+        (0015:139, 0017:128, 0020:50, 0028:151; card_assignment 0048:164 was
+        DROPPED at 0049:78; 0017:70-71 REVOKEs
         the two it once had) — so the chain tables are outside it, and a
         `console.ledger` DEFINER view is a migration `db/migrations` owns and
         this arc may not write.

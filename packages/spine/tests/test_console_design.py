@@ -678,6 +678,41 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         self.assertEqual(raw, [], f"raw font-size(s) outside the ladder: "
                                   f"{raw} — use a var(--fs-*) rung")
 
+    def test_the_UNREACHED_row_is_amber_attention_NEVER_alarm(self):
+        # **DESIGN.md §2.3 / §7.3 — a person unreached is the gravest
+        # ATTENTION, and attention is AMBER; ALARM is truth-of-breakage ONLY**
+        # (L2/§2.3: the chain broke, tamper shows). Nothing broke when the
+        # machine did not reach a person — a human is owed a walk, not a
+        # klaxon — so the escalation surface's loud row (`.esc.high`) earns
+        # `--warn-*` and NOTHING from the `--alarm-` register.
+        #
+        # **AND ONLY A TOKEN READ CAN HOLD THIS.** `a11y.test.tsx:141-144`
+        # records that jsdom loads no CSS, so flipping `.esc.high`'s amber to
+        # `--alarm-line` passes every jsdom test green while painting a safety
+        # row the one colour §2.3 reserves for breakage. This reads the rule
+        # itself.
+        #
+        # SABOTAGE (flip `.esc.high`'s `border-left` to `var(--alarm-line)`,
+        # or its `.esckick` colour to `var(--alarm-text)`): this goes RED.
+        shell = re.sub(
+            r"/\*.*?\*/", "",
+            (CONSOLE_DIR / "console-shell.css").read_text(encoding="utf-8"),
+            flags=re.S)
+        # silence is never a pass: if the guarded row is gone or renamed, this
+        # fails loudly rather than green over nothing to check.
+        self.assertRegex(
+            shell, r"\.esc\.high\b",
+            "no `.esc.high` rule in console-shell.css — the high-need row this "
+            "guard protects was removed or renamed; re-point the guard")
+        offenders = [
+            f"`{sel.strip()}` carries an --alarm- token: {body.strip()}"
+            for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", shell)
+            if ".esc" in sel and "--alarm-" in body]
+        self.assertEqual(
+            offenders, [], "\n  " + "\n  ".join(offenders) + "\n  — §2.3: "
+            "alarm is truth-of-breakage only; an unreached person is amber "
+            "attention, never alarm")
+
 
 if __name__ == "__main__":
     unittest.main()

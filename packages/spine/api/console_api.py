@@ -15,12 +15,18 @@ tidiness, which is the trade this boundary exists to refuse.
 OVERSIGHT** — the same sentence `app.py:376-378` writes for the sibling
 console reads: §6 puts SSO in Phase 2, so there is no session layer to
 authenticate against and `_witnessed_tier()` returns `unverified` for the same
-reason. **But the console is an OPERATOR surface and this route is a wider
-posture than the queue's**: it reports whether the campus's sends are frozen
-and names the human who threw the switch. That is not reporter data and not
-person-data, but it is operational intelligence about a campus's safety
-machinery. FLAGGED FOR THE FOUNDER — the recommendation is written up in the
-pilot arc A report; nothing here decides it.
+reason. **But the console is an OPERATOR surface, and two routes here carry a
+wider posture than the queue's — and one of them carries PERSON-DATA.**
+`/send-posture` reports whether the campus's sends are frozen and names the
+human who threw the switch: operational intelligence about a campus's safety
+machinery, but not reporter data and not person-data. **`/escalations` is
+sharper — it NAMES the unreached person (`member_ref`), the only console read
+that does.** That is the §11-A26 departure the founder ruled built this arc
+(safety fork #2), so on that one route an unauthenticated read serves a
+person's ref, and §6's deferred SSO is not deferrable in the same breath there
+as on the posture read. FLAGGED FOR THE FOUNDER — the recommendation is written
+up in the pilot arc A report; the person-data flag rides with §11-A26; nothing
+here decides it.
 """
 from __future__ import annotations
 
@@ -161,7 +167,7 @@ def console_card_ledger(card_id: uuid.UUID) -> CardLedger:
 
     **THE ROLE THIS RUNS AS IS A MEASUREMENT, AND `console/ledger.py`'s
     docstring is where it is recorded** — `spine_console_reader` holds SELECT
-    on four `console.` views and no base table, so the chain tables are
+    on three `console.` views and no base table, so the chain tables are
     outside its grants and a `console.ledger` view is a migration this arc
     may not write. The read carries its tenant predicate explicitly instead,
     the way `console/posture.py` did at the same wall.

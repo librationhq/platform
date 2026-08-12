@@ -15,11 +15,13 @@ Every `GRANT` to it in the whole migration tree, read at this tip:
     0015:139  SELECT ON console.queue        (re-granted 0017:128)
     0020:50   SELECT ON console.intake_backlog
     0028:151  SELECT ON console.card_evidence
-    0048:164  SELECT ON console.card_assignment
+    0048:164  SELECT ON console.card_assignment  — DROPPED at 0049:78
     0017:70   REVOKE ALL ON spine.reports   FROM spine_console_reader
     0017:71   REVOKE ALL ON spine.cards     FROM spine_console_reader
 
-Four `console.` views and **no base table at all** — 0017's own comment says
+Three live `console.` views today — card_assignment (0048:164 above) was
+DROPPED at 0049:78, so it is three, not four — and **no base table at all**;
+0017's own comment says
 the reader "holds SELECT on this view and on NOTHING else". `spine.events`,
 `spine.chain_state`, `spine.checkpoints` and `spine.card_merkle` are outside
 its grants entirely, and minting a `console.ledger` DEFINER view is a

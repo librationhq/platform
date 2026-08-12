@@ -27,6 +27,7 @@ module and restored.
 import pathlib
 import sys
 import unittest
+import uuid
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -66,7 +67,7 @@ class Escalations(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"esc"}'))
-            for sfx in ("mix", "supp", "sort", "resolve", "guc"):
+            for sfx in ("mix", "supp", "sort", "resolve", "guc", "iso"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -81,14 +82,20 @@ class Escalations(unittest.TestCase):
         cls.conn.close()
 
     # ── fixtures (the restore-reach witnesses' own, minimally) ───────────
-    def _notice(self, sfx, members=(), declared=()):
+    def _notice(self, sfx, members=(), declared=(), *, conn=None, tenant=T1,
+                space=None, owner="ops-lead", approver=APPROVER):
         """An APPROVED notice whose sealed snapshot signed exactly these
         people — the real assess → approve path, because `high_need` is only
-        readable through the approval's own `inclusion_traces`."""
-        space = f"space-esc-{sfx}"
-        with self.conn.cursor() as cur:
+        readable through the approval's own `inclusion_traces`.
+
+        `conn`/`tenant`/`space`/`owner`/`approver` default to this campus (T1);
+        F1's cross-tenant witness passes a SECOND campus's connection + tenant
+        so the rival's notice is minted through the IDENTICAL machinery."""
+        conn = conn or self.conn
+        space = space or f"space-esc-{sfx}"
+        with conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
+                        "(%s,'triaged') RETURNING card_id", (tenant,))
             card = str(cur.fetchone()[0])
             for ref in members:
                 cur.execute(
@@ -96,35 +103,59 @@ class Escalations(unittest.TestCase):
                     "entity_ref, relation, valid_from, source, as_of, "
                     "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
                     "'sis.housing',%s,%s)",
-                    (T1, ref, space, NOW - timedelta(days=30),
+                    (tenant, ref, space, NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
             for ref in declared:
                 cur.execute(
                     "INSERT INTO spine.declared_dependencies (tenant_id, "
                     "member_ref, target_ref, target_kind, relation, "
                     "placed_at) VALUES (%s,%s,%s,'space','depends on it',%s)",
-                    (T1, ref, space, NOW - timedelta(days=5)))
-        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
-                                   entities=[space], owner_ref="ops-lead",
-                                   now=NOW)
-        record_approval(self.conn, tenant_id=T1,
-                        notice_id=drafted["notice_id"], approver_ref=APPROVER,
+                    (tenant, ref, space, NOW - timedelta(days=5)))
+        drafted = assess_and_draft(conn, tenant_id=tenant, card_id=card,
+                                   entities=[space], owner_ref=owner, now=NOW)
+        record_approval(conn, tenant_id=tenant,
+                        notice_id=drafted["notice_id"], approver_ref=approver,
                         reason="the outage affects Reach Hall")
         return drafted["notice_id"]
 
     def _row(self, notice, ref, channel, state, *, ago_minutes=None,
-             detail=None):
+             detail=None, conn=None, tenant=T1):
+        conn = conn or self.conn
         accepted = (None if ago_minutes is None
                     else f"now() - interval '{ago_minutes} minutes'")
-        with self.conn.cursor() as cur:
+        with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
                 f"detail, accepted_at) VALUES (%s,%s,%s,%s,%s,%s,%s,"
                 f"{accepted or 'NULL'})",
-                (T1, notice, ref, channel,
+                (tenant, notice, ref, channel,
                  "+15550142" if channel == "sms" else "r@example.edu",
                  state, detail))
+
+    def _seed_campus(self, conn, tenant, slug, display_name, space):
+        """A SECOND campus — its tenant row + a release/graph/space node — so
+        its notices draft through the same machinery T1's do (F1's rival).
+        SETS `conn`'s session tenant to the new campus: this connection reads
+        and writes AS that campus for the rest of the test, which is why F1
+        gives it its OWN connection and never touches `self.conn` (T1's)."""
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.tenants (tenant_id, slug, "
+                        "display_name, synthetic) VALUES (%s,%s,%s,true)",
+                        (tenant, slug, display_name))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (tenant, RELEASE, self.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"rival"}'))
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, epistemic_class, "
+                "provenance) VALUES (%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}')",
+                (tenant, RELEASE, self.ontology, space, "Rival Hall"))
 
     def _read(self):
         return read_escalations(self.conn, tenant_id=T1).escalations
@@ -265,8 +296,10 @@ class Escalations(unittest.TestCase):
 
     def test_spine_console_reader_is_DENIED_on_the_task_tables(self):
         """THE MEASURED REFUSAL, recorded as a live assertion rather than a
-        comment. `spine_console_reader` (0015) holds SELECT on four `console.`
-        views and no base table — so `spine.restore_reach_tasks` and
+        comment. `spine_console_reader` (0015) holds SELECT on three `console.`
+        views and no base table (a fourth, `console.card_assignment`, was
+        granted at 0048 and dropped at 0049) — so `spine.restore_reach_tasks`
+        and
         `spine.notices` are outside its grants, which is WHY this read runs as
         the connected role with an explicit tenant predicate (the
         `console/ledger.py` precedent). **The day a migration grants the role
@@ -324,6 +357,127 @@ class Escalations(unittest.TestCase):
                           "the refusal was masking a real read failure")
         finally:
             bare.close()
+
+    def test_NO_OTHER_CAMPUSS_person_or_owner_LEAKS_onto_this_seat(self):
+        """**F1 — THE LOAD-BEARING ISOLATION PROOF, on the ONE console read
+        that names a PERSON.** The app connects as superuser, so RLS does not
+        bind and `WHERE t.tenant_id = %(t)s` is the WHOLE belt (the module's
+        own words). `assert_session_tenant` proves the SESSION may see the
+        tenant — but it CANNOT cover a MISSING predicate: an `OR true` sabotage
+        of that WHERE would publish every campus's named unreached people and
+        pass every OTHER witness in this file green, because this is the only
+        one that seeds a SECOND campus. This is that witness — a rival campus
+        with its own high-need unreached person and its own notice owner, and
+        the proof that neither crosses onto this seat, in BOTH directions.
+
+        SABOTAGE (neuter the predicate — `WHERE t.tenant_id = %(t)s OR true`,
+        or drop the tenant leg): T1's read returns `t2-unreached-person` and
+        the LEFT join carries `rival-ops-lead` through, so the two assertNotIns
+        below go RED. This is the door's own live probe, seated to stand."""
+        t2_id = str(uuid.uuid4())  # "Rival College" — a genuinely second campus
+        t2 = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            # ── the rival campus, minted through the IDENTICAL machinery, on
+            #    its OWN connection (its session tenant is the rival; T1's
+            #    self.conn is never touched, so nothing here is confounded) ──
+            self._seed_campus(t2, t2_id, "rival-college", "Rival College",
+                              "space-rival")
+            n2 = self._notice("rival", members=["t2-unreached-person"],
+                              declared=["t2-unreached-person"], conn=t2,
+                              tenant=t2_id, space="space-rival",
+                              owner="rival-ops-lead", approver="rival-dean")
+            self._row(n2, "t2-unreached-person", "email", "dispatched",
+                      ago_minutes=61, conn=t2, tenant=t2_id)
+            open_restore_reach_tasks(t2, tenant_id=t2_id, notice_id=n2)
+
+            # ── this campus's OWN high-need unreached person — the positive
+            #    control WITHOUT which the leak checks could pass on an empty
+            #    read (an `OR true` still shows T1's own, so its absence would
+            #    be a different bug hiding this one) ──
+            n1 = self._notice("iso", members=["t1-iso-person"],
+                              declared=["t1-iso-person"])
+            self._row(n1, "t1-iso-person", "email", "dispatched",
+                      ago_minutes=61)
+            open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n1)
+
+            # THIS SEAT (T1): its own person, and NEITHER the rival's person
+            # NOR — through the LEFT join — the rival's notice owner.
+            t1_seat = read_escalations(self.conn, tenant_id=T1).escalations
+            t1_refs = {e.member_ref for e in t1_seat}
+            t1_owners = {e.notice_owner_ref for e in t1_seat}
+            self.assertIn("t1-iso-person", t1_refs,
+                          "this seat cannot see its OWN unreached person — the "
+                          "read is broken and every isolation check below is "
+                          "vacuous")
+            self.assertNotIn("t2-unreached-person", t1_refs,
+                             "the RIVAL campus's unreached person LEAKED onto "
+                             "this seat — the tenant predicate is not "
+                             "isolating, and a named person is published to "
+                             "the wrong campus (the gravest failure this read "
+                             "can have)")
+            self.assertNotIn("rival-ops-lead", t1_owners,
+                             "the rival campus's notice OWNER leaked through "
+                             "the LEFT join — the join carried a cross-tenant "
+                             "row's context onto this seat")
+
+            # THE RIVAL SEAT (T2): its own person, and NOT this campus's — a
+            # one-way check would miss a predicate that scopes T1 but not T2.
+            t2_refs = {e.member_ref for e in
+                       read_escalations(t2, tenant_id=t2_id).escalations}
+            self.assertIn("t2-unreached-person", t2_refs,
+                          "the rival seat cannot see its own person — the "
+                          "seeding failed and its half of the proof is vacuous")
+            self.assertNotIn("t1-iso-person", t2_refs,
+                             "this campus's person leaked onto the RIVAL's "
+                             "seat — isolation fails the other direction")
+        finally:
+            t2.close()
+
+    def test_an_ORPHAN_NOTICE_task_SURVIVES_the_read_rather_than_DROPPING(self):
+        """**F3 — THE LEFT JOIN, WITNESSED.** `_OPEN` LEFT-joins `spine.notices`
+        so a task whose notice context does not resolve SURFACES anyway (its
+        context `None`) — because hiding an unreached person is the one failure
+        this surface exists to prevent, and an INNER join would DROP them.
+        0091's FK (`restore_reach_tasks_notice_fkey`) makes such an orphan
+        unconstructible in normal operation, so the branch is exercised the one
+        honest way it can be: DROP the FK inside a transaction, insert an orphan
+        high-need task, read, and ROLL BACK — the constraint is restored and
+        nothing persists. (This is the door's own rolled-back FK-drop probe;
+        the orphan IS constructible this way because Postgres DDL is
+        transactional, so the behavioural witness stands rather than the weaker
+        structural is-it-a-LEFT-JOIN source check.)
+
+        SABOTAGE (change `LEFT JOIN` to `INNER JOIN` in `escalation_read.py`):
+        the orphan person vanishes and this witness goes RED."""
+        probe = psycopg.connect(db_util.DSN, autocommit=False)
+        try:
+            orphan_notice = str(uuid.uuid4())  # a notice id that does not exist
+            with probe.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("ALTER TABLE spine.restore_reach_tasks "
+                            "DROP CONSTRAINT restore_reach_tasks_notice_fkey")
+                cur.execute(
+                    "INSERT INTO spine.restore_reach_tasks (tenant_id, "
+                    "member_ref, notice_id, reason, high_need, opened_at) "
+                    "VALUES (%s,'esc-orphan',%s,'unreached_timeout',true,"
+                    "now())", (T1, orphan_notice))
+            found = self._by_ref(
+                read_escalations(probe, tenant_id=T1).escalations)
+            self.assertIn("esc-orphan", found,
+                          "the orphan-notice task was DROPPED — the read "
+                          "INNER-joined and hid an unreached person, the one "
+                          "failure this surface exists to prevent")
+            e = found["esc-orphan"]
+            self.assertTrue(e.high_need,
+                            "the orphan lost its high-need mark in the read")
+            self.assertIsNone(e.notice_owner_ref,
+                              "the unresolved notice context is not None — the "
+                              "LEFT join matched a row it could not have")
+            self.assertIsNone(e.notice_state)
+        finally:
+            probe.rollback()  # the FK is restored; the orphan never persists
+            probe.close()
 
 
 if __name__ == "__main__":

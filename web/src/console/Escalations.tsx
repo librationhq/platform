@@ -41,14 +41,25 @@ export type Escalation = {
 }
 export type OpenEscalations = { escalations: Escalation[] }
 
-/** 24-hour local clock — the same shape `CaseRoom.tsx`/`Ledger.tsx` use, kept
- *  local rather than imported (a component reaching into another's private
- *  helper is the coupling the house declines). No elapsed "N minutes ago":
- *  this arc has no live clock, and inventing one is a fixture's dishonesty in
- *  another form (ConsoleShell's own note). */
-function clock(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : d.toTimeString().slice(0, 5)
+/** THE ELAPSED AGE — how long this person has waited on the last inch, which
+ *  is `opened_at`'s OWN meaning (`escalation_read.py`: "the age a human reads
+ *  as how long has this person been waiting"). A bare HH:MM clock is a lie on
+ *  a standing seat-scoped queue: a 3-day-old task renders "14:00" and reads
+ *  like a time TODAY, so a days-long wait looks minutes old. The age is
+ *  computed at render from the REAL recorded `opened_at` — not a fixture and
+ *  not invented, a true elapsed since a mark the machine wrote — and coarse on
+ *  purpose (largest unit only): at day/hour granularity it is right whether
+ *  read now or five minutes on, so this surface needs no live tick. Kept local,
+ *  the `CaseRoom.tsx`/`Ledger.tsx` precedent (reaching into another's helper is
+ *  the coupling the house declines). */
+function age(iso: string): string {
+  const opened = new Date(iso).getTime()
+  if (Number.isNaN(opened)) return ''
+  const mins = Math.max(0, Math.floor((Date.now() - opened) / 60000))
+  if (mins < 60) return `${mins}m`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h`
+  return `${Math.floor(hours / 24)}d`
 }
 
 /** DON'T 5 — the reason is never bare. The two words 0091's CHECK admits, each
@@ -99,8 +110,8 @@ function EscRow({ e }: { e: Escalation }) {
         {e.notice_urgency && (
           <> {'·'} <span className="mono">{e.notice_urgency}</span></>
         )}
-        {' · opened '}
-        <span className="mono">{clock(e.opened_at)}</span>
+        {' · waiting '}
+        <span className="mono">{age(e.opened_at)}</span>
       </div>
     </div>
   )

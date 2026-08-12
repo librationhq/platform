@@ -172,6 +172,23 @@ describe('§7.3 — a FAILED read is an amber admission, never the calm', () => 
   })
 })
 
+describe('F4 — opened_at renders the ELAPSED AGE, never a wall clock', () => {
+  it('renders a days-old task as its age ("3d"), not a HH:MM time', async () => {
+    // a standing seat-scoped queue: a bare HH:MM clock makes a 3-day wait read
+    // like a time TODAY. The durable guard for `age()` (the throwaway check the
+    // cure ran lives nowhere; this is its home). Reverting to a clock() makes
+    // the meta read "waiting 14:31" — both assertions below then fail.
+    const stale = new Date(Date.now() - 3 * 86400000 - 31 * 60000).toISOString()
+    const { container } = await withEscalations({
+      escalations: [esc({ member_ref: 'esc-stale', opened_at: stale })],
+    })
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+    const meta = container.querySelector('.escmeta')!.textContent!
+    expect(meta).toMatch(/waiting\s*3d/)            // the true wait on the last inch
+    expect(meta).not.toMatch(/waiting\s*\d\d:\d\d/) // never a clock that reads as today
+  })
+})
+
 describe('axe — the necessary layer, never the sufficient one', () => {
   it('finds no violation on the last-inch surface', async () => {
     const { container } = await withEscalations({

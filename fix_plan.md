@@ -16,12 +16,72 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ APPROVALS HOLD-TO-SIGN — DOOR-CONFIRMED ADMIT (a5c1121, cold
+> maker≠checker door 2026-08-12).** The DECIDE node is real: only a
+> witnessed human approves; shown==bound; `record_approval` is
+> behaviourally unregressed. All three false-pass shapes held, TWO under
+> LIVE sabotage: (a) the `NEWEST_SNAPSHOT` extraction is byte-identical to
+> the old inline derive — the ONLY delta is `recipient_count` added to the
+> SELECT, and `record_approval` reads the row by INDEX (`snap[0]`), never
+> unpacks, so the column is inert (lineage-filter → `OR true` sabotage →
+> RED `132≠35`; reverted). (b) No route-reachable machine/unwitnessed
+> approval path — only two production callers (the session-witnessed route
+> via `operator.handle`, unforgeable without the HMAC secret; and
+> `confession.py`'s `approver_ref`, reachable from NO HTTP route). (c)
+> shown==bound: single `ORDER BY` home, the read derives with the notice's
+> OWN `harm_correction` so P1-1 is refused on the read side too
+> (`HOLD_MS 900→1` sabotage → RED `1≠900`; reverted). Full green (all
+> modules · vitest 74/74 · tsc/vite · apply_harness · check_pins · census
+> unmoved). **A7 freeze UNTOUCHED** (`throw_freeze` is a docstring example;
+> `freeze.py` absent; DESIGN Freeze-row byte-identical) — his hand, held.
+> TWO LOW residuals DOCKETED (neither a blocker; neither introduced here):
+> **R-APV-1** — a temporal shown-vs-bound window (read-time derive vs
+> approve-time bind; unreachable today — reassessment unbuilt, a card
+> carries one ordinary snapshot; direction is freshest-truth + the sealed
+> record is always honest) — owes a naming comment at `notice_read.py:283`
+> when reassessment makes it reachable. **R-APV-2** — the pre-existing
+> card-scoped-artifact-vs-per-audience gap, already documented in
+> `compose.py:30-43`, held off by lineage ("nothing writes one yet").
+> NEXT: land the escalation cure pass (below), then reassess the frontier.
+
+> **✅ THE ESCALATION CURE PASS — DONE + verified (this commit, gate-green).**
+> All six safety-fork-#2 findings cured. **F1 (the load-bearing one)** — a
+> real cross-tenant witness now guards the ONE person-data isolation
+> predicate: it seeds a genuine second campus ("Rival College" with
+> `t2-unreached-person` + owner `rival-ops-lead`), asserts T1 sees NEITHER
+> the rival's named person NOR — via the LEFT-join owner leg — the rival's
+> owner (positive control both directions), and the `OR true` sabotage
+> makes both `assertNotIn`s RED. The whole belt is witnessed now, not just
+> the wrong-tenant leg. **F2** — `.esc.high` asserted to carry NO
+> `--alarm-` token (amber attention, never alarm; the token read is the
+> only layer that holds it since jsdom loads no CSS; RED-first proven).
+> **F3** — an orphan high-need task proven to SURVIVE the LEFT-join read
+> (behavioural, rolled-back FK-drop; the orphan is constructible). **F4** —
+> `Escalations.tsx` renders the ELAPSED AGE ("3d"/"4h"/"12m"), not a bare
+> HH:MM clock (a 3-day wait no longer reads as minutes); durable witness
+> seated by ME in `Escalations.test.tsx` (the agent's disjoint-file
+> constraint left it homeless — a cure without its committed witness is a
+> claim). **F5** — two stale declarations reconciled: console_api.py's auth
+> comment now NAMES `/escalations` as the one console read carrying
+> person-data (`member_ref`, the §11-A26 departure he ruled built) and
+> flags the unauthenticated-person-data question for him; DESIGN.md §11-A26
+> now reads BUILT + AGREES with §10, the open PLACEMENT question kept his.
+> **F6** — the stale "four console. views" claim fixed CLASS-WIDE (the
+> agent's 2 owned files + MY completion in ledger.py [enumeration annotated:
+> card_assignment granted 0048:164, DROPPED 0049:78], notice_read.py,
+> console_api.py:170, test_console_ledger.py — all read "three" now; the
+> contradiction where escalation_read.py said "three" beside siblings
+> saying "four" is closed). Env before the gate: 20 orphan containers
+> pruned + stale shard lock cleared (contention-RED mitigation).
+> **STILL HIS:** the /escalations
+> unauthenticated-person-data question + A26 placement (both flagged
+> in-code, neither decided here).
+
 > **✅ SAFETY FORK #2 ADMITTED on behaviour (1b34085) — the last inch is
 > visible; no reach implied, no person dropped, no leak (all door-proven
 > LIVE, incl. a rival-campus secret-person cross-tenant probe).** FIVE
-> findings in the PROOF/RECORD queued — CURED IN A FOCUSED PASS AFTER
-> the approvals arc lands (they share console_api.py/DESIGN.md/web with
-> the in-flight approvals build; serialize, don't three-way-conflict):
+> findings in the PROOF/RECORD — ✅ ALL CURED (the cure-pass banner above
+> carries the proof; the detail below is the record of what was owed):
 > **F1 (the important one) — the tenant predicate is the WHOLE belt and
 > is UNWITNESSED** on the one console read that names a person (the app
 > connects as superuser so RLS doesn't bind; `WHERE t.tenant_id=%(t)s`

@@ -17,7 +17,7 @@ the founder's ruling (§11-A7).
 
 **THE ROLE THIS RUNS AS IS A MEASUREMENT, THE SAME ONE `console/ledger.py`
 AND `console/posture.py` RECORD.** `spine_console_reader` (migration 0015)
-holds SELECT on four `console.` views and no base table — `spine.notices`,
+holds SELECT on three `console.` views and no base table — `spine.notices`,
 `spine.approvals`, `spine.delivery_projections` and `spine.events` are all
 outside its grants, and minting a `console.` DEFINER view over them is a
 migration, which `db/migrations` owns and this arc may not write. So this

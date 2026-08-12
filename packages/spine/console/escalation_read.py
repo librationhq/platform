@@ -33,9 +33,11 @@ safety fork #1). This module SURFACES; it never resolves. The seam where the
 
 **THE ROLE THIS RUNS AS IS A MEASUREMENT — the same wall `console/ledger.py`,
 `console/notice_read.py` and `console/posture.py` all met.** `spine_console_
-reader` (migration 0015) holds SELECT on four `console.` views and **no base
-table** (0015:139, 0017:128, 0020:50, 0028:151, 0048:164; 0017:70-71 REVOKE
-the two it once had). `spine.restore_reach_tasks` (0007 + 0091) and
+reader` (migration 0015) holds SELECT on three `console.` views and **no base
+table** (0015:139/0017:128 `queue`, 0020:50 `intake_backlog`, 0028:151
+`card_evidence`; a fourth, `console.card_assignment`, was granted at 0048:164
+and DROPPED at 0049:78, so it is three today, not four; 0017:70-71 REVOKE the
+two base tables it once had). `spine.restore_reach_tasks` (0007 + 0091) and
 `spine.notices` are both outside its grants, and minting a `console.`
 DEFINER view over them is a migration `db/migrations` owns and this arc may
 not write. So this read does what its three siblings did: **it runs as the
