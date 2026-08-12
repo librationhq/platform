@@ -326,3 +326,52 @@ main.console {
   color: var(--ink-soft);
 }
 .console .confession b { color: var(--warn-text); }
+
+/* ============================================================================
+   THE OPERATOR SIGN-IN · THE HUMAN'S SEAT (the auth/session foundation).
+   The login seam — rendered only when whoami answers 401 (no session), the
+   room's one offer when no one is at the seat. Every colour a token, every
+   size a rung (§2.0/§3.2; the design guard reads this file). An input is a
+   SUNK WELL (§5.1's `.well` idiom) — `--ink on --sunk` is a proven pair in the
+   contrast ledger ("the ask-well input text").
+   ========================================================================= */
+.console .signin {
+  max-width: 380px;
+  padding: 22px 24px;
+  margin: 0 auto 16px;
+}
+/* a case title's rung · --fs-case */
+.console .signin h3 {
+  font: 600 var(--fs-case) / 1.35 var(--ui);
+  margin: 0 0 14px;
+}
+.console .signin label {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+/* `inherit` pulls the console's --ui voice — a bare <input> otherwise resets
+   to the platform face, and the voice guard allows `inherit` for exactly this.
+   --ink on --sunk is the proven ask-well pair. */
+.console .signin input {
+  display: block;
+  width: 100%;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.console .signin .fill { width: 100%; }
+/* a refused sign-in earns amber ATTENTION (§4, voice 2) — never alarm; a
+   refusal that worked is the system behaving (§7.3, DON'T 2). --warn-text on
+   --raised (the card face) is a proven pair. */
+.console .signin .refused {
+  color: var(--warn-text);
+  font-size: var(--fs-caption);
+  margin: 0 0 14px;
+}

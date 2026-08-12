@@ -47,6 +47,15 @@ from packages.spine.api.console_api import router as console_router  # noqa: E40
 
 app.include_router(console_router)
 
+# THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
+# OWN module for the same reason the console read edge is: this shared file
+# stays one include line per arc, not one hunk per route. `session` does not
+# import this module, so no cycle. It gates the ACTING plane only (its guard,
+# `require_operator`); every READ above stays the declared T0 posture.
+from packages.spine.api.session import router as session_router  # noqa: E402
+
+app.include_router(session_router)
+
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.
 MEMBER_WEB_CHANNEL = "member_web"

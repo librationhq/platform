@@ -240,9 +240,16 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 69,
+            len(self.surfaces), 70,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (60→61 was 0040's "
+            "view entered or left the system. (69→70 is 0092's "
+            "spine.operators — the seat's witnessed-name directory (the "
+            "ascent to the pilot, arc 1). It carries bcrypt PASSWORD HASHES "
+            "and is GRANTED TO NO ROLE: the login path reads it as the "
+            "connection's own identity under RLS, and its absence from every "
+            "GRANTED cell is proven by test_every_GRANTED_cell_is_PINNED — no "
+            "application reader, least of all the console reader, can reach a "
+            "hash. (60→61 was 0040's "
             "spine.work_orders — ungranted to every reader, which this "
             "matrix proves by its absence from GRANTED. 61→62→61 is "
             "0048/0049 net: `spine.assignments` and its console view "

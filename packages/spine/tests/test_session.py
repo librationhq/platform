@@ -1,0 +1,212 @@
+# THE HUMAN'S SEAT, arc 1 — the operator session seam + the acting-plane
+# guard, witnessed against the REAL migration-zero DB (the test_api.py Docker
+# protocol: a live TestClient over the live store, run sequentially).
+#
+# THE COVENANT THIS FILE HOLDS: "a named human always in the loop" is true only
+# if the name is one the SYSTEM WITNESSED. Every test here is a way that could
+# be false — a route acting with no session, an operator named by the request
+# body, a forged or tampered token — and the assertion is that it is refused.
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import os  # noqa: E402
+import uuid  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+# SESSION_COOKIE/mint_token are pure module constants + a stdlib signer — no
+# import-time env read — so importing them here (before the app) is safe.
+from packages.spine.api.session import SESSION_COOKIE, mint_token  # noqa: E402
+
+#: The seeded sandbox password (migration 0092, documented there in the open).
+PW = "meridian-sandbox"
+#: A different signing key than the suite's, for the sabotage witness.
+OTHER_SECRET = "a-different-secret-entirely"
+
+
+class SessionSeamTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = db_util.TENANT
+        # A FIXED secret so the signing is deterministic and the sabotage test
+        # can swap it. Unset, the module would sign with an ephemeral per-run
+        # key — fine in production intent, useless for a repeatable witness.
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        db_util.stop_db()
+
+    def setUp(self):
+        # Each test starts with no session in the jar — the login flow tests
+        # earn their cookie; the refusal tests must not inherit one.
+        self.client.cookies.clear()
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+
+    def _sign_in(self, handle="dean-rivera", password=PW):
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": password})
+        return r
+
+    def _whoami_with(self, token):
+        # Set the crafted token as the ONLY cookie on the client (never merged
+        # with a jar cookie of the same name — the ambiguity the per-request
+        # form is deprecated for). Clear after so nothing leaks to the next test.
+        self.client.cookies.clear()
+        self.client.cookies.set(SESSION_COOKIE, token)
+        try:
+            return self.client.get("/api/console/session/whoami")
+        finally:
+            self.client.cookies.clear()
+
+    # ── the acting-plane guard refuses without a session ────────────────────
+    def test_whoami_REFUSES_without_a_session(self):
+        # The first protected surface, with no cookie. The guard raises 401 and
+        # the message is FLAT — it does not say whether the session was absent,
+        # expired, or forged (a varying answer is an oracle).
+        r = self.client.get("/api/console/session/whoami")
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertIn("no witnessed session", r.json()["detail"])
+        # no enumeration: the refusal names no operator and no id space.
+        self.assertNotIn("dean-rivera", r.text)
+
+    # ── with a valid session it carries the WITNESSED operator ──────────────
+    def test_login_then_whoami_carries_the_operator(self):
+        r = self._sign_in()
+        self.assertEqual(r.status_code, 200, r.text)
+        # login itself set a cookie the client now carries.
+        self.assertIn(SESSION_COOKIE, r.cookies)
+        who = self.client.get("/api/console/session/whoami")
+        self.assertEqual(who.status_code, 200, who.text)
+        body = who.json()
+        self.assertEqual(body["handle"], "dean-rivera")
+        self.assertEqual(body["display_name"], "Dean Rivera")
+        # the seat the masthead renders is the SERVER's composed identity claim.
+        self.assertIn("Dean Rivera", body["seat"])
+
+    # ── the operator is a DIRECTORY name, never a client-supplied string ─────
+    def test_the_operator_is_the_directory_name_not_a_body_string(self):
+        self._sign_in(handle="dean-rivera")
+        # A forged operator smuggled in a body AND a query, on a valid session.
+        # The guard reads ONLY the signed cookie — the forgery is ignored and
+        # the witnessed operator is still the session's.
+        who = self.client.request(
+            "GET", "/api/console/session/whoami?handle=ops-lead&operator_id=x",
+            json={"handle": "ops-lead",
+                  "operator_id": str(uuid.uuid4()),
+                  "display_name": "Someone Else"})
+        self.assertEqual(who.status_code, 200, who.text)
+        self.assertEqual(who.json()["handle"], "dean-rivera",
+                         "the witnessed operator must come from the session, "
+                         "never from a name the request supplied")
+
+    # ── a forged / tampered token is refused (the signing bites) ────────────
+    def test_a_tampered_token_is_refused(self):
+        token = self._sign_in().cookies[SESSION_COOKIE]
+        msg, sig = token.split(".")
+        # flip the last char of the SIGNATURE → HMAC mismatch → refused.
+        bad_sig = sig[:-1] + ("A" if sig[-1] != "A" else "B")
+        self.assertEqual(self._whoami_with(f"{msg}.{bad_sig}").status_code, 401,
+                         "a tampered signature must refuse")
+        # flip a char of the PAYLOAD (the signature no longer covers it).
+        bad_msg = ("A" if msg[0] != "A" else "B") + msg[1:]
+        self.assertEqual(self._whoami_with(f"{bad_msg}.{sig}").status_code, 401,
+                         "a tampered payload must refuse")
+
+    def test_the_signing_bites_when_the_SECRET_is_sabotaged(self):
+        # Mint a real token, then change the signing secret out from under it.
+        # A token signed with one key does not verify under another — the whole
+        # point of signing. Restore the key so the suite stays deterministic.
+        token = self._sign_in().cookies[SESSION_COOKIE]
+        self.addCleanup(os.environ.__setitem__,
+                        "SPINE_SESSION_SECRET", "test-session-secret")
+        os.environ["SPINE_SESSION_SECRET"] = OTHER_SECRET
+        self.assertEqual(self._whoami_with(token).status_code, 401,
+                         "a token signed under the old secret must not verify "
+                         "under a new one")
+
+    # ── a well-signed token over a seat that is not in the directory ────────
+    def test_a_signed_token_for_an_unknown_operator_is_refused(self):
+        # The DIRECTORY is the authority, not the token: a perfectly valid
+        # signature over an operator id that no row backs resolves to nobody.
+        ghost = mint_token(str(uuid.uuid4()), db_util.TENANT)
+        self.assertEqual(self._whoami_with(ghost).status_code, 401)
+
+    def test_a_cross_tenant_token_is_refused(self):
+        # A token minted for another campus is not this seat's — the console is
+        # bound to SPINE_TENANT_ID and a foreign tid never reaches a row read.
+        foreign = mint_token(str(uuid.uuid4()),
+                             "00000000-0000-4000-8000-0000000000ff")
+        self.assertEqual(self._whoami_with(foreign).status_code, 401)
+
+    # ── the login refuses forgery and is an anti-oracle ─────────────────────
+    def test_login_body_cannot_smuggle_an_identity(self):
+        # extra="forbid": a login body that also asserts an operator_id/tenant
+        # is refused outright — the client asserts a handle and a secret, never
+        # an identity.
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": "dean-rivera", "password": PW,
+                                   "operator_id": str(uuid.uuid4())})
+        self.assertEqual(r.status_code, 422,
+                         "the login must refuse a body that asserts identity")
+
+    def test_login_is_an_anti_oracle(self):
+        # An unknown handle and a wrong password answer BYTE-FOR-BYTE alike, so
+        # login cannot be walked as a directory of who exists.
+        unknown = self.client.post("/api/console/session/login",
+                                   json={"handle": "nobody-here",
+                                         "password": PW})
+        wrong_pw = self.client.post("/api/console/session/login",
+                                    json={"handle": "dean-rivera",
+                                          "password": "not-the-password"})
+        self.assertEqual(unknown.status_code, 401)
+        self.assertEqual(wrong_pw.status_code, 401)
+        self.assertEqual(unknown.json()["detail"], wrong_pw.json()["detail"],
+                         "a known-vs-unknown handle must be indistinguishable")
+
+    def test_the_password_is_actually_verified(self):
+        # The seeded seat with the seeded password signs in; the same seat with
+        # the wrong password does not. The bcrypt compare is load-bearing.
+        good = self._sign_in("ops-lead", PW)
+        bad = self._sign_in("ops-lead", "wrong")
+        self.assertEqual(good.status_code, 200, good.text)
+        self.assertEqual(bad.status_code, 401)
+
+    # ── READS STAY OPEN — the guard gates the acting plane only ─────────────
+    def test_reads_stay_open_no_session_required(self):
+        # The T0 house posture (declared, §6): the console READS answer without
+        # a session. The guard must not have regressed a single one of them.
+        # No cookie on any of these.
+        posture = self.client.get("/api/console/send-posture")
+        self.assertEqual(posture.status_code, 200, posture.text)
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        # a card-scoped read answers with its own FLAT MISS (404), never the
+        # guard's 401 — proof it is the read's own posture, not auth.
+        ledger = self.client.get(
+            f"/api/console/cards/{uuid.uuid4()}/ledger")
+        self.assertEqual(ledger.status_code, 404, ledger.text)
+
+    def test_logout_clears_the_cookie(self):
+        self._sign_in()
+        # signed in now:
+        self.assertEqual(
+            self.client.get("/api/console/session/whoami").status_code, 200)
+        out = self.client.post("/api/console/session/logout")
+        self.assertEqual(out.status_code, 200)
+        # the browser's copy is cleared; the client jar no longer carries it.
+        self.assertNotIn(SESSION_COOKIE, self.client.cookies)
+        self.assertEqual(
+            self.client.get("/api/console/session/whoami").status_code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

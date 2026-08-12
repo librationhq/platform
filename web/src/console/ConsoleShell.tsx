@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import './console-tokens.css'
 import './console-shell.css'
@@ -20,30 +20,157 @@ import { Ledger } from './Ledger'
 // exists today — `This seat`, and of its five drawn rows only `Sends`,
 // which `GET /api/console/send-posture` answers.
 
-// **THE SEAT, AND THE ONE THING I COULD NOT MEASURE.**
+// **THE SEAT NOW HAS A SESSION, AND §11-A14 IS CLOSED.** §6 says the
+// masthead's mono meta carries `campus · time · the named seat`. It used to be
+// a HARDCODED fixture ('Meridian Ridge · Tue 20:04 · desk R. Okafor') because
+// T0 had no session layer to ask — flagged §11-A14 for exactly this arc. It
+// has one now: `packages/spine/api/session.py` establishes an operator session,
+// and `GET /api/console/session/whoami` returns the seat the SIGNED session
+// resolves to. The masthead's "who is here" stops being a constant and becomes
+// the logged-in human, stated by the server (an identity claim about the room
+// is not the client's to compose). The `time` component of the old fixture is
+// dropped, not faked — this arc has no live clock, and inventing one would be
+// the fixture's dishonesty in another form.
 //
-// §6 says the masthead's mono meta carries `campus · time · the named
-// seat`, and the candidate draws exactly one such string (L284). It draws
-// NO session-less variant, and neither does DESIGN.md — so there is no
-// "placeholder" to transcribe, only the seat itself. Recorded rather than
-// invented, and now standing in the register as §11-A14.
-//
-// T0 has no session layer to ask instead: `packages/spine/api/console_api.py`
-// states the house posture in its own words — "§6 puts SSO in Phase 2, so
-// there is no session layer to authenticate against". `ReportPage.tsx` meets
-// the same wall on the member surface and answers it the same way, with a
-// named fixture (`DEV_MEMBER`) that the session layer replaces.
-//
-// **WHAT KEEPS A FIXTURE HONEST HERE IS THE STRIP, STRUCTURALLY.** The
-// SANDBOX line below says on every console screen that every person and
-// place is fictional. That is why DON'T 11 ("no anonymous gravity") is met
-// by rendering the drawn seat rather than by rendering a blank: a screen
-// where an act could be taken without a name on it is the violation, and
-// this shell takes no acts at all yet.
-//
-// The rail is held to a stricter rule than the masthead, deliberately —
-// see `ThisSeat`.
-const DEMO_SEAT = 'Meridian Ridge · Tue 20:04 · desk R. Okafor'
+// When no one is signed in the seat has no name, and DON'T 11 ("no act without
+// a name on it") is still met — the room offers the one thing that is NOT an
+// act, signing in, and this shell takes no acts at all yet. `ReportPage.tsx`
+// keeps its own `DEV_MEMBER`: the member surface's session is a separate seam,
+// not this arc's.
+type WhoAmI = {
+  operator_id: string
+  handle: string
+  display_name: string
+  tenant_id: string
+  seat: string
+}
+
+type SeatState =
+  | { at: 'loading' }
+  | { at: 'in'; who: WhoAmI }
+  | { at: 'out' }
+  | { at: 'error' }
+
+// The masthead label for each state. LOADING renders nothing (§7.2 / §11-A5b:
+// materialize when it lands, never a spinner). SIGNED OUT says so plainly — a
+// seat with no one at it is a true state, not a blank. ERROR admits the read
+// failed rather than showing a name it does not have.
+function seatLabel(seat: SeatState): string {
+  switch (seat.at) {
+    case 'in':
+      return seat.who.seat
+    case 'out':
+      return 'no operator signed in'
+    case 'error':
+      return 'the seat could not be read'
+    case 'loading':
+      return ''
+  }
+}
+
+function useSeat(): { seat: SeatState; refresh: () => void } {
+  const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
+  const refresh = useCallback(() => {
+    setSeat({ at: 'loading' })
+    let live = true
+    fetch('/api/console/session/whoami')
+      .then((r) => {
+        // 401 is the acting-plane guard's flat refusal — no session. It is the
+        // ordinary SIGNED-OUT state, not a failure: the masthead shows no name
+        // and the room shows the sign-in. Any other non-ok IS a failure.
+        if (r.status === 401) return null
+        if (!r.ok) throw new Error(r.statusText)
+        return r.json()
+      })
+      .then((w) => {
+        if (!live) return
+        setSeat(w ? { at: 'in', who: w as WhoAmI } : { at: 'out' })
+      })
+      .catch(() => {
+        if (live) setSeat({ at: 'error' })
+      })
+    return () => {
+      live = false
+    }
+  }, [])
+  useEffect(() => refresh(), [refresh])
+  return { seat, refresh }
+}
+
+// THE LOGIN SEAM — minimal, and the SHAPE of auth real even though the seats
+// are fictional. An operator signs in against the seeded directory; the server
+// mints the signed session (session.py). Real SSO replaces this form at T1;
+// the whoami surface above does not change when it does.
+function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [handle, setHandle] = useState('')
+  const [password, setPassword] = useState('')
+  const [state, setState] = useState<'idle' | 'sending' | 'refused' | 'failed'>(
+    'idle',
+  )
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setState('sending')
+    try {
+      const r = await fetch('/api/console/session/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handle, password }),
+      })
+      // The anti-oracle refusal (session.py): one message, handle or password.
+      if (r.status === 401) {
+        setState('refused')
+        return
+      }
+      if (!r.ok) throw new Error(r.statusText)
+      onSignedIn()
+    } catch {
+      setState('failed')
+    }
+  }
+
+  return (
+    <section className="card signin" aria-label="Operator sign-in">
+      <h3>Sign in to the console</h3>
+      {state === 'refused' && (
+        <p className="refused" role="status">
+          The handle and password did not match an active seat.
+        </p>
+      )}
+      {state === 'failed' && (
+        <p className="refused" role="status">
+          The sign-in could not be sent. Please try again.
+        </p>
+      )}
+      <form onSubmit={submit}>
+        <label htmlFor="op-handle">Operator handle</label>
+        <input
+          id="op-handle"
+          autoComplete="username"
+          value={handle}
+          onChange={(e) => setHandle(e.target.value)}
+          disabled={state === 'sending'}
+        />
+        <label htmlFor="op-password">Password</label>
+        <input
+          id="op-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={state === 'sending'}
+        />
+        <button
+          type="submit"
+          className="fill"
+          disabled={state === 'sending' || !handle.trim() || !password}
+        >
+          {state === 'sending' ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </section>
+  )
+}
 
 // The subset of `SendPosture` (`packages/spine/console/posture.py`) this
 // surface actually renders. The model also carries `frozen_globally`,
@@ -199,6 +326,7 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const card = askedCard()
+  const { seat, refresh } = useSeat()
   return (
     <main className="console">
       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
@@ -235,7 +363,7 @@ export function ConsoleShell() {
       <div className="surface">
         <header className="mast">
           <span className="wordmark">LIBRATION</span>
-          <span className="meta">{DEMO_SEAT}</span>
+          <span className="meta">{seatLabel(seat)}</span>
         </header>
         {/* THE RAIL IS HERE UNCONDITIONALLY, AND §11-A4 SAYS IT MIGHT NOT
             BELONG. The candidate draws the rail on the storm screen only
@@ -265,6 +393,13 @@ export function ConsoleShell() {
               held. How an operator MOVES between the case-room (Screen 3) and
               the ledger (Screen 4) is the case-room's "Open the case-room"
               door (L344), which needs the act surfaces — phase 3. */}
+          {/* THE LOGIN SEAM lands in the content column exactly where a card's
+              case-room would, and disappears the moment whoami answers with an
+              operator. It is the room's one offer when no one is at the seat —
+              an act needs a name (DON'T 11), and signing in is how the name
+              arrives. The READS below (the rail's send-posture) stay open
+              regardless: the acting-plane guard gates acts, never reads. */}
+          {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {card && <CaseRoom cardId={card} />}
           {card && <Ledger cardId={card} />}
           <ThisSeat />

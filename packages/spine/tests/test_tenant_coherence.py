@@ -346,9 +346,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 318,
+            len(triggers), 322,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(314 → 318 on 2026-08-12: 0091's restore_reach_tasks "
+            "(318 → 322 on 2026-08-12: 0092's spine.operators FK→tenants "
+            "added +4 — the seat's witnessed-name directory, one tenant FK, "
+            "its RI ENABLE ALWAYS like all; the governed-edge pin held at 32 "
+            "because a single-column FK to the tenants table is not a "
+            "composite tenant-carrier edge. Before: "
+            "314 → 318 on 2026-08-12: 0091's restore_reach_tasks "
             "FK→(tenant,notice)s added +4 — the restore-reach task's "
             "tenancy-carrying edge, its RI ENABLE ALWAYS like all. Before: "
             "310 → 314 on 2026-08-08: 0081's channel_suppressions FK→tenants "

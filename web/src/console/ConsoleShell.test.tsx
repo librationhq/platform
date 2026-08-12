@@ -28,9 +28,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from '../router'
 
-// The seat the masthead renders, verbatim from the candidate (L284) — the
-// one string DESIGN.md §6 draws for `campus · time · the named seat`.
-const DRAWN_SEAT = 'Meridian Ridge · Tue 20:04 · desk R. Okafor'
+// The masthead no longer renders a constant — it renders whatever
+// `GET /api/console/session/whoami` resolves the signed session to (§11-A14
+// closed). This is the operator the mock signs in as; the masthead test
+// asserts THIS string, so a build that hardcoded a seat again would fail it.
+const OPERATOR = {
+  operator_id: '00000000-0000-4000-8000-0000000000aa',
+  handle: 'dean-rivera',
+  display_name: 'Dean Rivera',
+  tenant_id: '00000000-0000-4000-8000-000000000001',
+  seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
 
 /** Mount the PRODUCTION router at one path. Never a rebuilt copy.
  *
@@ -47,15 +62,45 @@ async function at(path: string) {
   return view
 }
 
-/** Mount `/console` with one canned posture answer. */
-async function withPosture(body: unknown) {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  )
+/** Route the TWO reads the shell makes independently: the seat (whoami) and
+ *  the rail (send-posture). `session: null` => whoami answers the guard's flat
+ *  401, i.e. signed out. A single canned body would conflate them — whoami
+ *  would receive a posture and the masthead would render nonsense. */
+function mockConsole({
+  posture,
+  session = OPERATOR as Record<string, unknown> | null,
+}: {
+  posture: unknown
+  session?: Record<string, unknown> | null
+}) {
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url
+    if (url.includes('/session/whoami')) {
+      return Promise.resolve(
+        session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
+      )
+    }
+    // the send-posture read (the rail); login is driven directly in its own test
+    return Promise.resolve(jsonResponse(posture))
+  })
+}
+
+async function mount(opts: {
+  posture: unknown
+  session?: Record<string, unknown> | null
+}) {
+  mockConsole(opts)
   return at('/console')
+}
+
+/** Mount `/console` SIGNED IN, with one canned posture answer. */
+async function withPosture(body: unknown) {
+  return mount({ posture: body })
 }
 
 /** The `Sends` row's value cell — the one the rail's law is about. */
@@ -115,18 +160,59 @@ describe('§6 — the two permanent strips', () => {
   })
 })
 
-describe('§6 — the masthead keeps a name on screen', () => {
-  it('renders the wordmark and the drawn seat, exactly', async () => {
-    // DON'T 11: "the operator's name is in the masthead… a screen where an
-    // act could be taken without a name on it is in violation." T0 has no
-    // session, so the seat is the fixture the candidate draws — never a
-    // blank, and never a string this build invented.
+describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)',
+  () => {
+  it('renders the wordmark and the SESSION seat — never a constant', async () => {
+    // DON'T 11: "the operator's name is in the masthead." The seat is no
+    // longer a fixture — it is whatever `GET /session/whoami` resolves the
+    // signed session to. The asserted string is the MOCKED whoami's, so a
+    // build that hardcoded a seat again (the old §11-A14 defect) fails here.
     const { container } = await withPosture({
       sends_open: true, thrown_by: null, reason: null,
     })
-    const mast = container.querySelector('.console .mast')!
-    expect(mast.querySelector('.wordmark')!.textContent).toBe('LIBRATION')
-    expect(mast.querySelector('.meta')!.textContent).toBe(DRAWN_SEAT)
+    await waitFor(() =>
+      expect(
+        container.querySelector('.console .mast .meta')!.textContent,
+      ).toBe(OPERATOR.seat),
+    )
+    expect(container.querySelector('.console .wordmark')!.textContent).toBe(
+      'LIBRATION',
+    )
+  })
+
+  it('says NO OPERATOR SIGNED IN and offers sign-in when the session is '
+     + 'absent', async () => {
+    // The acting-plane guard's flat 401 is the ordinary signed-out state, not
+    // a failure. A seat with no one at it shows no name (never a blank posing
+    // as a name), and the room offers the ONE thing that is not an act.
+    const { container } = await mount({
+      posture: { sends_open: true, thrown_by: null, reason: null },
+      session: null,
+    })
+    await waitFor(() =>
+      expect(
+        container.querySelector('.console .mast .meta')!.textContent,
+      ).toBe('no operator signed in'),
+    )
+    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
+    expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+    expect(screen.getByLabelText('Password')).toBeTruthy()
+  })
+
+  it('admits it could not read the seat rather than showing a name', async () => {
+    // The seat read can fail like any other (DON'T 6). The masthead must not
+    // invent a name on our uncertainty; it says so, and shows no sign-in form
+    // (a failed read is not a signed-out state).
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('nope', { status: 500 }),
+    )
+    const { container } = await at('/console')
+    await waitFor(() =>
+      expect(
+        container.querySelector('.console .mast .meta')!.textContent,
+      ).toBe('the seat could not be read'),
+    )
+    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
   })
 })
 
