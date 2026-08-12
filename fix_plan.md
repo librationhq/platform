@@ -16,6 +16,48 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⛰ THE AUTONOMOUS FRONTIER IS REACHED (2026-08-12, tip 506c7fa).**
+> Everything buildable without your hand is built, door-confirmed, and
+> landed GREEN through the oracle-gated commit chain (a RED cannot
+> commit). Done since the pace council: C1 confession machinery (12
+> doors) · the email honest ladder + bounce/complaint/anchor · restore-
+> reach on your ratified slate · the model router · the CONSOLE READ
+> HALF WHOLE (queue · ledger+export · notice/case, presumed-never-
+> confirmed) · the sharded gate (19min→~5) with its OWN blind spots
+> sealed (the __init__ false-pass axes, F1). The pilot (Model A) ran
+> clean: file-disjoint arcs, concurrent door panels, the gated chain,
+> cold-audit doors — and it CAUGHT REAL DEFECTS the serial era would
+> have too (the tenancy-guard gap, the bounce-race, the double-confess).
+> No tripwire escape. Throughput ~3× at held catch-rate.
+>
+> **WHAT NOW WAITS ON YOU — the decision queue, nothing else moves it:**
+> 1. **THE CONSOLE ACTING SURFACES (phase 3) — the biggest.** Blocked
+>    on **A7** (the freeze switch is drawn only by its motion in the
+>    locked candidate — it needs your hand or your blessing of §5.8's
+>    reading) + **the auth ruling** (rec: no acting route ever lands
+>    unauthenticated; phase 3 OPENS with the session layer, not an act).
+>    approvals hold-to-sign · lifecycle · the freeze throw.
+> 2. **THE §11 REGISTER A9-A27** — the console flags collected as your
+>    set; A20 (the headline lexicon — the wire literal vs your drawn
+>    sentences, ~60 literals) is the largest screen↔drawing gap.
+> 3. **THE STANDING FORKS** — the consent-revocation override (ruled at
+>    Q-38 for the band; the class question open); withdraw-from-approved
+>    + the statespec↔reassess edge; the restore-reach seven flags (the
+>    Queue); the console 2c items (A22 correction body · A25 confirmed
+>    tier).
+> 4. **THE WIRE KEYS** — SES + Twilio clocks you started; when the
+>    credentials land, the wire gate's 2b/2c (signatures, the real
+>    adapters) build behind them. Fireworks unfunded (router live-calls).
+> 5. **THE CAP RE-RULE** — post-sharding, the final gate ceiling (the
+>    suite is ~5 min now; 1800s is slack). Measured numbers on request.
+>
+> **F3/F4/F5 (census narrowings, safe-direction, docketed in-code at
+> test_suite_integrity, mine when an arc next touches the census):**
+> the tenancy detector keys on .fetchall() alone (misses fetchone/
+> iteration readers); misses tenant_id=ANY/IN filters; a non-docstring
+> tenant_id=%s literal + unrelated fetchall over-scrutinizes. None hides
+> a leak.
+
 > **✅ PHASE 2B ADMITTED (fbce715) — the console's READ HALF IS WHOLE.**
 > The presumed-≠-confirmed covenant holds at every layer, dr​iven to
 > ground: the 0006 ceiling CHECK → _classify (claims_read True for
