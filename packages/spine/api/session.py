@@ -69,6 +69,7 @@ import logging
 import os
 import secrets
 import time
+import uuid
 from contextlib import contextmanager
 
 import psycopg
@@ -234,6 +235,17 @@ def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator 
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if token_tenant != tenant_id:
         return None
+    # `op` is a signed claim, but a signed claim is not a well-formed one: an
+    # `op` that is not a UUID would reach `operator_id`'s uuid column as a raw
+    # `InvalidTextRepresentation` — a 500 out of the guard whose contract is
+    # "None is the ONLY failure signal, turned into the one flat 401" (the
+    # auth door's F1). It fails CLOSED today, but T1 SSO mints the SAME token
+    # from an IdP subject that is very plausibly not a spine UUID, so it is
+    # closed here at the seam that cutover lands on: a malformed op is None.
+    try:
+        uuid.UUID(str(operator_id))
+    except (ValueError, AttributeError, TypeError):
+        return None
     with _conn() as conn, conn.cursor() as cur:
         # The tenancy discipline, honored even though this is a point lookup:
         # the guard's miss already fails closed, but an unset/mismatched GUC is
@@ -316,12 +328,21 @@ def login(body: LoginIn, response: Response) -> WhoAmI:
     """An operator signs in → a SIGNED session cookie → the witnessed seat.
 
     The password is verified IN SQL against the directory's bcrypt hash
-    (`password_hash = crypt(input, password_hash)`, a constant-time compare) —
-    the plaintext never leaves this request and no hash is recomputed here.
+    (`password_hash = crypt(input, password_hash)`) — the plaintext never
+    leaves this request and no hash is recomputed here.
 
-    **ANTI-ORACLE.** The refusal is one sentence whether the handle is unknown,
-    the seat is disabled, or the password is wrong — a varying answer is a
-    directory of every seat that exists, readable by anyone who can POST. On
+    **ANTI-ORACLE — IN THE BODY, NOT YET THE CLOCK (the auth door's F2, named
+    not silenced).** The refusal is one BYTE-IDENTICAL sentence whether the
+    handle is unknown, the seat is disabled, or the password is wrong — a
+    varying *answer* is a directory of every seat, and that channel is closed.
+    But `crypt()` runs only for a row that already matched handle+active, so an
+    unknown handle skips bcrypt and answers ~6-10ms faster: the *latency* still
+    distinguishes a real seat from a phantom. At T0 this reveals nothing — the
+    three handles and the one password are published in 0092 behind the SANDBOX
+    marker — and the whole password path DISSOLVES at the T1 SSO cutover, which
+    is why the fix is this honest scope + the flag (§11) rather than constant-
+    work bolted onto a doomed path. THE FLAG THE CUTOVER MUST CARRY: SSO must
+    not reintroduce a skip-work-on-unknown-subject timing oracle. On
     success the cookie is set HttpOnly + SameSite=strict (page script cannot
     read or forge it; it does not ride a cross-site request, which is the
     acting plane's CSRF floor). `Secure` is owed at the HTTPS deploy seam — a

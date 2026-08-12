@@ -147,6 +147,20 @@ class SessionSeamTest(unittest.TestCase):
                              "00000000-0000-4000-8000-0000000000ff")
         self.assertEqual(self._whoami_with(foreign).status_code, 401)
 
+    def test_a_validly_signed_token_with_a_NON_UUID_op_refuses_FLAT_not_500(self):
+        # The auth door's F1: a signed `op` is not a well-formed one. A non-UUID
+        # op would reach operator_id's uuid column as InvalidTextRepresentation
+        # — a 500 out of the guard whose contract is "None is the ONLY failure
+        # signal, turned into the one flat 401". It fails closed, but T1 SSO
+        # mints the SAME token from an IdP subject plausibly not a spine UUID,
+        # so it must refuse FLAT here. RED at d0f2089 (500); GREEN with the
+        # UUID parse in _resolve_operator.
+        r = self._whoami_with(mint_token("not-a-uuid", db_util.TENANT))
+        self.assertEqual(r.status_code, 401,
+                         "a signed non-UUID op did not refuse flat — it must "
+                         "be None (401), never a 500 that names the shape of "
+                         "the failure and breaks the guard's one-signal rule")
+
     # ── the login refuses forgery and is an anti-oracle ─────────────────────
     def test_login_body_cannot_smuggle_an_identity(self):
         # extra="forbid": a login body that also asserts an operator_id/tenant
