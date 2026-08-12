@@ -16,6 +16,51 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ THE STRATEGIC COUNCIL — FOUR RULINGS SEATED AS LAW (2026-08-12):**
+> **NORTH STAR: A REAL FIRST-CAMPUS PILOT.** The destination is a real
+> campus actually using the loop — real human, real inputs, real
+> messages. Everything below is the disciplined path there.
+> **THE IMMEDIATE ARC: THE HUMAN'S SEAT, STAYING FULLY T0** — the
+> console acting surfaces + a real auth/session layer + the freeze
+> switch, operating on the sealed FICTIONAL record. Turns the env-var
+> human into a real one; no liability-line crossing.
+> **THE LIABILITY LINE: NOT YET.** No real message reaches a real
+> person and no real person-data enters in this arc. The sandbox is
+> perfected first; each realness crossing later needs his explicit go.
+> **THE SAFETY GATE (RULED HARD PRECONDITION):** withdraw-from-approved
+> (a wrong approval flies unrecallable) · the real page path (the
+> gravest escalation is a mark no one receives) · consent-vs-apology-
+> class — ALL THREE close BEFORE a single real message or real datum.
+>
+> **THE RULED SEQUENCE (implementing without waiting per his standing
+> order):**
+> 1. NOW — **the auth/session foundation** (IN FLIGHT): the identity
+>    seam + the acting-plane guard. The covenant reason it is the first
+>    brick: "a named human always in the loop" is TRUE only when the
+>    approver's name is one the SYSTEM WITNESSED, not a client string —
+>    this closes the trust-the-arg boundary C1's own doors flagged.
+>    T0-safe, needs no further ruling.
+> 2. **withdraw-from-approved** — the first real act behind the guard
+>    AND safety fork #1 (my Rec 1: named human + recorded reason,
+>    append-only, terminal-withdrawn + the statespec edge).
+> 3. **the console acting surfaces** (approvals hold-to-sign) + **the
+>    real page path** = the console escalation surface where high-need-
+>    unreached lands loudly on the named human's seat (§8.4: honest
+>    visibility, never a pretended NOC) — safety fork #2.
+> 4. Then the T1 crossings, each on his explicit liability go: auth→real
+>    IdP, ingestion (real inputs), the wire (real outputs, one channel).
+>
+> **THREE ITEMS STILL NEED HIS HAND (flagged; they gate the arc's
+> COMPLETION, not its start):** (A7) the FREEZE SWITCH drawing — the
+> seat's centerpiece, drawn only by its motion in the locked candidate;
+> his hand or his blessing of §5.8's reading. (CONSENT-CLASS) the
+> values ruling — may a harm_correction (an apology to someone we
+> harmed) reach a person who revoked consent/said STOP? Q-38 ruled the
+> BAND; this CLASS question is open. My Rec 1: NO — reached only by a
+> human hand via the escalation path. (AUTH SHAPE) proceeding on: a real
+> session/identity seam gating the acting plane, reads stay T0-open, the
+> real IdP deferred to T1 — his to redirect.
+
 > **⛰ THE AUTONOMOUS FRONTIER IS REACHED (2026-08-12, tip 506c7fa).**
 > Everything buildable without your hand is built, door-confirmed, and
 > landed GREEN through the oracle-gated commit chain (a RED cannot
