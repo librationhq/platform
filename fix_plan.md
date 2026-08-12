@@ -16,6 +16,30 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚔ RESTORE-REACH DOOR: REFUSE on the record → CURED (F4-F7 in code
+> by the cure builder; F1-F3 here, mine).**
+> **F1 CORRECTION — 3c9d4b5's message stated the discriminator
+> BACKWARDS:** it said "bare no_endpoint/opted_out/declaration_revoked
+> leave the obligation standing" — the CODE (right) has
+> declaration_revoked ENDING the obligation (0054: chasing a revoker
+> back is the act it exists to prevent); only no_endpoint and opted_out
+> leave it standing. The error was message-only, in the direction of
+> more-people-chased, and had already propagated one hop (a door brief
+> repeated it). **F2 — the six founder flags are NOW ON THE QUEUE
+> (above), plus flag 7 from the cure.** Two had existed nowhere; none
+> had reached this ledger. **F3 — the machine existed all along:**
+> run_evals exits 1 on RED (its own line 202); my chains discarded the
+> exit code via nohup and read logs through a broken pipe. THE
+> STANDING SHAPE FROM THIS COMMIT ON: the oracle and the commit ride
+> ONE && chain in one background task — the commit is STRUCTURALLY
+> UNREACHABLE on RED. Also cured in code: the ANY-channel clock named
+> + pinned (F4); the defensive discriminator arm stated as defensive
+> (F5 — four told apart + one unreachable-today, the deletion
+> measurement in the comment); the ghost recipient REFUSES rather than
+> reading ordinary (F6, RED-first); the docket named the seal's WHY,
+> the build reads the row's DETAIL — stated with its three reasons
+> (F7). PHASE-2 LEDGER MERGE NEXT.
+
 > **⚠ CORRECTION — 3c9d4b5's GATE LINE WAS FALSE AT WRITING (the
 > eleventh cure-recreates-defect episode, MINE, in the commit
 > discipline itself).** The restore-reach commit was pushed claiming
@@ -9211,6 +9235,30 @@ sorted; checked items are pruned once their proof is in the record.*
   as the governor, spend reported in every digest.
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
+
+- **RESTORE-REACH'S SEVEN FLAGS (2026-08-12, the arc-B build + door):**
+  (1) 0091 extends migration-zero's restore_reach_tasks because 0007's
+  ratified shape cannot express your ruling (no notice link = Tuesday's
+  unreached blocks Thursday's task); 0091 is the one place to reshape
+  while nothing downstream has hardened. (2) A WIRE-REFUSED send is
+  invisible to restore-reach (no accept → no clock → no task — the
+  machine knows instantly and tells no one; both honest cures need your
+  ruling). (3) The task-opening SEALS NOTHING — the event literal is
+  yours to mint (0076/0079 precedent). (4) The high-need "page" is a
+  MARK (no paging channel exists anywhere — measured; §8.4 promises
+  honest visibility, never a pretended NOC). (5) A hard-failed SMS
+  still waits the full 30 (fast-pathing a known failure is unruled).
+  (6) high_need == declared today (one release-wide ontology boolean —
+  a criteria-engine question). (7) THE PERSON'S CLOCK IS THE EARLIEST
+  CHANNEL'S — a reading, not your ruling: a dual-channel person's task
+  opens at min(sms+30, email+60), so the ratified email-60 governs
+  alone only for email-only recipients; under slate-G's 15-min cascade
+  the task opens with ~45 min of live email window left — the ordinary
+  cascade shape fills the last-inch queue with people the machine is
+  still reaching. Neither reading DROPS anyone; the difference is whose
+  time is spent — an operator's (built) or the person's (the other
+  reading) — which is why it is yours. Re-ruling costs ONE clause
+  (bool_or→bool_and) and lands against a pinned measurement.
 
 - **send_freeze_episodes needs a monotonic tiebreak (0084-class bigserial)** —
   `at` is transaction-start so same-transaction throws tie exactly and the

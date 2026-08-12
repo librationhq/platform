@@ -44,6 +44,39 @@ timeout" slate does not say) — so this module refuses to pick one.
 invisible to restore-reach.** The email fallback cascade (D3) covers the
 common case; it does not cover a person whose every channel refused.
 
+**THE PERSON'S CLOCK IS THE EARLIEST CHANNEL'S, AND THAT IS A READING —
+FOUNDER FLAG 7.** Reach is asked of the PERSON because canon asks it
+that way, but the timeout he ratified is PER CHANNEL, and a person on
+two channels has two of them. Two honest readings exist:
+
+  * **ANY CHANNEL EXPIRED (built).** The person is unreached the moment
+    their FIRST window closes — so a dual-channel person's task opens at
+    `min(sms + 30, email + 60)`, and the ratified email-60 governs alone
+    only for an email-ONLY recipient.
+  * **EVERY CHANNEL EXPIRED.** The person is unreached only when the
+    LAST window closes: while any channel's window is still open the
+    machine may yet land the notice, and the last inch is not owed a
+    human yet.
+
+The first is built, on canon's duplicate-over-drop trade — opening early
+spends an operator's time on someone the machine may still reach;
+opening late leaves a person unreached with nobody told. **NEITHER
+READING DROPS ANYONE**; the difference is whose time is spent, which is
+precisely why it is a founder question and not this module's to settle
+quietly. **AND THE COST IS MEASURED, NOT HYPOTHETICAL:** the cascade
+staggers the fallback channel fifteen minutes behind the primary
+(`cascade.py:194`, the ratified slate-G window), so a routine notice's
+email leg accepts ~15 minutes after its SMS and the person's task opens
+at SMS+30 with ~45 minutes of live email window still to run; a parallel
+notice (urgent/safety) fires both at once and the same gap is 30
+minutes. The cascade's ordinary shape — an email following a demoted
+SMS — is therefore the shape that fills the last-inch queue with people
+the machine is still reaching. He may re-rule it either way and the
+change is ONE CLAUSE of the derivation (`bool_or` → `bool_and` on the
+clock leg); `test_a_DUAL_CHANNEL_persons_clock_is_the_EARLIEST_one` pins
+the reading as built, so a re-rule lands against a measurement rather
+than a memory.
+
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
 `carrier_delivered` and `confirmed_read`. The asymmetry between channels
@@ -100,8 +133,30 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: (`test_migrations.py`'s 0077 note: D6 *"OVERLOADS the state with a
 #: second, ending meaning … the restore-reach worker, WHEN BUILT, must
 #: tell them apart or it will chase reach for people a named human
-#: lawfully closed"*). The discriminator is the row's own `detail`, which
-#: the invalidation path writes as EXACTLY one of these words at INSERT
+#: lawfully closed"*).
+#:
+#: **THE DOCKET NAMED THE SEAL; THIS BUILD READS THE ROW — a choice, not
+#: the fidelity the word "docketed" would claim.** That 0077 note names
+#: *"the per-row seal's `why`"* (`notice_resolved` → the ending) as the
+#: discriminator. This reads the ROW'S OWN `detail` instead — the same
+#: row the derivation already groups, with no join at all — because
+#: (1) every writer sets `detail` in the SAME statement that sets the
+#: state (`send.py:508-513`, `lifecycle.py:141-145`, `send.py:1166-
+#: 1175`), so the discriminator cannot be missing from a row that
+#: exists; (2) the seal is STAGED (`spine.event_staging`) and becomes
+#: chain-readable only when `store/fold.py::fold_staging` runs, so a
+#: seal-reading discriminator is blind for every row between the
+#: suppression and the next fold — and would be joining a jsonb
+#: payload's `member_ref`/`channel` keys with no index to do it on;
+#: (3) the row's fragment covers BOTH ending acts (resolved AND expired
+#: — `lifecycle.py:144` writes one string for the two) where the docket
+#: named only `notice_resolved`. The seal remains the RECORD of why;
+#: this is the READ. The two are written in the same transaction, so
+#: they cannot disagree — and if a writer ever makes them disagree, the
+#: seal is the one that is true.
+#:
+#: The discriminator is therefore the row's own `detail`, which the
+#: invalidation path writes as EXACTLY one of these words at INSERT
 #: (`send.py:483-513`) while both other paths APPEND a sentence.
 _OBLIGATION_SURVIVES = ("no_endpoint", "opted_out")
 #: The member removed THEMSELVES from the obligation set (`0054` makes
@@ -111,6 +166,26 @@ _OBLIGATION_ENDED = ("declaration_revoked",)
 #: The two APPENDED shapes, by the fragment each path always writes:
 #: D6's notice ending (`lifecycle.py:144` — a named human closed it) and
 #: the cascade's sibling cancel (`send.py:1174` — they already have it).
+#:
+#: **THE SECOND MARK IS DEFENSIVE AND UNREACHABLE TODAY — said plainly,
+#: because a reader would otherwise take it for a live discriminator.**
+#: The cancel fires only from `record_dlr`'s `to == "carrier_delivered"`
+#: branch (`send.py:1138`), so the person always carries a
+#: `carrier_delivered` row of their own, and that rung's only outbound
+#: edge in the whole schema is `→ confirmed_read` (0089's guard) — it
+#: can never fall back below the bar. `derive_unreached`'s `if reached:
+#: continue` therefore drops that person one gate EARLIER, and the
+#: reached check — not this arm — is the live guard. MEASURED, not
+#: assumed: deleting `" delivered first"` from this tuple leaves all
+#: twelve witnesses in `test_restore_reach.py` green — including the one
+#: that seats the cancelled sibling. It stays because the day a cancel
+#: writes that fragment onto a row whose person is NOT reached — a
+#: cancel from a different rung, a backfill, a second writer — the
+#: reached check no longer covers it, and this arm is the difference
+#: between an obligation lawfully closed and a person chased for a
+#: notice they already hold. A defensive arm named as defensive costs
+#: nothing; an unreachable arm mistaken for a working one is how the
+#: next reader believes the wrong thing about what protects them.
 _ENDING_MARKS = (": never sent", " delivered first")
 
 
@@ -147,7 +222,21 @@ def _obligation_survives(details, member_ref) -> bool:
 
     Refuses on a word it does not know, because a fourth suppression
     reason is a canon question and answering it by accident is how a
-    person quietly stops being owed a safety notice."""
+    person quietly stops being owed a safety notice.
+
+    **BOTH MEANINGS AT ONCE: SURVIVES WINS — AND NOTHING CAN REACH THAT
+    RESOLUTION TODAY.** A person carrying `declaration_revoked` on one
+    channel and `no_endpoint` on another would read as STILL OWED: the
+    loop sets `survives` and no later word clears it. That is the safe
+    side of the trade (a live obligation costs an operator a call; a
+    dropped one costs the person the notice), and it is also unreachable
+    as built — `send.py:479-483` tests `m in withdrawn` FIRST, so a
+    withdrawn person's EVERY channel is written `declaration_revoked`
+    and the mixed set never exists. That is measured against the WRITER
+    (a read of the only path that mints these words), not a runtime
+    probe, and it is named here rather than changed: the day a second
+    writer touches these rows, this line is the resolution it silently
+    inherits."""
     survives = False
     for detail in details:
         if detail in _OBLIGATION_SURVIVES:
@@ -193,7 +282,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             "SELECT d.notice_id, d.recipient_ref, "
             # the bar, asked of the PERSON
             "  bool_or(d.state = ANY(%(reached)s)), "
-            # the clock, per channel, from the accept moment ONLY
+            # the clock: per-channel windows, from the accept moment
+            # ONLY, asked as ANY — the header's FOUNDER FLAG 7, where
+            # the earliest window governs the whole person.
             "  bool_or(d.accepted_at IS NOT NULL AND d.accepted_at "
             "          + make_interval(mins => CASE d.channel "
             "              WHEN 'sms' THEN %(sms)s "
@@ -236,7 +327,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     return unreached
 
 
-def _high_need(cur, tenant_id: str, notice_id: str) -> set[str]:
+def _high_need(cur, tenant_id: str, notice_id: str,
+               owed: set[str]) -> set[str]:
     """§5.5's most-at-risk class, recovered from the SIGNED snapshot.
 
     `high_need` is sealed per person inside `impact_snapshots.
@@ -254,7 +346,21 @@ def _high_need(cur, tenant_id: str, notice_id: str) -> set[str]:
     A trace missing the key REFUSES: `criteria/people.py` writes it on
     every person it seals, so its absence is a shape this repo did not
     write, and defaulting it to false would silently downgrade exactly the
-    person the founder's fourth clause is about."""
+    person the founder's fourth clause is about.
+
+    **AND A PERSON THE TRACES DO NOT CARRY AT ALL REFUSES FOR THE SAME
+    REASON, by the same idiom, reached by a different road.** `owed` is
+    the set this sweep is about to mark, every name in it derived from a
+    delivery row of THIS notice — and `run_send` writes those rows only
+    for people the sealed snapshot signed. So a name in `owed` that the
+    traces do not resolve to is a shape this repo did not write either:
+    the flag is not FALSE, it is UNREADABLE, and returning a set that
+    merely omits them would record the most-at-risk class as ordinary in
+    silence. (Measured, not feared: before this refusal existed such a
+    person's task opened carrying `high_need = false` and no witness in
+    the suite noticed — until
+    `test_a_GHOST_recipient_REFUSES_rather_than_marking_them_ORDINARY`,
+    which went RED against exactly that.)"""
     cur.execute(
         "SELECT m.member_ref, "
         "  bool_or(coalesce((t->>'high_need')::boolean, false)), "
@@ -283,6 +389,17 @@ def _high_need(cur, tenant_id: str, notice_id: str) -> set[str]:
             f"for {blind} — refusing to record the most-at-risk class as "
             "ordinary because a snapshot this repo did not write left the "
             "flag out")
+    ghosts = sorted(owed - {ref for ref, _, _ in rows})
+    if ghosts:
+        raise ValueError(
+            f"notice {notice_id}'s sealed traces do not resolve to "
+            f"{ghosts}, who this sweep is about to task — refusing to "
+            "record them as ordinary, which is what silence here would "
+            "mean. Either a delivery row exists for someone the snapshot "
+            "never signed, or the reason row a trace names is gone from "
+            "the guarded mirror; both are shapes this repo did not write, "
+            "and both downgrade exactly the person the founder's fourth "
+            "clause is about")
     return {ref for ref, high, _ in rows if high}
 
 
@@ -306,10 +423,16 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                                  notice_id=notice_id)
     if not unreached:
         return []
+    # the people this sweep is about to mark, per notice — carried into
+    # the read so a name the sealed traces cannot classify REFUSES
+    # instead of arriving as ordinary.
+    owed: dict[str, set[str]] = {}
+    for u in unreached:
+        owed.setdefault(u["notice_id"], set()).add(u["member_ref"])
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        high = {nid: _high_need(cur, tenant_id, nid)
-                for nid in sorted({u["notice_id"] for u in unreached})}
+        high = {nid: _high_need(cur, tenant_id, nid, refs)
+                for nid, refs in sorted(owed.items())}
     opened = []
     with conn.transaction(), conn.cursor() as cur:
         for u in unreached:
