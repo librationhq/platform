@@ -314,6 +314,29 @@ class SuiteIntegrityTest(unittest.TestCase):
             "still print GREEN. Teach both to use dotted module names "
             "(rglob + `pkg.sub.mod`) before adding one")
 
+        # **THE SECOND DIVERGENCE AXIS, ONE OVER FROM THE SUBPACKAGE — the
+        # CLASS-EDIT the sharded runner's discover() also carries.** A
+        # TestCase, or a `load_tests` hook, in the tests package's OWN
+        # __init__.py is RUN by `unittest discover` (it imports the start
+        # package and honours load_tests) and INVISIBLE to a flat glob. The
+        # file is 0 bytes today; the honest cure is the same LOUD STOP, not
+        # widening four globs for a hook nobody has written.
+        init = TESTS / "__init__.py"
+        init_tree = ast.parse(init.read_text()) if init.exists() else ast.parse("")
+        nontrivial = sorted(
+            n.name for n in ast.walk(init_tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and (n.name == "load_tests" or n.name.startswith("test_")))
+        self.assertEqual(
+            nontrivial, [],
+            "the tests package's OWN __init__.py is NON-TRIVIAL "
+            f"({nontrivial}). `unittest discover` RUNS a TestCase or a "
+            "load_tests hook defined there; this guard and the whole of "
+            "evals/statespec_shards.py name modules by a flat glob and never "
+            "load __init__ as a module — so those tests are unscanned here "
+            "and MISSING from the sharded gate, which would still print "
+            "GREEN. Move them into a test*.py module before adding one")
+
 
 def _scan(path):
     """Every `test_*` def in the file, as `(class_path, name, reachable)`.

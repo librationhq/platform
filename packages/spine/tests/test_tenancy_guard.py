@@ -6,7 +6,9 @@
 # entirely, so this whole suite is blind to it**, which is how the hole
 # reached three modules unnoticed. Measured live below as a genuine
 # NOSUPERUSER role, because that is the only honest witness.
+import ast
 import pathlib
+import re
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -51,6 +53,38 @@ EXEMPT = {
     "packages/spine/store/fold.py":
         "loud by accident (unpacking None), not by design; docketed",
 }
+
+#: The tenant-scoped filter, keyed on the QUERY shape not a fixed spelling:
+#: `tenant_id = %s`, `tenant_id=%s`, and the named-param `tenant_id = %(t)s`
+#: (with any qualifier, `d.tenant_id = %(t)s`) all read the same subject.
+_TENANT_FILTER = re.compile(r"tenant_id\s*=\s*%(?:s|\([^)]*\)s)")
+
+
+def _reads_tenant_scoped_set(src: str) -> bool:
+    """A module that computes a SET from a tenant-scoped table — the census
+    subject. **KEYED ON THE QUERY, NOT THE PROSE (the phase-2 door's F2).**
+    The first version matched the literal `tenant_id = %s` anywhere in the
+    file TEXT, so a docstring that merely mentioned it minted a phantom
+    subject, and a real subject whose query used the named-param form
+    (`tenant_id = %(t)s`) or any other spacing was MISSED — measured live on
+    `notify/restore_reach.py`, a real `fetchall` reader the raw match never
+    saw. This asks the AST instead: a `.fetchall()` call AND the tenant
+    filter in a NON-docstring string constant (the SQL), docstrings
+    subtracted and comments never entering — the same shape
+    `test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW` already uses, one class
+    not one instance."""
+    tree = ast.parse(src)
+    docs = {ast.get_docstring(n, clean=False) for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.ClassDef,
+                              ast.FunctionDef, ast.AsyncFunctionDef))}
+    sql = [n.value for n in ast.walk(tree)
+           if isinstance(n, ast.Constant)
+           and isinstance(n.value, str) and n.value not in docs]
+    fetchall = any(
+        isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "fetchall" for n in ast.walk(tree))
+    return fetchall and any(_TENANT_FILTER.search(q) for q in sql)
+
 
 class TenancyGuard(unittest.TestCase):
     @classmethod
@@ -186,7 +220,16 @@ class TenancyGuard(unittest.TestCase):
         The subjects are found now: any module that both computes a SET
         (`fetchall`) and filters on `tenant_id` must call the guard, or
         be EXEMPT with a written reason. A new one is caught the day it
-        lands."""
+        lands.
+
+        **AND KEYED ON THE QUERY, NOT DOCSTRING PROSE (the door's F2).**
+        Subject detection is `_reads_tenant_scoped_set`, which reads the AST
+        — a `fetchall` call and the tenant filter in the real SQL, with
+        docstrings subtracted — so a reworded docstring no longer drops a
+        subject and the named-param form is no longer missed. Adopting it
+        surfaced `notify/restore_reach.py`, a real reader the raw
+        `tenant_id = %s` match had never seen; it already calls the guard,
+        so the sweep stays green."""
         repo = pathlib.Path(__file__).resolve().parents[3]
         pkg = repo / "packages" / "spine"
         offenders = []
@@ -196,7 +239,7 @@ class TenancyGuard(unittest.TestCase):
             if "/tests/" in rel or rel.endswith("tenancy.py"):
                 continue
             src = f.read_text()
-            if "fetchall()" not in src or "tenant_id = %s" not in src:
+            if not _reads_tenant_scoped_set(src):
                 continue
             subjects += 1
             if rel in EXEMPT:
@@ -250,6 +293,51 @@ class TenancyGuard(unittest.TestCase):
         self.assertEqual([], private,
                          f"{private} read the tenant context directly "
                          "instead of calling the one guard")
+
+
+class CensusDetectionTest(unittest.TestCase):
+    """**THE CENSUS KEYS ON THE QUERY, NOT THE DOCSTRING PROSE (the phase-2
+    door's F2).** No database, so this runs anywhere: it exercises the pure
+    subject-detector `_reads_tenant_scoped_set` on the two shapes the raw
+    `tenant_id = %s` text match got wrong — the RED-first for the cure, made
+    standing. Reverting the detector to `"tenant_id = %s" in src` flips both
+    assertions."""
+
+    def test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED(self):
+        """A real reader whose query filters `tenant_id = %(t)s` never
+        contains the literal `tenant_id = %s`, so the raw-text census was
+        blind to it — measured live on `notify/restore_reach.py`, a
+        `fetchall` reader that DOES call the guard and so was a silent
+        false-negative the sweep never audited. The `assertNotIn` pins that
+        the old match would have MISSED this; the detector now catches it."""
+        param = ('def read(cur, tenant_id):\n'
+                 '    cur.execute("SELECT x FROM spine.t "\n'
+                 '                "WHERE tenant_id = %(t)s", {"t": tenant_id})\n'
+                 '    return cur.fetchall()\n')
+        self.assertNotIn("tenant_id = %s", param,
+                         "the probe must NOT contain the literal, or it does "
+                         "not demonstrate the raw match's blind spot")
+        self.assertTrue(
+            _reads_tenant_scoped_set(param),
+            "a param-form tenant filter is a real subject the raw "
+            "`tenant_id = %s` match dropped — the census would never audit it")
+
+    def test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject(self):
+        """A reword of prose must not change the verdict. When the only
+        `tenant_id = %s` in a file lives in a docstring while the query
+        filters nothing, the module is NOT a tenant-scoped set reader — the
+        raw match minted a phantom subject that a later docstring edit would
+        then silently drop. The `assertIn` pins that the old match WOULD
+        have fired on the prose; the query-only detector does not."""
+        prose = ('def read(cur):\n'
+                 '    """Historically WHERE tenant_id = %s; no longer."""\n'
+                 '    cur.execute("SELECT x FROM spine.t")\n'
+                 '    return cur.fetchall()\n')
+        self.assertIn("tenant_id = %s", prose)
+        self.assertFalse(
+            _reads_tenant_scoped_set(prose),
+            "the literal lived only in the docstring and the query filters "
+            "nothing — a query-only scan must not be fooled by prose")
 
 
 if __name__ == "__main__":

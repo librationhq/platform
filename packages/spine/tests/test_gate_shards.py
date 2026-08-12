@@ -7,41 +7,59 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the SEVEN ways this could lie or wreck each get a witness — in
-# EIGHT test methods, because way 4 takes two. **The count is written
-# out because the last one rotted:** this header said "four witnesses"
-# while five methods ran, and a header that miscounts its own file is
-# the smallest possible instance of the thing this file exists to stop.
+# So the ways this could lie or wreck each get a witness — FOURTEEN test
+# methods now. **The count is written out because it rotted once:** this
+# header said "four witnesses" while five methods ran, and a header that
+# miscounts its own file is the smallest possible instance of the thing
+# this file exists to stop. Keep this list and the count honest.
 #   1. a module assigned to NO shard         → the runner must REFUSE
 #   2. a failing test inside a shard         → the runner must exit RED
 #   3. a partition that drifts between runs  → a flake nobody can reproduce
 #   4. worker 0 drifting off the legacy DB   → the un-sharded path breaking
-#      silently under a change that claimed to leave it alone
-#   5. a module inside a SUBPACKAGE — which `unittest discover` RECURSES
-#      into and this runner's flat glob cannot see → the runner must
-#      REFUSE (measured at tip: RED under discover, GREEN under the
-#      runner, exit 0)
+#      silently under a change that claimed to leave it alone (two methods)
+#   5. a module the flat glob CANNOT SEE that `unittest discover` RUNS —
+#      TWO axes, two methods: a test SUBPACKAGE it recurses into, and a
+#      TestCase or a load_tests hook in the tests package's OWN
+#      __init__.py → REFUSE on either (measured at tip: RED under
+#      discover, GREEN under the runner, exit 0)
 #   6. the container sweep firing from a NESTED run and destroying a
 #      LIVE shard's database while printing OK
 #   7. a SECOND sharded run eating the first's containers inside
-#      `start_db`'s own `docker rm -f` → the runner must REFUSE, and
-#      name the pid holding the lock
+#      `start_db`'s `docker rm -f` → REFUSE and name the REAL holder's
+#      pid; AND a SIGKILLed holder must NOT wedge the gate, the kernel
+#      releases the flock (two methods; the refusal proven against a live
+#      acquirer, not a pid the witness planted into the file itself)
+#   8. a HEAVY name the suite LOST → REFUSE and name it, else the slow
+#      modules quietly stop being spread and one shard carries two
+#   9. SPINE_SHARDS past the module count or the hard cap → CLAMPED, with
+#      a note on stderr (a worker is a postgres container, not a thread)
+#  10. a shard child NOT in its own session → `_die`'s killpg would miss
+#      it and a cancel orphans the unittest processes and the containers
+#  11. a SIGTERM/SIGINT → `_die` kills the shard groups, sweeps, and exits
+#      non-zero — the only cleanup a cancelled run gets
+#
+# Modes 8-11 are the four guards the re-door found shipping CAUGHT BY
+# NOBODY (fix_plan): deleting any one passed green. Each now has a
+# standing witness — the guard removed → the witness RED.
 #
 # SHARD-SAFE BY CONSTRUCTION: nothing here builds a database, binds a
 # port, or writes outside a private `mkdtemp`. The subprocesses it spawns
 # run against a SCRATCH package tree, never the real suite, so this
 # module costs the same whichever worker draws it. **AND NOTHING HERE CAN
-# REACH THE REAL DOCKER**: the two witnesses that provoke a sweep run
+# REACH THE REAL DOCKER**: every witness that could provoke a sweep runs
 # with PATH set to a decoy directory ALONE, so `docker` does not resolve
 # to the real binary at all. A witness for "this could destroy a live
-# container" must not be able to destroy a live container.
-import fcntl
+# container" must not be able to destroy a live container. The two
+# witnesses that send real signals spawn a child that self-caps and wait
+# on it with a timeout, so a cancel witness cannot itself hang.
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -63,6 +81,57 @@ class ScratchCase(unittest.TestCase):
     def test_scratch(self):
         {verdict}
 """
+
+#: A tests-package `__init__.py` the runner must REFUSE: a real TestCase
+#: `unittest discover` RUNS and the flat glob cannot see. (A `load_tests`
+#: hook is the other shape of the same divergence; the guard catches both.)
+NONTRIVIAL_INIT = """import unittest
+
+
+class InInit(unittest.TestCase):
+    def test_defined_in_the_package_init(self):
+        self.fail("a test in the package __init__ ran")
+"""
+
+#: Records whether the shard child is a SESSION LEADER (pid == its own
+#: process-group id). `start_new_session=True` in run_shard makes the
+#: `unittest` child call setsid and lead its own group; drop the flag and
+#: it inherits the runner's group and this records unequal. It never FAILS
+#: — it RECORDS — so the run is GREEN either way and the witness reads the
+#: fact out of band, which is what makes it a mutation witness of the flag.
+PGID_MODULE = """import os
+import unittest
+
+
+class PgidCase(unittest.TestCase):
+    def test_record_session_leadership(self):
+        open(os.environ["PGID_WITNESS"], "w").write(
+            f"{os.getpid()} {os.getpgid(0)}")
+"""
+
+#: Announces its pid, then BLOCKS on a release file — hard-capped so it can
+#: never hang a witness. Used to hold a runner's flock open (the by-name
+#: and no-wedge lock witnesses) and to give the signal handler a live child
+#: group to kill.
+BLOCK_MODULE = """import os
+import time
+import unittest
+
+
+class BlockCase(unittest.TestCase):
+    def test_block_until_released(self):
+        open(os.environ["CHILD_PID"], "w").write(str(os.getpid()))
+        deadline = time.time() + 45
+        while time.time() < deadline:
+            if os.path.exists(os.environ["RELEASE"]):
+                return
+            time.sleep(0.05)
+"""
+
+#: A plain passing module — restores test_scratch.py after a witness has
+#: swapped in a blocking one, so a lock re-run is fast and hermetic rather
+#: than waiting on the previous body's cap.
+PASSING_MODULE = SCRATCH.format(verdict="self.assertTrue(True)")
 
 
 def _scratch(verdict: str = "self.assertTrue(True)", *,
@@ -117,6 +186,37 @@ def _decoy_docker(root: pathlib.Path):
     shim.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{log}"\n')
     shim.chmod(0o755)
     return bin_dir, log
+
+
+def _wait_for(path: pathlib.Path, timeout: float) -> str:
+    """Block until `path` exists and is non-empty; return its text. Keeps
+    the signal and lock witnesses deterministic — they act only once the
+    child they depend on is provably alive, never on a sleep-and-hope."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists() and (text := path.read_text().strip()):
+            return text
+        time.sleep(0.02)
+    raise AssertionError(f"{path} never appeared within {timeout}s")
+
+
+def _wait_gone(pid: int, timeout: float) -> bool:
+    """True once `pid` is no longer a live process (killed and reaped)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def _killpg_quietly(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 class PartitionTest(unittest.TestCase):
@@ -291,6 +391,41 @@ class TraversalTest(unittest.TestCase):
             f"\n{refused.stdout}\n{refused.stderr}")
         self.assertIn("SUBPACKAGE", refused.stdout + refused.stderr)
 
+    def test_a_NONTRIVIAL_package_INIT_makes_it_REFUSE(self):
+        """**THE SECOND DIVERGENCE AXIS, ONE OVER FROM THE SUBPACKAGE.** A
+        TestCase — or a `load_tests` hook — in the tests package's OWN
+        `__init__.py` is RUN by `unittest discover` (it imports the start
+        package and honours its load_tests) and INVISIBLE to the runner's
+        flat glob, which never names `__init__` as a module. `check_complete`
+        is as blind to it as to the subpackage, and for the same reason: it
+        audits this discovery against a partition OF this discovery. Measured
+        at tip 2026-08-12: RED under discover, GREEN under the runner, exit 0.
+        Both halves measured, as the subpackage witness measures both.
+        """
+        root = _scratch()
+        (root / "packages" / "spine" / "tests" / "__init__.py").write_text(
+            NONTRIVIAL_INIT)
+
+        seen_by_discover = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover",
+             "-s", "packages/spine/tests", "-t", "."],
+            cwd=root, text=True, capture_output=True, timeout=120)
+        self.assertNotEqual(
+            seen_by_discover.returncode, 0,
+            "`unittest discover` no longer RUNS a TestCase defined in the "
+            "package __init__ — check the Python version's discovery rules "
+            "before deleting anything")
+        self.assertIn("a test in the package __init__ ran",
+                      seen_by_discover.stdout + seen_by_discover.stderr)
+
+        refused = _run(root)
+        self.assertNotEqual(
+            refused.returncode, 0,
+            "A TEST IN THE PACKAGE __init__ IS INVISIBLE TO THE GATE AND THE "
+            f"GATE SAID NOTHING — it is decorative:\n{refused.stdout}"
+            f"\n{refused.stderr}")
+        self.assertIn("NON-TRIVIAL", refused.stdout + refused.stderr)
+
 
 class SweepGuardTest(unittest.TestCase):
     """**THE SWEEP MUST NEVER EAT A LIVE SHARD'S DATABASE.**
@@ -340,48 +475,229 @@ class SweepGuardTest(unittest.TestCase):
             "N leaked containers per run is back")
 
 
-class ConcurrencyLockTest(unittest.TestCase):
-    def test_a_SECOND_sharded_run_REFUSES_and_NAMES_the_holder(self):
-        """**TWO SHARDED RUNS DESTROY EACH OTHER SILENTLY.** They share
-        the container names, and `start_db()` opens with `docker rm -f`,
-        so the second run deletes the first's databases mid-test — and
-        the wreckage arrives as ordinary-looking test failures in a run
-        that was, until then, correct.
+class GuardWitnessTest(unittest.TestCase):
+    """**THE FOUR GUARDS THE RE-DOOR FOUND SHIPPING CAUGHT BY NOBODY**
+    (fix_plan, the sharded-gate re-door correction): the HEAVY guard, the
+    SPINE_SHARDS clamp, the `start_new_session` flag, and the signal
+    handler each shipped UNwitnessed — deleting any one passed green. Two
+    of them are the only thing between a cancelled run and orphaned
+    unittest processes and postgres containers, which is precisely the
+    failure sharding makes invisible. Each now has a standing witness: the
+    guard removed → RED here.
+    """
 
-        It REFUSES rather than blocks: a gate that quietly waits is
-        indistinguishable from a gate that is slow, and the useful thing
-        to tell a human is which pid to go and find. Both halves are
-        measured — lock held → refused by name; same tree, lock free →
-        runs — because a refusal alone could mean the tree is broken.
+    def test_a_LOST_heavy_module_makes_a_real_gate_REFUSE(self):
+        """HEAVY spreads the slow modules across workers so one shard does
+        not carry two; a name it lists that the suite no longer has rots
+        silently — nothing fails, the ceiling just rises. The guard refuses
+        and NAMES the lost module, for the REAL gate only, so this uses an
+        its_own_repo copy and DELETES one HEAVY file it would have written.
+        """
+        root = _scratch(its_own_repo=True)
+        lost = statespec_shards.HEAVY[0]
+        (root / "packages" / "spine" / "tests" / f"{lost}.py").unlink()
+        ran = _run(root, runner=root / "evals" / RUNNER.name,
+                   SPINE_SHARD_LOCK=str(root / "lock"))
+        self.assertNotEqual(
+            ran.returncode, 0,
+            "a real gate did NOT refuse when HEAVY named a module the suite "
+            f"no longer has:\n{ran.stdout}\n{ran.stderr}")
+        self.assertIn("HEAVY", ran.stdout + ran.stderr)
+        self.assertIn(lost, ran.stdout + ran.stderr,
+                      "the refusal does not name the lost module, so the "
+                      "maintainer is told nothing to fix")
+
+    def test_SPINE_SHARDS_is_CLAMPED_to_the_module_count_with_a_note(self):
+        """A worker is a postgres container, not a thread; SPINE_SHARDS past
+        the module count (or the hard cap) would spawn empty shards and idle
+        containers. The clamp lands the count AND prints a note on stderr —
+        and a note nobody witnesses is one a later hand deletes with the
+        clamp. Asks for far too many workers, reads the clamp back out of
+        the summary and the note. The its_own_repo tree has 6 modules, so
+        99 → 6; PATH is a decoy so the real-gate sweep cannot reach docker.
         """
         root = _scratch(its_own_repo=True)
         bin_dir, _log = _decoy_docker(root)
-        runner, lock = root / "evals" / RUNNER.name, root / "lock"
+        ran = _run(root, runner=root / "evals" / RUNNER.name,
+                   SPINE_SHARDS="99", SPINE_SHARD_LOCK=str(root / "lock"),
+                   PATH=str(bin_dir))
+        self.assertEqual(ran.returncode, 0,
+                         f"the clamped run did not pass:\n{ran.stdout}"
+                         f"\n{ran.stderr}")
+        self.assertIn("across 6 workers", ran.stdout,
+                      "SPINE_SHARDS=99 was not clamped to the 6 modules — the "
+                      f"runner would spawn empty shards:\n{ran.stdout}")
+        self.assertIn("clamped to 6", ran.stderr,
+                      "the clamp fired but printed no note; a silent clamp is "
+                      f"one a later hand deletes unnoticed:\n{ran.stderr}")
 
-        held = open(lock, "a+")
-        self.addCleanup(held.close)
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        held.write(f"{os.getpid()}\n")
-        held.flush()
+    def test_each_shard_child_is_its_OWN_SESSION_so_killpg_reaches_it(self):
+        """`run_shard` starts every child with `start_new_session=True`, so
+        the `unittest` child leads its own process group and `_die`'s
+        `killpg(child_pid, …)` reaches its whole tree (unittest, psql, the
+        docker CLI) on a cancel. Drop the flag and the child inherits the
+        RUNNER's group: `killpg(child_pid)` finds no group by that id, the
+        handler kills nothing, and a Ctrl-C orphans the processes and the
+        containers. The scratch RECORDS its session leadership rather than
+        asserting it, so the run is GREEN whatever the flag does and the
+        witness reads the fact from the file — a mutation witness, not a
+        pass/fail one.
+        """
+        root = _scratch()
+        (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+            PGID_MODULE)
+        witness = root / "pgid.txt"
+        ran = _run(root, PGID_WITNESS=str(witness))
+        self.assertEqual(ran.returncode, 0, f"{ran.stdout}\n{ran.stderr}")
+        self.assertTrue(witness.exists(),
+                        "the scratch child never recorded — it may not have "
+                        f"run at all:\n{ran.stdout}\n{ran.stderr}")
+        pid, pgid = witness.read_text().split()
+        self.assertEqual(
+            pid, pgid,
+            "the shard child is NOT its own session leader (pid != pgid), so "
+            "start_new_session=True is gone and `_die`'s killpg would miss "
+            "the child — a cancelled run leaks its unittest processes and "
+            "its containers")
 
-        refused = _run(root, runner=runner, PATH=str(bin_dir),
-                       SPINE_SHARD_LOCK=str(lock))
+    def test_a_SIGNAL_kills_the_shard_group_and_sweeps_then_exits_loudly(self):
+        """`run_evals` caps the suite with `subprocess.run(timeout=…)`, which
+        SIGTERMs; a Ctrl-C SIGINTs. `_die` catches both, kills the shard
+        groups, sweeps, and exits non-zero — the only thing between a
+        cancelled run and orphaned processes holding ports and containers.
+        Nobody witnessed it, so deleting the handler passed green. Starts a
+        real child that BLOCKS, signals the runner, and proves the handler
+        fired, named the group it killed, and left no live child. Bounded
+        tightly: the child self-caps at 45s and every wait has a timeout.
+        """
+        root = _scratch()
+        (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+            BLOCK_MODULE)
+        child_pid_file, release = root / "childpid", root / "release"
+        proc = subprocess.Popen(
+            [sys.executable, str(RUNNER)], cwd=root, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            start_new_session=True,
+            env=dict(os.environ, SPINE_TESTS_ROOT=str(root), SPINE_SHARDS="1",
+                     SPINE_SHARD_LOCK=str(root / "lock"),
+                     CHILD_PID=str(child_pid_file), RELEASE=str(release)))
+        self.addCleanup(lambda: release.write_text("x"))
+        self.addCleanup(lambda: _killpg_quietly(proc.pid))
+        try:
+            child_pid = int(_wait_for(child_pid_file, timeout=30))
+            proc.send_signal(signal.SIGINT)
+            out, err = proc.communicate(timeout=30)
+        except Exception:
+            proc.kill()
+            raise
+        self.assertNotEqual(proc.returncode, 0,
+                            "the runner caught SIGINT and still exited 0 — the "
+                            f"handler did not fire:\n{out}\n{err}")
+        self.assertIn("signal", out + err)
+        self.assertIn("shard group", out + err,
+                      f"the handler did not report the kill:\n{out}\n{err}")
+        self.assertTrue(
+            _wait_gone(child_pid, timeout=6),
+            f"the shard child {child_pid} survived the signal — killpg did "
+            "not reach it, so a cancelled run orphans it")
+
+
+class ConcurrencyLockTest(unittest.TestCase):
+    def _spawn_holder(self, root):
+        """Start a REAL gate that TAKES the lock via `take_the_lock` and then
+        BLOCKS holding it (its scratch shard waits on a release file).
+        Returns once the lockfile actually carries the holder's OWN pid — so
+        a refusal we then provoke is answering a real acquirer, not a pid
+        this test wrote by hand. **That was the old witness's hole:** it
+        populated the lockfile itself, proving only that the refusal echoes
+        whatever the file says, never that a real second run puts it there.
+        """
+        (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+            BLOCK_MODULE)
+        bin_dir, _log = _decoy_docker(root)
+        lock, release = root / "lock", root / "release"
+        # DEVNULL, not PIPE: the holder's output is asserted nowhere (only
+        # the lockfile and the SECOND run's output are), and an undrained
+        # PIPE would leak its fds until GC — a ResourceWarning in a spine
+        # witness. The holder still writes its pid to the LOCKFILE.
+        holder = subprocess.Popen(
+            [sys.executable, str(root / "evals" / RUNNER.name)], cwd=root,
+            text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            env=dict(os.environ, SPINE_TESTS_ROOT=str(root), SPINE_SHARDS="1",
+                     SPINE_SHARD_LOCK=str(lock), PATH=str(bin_dir),
+                     CHILD_PID=str(root / "childpid"), RELEASE=str(release)))
+        self.addCleanup(lambda: release.write_text("x"))
+        self.addCleanup(holder.wait)
+        self.addCleanup(lambda: _killpg_quietly(holder.pid))
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if lock.exists() and lock.read_text().strip() == str(holder.pid):
+                return holder, lock, bin_dir
+            if holder.poll() is not None:
+                self.fail(f"the holder (pid {holder.pid}) exited "
+                          f"[{holder.returncode}] before holding the lock")
+            time.sleep(0.02)
+        self.fail("the holder never wrote its pid into the lockfile")
+
+    def test_a_REAL_holder_populates_the_lock_and_the_refusal_NAMES_its_pid(self):
+        """**TWO SHARDED RUNS DESTROY EACH OTHER SILENTLY.** They share the
+        container names and `start_db()` opens with `docker rm -f`, so the
+        second deletes the first's databases mid-test — the wreckage arrives
+        as ordinary-looking test failures in a run that was correct until
+        then. It REFUSES rather than blocks (a gate that waits looks like a
+        gate that is slow) and NAMES the pid to go and find. Witnessed
+        against a REAL first acquirer whose own `take_the_lock` wrote the
+        pid; both halves measured — held → refused by that pid, gone → runs.
+        """
+        root = _scratch(its_own_repo=True)
+        holder, lock, bin_dir = self._spawn_holder(root)
+        refused = _run(root, runner=root / "evals" / RUNNER.name,
+                       PATH=str(bin_dir), SPINE_SHARD_LOCK=str(lock))
         self.assertNotEqual(
             refused.returncode, 0,
-            "A SECOND SHARDED RUN STARTED WHILE ONE HELD THE LOCK — the two "
-            f"are now deleting each other's databases:\n{refused.stdout}")
+            "a SECOND sharded run started while a REAL holder held the lock — "
+            f"the two are now deleting each other's databases:\n{refused.stdout}")
         self.assertIn("REFUSING TO RUN", refused.stderr)
-        self.assertIn(str(os.getpid()), refused.stderr,
-                      "the refusal does not name the holder's pid, so it "
+        self.assertIn(str(holder.pid), refused.stderr,
+                      "the refusal did not name the REAL holder's pid, so it "
                       "tells the human nothing they can act on")
 
-        fcntl.flock(held, fcntl.LOCK_UN)
-        allowed = _run(root, runner=runner, PATH=str(bin_dir),
-                       SPINE_SHARD_LOCK=str(lock))
+        (root / "release").write_text("x")
+        holder.wait(timeout=30)
+        (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+            PASSING_MODULE)
+        allowed = _run(root, runner=root / "evals" / RUNNER.name,
+                       PATH=str(bin_dir), SPINE_SHARD_LOCK=str(lock))
         self.assertEqual(
             allowed.returncode, 0,
-            "with the lock FREE the same run still failed — the refusal "
+            "with the holder gone the same run still failed — the refusal "
             f"above proves nothing:\n{allowed.stdout}\n{allowed.stderr}")
+
+    def test_a_SIGKILLED_holder_does_NOT_wedge_the_gate(self):
+        """**A lock that outlived its holder would wedge every future run.**
+        `run_evals` caps with `subprocess.run(timeout=…)`, whose path is
+        `process.kill()` — SIGKILL, which no handler catches. The gate must
+        not deadlock when that happens, and it does not: `flock` is released
+        by the KERNEL when the holding process dies, however it dies. Proven:
+        hold the lock in a real gate, SIGKILL its group, and watch the next
+        run be ADMITTED rather than refused by a ghost.
+        """
+        root = _scratch(its_own_repo=True)
+        holder, lock, bin_dir = self._spawn_holder(root)
+        _killpg_quietly(holder.pid)
+        holder.wait(timeout=30)
+        (root / "release").write_text("x")   # free the orphaned shard child
+        (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+            PASSING_MODULE)
+        admitted = _run(root, runner=root / "evals" / RUNNER.name,
+                        PATH=str(bin_dir), SPINE_SHARD_LOCK=str(lock))
+        self.assertEqual(
+            admitted.returncode, 0,
+            "a SIGKILLed holder WEDGED the gate — the flock was not released "
+            f"and every future run now refuses a ghost:\n{admitted.stdout}"
+            f"\n{admitted.stderr}")
+        self.assertIn("GREEN", admitted.stdout)
 
 
 if __name__ == "__main__":

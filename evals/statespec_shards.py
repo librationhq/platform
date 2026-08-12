@@ -189,6 +189,17 @@ def discover() -> list[str]:
     plumbing for a shape that does not exist. Whoever adds the first one is
     told at the door, before any container builds, that this runner must
     learn dotted module names first.
+
+    **AND THE SECOND DIVERGENCE AXIS, ONE DIRECTION OVER: the tests
+    package's OWN `__init__.py`.** A TestCase — or a `load_tests` hook — in
+    `packages/spine/tests/__init__.py` ITSELF is RUN by `unittest discover`
+    (it imports the start package and honours its load_tests) and INVISIBLE
+    to this flat glob, which never names `__init__` as a module. It is the
+    same blind spot as the subpackage, one axis over, and `check_complete`
+    is as blind to it as to the first — both compare this discovery to a
+    partition OF this discovery. Same cure: a LOUD STOP, because the file is
+    0 bytes today and dotted-name plumbing for a hook nobody has written is
+    the wrong shape. The check below refuses the moment it is non-trivial.
     """
     if subpkgs := sorted(p.parent.name for p in TESTS.glob("*/__init__.py")):
         raise SystemExit(
@@ -198,6 +209,23 @@ def discover() -> list[str]:
             "not, so those tests would be silently missing from the gate "
             "while it printed GREEN. Teach discover() and partition() dotted "
             "module names before adding one.")
+    init = TESTS / "__init__.py"
+    if init.exists() and (runnable := sorted(
+            n.name for n in ast.walk(
+                ast.parse(init.read_text(encoding="utf-8"), filename=str(init)))
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and (n.name == "load_tests" or n.name.startswith("test_")))):
+        raise SystemExit(
+            f"statespec-shards: ✗ REFUSING TO RUN — the package __init__ "
+            f"{init} is NON-TRIVIAL ({runnable}). `unittest discover -t .` "
+            "RUNS a TestCase or a load_tests hook defined in the tests "
+            "package's OWN __init__.py; this runner names modules by a flat "
+            "glob and never loads the __init__ as a test module, so those "
+            "tests would be MISSING from the gate while it printed GREEN — "
+            "the SECOND divergence axis, and check_complete is as blind to it "
+            "as to the first. Move them into a test*.py module (measured "
+            "2026-08-12: a failing TestCase in __init__.py reads RED under "
+            "`unittest discover` and GREEN here at tip).")
     modules = []
     for path in sorted(TESTS.glob(GLOB)):
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -251,6 +279,16 @@ def take_the_lock() -> None:
     Not a queue: the second run does not wait, it stops and says whose pid
     to look for. Blocking would make a wrecked machine look like a slow one,
     and the honest thing to tell a human is which process to go and find.
+
+    **LOCK-PATH RESIDUALS, NAMED NOT FIXED — the threat model is a dev box
+    and a CI runner, not a shared multi-user host.** The default lives at a
+    FIXED /tmp path in a world-writable directory; `open(LOCK, "a+")`
+    FOLLOWS a symlink planted at that path; and a lockfile PRE-CREATED by a
+    FOREIGN OWNER is opened as-is (we would flock it and write our pid into
+    someone else's file, or fail on its permissions). Hardening — a per-user
+    runtime dir, `O_NOFOLLOW`, an owner check — is real but disproportionate
+    here, and SPINE_SHARD_LOCK already lets a caller move the lock somewhere
+    private if the host is actually hostile.
     """
     global _LOCK_FH
     fh = open(LOCK, "a+")
@@ -346,6 +384,13 @@ def main() -> int:
     # **A RENAMED HEAVY MODULE FAILS NOTHING — it just stops being spread,
     # and the shard ceiling rises with nobody told.** The list is a hint,
     # which is exactly why it rots silently; a hint that is checked cannot.
+    # **THIS CHECK IS ONE-DIRECTIONAL, AND THE OTHER DIRECTION IS THE
+    # LIKELIER ROT (named, not fixed):** it catches a HEAVY name the suite
+    # LOST, but a NEW slow module nobody added to HEAVY is silent — it just
+    # stacks behind another slow one and lengthens a shard. Catching that
+    # needs a ground truth for "slow" (a per-module start_db() count or a
+    # timing budget), which is a founder call, not a proxy this file may
+    # invent; owned here rather than left to be re-discovered.
     if REAL_SUITE and (lost := sorted(set(HEAVY) - set(modules))):
         raise SystemExit(
             f"statespec-shards: ✗ REFUSING TO RUN — HEAVY names {lost}, "
@@ -376,34 +421,42 @@ def main() -> int:
           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
     wall = time.monotonic()
     results = []
-    with ThreadPoolExecutor(max_workers=n) as pool:
-        futures = [pool.submit(run_shard, i + 1, shard)
-                   for i, shard in enumerate(shards)]
-        for future in as_completed(futures):
-            worker, mods, proc, seconds = future.result()
-            ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
-            ok = proc.returncode == 0
-            print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
-                  f"{ran:>4} tests  {seconds:7.1f}s  "
-                  f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
-            if not ok:
-                tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
-                print("    " + "\n    ".join(tail))
-            results.append((worker, ran, seconds, ok))
+    # **THE SWEEP MUST RUN ON THE WAY OUT, HOWEVER WE LEAVE.** `_die` covers
+    # SIGTERM/SIGINT, but a bare exception in the pool — a `future.result()`
+    # re-raising a worker's crash, a bug in the summary below — would skip
+    # the sweep and leak N containers, the exact resource it exists to
+    # reclaim. A `finally` is the one path that covers the normal return,
+    # the raise, and the signal's SystemExit alike (the last makes it an
+    # idempotent second `docker rm -f`, which is harmless).
+    try:
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            futures = [pool.submit(run_shard, i + 1, shard)
+                       for i, shard in enumerate(shards)]
+            for future in as_completed(futures):
+                worker, mods, proc, seconds = future.result()
+                ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
+                ok = proc.returncode == 0
+                print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
+                      f"{ran:>4} tests  {seconds:7.1f}s  "
+                      f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
+                if not ok:
+                    tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
+                    print("    " + "\n    ".join(tail))
+                results.append((worker, ran, seconds, ok))
 
-    results.sort()
-    total_tests = sum(r[1] for r in results)
-    times = [r[2] for r in results]
-    # A shard that ran NOTHING is a shard whose silence reads like a pass.
-    ok = all(r[3] for r in results) and total_tests > 0
-    print(f"statespec-shards: {'GREEN ✅' if ok else 'RED ❌'} · "
-          f"{len(modules)} modules · {total_tests} tests · "
-          f"{n} shards · wall {time.monotonic() - wall:.1f}s · "
-          f"per-shard {'/'.join(f'{t:.1f}' for t in times)}s "
-          f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
-
-    sweep()
-    return 0 if ok else 1
+        results.sort()
+        total_tests = sum(r[1] for r in results)
+        times = [r[2] for r in results]
+        # A shard that ran NOTHING is a shard whose silence reads like a pass.
+        ok = all(r[3] for r in results) and total_tests > 0
+        print(f"statespec-shards: {'GREEN ✅' if ok else 'RED ❌'} · "
+              f"{len(modules)} modules · {total_tests} tests · "
+              f"{n} shards · wall {time.monotonic() - wall:.1f}s · "
+              f"per-shard {'/'.join(f'{t:.1f}' for t in times)}s "
+              f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
+        return 0 if ok else 1
+    finally:
+        sweep()
 
 
 if __name__ == "__main__":
