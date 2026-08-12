@@ -16,6 +16,28 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ PHASE 2 ADMITTED (9750405) — the sealed record is a read surface;
+> phase 2b may build.** Every claim re-derived or driven live: a broken
+> chain renders BREAKAGE (alarm-red only there, no cascade from a
+> single-column forge); the export round-trips verify_export; the
+> reader-role blindness is a live assertion; the tenancy + flake cures
+> verified (unset GUC → loud refusal not empty; the widened-CAS mutation
+> still RED two ways). Four minor findings, TWO CURED HERE: the
+> app.py:340/357→342/359 citation the F5 sweep missed on console_api's
+> sibling; and — addressing the door's F2 (the census flags ledger.py by
+> matching PROSE in its docstring, so a reword + a later guard-removal
+> would pass green) — a BEHAVIOURAL witness proving read_ledger refuses
+> an unset GUC on a card that HAS a chain (sabotage-verified: guard
+> removed → RED). QUEUED (small): the census's subject-detection should
+> key on the real query not docstring prose — the tenancy-guard's own
+> next pass; a standing cross-tenant flat-404 witness (driven-live-
+> confirmed, collapses by construction). **NEXT: PHASE 2B — the notice/
+> case read** (the triad owner·approval·expiry · per-person per-channel
+> rungs with gateway_accepted as the stated ceiling · the three-signal
+> presumed/confirmed/withheld · the confession linkage · the ledger's
+> fates + correction body). Phase 3 (the acting surfaces + the freeze
+> switch) stays blocked on founder A7 + the auth ruling.
+
 > **⚔ RESTORE-REACH DOOR: REFUSE on the record → CURED (F4-F7 in code
 > by the cure builder; F1-F3 here, mine).**
 > **F1 CORRECTION — 3c9d4b5's message stated the discriminator

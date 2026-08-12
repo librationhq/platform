@@ -7,7 +7,7 @@ building at once and `app.py` is the file they would both edit. Every console
 route from here on lands in this file, so the shared surface is exactly ONE
 line in `app.py` (`app.include_router(console_router)`) instead of one hunk
 per route. The two routes that already exist there (`/api/console/queue`,
-`/api/console/cards/{card_id}/evidence`, `app.py:340` and `:357`) are left
+`/api/console/cards/{card_id}/evidence`, `app.py:342` and `:359`) are left
 where they are — moving them would be a large diff in the shared file to buy
 tidiness, which is the trade this boundary exists to refuse.
 

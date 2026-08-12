@@ -301,6 +301,44 @@ class ConsoleLedgerTest(unittest.TestCase):
                                 f"SELECT 1 FROM spine.{table} LIMIT 1")
 
     # ── 4 · the flat refusal ───────────────────────────────────────────────
+    def test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY(self):
+        """`spine.events` is FORCE-RLS: on a connection whose `app.tenant_id`
+        GUC is unset, RLS returns ZERO rows, and a reader that trusted that
+        would report a card's WHOLE sealed chain as "nothing sealed yet" —
+        zero rows mistaken for good news, the one shape the tenancy census
+        exists to prevent. `read_ledger` calls `assert_session_tenant`, so
+        the unset GUC is refused LOUDLY (naming `app.tenant_id`) instead.
+
+        This is the BEHAVIOURAL teeth for that guard: the census flags
+        `ledger.py` as a subject today, but by matching prose in its
+        docstring — reword the docstring and the census drops it, and only
+        THEN removing the assert would pass green (the phase-2 door's F2).
+        This witness depends on neither the docstring nor the census: it
+        drives the refusal on a real card that HAS a sealed chain, so a
+        silent-empty regression cannot hide behind 'the card was empty
+        anyway'."""
+        card = self._sealed_card()  # a real chain exists for this card
+        bare = psycopg.connect(db_util.DSN, autocommit=True)  # GUC unset
+        try:
+            with self.assertRaises(ValueError) as caught:
+                read_ledger(bare, tenant_id=TENANT, card_id=card)
+            self.assertIn("app.tenant_id", str(caught.exception),
+                          "the refusal does not name the GUC an operator "
+                          "must set — a psycopg error that never says "
+                          "app.tenant_id tells them nothing")
+            # And prove the counterfactual is real: WITH the GUC set, the
+            # very same read returns the chain. Absent this, an assert that
+            # always raised would pass the line above for the wrong reason.
+            with bare.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (TENANT,))
+            self.assertGreater(len(read_ledger(
+                bare, tenant_id=TENANT, card_id=card).entries), 0,
+                "the same read read empty even WITH the tenant set — the "
+                "refusal was masking a real read failure, not RLS")
+        finally:
+            bare.close()
+
     def test_both_card_ROUTES_refuse_FLAT_with_no_enumeration_oracle(self):
         """A fabricated id and a real-but-unsealed card get the SAME words.
 
