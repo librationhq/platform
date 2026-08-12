@@ -44,7 +44,25 @@ sorted; checked items are pruned once their proof is in the record.*
 > `compose.py:30-43`, held off by lineage ("nothing writes one yet").
 > NEXT: land the escalation cure pass (below), then reassess the frontier.
 
-> **✅ THE ESCALATION CURE PASS — DONE + verified (this commit, gate-green).**
+> **⚠ CI IS BILLING-DEAD (found 2026-08-12 ~19:40 IST, needs YOUR hand):**
+> every `ai-code-gates` run today (15/15 visible, 03:53Z→14:06Z) FAILED in
+> ~5s with GitHub's own annotation: *"The job was not started because
+> recent account payments have failed or your spending limit needs to be
+> increased"* — the account's Billing & plans, not code (zero steps ran;
+> the workflow file itself drift-checks ✓ against the constitution).
+> Every one of today's landings ran the FULL local oracle-gated chain
+> (a RED cannot commit), so nothing unverified is on main — but the
+> independent CI belt is OFF until billing is fixed. The same class as
+> the resolved 2026-06-30 episode. One click on your side re-arms it.
+
+> **✅ THE ESCALATION CURE PASS — LANDED GREEN at `0f93163` (the gated
+> chain's own tail: RESULT: GREEN ✅ → committed → pushed). Its first run
+> went honestly RED on two self-inflicted counts — the F4 comment's "go
+> RED" read as a raw colour literal by the design guard (reworded), and a
+> direct `.gitignore` edit that diverged from its drift-guarded EXECUTABLE
+> source in 3_Engineering.md (reverted — a .DS_Store nit does not warrant
+> a constitutional edit; the block is your hand). The gate held both
+> times; nothing landed until green.**
 > All six safety-fork-#2 findings cured. **F1 (the load-bearing one)** — a
 > real cross-tenant witness now guards the ONE person-data isolation
 > predicate: it seeds a genuine second campus ("Rival College" with
