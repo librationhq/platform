@@ -409,8 +409,17 @@ export function ConsoleShell() {
               meets (most-important-first). Like the rail's send-posture it is
               a READ, so it stands whether or not anyone is signed in — the
               acting-plane guard gates acts, never reads; and when it is empty
-              it is §7.1's near-dark calm, not filler. */}
-          <Escalations />
+              it is §7.1's near-dark calm, not filler.
+
+              **THE SEAT TRAVELS INTO IT SINCE R4a**, for the case-room's own
+              reason: each task now carries the RESOLVE act, the act names the
+              human who closes it, and a row offers no ceremony at all when
+              nobody is signed in (DON'T 11). It is only a LABEL — the
+              resolver the server records comes from the signed cookie, never
+              from this prop. (This read is itself gated (R3), so a signed-out
+              browser meets the amber admission rather than a row; the prop
+              still travels because the seat can go while the page is open.) */}
+          <Escalations seat={seat.at === 'in' ? seat.who : null} />
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature

@@ -43,6 +43,14 @@ operator's seat, and the gate is what makes serving a person's ref there
 honest. §6's deferred SSO is still deferred for the aggregates; it was never
 deferrable on this one.
 
+**AND SINCE R4a THAT SURFACE HAS AN ACT ON IT** — `POST
+/api/console/escalations/{task_id}/resolve`, the same council's ruling (a),
+behind the same `require_operator` and fed the same `operator.handle`. So the
+one person-naming read and the one act taken on a person's task sit behind
+one guard, which is the shape R3 was already reaching for: what a witnessed
+seat may SEE about an unreached person and what it may DO about them are the
+same seat's business and nobody else's.
+
 **`/send-posture` STAYS OPEN and is worth naming beside it**, because it does
 carry a wider posture than the queue's: it reports whether the campus's sends
 are frozen and names the human who threw the switch — operational intelligence
@@ -68,6 +76,7 @@ from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.lifecycle import withdraw_from_approved_notice
+from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.proof.export import export_card
 
 router = APIRouter(prefix="/api/console", tags=["console"])
@@ -93,6 +102,18 @@ _FLAT_MISS_NOTICE = ("no notice record is readable for that card from this "
                      "seat — it may not exist, may belong to another campus, "
                      "or may carry no notice yet. This refusal does not say "
                      "which, deliberately.")
+
+#: The last inch's own flat miss (R4a). FLAT for a reason the siblings do not
+#: all share: this route's ids point at a PERSON — a task is one named,
+#: unreached human — so a refusal that distinguished "no such task" from "a
+#: task in another campus" would let a witnessed seat at one campus confirm
+#: that some other campus is failing to reach somebody. **AND IT NAMES
+#: NOBODY:** not the person, not the campus, not the owner. The 409 one route
+#: down is the only refusal that says anything about a real task, and it says
+#: it about the OPERATOR who already walked it, never about the person.
+_FLAT_MISS_TASK = ("no open last-inch task is readable for that id from this "
+                   "seat — it may not exist or may belong to another campus. "
+                   "This refusal does not say which, deliberately.")
 
 
 # ponytail: `app.py` has the identical pair. It is not imported from there
@@ -188,13 +209,12 @@ def console_escalations(
     `_conn` sets it from `SPINE_TENANT_ID`, so that branch is unreachable
     here and a witnessed seat gets the list or nothing.
 
-    **WHERE THE 'WORK IT' ACT PLUGS IN — NAMED, NOT BUILT (the next arc).**
-    Resolving a task (marking a person reached by hand → `restore_reach_tasks.
-    resolved_at`) is a named human's deed, so it lands as a POST behind this
-    same dependency fed `operator.handle` — the exact shape
-    `console_withdraw_notice` below already carries for safety fork #1. This
-    read is the surface it will act on; it takes no acts and offers no path
-    to one.
+    **THE 'WORK IT' ACT IS BUILT, AND IT IS `console_resolve_escalation`
+    BELOW (R4a, ruled the same council).** This docstring used to name it as
+    the next arc's; it landed on the shape it predicted — a POST behind this
+    same dependency, fed `operator.handle`. THIS read still takes no acts:
+    it carries `task_id` so the surface can name the row the human closes,
+    and nothing more of the person than it ever did.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -465,3 +485,114 @@ def console_approve_notice(
     # re-asking — it is the server's own answer, never the client's claim.
     return {"approval_id": approval_id, "state": "approved",
             "approved_by": operator.handle}
+
+
+# ── THE LAST INCH IS CLOSED BY A NAME — the resolve act (R4a) ────────────────
+class ResolveIn(BaseModel):
+    """The resolve body — a REASON, and only a reason.
+
+    **THE RESOLVER IS NOT HERE AND CANNOT BE**, the third time this file
+    states it and for the same reason (`WithdrawIn`, `ApproveIn`,
+    `session.py::LoginIn`): the name is the session's witnessed operator, and
+    a body that even TRIES to name a resolver is REFUSED (`extra="forbid"` →
+    422) rather than silently dropped. It matters most here of the three. A
+    resolve is a human's CLAIM to have reached a person the machine could
+    not — the one act in the product whose entire evidence is that a named
+    human says so — and quietly re-attributing that claim to whoever happens
+    to hold the cookie would put a walk nobody took under a name that never
+    took it.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/escalations/{task_id}/resolve")
+def console_resolve_escalation(
+    task_id: uuid.UUID, body: ResolveIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN CLOSES THE LAST INCH** (founder ruling R4a, frontier
+    council 2026-08-12: *"the RESOLVE act behind require_operator — named
+    human closes the last inch, reasoned, sealed — the withdraw precedent"*).
+
+    The read above surfaces the people the machine did not reach. This is the
+    other end of that: the operator reached one of them BY HAND — a call, a
+    knock, a coordinator relay — and closes the task with their name and their
+    reason on it. Until this route, `restore_reach_tasks.resolved_at` was a
+    column nothing in `packages/` had ever written: the queue could only fill.
+
+    **WHAT IS RECORDED IS A CLAIM, NOT A RECEIPT.** No wire proves a knock on
+    a door. The sealed word is `restore_reach.resolved` — the TASK is closed —
+    and neither it nor this route says anyone was confirmed reached. That is
+    §5.6a's presumed-vs-confirmed line held on the one act whose only evidence
+    is a human's word, which is exactly why the human's name is on it.
+
+    **THE RESOLVER IS THE SESSION'S, NEVER THE BODY'S** — `operator.handle`
+    from `Depends(require_operator)`, the signed cookie resolved against the
+    directory. There is no parameter a body, query or path could bind a
+    resolver to.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs), and it names
+        nobody — the same flat sentence the read above answers with, so an
+        unwitnessed caller cannot learn that a person is unreached from the
+        shape of the refusal;
+      * a body naming a resolver → 422 (`extra="forbid"`, never a silent
+        re-attribution);
+      * a blank/whitespace reason → 422 (a walk with no account of itself);
+      * a task already closed → 409, carrying WHO closed it and WHEN, so the
+        second operator learns a colleague already walked it instead of
+        recording a walk that did not happen (the re-approval lesson). It
+        names the resolver, never the person;
+      * a task this seat cannot see (absent / cross-campus) → 404, flat.
+
+    **THE ROW AND ITS SEAL LAND TOGETHER OR NOT AT ALL.** `resolve_restore_
+    reach_task` opens ONE transaction over the CAS and the staged
+    `restore_reach.resolved`, on the AUTOCOMMIT connection `_conn` gives it —
+    which that function REFUSES to run without (ARC-β door P2-1: the
+    per-act transaction property "holds only on autocommit"). So there is no
+    closed task with no record of the closing, and no record of a closing
+    that did not happen.
+
+    **THE 404/409 BOUNDARY IS STRUCTURAL, NOT A STRING MATCH** — the act
+    raises `LookupError` for the record this seat cannot see and `ValueError`
+    for the wrong-state conflict, the `lifecycle.py` shape the withdraw route
+    already reads, so neither answer is a property of a sentence somebody
+    might reword (the approve route has to ask the database instead, and says
+    so). **The residual, named:** the act's OTHER `ValueError` arms — a
+    connection that is not autocommit, and a task whose notice this tenant
+    cannot read — would also land as 409 here. Both are unreachable from this
+    route (`_conn` is autocommit; 0091's FK makes the orphan
+    unconstructible), both are refusals to write rather than writes, and the
+    sentence each carries says what actually happened, which is what makes a
+    wrong status code survivable.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not body.reason.strip():
+        # `Field(min_length=1)` refuses "" at the model; this refuses the
+        # whitespace one space over. Refused before the connection opens —
+        # nothing is written, and the act's own guard refuses it again for
+        # any caller that does not come through here.
+        raise HTTPException(
+            status_code=422,
+            detail="closing the last inch carries its reason — how this "
+                   "person was reached, or why the obligation is closed. A "
+                   "task that closes with no account is a person taken off "
+                   "the queue on somebody's word alone")
+    with _conn() as conn:
+        try:
+            return resolve_restore_reach_task(
+                conn, tenant_id=tenant_id, task_id=str(task_id),
+                resolver_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            # absent / cross-tenant / RLS-hidden — one flat answer. The
+            # route is not an enumeration oracle for which people a campus
+            # failed to reach.
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_TASK) from None
+        except ValueError as e:
+            # the CAS refusal: already closed. A wrong-state conflict,
+            # distinct from the missing-record 404 above, carrying the act's
+            # own sentence — which names the OPERATOR who closed it and the
+            # time, and never the person.
+            raise HTTPException(status_code=409, detail=str(e)) from None

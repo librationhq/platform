@@ -586,6 +586,7 @@ CLOSED_LITERALS = frozenset({
     # namespace, and card-scoped — `restore.` is retention's and system-
     # scoped; this one seals beside the notice's card.
     "restore_reach.opened",
+    "restore_reach.resolved",
     "anchor.superseded",
     "access.member_view", "access.export_generated", "access.export_superseded",
     "access.audience_viewed", "access.door_answered", "access.holder_registered",

@@ -24,12 +24,23 @@ rendering of a mark that already exists. A reader must not take an open task
 for someone having been told; the surface says *unreached*, and unreached is
 the whole of it.
 
-**IT IS A READ, AND ONLY A READ.** Working a task — resolving it, marking a
-person reached by hand — is an ACT: it sets `restore_reach_tasks.resolved_at`
-and it is a named human's deed, so it belongs behind `require_operator` in
-the next arc (the `console_api.py` withdraw route is its exact precedent —
-safety fork #1). This module SURFACES; it never resolves. The seam where the
-"work it" act plugs in is named in the route and nowhere built here.
+**THIS MODULE IS A READ, AND ONLY A READ — AND THE ACT IT USED TO SAY WAS
+UNBUILT IS NOW BUILT BESIDE IT (R4a, founder ruling 2026-08-12).** This
+paragraph said *"the seam where the 'work it' act plugs in is named in the
+route and nowhere built here"*, and that sentence is FALSE as of the resolve
+slice: `POST /api/console/escalations/{task_id}/resolve` (`api/console_api.py`)
+is that act, behind the same `require_operator` this read now carries, and
+`notify/restore_reach.py::resolve_restore_reach_task` is where it lands —
+setting `resolved_at`/`resolved_by`/`resolved_reason` together (0095's CHECK
+admits no other shape) and staging `restore_reach.resolved` in the same
+transaction.
+
+What has NOT changed is this function: it still surfaces and never resolves,
+which is why it stays a pure read any worker or witness may call against a
+connection. **The one thing the act needed from it is `task_id`** — the
+surface cannot offer a resolve on a row it cannot name, and the (notice,
+member) pair the surface keyed on is not the act's identity. So the read
+carries the task's own id, and nothing else about the person moved.
 
 **THE ROLE THIS RUNS AS IS A MEASUREMENT — the same wall `console/ledger.py`,
 `console/notice_read.py` and `console/posture.py` all met.** `spine_console_
@@ -101,7 +112,8 @@ from packages.spine.tenancy import assert_session_tenant
 # most-at-risk, longest-unreached person is the first thing the seat meets.
 # `member_ref` is the stable final tiebreak so two reads render one order.
 _OPEN = """
-SELECT t.member_ref, t.notice_id, t.reason, t.high_need, t.opened_at,
+SELECT t.task_id, t.member_ref, t.notice_id, t.reason, t.high_need,
+       t.opened_at,
        n.owner_ref, n.urgency, n.harm_correction, n.state
 FROM spine.restore_reach_tasks t
 LEFT JOIN spine.notices n
@@ -120,6 +132,13 @@ class Escalation(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    #: THE TASK'S OWN ID — what the RESOLVE act (R4a) is performed against.
+    #: Carried because the surface cannot offer an act on a row it cannot
+    #: name, and because the act's identity is the TASK, not the (notice,
+    #: member) pair the surface renders by: the same person unreached again
+    #: on the same notice is a NEW task (0091's partial unique index makes
+    #: that so), and a resolve must close the one the human is looking at.
+    task_id: str
     #: WHO is unreached — the machine-minted member ref the task itself holds.
     #: The one piece of person-data on this seat, and the reason the module
     #: docstring flags a departure from the aggregate posture.
@@ -184,9 +203,10 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
         rows = cur.fetchall()
     return OpenEscalations(escalations=[
         Escalation(
+            task_id=str(task_id),
             member_ref=member_ref, notice_id=str(notice_id), reason=reason,
             high_need=high_need, opened_at=opened_at,
             notice_owner_ref=owner_ref, notice_urgency=urgency,
             notice_harm_correction=harm_correction, notice_state=state)
-        for (member_ref, notice_id, reason, high_need, opened_at,
+        for (task_id, member_ref, notice_id, reason, high_need, opened_at,
              owner_ref, urgency, harm_correction, state) in rows])

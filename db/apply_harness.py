@@ -1216,7 +1216,14 @@ def main() -> int:
              % (f"'{TENANT}'", f"'{TENANT}'"),
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="restore_reach_one_open_task_per_person_notice")
-        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now()"
+        # RE-OPEN: close the standing task so the partial index admits a
+        # second one. Since 0095 (R4a) a close carries its human and their
+        # reason — `restore_reach_resolved_together` refuses the bare
+        # `SET resolved_at` this line used to be, which is the CHECK doing
+        # its job on the harness itself.
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
+             " resolved_by = 'ops-lead',"
+             " resolved_reason = 'reached by hand (harness re-open probe)'"
              f" WHERE tenant_id = '{TENANT}'"
              " AND member_ref = 'member-fictional-rr';"
              " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
@@ -1256,7 +1263,9 @@ def main() -> int:
         # `named="restore_reach_tasks_reason_check"`, which re-witnesses
         # the RE-ADDED constraint because this harness applies every
         # migration before it runs).
-        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now()"
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
+             " resolved_by = 'ops-lead',"
+             " resolved_reason = 'reached by hand (harness re-open probe)'"
              f" WHERE tenant_id = '{TENANT}'"
              " AND member_ref = 'member-fictional-rr';"
              " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
@@ -1287,6 +1296,50 @@ def main() -> int:
               "namespace and REFUSED a card-free seal by card_scope; the "
               "task's reason allowlist admits the ratified "
               "`channel_failed` and still refuses an unruled word")
+        # 0095's re-witness — R4a (the same council). The RESOLVE act's
+        # schema half: a task closes with its human and their reason or it
+        # does not close. The three probes are the three ways a caller can
+        # write the lie, and the fourth statement is the positive control
+        # WITHOUT which a constraint that refused everything would pass:
+        # the lawful close LANDS. Probed as `spine_app`, the app role, not
+        # as postgres — a superuser bypasses RLS and privilege but never a
+        # CHECK, and the role that will actually write this is the one
+        # worth measuring.
+        for bad in ("resolved_at = now()",                      # no human
+                    "resolved_at = now(), resolved_by = 'ops-lead'",
+                    "resolved_at = now(), resolved_by = '   ',"
+                    " resolved_reason = 'walked it'",           # blank human
+                    "resolved_by = 'ops-lead',"
+                    " resolved_reason = 'walked it'"):          # no moment
+            psql(f"UPDATE spine.restore_reach_tasks SET {bad}"
+                 f" WHERE tenant_id = '{TENANT}'"
+                 " AND member_ref = 'member-fictional-rr';",
+                 tenant=TENANT, user="spine_app", expect_fail=True,
+                 named="restore_reach_resolved_together")
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
+             " resolved_by = 'ops-lead',"
+             " resolved_reason = 'reached by hand — coordinator relay'"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-rr';",
+             tenant=TENANT, user="spine_app")
+        assert psql("SELECT namespace || '/' || added_version FROM"
+                    " spine.event_literals WHERE literal ="
+                    " 'restore_reach.resolved';", user="postgres") == \
+            "restore_reach/v1-r4a", \
+            "the R4a-ratified closing word is not seated in the namespace " \
+            "0094 opened — a literal nobody minted cannot be sealed"
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 942, 'restore_reach.resolved', 'human',"
+             " 'harness', '{}', '\\x00', '\\x00');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="card_scope")
+        print("• the last inch is CLOSED BY A NAME (0095, R4a "
+              "2026-08-12): `restore_reach.resolved` is minted beside the "
+              "opening word and REFUSED a card-free seal by card_scope; "
+              "restore_reach_resolved_together refuses a close with no "
+              "human, no reason, a whitespace human, or no moment — and "
+              "admits the lawful close that carries all three")
         # 0083's witnesses — Q-25's BIND, which is the whole point of the
         # migration: the door refused a version where the episode was
         # written by one Python caller, because the schema still let a

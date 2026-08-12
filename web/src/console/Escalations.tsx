@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -13,11 +13,26 @@ import { useEffect, useState } from 'react'
 // The screen says *unreached*; a reader must never take an open task for
 // someone having been told.
 //
-// **A READ, AND ONLY A READ.** Working a task — resolving it, marking a person
-// reached by hand — is an ACT (it sets `restore_reach_tasks.resolved_at`), a
-// named human's deed, and it belongs behind `require_operator` in the next arc
-// (`console_api.py`'s withdraw route is the precedent). This surface takes no
-// acts and offers no path to one.
+// **AND SINCE R4a IT CARRIES THE ACT — a named human CLOSES the last inch.**
+// This note used to say "a read, and only a read… this surface takes no acts
+// and offers no path to one", and that is false as of the resolve slice: each
+// row now carries the hold-to-sign ceremony (§7.5, the `CaseRoom.tsx`
+// `SignPanel` precedent, EXACTLY — 900ms, a typed reason, Space-hold or
+// pointer-hold and never Enter, an early release committing nothing, the
+// duration surviving reduced motion because it is deliberation), posting to
+// `POST /api/console/escalations/{task_id}/resolve`.
+//
+// **WHAT THE CEREMONY RECORDS IS A CLAIM, AND THE SURFACE SAYS SO.** No wire
+// proves a knock on a door. The operator asserts they reached this person, in
+// their own words, with their name on it — presumed, never confirmed (§5.6a,
+// DON'T 4), and the weight-note under the button says exactly that rather
+// than letting a closed task read as a delivery.
+//
+// **NO SESSION, NO ACT** (DON'T 11 / §5.9, the approve panel's own law). The
+// READ is gated too (R3), so a signed-out browser never reaches a row at all;
+// the branch stands anyway because the seat can go while the page is open,
+// and a queue that offered an unsigned act would be offering a walk nobody
+// could be held to.
 //
 // **IT NAMES THE PERSON, deliberately, AND THAT IS WHY THE READ IS GATED.**
 // A last-inch task is "a task for a named human, never a dashboard number
@@ -33,6 +48,11 @@ import { useEffect, useState } from 'react'
  *  so a field the read renames breaks this file rather than blanking the
  *  surface (the fixture-honesty rule `CaseRoom.tsx`/`Ledger.tsx` state). */
 export type Escalation = {
+  /** WHAT THE RESOLVE ACT IS PERFORMED AGAINST. The row is keyed for React
+   *  by (notice, member) — a rendering identity — but the act's identity is
+   *  the TASK: the same person unreached again on the same notice is a NEW
+   *  task, and the human must close the one they are looking at. */
+  task_id: string
   member_ref: string
   notice_id: string
   reason: string
@@ -80,11 +100,182 @@ function why(reason: string): string {
   return reason
 }
 
+/** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
+ *  down rather than re-fetched: the masthead already asked. Structurally
+ *  identical to `CaseRoom.tsx`'s `Seat` and deliberately NOT imported from
+ *  it — reaching into a sibling component for a type is the coupling the
+ *  house declines (the same call `age()`/`clock()` make one helper over).
+ *  It is a LABEL ONLY: the resolver the server records comes from the signed
+ *  cookie, and nothing in this file can name one. */
+export type Seat = { handle: string; display_name: string }
+
+/** THE HOLD'S DURATION (§7.5, L500-503) — the SAME number as
+ *  `--dur-hold-sign` in `console-tokens.css` and as `CaseRoom.tsx`'s
+ *  `HOLD_MS`. Declared locally rather than imported for the reason above,
+ *  and it CANNOT drift: `test_console_design.py::
+ *  test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws` collects EVERY
+ *  `const HOLD_MS` in every console component and holds them all equal to the
+ *  token. **Reduced motion does not touch it** — the ring carries
+ *  `data-safety-motion` (§11-A10) and this timer is plain JS. It is
+ *  deliberation time, not decoration, and this is the act where the
+ *  deliberation is a claim about a real person. */
+export const HOLD_MS = 900
+
+/** **THE RESOLVE ACT — a named human closes the last inch** (founder ruling
+ *  R4a, 2026-08-12). The `SignPanel` ceremony, on a queue row.
+ *
+ *  **THE CONSEQUENCE, STATED (§5.2's action-row law).** The approve panel
+ *  states it in people because a send reaches many; this act reaches ONE, and
+ *  the sentence says the true thing about that one — a person comes OFF the
+ *  standing queue, on this human's word. The ref itself is not repeated in
+ *  the note: it is already on the row two lines up, and rendering a person's
+ *  identity twice to fill a drawn slot is more of them on the seat than the
+ *  act needs.
+ *
+ *  **AND IT NEVER CLAIMS A DELIVERY.** `restore_reach.resolved` seals that
+ *  the TASK is closed. The wmeta under the button says what the act is —
+ *  a human's claim to have reached them — because a closed row that read as
+ *  a confirmed reach is the presumed-vs-confirmed falsehood (§5.6a, DON'T 4)
+ *  on the surface that exists to stop a person being lost. */
+function ResolveAct(
+  { e, seat, onResolved }:
+  { e: Escalation; seat: Seat | null; onResolved: () => void },
+) {
+  const [reason, setReason] = useState('')
+  const [holding, setHolding] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const ready = reason.trim().length > 0 && !sending
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => stop, [stop])
+
+  async function commit() {
+    stop()
+    setSending(true)
+    setRefused(null)
+    try {
+      const r = await fetch(
+        `/api/console/escalations/${e.task_id}/resolve`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no resolver
+          // field here and the server FORBIDS one (`ResolveIn`, extra=forbid)
+          // — the name comes from the session or the request is refused.
+          body: JSON.stringify({ reason }),
+        },
+      )
+      if (!r.ok) {
+        const body = await r.json().catch(() => null)
+        // The server's own sentence, never narrowed (§7.3: mark + reason) —
+        // a 409 telling this operator that a colleague already walked it is
+        // the most useful thing this surface can say, and narrowing it to
+        // "refused" would throw that away.
+        throw new Error(body?.detail || `the close was refused (${r.status})`)
+      }
+      onResolved()
+    } catch (err) {
+      setRefused((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function start() {
+    if (!ready || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  // DON'T 11 / §5.9 — no name, no act. The shell's sign-in is the room's one
+  // offer when nobody is at the seat; this says so rather than showing a
+  // disabled button that teases a walk nobody could be held to.
+  if (!seat) {
+    return (
+      <p className="unsigned">
+        Asking is free; acting signs your name. Sign in to close this last
+        inch.
+      </p>
+    )
+  }
+
+  return (
+    <div className="escact">
+      <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}>
+        How you reached them, in your words
+      </label>
+      <input
+        id={`walk-${e.task_id}`}
+        className="reasonin"
+        value={reason}
+        disabled={sending}
+        onChange={(ev) => setReason(ev.target.value)}
+      />
+      <div className="actrow">
+        <button
+          type="button"
+          className={`fill signhold${holding ? ' holding' : ''}`}
+          disabled={!ready}
+          aria-describedby={`weight-${e.task_id}`}
+          // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
+          // a claim about having reached a person must not land on a keypress
+          // that happens to be where the focus was. Enter is swallowed.
+          onPointerDown={start}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+          onPointerCancel={stop}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Enter') ev.preventDefault()
+            if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+          }}
+          onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+          onBlur={stop}
+        >
+          Hold to close the last inch
+          {/* §5.1's `.fill small` — the accountability line, never optional,
+              and it names the human the SERVER will record. */}
+          <small>
+            closes as {seat.display_name} · reason required · sealed
+          </small>
+          {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
+              reduced-motion block does not reach it, so the 900ms stands for
+              the operator who most needs the deliberation. */}
+          <span className="holdring" data-safety-motion aria-hidden="true" />
+        </button>
+        {/* §5.2's LAW, in the weight-note's voice — the consequence beside
+            the button, and what the record will and will not say. */}
+        <p className="wnote" id={`weight-${e.task_id}`}>
+          <b>One person comes off the last inch.</b>{' '}
+          The hold is the weight.
+          <span className="wmeta">
+            your claim to have reached them — never a delivery the wire proved
+          </span>
+        </p>
+      </div>
+      {refused && (
+        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
+        // never alarm, and the row STAYS OPEN: a refused close must leave the
+        // person exactly where they were.
+        <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
 /** One task — a person a named human is owed. Ordinary is quiet ink; HIGH-NEED
  *  earns the amber attention register (§2.3/§7.3: attention, never alarm — a
  *  person the machine did not reach is the gravest ATTENTION, but nothing
  *  broke, so it is amber and never red, DON'T 2/7). */
-function EscRow({ e }: { e: Escalation }) {
+function EscRow(
+  { e, seat, onResolved }:
+  { e: Escalation; seat: Seat | null; onResolved: () => void },
+) {
   const loud = e.high_need
   return (
     <div className={`esc${loud ? ' high' : ''}`}>
@@ -117,16 +308,34 @@ function EscRow({ e }: { e: Escalation }) {
         {' · waiting '}
         <span className="mono">{age(e.opened_at)}</span>
       </div>
+      {/* THE ACT SITS BELOW THE EVIDENCE — the case-room's own order: the
+          human closes what they are looking at, and the who/why/context are
+          directly above the button that ends it. */}
+      <ResolveAct e={e} seat={seat} onResolved={onResolved} />
     </div>
   )
 }
 
-export function Escalations() {
+export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
   const [data, setData] = useState<OpenEscalations | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  // A RE-READ AFTER THE CLOSE, not a local state patch (the `CaseRoom.tsx`
+  // precedent): the queue the surface then shows is the RECORD's answer to
+  // "who is still unreached", read back from the wire. A component that
+  // removed the row from its own memory would be showing a claim about the
+  // last inch instead of the last inch.
+  const [closed, setClosed] = useState(0)
+  const onResolved = useCallback(() => setClosed((n) => n + 1), [])
 
   useEffect(() => {
     let live = true
+    // Cleared before the re-read so a close that lands and a re-read that
+    // then FAILS cannot render the old queue beside an admission that it
+    // could not be read — the surface would be showing a list it no longer
+    // has grounds for (the `CaseRoom.tsx` precedent). On first mount both
+    // are already null and this is a no-op.
+    setData(null)
+    setRefused(null)
     fetch('/api/console/escalations')
       .then(async (r) => {
         if (r.ok) return r.json()
@@ -163,7 +372,7 @@ export function Escalations() {
       })
       .catch((err: Error) => { if (live) setRefused(err.message) })
     return () => { live = false }
-  }, [])
+  }, [closed])
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton.
@@ -200,7 +409,8 @@ export function Escalations() {
             {`${data.escalations.length} unreached · a named human is owed`}
           </div>
           {data.escalations.map((e) => (
-            <EscRow key={`${e.notice_id}-${e.member_ref}`} e={e} />
+            <EscRow key={`${e.notice_id}-${e.member_ref}`} e={e}
+                    seat={seat} onResolved={onResolved} />
           ))}
         </div>
       )}

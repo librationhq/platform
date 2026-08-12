@@ -9,17 +9,20 @@
 // the person is NAMED, that an empty queue is the calm best-state and a FAILED
 // read is an amber admission (never the calm), and that nothing here ever
 // takes the alarm register.
-import { render, waitFor } from '@testing-library/react'
+import { fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { Escalations } from './Escalations'
-import type { Escalation, OpenEscalations } from './Escalations'
+import { Escalations, HOLD_MS } from './Escalations'
+import type { Escalation, OpenEscalations, Seat } from './Escalations'
 
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+const TASK = 'bbbbbbbb-0000-4000-8000-000000000001'
+const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 
 function esc(over: Partial<Escalation> = {}): Escalation {
   return {
+    task_id: TASK,
     member_ref: 'esc-plain',
     notice_id: N1,
     reason: 'unreached_timeout',
@@ -46,6 +49,44 @@ async function withEscalations(body: unknown, status = 200) {
     </main>,
   )
 }
+
+/** The wire for the ACT (R4a), dispatching on URL so the POST is a real,
+ *  separately-asserted call rather than an echo of the read — the `CaseRoom.
+ *  test.tsx` `mockWire` pattern, and a FRESH `Response` per call because the
+ *  surface re-READS after a close and a body may only be consumed once.
+ *  Returns the call log. */
+function mockWire(body: unknown, resolveWith: [unknown, number] = [{}, 200]) {
+  const calls: Array<{ url: string; init?: RequestInit }> = []
+  const json = (b: unknown, s: number) =>
+    new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' },
+    })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                     init?: RequestInit) => {
+    calls.push({ url: String(url), init })
+    return Promise.resolve(
+      String(url).includes('/resolve')
+        ? json(resolveWith[0], resolveWith[1])
+        : json(body, 200))
+  }) as typeof fetch)
+  return calls
+}
+
+async function withAct(seat: Seat | null = SEAT,
+                       resolveWith: [unknown, number] = [{}, 200]) {
+  const calls = mockWire(
+    { escalations: [esc({ member_ref: 'esc-to-close' })] } as OpenEscalations,
+    resolveWith)
+  const view = render(
+    <main className="console"><Escalations seat={seat} /></main>,
+  )
+  await waitFor(() =>
+    expect(view.container.querySelector('.esccard')).toBeTruthy())
+  return { ...view, calls }
+}
+
+const posts = (calls: Array<{ url: string; init?: RequestInit }>) =>
+  calls.filter((c) => c.url.includes('/resolve'))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -210,7 +251,148 @@ describe('F4 — opened_at renders the ELAPSED AGE, never a wall clock', () => {
   })
 })
 
+// ── R4a · THE RESOLVE ACT — a named human closes the last inch ─────────────
+//
+// The properties the python witnesses cannot see: that the ceremony on a queue
+// row IS the approve ceremony (900ms, a typed reason, no Enter, an early
+// release committing nothing, the safety duration marked for reduced motion),
+// that the button names the human who signs, that no session means no act at
+// all, and that a refused close is shown quietly with the row left standing.
+describe('DON\'T 11 / §5.9 — asking is free; acting signs your name', () => {
+  it('names the human who will close it, on the button itself', async () => {
+    const { container } = await withAct()
+    const small = container.querySelector('.signhold small')!.textContent!
+    expect(small).toContain('closes as Dean Rivera')
+    expect(small).toContain('reason required')
+  })
+
+  it('offers NO act at all when no one is at the seat', async () => {
+    const { container } = await withAct(null)
+    expect(container.querySelector('.signhold')).toBeNull()
+    expect(container.querySelector('.reasonin')).toBeNull()
+    expect(container.textContent).toContain('Asking is free')
+    // the person is still SHOWN — the gate is on the act, never on the truth
+    // that somebody is unreached.
+    expect(container.textContent).toContain('esc-to-close')
+  })
+})
+
+describe('§7.5 — the hold IS the ceremony, on the last inch too', () => {
+  it('refuses to arm without a typed reason', async () => {
+    const { container } = await withAct()
+    const btn = container.querySelector('.signhold') as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'called them at the front desk' } })
+    expect((container.querySelector('.signhold') as HTMLButtonElement).disabled)
+      .toBe(false)
+  })
+
+  it('commits NOTHING on an early release', async () => {
+    const { container, calls } = await withAct()
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'too quick' } })
+    const btn = container.querySelector('.signhold')!
+    fireEvent.pointerDown(btn)
+    expect(btn.className).toContain('holding')
+    fireEvent.pointerUp(btn)
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(posts(calls)).toHaveLength(0)
+  })
+
+  it('a full hold POSTS a reason and NOTHING that names a resolver',
+     async () => {
+    const { container, calls } = await withAct()
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reached them at Reach Hall' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    // the ACT'S OWN id — the task, not the (notice, member) pair the row is
+    // rendered by. Closing the wrong row is the failure this asserts against.
+    expect(post.url).toContain(`/escalations/${TASK}/resolve`)
+    expect(post.init!.method).toBe('POST')
+    const body = JSON.parse(String(post.init!.body))
+    expect(body).toEqual({ reason: 'reached them at Reach Hall' })
+    // THE LOAD-BEARING NEGATIVE: no resolver rides the body. The name is the
+    // session's, and the server FORBIDS a body that carries one.
+    expect(Object.keys(body)).not.toContain('resolved_by')
+    expect(JSON.stringify(body)).not.toContain(SEAT.handle)
+  })
+
+  it('never closes on Enter — pointer-hold or Space-hold only', async () => {
+    const { container, calls } = await withAct()
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a reason' } })
+    const btn = container.querySelector('.signhold')!
+    fireEvent.keyDown(btn, { key: 'Enter' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(posts(calls)).toHaveLength(0)
+    expect(btn.className).not.toContain('holding')
+  })
+
+  it('keeps its SAFETY DURATION and marks itself for reduced motion',
+     async () => {
+    // §7.5's law: the hold keeps its full duration under
+    // `prefers-reduced-motion` — "it is safety, not decoration". The CSS half
+    // is the `data-safety-motion` marker (§11-A10) the reduced-motion block
+    // excludes; the JS half is this clock. `test_console_design.py` holds
+    // EVERY console `HOLD_MS` equal to `--dur-hold-sign`, which is why this
+    // file's constant cannot drift from the case-room's.
+    expect(HOLD_MS).toBe(900)
+    const { container } = await withAct()
+    const ring = container.querySelector('.holdring')!
+    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+  })
+
+  it('re-READS after a close — the queue is the record\'s answer', async () => {
+    const { container, calls } = await withAct()
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reached by phone' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    // one read on mount, the POST, then a SECOND read — a surface that
+    // removed the row from its own memory would show a claim about the last
+    // inch instead of the last inch.
+    await waitFor(() => {
+      expect(calls.filter((c) => !c.url.includes('/resolve')).length)
+        .toBeGreaterThan(1)
+    }, { timeout: HOLD_MS * 4 })
+    expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('shows the server\'s refusal quietly and leaves the person STANDING',
+     async () => {
+    const detail = 'restore-reach task … was already closed at 2026-08-13T09:'
+      + '00:00+00:00 by \'ops-lead\''
+    const { container, calls } = await withAct(SEAT, [{ detail }, 409])
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'a reason' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.escact .refused')).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    // the server's own sentence, not narrowed — a colleague already walked it
+    // is the most useful thing this surface can say.
+    expect(container.querySelector('.escact .refused')!.textContent)
+      .toContain('already closed')
+    // NEVER alarm, and the person is STILL ON THE QUEUE: a refused close must
+    // leave them exactly where they were.
+    expect(container.querySelector('.breakage')).toBeNull()
+    expect(container.textContent).toContain('esc-to-close')
+    expect(posts(calls)).toHaveLength(1)
+  })
+})
+
 describe('axe — the necessary layer, never the sufficient one', () => {
+  it('finds no violation on the act on a queue row', async () => {
+    const { container } = await withAct()
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
   it('finds no violation on the last-inch surface', async () => {
     const { container } = await withEscalations({
       escalations: [esc({ member_ref: 'esc-hn', high_need: true })],

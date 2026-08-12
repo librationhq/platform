@@ -16,6 +16,27 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ R4a — THE RESOLVE ACT LANDED (this commit, door-cured).** A named
+> human closes the last inch: require_operator + extra=forbid + typed
+> reason; CAS on resolved_at IS NULL (double-close = 409 naming the first
+> resolver, first account intact — concurrent race driven safe by the
+> door); flat 404 cross-tenant (rival's row untouched, three layers);
+> `restore_reach.resolved` sealed append-only, card-scoped, one per close,
+> autocommit-guarded (**ARC-β docket P2-1 IS CURED IN CODE** — a
+> non-autocommit caller is refused, witnessed both ways); 0095's CHECK
+> refuses a close with no name AT THE SCHEMA; the ceremony byte-reuses
+> approve (900ms survives reduced motion). Door REFUSED once — 0095
+> minted the sealed word in ONE of its three homes; the mirror +
+> ARCHITECTURE table cured in this commit, oracle green. **P2-2 remains
+> UN-CURED and its arming condition UNMET** (zero production sweep
+> callers; the ghost-row campus-wide refusal still waits on the worker —
+> honest, not drained). Door dockets: the parked EXPORT question's
+> evidence now includes `restore_reach.resolved` (member_ref + the
+> operator's free text served unauthenticated — his P1 ruling, sharper);
+> the route's residual list says two ValueError arms, is three (F4);
+> why()'s "two words" is three (F5, A20-class); the "· sealed" chip over
+> a staged event (F6, A30's class, one word earlier). A31 recorded.
+>
 > **⚡⚡ THE FRONTIER COUNCIL — EIGHT RULINGS SEATED AS LAW (2026-08-12
 > ~20:50 IST, AskUserQuestion ×2, all recommendations taken + all four
 > housekeeping nods ticked):**

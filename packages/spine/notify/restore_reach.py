@@ -123,6 +123,19 @@ OPENED:** an idempotent re-sweep that opens nothing seals nothing, or the
 chain would fill with a record of a worker running rather than of
 anything happening.
 
+**AND SINCE R4a A NAMED HUMAN CAN CLOSE ONE — `resolve_restore_reach_
+task` at the foot of this file.** Everything above it is the machine's
+half: derive, open, mark, seal that it did. That function is the human's,
+and it is the only act here a person performs — the last inch walked by
+hand, the reach asserted with their name and their reason on it,
+`restore_reach.resolved` (0095) staged in the same transaction as the
+row. **WHAT IT RECORDS IS A CLAIM, NOT A RECEIPT:** no wire proves a
+knock on a door, so the word is CLOSED, never confirmed-reached — the
+presumed-vs-confirmed line (§5.6a) held on the one act whose evidence is
+a human's word. Its own docstring carries the CAS, the two refusals, the
+P2-1 autocommit requirement it REFUSES rather than assumes, and why it
+does not inherit P2-2's campus-wide blast radius.
+
 **AND EACH TASK IS ITS OWN TRANSACTION, WHICH IS A FOLD PROPERTY AND NOT
 A STYLE.** `store/fold.py` orders staged rows `(created_at, staging_id)`,
 `created_at` is TRANSACTION start, and `staging_id` is a random uuid — so
@@ -592,9 +605,172 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                             "high_need": u["high_need"],
                             # the machine opened it; a NAMED HUMAN
                             # enters when they resolve it, and that act
-                            # is the resolve slice's to seal.
+                            # seals its own `restore_reach.resolved`
+                            # below (R4a, 0095) carrying THEIR handle.
                             "_actor": {"type": "system_job",
                                        "ref": "notify.restore_reach"}})))
             opened.append({**u, "opened": row is not None,
                            "task_id": str(row[0]) if row else None})
     return opened
+
+
+def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
+                               resolver_ref: str, reason: str) -> dict:
+    """**THE RESOLVE ACT — A NAMED HUMAN CLOSES THE LAST INCH** (founder
+    ruling R4a, frontier council 2026-08-12: *"the RESOLVE act behind
+    require_operator — named human closes the last inch, reasoned,
+    sealed — the withdraw precedent"*).
+
+    Everything above this line is the machine's half: it derives who was
+    not reached, opens the task, marks the most-at-risk, and seals that
+    it did. This is the other half, and it is the only act in this module
+    a HUMAN performs. The person was reached by hand — a phone call, a
+    knock, a coordinator relay — and the operator says so with their name
+    on it.
+
+    **WHAT IT RECORDS IS A CLAIM, NOT A RECEIPT, and the vocabulary says
+    so on purpose.** No wire proves this reach; a human asserts it. That
+    is the presumed-vs-confirmed line one module over (§5.6a), and it is
+    why the seal's note and the column comment both say the task is
+    CLOSED rather than that anyone was confirmed reached. A reader must
+    not take `restore_reach.resolved` for a delivery.
+
+    **THE CAS IS `resolved_at IS NULL`, and it is the same predicate
+    everything else in this arc stands on** — `escalation_read.py`'s
+    `_OPEN`, and 0091's partial unique index that makes the sweep
+    idempotent. A second resolve therefore moves NOTHING and seals
+    NOTHING: `ValueError` naming who closed it and when, so the second
+    human learns a colleague already walked it rather than recording a
+    ceremony that did not happen (the `record_approval` re-sign lesson).
+    A task this tenant cannot see — absent, cross-campus, RLS-hidden —
+    is `LookupError`, a DIFFERENT fact, so the acting route can answer
+    its flat 404 and never leak "exists but already worked" for an id
+    this seat has no business knowing about.
+
+    **THE RESIDUAL IN THAT SPLIT, NAMED (the approve route's own):** the
+    CAS and the read that tells the two refusals apart are separate
+    statements inside one transaction, so a task DELETED in that window
+    would answer the flat `LookupError` — which is true (it is not
+    there). Nothing in the schema deletes a task; the arm is honest if
+    something ever does.
+
+    **AUTOCOMMIT IS REQUIRED, AND IT IS REFUSED RATHER THAN ASSUMED
+    (ARC-β door P2-1).** That docket says the one-transaction-per-task
+    property *"holds only on AUTOCOMMIT — a caller-owned txn collapses it
+    to savepoints → tied created_at, the exact tie it exists to
+    prevent"*, and that the R4a caller MUST honor it *"or the property is
+    a lie"*. A comment cannot hold that; this refuses. `conn.transaction()`
+    on an autocommit connection opens a REAL transaction, so the row and
+    its seal land together or not at all, with a `created_at` that is
+    this act's own moment.
+
+    **AND IT DOES NOT INHERIT P2-2's BLAST RADIUS.** That docket is
+    `_high_need`'s campus-wide refusal: one unclassifiable person denies
+    the whole sweep. This act derives nothing — it touches ONE task by
+    id, reads no snapshot and no traces, and calls neither
+    `derive_unreached` nor `_high_need`. A person the sealed traces
+    cannot classify cannot stop a human from closing somebody else's
+    last inch.
+
+    Returns the closed task: `task_id`, `notice_id`, `member_ref`,
+    `reason` (why it OPENED — the machine's word, unchanged), `high_need`,
+    `resolved_by`, `resolved_at`.
+    """
+    if not conn.autocommit:
+        raise ValueError(
+            "resolve_restore_reach_task requires an AUTOCOMMIT connection: "
+            "inside a caller-owned transaction this act's own transaction "
+            "collapses to a savepoint and its seal is staged with the "
+            "CALLER's created_at, tying it with everything else that "
+            "transaction staged (ARC-β door P2-1). The row and the seal "
+            "would still be atomic; the chain's order would not be this "
+            "act's own")
+    if not resolver_ref or not resolver_ref.strip():
+        raise ValueError(
+            "a last-inch task is closed by a NAMED human — a person dropped "
+            "off this queue by nobody is a walk nobody is accountable for")
+    if not reason or not reason.strip():
+        raise ValueError(
+            "closing the last inch carries its reason: how this person was "
+            "reached, or why the obligation is closed. A task that closes "
+            "with no account is a person taken off the queue on somebody's "
+            "word alone")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # THE CAS. The three columns move TOGETHER — 0095's
+            # `restore_reach_resolved_together` refuses any other shape,
+            # so this statement is the only spelling the schema admits.
+            cur.execute(
+                "UPDATE spine.restore_reach_tasks SET resolved_at = now(), "
+                "resolved_by = %s, resolved_reason = %s "
+                "WHERE tenant_id = %s AND task_id = %s "
+                "  AND resolved_at IS NULL "
+                "RETURNING notice_id, member_ref, reason, high_need, "
+                "          resolved_at",
+                (resolver_ref.strip(), reason.strip(), tenant_id, task_id))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    "SELECT resolved_at, resolved_by FROM "
+                    "spine.restore_reach_tasks "
+                    "WHERE tenant_id = %s AND task_id = %s",
+                    (tenant_id, task_id))
+                got = cur.fetchone()
+                if got is None:
+                    raise LookupError(
+                        f"no restore-reach task {task_id!r} is readable in "
+                        "this tenant")
+                raise ValueError(
+                    f"restore-reach task {task_id!r} was already closed at "
+                    f"{got[0].isoformat()} by {got[1]!r} — the last inch is "
+                    "walked once, and a second closing would record a walk "
+                    "that did not happen")
+            notice_id, member_ref, opened_reason, high_need, resolved_at = row
+            # THE SEAL'S CARD, read from the notice rather than invented —
+            # the opener's own line, one act over: `restore_reach.*` is not
+            # a system-scoped namespace, so 0002's `card_scope` CHECK
+            # requires a card, and it is the card the opening sealed
+            # against.
+            cur.execute("SELECT card_id FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (tenant_id, notice_id))
+            card = cur.fetchone()
+            if card is None:
+                # DEFENSIVE AND UNREACHABLE TODAY — 0091's
+                # `restore_reach_tasks_notice_fkey` makes an orphan task
+                # unconstructible, and `escalation_read.py` LEFT-joins for
+                # the same branch so such a person still SURFACES. Here
+                # the safe direction is the opposite one: refuse the act.
+                # Sealing card-free would be refused at the fold and
+                # quarantined, leaving a row that reads CLOSED with no
+                # record of the closing — a person dropped off the queue
+                # with nothing behind it. The whole transaction rolls back
+                # and the task stays open, which is the honest state.
+                raise ValueError(
+                    f"restore-reach task {task_id!r} names a notice this "
+                    "tenant cannot read, so the closing has no card to seal "
+                    "against — refusing to close a task whose act cannot be "
+                    "recorded")
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,'restore_reach.resolved',%s)",
+                (tenant_id, str(card[0]), json.dumps({
+                    "task_id": str(task_id),
+                    "notice_id": str(notice_id),
+                    "member_ref": member_ref,
+                    # the machine's word for why it OPENED, carried through
+                    # unchanged: the chain reads "opened because X, closed
+                    # by Y because Z" without a join.
+                    "opened_reason": opened_reason,
+                    "high_need": high_need,
+                    "resolved_by": resolver_ref.strip(),
+                    "resolved_reason": reason.strip(),
+                    # a HUMAN, and the handle the session witnessed — not
+                    # `system_job` and not a string a client supplied.
+                    "_actor": {"type": "human", "ref": resolver_ref.strip()},
+                })))
+    return {"task_id": str(task_id), "notice_id": str(notice_id),
+            "member_ref": member_ref, "reason": opened_reason,
+            "high_need": high_need, "resolved_by": resolver_ref.strip(),
+            "resolved_at": resolved_at.isoformat()}

@@ -438,8 +438,12 @@ main.console {
 }
 
 /* a refused signature earns amber ATTENTION (§4 Voice 2 / §7.3), never alarm,
-   and it carries the server's own sentence. `--warn-text` on `--raised`. */
-.console .theact .refused {
+   and it carries the server's own sentence. `--warn-text` on `--raised`.
+   `.escact` shares the rule rather than restating it: the resolve act (R4a)
+   is the SAME ceremony on a queue row, and a refusal that looked different
+   there would be a second contract to keep in sync. */
+.console .theact .refused,
+.console .escact .refused {
   color: var(--warn-text);
   font-size: var(--fs-caption);
   margin: 12px 0 0;
@@ -588,3 +592,18 @@ main.console {
   color: var(--ink-muted);
   margin-top: 4px;
 }
+
+/* THE RESOLVE ACT · R4a — a named human closes the last inch, on the row.
+   It INVENTS NO FACE: the reason well (`.reasonlabel`/`.reasonin`), the
+   action row, the `.fill` + its `small`, the 900ms ink ring and the
+   weight-note are the act panel's drawn components, reused byte for byte,
+   because §7.5's ceremony is one ceremony and a second dialect of it would
+   be a second thing for an operator to learn under pressure. All this rule
+   does is give the act room under the row it belongs to.
+   NO --alarm- token, here or anywhere under `.esc` (§2.3: alarm is
+   truth-of-breakage only — the design guard reads this file for exactly
+   that). */
+.console .escact { margin-top: 10px; }
+/* narrower than the act card's 420px well: this sits inside a queue row, and
+   a full-width input would read as the card's field rather than the row's. */
+.console .escact .reasonin { max-width: 340px; margin-bottom: 10px; }
