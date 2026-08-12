@@ -323,10 +323,7 @@ class SuiteIntegrityTest(unittest.TestCase):
         # widening four globs for a hook nobody has written.
         init = TESTS / "__init__.py"
         init_tree = ast.parse(init.read_text()) if init.exists() else ast.parse("")
-        nontrivial = sorted(
-            n.name for n in ast.walk(init_tree)
-            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and (n.name == "load_tests" or n.name.startswith("test_")))
+        nontrivial = _init_runnables(init_tree)
         self.assertEqual(
             nontrivial, [],
             "the tests package's OWN __init__.py is NON-TRIVIAL "
@@ -336,6 +333,54 @@ class SuiteIntegrityTest(unittest.TestCase):
             "load __init__ as a module — so those tests are unscanned here "
             "and MISSING from the sharded gate, which would still print "
             "GREEN. Move them into a test*.py module before adding one")
+
+
+def _init_runnables(tree):
+    """Names the tests package's `__init__.py` would put in front of the
+    loader: a `def load_tests`/`def test_*` (a `class T(TestCase): def test_x`
+    among them — the walk descends into the ClassDef), OR a `load_tests` bound
+    by ASSIGNMENT rather than `def`.
+
+    **THE ASSIGNMENT FORM — the cheap half of the runtime axis, the
+    CLASS-EDIT the sharded runner's `_init_runnables` also carries.** A
+    `load_tests = <callable>` (or annotated `load_tests: X = <callable>`)
+    binds the SAME package hook a `def load_tests` binds — `unittest discover`
+    honours the name however it was bound and RUNS it identically — so a
+    def-only walk was a false pass over it. `setattr(cls, "test_x", fn)` and
+    `type("D", (TestCase,), {...})` bind a runnable at RUNTIME; no source
+    analysis will ever see it — the DISCLOSED ceiling, not a half-guard, the
+    same runtime-binding hole `_scan` below discloses. The natural shapes and
+    the load_tests assignment are caught; a 0-byte __init__ has none.
+    """
+    names = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                node.name == "load_tests" or node.name.startswith("test_")):
+            names.append(node.name)
+        elif isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "load_tests"
+                for t in node.targets):
+            names.append("load_tests")
+        elif isinstance(node, ast.AnnAssign) and isinstance(
+                node.target, ast.Name) and node.target.id == "load_tests":
+            names.append("load_tests")
+    return sorted(names)
+
+
+# **SIBLING GATE-HYGIENE CENSUS — RESIDUALS NAMED, NOT FIXED (cross-lane).**
+# The other source-scan gate-hygiene guard, `_reads_tenant_scoped_set` /
+# `_TENANT_FILTER` in packages/spine/tests/test_tenancy_guard.py, carries
+# three pre-existing, SAFE-DIRECTION narrowings — each smaller than the raw
+# text match it already replaced. Queued for that guard's own owner (this
+# pass owns only the __init__ scan above); do NOT widen the census from here:
+#   F3 keyed on `.fetchall()` ALONE — a set-reader via `fetchone()`, cursor
+#      iteration, or `fetchmany()` is not seen as a census subject.
+#   F4 `_TENANT_FILTER` misses atypical tenant filters — `tenant_id = ANY(%s)`
+#      and `tenant_id IN (%s)` (neither has the `= %s`/`= %(t)s` shape it
+#      keys on).
+#   F5 a NON-docstring string literal `tenant_id = %s` plus an unrelated
+#      `.fetchall()` mints a false SUBJECT — it over-includes, never hides a
+#      leak, so it fails toward MORE scrutiny (the safe direction).
 
 
 def _scan(path):

@@ -166,6 +166,38 @@ _STARTED: set[int] = set()
 _LOCK_FH = None
 
 
+def _init_runnables(tree: ast.AST) -> list[str]:
+    """Names a tests-package `__init__.py` would put in front of the loader:
+    a `def load_tests`/`def test_*` (a `class T(TestCase): def test_x` among
+    them — the walk descends into the ClassDef), OR a `load_tests` bound by
+    ASSIGNMENT rather than `def`.
+
+    **THE ASSIGNMENT FORM — the cheap half of the runtime axis.** A
+    `load_tests = <callable>` (or annotated `load_tests: X = <callable>`)
+    binds the SAME package hook a `def load_tests` binds — unittest honours
+    the name however it was bound, and `discover` RUNS it identically — so a
+    def-only walk was a false pass over it. `setattr(cls, "test_x", fn)` and
+    `type("D", (TestCase,), {...})` bind a runnable at RUNTIME; no source
+    analysis will ever see it — the DISCLOSED ceiling, not a half-guard (the
+    same runtime-binding hole `_scan` in test_suite_integrity discloses). The
+    natural shapes and the load_tests assignment are caught; a 0-byte
+    __init__ has none of these.
+    """
+    names = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                node.name == "load_tests" or node.name.startswith("test_")):
+            names.append(node.name)
+        elif isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "load_tests"
+                for t in node.targets):
+            names.append("load_tests")
+        elif isinstance(node, ast.AnnAssign) and isinstance(
+                node.target, ast.Name) and node.target.id == "load_tests":
+            names.append("load_tests")
+    return sorted(names)
+
+
 def discover() -> list[str]:
     """Every module the suite would run, by module name.
 
@@ -210,11 +242,8 @@ def discover() -> list[str]:
             "while it printed GREEN. Teach discover() and partition() dotted "
             "module names before adding one.")
     init = TESTS / "__init__.py"
-    if init.exists() and (runnable := sorted(
-            n.name for n in ast.walk(
-                ast.parse(init.read_text(encoding="utf-8"), filename=str(init)))
-            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and (n.name == "load_tests" or n.name.startswith("test_")))):
+    if init.exists() and (runnable := _init_runnables(
+            ast.parse(init.read_text(encoding="utf-8"), filename=str(init)))):
         raise SystemExit(
             f"statespec-shards: ✗ REFUSING TO RUN — the package __init__ "
             f"{init} is NON-TRIVIAL ({runnable}). `unittest discover -t .` "

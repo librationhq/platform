@@ -7,7 +7,7 @@
 # invisible in exactly the direction nobody audits, because the number
 # that moved is the number everybody wanted to move.
 #
-# So the ways this could lie or wreck each get a witness — FOURTEEN test
+# So the ways this could lie or wreck each get a witness — FIFTEEN test
 # methods now. **The count is written out because it rotted once:** this
 # header said "four witnesses" while five methods ran, and a header that
 # miscounts its own file is the smallest possible instance of the thing
@@ -18,9 +18,10 @@
 #   4. worker 0 drifting off the legacy DB   → the un-sharded path breaking
 #      silently under a change that claimed to leave it alone (two methods)
 #   5. a module the flat glob CANNOT SEE that `unittest discover` RUNS —
-#      TWO axes, two methods: a test SUBPACKAGE it recurses into, and a
-#      TestCase or a load_tests hook in the tests package's OWN
-#      __init__.py → REFUSE on either (measured at tip: RED under
+#      TWO axes, THREE methods: a test SUBPACKAGE it recurses into, and a
+#      TestCase or a load_tests hook in the tests package's OWN __init__.py,
+#      the hook caught whether bound by `def` OR by ASSIGNMENT (the cheap
+#      half of the runtime axis) → REFUSE on any (measured at tip: RED under
 #      discover, GREEN under the runner, exit 0)
 #   6. the container sweep firing from a NESTED run and destroying a
 #      LIVE shard's database while printing OK
@@ -91,6 +92,27 @@ NONTRIVIAL_INIT = """import unittest
 class InInit(unittest.TestCase):
     def test_defined_in_the_package_init(self):
         self.fail("a test in the package __init__ ran")
+"""
+
+#: The OTHER shape of the same divergence: a `load_tests` hook BOUND BY
+#: ASSIGNMENT, not `def`. `unittest discover` honours the package hook however
+#: the name was bound, so this RUNS exactly as `def load_tests` does; a
+#: def-only scan missed it and the runner printed GREEN over it at tip. The
+#: hook builds its failing case with `type(...)` so NO static `def test_*` /
+#: `def load_tests` is present — the ONLY thing the scan can catch here is the
+#: `load_tests = <callable>` ASSIGNMENT, so this is a clean witness of that one
+#: branch (drop it and the witness goes RED).
+LOAD_TESTS_ASSIGN_INIT = """import unittest
+
+
+def _hook(loader, standard_tests, pattern):
+    case = type("InInit", (unittest.TestCase,),
+                {"runTest": lambda self: self.fail(
+                    "a load_tests bound by ASSIGNMENT ran")})
+    return unittest.TestSuite([case("runTest")])
+
+
+load_tests = _hook
 """
 
 #: Records whether the shard child is a SESSION LEADER (pid == its own
@@ -424,6 +446,43 @@ class TraversalTest(unittest.TestCase):
             "A TEST IN THE PACKAGE __init__ IS INVISIBLE TO THE GATE AND THE "
             f"GATE SAID NOTHING — it is decorative:\n{refused.stdout}"
             f"\n{refused.stderr}")
+        self.assertIn("NON-TRIVIAL", refused.stdout + refused.stderr)
+
+    def test_a_load_tests_ASSIGNMENT_in_the_package_INIT_makes_it_REFUSE(self):
+        """**THE CHEAP HALF OF THE RUNTIME AXIS — `load_tests` bound by
+        ASSIGNMENT, not `def`.** `unittest discover` honours the package hook
+        however the name was bound, so `load_tests = <callable>` RUNS exactly
+        as `def load_tests` does; the def-only scan missed it and the runner
+        printed GREEN over it at tip (measured on the real __init__ 2026-08-12:
+        RED under discover, GREEN under the runner). Both halves measured, as
+        the `def`-shaped init witness above measures both: discover RUNS the
+        assignment-bound hook (RED), and the runner REFUSES. The scratch
+        __init__ carries NO static `def test_*`/`def load_tests`, so the only
+        thing the scan can catch is the ASSIGNMENT — drop that branch and this
+        goes RED.
+        """
+        root = _scratch()
+        (root / "packages" / "spine" / "tests" / "__init__.py").write_text(
+            LOAD_TESTS_ASSIGN_INIT)
+
+        seen_by_discover = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover",
+             "-s", "packages/spine/tests", "-t", "."],
+            cwd=root, text=True, capture_output=True, timeout=120)
+        self.assertNotEqual(
+            seen_by_discover.returncode, 0,
+            "`unittest discover` no longer RUNS a load_tests hook BOUND BY "
+            "ASSIGNMENT in the package __init__ — check the Python version's "
+            "load_tests protocol before deleting anything")
+        self.assertIn("a load_tests bound by ASSIGNMENT ran",
+                      seen_by_discover.stdout + seen_by_discover.stderr)
+
+        refused = _run(root)
+        self.assertNotEqual(
+            refused.returncode, 0,
+            "A load_tests HOOK BOUND BY ASSIGNMENT IN THE PACKAGE __init__ IS "
+            "INVISIBLE TO THE GATE AND THE GATE SAID NOTHING — it is "
+            f"decorative:\n{refused.stdout}\n{refused.stderr}")
         self.assertIn("NON-TRIVIAL", refused.stdout + refused.stderr)
 
 
