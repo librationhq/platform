@@ -764,59 +764,56 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     ever beat it to the column, and both writes share one transaction: an
     armed confession with an unchosen expiry cannot exist.
 
-    **SUPPRESSIONS ARE LEFT EXACTLY AS THEY ARE, AND A CONFESSION RIDES
-    PAST THEM BY ITS FLAGS.** A confession is composed
-    `safety_adjacent=True` at the `urgent` floor, and `send.py`'s
-    carve-out is `emergency_override = safety_adjacent or urgency in
-    ('urgent','critical')` — so a confession RIDES PAST both a member's
-    `opted_out` contact belief and a live `channel_suppressions` STOP
-    (Q-37's endpoint opt-out, 0081).
-    **WHAT THE FOUNDER ACTUALLY RULED, QUOTED FROM HIS OWN RULING.**
-    Q-38, ruled 2026-08-08 (`WIRE_GATE_CHECKLIST.md:160-165`; and
-    `fix_plan.md`, the block opening *"Q-38 RATIFIED AS BUILT"* — cited
-    by its words because `fix_plan.md` grows by PREPEND, so a raw line
-    number into it rots on the very next entry: the two that stood here
-    were already 23 lines stale by the time the commit that wrote them
-    had finished adding its own): *"CONFIRMED AS BUILT — safety_adjacent /
+    **A CONFESSION DOES NOT RIDE PAST A SUPPRESSION. THE FOUNDER RULED
+    FORK #3 ON 2026-08-12 (THE FRONTIER COUNCIL, R1): NO OVERRIDE.**
+    His words: *"a harm_correction NEVER transmits through a STOP/revoked
+    consent. The suppressed endpoint's obligation opens a restore-reach
+    task and a NAMED HUMAN carries the apology by hand. The machine binds
+    its own power where it feels most righteous."* `send.py`'s
+    `emergency_override` now reads `not harm_correction and
+    (safety_adjacent or urgency in ('urgent','critical'))`, so a
+    confession to a member's `opted_out` contact belief or a live
+    `channel_suppressions` STOP (Q-37's endpoint opt-out, 0081) is
+    withheld, recorded `opted_out`, and handed to the last-inch queue.
+    **THE PARAGRAPH THAT STOOD HERE DESCRIBED THE OPPOSITE, AND SAYING SO
+    IS THE POINT (corrections are never silent rewrites).** It read: *"A
+    confession is composed `safety_adjacent=True` at the `urgent` floor …
+    so a confession RIDES PAST both"* — and it was right about the
+    machine. That was the defect: the class rode a SIBLING FLAG into a
+    band nobody had granted it, which made "every confession overrides
+    every STOP" the DEFAULT behaviour rather than a corner, on the one
+    message this system promises hardest. It was measured, not feared —
+    `test_confession.py::test_the_reach_tally_…` asserted `reached`
+    against a live suppression and carried the sentence *"if this flips,
+    the founder ruled the consent fork"*. It flipped because he ruled.
+    **Q-38 IS UNTOUCHED AND STILL THE LAW FOR EVERY OTHER CLASS.** Ruled
+    2026-08-08 (`WIRE_GATE_CHECKLIST.md:160-165`; and `fix_plan.md`, the
+    block opening *"Q-38 RATIFIED AS BUILT"* — cited by its words because
+    `fix_plan.md` grows by PREPEND, so a raw line number into it rots on
+    the very next entry): *"CONFIRMED AS BUILT — safety_adjacent /
     urgent / critical OVERRIDE a consent opt-out; routine / elevated
-    HONOR it"* — an opt-out is a member's affirmative act, stronger than
-    a quiet-hours comfort, so `elevated` honors it (deliberately
-    narrower than Q-32's band). **Five classes. `harm_correction` is not
-    one of them, and the ruling never names it.** A confession rides the
-    band he DID ratify because of the two flags it carries, not because
-    the class was granted anything.
-    **THE SENTENCE THAT STOOD HERE ATTRIBUTED MY OWN ASK TO HIS RULING,
-    AND THAT IS THE CORRECTION THIS PARAGRAPH EXISTS TO MAKE (the
-    close-out door's P2/P3; corrections are never silent rewrites).** It
-    quoted *"When `harm_correction` is built it joins the override band
-    by the same law"* as the ruling's closing line. That line is the
-    closing line of the ASKER'S OWN QUESTION BLOCK — the machine's
-    voice, in `fix_plan.md`'s Q-38 ask, the block carrying *"What I need
-    from you: confirm the band"*, written when Q-38 was still open — and
-    reading it back as the founder's word turned a proposal I made into
-    a law he passed.
-    **SO THE NARROW RESIDUAL IS OPEN, AND IT IS SMALL:** whether
-    `harm_correction` AS A CLASS should ride a life-safety exemption
-    past a member's OWN STOP was never asked in those words and has
-    never been ruled. Nothing waits on it — the behaviour is live today
-    off the flags, witnessed with controls both ways (`test_confession`,
-    `test_consent_carveout`), and the ledger carries the question. This
-    witness records WHAT THE MACHINE DOES TODAY so that any future
-    ruling lands against a measurement rather than a hope.
-    What `send.py`'s own comment says is narrower and still true:
-    `harm_correction` is deliberately NOT a third term on that line,
-    because the two flags already carry it and a class riding on a
-    sibling flag is not the same as a class named in the rule.
-    **AND THE REVOCATION THIS OVERRIDES IS REVERSIBLE, WHICH THE EARLIER
-    CITATION GOT WRONG.** It cited `0054` for irreversibility: `0054`/
-    `0055` govern the revocation of a member's DECLARED DEPENDENCIES, a
+    HONOR it"*. Five classes, re-affirmed as SETTLED LAW by R7 the same
+    day. An ordinary urgent evacuation still reaches a member who opted
+    out of routine texts (`test_consent_carveout`), because they live in
+    the building. An apology is not an evacuation, and the person it is
+    owed to said stop.
+    **WHAT THE CONFESSION STILL OUTRANKS: THE COMFORT FEATURES.**
+    `plan_channels` is a different computation and is unchanged — a
+    harm_correction is still NEVER quiet-hours-held and NEVER staggered
+    (ARCHITECTURE.md:635-641, *"the confession outranks the comfort
+    feature, always"*). What R1 separated is the two overrides that were
+    never one act: a quiet hour is OUR convenience to set aside; a STOP
+    is the member's own affirmative word, and it is theirs.
+    **AND THE REVOCATION IS REVERSIBLE, WHICH AN EARLIER CITATION HERE
+    GOT WRONG.** It cited `0054` for irreversibility: `0054`/`0055`
+    govern the revocation of a member's DECLARED DEPENDENCIES, a
     different act on a different table, made permanent by design because
     undoing it would put a person back into an audience they removed
     themselves from. The endpoint opt-out here is `0081`'s, where STOP and
     START are supersessions of one another — reversible by the member's
-    own next word. `confession_reach` reports what actually happened per
-    person either way, which is what any future re-ruling should land
-    against.
+    own next word, which is exactly how a harmed person who wants the
+    apology can still receive it. `confession_reach` reports what
+    actually happened per person either way.
 
     **WHAT THIS DOES NOT DO.** It does not send (no adapter, no seam —
     `run_send` is the one worker, driven off the rail this arms). It does

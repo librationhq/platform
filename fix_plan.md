@@ -9537,6 +9537,35 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
+- **⚡ THE EXPORT QUESTION (P1, found by ARC-α's door 2026-08-13, driven
+  live):** `GET /api/console/cards/{card_id}/export` is UNAUTHENTICATED
+  and serves the sealed chain's payloads VERBATIM — which carry
+  `member_ref` (every `delivery.endpoint_suppressed` payload, written by
+  `send.py::_seal`) and the HARMED ROSTER + reason (`correction.issued`).
+  Strictly more sensitive than the read R3 just gated, same router,
+  reachable with a card id. Pre-existing (its route's own ⚠ flag names
+  it); ARC-α's prose was cured so no record claims otherwise. **Your
+  ruling: does the T0 unauthenticated export stay open?** Gating = one
+  `Depends(require_operator)` line on the existing precedent. My rec:
+  gate it (same logic as R3 — a person's ref behind the seat).
+- **ARC-α door F3 (LOW/MED, docketed):** a mid-loop freeze (EpochStale)
+  or unroutable channel can leave confession rows `queued`; a later
+  `release_deferred` drives them with NO fresh suppression read — a STOP
+  arriving in that window is not honored. Pre-existing, class-agnostic;
+  named because R1's promise is "never through a STOP". Cure when ruled:
+  re-consult suppression in `_drive_queued`.
+- **THE HARMED-PERSON'S CLOCK (flag, intersects R5/R6):** a harmed
+  person's restore-reach task opens ORDINARY today (`high_need` False by
+  construction in `mint_correction_audience`) — under R5's split clock
+  that means the ALL-LAPSED (slower) clock for confession tasks. Measured,
+  not ruled; R6 pins high_need==declared until criteria v2. Flagged for
+  your eye: if a harmed person should get the EARLIEST clock, say so and
+  it is one ruled line.
+- **R7d — prune BLOCKED on permissions:** the ten worktrees are
+  byte-proven superseded (audit landed); `git worktree remove` is denied
+  to agents in this mode. Your `!` one-liner (in-session transcript
+  2026-08-13) or a settings rule finishes it.
+
 - **RESTORE-REACH'S SEVEN FLAGS (2026-08-12, the arc-B build + door):**
   (1) 0091 extends migration-zero's restore_reach_tasks because 0007's
   ratified shape cannot express your ruling (no notice link = Tuesday's

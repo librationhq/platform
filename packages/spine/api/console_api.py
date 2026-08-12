@@ -11,22 +11,44 @@ per route. The two routes that already exist there (`/api/console/queue`,
 where they are — moving them would be a large diff in the shared file to buy
 tidiness, which is the trade this boundary exists to refuse.
 
-**AUTH: UNAUTHENTICATED, AND THAT IS THE DECLARED HOUSE POSTURE, NOT AN
-OVERSIGHT** — the same sentence `app.py:376-378` writes for the sibling
-console reads: §6 puts SSO in Phase 2, so there is no session layer to
-authenticate against and `_witnessed_tier()` returns `unverified` for the same
-reason. **But the console is an OPERATOR surface, and two routes here carry a
-wider posture than the queue's — and one of them carries PERSON-DATA.**
-`/send-posture` reports whether the campus's sends are frozen and names the
-human who threw the switch: operational intelligence about a campus's safety
-machinery, but not reporter data and not person-data. **`/escalations` is
-sharper — it NAMES the unreached person (`member_ref`), the only console read
-that does.** That is the §11-A26 departure the founder ruled built this arc
-(safety fork #2), so on that one route an unauthenticated read serves a
-person's ref, and §6's deferred SSO is not deferrable in the same breath there
-as on the posture read. FLAGGED FOR THE FOUNDER — the recommendation is written
-up in the pilot arc A report; the person-data flag rides with §11-A26; nothing
-here decides it.
+**AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
+THE ONE PERSON-NAMING READ IS NOT (R3, ruled 2026-08-12).** The house
+sentence is `app.py::_witnessed_tier`'s (cited by NAME — the line reference
+that stood here, `app.py:376-378`, had already rotted onto an unrelated
+docstring): §6 puts SSO in Phase 2, so there is no session layer to
+authenticate against and the tier reads `unverified` for the same reason.
+That posture still governs `/send-posture`, the card ledger,
+the card notices and the export. The first three carry aggregates, chain
+entries and operational facts; **the export is NOT aggregate-only** — it
+serves the sealed chain's payloads verbatim, and payloads there DO carry
+`member_ref` (`send.py::_seal` writes it into every
+`delivery.endpoint_suppressed` payload) and the harmed roster
+(`correction.issued`). Its own route flags this; whether the T0
+unauthenticated export stays open now that it provably serves
+person-naming payloads is QUEUED FOR THE FOUNDER (fix_plan), not decided
+here.
+
+**`/escalations` IS THE EXCEPTION, AND IT IS NOW GATED.** It NAMES the
+unreached person (`member_ref`) — the only console read whose RESPONSE
+MODEL names a person (the export can carry refs inside verbatim sealed
+payloads — see above), the
+§11-A26 departure the founder ruled built during safety fork #2. This module
+previously flagged the unauthenticated-person-data question FOR HIM rather
+than deciding it; he decided it at the FRONTIER COUNCIL: *"gate that one read
+now; the named-person surface stays on this seat"* — behind the seat's own
+auth, `Depends(require_operator)`, the same guard the acting routes carry.
+**A26's PLACEMENT QUESTION IS THEREFORE CLOSED**, in the direction of keeping
+the surface here rather than moving it: the last inch is worked at the
+operator's seat, and the gate is what makes serving a person's ref there
+honest. §6's deferred SSO is still deferred for the aggregates; it was never
+deferrable on this one.
+
+**`/send-posture` STAYS OPEN and is worth naming beside it**, because it does
+carry a wider posture than the queue's: it reports whether the campus's sends
+are frozen and names the human who threw the switch — operational intelligence
+about a campus's safety machinery, but not reporter data and not person-data.
+That is the line R3 draws: a person's ref is behind the seat, a campus's
+posture is not.
 """
 from __future__ import annotations
 
@@ -125,11 +147,33 @@ def console_send_posture() -> SendPosture:
 
 
 @router.get("/escalations", response_model=OpenEscalations)
-def console_escalations() -> OpenEscalations:
+def console_escalations(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> OpenEscalations:
     """THE LAST INCH — the OPEN restore-reach tasks a named human must work,
     high-need first (safety fork #2). An unreached high-need recipient's
     escalation task (ARCHITECTURE.md:803-807) landing LOUDLY on the seat,
     read from the record the machine already wrote.
+
+    **BEHIND `require_operator` — THE ONLY GATED READ ON THIS ROUTER (R3,
+    ruled 2026-08-12: *"gate that one read now; the named-person surface
+    stays on this seat"*).** Every sibling read here is unauthenticated by
+    the declared T0 house posture and stays that way. This is the one
+    read whose RESPONSE MODEL carries `member_ref` (the export can carry
+    refs inside verbatim sealed payloads — the module docstring + its own
+    route flag say so). It names an unreached
+    person — and §6's deferred SSO was not deferrable on a route that serves
+    a person's ref to anyone who asks. The §11-A26 placement question the
+    module docstring used to flag is CLOSED by the same ruling: the surface
+    stays on the operator seat, behind the seat's own auth.
+
+    **THE GUARD IS THE ACTING PLANE'S, UNCHANGED AND UNREINVENTED.** No
+    session → the guard's one flat 401 (absent / expired / forged are
+    indistinguishable, deliberately), raised before this body runs, so the
+    refusal never touches the database and never names the person it is
+    refusing to serve. `operator` is bound for the gate alone: this route
+    takes no acts, and the witnessed handle is not recorded anywhere by a
+    read.
 
     A READ, and only a read — and NOT a pretended NOC (canon §8.4:
     *"honest visibility, never a pretended NOC"*). There is no pager behind
@@ -139,16 +183,16 @@ def console_escalations() -> OpenEscalations:
 
     Seat-scoped like `/send-posture` — no card in the path, and **no flat
     404**: an empty queue is §7.1's calm best-state (no one unreached), a
-    truthful answer, not a missing record. The one refusal that CAN fire is
+    truthful answer, not a missing record. The other refusal that CAN fire is
     `assert_session_tenant`'s, on an unset/mismatched `app.tenant_id` — but
     `_conn` sets it from `SPINE_TENANT_ID`, so that branch is unreachable
-    here and this route serves the list or nothing.
+    here and a witnessed seat gets the list or nothing.
 
     **WHERE THE 'WORK IT' ACT PLUGS IN — NAMED, NOT BUILT (the next arc).**
     Resolving a task (marking a person reached by hand → `restore_reach_tasks.
-    resolved_at`) is a named human's deed, so it lands as a POST behind
-    `Depends(require_operator)` fed `operator.handle` — the exact shape
-    `console_withdraw_notice` above already carries for safety fork #1. This
+    resolved_at`) is a named human's deed, so it lands as a POST behind this
+    same dependency fed `operator.handle` — the exact shape
+    `console_withdraw_notice` below already carries for safety fork #1. This
     read is the surface it will act on; it takes no acts and offers no path
     to one.
     """

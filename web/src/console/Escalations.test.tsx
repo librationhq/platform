@@ -170,6 +170,27 @@ describe('§7.3 — a FAILED read is an amber admission, never the calm', () => 
       expect(container.textContent).toContain('answered with no record'))
     expect(container.querySelector('.esccalm')).toBeNull()
   })
+
+  it('R3 — a 401 admits the SEAT is needed, never the calm and never blank',
+     async () => {
+    // The founder gated this one read on 2026-08-12 because it NAMES a
+    // person, so 401 is now a normal answer for a browser with no session.
+    // The failure this guards is the quietest one: an unauthenticated
+    // console rendering "No one is unreached" while the queue is full.
+    const { container } = await withEscalations(
+      { detail: 'this seat has no witnessed session — an operator must '
+        + 'sign in.' }, 401)
+    await waitFor(() =>
+      expect(container.querySelector('.escrefused')).toBeTruthy())
+    // it names WHAT THE READER MUST DO, in the surface's own words.
+    expect(container.textContent).toContain('no operator is signed in')
+    expect(container.textContent).toContain('witnessed seat')
+    // THE LOAD-BEARING NEGATIVES: never the calm, never alarm, never blank.
+    expect(container.textContent).not.toContain('No one is unreached')
+    expect(container.querySelector('.esccalm')).toBeNull()
+    expect(container.querySelector('.breakage')).toBeNull()
+    expect(container.querySelector('.esccard')).toBeNull()
+  })
 })
 
 describe('F4 — opened_at renders the ELAPSED AGE, never a wall clock', () => {

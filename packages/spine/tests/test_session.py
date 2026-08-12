@@ -194,11 +194,12 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(good.status_code, 200, good.text)
         self.assertEqual(bad.status_code, 401)
 
-    # ── READS STAY OPEN — the guard gates the acting plane only ─────────────
+    # ── THE AGGREGATE READS STAY OPEN — the guard gates the acting plane,
+    #    plus the ONE read that names a person (R3) ───────────────────────────
     def test_reads_stay_open_no_session_required(self):
-        # The T0 house posture (declared, §6): the console READS answer without
-        # a session. The guard must not have regressed a single one of them.
-        # No cookie on any of these.
+        # The T0 house posture (declared, §6): the console's AGGREGATE reads
+        # answer without a session. The guard must not have regressed one of
+        # them. No cookie on any of these.
         posture = self.client.get("/api/console/send-posture")
         self.assertEqual(posture.status_code, 200, posture.text)
         queue = self.client.get("/api/console/queue")
@@ -208,6 +209,15 @@ class SessionSeamTest(unittest.TestCase):
         ledger = self.client.get(
             f"/api/console/cards/{uuid.uuid4()}/ledger")
         self.assertEqual(ledger.status_code, 404, ledger.text)
+        # **AND THE ONE READ THAT IS NOT OPEN, ASSERTED HERE SO THE SENTENCE
+        # ABOVE STAYS TRUE.** `/escalations` NAMES an unreached person
+        # (`member_ref`) and the founder gated it 2026-08-12 (R3) — it is the
+        # single exception to the open-reads posture, and a blanket claim that
+        # "the console reads answer without a session" would now be a lie.
+        # The behavioural witness (the 401 names nobody; a signed-in seat sees
+        # the list) lives with the surface, in `test_console_escalations.py`.
+        esc = self.client.get("/api/console/escalations")
+        self.assertEqual(esc.status_code, 401, esc.text)
 
     def test_logout_clears_the_cookie(self):
         self._sign_in()

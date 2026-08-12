@@ -19,11 +19,15 @@ import { useEffect, useState } from 'react'
 // (`console_api.py`'s withdraw route is the precedent). This surface takes no
 // acts and offers no path to one.
 //
-// **IT NAMES THE PERSON, deliberately** — the departure `escalation_read.py`
-// and DESIGN.md §11-A26 flag. A last-inch task is "a task for a named human,
-// never a dashboard number nobody works" (§7.3, CONSOLE_VISION.md job 6), and
-// a human cannot work the last inch without knowing WHO. The member ref is the
-// only person-data here, and it is the machine voice (§3.1, mono).
+// **IT NAMES THE PERSON, deliberately, AND THAT IS WHY THE READ IS GATED.**
+// A last-inch task is "a task for a named human, never a dashboard number
+// nobody works" (§7.3, CONSOLE_VISION.md job 6), and a human cannot work the
+// last inch without knowing WHO. The member ref is the only person-data here,
+// and it is the machine voice (§3.1, mono). DESIGN.md §11-A26 flagged the
+// placement and the founder ruled it 2026-08-12 (R3): the surface STAYS on
+// this seat, and `GET /api/console/escalations` alone among the console reads
+// answers only to a witnessed session. So a 401 is an ORDINARY answer here —
+// handled below as an amber admission, never the calm and never a blank.
 
 /** The wire contract, mirroring `console/escalation_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
@@ -126,6 +130,19 @@ export function Escalations() {
     fetch('/api/console/escalations')
       .then(async (r) => {
         if (r.ok) return r.json()
+        // R3 (founder, 2026-08-12) — this read sits behind `require_operator`
+        // because it NAMES a person, so 401 is an expected answer here and it
+        // means something specific: not that the read broke, but that this
+        // browser has no witnessed seat. Said in the surface's OWN words
+        // rather than echoing the guard's flat server sentence, because what
+        // a reader must know is what to DO. It rides the amber admission
+        // branch below (§7.3 / DON'T 2) exactly like every other failed
+        // read — NEVER the calm "no one unreached", which would report an
+        // unreadable queue as the best possible news.
+        if (r.status === 401) {
+          throw new Error('no operator is signed in — the last inch names '
+            + 'an unreached person, so it answers only to a witnessed seat')
+        }
         const body = await r.json().catch(() => null)
         throw new Error(body?.detail || `the read failed (${r.status})`)
       })

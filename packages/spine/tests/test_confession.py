@@ -48,6 +48,8 @@ from packages.spine.notify.dispatch import (  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.notify.reassess import reassess_notice  # noqa: E402
+from packages.spine.notify.restore_reach import (  # noqa: E402
+    open_restore_reach_tasks)
 from packages.spine.notify.send import run_send  # noqa: E402
 from packages.spine.notify.token import issue_token  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -2203,18 +2205,25 @@ class Confession(unittest.TestCase):
         """One tally row per harmed person, derived from the sealed stores
         alone, and tied back to the correction event that named them.
 
-        **THE SUPPRESSED ENDPOINT IS WITNESSED AS MEASURED, NOT AS WISHED.**
-        `h-stopped`'s endpoint carries a LIVE `channel_suppressions` STOP,
-        and today's law reaches them anyway: a confession is composed
-        `safety_adjacent` at the `urgent` floor, and `send.py`'s
-        `emergency_override` is `safety_adjacent or urgency in
-        ('urgent','critical')`. Whether a `harm_correction` may ride past a
-        member's OWN revocation is a narrow open fork (the C1b door's) —
-        and it is NOT Q-38, which the founder RULED 2026-08-08 over five
-        classes (`safety_adjacent · urgent · critical` override,
-        `routine · elevated` honor) and which never names this one. This
-        witness records what the machine does today so the ruling lands
-        against a measurement, not a hope."""
+        **THE SUPPRESSED ENDPOINT READS `suppressed`, AND THAT IS THE
+        FOUNDER'S R1 (FRONTIER COUNCIL, 2026-08-12) — THE FORK THIS LINE
+        WAS WAITING FOR.** `h-stopped`'s endpoint carries a LIVE
+        `channel_suppressions` STOP. Until R1 the confession RODE PAST it
+        — composed `safety_adjacent` at the `urgent` floor, it fell inside
+        Q-38's override band and this assertion read `reached`, with the
+        sentence *"if this flips, the founder ruled the consent fork"*
+        standing where the flip would land. **He ruled it: NO OVERRIDE. A
+        harm_correction NEVER transmits through a STOP/revoked consent;
+        the suppressed obligation opens the restore-reach path and a NAMED
+        HUMAN carries the apology by hand.** So the tally now reads the
+        person as SUPPRESSED — still named, still owed, never dropped —
+        and `send.py`'s guard is what makes it so. Q-38 itself is
+        untouched (five classes, ruled 2026-08-08, SETTLED LAW as built):
+        an ordinary urgent notice still overrides an opt-out, which
+        `test_consent_carveout` and `test_cascade_wire` hold. The law that
+        moved is `harm_correction`'s alone.
+        The dedicated witnesses for the ruled law — the band control, the
+        wire, and the restore-reach chain it opens — are the two below."""
         card, notice, _snap, clean = self._a_signed_notice(bystanders=2)
         stopped, unreachable = f"{clean}-b0", f"{clean}-b1"
         self._seed_contact(clean, "+15550173")
@@ -2253,11 +2262,14 @@ class Confession(unittest.TestCase):
         self.assertEqual(tally["harmed"][clean],
                          {"outcome": "reached",
                           "channels": {"sms": "gateway_accepted"}})
-        self.assertEqual(tally["harmed"][stopped]["outcome"], "reached",
-                         "MEASURED TODAY: the confession rides past a live "
-                         "endpoint STOP via the emergency carve-out. If this "
-                         "flips, the founder ruled the consent fork — and "
-                         "this line is where the machine says so")
+        self.assertEqual(tally["harmed"][stopped],
+                         {"outcome": "suppressed",
+                          "channels": {"sms": "endpoint_suppressed"}},
+                         "R1: a harm_correction transmitted through a live "
+                         "endpoint STOP. A person who said STOP was messaged "
+                         "anyway by the one class that feels most righteous — "
+                         "the founder ruled NO OVERRIDE, and the apology is a "
+                         "named human's to carry by hand")
         self.assertEqual(tally["harmed"][unreachable],
                          {"outcome": "suppressed",
                           "channels": {"sms": "endpoint_suppressed"}},
@@ -2267,9 +2279,202 @@ class Confession(unittest.TestCase):
                          "the tally is not tied back to the correction event "
                          "that named these people")
         self.assertEqual(tally["notice_id"], str(cnotice))
-        self.assertEqual(sorted(sms.sent), ["+15550173", "+15550174"],
+        self.assertEqual(sorted(sms.sent), ["+15550173"],
                          "the wire and the tally disagree about who was "
-                         "reached")
+                         "reached — and the STOPPED endpoint must not be on "
+                         "the wire at all (R1)")
+
+    # ── R1 · FORK #3 — NO OVERRIDE, THE HUMAN HAND (founder, 2026-08-12) ──
+    def _confession_over_a_live_STOP(self, tag, clean_ep, stopped_ep):
+        """THE R1 FIXTURE, built through the PRODUCTION PATH — a real
+        confession whose harmed set holds one person under a LIVE endpoint
+        STOP and one clean bystander to serve as the reached control.
+
+        Nothing is hand-flipped: C1a mints the harmed audience, C1b composes
+        and approves the re-notify, and the notice reaches the wire on §5.7's
+        outbox rail. The confession therefore carries its OWN production
+        flags — `safety_adjacent` at the `urgent` floor — which is precisely
+        what puts it INSIDE Q-38's override band and makes the refusal
+        load-bearing rather than incidental.
+
+        **THE ENDPOINTS ARE PARAMETERS AND MUST BE UNIQUE IN THIS FILE.** A
+        `channel_suppressions` STOP is keyed on (tenant, channel, endpoint)
+        and lives for the whole class's shared database, so reusing a number
+        another witness texts silently suppresses THAT test instead. Measured
+        the hard way: the first cut of this helper borrowed `+15550176` and
+        turned `test_a_STRANDED_first_attempt…` red.
+
+        Returns `(card, cnotice, clean, stopped, sms)` with the wire driven."""
+        card, notice, _snap, clean = self._a_signed_notice(bystanders=1)
+        stopped = f"{clean}-b0"
+        self._seed_contact(clean, clean_ep)
+        self._seed_contact(stopped, stopped_ep)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.channel_suppressions (tenant_id, channel, "
+                "endpoint, suppressed, source, as_of) VALUES "
+                "(%s,'sms',%s,true,'sms_stop',%s)",
+                (T, stopped_ep, NOW - timedelta(hours=2)))
+        # THE POSITIVE CONTROL FOR THE STOP ITSELF: this row is LIVE and
+        # really does suppress an ORDINARY notice to this exact endpoint.
+        # Without it, "the confession did not transmit" goes green just as
+        # loudly against a superseded row or a typo'd endpoint.
+        self._the_stop_really_stops(stopped_ep, stopped, card)
+        ev = self._sealed_correction(card, notice, [clean, stopped])
+        cnotice = authorize_confession_send(
+            self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
+            expiry=EXPIRY)
+        # THE DANGEROUS-SHAPE CONTROL — the half that makes this a witness of
+        # R1 and not of an accident. If the confession did NOT sit inside the
+        # ratified band, "it refused" would prove nothing about the override:
+        # it would only mean nothing was overriding.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT urgency, safety_adjacent, harm_correction "
+                        "FROM spine.notices WHERE notice_id = %s", (cnotice,))
+            urgency, safety_adjacent, harm_correction = cur.fetchone()
+        self.assertTrue(harm_correction,
+                        "the fixture's notice is not a harm_correction, so "
+                        "this witnesses some other class entirely")
+        self.assertTrue(
+            safety_adjacent or urgency in ("urgent", "critical"),
+            "the confession does NOT sit in Q-38's override band "
+            f"({urgency!r}, safety_adjacent={safety_adjacent}), so 'it "
+            "refused even inside the band' is a claim about nothing — this "
+            "control is the whole reason the refusal below is load-bearing")
+        sms = SmsAdapter()
+        run_send(self.conn, tenant_id=T,
+                 outbox_id=self._armed_outbox(cnotice),
+                 claimant=f"r1-{tag}", adapter=sms)
+        return card, cnotice, clean, stopped, sms
+
+    def test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP(self):
+        """**R1, THE LAW: A HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP —
+        EVEN THOUGH ITS OWN URGENCY SITS IN THE OVERRIDE BAND.**
+
+        The founder ruled fork #3 on 2026-08-12 (FRONTIER COUNCIL): *"a
+        harm_correction NEVER transmits through a STOP/revoked consent; the
+        suppressed endpoint's obligation opens the restore-reach path and a
+        NAMED HUMAN carries the apology by hand. The machine binds its own
+        power where it feels most righteous."*
+
+        **THE SHAPE THIS GUARDS WAS NOT HYPOTHETICAL — IT WAS THE LIVE
+        PRODUCTION PATH.** Every confession `compose_and_approve_confession`
+        composes carries `safety_adjacent=True` at the `urgent` floor, and
+        `send.py`'s carve-out was `safety_adjacent or urgency in
+        ('urgent','critical')` — so before the guard, EVERY confession rode
+        past EVERY member STOP, and `test_the_reach_tally_…` above measured
+        it doing exactly that. The cure is one term on that line
+        (`not harm_correction and (…)`), at the ONE place all dispatch routes
+        through — `run_send`'s mint, the sole writer of
+        `spine.delivery_projections`.
+
+        **Q-38 IS NOT TOUCHED, AND THE CONTROLS PROVE IT.** `_the_stop_
+        really_stops` shows the row suppressing an ordinary notice;
+        `test_consent_carveout` and `test_cascade_wire`'s
+        `test_the_Q38_BAND_still_OVERRIDES_a_COMPLAINT_SUPPRESSION` show an
+        ordinary URGENT notice still riding the band through an opt-out. The
+        band is intact for the five classes he ruled; `harm_correction` is
+        the one class now held out of it.
+
+        SABOTAGE (drop `not harm_correction` from `send.py`'s
+        `emergency_override`): the stopped endpoint is back on the wire and
+        both the wire assertion and the row assertion go RED."""
+        _card, cnotice, clean, stopped, sms = self._confession_over_a_live_STOP(
+            "fork3", "+15550180", "+15550181")
+        # ① THE WIRE — the bytes never left for the person who said STOP,
+        #    and DID leave for the clean person (so this is not a dead send).
+        self.assertEqual(
+            sms.sent, ["+15550180"],
+            "R1 VIOLATED: the harm_correction transmitted through a live "
+            "STOP. A person who revoked consent was messaged anyway by the "
+            "one class that feels most righteous about doing it")
+        # ② THE RECORD — the suppression is written per person with its
+        #    reason, never a silent drop (and `opted_out` is the word the
+        #    restore-reach path reads to know the obligation SURVIVES).
+        rows = {(m, ch): (st, d) for m, ch, st, d in
+                self._delivery_rows(cnotice)}
+        self.assertEqual(
+            rows[(stopped, "sms")], ("endpoint_suppressed", "opted_out"),
+            "the refused confession left no honest row — a person not "
+            "messaged must be recorded as withheld, with the reason")
+        self.assertEqual(
+            rows[(clean, "sms")][0], "gateway_accepted",
+            "the clean harmed person was not reached either — the send is "
+            "broken and the refusal above proves nothing")
+        # ③ THE COVENANT SURFACE agrees: still NAMED, still owed, and never
+        #    reported as told (D-034's "did we tell that person?").
+        tally = confession_reach(self.conn, tenant_id=T, notice_id=cnotice)
+        self.assertEqual(tally["harmed"][stopped]["outcome"], "suppressed",
+                         "the reach tally called a suppressed confession "
+                         "REACHED — the sealed surface would be claiming a "
+                         "delivery that never happened")
+        self.assertIn(stopped, tally["harmed"],
+                      "the person dropped OFF the tally — a refusal must "
+                      "never become a disappearance")
+
+    def test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task(self):
+        """**R1's SECOND HALF: THE OBLIGATION SURVIVES, AND IT OPENS A TASK A
+        NAMED HUMAN WORKS.** The refusal above is only half the ruling — a
+        confession that simply vanished at the STOP would leave a harmed
+        person owed an apology nobody is carrying. `restore_reach.py`'s
+        `_OBLIGATION_SURVIVES` already holds `opted_out` (canon's
+        endpoint-invalidation law, ARCHITECTURE.md:462-475), so the row
+        `send.py` writes IS the opener. This walks that chain end to end:
+        live STOP → refused confession → `endpoint_suppressed` row →
+        `derive_unreached` → an OPEN `restore_reach_tasks` row.
+
+        The REACHED harmed person is the negative control: they get no task,
+        because a last-inch queue that listed them would send a human
+        chasing someone who already has the apology.
+
+        **MEASURED, NOT WISHED — THE TASK OPENS `high_need = false`, AND
+        THAT IS A FACT ABOUT THE CONFESSION'S OWN SNAPSHOT.**
+        `_high_need` recovers the class from the notice's sealed
+        `inclusion_traces`, and `mint_correction_audience` seals a named-harm
+        Recipient with `declared`/`high_need` left False by construction
+        (`confession.py:167-183` — "a named-harm inclusion carries none of
+        those computed reasons"). So a harmed person's task opens ORDINARY
+        even when that same person is high-need on the notice that harmed
+        them. Asserted as it IS rather than as it should be: this is the
+        honest place for whoever rules whether a confession's own task
+        inherits the class (R6 puts `high_need == declared` until
+        criteria-engine v2, so nothing here decides it)."""
+        _card, cnotice, clean, stopped, _sms = (
+            self._confession_over_a_live_STOP("chain", "+15550182",
+                                              "+15550183"))
+        opened = {o["member_ref"]: o for o in open_restore_reach_tasks(
+            self.conn, tenant_id=T, notice_id=cnotice)}
+        self.assertIn(
+            stopped, opened,
+            "the suppressed confession opened NO restore-reach task — the "
+            "apology stops at the STOP and no human is told it is owed, "
+            "which is the silent drop R1 exists to prevent")
+        self.assertEqual(
+            opened[stopped]["reason"], "endpoint_suppressed",
+            "the task opened on the wrong reason — a human working the last "
+            "inch must know the endpoint is dead, not that a clock ran out")
+        self.assertTrue(opened[stopped]["opened"],
+                        "no row was actually written — the task is a return "
+                        "value and not a record")
+        self.assertNotIn(
+            clean, opened,
+            "the REACHED harmed person was tasked too — the queue is a "
+            "roster, not the open work")
+        self.assertFalse(
+            opened[stopped]["high_need"],
+            "the confession's task now carries high_need — the measurement "
+            "in this docstring is stale and the reading it records has "
+            "changed; re-read `mint_correction_audience` before trusting it")
+        # AND IT IS A ROW, not just a return value — the record a named human
+        # comes to work, standing OPEN on the seat.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT reason, resolved_at FROM "
+                        "spine.restore_reach_tasks WHERE tenant_id = %s AND "
+                        "notice_id = %s AND member_ref = %s",
+                        (T, cnotice, stopped))
+            self.assertEqual(cur.fetchall(), [("endpoint_suppressed", None)],
+                             "the standing task is not one OPEN row on the "
+                             "record — the seat has nothing to show the human")
 
     def test_an_EMAIL_ONLY_harmed_person_at_the_ESP_reads_PENDING(self):
         """**D-034's QUESTION IS "DID WE TELL THAT PERSON?", AND ON EMAIL

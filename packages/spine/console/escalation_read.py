@@ -59,12 +59,21 @@ aggregates deliveries to `(channel, state) → count` carrying no
 task is *"a task for a named human, never a dashboard number nobody works"*
 (§7.3, CONSOLE_VISION.md job 6), and a human cannot work the last inch
 without knowing WHO to reach. `restore_reach_tasks.member_ref` is therefore
-carried. This is the follow-up-list DESIGN.md §11-A26 flags as *"real and
+carried. This is the follow-up-list DESIGN.md §11-A26 flagged as *"real and
 unbuilt… whether it lives on this seat, behind a named lawful reach, or on a
-different surface is his to rule"* — the founder ruled it built this arc, so
-it carries the person; whether it stays on this seat is his, and the flag is
-in the report. It invents no `endpoint` and no more of the person than the
-one ref the task itself already holds.
+different surface is his to rule"*. **HE RULED BOTH HALVES: built (safety
+fork #2), and — on 2026-08-12 (R3) — it STAYS ON THIS SEAT, behind the
+seat's own auth.** `GET /api/console/escalations` carries
+`Depends(require_operator)`, the only gated read on the console router,
+which is what makes serving a person's ref here honest; the sibling reads
+stay open per the declared T0 posture (the export among them is NOT
+aggregate-only — its verbatim payloads can carry refs; its route flags it
+and the founder's queue carries the question). **The gate is the ROUTE's, not this
+function's, deliberately** — this stays a pure read that any worker or
+witness may call against a connection, exactly like its sibling reads, and
+`api/console_api.py` is the one place the HTTP posture is stated. It invents
+no `endpoint` and no more of the person than the one ref the task itself
+already holds.
 
 **DERIVED FROM THE RECORD, INVENTING NOTHING.** Every field traces to a
 column: who/why/high-need/opened from `restore_reach_tasks` (the mark the

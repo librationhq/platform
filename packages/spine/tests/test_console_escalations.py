@@ -24,6 +24,7 @@ These went RED against the tree before `console/escalation_read.py` existed
 (ImportError), and each sabotage named below was run against the finished
 module and restored.
 """
+import os
 import pathlib
 import sys
 import unittest
@@ -45,12 +46,27 @@ T1 = db_util.TENANT
 RELEASE = "escalation-read-graph/v1"
 NOW = datetime(2026, 8, 11, 14, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
+#: The seeded sandbox password (migration 0092, documented there in the open).
+PW = "meridian-sandbox"
 
 
 class Escalations(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        # R3's route-level witnesses ride the SAME database this module
+        # already stands up — a second `start_db()` in a second class would
+        # `docker rm -f` this one out from under it. The env is the
+        # `test_console_approve.py` protocol: a FIXED signing secret so
+        # sign-in is deterministic (unset, `session.py` signs with an
+        # ephemeral per-run key and no cookie survives its own request).
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
@@ -67,7 +83,8 @@ class Escalations(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"esc"}'))
-            for sfx in ("mix", "supp", "sort", "resolve", "guc", "iso"):
+            for sfx in ("mix", "supp", "sort", "resolve", "guc", "iso",
+                        "route"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -478,6 +495,83 @@ class Escalations(unittest.TestCase):
         finally:
             probe.rollback()  # the FK is restored; the orphan never persists
             probe.close()
+
+    # ── R3 · THE ROUTE, BEHIND THE SEAT'S OWN AUTH (founder, 2026-08-12) ──
+    def _a_task_on_the_seat(self, ref):
+        """One real OPEN task, minted the production way — the named person
+        a signed-in seat must see and an unwitnessed caller must not.
+
+        The ref is the CALLER'S because `declared_one_live_per_target` holds
+        one live declaration per (member, target, relation): a shared ref
+        would make the second witness die on a unique violation rather than
+        on its own assertion."""
+        n = self._notice("route", declared=[ref])
+        self._row(n, ref, "email", "dispatched", ago_minutes=61)
+        open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
+        return ref
+
+    def test_the_route_REFUSES_without_a_session_and_the_401_NAMES_NOBODY(self):
+        """**R3 — THE ONE CONSOLE READ THAT NAMES A PERSON NOW SITS BEHIND
+        `require_operator`** (FRONTIER COUNCIL, 2026-08-12): *"gate that one
+        read now; the named-person surface stays on this seat."*
+
+        Every other console read is unauthenticated by the declared T0 house
+        posture (§6 puts SSO in phase 2) and they stay that way (the export's
+        verbatim payloads can carry refs — flagged on its route, queued for
+        the founder). This one's RESPONSE MODEL carries `member_ref`, the
+        §11-A26 departure, and
+        an unwitnessed caller must not receive a person's ref.
+
+        **THE REFUSAL IS THE GUARD'S OWN, FLAT, AND NAMES NOBODY.** It reuses
+        `session.py`'s single 401 sentence rather than inventing a second
+        one — the guard's one-signal contract (absent / expired / forged are
+        indistinguishable, deliberately). And the body is checked for the
+        PERSON: a refusal that leaked the ref it was refusing to serve would
+        be the whole defect wearing a 401.
+
+        The assertion is not vacuous — `_a_task_on_the_seat` puts that exact
+        ref on the seat, and `test_a_SIGNED_IN_seat_SEES_the_last_inch` reads
+        it back through the same route with a cookie.
+
+        RED-first: the route without `Depends(require_operator)` answers 200
+        and publishes `esc-route-person` to a caller with no session."""
+        ref = self._a_task_on_the_seat("esc-route-refused")
+        self.client.cookies.clear()
+        r = self.client.get("/api/console/escalations")
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertIn("no witnessed session", r.json()["detail"],
+                      "the refusal is not the acting-plane guard's own flat "
+                      "sentence — a second refusal string here is a second "
+                      "contract to keep in sync")
+        self.assertNotIn(ref, r.text,
+                         "the 401 NAMED THE PERSON it was refusing to serve "
+                         "— the person-data this gate exists for leaked "
+                         "through the refusal itself")
+        self.assertNotIn("member_ref", r.text,
+                         "the refusal carries the person-data field at all — "
+                         "an unwitnessed caller learns the shape of what is "
+                         "behind the seat")
+
+    def test_a_SIGNED_IN_seat_SEES_the_last_inch(self):
+        """THE POSITIVE CONTROL, and it is load-bearing: a route that
+        refused EVERYONE would pass the witness above green while the last
+        inch became unreachable — the unreached person hidden from the very
+        human who works them, which is worse than the leak the gate closes.
+
+        The seat is a WITNESSED one (`dean-rivera`, 0092's fictional
+        directory), signed in through the real login seam."""
+        ref = self._a_task_on_the_seat("esc-route-witnessed")
+        self.client.cookies.clear()
+        signed_in = self.client.post("/api/console/session/login",
+                                     json={"handle": APPROVER, "password": PW})
+        self.assertEqual(signed_in.status_code, 200, signed_in.text)
+        r = self.client.get("/api/console/escalations")
+        self.client.cookies.clear()
+        self.assertEqual(r.status_code, 200, r.text)
+        refs = {e["member_ref"] for e in r.json()["escalations"]}
+        self.assertIn(ref, refs,
+                      "a signed-in operator cannot see the last inch — the "
+                      "gate closed the surface instead of guarding it")
 
 
 if __name__ == "__main__":

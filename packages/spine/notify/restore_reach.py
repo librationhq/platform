@@ -105,6 +105,8 @@ recorded, urgent MARK on a row a human must come look at. That is exactly
 what canon §8.4 promises for the pilot (*"honest visibility, never a
 pretended NOC"*) and it is not more. A reader must not take an open task
 for someone having been told.
+
+R1 NOTE (2026-08-13): a person whose one endpoint carried a STOP but whose other channel was dispatched still opens a task (dispatched is below _REACHED; the surviving obligation reads the stopped row). Before R1 this partial-reach shape was rare; now EVERY confession to a stopped endpoint produces it — duplicate-over-drop, canon's side, named here so the queue's shape is not a surprise.
 """
 from __future__ import annotations
 

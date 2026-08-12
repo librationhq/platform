@@ -345,34 +345,42 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # Routine and elevated honor the opt-out — deliberately narrower
         # than Q-32's quiet-hours band, because an opt-out is a member's
         # affirmative act and a quiet hour is a comfort.
-        # **`harm_correction` IS A CLASS NOW (0086) AND IS DELIBERATELY
-        # NOT ADDED TO THIS LINE — a refusal to guess, not an oversight.**
-        # The sentence that stood here said it "would ride here too when
-        # it is built", and it is built; but the two overrides are not
-        # one act. Quiet hours are the comfort feature canon explicitly
-        # ranks the confession above (ARCHITECTURE.md:635-641). A consent
-        # opt-out is the MEMBER'S OWN act — **and the citation that stood
-        # here for its permanence was the wrong migration, corrected now
-        # rather than carried (two doors flagged it).** It said putting a
-        # person back into an audience they removed themselves from is
-        # "precisely what `0054` makes impossible": `0054`/`0055` govern
-        # the revocation of a member's DECLARED DEPENDENCIES, a different
-        # act on a different table, permanent by design. The opt-out on
-        # THIS line is `0081`'s endpoint suppression, where STOP and
-        # START are supersessions of one another — reversible by the
-        # member's own next word (`confession.py`'s Q-38 chapter carries
-        # the same repair). What the wrong citation was propping up
-        # survives without it: canon names the WINDOW and never names the
-        # opt-out, so this leg waits for a founder ruling rather than
-        # inheriting one from a sentence about a different feature. It changes
-        # nothing either way on any production path today: every
-        # confession `compose_and_approve_confession` composes also
-        # carries `safety_adjacent`, so the opt-out override is already
-        # on. (A witness can strip that flag to isolate the classing —
-        # `test_cascade_wire` does — which is exactly why the sentence
-        # says "production path" and not "always".)
-        emergency_override = safety_adjacent or urgency in (
-            "urgent", "critical")
+        # **R1 — FORK #3, RULED 2026-08-12 (THE FRONTIER COUNCIL): A
+        # HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP / REVOKED
+        # CONSENT.** The founder's words: *"the suppressed endpoint's
+        # obligation opens the restore-reach path and a NAMED HUMAN
+        # carries the apology by hand. The machine binds its own power
+        # where it feels most righteous."* So `harm_correction` is not a
+        # third override term here — it is a VETO on the override, and
+        # the distinction is the whole ruling.
+        #
+        # **WHAT THIS LINE DID BEFORE THE GUARD, MEASURED AND NOT
+        # SOFTENED.** The paragraph that stood here reasoned that
+        # `harm_correction` was "deliberately not added" and that the
+        # question changed "nothing either way on any production path
+        # today" — because every confession
+        # `compose_and_approve_confession` composes also carries
+        # `safety_adjacent`. That was true and it was the defect: the
+        # sibling flag put EVERY production confession INSIDE the band,
+        # so every confession rode past every member STOP, and
+        # `test_confession.py::test_the_reach_tally_…` measured it doing
+        # exactly that with a live `channel_suppressions` row. The class
+        # riding on a sibling flag is what made the dangerous shape the
+        # DEFAULT rather than a corner.
+        #
+        # **Q-38 IS UNTOUCHED — SETTLED LAW AS BUILT (R7).** Its five
+        # classes still decide every other notice: safety_adjacent /
+        # urgent / critical override a consent opt-out, routine /
+        # elevated honor it, and an ordinary URGENT evacuation still
+        # reaches a member who opted out of routine texts
+        # (`test_consent_carveout`, `test_cascade_wire`). One class is
+        # held out of the band, and only where the band meets a STOP:
+        # `plan_channels` below still takes `harm_correction` and still
+        # ranks the confession ABOVE quiet hours (never held, never
+        # staggered — ARCHITECTURE.md:635-641). The comfort feature is
+        # still outranked; the member's own affirmative act is not.
+        emergency_override = not harm_correction and (
+            safety_adjacent or urgency in ("urgent", "critical"))
         # **THE CLASSING COMES OFF THE NOTICE ROW, NEVER OFF A CALLER'S
         # MEMORY (0086).** `plan_channels` has accepted `harm_correction`
         # since piece A and NOTHING HAS EVER PASSED IT — the never-held,
@@ -489,7 +497,14 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         # endpoint suppression (Q-37 — the STOP we heard
                         # before we knew whose number it was). Same
                         # emergency carve-out: an opt-out never silences an
-                        # evacuation.
+                        # evacuation. **AND THIS IS WHERE R1 LANDS:** a
+                        # harm_correction can no longer clear
+                        # `emergency_override`, so a confession to a
+                        # STOPPED endpoint arrives HERE and is written
+                        # `opted_out` — the exact word
+                        # `restore_reach.py::_OBLIGATION_SURVIVES` reads to
+                        # open the last-inch task. The apology is not
+                        # dropped; it is handed to a named human.
                         why = "opted_out"
                     else:
                         # opted_out AND emergency_override → SEND. Canon
@@ -900,7 +915,10 @@ def record_endpoint_suppression(cur, *, tenant_id: str, channel: str,
 #: answered. The suppression is not a silence: the ratified Q-38 band
 #: (safety_adjacent · urgent · critical) still overrides it at the mint,
 #: exactly as it overrides a texted STOP — an opt-out governs the comfort
-#: feature, never the life-safety one.
+#: feature, never the life-safety one. **WITH ONE CLASS HELD OUT SINCE
+#: R1 (2026-08-12): a `harm_correction` never rides the band through a
+#: suppression** — see the mint's own comment. An apology is not an
+#: evacuation, and the person it is owed to said stop.
 #:
 #: A triple absent from this table is REFUSED BY NAME. That is where a
 #: bounce arriving after `carrier_delivered` dies: no such edge exists in
@@ -1030,7 +1048,8 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     bounce already parked the row at `failed`. THE BAND STILL OVERRIDES
     IT — Q-38 (ratified 2026-08-08): safety_adjacent, urgent and critical
     reach a suppressed endpoint anyway, so a complaint about a routine
-    notice never silences an evacuation. And the port is still
+    notice never silences an evacuation — EXCEPT for a `harm_correction`,
+    which R1 (2026-08-12) holds out of the band entirely. And the port is still
     unauthenticated in the sandbox (SES/SNS signature = wire gate 2c),
     which this ruling makes worth restating: a spoofer who already knows
     a provider ref can now suppress that endpoint for ROUTINE mail. The

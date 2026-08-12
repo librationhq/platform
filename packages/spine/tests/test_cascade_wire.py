@@ -513,8 +513,13 @@ class CascadeWire(unittest.TestCase):
         THE MINT READS THE STORE, NOT THE REASON: nothing about
         source='complaint' narrows or widens the band, which is exactly
         why ruling 7 could reuse the store instead of minting a policy.
-        (A confession rides the same leg: `compose_and_approve_confession`
-        always sets `safety_adjacent`, witnessed above.)"""
+        (**A CONFESSION NO LONGER RIDES THIS LEG.** The sentence that
+        stood here said it did — `compose_and_approve_confession` always
+        sets `safety_adjacent`, so the class rode the band on a sibling
+        flag. R1, ruled 2026-08-12, holds `harm_correction` out of the
+        override entirely: `test_confession.py::test_a_HARM_CORRECTION_
+        does_NOT_transmit_through_a_STOP` is that witness. This one is
+        about the ORDINARY urgent notice, which is unchanged.)"""
         ep = "cmplu@example.edu"
         self._stop_the_endpoint(ep, "complaint")
         notice, outbox = self._notice("cmplu", "urgent",

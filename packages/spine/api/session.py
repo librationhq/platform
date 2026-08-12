@@ -29,7 +29,8 @@ reads ONLY the signed cookie and has no parameter a body could bind to, so a
 route that gets its operator from `Depends(require_operator)` cannot be handed
 a forged one. READS are untouched: the T0 house posture (the queue, the
 ledger, the notices, the send-posture — all unauthenticated by declared design,
-§6 puts SSO in Phase 2) still answers; this guard gates the ACTING plane only.
+§6 puts SSO in Phase 2) still answers; this guard gates the ACTING plane —
+and, since R3 (2026-08-12), the ONE person-naming read (`/escalations`).
 
 **HOW THE NEXT ARCS PLUG IN (NAMED, NOT BUILT — those files are not this
 arc's).** This arc builds no act. When withdraw-from-approved and the freeze
