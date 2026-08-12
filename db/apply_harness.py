@@ -1135,6 +1135,120 @@ def main() -> int:
             "policy_key = 'blast_radius_cap';",
             user="postgres") == "150", \
             "the ratified blast-radius cap moved (founder, 2026-08-06)"
+        # 0091's re-witness — the RESTORE-REACH SLATE (founder ruling 4,
+        # 2026-08-11). Same declared act as 0075/0076/0080's, four keys
+        # further, so the same two failure shapes are probed on the new
+        # arms: a mistyped value and a MIS-KEYED one (0068's NULL-CHECK-
+        # admits trap, which is how `{"forzen": true}` once slipped).
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('channel_timeout_sms',"
+             " '{\"minutes\": \"half an hour\"}', 'probe', '2026-08-11');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('channel_timeout_email',"
+             " '{\"minute\": 60}', 'probe', '2026-08-11');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # ...and the `> 0` pin, which is NOT the `>= 0` its siblings carry
+        # and the difference is a law, not a taste: a zero-minute timeout
+        # would declare every accepted send unreached the instant the
+        # bytes left, which is not a faster clock — it is every recipient
+        # of every notice becoming last-inch work for one business-hours
+        # human.
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('channel_timeout_sms',"
+             " '{\"minutes\": 0}', 'probe', '2026-08-11');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # the two BEHAVIOUR rows are typed too — they are read by
+        # `notify/restore_reach.py` and refused when they say anything but
+        # immediate, so a string that looks true must not reach that read.
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('restore_reach_opens_at_timeout',"
+             " '{\"immediate\": \"yes\"}', 'probe', '2026-08-11');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # ...and the four ratified VALUES are pinned, not just their
+        # shapes: these numbers decide when a person counts as unreached,
+        # and an edit that moved one silently would still be green.
+        assert psql(
+            "SELECT string_agg(policy_key || '=' || coalesce("
+            "value->>'minutes', value->>'immediate'), ' ' ORDER BY"
+            " policy_key) FROM spine.send_policy WHERE policy_key IN"
+            " ('channel_timeout_sms','channel_timeout_email',"
+            "'restore_reach_opens_at_timeout','high_need_pages_at_timeout');",
+            user="postgres") == (
+                "channel_timeout_email=60 channel_timeout_sms=30 "
+                "high_need_pages_at_timeout=true "
+                "restore_reach_opens_at_timeout=true"), \
+            "the founder's restore-reach slate moved (ruled 2026-08-11)"
+        assert psql(
+            "SELECT bool_and(ratified_by LIKE 'founder%' AND ratified_at ="
+            " '2026-08-11') FROM spine.send_policy WHERE policy_key IN"
+            " ('channel_timeout_sms','channel_timeout_email',"
+            "'restore_reach_opens_at_timeout','high_need_pages_at_timeout');",
+            user="postgres") == "t", \
+            "a restore-reach SLA carries no founder ratification — the " \
+            "slate is his, and a value nobody ratified is a value nobody " \
+            "can be asked about"
+        print("• the restore-reach slate (0091): the four ratified rows are "
+              "seated with the founder's own hand and their VALUES pinned; "
+              "the widened allowlist still refuses a mistyped timeout, a "
+              "mis-keyed one, a ZERO one, and a non-boolean behaviour row")
+        # 0091's OTHER half — the ratified task table (0007) learning what
+        # the law asks it to carry. The uniqueness is the WHOLE idempotence
+        # of the sweep, so it is proven on the live server rather than in
+        # the worker: a second OPEN task for the same person on the same
+        # notice dies by the index's own name, and a RESOLVED one stops
+        # blocking (which is what makes it partial, and what lets the same
+        # person be unreached again tomorrow).
+        psql("INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'unreached_timeout', true FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app")
+        psql("INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'endpoint_suppressed', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="restore_reach_one_open_task_per_person_notice")
+        psql("UPDATE spine.restore_reach_tasks SET resolved_at = now()"
+             f" WHERE tenant_id = '{TENANT}'"
+             " AND member_ref = 'member-fictional-rr';"
+             " INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr', 'endpoint_suppressed', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app")
+        # and the reason is an ALLOWLIST: canon opens this task from two
+        # facts and a third would be a canon question, not a free-text
+        # field a worker fills in.
+        psql("INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) SELECT %s, notice_id,"
+             " 'member-fictional-rr2', 'seemed_quiet', false FROM"
+             " spine.notices WHERE tenant_id = %s LIMIT 1;"
+             % (f"'{TENANT}'", f"'{TENANT}'"),
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="restore_reach_tasks_reason_check")
+        # ...and the notice link is a REAL edge carrying tenancy in the
+        # key (the coherence law's own shape), so a task cannot be opened
+        # about a notice this campus does not have.
+        psql("INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id,"
+             " member_ref, reason, high_need) VALUES"
+             f" ('{TENANT}', gen_random_uuid(), 'member-fictional-rr3',"
+             " 'unreached_timeout', false);",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="restore_reach_tasks_notice_fkey")
+        print("• the restore-reach task (0091 on 0007): ONE open task per "
+              "person per notice — the second refused by the index's own "
+              "name, a RESOLVED one no longer blocking, an unruled reason "
+              "refused, and a task about a notice this campus does not "
+              "have refused by the tenancy-carrying FK")
         # 0083's witnesses — Q-25's BIND, which is the whole point of the
         # migration: the door refused a version where the episode was
         # written by one Python caller, because the schema still let a

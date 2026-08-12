@@ -409,6 +409,49 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # awaiting the founder, never as a ruling he has not made — a door
     # REFUSED the first cut for that overclaim).
     "0080": ["DROP CONSTRAINT"],
+    # 0091's DROP CONSTRAINT is the same declared act as 0075's, 0076's
+    # and 0080's, four keys further: the founder's restore-reach slate
+    # (ruled 2026-08-11 — SMS 30 min from dispatch, email 60, the task
+    # opens IMMEDIATELY at timeout, an unreached high-need person pages
+    # the named human immediately) needs four policy rows, and
+    # `send_policy_value_is_typed` is an ALLOWLIST that refuses any key
+    # nobody has typed — which is its job. Dropped and re-added WIDER in
+    # the same BEGIN; the SIX prior arms are byte-identical.
+    # **THE ALLOWLIST CAUGHT A REAL NARROWING IN THIS VERY EDIT, which is
+    # the argument for the shape:** the first draft of 0091 copied 0076's
+    # FIVE arms — the wrong incumbent — and PostgreSQL refused to re-add
+    # the constraint because the live `ai_spend_ceiling` row (0080's)
+    # violated it. A prose review had not caught it; the schema did, at
+    # apply time, before any test ran.
+    # The two new arms carry 0068's `?` two-valued presence test (a NULL
+    # CHECK ADMITS the row — how `{"forzen": true}` once slipped) and use
+    # IN-lists rather than one arm per key, because the four keys are
+    # exactly TWO shapes: a `{"minutes": N}` timeout pinned `> 0` (a
+    # zero-minute timeout would declare every accepted send unreached the
+    # instant it left, which is not a slower clock but a different law),
+    # and a `{"immediate": bool}` behaviour row. Spelling four
+    # near-identical arms would be four places for the next widening to
+    # disagree with itself.
+    # Re-witnessed LIVE in db/apply_harness.py:
+    # named="send_policy_value_is_typed" on a mistyped timeout, a
+    # mis-keyed timeout (the NULL-admits trap), a zero timeout, and a
+    # non-boolean behaviour row, plus the four ratified values pinned
+    # (30/60/immediate/immediate) with the founder's own ratified_by, so
+    # no edit slips past green while a number that decides when a person
+    # counts as unreached silently moves.
+    # ALSO IN 0091 AND DELIBERATELY NOT A WEAKENING SHAPE: three ADD
+    # COLUMNs and a partial UNIQUE INDEX on `spine.restore_reach_tasks`.
+    # That table is MIGRATION ZERO's (0007) and has never been written by
+    # anything; as ratified it carries no notice link, no reason, no
+    # high-need mark and no uniqueness, none of which can express the law
+    # the founder just gave numbers to — a person unreached on Tuesday's
+    # notice would block the task for Thursday's. 0007's FILE is not
+    # edited; the extension is recorded in the new migration, the
+    # append-only way 0089 extended 0006's `delivery_projections` and
+    # 0076 extended 0001's `activated_at` specification. **It is flagged
+    # in 0091's header as founder-shaped: if he wants a different shape,
+    # that migration is the one place to change.**
+    "0091": ["DROP CONSTRAINT"],
     # 0015 creates `spine_console_reader` and grants it COLUMN-level
     # SELECT — the first READ PATH's shield. `CREATE ROLE` is flagged
     # here for one reason only ("can carry BYPASSRLS or SUPERUSER, which
