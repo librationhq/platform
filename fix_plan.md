@@ -34,7 +34,16 @@ sorted; checked items are pruned once their proof is in the record.*
 >
 > **THE RULED SEQUENCE (implementing without waiting per his standing
 > order):**
-> 1. NOW — **the auth/session foundation** (IN FLIGHT): the identity
+> ✅ **auth/session foundation DONE + door-confirmed** (2973de7 — the
+>    guard keeps its one-signal contract; F1/F2 closed). ✅ **SAFETY
+>    FORK #1 CLOSED + door-confirmed** (ae3d125): withdraw-from-approved
+>    — a named human recalls a wrong approval before dispatch, append-
+>    only, the approval stands in the sealed chain; a withdrawn notice
+>    cannot fly through any of four dispatch gates (race-proven live);
+>    the identity surface REFUSES a body that names a withdrawer (no
+>    silent reinterpretation). NEXT: safety fork #2 (the escalation/
+>    page surface, IN FLIGHT) → then approvals hold-to-sign.
+> 1. ~~the auth/session foundation~~ (DONE, above): the identity
 >    seam + the acting-plane guard. The covenant reason it is the first
 >    brick: "a named human always in the loop" is TRUE only when the
 >    approver's name is one the SYSTEM WITNESSED, not a client string —
