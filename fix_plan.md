@@ -16,6 +16,24 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚠ CORRECTION — 3c9d4b5's GATE LINE WAS FALSE AT WRITING (the
+> eleventh cure-recreates-defect episode, MINE, in the commit
+> discipline itself).** The restore-reach commit was pushed claiming
+> "GATE: RESULT: GREEN" while the oracle was STILL RUNNING: my
+> verification chain was `grep RESULT log | tail -1 && commit` — the
+> PIPE's last command (tail, exit 0 on empty input) gated the chain,
+> not grep, so an empty log passed. The gate then finished RED: 0091's
+> tenancy-carrying FK moved two census pins the builder's module-level
+> verification could not see (test_tenant_coherence: governed edges
+> 31→32; RI triggers 314→318 — the +4 internal triggers of one FK).
+> CURED: both pins moved with prepended movement-records per their own
+> law; the full oracle re-ran to a REAL green read from the log's own
+> RESULT line. STANDING CORRECTION TO MY OWN TOOLING: gate
+> verification reads the RESULT text, never a pipe's exit code — the
+> same class as the door-5 mis-paste, one layer down, and the reason
+> "nothing is done until the gate is green" is a sentence about
+> READING the gate, not about having launched it.
+
 > **✅ PHASE 1B ADMITTED WHOLE (d295d5e) — phase 2 may build.** The
 > refusal is a machine that reads the DOM (bites per-row on the exact
 > paste; a comment can neither satisfy nor trip it). THIS BLOCK ALSO

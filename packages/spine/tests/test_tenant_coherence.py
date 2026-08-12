@@ -282,8 +282,11 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 31,
+            governed, 32,
             f"the governed foreign-key count moved to {governed} (was "
+            "32 since 2026-08-12: 0091's restore_reach_tasks→notices edge, "
+            "composite (tenant_id, notice_id) per the law — the restore-reach "
+            "slate's tenancy-carrying FK. Before: "
             "31 again since 2026-08-07 (0070 dropped deliveries; the incumbent "
             "delivery_projections→notices edge was ALWAYS counted). Was 32: 0069's deliveries→notices edge, composite "
             "(tenant_id, notice_id) per the law. Before: 31, measured 2026-08-04 · 0048 added an edge and 0049 withdrew the table that carried it; §5.4's assignment lives on 0007's assignment_states, whose edges were always counted here). If a migration added or removed "
@@ -343,9 +346,12 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 314,
+            len(triggers), 318,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(310 → 314 on 2026-08-08: 0081's channel_suppressions FK→tenants "
+            "(314 → 318 on 2026-08-12: 0091's restore_reach_tasks "
+            "FK→(tenant,notice)s added +4 — the restore-reach task's "
+            "tenancy-carrying edge, its RI ENABLE ALWAYS like all. Before: "
+            "310 → 314 on 2026-08-08: 0081's channel_suppressions FK→tenants "
             "added +4 — Q-37's one tenant FK, its RI ENABLE ALWAYS like all. "
             "Before: 318 → 310 on 2026-08-07: 0070 DROPPED spine.deliveries (its 2 FKs "
             "×4 = −8) into the ratified incumbent. Before: 306 → 318: 0069 added THREE FKs ×4 internal "
