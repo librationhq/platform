@@ -16,6 +16,33 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ PHASE 2B ADMITTED (fbce715) — the console's READ HALF IS WHOLE.**
+> The presumed-≠-confirmed covenant holds at every layer, dr​iven to
+> ground: the 0006 ceiling CHECK → _classify (claims_read True for
+> EXACTLY confirmed_read, unknown rungs → presumed) → Entry (the three
+> signals minted in one place, no bypass path); person-data aggregated
+> OUT (a seeded PERSON-SECRET never in the JSON); the named human
+> always; the confession linkage honest both ways (no FK, None when
+> unreadable — 0087-confirmed). No cure needed. Door's accounting: the
+> commit said "+10 web witnesses" — it is 13 (honest undercount); two
+> cosmetic non-blockers queued for 2c (a malformed ?card='s 422 detail
+> array; the withheld Entry's redundancy beside "nothing dispatched").
+> The door ran module-level (shard lock held) and SKIPPED apply_harness
+> for a bounded reason (fbce715 touches zero db/ files; the schema facts
+> verified from source AND live) — honest, and the gated chain's own
+> full oracle already ran db-apply GREEN at commit.
+>
+> **THE CONSOLE READ ARC IS COMPLETE (queue · ledger+export · notice/
+> case). WHAT REMAINS IS THE FOUNDER'S:** phase 3 — the ACTING surfaces
+> (approvals hold-to-sign · lifecycle · THE FREEZE SWITCH) — blocked on
+> **A7** (the freeze switch is never drawn in the locked candidate) and
+> **the auth ruling** (no acting route lands unauthenticated; phase 3
+> opens with the session layer, not an act). Plus 2c (A25 incident
+> confirmed-tier · A22 correction body) and the §11 register A9-A27
+> awaiting his eye (A20 the headline lexicon = the largest screen↔
+> drawing gap). NO AUTONOMOUS CONSOLE WORK REMAINS THAT DOES NOT NEED
+> HIS HAND.
+
 > **✅ PHASE 2 ADMITTED (9750405) — the sealed record is a read surface;
 > phase 2b may build.** Every claim re-derived or driven live: a broken
 > chain renders BREAKAGE (alarm-red only there, no cascade from a
