@@ -16,6 +16,54 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ THE FRONTIER COUNCIL — EIGHT RULINGS SEATED AS LAW (2026-08-12
+> ~20:50 IST, AskUserQuestion ×2, all recommendations taken + all four
+> housekeeping nods ticked):**
+> **R1 · FORK #3 CLOSED — NO OVERRIDE, THE HUMAN HAND.** A harm_correction
+> NEVER transmits through a STOP/revoked consent. The suppressed
+> endpoint's obligation opens a restore-reach task and a NAMED HUMAN
+> carries the apology by hand. The machine binds its own power where it
+> feels most righteous. (With R1 the ENTIRE ruled safety gate — withdraw ·
+> the real page path · consent-vs-apology — is closed or ruled.)
+> **R2 · A7 BLESSED — §5.8's READING IS THE DRAWING.** I build the freeze
+> switch from the locked candidate's own motion: hold-to-throw with the
+> full 900ms ceremony + typed reason → sealed send_freeze_episodes row →
+> the standing strip flips FROZEN with owner/reason/time; unfreeze is the
+> same ceremony reversed; both sealed. Anything the motion under-specifies
+> lands as a §11 flag, never my invention.
+> **R3 · /escalations GATED NOW.** require_operator on the one console
+> read that names a person; the named-person surface STAYS ON THIS SEAT,
+> behind the seat's own auth (A26 placement resolved). Aggregate reads
+> stay T0-open per the declared house posture.
+> **R4 · THE NEXT ARC: THE FULL-LOOP REHEARSAL.** (a) the RESOLVE act
+> behind require_operator (named human closes the last inch, reasoned,
+> sealed — the withdraw precedent); (b) ONE standing end-to-end witness
+> through every organ (intake→assess→sign→dispatch→bounce→escalate→
+> resolve→seal→export+verify, incl. the confession path), oracle-gated
+> forever; (c) a human-runnable console walkthrough.
+> **R5 · RESTORE-REACH'S CLOCK: SPLIT BY NEED.** HIGH-NEED opens at the
+> EARLIEST channel lapse; ordinary opens at ALL-LAPSED.
+> **R6 · RR FLAGS 2/3/5/6: RECS ACROSS.** (2) a wire-refused send opens
+> the task IMMEDIATELY; (3) task-opening seals a minted
+> `restore_reach.opened` event; (5) a hard-failed SMS fast-paths; (6)
+> high_need == declared until criteria-engine v2.
+> **R7 · HOUSEKEEPING, ALL FOUR:** the send_freeze_episodes bigserial
+> tiebreak migration builds · Q-38's band is SETTLED LAW as built
+> (elevated honors the opt-out) · the gate cap STAYS 1800s (re-rule
+> declined; damping) · the ten dirty worktrees get audited + pruned
+> (superseded only; anything else reported first).
+> **R8 · A20: HIS DRAWN SENTENCES ARE LAW.** One lexicon map
+> (literal → his sentence, machine-checked TOTAL so no literal escapes),
+> sweep all surfaces; raw literals survive only in the mono machine-voice
+> where the drawings themselves used them; unmapped literals = §11 flags.
+>
+> **THE RUN'S SEQUENCE (≤2 file-disjoint arcs, §21 v1.20):** ARC-α (R3
+> gate + R1 witness) ∥ worktree audit (R7d, ops-only) → ARC-β (R5+R6
+> restore-reach slate + R7a tiebreak migration — census pre-measured) →
+> R4a resolve act → R2 freeze switch (serialized: shares console_api) →
+> R4b E2E witness + R4c walkthrough → R8 lexicon sweep → doors at every
+> boundary; every landing via the oracle-gated chain.
+
 > **✅ APPROVALS HOLD-TO-SIGN — DOOR-CONFIRMED ADMIT (a5c1121, cold
 > maker≠checker door 2026-08-12).** The DECIDE node is real: only a
 > witnessed human approves; shown==bound; `record_approval` is
