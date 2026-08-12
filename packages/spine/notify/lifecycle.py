@@ -57,22 +57,38 @@ from packages.spine.tenancy import assert_session_tenant
 # the NAMED HUMAN — actor_type='human'".
 
 #: Each act: (the literal it seals, the states it may leave, the state it
-#: enters, whether delivery rows may exist). The vocabulary is 0002's and
-#: the edges are the statespec's — nothing here is invented.
+#: enters, whether delivery rows may exist, whether it SUPERSEDES a sealed
+#: approval). The vocabulary is 0002's and the edges are the statespec's —
+#: nothing here is invented.
 _ACTS = {
     "resolve": ("notice.resolved", ("notice_active",), "notice_resolved",
-                True),
-    "expire": ("notice.expired", ("notice_active",), "expired", True),
+                True, False),
+    "expire": ("notice.expired", ("notice_active",), "expired", True, False),
     "withdraw": ("notice.withdrawn", ("draft", "pending_approval"),
-                 "withdrawn", False),
-    "reject": ("notice.rejected", ("pending_approval",), "rejected", False),
+                 "withdrawn", False, False),
+    "reject": ("notice.rejected", ("pending_approval",), "rejected", False,
+               False),
+    # THE APPROVED-SIDE WITHDRAWAL (safety fork #1, founder ruling
+    # 2026-08-12): a NAMED HUMAN ends an approved-but-undispatched notice, so
+    # a wrong approval is RECALLABLE before it flies. It seals the SAME
+    # ratified literal (0002's notice.withdrawn) and rides the statespec's own
+    # new edge (approved → withdrawn — spec==code). rows_may_exist=False: an
+    # approved notice has not dispatched, so the delivery-row guard doubles as
+    # a safety check (a row means it already flew — refuse). supersedes_
+    # approval=True: the sealed approval_id is cleared on the terminal row and
+    # the withdrawal event points back at it — the approval event STANDS,
+    # append-only (the reassess.py precedent, which clears approval_id the
+    # same way when it supersedes an approval on an approved-exit).
+    "withdraw_approved": ("notice.withdrawn", ("approved",), "withdrawn",
+                          False, True),
 }
 
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
                 actor_type: str = "human") -> dict:
-    literal, from_states, to_state, rows_may_exist = _ACTS[act]
+    literal, from_states, to_state, rows_may_exist, supersedes_approval = \
+        _ACTS[act]
     if not actor_ref or not actor_ref.strip():
         raise ValueError(
             f"a notice is {act}d by a NAMED human — an ending signed by "
@@ -91,7 +107,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 "UPDATE spine.notices SET state = %s "
                 "WHERE tenant_id = %s AND notice_id = %s "
                 "AND state = ANY(%s) "
-                "RETURNING card_id",
+                "RETURNING card_id, approval_id",
                 (to_state, tenant_id, notice_id, list(from_states)))
             row = cur.fetchone()
             if row is None:
@@ -99,12 +115,32 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                             "tenant_id = %s AND notice_id = %s",
                             (tenant_id, notice_id))
                 got = cur.fetchone()
+                if got is None:
+                    # NOT FOUND (or cross-tenant / RLS-hidden) is a distinct
+                    # fact from a wrong-state refusal: LookupError so an acting
+                    # route can answer the flat 404 the sibling reads use, and
+                    # never leak "exists but wrong state" for an id the seat
+                    # cannot see. The CAS (below) still owns the wrong-state
+                    # refusal, which stays a ValueError.
+                    raise LookupError(
+                        f"no notice {notice_id!r} is readable in this tenant")
                 raise ValueError(
                     f"notice {notice_id!r} cannot be {act}d: it is "
-                    f"{got[0] if got else None!r} and {act} moves only "
+                    f"{got[0]!r} and {act} moves only "
                     f"from {'/'.join(from_states)} — the statespec's own "
                     "edge, not a preference")
-            card_id = row[0]
+            card_id, prior_approval_id = row[0], row[1]
+            if supersedes_approval:
+                # SUPERSEDE THE SEALED APPROVAL (founder ruling 2026-08-12):
+                # clear approval_id on the now-terminal row so it no longer
+                # points at a live approval (0004's approval_before_flight
+                # CHECK permits NULL once state is terminal), and carry the
+                # superseded id into the withdrawal event below — the approval
+                # row and its notice.approved event are INSERT-only and STAND.
+                cur.execute(
+                    "UPDATE spine.notices SET approval_id = NULL "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id))
             if not rows_may_exist:
                 # §5.9 B-4: a DRAFT-side terminal. If delivery rows exist,
                 # something already sent on this notice's authority and
@@ -161,18 +197,33 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                             # human's.
                             "_actor": {"type": actor_type,
                                        "ref": actor_ref.strip()}})))
+            payload = {
+                "notice_id": str(notice_id),
+                "actor_ref": actor_ref.strip(),
+                "reason": reason.strip(),
+                "held_rows_withdrawn": withdrawn,
+                "_actor": {"type": actor_type, "ref": actor_ref.strip()},
+            }
+            if supersedes_approval:
+                # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
+                # record reads "approved (via this approval_id), then withdrawn
+                # by this human for this reason". from_state marks it as the
+                # approved-side withdrawal, not a draft one, so the sealed
+                # record distinguishes the two even though both seal
+                # notice.withdrawn (the vocabulary door's PREFER-reuse).
+                payload["from_state"] = from_states[0]
+                payload["superseded_approval_id"] = (
+                    str(prior_approval_id) if prior_approval_id else None)
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, card_id, literal, json.dumps({
-                    "notice_id": str(notice_id),
-                    "actor_ref": actor_ref.strip(),
-                    "reason": reason.strip(),
-                    "held_rows_withdrawn": withdrawn,
-                    "_actor": {"type": actor_type,
-                               "ref": actor_ref.strip()}})))
-    return {"notice_id": str(notice_id), "state": to_state,
-            "held_rows_withdrawn": withdrawn}
+                (tenant_id, card_id, literal, json.dumps(payload)))
+    out = {"notice_id": str(notice_id), "state": to_state,
+           "held_rows_withdrawn": withdrawn}
+    if supersedes_approval:
+        out["superseded_approval_id"] = (
+            str(prior_approval_id) if prior_approval_id else None)
+    return out
 
 
 def resolve_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
@@ -207,6 +258,23 @@ def reject_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
     reason the covenant owes the drafter."""
     return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
                        actor_ref=actor_ref, reason=reason, act="reject")
+
+
+def withdraw_from_approved_notice(conn, *, tenant_id: str, notice_id: str,
+                                  actor_ref: str, reason: str) -> dict:
+    """approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
+    notice (safety fork #1, founder ruling 2026-08-12). Before this act, an
+    approval was unrecallable — a wrong one flew and only another confession
+    could answer it. Here the approval is SUPERSEDED (approval_id cleared,
+    the superseded id carried into the withdrawal event) while the approval
+    event itself STANDS: the record shows "approved by X, then withdrawn by Y
+    for reason Z". Refuses a notice that is not 'approved' (the CAS), a blank
+    withdrawer, and a blank reason; raises LookupError for a notice this
+    tenant cannot see. The withdrawer is the acting route's session-witnessed
+    operator, never a body field."""
+    return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
+                       actor_ref=actor_ref, reason=reason,
+                       act="withdraw_approved")
 
 
 def expire_due_notices(conn, *, tenant_id: str, now) -> list[dict]:

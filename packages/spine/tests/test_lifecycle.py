@@ -46,13 +46,16 @@ import psycopg  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
-    expire_notice, reject_notice, resolve_notice, withdraw_notice)
+    expire_notice, reject_notice, resolve_notice, withdraw_notice,
+    withdraw_from_approved_notice)
 from packages.spine.notify.send import release_deferred  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "lifecycle-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+#: The seeded sandbox password (migration 0092), for the acting-route tests.
+PW = "meridian-sandbox"
 
 
 class Adapter:
@@ -70,6 +73,13 @@ class Lifecycle(unittest.TestCase):
         db_util.start_db()
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = T1
+        # A FIXED signing secret so the acting-route tests (withdraw-from-
+        # approved behind require_operator) can sign in deterministically.
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
@@ -87,7 +97,10 @@ class Lifecycle(unittest.TestCase):
                 "ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d6"}'))
-            for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard"):
+            for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard",
+                        # safety fork #1 (withdraw-from-approved) fixtures:
+                        "wfa", "fly", "cas1", "cas2", "blank", "route",
+                        "noauth", "bodyname", "route409", "route422"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -149,6 +162,18 @@ class Lifecycle(unittest.TestCase):
             cur.execute("UPDATE spine.notices SET state = 'notice_active' "
                         "WHERE notice_id = %s", (notice,))
         return notice, card, ref
+
+    def _approved(self, sfx, phone="+15550190"):
+        """A notice sitting at 'approved' — drafted, then a named human's
+        approval recorded (record_approval moves draft→approved and seals
+        the approval_id). UNDISPATCHED: the state the whole safety fork is
+        about. Returns (notice, card, ref, approval_id)."""
+        notice, card, ref = self._drafted(sfx, phone)
+        approval_id = record_approval(
+            self.conn, tenant_id=T1, notice_id=notice,
+            approver_ref="dean-rivera",
+            reason="the outage affects Lifecycle Hall")
+        return notice, card, ref, approval_id
 
     def _seal_of(self, card, literal):
         with self.conn.cursor() as cur:
@@ -311,6 +336,192 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_notice(self.conn, tenant_id=T1, notice_id=notice2,
                            actor_ref="ops-lead", reason="")
+
+    # ── SAFETY FORK #1: withdraw-from-approved (the act) ────────────────────
+    def test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals(self):
+        """The fork in one witness: a named human ends an approved-but-
+        undispatched notice. The state moves to the terminal 'withdrawn', the
+        sealed approval is SUPERSEDED (approval_id cleared, the superseded id
+        carried into the withdrawal event), and the approval event STANDS —
+        the record reads 'approved by X, then withdrawn by Y for reason Z'."""
+        notice, card, ref, approval_id = self._approved("wfa", "+15550198")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (notice,))
+            state, appid = cur.fetchone()
+        self.assertEqual(state, "approved")
+        self.assertEqual(str(appid), approval_id, "precondition: sealed approval")
+        out = withdraw_from_approved_notice(
+            self.conn, tenant_id=T1, notice_id=notice, actor_ref="dean-rivera",
+            reason="wrong building named — recalled before dispatch")
+        self.assertEqual(out["state"], "withdrawn")
+        self.assertEqual(out["superseded_approval_id"], approval_id)
+        # the terminal row: withdrawn, and the approval SUPERSEDED (cleared).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (notice,))
+            state2, appid2 = cur.fetchone()
+        self.assertEqual(state2, "withdrawn")
+        self.assertIsNone(appid2, "the superseded approval_id was not cleared")
+        # the withdrawal event names the human + reason + the superseded id.
+        seals = self._seal_of(card, "notice.withdrawn")
+        self.assertEqual(len(seals), 1, "the act did not seal")
+        p = seals[0][0]
+        self.assertEqual(p["actor_ref"], "dean-rivera")
+        self.assertIn("wrong building", p["reason"])
+        self.assertEqual(p["from_state"], "approved")
+        self.assertEqual(p["superseded_approval_id"], approval_id,
+                         "the withdrawal does not point back at the approval")
+        # APPEND-ONLY: the approval event STILL STANDS, un-erased.
+        approved_seal = self._seal_of(card, "notice.approved")
+        self.assertEqual(len(approved_seal), 1,
+                         "the approval event was erased — it must STAND")
+        self.assertEqual(approved_seal[0][0]["approval_id"], approval_id)
+
+    def test_a_WITHDRAWN_approved_notice_CANNOT_FLY(self):
+        """The safety property: the wrong approval is now recallable AND
+        unflyable. The dispatch fence (`notify/send.py`, ~:441) moves a notice
+        to 'dispatching' ONLY `WHERE state = 'approved'` — a withdrawn notice
+        matches nothing, so it can never dispatch. This exercises the fence's
+        own CAS against the withdrawn row."""
+        notice, card, ref, _ = self._approved("fly", "+15550199")
+        withdraw_from_approved_notice(
+            self.conn, tenant_id=T1, notice_id=notice, actor_ref="dean-rivera",
+            reason="recalled")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching' "
+                "WHERE tenant_id = %s AND notice_id = %s "
+                "AND state = 'approved' RETURNING notice_id",
+                (T1, notice))
+            moved = cur.fetchall()
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            still = cur.fetchone()[0]
+        self.assertEqual(moved, [], "the fence moved a withdrawn notice to "
+                                    "dispatching — the wrong approval flew")
+        self.assertEqual(still, "withdrawn")
+
+    def test_withdraw_from_approved_REFUSES_a_non_approved_notice(self):
+        """The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft
+        (that is the draft-side withdraw's job) and a live notice both refuse,
+        with the actual state in the error."""
+        draft, _, _ = self._drafted("cas1", "+15550200")
+        with self.assertRaises(ValueError):
+            withdraw_from_approved_notice(
+                self.conn, tenant_id=T1, notice_id=draft,
+                actor_ref="dean-rivera", reason="not approved yet")
+        live, _, _ = self._active("cas2", "+15550201")
+        with self.assertRaises(ValueError):
+            withdraw_from_approved_notice(
+                self.conn, tenant_id=T1, notice_id=live,
+                actor_ref="dean-rivera", reason="already flew")
+
+    def test_withdraw_from_approved_REFUSES_blank_reason_and_actor(self):
+        notice, _, _, _ = self._approved("blank", "+15550202")
+        with self.assertRaises(ValueError):
+            withdraw_from_approved_notice(
+                self.conn, tenant_id=T1, notice_id=notice,
+                actor_ref="dean-rivera", reason="   ")
+        with self.assertRaises(ValueError):
+            withdraw_from_approved_notice(
+                self.conn, tenant_id=T1, notice_id=notice,
+                actor_ref="  ", reason="a real reason")
+        # both refusals wrote nothing — the notice is still approvable/flyable.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "approved")
+
+    def test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost(self):
+        """A notice this tenant cannot see (absent / cross-tenant) is a
+        LookupError — a different fact from 'wrong state' (a ValueError). The
+        route turns this into the flat 404, never 'exists but wrong state'."""
+        import uuid as _uuid
+        with self.assertRaises(LookupError):
+            withdraw_from_approved_notice(
+                self.conn, tenant_id=T1, notice_id=str(_uuid.uuid4()),
+                actor_ref="dean-rivera", reason="ghost")
+
+    # ── SAFETY FORK #1: the act BEHIND THE AUTH GUARD (the route) ───────────
+    def _sign_in(self, handle="dean-rivera", password=PW):
+        self.client.cookies.clear()
+        return self.client.post("/api/console/session/login",
+                                json={"handle": handle, "password": password})
+
+    def test_route_WITHDRAWS_and_seals_the_SESSION_operator(self):
+        """POST /api/console/notices/{id}/withdraw behind require_operator:
+        the withdrawer is the SESSION's witnessed operator (dean-rivera), the
+        reason is the body's, and the seal names the session name."""
+        notice, card, ref, approval_id = self._approved("route", "+15550203")
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self.client.post(
+            f"/api/console/notices/{notice}/withdraw",
+            json={"reason": "recalled from the console by a named human"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["state"], "withdrawn")
+        self.assertEqual(r.json()["superseded_approval_id"], approval_id)
+        seals = self._seal_of(card, "notice.withdrawn")
+        self.assertEqual(len(seals), 1)
+        self.assertEqual(seals[0][0]["actor_ref"], "dean-rivera",
+                         "the sealed withdrawer must be the SESSION operator")
+
+    def test_route_REFUSES_without_a_session(self):
+        """No cookie → the acting-plane guard's flat 401, before any notice
+        lookup. A read stays open; this ACT does not."""
+        notice, _, _, _ = self._approved("noauth", "+15550204")
+        self.client.cookies.clear()
+        r = self.client.post(f"/api/console/notices/{notice}/withdraw",
+                             json={"reason": "no session"})
+        self.assertEqual(r.status_code, 401, r.text)
+        # the notice was NOT withdrawn — the guard refused before the act.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE notice_id = %s",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], "approved")
+
+    def test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body(self):
+        """A body that smuggles a withdrawer is IGNORED — the seal names the
+        session operator, never the client's string. The withdrawer comes
+        from the signed cookie or the request is refused; there is no body
+        field it can come from."""
+        notice, card, ref, _ = self._approved("bodyname", "+15550205")
+        self.assertEqual(self._sign_in(handle="ops-lead").status_code, 200)
+        r = self.client.post(
+            f"/api/console/notices/{notice}/withdraw",
+            json={"reason": "recalled",
+                  "actor_ref": "ghost-in-the-body",
+                  "withdrawer": "ghost-in-the-body",
+                  "operator": "dean-rivera"})
+        self.assertEqual(r.status_code, 200, r.text)
+        seal = self._seal_of(card, "notice.withdrawn")[0][0]
+        self.assertEqual(seal["actor_ref"], "ops-lead",
+                         "the body's withdrawer leaked into the seal")
+        self.assertNotIn("ghost", seal["actor_ref"])
+
+    def test_route_flat_404_for_a_notice_this_seat_cannot_see(self):
+        """A nonexistent (or cross-tenant — the same tenant-scoped miss) id
+        answers the flat 404, never 409 'wrong state': the route is not an
+        enumeration oracle for which notice ids exist."""
+        import uuid as _uuid
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self.client.post(
+            f"/api/console/notices/{_uuid.uuid4()}/withdraw",
+            json={"reason": "ghost"})
+        self.assertEqual(r.status_code, 404, r.text)
+
+    def test_route_409_for_a_non_approved_notice_and_422_for_blank_reason(self):
+        """The wrong-state CAS refusal is a 409 (distinct from the 404 miss);
+        a blank reason is a 422 — each refusal its own honest answer."""
+        live, _, _ = self._active("route409", "+15550206")
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self.client.post(f"/api/console/notices/{live}/withdraw",
+                             json={"reason": "already flew"})
+        self.assertEqual(r.status_code, 409, r.text)
+        appr, _, _, _ = self._approved("route422", "+15550207")
+        blank = self.client.post(f"/api/console/notices/{appr}/withdraw",
+                                json={"reason": "   "})
+        self.assertEqual(blank.status_code, 422, blank.text)
 
 
 if __name__ == "__main__":

@@ -292,6 +292,59 @@ class TestRefinementMap(unittest.TestCase):
                                  f"{key} proposes {e} which already exists")
 
 
+class TestWithdrawFromApproved(unittest.TestCase):
+    """Safety fork #1 (founder ruling 2026-08-12): the SECOND edge out of
+    'approved' — a named human recalls an approved-but-undispatched notice.
+    spec==code, the C1b door's law: this edge exists in the model AND in the
+    runtime (`notify/lifecycle.py`) AND behind the route; the model is what
+    proves the recalled notice can never fly."""
+
+    def setUp(self):
+        self.acts = actions()
+        # walk a notice to APPROVED (the state the fork is about).
+        self.approved = _walk(
+            INITIAL, self.acts,
+            "u_pipeline_start", "pipeline_complete", "routing_success",
+            "impact_estimated_1aud", "guide", "notice_draft_aud0",
+            "notice_submit_0", "notice_approve_0")
+
+    def test_approved_now_has_a_SECOND_exit_besides_dispatch(self):
+        s = self.approved
+        self.assertIs(s.notices[0].state, Notice.APPROVED)
+        # both edges out of approved are enabled: dispatch (fly) and withdraw
+        # (recall). Before the fork, only dispatch existed.
+        self.assertTrue(_act(self.acts, "notice_dispatch_0").guard(s))
+        self.assertTrue(_act(self.acts, "notice_withdraw_approved_0").guard(s),
+                        "approved → withdrawn is not a lawful edge — the fork "
+                        "did not land in the spec")
+
+    def test_withdraw_reaches_the_terminal_and_frees_the_card(self):
+        from packages.spine.statespec.model import live_notice
+        s = _walk(self.approved, self.acts, "notice_withdraw_approved_0")
+        self.assertIs(s.notices[0].state, Notice.WITHDRAWN)
+        # no longer in flight → it stops blocking terminals: the wrong
+        # approval no longer deadlocks the card.
+        self.assertFalse(live_notice(s),
+                         "a withdrawn notice still counts as in flight")
+
+    def test_a_WITHDRAWN_notice_CANNOT_DISPATCH_in_the_model(self):
+        """The safety property, model-level: there is NO edge from a withdrawn
+        notice to dispatching — the only path to dispatching is from approved,
+        which the withdrawal has left."""
+        s = _walk(self.approved, self.acts, "notice_withdraw_approved_0")
+        self.assertFalse(_act(self.acts, "notice_dispatch_0").guard(s),
+                         "a withdrawn notice could still be dispatched")
+
+    def test_withdraw_from_approved_does_NOT_serve_the_audience(self):
+        """Like the draft-side withdraw, recalling an approval does not serve
+        the audience (only a real send's honest end does): protect_complete
+        stays blocked until a human discharges or re-notifies."""
+        s = _walk(self.approved, self.acts, "notice_withdraw_approved_0")
+        self.assertEqual(s.audiences, (Aud.UNSERVED,))
+        self.assertFalse(_act(self.acts, "protect_complete").guard(s),
+                         "the discharge law must still bind after a recall")
+
+
 class TestGeneratedTable(unittest.TestCase):
     """The authoritative enumeration never drifts from the model."""
 

@@ -504,6 +504,21 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         add(Action(f"notice_dispatch_{j}", "§5.6: approved → dispatching",
                    _has(j, Notice.APPROVED),
                    (lambda j: lambda s: _notice_set(s, j, Notice.DISPATCHING))(j)))
+        add(Action(f"notice_withdraw_approved_{j}",
+                   "founder ruling 2026-08-12 (safety fork #1): approved → "
+                   "withdrawn — the SECOND edge out of 'approved', beside "
+                   "dispatch. A NAMED HUMAN ends an approved-but-undispatched "
+                   "notice: a wrong approval is RECALLABLE before it flies, not "
+                   "answerable only by another confession. The sealed approval "
+                   "is SUPERSEDED (the runtime clears approval_id and the "
+                   "withdrawal event points back at it) and the approval event "
+                   "STANDS — append-only. NOT the draft-side withdraw (B-4): "
+                   "that abandons a pre-approval draft; this supersedes an "
+                   "approval. Disposal-shaped (_has, like its sibling), and by "
+                   "construction it never coexists with protect_complete (a live "
+                   "APPROVED notice already forbids it, inv_guiding_holds)",
+                   _has(j, Notice.APPROVED),
+                   (lambda j: lambda s: _notice_set(s, j, Notice.WITHDRAWN))(j)))
         add(Action(f"notice_active_{j}", "§5.6: dispatching → notice_active",
                    _has(j, Notice.DISPATCHING),
                    (lambda j: lambda s: _notice_set(s, j, Notice.NOTICE_ACTIVE))(j)))
@@ -633,6 +648,12 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "notice_draft_": ("notice.drafted",),
     "notice_approve_": ("notice.approved",),
     "notice_withdraw_": ("notice.withdrawn",),
+    # Approved-side withdrawal seals the SAME ratified 0002 literal — the
+    # vocabulary door's PREFER-reuse (no new literal minted; 0002 is closed).
+    # The from-state 'approved' + the superseded approval_id ride the runtime
+    # payload (notify/lifecycle.py), which is what distinguishes it from the
+    # draft-side withdraw in the sealed record.
+    "notice_withdraw_approved_": ("notice.withdrawn",),
     "notice_reject_": ("notice.rejected",),
     "notice_dispatch_": ("notice.dispatched",),
     "notice_resolved_": ("notice.resolved",),

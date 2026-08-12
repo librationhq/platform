@@ -29,11 +29,14 @@ import uuid
 from contextlib import contextmanager
 
 import psycopg
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
+from packages.spine.api.session import WitnessedOperator, require_operator
 from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.notify.lifecycle import withdraw_from_approved_notice
 from packages.spine.proof.export import export_card
 
 router = APIRouter(prefix="/api/console", tags=["console"])
@@ -213,3 +216,67 @@ def console_card_export(card_id: uuid.UUID) -> dict:
             # different words for two different card ids is an enumeration
             # oracle built out of an honest error message.
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+# ── THE FIRST ACTING ROUTE — withdraw-from-approved (safety fork #1) ─────────
+class WithdrawIn(BaseModel):
+    """The withdraw body — a REASON, and only a reason.
+
+    The withdrawer is NOT here and cannot be: it is the session's witnessed
+    operator (`require_operator`), resolved from the signed cookie, never a
+    string the client supplies. A body field that names a withdrawer is
+    IGNORED — this model carries only the reason, and the route feeds the act
+    `operator.handle`. That is the whole point of the seam `session.py` lays:
+    the identity comes from the session or the request is refused.
+    """
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/notices/{notice_id}/withdraw")
+def console_withdraw_notice(
+    notice_id: uuid.UUID, body: WithdrawIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """THE FIRST REAL ACT BEHIND THE AUTH GUARD (safety fork #1, founder
+    ruling 2026-08-12): a NAMED HUMAN ends an approved-but-undispatched
+    notice. Until this route, no human act could end 'approved' — a wrong
+    approval flew, unrecallable. Now it is RECALLABLE before it flies.
+
+    **THE WITHDRAWER IS THE SESSION'S, NEVER THE BODY'S.** `operator` comes
+    from `Depends(require_operator)` — the signed cookie resolved against the
+    directory — and the act is fed `operator.handle`. The body carries only
+    the reason; there is no parameter a client could bind a withdrawer to.
+    This is the first witnessed-name → act binding the seam was built for.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a blank/whitespace reason → 422 (an ending nobody can explain);
+      * a notice not 'approved' → 409 (the CAS — the statespec's own edge);
+      * a notice this seat cannot see (absent / cross-campus) → 404, the
+        FLAT miss the sibling reads use, so the route is not an enumeration
+        oracle for which notice ids exist.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not body.reason.strip():
+        # `Field(min_length=1)` already refuses "" at the model; this refuses
+        # a whitespace-only reason, which is the same false record one space
+        # over. Refused before the connection opens — nothing is written.
+        raise HTTPException(
+            status_code=422,
+            detail="a withdrawal carries its reason — an ending nobody can "
+                   "explain is an ending nobody can appeal")
+    with _conn() as conn:
+        try:
+            return withdraw_from_approved_notice(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                actor_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            # absent / cross-tenant / RLS-hidden — one flat answer, never
+            # "exists but wrong state" for an id this seat cannot see.
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
+        except ValueError as e:
+            # the CAS refusal: the notice is not 'approved'. A wrong-state
+            # conflict, distinct from the missing-record 404 above; the
+            # message names the state it actually found.
+            raise HTTPException(status_code=409, detail=str(e)) from None
