@@ -769,19 +769,31 @@ does not yet expose.
 
 | Screen | Needs | Status |
 |---|---|---|
-| Calm brief, storm cases | the operator queue | **BUILT** — `GET /api/console/queue` → `packages/spine/console/queue.py::read_queue` (`app.py:340`) |
-| Case-room entries + provenance | one card's evidence | **BUILT** — `GET /api/console/cards/{card_id}/evidence` (`app.py:357`) |
+| Calm brief, storm cases | the operator queue | **BUILT** — `GET /api/console/queue` → `packages/spine/console/queue.py::read_queue` (`app.py:342`) |
+| Case-room entries + provenance | one card's evidence | **BUILT** — `GET /api/console/cards/{card_id}/evidence` (`app.py:359`) |
 | Rail `This seat` → `Sends` | `spine.send_policy` + `spine.tenant_send_freeze` | **BUILT** — `GET /api/console/send-posture` → `packages/spine/console/posture.py::read_send_posture` (`api/console_api.py:57`, mounted `app.py:48`), and **rendered live** by the rail since phase 1b |
 | Rail `This seat` → `Model breaker` | `spine.provider_health` | **owed** — reader exists (`understand/health_store.py`), no route |
 | Rail `This seat` → `AI spend` | the model-spend ceiling (migration 0080) | **owed** |
-| Rail `This seat` → `Chain` | `spine.chain_state` / `spine.checkpoints` | **owed** (phase 2) |
-| The act card / terms row | `spine.notices` + `spine.approvals` (owner · approval · expiry) | **owed** (phase 2) |
-| Rail `What did not go`; ledger fates | `spine.delivery_projections`, `spine.channel_suppressions` (0007's `endpoint_suppressions` is DECLARED DEAD — ruling 5, migration 0090; one store for one law) | **owed** (phase 2) |
-| The ledger | `spine.events` (INSERT-only chain) | **owed** (phase 2) |
-| Export sealed proof | `packages/spine/proof/export.py::export_card` | **owed route** (phase 2) — the function exists |
+| Rail `This seat` → `Chain` | `spine.chain_state` / `spine.checkpoints` | **half owed** — the CONDITION is now read (`console/ledger.py::ChainCondition`: entries, breaks, first break, and the layers it did and did not check), but only card-scoped and only on the ledger's own header. **No seat-scoped route feeds this rail row, so the rail still refuses it** — a `Chain: verified` filled from a card's walk would be a claim about the campus made from one card |
+| The act card / terms row | `spine.notices` + `spine.approvals` (owner · approval · expiry) | **owed (phase 2b)** — the row said "phase 2" and phase 2 did not reach it; see the note under this table |
+| Rail `What did not go`; ledger fates | `spine.delivery_projections`, `spine.channel_suppressions` (0007's `endpoint_suppressions` is DECLARED DEAD — ruling 5, migration 0090; one store for one law) | **owed (phase 2b)** — same correction |
+| The ledger | `spine.events` (INSERT-only chain) | **BUILT** — `GET /api/console/cards/{card_id}/ledger` → `packages/spine/console/ledger.py::read_ledger` (`api/console_api.py`), rendered by `web/src/console/Ledger.tsx` |
+| Export sealed proof | `packages/spine/proof/export.py::export_card` | **BUILT** — `GET /api/console/cards/{card_id}/export`, round-tripped through `proof/verify.py::verify_export` in `test_console_ledger.py`. **Two measured limits ride with it: it serves the tenant's WHOLE genesis-rooted chain (export.py's own inherited residual), and a campus with more than one card and one checkpoint gets a bundle that fails COVERAGE rather than one that verifies** |
 | Hold to sign | `record_approval`; the §5.6 triad | **owed** (phase 3 — an ACTING surface) |
 | Freeze switch | `packages/spine/notify/freeze.py::set_freeze` | **owed** (phase 3) — **and its face is unruled, §11-A7** |
 | End / correct | `notify/lifecycle.py`, `notify/correction.py` | **owed** (phase 3) |
+
+**PHASE 2 STOPPED AT ONE OF THE TWO SEALED-RECORD SURFACES, AND THE TABLE
+NOW SAYS SO.** Three rows above read "owed (phase 2)"; phase 2 built the
+ledger and the export and stopped there, at the boundary between the RECORD
+(§5.7 — events, the chain, the export) and the DELIVERY (§5.6 — a notice's
+triad, its per-person per-channel rungs, the confession linkage). Two rows
+therefore had to be re-marked **phase 2b** rather than left claiming a phase
+that has closed without them: **the notice/case read** (`spine.notices` +
+`spine.approvals` + `spine.delivery_projections`, and with it §5.6's
+presumed-vs-confirmed evidence entry and the case-room surface). Rewriting
+"phase 2" to "phase 2b" is the only honest edit available — the alternative
+is a map that says a thing is coming in a phase that is over.
 
 **THE RAIL DRAWS FIVE ROWS AND THIS MAP CARRIES FOUR — the missing one is
 not an omission.** §5.5 draws `Keeper`, `Sends`, `Model breaker`, `AI spend`,
@@ -824,6 +836,11 @@ Collected so he can rule on them as a set. **Nothing below was decided.**
 | **A17** | **THE CONSOLE'S OWN `.safety` RULES ARE DECLARED AND UNUSED.** The token sheet carries `.console .safety`, its `b`, and its mono numbers — while §6 blesses `router.tsx`'s existing `<SafetyLine />` as this section's line, and that component renders with the member surface's classes. | Kept, unused, on the `--acc-wash` precedent (A5): they are his drawn rules for the day the line moves inside the console's scope. | Deleting a founder rule is not mine, and *using* them means building the second line §6 says must not exist. **Recorded.** |
 | **A18** | **`.frame`'s `padding:0 24px` GUTTER WAS DISCARDED WITH ITS CLASS.** §7.6 lists `.frame` (L63) as artifact scaffolding that must not be built and keeps `.surface`; §6's page rule (max-width 1040px) moved onto `.surface`, and the gutter did not move with it. | Harmless as-built: `.surface`'s own 32px inner padding is wider than the discarded 24px, so no content reaches the edge, and below 1040px the field simply stops being visible beside the frame. | It drops a value he drew, in a class §7.6 says must not be built — which is exactly the kind of quiet loss this register exists to make loud. **Recorded, not decided.** |
 | **A19** | **TWO CONSEQUENCES OF INHERITING THE MEMBER SHELL, both measured on the built page.** **(i)** The line on the console reads *"This page never waits on AI for an emergency"* — the member surface's wording. The console's own drawn sentence, *"This console routes notices — **it never rescues**"* (L275), is on **no screen in the product**. **(ii)** `web/src/tokens.css` declares one dark `:root` and no `prefers-color-scheme` at all, while `console-tokens.css` carries a full light theme (L171): **on a machine set to light, the console renders light with a dark member-palette safety band across the top of it.** | (i) One standing line beats two competing ones (§6), so the member's words stand and his sentence waits for the day the line is the console's own (A17's day). (ii) Recorded, not patched: theming the member sheet is the member surface's work, not this phase's, and scoping a console override onto `.safety-line` would restyle a component this phase does not own. | Both are the price of the structural inheritance §6 blessed, and both are visible to him in one look at `/console` on a light machine. **His ruling — the second especially: it is the first place the two design systems touch, and the answer decides whether the console theme leads the app or is scoped inside it.** |
+| **A20** | **THE LEDGER'S HEADLINE IS A MACHINE LITERAL, AND HE DREW A SENTENCE.** §5.7's entries lead with human prose — *"Case opened — gas odor, Halvorsen Hall"* (L426), *"Notice ended — steam outage, Wexler"* (L430). The wire serves `spine.events.literal`: a term from the closed vocabulary in `spine.event_literals` (`notice.approved`, `understand.pipeline_degraded`). | Render the literal as itself, in the machine voice, and refuse to invent the sentence. A literal→sentence lexicon is this build writing prose ABOUT sealed events and then showing it as the record — the one surface where that is least allowed. | **It is the largest gap between this screen and his drawing, and it is a WRITING job, not a code one.** ~60 literals need a human sentence each, and each is a claim about what an event means. His hand, or a ruling that the literal is enough. |
+| **A21** | **THE EXPORT ROUTE SERVES THE WHOLE CAMPUS'S SEALED RECORD, FROM ONE CARD ID, UNAUTHENTICATED.** `proof/verify.py` refuses a chain that cannot prove its own prefix, so `export_card` carries the tenant's FULL genesis-rooted chain — every card's events and payloads. §6 still owes SSO. | Built as §10 asked and flagged at full volume. The queue read has a column-level shield under it (0015); this has none, **because the proof is the whole chain or it is not a proof.** | It is not a defect of the route — it is the shape of the guarantee meeting the shape of the deployment. The fix is auth, or a Merkle consistency proof that lets one card travel alone (`export.py` names it as its own residual). **Both are his to sequence.** Measured second limit: a campus with two cards and one checkpoint gets a bundle that fails COVERAGE honestly rather than one that verifies. |
+| **A22** | **THE LEDGER WITHHOLDS EVERY PAYLOAD VALUE, AND NOTHING DREW THAT LINE.** `spine.events.payload` is `jsonb NOT NULL` with no shape constraint and no shield view over it. §5.7's entries carry bodies (a correction's old and new text, L441–442). | The read carries the payload's KEYS and never its values; the surface renders neither. 0015/0017 exist to keep person-data off exactly this console, and a `payload` is whatever a literal's author put there. | **A withholding this file did not ask for is as much a decision as a disclosure.** §5.6's law is that a withheld thing SAYS it is withheld and why — this one currently says nothing, because saying it would itself be an invention on his sealed structure. **His ruling: which literals may show a body, and does the ledger announce the withholding.** |
+| **A23** | **THE LEDGER READS THE CARD FROM `?card=`, AND NO PICKER IS DRAWN.** The candidate's route into the record is the case-room's door (L344's `Open the case-room`), which needs §5.6's surface; the queue read that would populate a list is BUILT and unwired. | A query parameter, because it invents no control at all — a dropdown, a card list, or a search box would be inventing structure on a surface this file's preamble calls SEALED. Absent, §7.1 applies exactly: nothing shown, no prompt, no empty-state card. | It is a URL rather than a screen, and it disappears the day the case-room door exists. **He may want the ledger reachable only through that door**, in which case phase 2b deletes the parameter rather than keeping two ways in. |
+| **A24** | **THE LEDGER ENTRY'S HEADING LEVEL MOVED, `h5` → `h4` (L193).** In the artifact these sit under a `.screenhead h2` that §7.6 lists as scaffolding which must not be built — so in the product the `h3` above jumps to `h5`. | Moved to `h4`. **axe reports `heading-order` as a real violation on the built render**, so this is a measured accessibility failure, not a preference. The font rule is his, byte for byte; only the tag level changed. | It edits a tag he wrote, which is A3's class. Recorded rather than done silently — and if he wants `h5` kept, the fix is a level ABOVE it, not the hole. |
 
 ---
 
@@ -859,14 +876,37 @@ fails RED on:
    word "green" in a comment; reworded rather than carved out, because a
    prose exemption is how the one-home rule dies), and a second test proves
    the regex itself catches every form and cries wolf on none;
-7. a `font-family` that is not one of the two voices;
+7. a `font-family` that is not one of the two voices — **including a LITERAL
+   family sitting in the `font:` shorthand's family slot.** That slot took
+   nothing but `var()`s until phase 2: `font: 500 var(--fs-meta)/1.7 "Comic
+   Sans MS"` offered the check nothing to iterate and carried no raw px, so
+   it passed both this item and item 9 while the loop's own comment named it
+   as "where a third face would actually sneak in". The shorthand must now
+   **end** in `var(--ui)` or `var(--mono)`;
 8. **a `prefers-reduced-motion` block that reaches the two safety durations**
    (§7.5) — every duration-cutting selector must exempt `data-safety-motion`,
    the block may not redeclare a `--dur-*` token, and `--dur-hold-sign` /
    `--dur-freeze-throw` are pinned at 900ms / 3000ms;
 9. **a font size that is not a rung** — the `--fs-*` set must be exactly the
-   closed ladder §3.2 records, and no file may write a raw `px` size beside
-   it.
+   closed ladder §3.2 records, no file may write a raw `px` size beside it,
+   and **no file OTHER than the sheet may mint a `--fs-*` at all.** The
+   second half is phase 2's: the set was pinned in the sheet while the
+   value scan accepted anything spelled `var(--fs-…)`, so `--fs-huge:44px`
+   declared in a component sheet was a twentieth rung with a rung's name;
+10. **a `style=` attribute in any console `.tsx`.** Items 6, 7 and 9 read CSS
+    syntax, and JSX writes CSS in camelCase — `style={{ fontSize:'21.3px' }}`
+    walked past both font guards. **This is not hypothetical: the candidate's
+    own L352 carries `style="font-size:12px"` on the rail's `AI spend` row**,
+    so faithful transcription is the path in. The guards now normalise
+    `fontFamily`/`fontSize` before reading, and the attribute itself is
+    refused outright — a guard per property is a race the properties win, and
+    an inline style is invisible to the contrast ledger either way.
+
+**Items 7, 9 and 10 got a STRING-FED DOOR in phase 2**, on item 6's own
+precedent (`test_the_literal_guard_CATCHES_every_form_it_claims_to`): the
+font scans were split into functions a test can feed the exact mutations to,
+and all three sneaks above were verified GREEN against the pre-cure guard and
+RED against the cured one. A scan is only ever as good as its regex.
 
 **Items 7 and 9 only reached the directory when a door asked them to.** Both
 were reading `console-tokens.css` alone — the one file in the console where a

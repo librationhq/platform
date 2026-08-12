@@ -25,14 +25,29 @@ pilot arc A report; nothing here decides it.
 from __future__ import annotations
 
 import os
+import uuid
 from contextlib import contextmanager
 
 import psycopg
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
+from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.proof.export import export_card
 
 router = APIRouter(prefix="/api/console", tags=["console"])
+
+#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** These
+#: routes are unauthenticated (see the module docstring), so a refusal that
+#: distinguished "no such card" from "a card in another campus" from "a card
+#: nothing has sealed yet" would let anyone walk the id space and learn which
+#: cards exist. One string, three causes, and the sentence says so rather
+#: than pretending the card simply is not there — DON'T 6 forbids a silent
+#: anything, and a refusal whose reason is a lie is worse than a bare one.
+_FLAT_MISS = ("no sealed record is readable for that card from this seat — "
+              "it may not exist, may belong to another campus, or may have "
+              "nothing sealed yet. This refusal does not say which, "
+              "deliberately.")
 
 
 # ponytail: `app.py` has the identical pair. It is not imported from there
@@ -49,6 +64,16 @@ def _dsn() -> str:
 def _conn():
     conn = psycopg.connect(_dsn(), autocommit=True)
     try:
+        # THE SESSION TENANT IS SET HERE, ONCE, FOR EVERY CONSOLE READ.
+        # spine.events and the send tables are FORCE-RLS: with app.tenant_id
+        # unset, RLS returns EMPTY and a reader reports a card's whole sealed
+        # chain as "nothing sealed" (the tenant-guard census caught exactly
+        # this on ledger.py). The export route already set it inline; the
+        # ledger and posture reads relied on it never being unset. One home,
+        # so assert_session_tenant inside each read has a tenant to see.
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (os.environ["SPINE_TENANT_ID"],))
         yield conn
     finally:
         conn.close()
@@ -74,3 +99,77 @@ def console_send_posture() -> SendPosture:
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         return read_send_posture(conn, tenant_id=tenant_id)
+
+
+@router.get("/cards/{card_id}/ledger", response_model=CardLedger)
+def console_card_ledger(card_id: uuid.UUID) -> CardLedger:
+    """One card's sealed entries, and the condition of the chain beneath them
+    (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
+
+    A READ. Nothing on this path can write an event; `spine.events` refuses
+    UPDATE/DELETE/TRUNCATE at the trigger anyway (0002, `ENABLE ALWAYS`).
+
+    **THE ROLE THIS RUNS AS IS A MEASUREMENT, AND `console/ledger.py`'s
+    docstring is where it is recorded** — `spine_console_reader` holds SELECT
+    on four `console.` views and no base table, so the chain tables are
+    outside its grants and a `console.ledger` view is a migration this arc
+    may not write. The read carries its tenant predicate explicitly instead,
+    the way `console/posture.py` did at the same wall.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_ledger(conn, tenant_id=tenant_id,
+                               card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+@router.get("/cards/{card_id}/export")
+def console_card_export(card_id: uuid.UUID) -> dict:
+    """The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
+
+    `proof/export.py::export_card` already mints it and `proof/verify.py::
+    verify_export` already checks it against a CA the skeptic pins OUT OF
+    BAND; §10 has carried this row as **"owed route (phase 2) — the function
+    exists"** since the map was written. This is the route, and it adds no
+    proof of its own: the bytes it serves are the bytes `write_export` writes.
+
+    **NO `response_model`, DELIBERATELY.** The bundle's shape is the
+    verifier's contract, not this edge's — a pydantic model here would be a
+    second, weaker statement of it, and a field the model dropped would leave
+    a skeptic verifying something the record does not contain.
+
+    **⚠ THIS ROUTE'S REACH IS WIDER THAN ANY CONSOLE READ BEFORE IT, AND IT
+    IS FLAGGED, NOT DECIDED.** The export carries the tenant's FULL
+    genesis-rooted chain — every card's events and every payload, not this
+    card's — because `proof/verify.py` refuses a window that cannot prove its
+    own prefix, and `export.py`'s own header names that as a residual it
+    inherited. On an UNAUTHENTICATED edge (the declared house posture above,
+    §6's SSO still owed) that means one card id serves the campus's whole
+    sealed record. The queue read has a column-level shield under it; this
+    has none, because the proof is the whole chain or it is not a proof. The
+    recommendation is in the phase-2 report; nothing here rules on it.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            # `export_card` calls `assert_session_tenant` first — with the GUC
+            # unset RLS empties every read below it and an empty chain would
+            # be minted as a "proof" of nothing (THE SILENT-ZERO LAW). Set
+            # from the SAME env var it is then asked about, so the mismatch
+            # branch of that guard is unreachable here and the only ValueError
+            # that can arrive is one of the two refusals below.
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+        try:
+            return export_card(conn, tenant_id=tenant_id, card_id=str(card_id))
+        except ValueError:
+            # BOTH of `export_card`'s refusals land here as one answer, and
+            # the flattening is the point. It raises "card has no events"
+            # BEFORE it raises "tenant has no checkpoint" — so on a campus
+            # that has never anchored, a real card would answer "no
+            # checkpoint" and a fabricated id would answer "no events". Two
+            # different words for two different card ids is an enumeration
+            # oracle built out of an honest error message.
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None

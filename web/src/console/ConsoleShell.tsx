@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import './console-tokens.css'
 import './console-shell.css'
+import { Ledger } from './Ledger'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
 // surface on the seated law.
@@ -63,11 +64,21 @@ function ThisSeat() {
     let live = true
     fetch('/api/console/send-posture')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
-      // A 200 CARRYING NO PAYLOAD IS A READ THAT DID NOT ANSWER, and it
-      // takes the same admission as a read that failed. Both branches below
-      // are gated on a value, so an empty body would leave this card
-      // painted and permanently blank — a silent nothing (DON'T 6) wearing
-      // the one appearance this rail reserves for a read still in flight.
+      // A 200 WHOSE BODY *PARSES TO A FALSY VALUE* IS A READ THAT DID NOT
+      // ANSWER, and it takes the same admission as a read that failed.
+      //
+      // **THE SENTENCE HERE USED TO SAY "carrying no payload", AND THAT
+      // NAMED THE WRONG MECHANISM** (F6). A truly EMPTY 200 never reaches
+      // this branch at all — `r.json()` rejects on zero bytes and the
+      // `.catch` below already admits it. What this guard is actually for
+      // is a body that parses fine and is falsy: `null`, `0`, `false`, `""`.
+      // Those arrive as a resolved value, and both branches below are gated
+      // on truthiness — so without this the card would sit painted and
+      // permanently blank, a silent nothing (DON'T 6) wearing the one
+      // appearance this rail reserves for a read still in flight. The cure
+      // was always right; the comment described a different bug, and a
+      // comment that mis-names the mechanism is how the next hand deletes
+      // the guard for being redundant.
       .then((p) => {
         if (!live) return
         if (p) setPosture(p as SendPosture)
@@ -161,7 +172,32 @@ function ThisSeat() {
   )
 }
 
+// **WHICH CARD THE LEDGER READS, AND WHY IT COMES FROM THE URL.**
+//
+// Phase 2 builds a READ SURFACE and no way to pick a card, because every
+// control that would pick one is undrawn: the candidate's route into the
+// record is the case-room's door (L344's `Open the case-room`), and the
+// queue read that would populate a list (`GET /api/console/queue`, §10,
+// BUILT) is still unwired. Inventing a picker — a dropdown, a card list, a
+// search box — would be inventing structure on a surface DESIGN.md's own
+// preamble calls SEALED.
+//
+// A query parameter invents no control at all. It is a URL an operator is
+// handed, it survives a reload, and it disappears the day the case-room door
+// exists. When it is absent, §7.1 applies exactly: nothing to show is
+// nothing shown — no empty-state card, no "select a card" prompt.
+//
+// Read off `window.location` rather than the router's search, deliberately:
+// `validateSearch` lives in `router.tsx`, which is not this arc's file to
+// edit. The one consequence, stated because it is real: under
+// `createMemoryHistory` (the render harness) the two diverge, so a test that
+// wants a card sets `window.history.replaceState` rather than a route param.
+function askedCard(): string | null {
+  return new URLSearchParams(window.location.search).get('card')
+}
+
 export function ConsoleShell() {
+  const card = askedCard()
   return (
     <main className="console">
       {/* STRIP 1 · THE NON-PRODUCTION MARKER — L274, verbatim.
@@ -213,6 +249,14 @@ export function ConsoleShell() {
             resolves the day the screens arrive. Raised for his eye rather
             than settled by widening his masthead. */}
         <div className="room">
+          {/* THE CONTENT COLUMN, WHICH PHASE 1B LEFT EMPTY ON PURPOSE. Its
+              comment then read "this phase has no content column… a phantom
+              `<div>` that exists only to push a grid cell is scaffolding".
+              The ledger is the first thing with a right to stand in it, and
+              it stands there only when a card was asked for — otherwise the
+              grid's first column is genuinely empty, which is the same §7.1
+              answer, not a new one. */}
+          {card && <Ledger cardId={card} />}
           <ThisSeat />
         </div>
       </div>

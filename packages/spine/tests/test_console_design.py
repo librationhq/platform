@@ -157,6 +157,74 @@ def _colour_literals(text: str) -> list[str]:
     return found
 
 
+#: **JSX WRITES CSS IN camelCase, AND BOTH FONT GUARDS WERE BLIND TO IT.**
+#: They match `font-family:` / `font-size:` — CSS syntax — while a React
+#: builder writes `style={{ fontSize: '21.3px' }}`, which is the same
+#: declaration with the hyphen spelled as a capital letter. **The candidate's
+#: own L352 carries `style="font-size:12px"`**, so faithful transcription of
+#: the rail's `AI spend` row walks a twentieth size into the closed ladder
+#: through the one door neither guard was watching. Normalising here rather
+#: than adding two more regexes: an inline style IS CSS, and the two laws
+#: about what a builder writes should not have to be stated twice per syntax.
+_JSX_CSS_PROP = re.compile(r"\bfont(Family|Size)\b")
+
+
+def _as_css(text: str) -> str:
+    return _JSX_CSS_PROP.sub(
+        lambda m: "font-" + m.group(1).lower(), text)
+
+
+def _voice_offenders(text: str) -> list[str]:
+    """Every font declaration in `text` that is not one of the two voices.
+
+    Split out of the file loop so a door can feed it the exact strings a
+    builder could write — the `_colour_literals` precedent, and the reason
+    is the same one that test states: a scan is only ever as good as its
+    regex, and an untested regex that matches nothing is indistinguishable
+    from a clean tree.
+    """
+    text = _as_css(text)
+    out = []
+    for stack in re.findall(r"--(?:ui|mono)\s*:\s*([^;]+);", text):
+        lead = stack.strip().split(",")[0].strip().strip("'\"")
+        if lead not in THE_TWO_VOICES:
+            out.append(f"a voice stack leads with {lead!r} — it must lead "
+                       f"with one of {THE_TWO_VOICES}")
+    # Every other font declaration must go through those two tokens.
+    for decl in re.findall(r"font-family\s*:\s*([^;}]+)", text):
+        if not re.fullmatch(r"var\(--(?:ui|mono)\)|inherit", decl.strip()):
+            out.append(f"font-family {decl.strip()!r} is not a voice — use "
+                       f"var(--ui) or var(--mono)")
+    for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", text):
+        for family in re.findall(r"var\(--([a-z0-9-]+)\)", decl):
+            if family not in ("ui", "mono") and not family.startswith("fs-"):
+                out.append(f"font shorthand pulls --{family}")
+        # **F8 — THE SLOT THE SHORTHAND CHECK ABOVE COULD NOT SEE.** It only
+        # ever inspected `var()`s, so a shorthand carrying a LITERAL family
+        # — `font: 500 var(--fs-meta)/1.7 "Comic Sans MS"` — offered it
+        # nothing to iterate and passed clean, while the ladder guard saw no
+        # raw px and passed too. The comment above that loop named this exact
+        # sneak ("the `font:` shorthand, which is where a third face would
+        # actually sneak in") and then did not catch it. The shorthand's
+        # family is its LAST component, so that is what gets asserted.
+        if not re.search(r"var\(--(?:ui|mono)\)\s*$", decl.strip()):
+            out.append(f"font shorthand {decl.strip()!r} does not end in a "
+                       f"voice — its family slot must be var(--ui) or "
+                       f"var(--mono)")
+    return out
+
+
+def _raw_sizes(text: str) -> list[str]:
+    """Every font size in `text` that is not a `var(--fs-*)` rung."""
+    text = _as_css(text)
+    out = [decl.strip()
+           for decl in re.findall(r"font-size\s*:\s*([^;}]+)", text)
+           if not decl.strip().startswith("var(--fs-")]
+    for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", text):
+        out += re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?px)", decl)
+    return out
+
+
 _LIGHT_SCOPE = "@media (prefers-color-scheme: light)"
 _DECL = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 _PAIR = re.compile(
@@ -477,30 +545,73 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         # OVER EVERY FILE IN THE DIRECTORY, not the token sheet alone — see
         # `_every_console_file`. A third face can only enter where a builder
         # writes, and until phase 1b there was nowhere else to look.
+        offenders = [f"{path.relative_to(REPO)}: {o}"
+                     for path, css in self._every_console_file()
+                     for o in _voice_offenders(css)]
+        self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
+
+    def test_the_font_guards_CATCH_the_three_sneaks_they_now_claim_to(self):
+        """**THE DOOR ON THE TWO GUARDS ABOVE AND BELOW, and it is not
+        optional here either.** Both scanned files and neither had a witness
+        of its own, so three mutations sat under a fully green run of this
+        module: a LITERAL family in the `font:` shorthand's slot (F8, whose
+        sneak the shorthand loop's own comment had named), and the same two
+        laws written in React's camelCase (F2) — which is not hypothetical,
+        the candidate's L352 carries `style="font-size:12px"` on the rail's
+        `AI spend` row, so transcribing his drawing walks it in.
+        """
+        # F8 — a third face in the shorthand's family slot, with no raw px
+        # and no `var()` for the old loop to inspect.
+        self.assertTrue(
+            _voice_offenders('.x { font: 500 var(--fs-meta)/1.7 '
+                             '"Comic Sans MS"; }'),
+            "a literal family in the `font:` shorthand is a third face and "
+            "this guard would not see it")
+        # F2 — the same two laws, in JSX.
+        self.assertTrue(
+            _voice_offenders("style={{ fontFamily: 'Comic Sans MS' }}"),
+            "a camelCase font-family in a component is a third face")
+        self.assertTrue(
+            _raw_sizes("style={{ fontSize: '12px' }}"),
+            "the candidate's own L352 inline size, transcribed — a twentieth "
+            "rung through the one door neither guard was watching")
+        # …and none of them cries wolf on what the console legitimately
+        # writes. A guard that fires on a lawful declaration is a guard
+        # someone turns off.
+        for innocent in (".x { font: 500 var(--fs-meta) / 1.7 var(--mono); }",
+                         ".x { font-family: var(--ui); }",
+                         ".x { font-family: inherit; }",
+                         "--ui: 'Switzer', system-ui, sans-serif;"):
+            self.assertEqual(_voice_offenders(innocent), [],
+                             f"the voice guard fires on {innocent!r}")
+        for innocent in (".x { font-size: var(--fs-body); }",
+                         ".x { font: 600 var(--fs-entry) / 1.2 var(--ui); }"):
+            self.assertEqual(_raw_sizes(innocent), [],
+                             f"the ladder guard fires on {innocent!r}")
+
+    def test_a_console_COMPONENT_never_carries_an_inline_style(self):
+        """§2.0's "the palette has exactly one home", and §3.2's closed
+        ladder, both end at the same door: `style={{…}}`.
+
+        The three guards in this class read CSS *files*. An inline style is
+        CSS that never becomes one — it is invisible to the contrast ledger,
+        it cannot be re-themed, and it is where a raw px or an off-token
+        colour arrives looking like ordinary JSX. `_as_css` now teaches the
+        font guards to read camelCase, and the colour guard already reads a
+        named colour as a whole JS value — but a guard per property is a race
+        the properties win. **The whole attribute is refused instead: the
+        console's clothes come from the sheet, with no exceptions to
+        remember.** (`className` is how a component reaches them.)
+        """
         offenders = []
-        for path, css in self._every_console_file():
-            rel = path.relative_to(REPO)
-            for stack in re.findall(r"--(?:ui|mono)\s*:\s*([^;]+);", css):
-                lead = stack.strip().split(",")[0].strip().strip("'\"")
-                if lead not in THE_TWO_VOICES:
-                    offenders.append(f"{rel}: a voice stack leads with "
-                                     f"{lead!r} — it must lead with one of "
-                                     f"{THE_TWO_VOICES}")
-            # Every other font declaration must go through those two tokens.
-            for decl in re.findall(r"font-family\s*:\s*([^;}]+)", css):
-                if not re.fullmatch(r"var\(--(?:ui|mono)\)|inherit",
-                                    decl.strip()):
-                    offenders.append(f"{rel}: font-family {decl.strip()!r} is "
-                                     f"not a voice — use var(--ui) or "
-                                     f"var(--mono)")
-            # …including the `font:` shorthand, which is where a third face
-            # would actually sneak in.
-            for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", css):
-                for family in re.findall(r"var\(--([a-z0-9-]+)\)", decl):
-                    if (family not in ("ui", "mono")
-                            and not family.startswith("fs-")):
-                        offenders.append(f"{rel}: font shorthand pulls "
-                                         f"--{family}")
+        for path, text in self._every_console_file():
+            if path.suffix != ".tsx":
+                continue
+            if re.search(r"\bstyle\s*=", text):
+                offenders.append(
+                    f"{path.relative_to(REPO)}: carries an inline `style=` — "
+                    f"the palette and the ladder both live in the sheet "
+                    f"(DESIGN.md §2.0, §3.2); use a className")
         self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
 
     def test_every_font_size_comes_from_the_closed_ladder(self):
@@ -520,15 +631,19 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         self.assertEqual(declared, THE_LADDER,
                          "the --fs-* rungs drifted from the ladder "
                          "DESIGN.md §3.2 records as-drawn")
-        raw = []
-        for path, css in files.items():
-            rel = path.relative_to(REPO)
-            for decl in re.findall(r"font-size\s*:\s*([^;}]+)", css):
-                if not decl.strip().startswith("var(--fs-"):
-                    raw.append(f"{rel}: {decl.strip()}")
-            for decl in re.findall(r"[^-]font\s*:\s*([^;}]+)", css):
-                for lit in re.findall(r"(?<![\w.-])(\d+(?:\.\d+)?px)", decl):
-                    raw.append(f"{rel}: {lit}")
+        # **F1 — THE SHEET IS NOT THE ONLY PLACE A RUNG CAN BE MINTED.** The
+        # assertion above pins the sheet's set, and the scan below accepts
+        # anything spelled `var(--fs-…)`. So `--fs-huge: 44px` declared in a
+        # component sheet and used as `font-size: var(--fs-huge)` satisfies
+        # both: a twentieth rung, off-sheet, invisible to a guard whose whole
+        # claim is that the set is closed. A rung is DECLARED in exactly one
+        # file — that is what makes it a ladder rather than a habit.
+        raw = [f"{path.relative_to(REPO)}: mints {k} outside the token sheet "
+               f"— the ladder is declared in one file (DESIGN.md §3.2)"
+               for path, css in files.items() if path != CONSOLE_CSS
+               for k, _ in _DECL.findall(css) if k.startswith("--fs-")]
+        raw += [f"{path.relative_to(REPO)}: {size}"
+                for path, css in files.items() for size in _raw_sizes(css)]
         self.assertEqual(raw, [], f"raw font-size(s) outside the ladder: "
                                   f"{raw} — use a var(--fs-*) rung")
 

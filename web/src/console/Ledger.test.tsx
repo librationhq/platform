@@ -1,0 +1,339 @@
+// PILOT ARC A · phase 2 — THE LEDGER SURFACE, CHECKED.
+//
+// **THIS SUITE IS NOT GATED EITHER**, for the reason `ConsoleShell.test.tsx`
+// states in its own words: `web/` sits outside every gate, CI runs
+// `python evals/run_evals.py`, and wiring vitest in is anchor-branch work the
+// founder owns (Q-15). The layer that IS gated over these files is
+// `packages/spine/tests/test_console_design.py` — it reads every file in this
+// directory, including this one, for colour literals, a third font face, and
+// a size that is not a rung.
+//
+// The properties held here are the ones the python witnesses cannot see: that
+// a BROKEN chain reaches the screen as breakage and does not wear the sealed
+// record's own mark, that a refusal is quiet rather than alarming, and that
+// the two voices stay distinguishable on the `who` line.
+import { render, screen, waitFor } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import axe from 'axe-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { Ledger } from './Ledger'
+import type { CardLedger } from './Ledger'
+import { router } from '../router'
+
+const CARD = '11111111-2222-4333-8444-555555555555'
+const E1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+const E2 = 'aaaaaaaa-0000-4000-8000-000000000002'
+
+/** A clean walk: two sealed events, one human act and one machine act.
+ *
+ *  **TYPED AGAINST THE COMPONENT'S OWN WIRE CONTRACT, not shaped freehand.**
+ *  A fixture that only happens to look like the payload is a test agreeing
+ *  with itself; annotated, a field the read renames breaks this file rather
+ *  than passing while the surface goes blank. */
+function cleanLedger(): CardLedger {
+  return {
+    card_id: CARD,
+    entries: [
+      {
+        event_id: E1,
+        seq: 1,
+        literal: 'notice.drafted',
+        actor_type: 'system_job',
+        actor_ref: 'notify.compose',
+        recorded_at: '2026-08-12T20:12:03.000Z',
+      },
+      {
+        event_id: E2,
+        seq: 2,
+        literal: 'notice.approved',
+        actor_type: 'human',
+        actor_ref: 'dean-okonkwo',
+        recorded_at: '2026-08-12T20:14:41.000Z',
+      },
+    ],
+    chain: {
+      entries: 41,
+      breaks: 0,
+      first_break: null,
+      at: '2026-08-12T19:42:00.000Z',
+      checked: ['canonical', 'chain'],
+      unchecked: ['merkle', 'timestamp', 'coverage'],
+    },
+  }
+}
+
+/** The same card on a chain that does not verify. */
+function brokenLedger(): CardLedger {
+  const l = cleanLedger()
+  l.chain.breaks = 2
+  l.chain.first_break = 'seq 7: prev_hash is not the prior row’s row_hash'
+  return l
+}
+
+/** Mount the component with one canned answer, inside the console scope the
+ *  sheet targets. */
+async function withLedger(body: unknown, status = 200) {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+  const view = render(
+    <main className="console">
+      <Ledger cardId={CARD} />
+    </main>,
+  )
+  return view
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('§7.2 — loading materializes, it never spins', () => {
+  it('renders NOTHING while the read is in flight', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockReturnValue(new Promise<Response>(() => {}))
+    const { container } = render(
+      <main className="console">
+        <Ledger cardId={CARD} />
+      </main>,
+    )
+    // DON'T 10: no spinner exists in this product, and §11-A5b's reading is
+    // that a skeleton mimicking entries that may never exist is worse than
+    // an empty column.
+    expect(container.querySelector('.ledgrid')).toBeNull()
+    expect(container.querySelector('[role="progressbar"]')).toBeNull()
+    expect(container.textContent).toBe('')
+  })
+})
+
+describe("§5.7 — the header states the chain's condition", () => {
+  it('shows entries AND breaks, in the seal register, when clean',
+     async () => {
+    // §5.7's law verbatim: "entry count and break count are BOTH shown;
+    // 'verified' without '0 breaks' is a soft claim."
+    const { container } = await withLedger(cleanLedger())
+    const chip = await waitFor(() => {
+      const el = container.querySelector('.lhead .sealchip')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(chip.textContent).toContain('41 entries')
+    expect(chip.textContent).toContain('0 breaks')
+    expect(chip.textContent).toContain('chain verified')
+    // A clean chain has nothing for the alarm register to say (§2.3's note:
+    // "a console that renders alarm red on a busy-but-working night is in
+    // violation of L2").
+    expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('names WHAT IT DID NOT CHECK, so "verified" is not a soft claim',
+     async () => {
+    // DON'T 4. `proof/verify.py` has five layers; a database walk reaches
+    // two. Voice 3's job is the underside of things — saying which.
+    const { container } = await withLedger(cleanLedger())
+    await waitFor(() => expect(container.querySelector('.lhead')).toBeTruthy())
+    const text = container.textContent!
+    expect(text).toContain('canonical + chain')
+    expect(text).toContain('merkle, timestamp, coverage')
+  })
+})
+
+describe('§2.3 — alarm-red is truth-of-breakage, and here it is true',
+         () => {
+  it('renders a BREAK as breakage, and REFUSES the sealed mark', async () => {
+    // **THE ONE RENDERING THIS WHOLE SCREEN EXISTS TO GET RIGHT.** A broken
+    // chain wearing `.sealchip` would be the record's own mark asserting the
+    // thing that just failed — teal is earned by the state being good
+    // (§5.5's law), and this state is not good.
+    const { container } = await withLedger(brokenLedger())
+    const panel = await waitFor(() => {
+      const el = container.querySelector('.breakage')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(panel.textContent).toContain('The chain does not verify')
+    // DON'T 5 — the count never stands alone; the first break is named.
+    expect(panel.textContent).toContain('seq 7')
+    expect(container.querySelector('.lhead .sealchip')).toBeNull()
+    expect(container.querySelector('.lhead')!.textContent)
+      .toContain('2 breaks')
+    expect(container.querySelector('.lhead')!.textContent)
+      .not.toContain('chain verified')
+  })
+})
+
+describe('§5.7 — every entry is attributed, in the voice its kind earns',
+         () => {
+  it("reads a human's act as `act of` and a machine's as `by`", async () => {
+    // DON'T 11: no anonymous gravity. And §3.1: a machine-minted ref is
+    // mono. A ledger where a model run and a dean's signature render
+    // identically has stopped saying whether a person was in the loop.
+    const { container } = await withLedger(cleanLedger())
+    await waitFor(() => expect(container.querySelector('.lentry')).toBeTruthy())
+    const rows = [...container.querySelectorAll('.lentry')]
+    expect(rows).toHaveLength(2)
+
+    const human = rows[1].querySelector('.who')!
+    expect(human.textContent).toContain('act of')
+    expect(human.querySelector('b')!.textContent).toBe('dean-okonkwo')
+    expect(human.querySelector('b')!.className).not.toContain('mono')
+
+    const machine = rows[0].querySelector('.who')!
+    expect(machine.textContent).toContain('by')
+    expect(machine.textContent).toContain('a system job')
+    expect(machine.querySelector('b')!.className).toContain('mono')
+  })
+
+  it('carries the seal chip with the event id and its sealed time',
+     async () => {
+    // §5.7: every entry ends in "`.sealchip` carrying the event id and its
+    // sealed time". The id is not truncated — two events sharing a prefix
+    // would become one record on the surface.
+    const { container } = await withLedger(cleanLedger())
+    const chip = await waitFor(() => {
+      const el = container.querySelector('.lentry .sealchip')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(chip.textContent).toContain(E1)
+    expect(chip.textContent).toContain('sealed')
+  })
+
+  it('renders the literal as the MACHINE wrote it, inventing no sentence',
+     async () => {
+    // The candidate draws human headlines; the wire serves a term from a
+    // closed vocabulary. A literal→sentence lexicon would be this build
+    // writing prose about sealed events and showing it as the record —
+    // flagged in `Ledger.tsx`, not decided here.
+    const { container } = await withLedger(cleanLedger())
+    const h = await waitFor(() => {
+      const el = container.querySelector('.lentry h4')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(h.textContent).toBe('notice.drafted')
+    expect(h.className).toContain('mono')
+  })
+})
+
+describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
+  it('shows the API’s FLAT refusal without narrowing it', async () => {
+    // The route deliberately does not say whether the card is absent,
+    // foreign, or merely unsealed (no enumeration oracle on an
+    // unauthenticated edge). This surface must not invent the distinction
+    // the API refused to draw.
+    const detail = 'no sealed record is readable for that card from this seat'
+    const { container } = await withLedger({ detail }, 404)
+    await waitFor(() => expect(container.textContent).toContain(detail))
+    // A refusal is the system BEHAVING (§7.3) — it never takes the alarm
+    // register, which belongs to breakage alone.
+    expect(container.querySelector('.breakage')).toBeNull()
+    expect(container.textContent).toContain('✕ no ledger')
+  })
+
+  it('admits a 200 that PARSES TO A FALSY BODY rather than sitting blank',
+     async () => {
+    // The same case the rail meets (`ConsoleShell.tsx`): `null`/`0`/`false`/
+    // `""` resolve, so a truthiness-gated render would sit permanently blank
+    // wearing the appearance reserved for a read still in flight (DON'T 6).
+    const { container } = await withLedger(null)
+    await waitFor(() =>
+      expect(container.textContent).toContain('answered with no record'))
+  })
+})
+
+describe('§5.7 — the export is the one act that is only asking', () => {
+  it('points at the export route and downloads a file', async () => {
+    // §5.9: "asking is free; acting signs your name." An export takes no
+    // hold, no name and no reason — and the browser's own download is the
+    // whole mechanism, so nothing this build wrote sits between a skeptic
+    // and the bytes the server sealed.
+    const { container } = await withLedger(cleanLedger())
+    const a = await waitFor(() => {
+      const el = container.querySelector('a.sealbtn') as HTMLAnchorElement
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(a.getAttribute('href'))
+      .toBe(`/api/console/cards/${CARD}/export`)
+    expect(a.hasAttribute('download')).toBe(true)
+    // §5.7: its caption is law, not copy.
+    expect(a.querySelector('small')!.textContent)
+      .toContain('a skeptic verifies offline')
+  })
+})
+
+describe('the shell mounts it, and only when a card was asked for', () => {
+  it('renders no ledger on a bare /console', async () => {
+    // §7.1 — nothing to show is nothing shown. No empty-state card, no
+    // "select a card" prompt; the grid's first column is simply empty.
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({
+        sends_open: true, thrown_by: null, reason: null,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    )
+    router.update({
+      history: createMemoryHistory({ initialEntries: ['/console'] }),
+    })
+    const { container } = render(<RouterProvider router={router} />)
+    await waitFor(() => expect(screen.getByText('This seat')).toBeTruthy())
+    expect(container.querySelector('.ledgrid')).toBeNull()
+  })
+
+  it('renders it when `?card=` names one', async () => {
+    // The shell reads `window.location`, not the router's search — the
+    // reason is in `ConsoleShell.tsx`: `validateSearch` lives in
+    // `router.tsx`, which is not this arc's file. Under memory history the
+    // two diverge, so the harness sets the URL the browser would have set.
+    const before = window.location.href
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    try {
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+        const url = String(input)
+        const body = url.endsWith('/ledger')
+          ? cleanLedger()
+          : { sends_open: true, thrown_by: null, reason: null }
+        return Promise.resolve(new Response(JSON.stringify(body), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        }))
+      })
+      router.update({
+        history: createMemoryHistory({ initialEntries: ['/console'] }),
+      })
+      const { container } = render(<RouterProvider router={router} />)
+      await waitFor(() =>
+        expect(container.querySelector('.ledgrid')).toBeTruthy())
+      expect(container.querySelector('.lhead .sealchip')).toBeTruthy()
+    } finally {
+      window.history.replaceState({}, '', before)
+    }
+  })
+})
+
+describe('axe — the necessary layer, never the sufficient one', () => {
+  it('finds no violation on the ledger, clean or broken', async () => {
+    for (const body of [cleanLedger(), brokenLedger()]) {
+      vi.restoreAllMocks()
+      const { container, unmount } = await withLedger(body)
+      await waitFor(() => expect(container.querySelector('.lhead')).toBeTruthy())
+      const result = await axe.run(container, {
+        resultTypes: ['violations', 'incomplete'],
+      })
+      // INCOMPLETE IS NOT A PASS. Under jsdom `colour-contrast` cannot be
+      // measured at all (`a11y.test.tsx:141-144`) — which is exactly why the
+      // breakage panel's alarm pair is pinned one layer down, in
+      // `test_console_design.py`'s ledger.
+      if (result.incomplete.length) {
+        console.log(`axe ledger: ${result.incomplete.length} rule(s) `
+          + `INCOMPLETE (not passes): `
+          + result.incomplete.map((r) => r.id).join(', '))
+      }
+      expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+      unmount()
+    }
+  })
+})

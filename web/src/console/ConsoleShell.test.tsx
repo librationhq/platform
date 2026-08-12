@@ -218,18 +218,29 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     expect(document.body.textContent).not.toContain('open')
   })
 
-  it('admits it could not read when a 200 carries NO PAYLOAD', async () => {
-    // `response_model=SendPosture` cannot answer `null` and FastAPI would
-    // not serialize one — but a proxy, a cache, or any 200 that did not
-    // come from the API can, and `r.ok` is true for all of them. Both
-    // branches of this card are gated on a value: with neither the posture
-    // nor the failure flag set, the card would sit showing its heading and
-    // NOTHING ELSE, permanently, with no admission that the read did not
-    // answer. §7.1's "nothing to show is nothing shown" is about having
-    // nothing to SAY; this is something to say, and saying it silently is
-    // DON'T 6. A blank that will never fill is indistinguishable from a
-    // read still in flight — the one state on this rail that is allowed to
-    // look like that is the one that IS still in flight.
+  it('admits it could not read when a 200 PARSES TO A FALSY BODY',
+     async () => {
+    // **THIS TEST AND ITS PROSE NAMED THE WRONG MECHANISM (F6), AND THE
+    // WRONG ONE WAS ALREADY SAFE.** Both said "a 200 carrying NO PAYLOAD".
+    // A truly empty 200 never reaches the branch under test: `r.json()`
+    // REJECTS on zero bytes and the `.catch` in `ConsoleShell.tsx` admits it
+    // — the guard would have been provably redundant, which is exactly the
+    // reasoning by which a later hand deletes a guard that is not.
+    //
+    // What the guard actually catches is a body that PARSES and is falsy —
+    // `null`, `0`, `false`, `""` — and that is what this test has always
+    // sent (`JSON.stringify(null)` is the four bytes `null`, not an empty
+    // body). `response_model=SendPosture` cannot answer one, but a proxy, a
+    // cache, or any 200 that did not come from the API can, and `r.ok` is
+    // true for all of them. Both branches of this card are gated on
+    // truthiness: with neither the posture nor the failure flag set, the
+    // card would sit showing its heading and NOTHING ELSE, permanently,
+    // with no admission that the read did not answer. §7.1's "nothing to
+    // show is nothing shown" is about having nothing to SAY; this is
+    // something to say, and saying it silently is DON'T 6. A blank that will
+    // never fill is indistinguishable from a read still in flight — the one
+    // state on this rail allowed to look like that is the one that IS still
+    // in flight.
     await withPosture(null)
     const v = await waitFor(() => {
       const el = sendsValue()
@@ -243,7 +254,11 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
   it('REFUSES the four rows that have no read behind them', async () => {
     // **THE RAIL'S STRICTER RULE, PUT IN A MACHINE'S HANDS.** §5.5 draws
     // five rows — `Keeper`, `Sends`, `Model breaker`, `AI spend`, `Chain`
-    // (L348–352) — and exactly one of them has a read today. A rail row is
+    // (L349–353; the cite here read L348–352 and was wrong by one at both
+    // ends — L348 is the `.railcard` div and L353 is `Chain`. Re-measured
+    // against the candidate, and the commit message that repeated it cannot
+    // be edited, so the correction lives at the claim) — and exactly one of
+    // them has a read today. A rail row is
     // a READOUT OF MACHINE STATE, so a row filled from the candidate's
     // fixture is a claim nobody checked: `Chain: verified 19:42` rendered
     // here is **the console asserting that its own record is intact**, on

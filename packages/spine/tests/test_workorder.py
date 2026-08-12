@@ -1666,11 +1666,30 @@ class WorkOrderTest(unittest.TestCase):
             "for ONE change — in a store that forbids repair. This is "
             "the harm the cadence suppression cures, arriving by the "
             "other door.")
+        # EXACTLY ONE poll effected the change; the loser did NOT write a
+        # second time. The loser is honest by EITHER road, and which road
+        # is a race the OS scheduler runs, not a property of the code: a
+        # true CAS collision refuses LOUDLY ("refused"); a loser the
+        # scheduler lets arrive AFTER the winner committed sees the row
+        # already carrying its own answer and returns the idempotent
+        # "unchanged" — no second seal, the same fact. The old assertion
+        # demanded "refused" specifically and so depended on an
+        # interleaving nothing guarantees; under the sharded gate's CPU
+        # contention the stagger is common and it flaked. The load-bearing
+        # invariant is the one above (sealed == 1, no double-write in a
+        # store that forbids repair) plus this: never TWO winners — which
+        # is the exact mutation this witness exists to catch (a widened CAS
+        # letting both write would read ['status_synced','status_synced']
+        # here AND sealed == 2 above). This is the bounce-race door's own
+        # lesson: pin the fact the record must keep, not the timing.
         self.assertEqual(
-            outcomes.count("refused"), 1,
-            f"outcomes were {outcomes}: the loser must be refused "
-            "LOUDLY, which is what _move's docstring promises and what "
-            "a widened CAS silently stops doing")
+            outcomes.count("status_synced"), 1,
+            f"outcomes were {outcomes}: exactly one poll must win the "
+            "change — two winners is the widened-CAS harm (it would read "
+            "['status_synced','status_synced'] here AND seal twice above) "
+            "— and the loser is honest whether refused (a true collision) "
+            "or unchanged (it arrived after the winner and re-read its "
+            "own answer)")
 
     def test_BOTH_POLL_PATHS_NAME_THE_SAME_ACTOR_and_the_ABSENT_TRACKER(self):
         """**A rider found this cured at one call site of two**, and my

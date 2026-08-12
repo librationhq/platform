@@ -1,5 +1,13 @@
 /* ============================================================================
-   THE CONSOLE SHELL — THE SPINE ONLY (DESIGN.md §6).
+   THE CONSOLE SHELL — §6's SPINE, AND (phase 2) THE LEDGER SCREEN'S OWN
+   COMPONENT RULES (DESIGN.md §5.7).
+
+   **THE HEADING ABOVE SAID "THE SPINE ONLY" AND PHASE 2 MADE THAT FALSE, so
+   it was widened rather than left standing.** A stylesheet whose own comment
+   describes a smaller file than it is, is the same defect as a test whose
+   name describes a smaller property than it holds. The ledger's rules are in
+   THIS file rather than a fourth one because the design guard reads the whole
+   directory either way, and one sheet per screen is a file per screen.
 
    PILOT ARC A · phase 1B. Everything here is layout, transcribed from the
    founder's locked candidate
@@ -112,4 +120,122 @@ main.console {
   .console .rail {
     grid-column: auto;
   }
+}
+
+/* ============================================================================
+   THE LEDGER · SCREEN 4 (DESIGN.md §5.7) — the sealed-record read surface.
+   Transcribed from L183–L209 and L144–L146; every colour a token, every size
+   a rung, per §2.0 and §3.2.
+   ========================================================================= */
+
+/* L184 — a single column, and TIME IS THE SPINE. */
+.console .ledgrid {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* L185–189. The header states the chain's condition, and §5.7 makes both
+   numbers law: "entry count and break count are BOTH shown; 'verified'
+   without '0 breaks' is a soft claim." */
+.console .lhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+/* 21px is `--fs-brief` */
+.console .lhead h3 {
+  font: 600 var(--fs-brief) / 1.3 var(--ui);
+}
+.console .lhead .verify {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+}
+.console .lhead .verify .sealchip {
+  font-size: var(--fs-chip);
+}
+
+/* L190–195 — `74px | 1fr`, the timestamp right-aligned and mono because the
+   machine minted it (§3.1). */
+.console .lentry {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair2);
+}
+.console .lentry .when {
+  text-align: right;
+  font: 500 var(--fs-kicker) / 1.7 var(--mono);
+  color: var(--ink-muted);
+}
+/* L193's rule, on `h4` rather than his `h5` — the level moved so the outline
+   has no hole once §7.6's `.screenhead h2` is (correctly) not built; the font
+   is his, unchanged. `Ledger.tsx` carries the full note and the axe finding
+   that forced it. */
+.console .lentry h4 {
+  font: 600 var(--fs-entry-l) / 1.4 var(--ui);
+}
+.console .lentry .who {
+  font-size: var(--fs-caption);
+  color: var(--ink-muted);
+  margin: 1px 0 3px;
+}
+.console .lentry .who b {
+  color: var(--ink-soft);
+}
+
+/* THE BREAKAGE PANEL · L144–146 — the alarm register's one home.
+   §2.3: "truth-of-breakage ONLY"; §7.3: a refusal is NOT breakage and takes
+   ink, never alarm. The candidate ships this panel on the storm rail with
+   nothing to say; here it has something to say only when the walk found a
+   break, and `Ledger.tsx` is what refuses to render it otherwise. */
+.console .breakage {
+  background: var(--alarm-wash);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+  font-size: var(--fs-caption);
+  color: var(--ink-soft);
+}
+.console .breakage b {
+  color: var(--alarm-text);
+}
+
+/* THE EXPORT · L205–209 — "the ONLY `.fill` in the system that is not ink"
+   (§5.7), because the act is the record proving itself.
+
+   THE GRADIENT IS THE SHEET'S TWO-TOKEN MODEL, NOT THE CANDIDATE'S FOUR
+   LITERALS: `--seal → --seal-deep` is exact in light and collapses the dark
+   gradient to one colour. That is §11-A12, recorded and unruled — naming
+   `--seal-text` as the dark top stop would fix it in one line and would be a
+   change to his drawing. */
+.console .exportrow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.console .sealbtn {
+  background: linear-gradient(var(--seal), var(--seal-deep));
+  color: var(--on-seal);
+  border: none;
+  border-radius: var(--r-md);
+  font: 600 var(--fs-link) / 1.2 var(--ui);
+  padding: 12px 18px;
+}
+/* L208 — the caption §11-A9 minted `--on-seal-soft` for, because no token
+   could say it and a builder had to hardcode the literal §12 then rejects. */
+.console .sealbtn small {
+  display: block;
+  font: 500 var(--fs-seal) / 1.4 var(--ui);
+  color: var(--on-seal-soft);
+  margin-top: 3px;
+}
+.console .exportnote {
+  font-size: var(--fs-fine);
+  color: var(--ink-muted);
+  max-width: 320px;
 }
