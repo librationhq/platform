@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+import { sentence } from './lexicon'
+
 // THE LEDGER — SCREEN 4, the sealed-record read surface (DESIGN.md §5.7).
 //
 // PILOT ARC A · phase 2. Every claim on this surface arrives on the wire
@@ -13,14 +15,15 @@ import { useEffect, useState } from 'react'
 // **THE FOUR THINGS THIS SURFACE REFUSES TO RENDER, each because the wire
 // does not serve it and inventing it would put words in the record's mouth:**
 //
-//  1. **A HUMAN HEADLINE.** The candidate draws sentences — "Case opened —
-//     gas odor, Halvorsen Hall" (L426). The wire serves `spine.events.
-//     literal`, a machine-minted term from a closed vocabulary
-//     (`spine.event_literals`). A literal→sentence lexicon would be this
-//     build writing prose ABOUT sealed events and showing it as the record.
-//     So the literal renders as itself, in the machine voice. FLAGGED — the
-//     lexicon is his to author, and it is the largest gap between this
-//     screen and his drawing.
+//  1. **A HUMAN HEADLINE THIS BUILD AUTHORED.** The candidate draws sentences
+//     — "Case opened — gas odor, Halvorsen Hall" (L426) — and the wire serves
+//     `spine.events.literal`, a machine-minted term from a closed vocabulary
+//     (`spine.event_literals`). This screen refused to bridge them until the
+//     founder ruled: **R8, 2026-08-12 — "A20: HIS DRAWN SENTENCES ARE LAW."**
+//     So the bridge is now `lexicon.ts`, it carries HIS three headlines and
+//     nothing else, and every other literal still renders as itself in the
+//     machine voice — 78 of the 81 words, each on §11-A35 for his hand. The
+//     refusal did not weaken; it got a ruling and a machine-checked domain.
 //  2. **A DISPLAY NAME.** `actor_ref` is a tenant-registry identity ref
 //     (`dean-okonkwo`), not the `D. Rivera` the candidate draws (L431).
 //     There is no name registry to resolve it against — the same session
@@ -104,6 +107,16 @@ function Who({ entry }: { entry: LedgerEntry }) {
       {kind ? ` · ${kind}` : null}
     </div>
   )
+}
+
+/** §5.7's entry headline — his sentence, or his machine's term.
+ *
+ *  One gate, so no caller can render a literal one way here and another way
+ *  in the next entry: `lexicon.ts` answers or it does not, and the answer
+ *  decides BOTH the words and the face they are set in. */
+function Headline({ literal }: { literal: string }) {
+  const said = sentence(`event:${literal}`)
+  return <h4 className={said ? undefined : 'mono'}>{said ?? literal}</h4>
 }
 
 /** §5.7's header. **The register is earned by the state, never by the row
@@ -224,8 +237,15 @@ export function Ledger({ cardId }: { cardId: string }) {
             <article className="lentry" key={e.event_id}>
               <span className="when">{clock(e.recorded_at)}</span>
               <div>
-                {/* THE MACHINE'S OWN TERM, in the machine's voice — see the
-                    refusal note at the top of this file.
+                {/* HIS SENTENCE WHERE HE DREW ONE, THE MACHINE'S OWN TERM
+                    WHERE HE DID NOT — and the VOICE moves with it (§3.1/§5.7).
+                    `.lentry h4`'s own rule has always been `var(--ui)`, his
+                    human face; only this element's `.mono` class overrode it
+                    while the headline was a raw literal. A word the lexicon
+                    answers is his prose and drops the override; a word it does
+                    not stays mono, because a machine term set in Switzer would
+                    read as something a person wrote. Two renderings, one
+                    gate — see the refusal note at the top of this file.
 
                     **`h4`, WHERE THE CANDIDATE WRITES `h5` (L193), AND THE
                     HARNESS IS WHY.** In the artifact these entries sit under
@@ -237,7 +257,7 @@ export function Ledger({ cardId }: { cardId: string }) {
                     font rule); only the level moves, so a screen-reader user
                     can walk the record without a hole in the outline.
                     Disclosed rather than quietly transcribed. */}
-                <h4 className="mono">{e.literal}</h4>
+                <Headline literal={e.literal} />
                 <Who entry={e} />
                 <span className="sealchip">
                   {`${e.event_id} · sealed ${clock(e.recorded_at, true)}`}

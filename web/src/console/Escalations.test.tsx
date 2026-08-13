@@ -172,6 +172,34 @@ describe('the unreached HIGH-NEED person lands LOUDLY (safety fork #2)', () => {
     // the notice's own context — the accountable owner, read from the record.
     expect(container.textContent).toContain('ops-lead')
   })
+
+  it('shows the THIRD reason bare, because nobody has written it (R8)',
+     async () => {
+    // **THE DEFECT THE R8 SWEEP FOUND, held as a live witness rather than
+    // quietly cured.** 0091 admitted two reasons and `why()` answered two;
+    // **0094 widened the CHECK to three** — `channel_failed`, R6's
+    // dead-channel fast-path, written by `restore_reach.py:455` — and nothing
+    // gave it words. DON'T 5 says a reason is never bare, and this is the one
+    // surface that exists because a real person was not reached.
+    //
+    // It renders RAW and it is NOT cured here, deliberately: R8's law is that
+    // HIS drawn sentences are law and the candidate never drew this surface
+    // (§11-A26), so a third sentence would be this build inventing a reason on
+    // a safety task. It stands at the top of §11-A35 for his hand. What HAS
+    // changed is that it can no longer hide: `test_console_lexicon.py` holds
+    // the map total over the CHECK, so the next widening fails loudly, naming
+    // the word. (The colour-name that belongs in that last sentence is the one
+    // §12's item 6 refuses in this directory — reworded, never carved out.)
+    const body = JSON.parse(JSON.stringify(data)) as OpenEscalations
+    body.escalations[0].reason = 'channel_failed'
+    const { container } = await withEscalations(body)
+    const why = await waitFor(() => {
+      const el = container.querySelector('.escwhy')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(why.textContent).toBe('channel_failed')
+  })
 })
 
 describe('§7.1 — no one unreached is the calm best-state', () => {

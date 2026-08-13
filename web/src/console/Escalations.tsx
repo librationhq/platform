@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { sentence } from './lexicon'
+
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
 // operator's seat, read from `GET /api/console/escalations`
@@ -84,20 +86,6 @@ function age(iso: string): string {
   const hours = Math.floor(mins / 60)
   if (hours < 24) return `${hours}h`
   return `${Math.floor(hours / 24)}d`
-}
-
-/** DON'T 5 — the reason is never bare. The two words 0091's CHECK admits, each
- *  as a human sentence; a word this surface does not know is shown raw rather
- *  than invented (the safe direction for an unknown — never a fabricated
- *  reason on a safety task). */
-function why(reason: string): string {
-  if (reason === 'unreached_timeout')
-    return 'the channel window ran out and the machine could not confirm '
-      + 'reaching them — the last inch is a human’s to walk.'
-  if (reason === 'endpoint_suppressed')
-    return 'their endpoint is suppressed, and they are still owed this '
-      + 'notice on another handle — the obligation survives the suppression.'
-  return reason
 }
 
 /** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
@@ -288,8 +276,19 @@ function EscRow(
       {/* the WHO — the member ref, machine identity (mono), the row's
           headline. The one piece of person-data on this seat. */}
       <div className="escwho">{e.member_ref}</div>
-      {/* the WHY — the human voice. */}
-      <div className="escwhy">{why(e.reason)}</div>
+      {/* THE WHY — the human voice, and the words live in `lexicon.ts` now
+          (R8: one home). DON'T 5 says the reason is never bare, and this
+          surface is the one that exists because a real person was not
+          reached — but the candidate never DREW it (§11-A26), so its two
+          sentences are the only BUILD-AUTHORED entries in the lexicon and
+          they are marked as such there and in §11-A35. **The third reason is
+          bare today and this arc is what found it:** 0094 widened 0091's
+          CHECK with `channel_failed` and nothing ever gave it words, so a
+          dead-channel task renders the column's own term. Raw is the safe
+          direction and inventing a third sentence is not this build's to do
+          — it is §11-A35's loudest row, and the totality guard is now what
+          makes the next widening impossible to miss. */}
+      <div className="escwhy">{sentence(`reason:${e.reason}`) ?? e.reason}</div>
       {/* the notice it belongs to — the accountable owner, its class, its age.
           `harm_correction` is load-bearing: this unreached person is a HARMED
           person owed a confession. Context shown honestly, `None` said plainly,

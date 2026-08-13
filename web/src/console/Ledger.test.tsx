@@ -203,12 +203,12 @@ describe('§5.7 — every entry is attributed, in the voice its kind earns',
     expect(chip.textContent).toContain('sealed')
   })
 
-  it('renders the literal as the MACHINE wrote it, inventing no sentence',
+  it('renders a literal HE NEVER DREW as the machine wrote it, in mono',
      async () => {
-    // The candidate draws human headlines; the wire serves a term from a
-    // closed vocabulary. A literal→sentence lexicon would be this build
-    // writing prose about sealed events and showing it as the record —
-    // flagged in `Ledger.tsx`, not decided here.
+    // R8's other half. The candidate draws human headlines; the wire serves a
+    // term from a closed vocabulary, and 78 of the 81 words have no drawn
+    // sentence. Those render as themselves, in the machine voice — the safe
+    // direction, and each one stands on §11-A35 for his hand.
     const { container } = await withLedger(cleanLedger())
     const h = await waitFor(() => {
       const el = container.querySelector('.lentry h4')
@@ -217,6 +217,27 @@ describe('§5.7 — every entry is attributed, in the voice its kind earns',
     })
     expect(h.textContent).toBe('notice.drafted')
     expect(h.className).toContain('mono')
+  })
+
+  it('renders HIS SENTENCE where he drew one, and drops the machine voice',
+     async () => {
+    // R8, 2026-08-12: "A20: HIS DRAWN SENTENCES ARE LAW." `correction.issued`
+    // is one of the three headlines he drew (L438), so this entry reads his
+    // words — and the FACE moves with them. `.lentry h4`'s own CSS rule has
+    // always been `var(--ui)`; only the `.mono` override made the headline
+    // machine-set. A sentence of his in JetBrains Mono would be the console
+    // dressing a person's prose as a machine term, one voice wrong (§3.1/§5.7).
+    const led = cleanLedger()
+    led.entries[0].literal = 'correction.issued'
+    const { container } = await withLedger(led)
+    const h = await waitFor(() => {
+      const el = container.querySelector('.lentry h4')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(h.textContent).toBe('Correction issued')
+    expect(h.textContent).not.toContain('correction.issued')
+    expect(h.className).not.toContain('mono')
   })
 })
 

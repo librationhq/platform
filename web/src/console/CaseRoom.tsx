@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Entry } from './Entry'
+import { sentence } from './lexicon'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -96,12 +97,23 @@ function clock(iso: string | null): string {
 }
 
 /** The kicker names the state and — when the state earns it — takes amber
- *  (§5.3/§5.4: attention is earned by state, never by decoration). */
+ *  (§5.3/§5.4: attention is earned by state, never by decoration).
+ *
+ *  **BOTH WORDS GO THROUGH THE LEXICON (R8).** `pending_approval` is the one
+ *  state he drew a sentence for — L295's `Awaiting signature · urgent ·
+ *  overrides quiet hours, recorded` and L339's `Urgent · awaiting signature`
+ *  — so this row now renders his kicker, not the column's word. The urgency
+ *  leg asks too and gets `null` for all four: `urgent` and `critical` are
+ *  DELIBERATELY RAW in his own mono kicker, `routine` and `elevated` he never
+ *  drew. It asks anyway so the map's domain and this surface's reads are the
+ *  same set — a map entry nothing consults is the drift the guard exists to
+ *  refuse. The ATTENTION test below stays on the raw wire word: the register
+ *  is earned by the state, and a sentence must never be able to move it. */
 function Kicker({ n }: { n: CardNotice }) {
   const attn = n.harm_correction
     || n.urgency === 'urgent' || n.urgency === 'critical'
-  const parts = [n.state]
-  if (n.urgency) parts.push(n.urgency)
+  const parts = [sentence(`notice_state:${n.state}`) ?? n.state]
+  if (n.urgency) parts.push(sentence(`urgency:${n.urgency}`) ?? n.urgency)
   if (n.harm_correction) parts.push('harm correction')
   return (
     <div className={`kicker notekick${attn ? ' attn' : ''}`}>
@@ -157,6 +169,13 @@ function Triad({ n }: { n: CardNotice }) {
   )
 }
 
+/** A channel in the human voice, or the wire's own word (R8). One helper for
+ *  the two human-voice slots below, so a channel he never drew cannot be
+ *  spelled one way in the ladder and another in the fates. */
+function chan(channel: string): string {
+  return sentence(`channel:${channel}`) ?? channel
+}
+
 /** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
  *  surface that sends. */
 function Delivery({ n }: { n: CardNotice }) {
@@ -177,7 +196,15 @@ function Delivery({ n }: { n: CardNotice }) {
           // prove read can never reach the confirmed style. Sabotaging this
           // to always-confirmed is one of `CaseRoom.test.tsx`'s sabotages.
           variant={d.claims_read ? 'confirmed' : 'presumed'}
-          said={`${d.count} on ${d.channel}`}
+          // `.said` is the human voice, so the CHANNEL asks the lexicon: he
+          // writes `SMS`, `email` and `voice` (L300/L393/L467) and never
+          // `in_app` or `push`, which stay raw and stand on §11-A35.
+          said={`${d.count} on ${chan(d.channel)}`}
+          // `.prov` IS the mono machine voice and his own drawing fills it
+          // with machine words (L378: `confirmed · three agreeing reports ·
+          // sealed e-99f2 ⛓`), so the STATE stays raw here by his rule, not
+          // by omission. It cannot collide with the lexicon either: the one
+          // delivery state he gave a sentence is a fate, filtered out below.
           tier={d.claims_read
             ? `${d.state} · a first-party receipt · the one rung that is a read`
             : `the wire proves ${d.state}, no more — never a read`}
@@ -185,15 +212,20 @@ function Delivery({ n }: { n: CardNotice }) {
       ))}
       {fates.map((d) => {
         const held = d.state === 'endpoint_suppressed'
+        // HIS SENTENCE FOR THE FATE (L355, via the lexicon) — this line used
+        // to carry a paraphrase of it inline, which is exactly the second
+        // home R8 closed. A fate he never drew keeps the machine's own term
+        // plus the one thing that is true of every one of them.
+        const said = sentence(`delivery:${d.state}`)
         return (
           <div className={`fate ${held ? 'held' : 'gone'}`}
                key={`${d.channel}-${d.state}`}>
-            {/* DON'T 5 — never a bare mark: the reason travels with it. */}
+            {/* DON'T 5 — never a bare mark: the reason travels with it. The
+                MARK stays gated on the raw wire word: the register is the
+                state's, and a sentence must never be able to move it. */}
             <b>{held ? '◦' : '✕'}</b>{' '}
-            {`${d.count} ${d.channel} · `}
-            {held
-              ? 'the endpoint said STOP — honored ahead of the roster'
-              : `${d.state} · did not reach the channel`}
+            {`${d.count} ${chan(d.channel)} · `}
+            {said ?? `${d.state} · did not reach the channel`}
           </div>
         )
       })}
@@ -213,8 +245,12 @@ function ConfessionLine({ c }: { c: Confession }) {
   return (
     <div className="confession">
       <b>corrects {c.correction_event_id}</b>{' '}
+      {/* `.confession` is the human voice, so the CORRECTED WORD asks the
+          lexicon like the ledger's own headline does — one answer for one
+          literal, wherever it is read. */}
       {c.corrected_literal
-        ? `— ${c.corrected_literal}, sealed ${clock(c.corrected_at)}. `
+        ? `— ${sentence(`event:${c.corrected_literal}`) ?? c.corrected_literal}`
+          + `, sealed ${clock(c.corrected_at)}. `
           + 'The correction reaches the same audience through the same '
           + 'machinery.'
         : '— the corrected event is not readable from this seat. The tie is '

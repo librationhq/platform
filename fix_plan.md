@@ -16,6 +16,27 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ R8 — THE LEXICON LANDED (this commit, door ADMIT: "no invented
+> sentence wears his authority, no cite is false, no drift escapes the
+> totality"). THE RULED RUN IS COMPLETE.** The real measurement: the wire
+> carries 111 words across six registries; HIS DRAWINGS GIVE EIGHT (five
+> change what an operator reads); 3 are deliberately-raw BY HIS DRAWING
+> (cited); 2 build-authored declared; **98 UNMAPPED, held machine-equal
+> in §11-A35 for HIS hand** — incl. the live defect the derivation found:
+> `channel_failed` renders BARE on the last inch today (0094 widened the
+> CHECK; nobody sentenced it; NOT cured — R8's law is his sentences, so
+> it stands as A35's loudest row under a green witness). One lexicon home
+> (axis-qualified keys — endpoint_suppressed's two opposite meanings
+> render their own sentences, negative-asserted); the totality guard
+> derives the registries from the migrations themselves (a widened CHECK
+> without a sentence goes RED naming the word); door cures in: the
+> exclusion set word-bounded + PINNED (the silent-shrink hole closed on
+> four arms), the cite-count floor 13, A20 reworded honest, both READINGS
+> flagged in A35, §12 names its two ceilings (assignment is a human
+> reading; totality is over the map not the call sites), the L434
+> second-register docket at the map entry. A20 CLOSED to the map's
+> extent; A35 = your ruling queue for the other 98.
+>
 > **✅ R4b/c — THE FULL-LOOP REHEARSAL LANDED (this commit, door ADMIT
 > "genuine end-to-end crossing, not fixture theater").** ONE standing
 > witness walks a fictional incident ⓪→⑩ through the REAL organs — the

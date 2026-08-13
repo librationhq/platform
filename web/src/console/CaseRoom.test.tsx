@@ -188,11 +188,54 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
       expect(container.querySelector('.fate')).toBeTruthy())
     const held = container.querySelector('.fate.held')!
     expect(held.textContent).toContain('◦')
-    expect(held.textContent).toContain('STOP')          // DON'T 5 — the reason
+    // R8 — DON'T 5's reason is now HIS, verbatim off the rail he drew (L355:
+    // "they texted STOP — honored ahead of the roster"). This line used to
+    // carry a paraphrase written inline, which is the second home the one
+    // map exists to close. The CHANNEL is his word too (L300/L393/L467).
+    expect(held.textContent).toContain(
+      'they texted STOP — honored ahead of the roster')
+    expect(held.textContent).toContain('SMS')
+    expect(held.textContent).not.toContain('sms')
     const gone = container.querySelector('.fate.gone')!
     expect(gone.textContent).toContain('✕')
+    // A fate he never drew keeps the machine's own term — raw, never invented.
+    expect(gone.textContent).toContain('failed')
     // ✕ is INK, never alarm — a refusal that worked is the system behaving.
     expect(container.querySelector('.breakage')).toBeNull()
+  })
+})
+
+describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
+  it('reads "awaiting signature", not the column\'s word', async () => {
+    // L295 `Awaiting signature · urgent · overrides quiet hours, recorded`
+    // and L339 `Urgent · awaiting signature` — the one notice state he drew.
+    // The URGENCY beside it stays raw: he writes `urgent` and `critical`
+    // himself, in his own mono kicker, and that is a drawn decision, not a gap.
+    const n = approved()
+    n.state = 'pending_approval'
+    n.urgency = 'urgent'
+    const { container } = await withNotices(notices([n]))
+    const k = await waitFor(() => {
+      const el = container.querySelector('.notekick')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(k.textContent).toContain('awaiting signature')
+    expect(k.textContent).not.toContain('pending_approval')
+    expect(k.textContent).toContain('urgent')
+  })
+
+  it('keeps a state he never drew RAW', async () => {
+    const n = approved()
+    n.state = 'notice_active'
+    n.urgency = null
+    const { container } = await withNotices(notices([n]))
+    const k = await waitFor(() => {
+      const el = container.querySelector('.notekick')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(k.textContent).toContain('notice_active')
   })
 })
 
@@ -212,8 +255,32 @@ describe('§5.6/§5.7 — the confession linkage points back', () => {
       return el!
     })
     expect(c.textContent).toContain(CE)
-    expect(c.textContent).toContain('correction.issued')
+    // R8 — the corrected word is read through `lexicon.ts` like the ledger's
+    // own headline, so this human-voice line says HIS sentence (L438) and not
+    // the column's term. The literal must be GONE from the rendered text:
+    // showing both would be the two-homes drift the one map exists to end.
+    expect(c.textContent).toContain('Correction issued')
+    expect(c.textContent).not.toContain('correction.issued')
     expect(c.textContent).toContain('same audience')
+  })
+
+  it('keeps a literal he never drew RAW, rather than inventing one', async () => {
+    // The other half of R8's law, on the same line: 78 of the 81 event words
+    // have no drawn sentence, and this surface renders those as themselves.
+    const n = approved()
+    n.harm_correction = true
+    n.confession = {
+      correction_event_id: CE,
+      corrected_literal: 'notice.dispatched',
+      corrected_at: '2026-08-11T18:22:40.000Z',
+    }
+    const { container } = await withNotices(notices([n]))
+    const c = await waitFor(() => {
+      const el = container.querySelector('.confession')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(c.textContent).toContain('notice.dispatched')
   })
 
   it('says so honestly when the corrected event is not readable', async () => {
