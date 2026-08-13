@@ -16,6 +16,36 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ THE THIRD COUNCIL — SEATED 2026-08-13 ~15:30 IST (AskUserQuestion;
+> every recommendation taken + THE FIRST REALNESS CROSSING AUTHORIZED):**
+> **C3-1a · WIRE THE REAL MIND.** The Anthropic call factory + $200/mo
+> breaker + router (D5, door-proven) wire into the worker's understanding
+> seam — fictional inputs, REAL model, every call metered; unconfigured
+> honesty preserved until his funded key lands in the environment.
+> **C3-1b · THE DEPLOY COUNCIL CONVENES.** Research → options brief →
+> his lock (hosting/TLS/backups/monitoring/secrets/cost). Nothing
+> deploys, nothing is spent, until he locks.
+> **C3-1c · T1 CROSSING GO — REAL IdP.** His explicit tick IS the
+> liability go for THIS crossing: real SSO for operators, the sandbox
+> password retires. My shape (disclosed, his to redirect): OIDC
+> authorization-code, the IdP replaces only the password check — the
+> operator DIRECTORY stays the authority and the witnessed-seat
+> architecture stands unchanged. Maximal door bar (a realness crossing).
+> **C3-2 (A37) · WORKER ARMS + UNIQUE INDEX** — DECIDE and DRIVE stay
+> separate powers; the rail's double-arm refusal becomes SCHEMA law
+> (migration, census pre-measured).
+> **C3-3 (A39) · ANY WITNESSED SEAT** may set a confession's expiry, as
+> built — the authority name is unforgeable; the operator who set the
+> window is itself sealed; an apology never waits on one person's shift.
+> **C3-4 · γ-D2 CURED** (notice_id+count in logs; refs stay in the
+> return) · **A36 BLESSED** (the card's state is the trigger; the worker
+> is the caller) · **A38 HONEST MIDDLE** (last-beat timestamp on the
+> posture read — a fact, never a pretended NOC). CI billing NOT ticked —
+> stays in his queue, not nagged.
+> **RUN SEQUENCE:** ARC-ε (A37 index + γ-D2 + A38 + the A36/A39 record)
+> ∥ the deploy-council research (docs-only) → ARC-ζ (the real mind) →
+> ARC-η (T1 IdP, maximal doors). A35 sheet still awaits his pass.
+>
 > **✅ C2-1 — THE LIVING LOOP LANDED (this commit; door round 1 REFUSE →
 > cures → round 2 ADMIT "the round closes clean").** THE MACHINE MOVES
 > ITS OWN MAIL: `python3 -m packages.spine.worker` — one beat, lawful
