@@ -112,17 +112,30 @@ already refused to default, and the refusals are not mine:
 `packages/` has ever armed an ORDINARY approved notice — every send witness
 in the repo hand-INSERTs one (the rehearsal's `_arm` says so). A dispatch
 worker with nothing to drain is not a heartbeat, so `_arm_approved` below
-mints the `notice.dispatch` row for a notice a named human has approved and
-that carries no rail item yet. **It mints no authority:** the outbox row is
+mints the `notice.dispatch` row for an ORDINARY notice a named human has
+approved and that carries no rail item yet. **ORDINARY is a fence, not a
+description** — `AND NOT n.harm_correction`, because the ARC-ε door proved
+what its absence costs: the worker armed and FLEW a stranded confession, on
+an expiry nobody chose, to a person we had already harmed. A confession is
+armed by `authorize_confession_send` and by nothing else, ever; the reasons
+are at `_arm_approved`. **It mints no authority:** the outbox row is
 a work item, and every question of whether this send may happen is
 re-derived from the approval, the tokens, the freeze, the cap and the
 signed snapshot INSIDE `claim_for_send`/`proceed_to_wire` at the moment of
-the wire. **Flagged §11-A37** — the placement is his: arming could equally
-live on the approve ROUTE (approval means "send it now"). It is NOT in
-`record_approval`, and that is measured rather than chosen:
-`compose_and_approve_confession` calls `record_approval`, so arming there
-would arm every confession twice and the confession's own double-arm guard
-would then refuse the confession it just composed.
+the wire. It is NOT in `record_approval`, and that is measured rather than
+chosen: `compose_and_approve_confession` calls `record_approval`, so arming
+there would arm every confession twice and the confession's own double-arm
+guard would then refuse the confession it just composed.
+
+**§11-A37 IS RULED, BOTH HALVES (founder ruling C3-2, THE THIRD COUNCIL
+2026-08-13):** *"WORKER ARMS + UNIQUE INDEX — DECIDE and DRIVE stay separate
+powers; the rail's double-arm refusal becomes SCHEMA law."* So the placement
+STANDS where it is — the approve route DECIDES and this worker DRIVES, and a
+notice approved while the worker is down is armed on the worker's clock —
+and the ceiling the arming used to carry is gone: migration 0097 puts a
+UNIQUE index on `(tenant_id, payload_ref->>'notice_id') WHERE
+side_effect_type = 'notice.dispatch'`, so a second rail item for one notice
+is now IMPOSSIBLE rather than merely refused.
 
 ## WHAT THIS WORKER DOES NOT DO, NAMED SO IT IS OWED RATHER THAN FORGOTTEN
 
@@ -155,11 +168,17 @@ would then refuse the confession it just composed.
     in the same beat as the understanding that produced it. A crash between
     the two leaves a routed card with no notice and no automated recovery —
     the same class `walk.py` already declares for its own seal/move gap.
-  * **Liveness is a log line and nothing more.** No table records that this
-    process ran, and no console surface says whether it is alive; §8.4
-    forbids the pretended NOC more than it forbids the missing one, and
-    inventing a heartbeat row would put a green light on a screen with
-    nothing behind it. **Flagged §11-A38.**
+  * **Liveness WAS a log line and nothing more, and §11-A38 is now RULED
+    (founder ruling C3-4, THE THIRD COUNCIL 2026-08-13, his words exactly:
+    *"A38 HONEST MIDDLE (last-beat timestamp on the posture read — a fact,
+    never a pretended NOC)"*).** The beat's LAST act stamps
+    `spine.tenants.last_beat_at` (0098) and `console/posture.py` serves it;
+    the rail renders an elapsed
+    age with no colour and no verdict, and `NULL` reads as "no heartbeat
+    recorded". What is still NOT built is everything §8.4 warns about: no
+    verdict, no threshold, no green light, no page. This entry stays on
+    the list because the honest middle is a fact on a screen and not a
+    monitor — nothing anywhere WATCHES this column.
 
 ## ONE CAMPUS PER PROCESS, AND THE ISOLATION LAW
 
@@ -340,9 +359,9 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             # nobody. It is not a failure and is not counted as a draft.
             drafted += 1 if out["notice_id"] else 0
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
-            # THE CARD ID IS A CARD, NOT A PERSON (γ-D2's open log-shape
-            # question answered conservatively): the id and the exception
-            # type are what a log may carry.
+            # THE CARD ID IS A CARD, NOT A PERSON (γ-D2, now RULED — C3-4:
+            # ids and counts in a log, never the people): the id and the
+            # exception type are what a log may carry.
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
     return {"understood": understood, "drafted": drafted,
@@ -378,28 +397,75 @@ def _expire(conn, *, tenant_id: str) -> dict:
                                now=datetime.now(timezone.utc))
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
-    # log-shape question stays answered conservatively.
+    # log-shape question is RULED and this is its answer (C3-4).
     return {"expired": len(ended)}
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
 def _arm_approved(conn, *, tenant_id: str) -> int:
-    """Put every approved-and-unarmed notice on §5.7's rail. Returns how
-    many were armed.
+    """Put every ORDINARY approved-and-unarmed notice on §5.7's rail — never
+    a confession. Returns how many were armed.
 
-    **THE GUARD IS `NOT EXISTS`, AND ITS CEILING IS NAMED.** There is no
-    unique index on `payload_ref->>'notice_id'`, so this is a
-    check-then-act; two dispatch workers on one campus could both arm one
-    notice. The second item is then refused by the fence (the notice is no
-    longer `approved`) rather than sending twice — the harm is a stuck
-    `pending` row, not a double text — and the posture that keeps even that
-    from happening is `intake/worker.py`'s: ONE process per campus. Schema
-    teeth are a future migration's, exactly as `confession.py` says of the
-    same shape one organ over.
+    **THE GUARD IS `NOT EXISTS` AND THE SCHEMA IS WHAT ENFORCES IT NOW
+    (founder ruling C3-2, §11-A37's second half).** This used to be a bare
+    check-then-act with its ceiling named right here — two dispatch workers
+    on one campus could both arm one notice, and the only thing keeping
+    that from happening was `intake/worker.py`'s posture, ONE process per
+    campus. A posture is not a fence. Migration 0097 seats the fence: a
+    UNIQUE index on `(tenant_id, payload_ref->>'notice_id')` partial to
+    `side_effect_type = 'notice.dispatch'`, over EVERY state (nothing
+    deletes an outbox row, so a dispatched notice can never be re-armed —
+    the incumbent semantics, exactly).
 
-    A confession is skipped by the same predicate: `authorize_confession_
-    send` armed it inside the transaction that seated its expiry, so an
-    outbox row already names it.
+    So the predicate below is no longer the law; it is the reason the
+    ordinary path never has to meet a `UniqueViolation`. A racing second
+    writer that slips past it is refused by the index, in the same
+    statement, and this INSERT is that writer's whole transaction — nothing
+    partial survives it.
+
+    **AND THE PREDICATE NOW READS THE SAME COLUMN THE INDEX DOES.** It used
+    to ask whether ANY outbox row named this notice, of any
+    `side_effect_type` — a wider law than either the index or
+    `confession.py`'s own guard (which has always filtered on the type), so
+    a `workorder.push` naming a notice would have silently stopped its
+    dispatch from ever being armed. Inert at this tip (`notice.dispatch` is
+    the only type any writer emits) and a real divergence the day §5.7's
+    rail carries its second act, which `dispatch.py:630` already says it
+    will.
+
+    **AND A CONFESSION IS SKIPPED BY `NOT n.harm_correction`, WHICH IS
+    THERE BECAUSE THE ARC-ε DOOR DROVE WHAT ITS ABSENCE COST — TWICE.**
+    The sentence that used to stand here said a confession was "skipped by
+    the same predicate" because `authorize_confession_send` armed it inside
+    the transaction that seated its expiry, so an outbox row already named
+    it. **That is true of a confession whose arming SUCCEEDED and false of
+    the one case that matters:** `confession.py`'s own documented strand —
+    C1b commits, the arming does not — leaves a notice `approved`,
+    `harm_correction`, with NO rail item and `expiry IS NULL`. The
+    `NOT EXISTS` leg therefore did not skip it, so this worker ARMED IT; the
+    fence's expiry leg is `expiry IS NOT NULL AND expiry <= now()`, so a
+    NULL expiry passed; and `send.py` seated `COALESCE(expiry, now() +
+    interval '7 days')` — a clock NOBODY CHOSE, on the gravest send in the
+    product. Driven live at the door: with the human's lawful retry beside
+    it, the harmed person's phone got TWO texts past a live STOP — 0087's
+    own episode, verbatim, made reachable again by the heartbeat.
+
+    So the class marker is the LINEAGE column and not the correction key:
+    `harm_correction` is `NOT NULL DEFAULT false` (0086) and is written by
+    `compose_notice`'s single INSERT for every notice there is, while
+    `correction_event_id` is nullable and a direct
+    `compose_notice(harm_correction=True)` leaves it NULL — a predicate
+    keyed on that column would have missed exactly the confession nobody
+    minted through C1c.
+
+    **THE LAW THIS RESTORES:** a confession is armed by ONE act — the named
+    human's, in `authorize_confession_send`, in the transaction that seats
+    its expiry — and by nothing else, ever. An orphan stays what
+    `confession.py` promises it stays: unarmed, never flown, its
+    `confession_reach` reading `no_delivery_record` until a human supersedes
+    it with a new act. DECIDE and DRIVE are separate powers (C3-2), and a
+    machine that DRIVES an apology no human finished authorizing is the
+    worst shape either power can take.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -410,8 +476,10 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
             "       jsonb_build_object('notice_id', n.notice_id::text) "
             "FROM spine.notices n "
             "WHERE n.tenant_id = %s AND n.state = 'approved' "
+            "  AND NOT n.harm_correction "
             "  AND NOT EXISTS (SELECT 1 FROM spine.outbox o "
             "                  WHERE o.tenant_id = n.tenant_id "
+            "                    AND o.side_effect_type = 'notice.dispatch' "
             "                    AND o.payload_ref->>'notice_id' = "
             "                        n.notice_id::text)",
             (tenant_id,))
@@ -508,6 +576,31 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
             "anchoring": "on" if sign is not None else "unconfigured"}
 
 
+# ── the mark the beat leaves ─────────────────────────────────────────────
+def _mark_beat(conn, *, tenant_id: str) -> None:
+    """Stamp `spine.tenants.last_beat_at` — §11-A38's honest middle
+    (founder ruling C3-4).
+
+    **THE DATABASE'S CLOCK, NOT THE BEAT'S `now`.** Every other organ takes
+    an injectable clock because a witness legitimately walks a fixture date
+    (`_expire` says so at length). This one may not: the value is a claim
+    about when THIS PROCESS was last alive, read by an operator as an
+    elapsed age, and a caller that could hand it a time could hand it a
+    lie. `now()` is transaction start and this statement is its own
+    transaction (the connection is autocommit), so the two are the same
+    instant here.
+
+    **IT RECORDS COMPLETION, NEVER HEALTH.** An organ that raised is
+    already in `errors` and the beat still finished; a seam that is
+    unconfigured already reports itself. This column answers exactly one
+    question — did a beat run — and the surface must not upgrade it.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("UPDATE spine.tenants SET last_beat_at = now() "
+                    "WHERE tenant_id = %s", (tenant_id,))
+
+
 # ── the beat ─────────────────────────────────────────────────────────────
 def beat(conn, *, tenant_id: str, adapter=None,
          understanding: Understanding | None = None, sign=None,
@@ -560,6 +653,20 @@ def beat(conn, *, tenant_id: str, adapter=None,
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
+    # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
+    # Last, because the claim it makes is "a beat completed" — stamping it
+    # first would say so before it was true. Not an `organ()`, for two
+    # measured reasons: the helper SKIPS on a stop request, and a worker that
+    # finished its organs and then honoured a SIGTERM was still alive; and a
+    # key in `out` would land in `_log_beat`'s `interesting` set on EVERY
+    # tick, burying the beat that mattered under the beats that did nothing.
+    # A failure to stamp is named in `errors` like any other, and never ends
+    # the beat: liveness is a readout, and losing the readout must not stop
+    # the machine it describes.
+    try:
+        _mark_beat(conn, tenant_id=tenant_id)
+    except Exception as exc:  # noqa: BLE001 — the mark, never the beat
+        out["errors"]["last_beat"] = f"{type(exc).__name__}: {exc}"
     return out
 
 
@@ -568,11 +675,13 @@ def _sweep(conn, *, tenant_id: str) -> dict:
 
     **THE RETURN IS COUNTS AND NOTHING ELSE, DELIBERATELY.** Every row
     `open_restore_reach_tasks` returns names a PERSON (`member_ref`), and
-    this dict is what a beat logs. γ-D2's log-shape question is open, so
-    the conservative answer stands until he rules: the record already
-    carries who is owed (`restore_reach_tasks` + the sealed
-    `restore_reach.opened`), and the console's gated `/escalations` is
-    where a witnessed seat reads them.
+    this dict is what a beat logs. **γ-D2 IS RULED AND THIS WAS ALREADY
+    ITS ANSWER** (C3-4, THE THIRD COUNCIL 2026-08-13: *"notice_id+count in
+    logs; refs stay in the return"*) — the conservative shape this organ
+    chose is now the law, and `restore_reach.py`'s own refusal log was
+    brought to it in the same act. The record already carries who is owed
+    (`restore_reach_tasks` + the sealed `restore_reach.opened`), and the
+    console's gated `/escalations` is where a witnessed seat reads them.
     """
     tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id)
     return {"opened": sum(1 for t in tasks if t.get("opened")),

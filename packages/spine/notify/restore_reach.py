@@ -500,9 +500,32 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                 # record cannot classify is not a degraded reading, it is a
                 # shape this repo did not write, sitting on a notice
                 # somebody was supposed to be reached about.
+                #
+                # **AND IT NAMES THE NOTICE AND A COUNT, NEVER THE PEOPLE
+                # (γ-D2 CURED — founder ruling C3-4, THE THIRD COUNCIL
+                # 2026-08-13: *"notice_id+count in logs; refs stay in the
+                # return"*).** `str(exc)` carries `member_ref`s — that is
+                # what `_high_need`'s two refusals are FOR, and it is right
+                # in an exception a caller catches. A log line is a
+                # different place: it lands in whatever a campus ships logs
+                # to, outside every access control this repo has, and
+                # `worker.py::_sweep` already declines to log the sweep's
+                # people for exactly this reason. The typed exception is
+                # what makes the cure possible at all — `member_refs` is a
+                # LIST, so the count is a fact and not a re-parse of a
+                # sentence written for a human.
+                #
+                # **THE REFS STAY IN THE RETURN, deliberately and
+                # unchanged:** `refused[nid]` below is the whole refusal,
+                # every row of the return names its `member_ref`, and the
+                # gated `/escalations` surface is where a witnessed seat
+                # reads them. The cure narrows the LOG; a cure that also
+                # narrowed the answer would have hidden the person from the
+                # human who is owed them.
                 _LOG.error(
-                    "restore-reach sweep REFUSED notice %s and swept the "
-                    "rest of the campus: %s", nid, exc)
+                    "restore-reach sweep REFUSED notice %s (%d person(s) "
+                    "the sealed traces cannot classify) and swept the rest "
+                    "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
     unreached = []
     for nid, member_ref, any_closed, all_closed, any_dead, suppressions \

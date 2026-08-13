@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
+from packages.spine import worker  # noqa: E402
 from packages.spine.notify import confession as confession_mod  # noqa: E402
 from packages.spine.notify.cascade import plan_channels  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
@@ -1314,6 +1315,15 @@ class Confession(unittest.TestCase):
                          "once on §5.7's outbox rail")
         return str(rows[0][0])
 
+    def _rail_items(self, notice_id):
+        """How many `notice.dispatch` items name this notice — 0097's own
+        key, so a witness asks the rail the question the index asks."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.outbox WHERE tenant_id=%s "
+                        "AND side_effect_type='notice.dispatch' AND "
+                        "payload_ref->>'notice_id'=%s", (T, str(notice_id)))
+            return cur.fetchone()[0]
+
     def _delivery_rows(self, notice_id):
         with self.conn.cursor() as cur:
             cur.execute("SELECT recipient_ref, channel, state, detail FROM "
@@ -1638,20 +1648,105 @@ class Confession(unittest.TestCase):
         So the arming is broken exactly where the door broke it — a
         temporary trigger on §5.7's rail — and the retry must go through
         and carry ONE text. The orphan stays honest: unarmed, its tally
-        reads `no_delivery_record` forever, superseded by this act."""
+        reads `no_delivery_record` forever, superseded by this act.
+
+        **AND SINCE ARC-ε THIS WITNESS RUNS THE HEARTBEAT, BECAUSE THE
+        HEARTBEAT IS WHAT BROKE IT.** Everything above was asserted about a
+        world where the only thing that could arm a notice was a human's
+        act. `worker.py::_arm_approved` ended that: it armed every
+        `approved` notice carrying no rail item, which is this orphan
+        exactly. The ARC-ε door drove the consequence live, twice — the
+        machine armed the orphan, the fence let it through (its expiry leg
+        is `expiry IS NOT NULL AND expiry <= now()`, and a strand's expiry
+        is NULL), `send.py` seated a 7-day default nobody chose, and beside
+        the lawful retry below the harmed person's phone got TWO texts past
+        a live STOP. That is 0087's own episode, reachable again through a
+        different door.
+
+        The beat below is the production path, adapter and all. RED-first,
+        run: drop `AND NOT n.harm_correction` from `_arm_approved` and the
+        first assertion goes RED at `1 != 0` — the machine arming an apology.
+
+        **AND THE SECOND FACE OF THE DEFECT, MEASURED WHEN THAT RED WAS
+        DRIVEN PAST ITS FIRST ASSERTION, IS WORSE THAN THE DOUBLE TEXT.**
+        With the orphan armed AND FLOWN by the beat, the human's lawful
+        retry below is REFUSED — by 0087's own guard, correctly, because a
+        notice carrying this correction is now `notice_active` and armed.
+        Verbatim from that run: *"has ALREADY been confessed by notice(s)
+        ['… (notice_active)']"*. So the machine's unauthorised send CONSUMES
+        the one confession the correction is allowed, and the named human
+        who is trying to apologise is locked out of apologising at all.
+        Whether the harmed person gets two texts or the human gets refused
+        is then a matter of which happened first — a race deciding whether
+        we over-apologise or cannot apologise."""
         card, notice, _snap, harmed = self._a_signed_notice()
         self._seed_contact(harmed, "+15550176")
         ev = self._sealed_correction(card, notice, [harmed])
         orphan = self._a_stranded_orphan(card, ev)
+
+        # ── THE HEARTBEAT NEVER ARMS A CONFESSION (the ARC-ε door's R1) ──
+        sweep = SmsAdapter()
+        beaten = worker.beat(self.conn, tenant_id=T, adapter=sweep)
+        self.assertEqual(beaten["errors"], {}, f"the beat failed: {beaten}")
+        self.assertEqual(
+            self._rail_items(orphan), 0,
+            "THE WORKER ARMED A STRANDED CONFESSION. Only the named "
+            "human's own act may arm an apology; a machine that arms one "
+            "nobody finished authorizing is the gravest send in the "
+            "product driven by nothing")
+        # **NOT AN ENDPOINT CHECK, AND THE FIRST CUT OF THIS LINE WAS ONE —
+        # MEASURED WRONG AND KEPT AS THE RECORD.** `assertNotIn(endpoint,
+        # sweep.sent)` went RED on the cured build, because this beat
+        # LAWFULLY arms and flies the ORDINARY notice this card already
+        # carried (`_a_signed_notice` leaves it approved and unarmed), and
+        # its recipient is the same person. That send is the machine doing
+        # its job. A witness keyed on the phone number cannot tell the two
+        # apart; a witness keyed on the NOTICE can, which is why every
+        # assertion here names the orphan.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, expiry FROM spine.notices WHERE "
+                        "tenant_id=%s AND notice_id=%s", (T, orphan))
+            self.assertEqual(
+                cur.fetchone(), ("approved", None),
+                "the beat moved the orphan out of the strand — it is meant "
+                "to sit there untouched until a human supersedes it")
+            cur.execute("SELECT count(*) FROM spine.delivery_projections "
+                        "WHERE tenant_id=%s AND notice_id=%s", (T, orphan))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the orphan has delivery rows — something "
+                             "dispatched a notice no act ever armed")
+
         real = authorize_confession_send(
             self.conn, tenant_id=T, card_id=card, correction_event_id=ev,
             expiry=EXPIRY)
         sms = SmsAdapter()
         run_send(self.conn, tenant_id=T, outbox_id=self._armed_outbox(real),
                  claimant="c1c-retry", adapter=sms)
+        # **ONE APOLOGY, AND NOW IT MEANS THE WHOLE STORY.** The sweep above
+        # sent this person their ORDINARY notice — lawful, and why the count
+        # below is scoped to the correction's own lineage rather than to the
+        # endpoint. What must be ONE is the number of times we apologise for
+        # one harm, and the one must be the human's act, never the orphan.
         self.assertEqual(sms.sent, ["+15550176"],
                          "the retry did not carry EXACTLY ONE text to the "
                          "harmed person")
+        # **THE DOUBLE-TEXT SHAPE, COUNTED WHERE IT IS UNAMBIGUOUS.** Across
+        # EVERY notice confessing this correction — the orphan and the retry
+        # both — the harmed person has exactly ONE delivery. With the
+        # heartbeat arming orphans there were two: the machine's, on an
+        # expiry nobody chose, and the human's. Two apologies for one harm,
+        # past a live STOP, is 0087's own episode.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.delivery_projections d "
+                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                "  AND n.notice_id = d.notice_id "
+                "WHERE d.tenant_id=%s AND n.correction_event_id=%s "
+                "  AND d.recipient_ref=%s", (T, ev, harmed))
+            self.assertEqual(
+                cur.fetchone()[0], 1,
+                "the harmed person has more than one delivery for ONE "
+                "sealed correction — they were apologised to twice")
         with self.conn.cursor() as cur:
             cur.execute("SELECT notice_id::text FROM spine.notices WHERE "
                         "tenant_id=%s AND card_id=%s "

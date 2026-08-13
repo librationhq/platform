@@ -825,7 +825,14 @@ class RestoreReach(unittest.TestCase):
         RED-first: restore the campus-wide raise (put `_high_need` back in
         one comprehension) and the two clean people vanish from the sweep
         entirely — the assertion below goes RED on a `ValueError` where a
-        task should be."""
+        task should be.
+
+        **AND SINCE γ-D2 (ruled C3-4) THIS WITNESS ALSO HOLDS THE LOG'S
+        SHAPE**, in leg 4: the refusal names the notice and a count and
+        carries no `member_ref` at all, while the RETURN still names every
+        person. RED-first for that half: put `exc` back into the log's
+        format arguments and leg 4's `assertFalse` goes RED naming the ref
+        that escaped."""
         conn = self._p22_campus()
         clean = {"p22a": "p22-clean-alvarez", "p22b": "p22-clean-boateng"}
         notices = {}
@@ -893,13 +900,41 @@ class RestoreReach(unittest.TestCase):
             "a task was written on a notice whose classification refused — "
             "the half-built queue that reads exactly like a finished one")
 
-        # 4 · THE LOG IS THE 'VISIBLY' HALF. A scoped refusal that only ever
-        # rode a return value would be invisible to an operator running the
-        # sweep from a worker that logs.
+        # 4 · THE LOG IS THE 'VISIBLY' HALF — AND IT NAMES THE RECORD, NEVER
+        # THE PERSON (γ-D2, ruled C3-4 at THE THIRD COUNCIL 2026-08-13:
+        # *"notice_id+count in logs; refs stay in the return"*).
+        #
+        # **THIS ASSERTION USED TO REQUIRE THE OPPOSITE, AND THE INVERSION IS
+        # HIS RULING RATHER THAN A RELAXATION.** What stood here was
+        # `assertTrue(any("p22-ghost-delacroix" in line …))` — it held the
+        # loudness half and, in doing so, PINNED a person's ref into a
+        # process log. γ-D2 was the open question about exactly that trade,
+        # and the ruling took both halves: loud, and person-free. So the one
+        # assertion becomes three, and every one of them can fail:
+        #   * the refusal is still LOGGED at ERROR (the `assertLogs` context
+        #     above fails the test outright if nothing is);
+        #   * it names the NOTICE, so an operator can act on it;
+        #   * it carries a COUNT and no `member_ref` — the strictly stronger
+        #     claim, and the one the old line made impossible.
+        # The person is still returned (assertion 2 above reads
+        # `ghost["refused"]` and requires the ref IN IT), so the surface that
+        # owes a human their name still gets it. Nothing was dropped: what
+        # was one check is now a check on the log's loudness, a check on its
+        # usefulness, and a check on its silence about people.
         self.assertTrue(
-            any("p22-ghost-delacroix" in line for line in logged.output),
-            f"the refusal was not logged with the person in it: "
-            f"{logged.output}")
+            any(ghost_n in line for line in logged.output),
+            f"the refusal did not name the NOTICE — a log line an operator "
+            f"cannot act on is not the loud half: {logged.output}")
+        self.assertTrue(
+            any("1 person(s)" in line for line in logged.output),
+            f"the refusal did not carry the COUNT that replaced the refs — "
+            f"a scale nobody can read is not a substitute: {logged.output}")
+        for ref in ("p22-ghost-delacroix", "p22-signed-castellanos"):
+            self.assertFalse(
+                any(ref in line for line in logged.output),
+                f"{ref} reached the process log — γ-D2's whole point is that "
+                f"a log lands outside every access control this repo has: "
+                f"{logged.output}")
 
     def _open_tasks_on(self, conn, notice):
         with conn.cursor() as cur:

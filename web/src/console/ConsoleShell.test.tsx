@@ -377,6 +377,63 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     expect(screen.queryByText('Model breaker')).toBeNull()
     expect(screen.queryByText('AI spend')).toBeNull()
   })
+
+  // §11-A38 — THE HONEST MIDDLE, ruled C3-4 (THE THIRD COUNCIL 2026-08-13).
+  // The one row on this card §5.5 never drew, and the reason it is lawful
+  // where the four above are not: it has a real read behind it
+  // (`spine.tenants.last_beat_at`, 0098, stamped by the worker's own beat)
+  // and it takes NO verdict. These two witnesses are what keep it that way.
+  it('renders the LAST BEAT as an elapsed AGE, never a wall clock',
+     async () => {
+    // The F4 law, taken as the class it is (safety fork #2, and the freeze's
+    // own `Since` row): a worker that stopped three days ago must not read
+    // as a clock time from this morning — that is the reading that makes a
+    // dead machine look like a machine that just ran.
+    await withPosture({
+      sends_open: true, thrown_by: null, reason: null,
+      last_beat_at: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+    })
+    const row = await waitFor(() => {
+      const el = screen.getByText('Last beat').closest('.kv')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const v = row.querySelector('.v')!
+    expect(v.textContent).toBe('4m ago')
+    // NO VERDICT AND NO REGISTER (§8.4: honest visibility, never a pretended
+    // NOC). A value that took the seal register for "recent" would be this
+    // build inventing the number of seconds a campus may go unbeaten.
+    // (The word this line first used was a CSS named colour, and the python
+    // design guard caught it in prose — the same catch its own header
+    // records. Kept as a note: a guard whose catch is a comment is a guard
+    // that is actually reading.)
+    expect(v.className).not.toContain('seal')
+    expect(v.className).not.toContain('warn')
+  })
+
+  it('says NO HEARTBEAT RECORDED when there is none — never amber, never '
+     + 'blank', async () => {
+    // At T0 no worker is deployed anywhere, so this is the ORDINARY answer
+    // and not a breakage: §4 / DON'T 2 reserve attention for a state that is
+    // actually bad, and DON'T 6 forbids the silent nothing that a blank cell
+    // or an em-dash would be.
+    await withPosture({
+      sends_open: true, thrown_by: null, reason: null, last_beat_at: null,
+    })
+    const row = await waitFor(() => {
+      const el = screen.getByText('Last beat').closest('.kv')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const v = row.querySelector('.v')!
+    expect(v.textContent).toBe('no heartbeat recorded')
+    expect(v.className).not.toContain('warn')
+    expect(v.className).not.toContain('seal')
+    // …and the row is THERE at all, which is the half a conditional render
+    // would quietly lose: a campus with no heartbeat is exactly the campus
+    // this row exists for.
+    expect(screen.getByText('Last beat')).toBeTruthy()
+  })
 })
 
 describe('axe — the necessary layer, never the sufficient one', () => {

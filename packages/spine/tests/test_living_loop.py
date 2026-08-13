@@ -63,6 +63,7 @@ fake signer: what is witnessed here is the worker's CADENCE (anchor what is
 not yet anchored, and nothing on the next beat), never the token — a REAL
 RFC-3161 token is `test_proof_verify.py`'s subject and the rehearsal's ⑩.
 """
+import json
 import os
 import pathlib
 import sys
@@ -75,6 +76,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.console.posture import read_send_posture  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
@@ -110,6 +112,12 @@ NADIA = "loop-nadia"        # said STOP months ago; suppressed
 TAM = "loop-tam"            # reached
 EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
       TAM: "+15550154"}
+
+
+class _Rolled(Exception):
+    """The sentinel that ABANDONS a positive-control transaction. A schema
+    sabotage is only lawful in a witness if the schema comes back byte for
+    byte, and a rollback is the only undo that cannot be forgotten."""
 
 
 class FakeWire:
@@ -886,6 +894,250 @@ class LivingLoop(unittest.TestCase):
         self.assertIn("expiry", refused[0]["epoch_refused"],
                       "the release's refusal does not name the notice's own "
                       "clock as the reason it stopped")
+
+    def test_the_RAIL_REFUSES_A_SECOND_ARM_AT_THE_SCHEMA(self):
+        """**§11-A37's second half, ruled C3-2 (THE THIRD COUNCIL
+        2026-08-13): *"the rail's double-arm refusal becomes SCHEMA law"*.**
+
+        Both arming writers were check-then-act with nothing underneath —
+        `_arm_approved`'s `NOT EXISTS` and `authorize_confession_send`'s
+        `EXISTS` each read the rail and then wrote to it in two statements.
+        Migration 0097 puts the fence under both.
+
+        **THE INSERT IS DRIVEN DIRECTLY, BYPASSING BOTH GUARDS, WHICH IS THE
+        ONLY WAY TO WITNESS A SCHEMA.** Calling `_arm_approved` twice proves
+        the python predicate and nothing else — it would stay green with the
+        index dropped, which is exactly the state this migration ends. So
+        this drives the statement a racing second writer would win, and the
+        database is what refuses.
+
+        **AND THE POSITIVE CONTROL IS IN THE SAME TEST, ROLLED BACK.** With
+        the index dropped inside a transaction that is then abandoned, the
+        identical INSERT SUCCEEDS. Without that leg, a `UniqueViolation`
+        raised by some other constraint would read as a pass.
+        """
+        card = self._report("A transformer blew behind the annex loading "
+                            "bay and the corridor lights are out.")
+        self._beat(wire=FakeWire())                       # understand+draft
+        notice, _ = self._notice_of(card)
+        self._sign_in()
+        self.assertEqual(
+            self.client.post(f"/api/console/notices/{notice}/approve",
+                             json={"reason": "the annex must be told"}
+                             ).status_code, 200)
+
+        # ① THE WORKER'S OWN ARM STILL WORKS — the fence must not have made
+        # the ordinary path refuse.
+        armed = worker._arm_approved(self.conn, tenant_id=T1)
+        self.assertEqual(armed, 1, "the worker armed no approved notice — "
+                                   "the index refused the lawful writer")
+        self.assertEqual(self._rail_items(notice), 1)
+
+        # ② A SECOND BEAT'S ARM IS STILL A NO-OP (the guard, doing its job:
+        # the ordinary path never has to meet an exception).
+        self.assertEqual(worker._arm_approved(self.conn, tenant_id=T1), 0)
+        self.assertEqual(self._rail_items(notice), 1)
+
+        # ③ THE RACING WRITER, DRIVEN PAST THE GUARD — SEQUENTIAL.
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._arm_directly(notice)
+        self.assertEqual(self._rail_items(notice), 1,
+                         "a second rail item survived the refusal")
+
+        # ④ THE RACING WRITER, GENUINELY CONCURRENT — two dispatch workers on
+        # one campus, which is the shape "ONE process per campus" was the
+        # only defence against. A sequential refusal alone would not prove
+        # it: the interesting instant is while the first INSERT is STILL IN
+        # FLIGHT, and what must be true then is that the second writer
+        # cannot proceed either.
+        #
+        # **THE KEY IS A BARE UUID AND NOT A NOTICE, deliberately.**
+        # `payload_ref` is jsonb with no foreign key, so the subject here is
+        # the INDEX and nothing else — inventing a whole second card to
+        # measure a unique constraint would put a fixture between the
+        # witness and the thing it witnesses.
+        racing = "00000000-0000-4000-8000-0000000009e7"
+        other = psycopg.connect(db_util.DSN)
+        self.addCleanup(other.close)
+        with other.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            # Bounded, so a witness that would otherwise hang forever fails
+            # in a quarter second with a sentence instead.
+            cur.execute("SET lock_timeout = '250ms'")
+        with self.conn.transaction():            # worker A, mid-INSERT
+            self._arm_directly(racing)
+            with self.assertRaises(psycopg.errors.Error) as blocked:
+                self._arm_directly(racing, conn=other)   # worker B
+            self.assertEqual(
+                blocked.exception.sqlstate, "55P03",
+                "worker B was not made to WAIT on worker A's uncommitted "
+                f"row — it got {blocked.exception.sqlstate!r} instead, so "
+                "the two writers are not being serialized at all")
+        other.rollback()
+        # A committed, B retries: now it is a duplicate rather than a wait.
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._arm_directly(racing, conn=other)
+        other.rollback()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.outbox WHERE "
+                        "tenant_id=%s AND payload_ref->>'notice_id'=%s",
+                        (T1, racing))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the racing pair left two rail items")
+        self.assertEqual(self._rail_items(notice), 1)
+
+        # ⑤ THE POSITIVE CONTROL — the index is what refuses, and nothing
+        # else. Dropped inside a transaction this block then ABANDONS, so
+        # the schema is byte-identical afterwards and ⑥ re-proves it.
+        try:
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute("DROP INDEX spine."
+                                "outbox_one_dispatch_per_notice")
+                self._arm_directly(notice)
+                self.assertEqual(
+                    self._rail_items(notice), 2,
+                    "the bypass INSERT did not land even with the index "
+                    "dropped — this witness is measuring something else")
+                raise _Rolled
+        except _Rolled:
+            pass
+
+        # ⑥ THE INDEX IS BACK AND STILL BITES — the rollback restored it,
+        # and the campus is where ③ left it.
+        self.assertEqual(self._rail_items(notice), 1)
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._arm_directly(notice)
+
+        # ⑦ AND THE OTHER WRITER — the confession's arming, which is the one
+        # whose failure TEXTED A HARMED PERSON TWICE — still lands. It is a
+        # different notice id, so the index is silent about it, which is the
+        # law being narrow rather than absent: 0087's "one sealed correction
+        # is confessed once" is confession.py's own and NOT this index's.
+        #
+        # A BEAT FIRST, because a correction may only point at a SEALED
+        # event and the approval above is still staged: the ledger read
+        # below came back empty of `notice.approved` until the chain organ
+        # folded it (measured — the first run of this witness went RED on
+        # exactly that IndexError).
+        self._beat(wire=FakeWire())
+        ledger = self.client.get(f"/api/console/cards/{card}/ledger")
+        approved_event = [e["event_id"] for e in ledger.json()["entries"]
+                          if e["literal"] == "notice.approved"][0]
+        self.assertEqual(self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the annex notice named a bay that was locked",
+                  "corrects_event_id": approved_event,
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [OKAFOR]}).status_code, 200)
+        self._beat(wire=FakeWire())                       # fold the naming
+        correction_event = [
+            e["event_id"] for e in
+            self.client.get(f"/api/console/cards/{card}/ledger").json()[
+                "entries"] if e["literal"] == "correction.issued"][-1]
+        r = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction_event,
+                  "expiry": "2026-08-20T12:00:00+00:00"})
+        self.assertEqual(r.status_code, 200, r.text)
+        confession, _ = self._notice_of(card, harm=True)
+        self.assertEqual(
+            self._rail_items(confession), 1,
+            "the confession's own arming was refused by the rail's new "
+            "teeth — the index is wider than the law it was ruled for")
+
+    def _rail_items(self, notice_id):
+        """How many `notice.dispatch` items name this notice. Tenant-wide
+        and type-filtered, exactly as 0097's index is keyed."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.outbox WHERE tenant_id=%s AND "
+                "side_effect_type='notice.dispatch' AND "
+                "payload_ref->>'notice_id' = %s", (T1, str(notice_id)))
+            return cur.fetchone()[0]
+
+    def _arm_directly(self, notice_id, *, conn=None):
+        """THE RACING WRITER'S OWN STATEMENT — the arming INSERT with no
+        `NOT EXISTS` and no `EXISTS` in front of it. This is what both
+        production writers do AFTER their guard has answered, and it is the
+        statement a second worker wins the race with."""
+        with (conn or self.conn).cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s)",
+                (T1, json.dumps({"notice_id": str(notice_id)})))
+
+    def test_the_BEAT_RECORDS_ITS_OWN_LAST_BEAT(self):
+        """**§11-A38's honest middle, ruled C3-4 (THE THIRD COUNCIL
+        2026-08-13): *"last-beat timestamp on the posture read — a fact,
+        never a pretended NOC"*.**
+
+        Before this, a campus whose worker had died looked EXACTLY like a
+        campus with nothing to do. The cure is one column (0098), stamped by
+        the beat's last act, and it must be true in all four directions:
+        absent before any beat, present after one, MOVING between beats, and
+        never a verdict.
+        """
+        with self.conn.cursor() as cur:
+            # The fixture's own campus has been beaten by every test above,
+            # so the "never beaten" leg is measured on a campus of its own —
+            # a tenant row is the whole fixture this needs.
+            fresh = "00000000-0000-4000-8000-0000000009e5"
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'unbeaten-college',"
+                "'Unbeaten College (synthetic)', true) "
+                "ON CONFLICT DO NOTHING", (fresh,))
+            cur.execute("SELECT last_beat_at FROM spine.tenants "
+                        "WHERE tenant_id=%s", (fresh,))
+            self.assertIsNone(
+                cur.fetchone()[0],
+                "a campus that has never been beaten claims a heartbeat — "
+                "0098 seeded a DEFAULT, which is the one lie this column "
+                "exists to stop anybody telling")
+
+        self._beat(wire=FakeWire())
+        first = self._last_beat()
+        self.assertIsNotNone(
+            first, "a completed beat left no mark — the console cannot tell "
+                   "this campus's worker from a dead one")
+
+        # IT MOVES. A stamp written once and never again is worse than none:
+        # it would read as a live worker forever.
+        time.sleep(0.01)
+        self._beat(wire=FakeWire())
+        self.assertGreater(
+            self._last_beat(), first,
+            "the second beat did not move the mark — the age an operator "
+            "reads would freeze at the first beat this process ever ran")
+
+        # AND A BROKEN ORGAN DOES NOT COST THE MARK. Liveness is a readout;
+        # losing the readout must not be a consequence of the thing it
+        # describes going wrong — that is precisely when it is read.
+        broken = worker._sweep
+        worker._sweep = _boom
+        try:
+            out = self._beat(wire=FakeWire())
+        finally:
+            worker._sweep = broken
+        self.assertIn("last_inch", out["errors"], "the organ did not fail — "
+                                                  "this leg proves nothing")
+        self.assertNotIn("last_beat", out["errors"])
+        self.assertGreater(self._last_beat(), first)
+
+        # THE READ SERVES IT, AND THE FENCE'S OWN ANSWER IS UNMOVED. The
+        # console's `Sends` row and this heartbeat ride one model; a
+        # heartbeat that changed what the fence reported would be the
+        # "two readings of one switch" `posture.py` refuses.
+        posture = read_send_posture(self.conn, tenant_id=T1)
+        self.assertEqual(posture.last_beat_at, self._last_beat())
+        self.assertTrue(posture.sends_open)
+
+    def _last_beat(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT last_beat_at FROM spine.tenants "
+                        "WHERE tenant_id=%s", (T1,))
+            return cur.fetchone()[0]
 
     def test_the_PROCESS_ENTRY_runs_a_beat_and_says_what_is_UNCONFIGURED(self):
         """`python3 -m packages.spine.worker --once` — the real entry point,

@@ -27,6 +27,7 @@ import re
 import sys
 import unittest
 import uuid
+from datetime import datetime, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -363,6 +364,58 @@ class SendPostureTest(unittest.TestCase):
                          "the foreign freeze never landed — this test would "
                          "have proven nothing")
         self.assertEqual(foreign.thrown_by, "D.Rivera")
+
+    # ── §11-A38: the heartbeat rides this read, as a FACT ────────────────
+    def test_the_LAST_BEAT_is_served_and_ABSENCE_is_a_VALUE(self):
+        """**A38's honest middle, ruled C3-4 (THE THIRD COUNCIL
+        2026-08-13).** The read carries `last_beat_at` off 0098's column,
+        and the case that matters most is the ABSENT one: at T0 no worker is
+        deployed anywhere, so every campus's honest answer is "no heartbeat
+        recorded" and the surface must be handed a `None` to say it with —
+        never a fabricated time, and never a field that quietly disappears.
+
+        RED-first: drop `last_beat_at=` from `read_send_posture`'s
+        construction and the second assertion goes RED (`None != <stamp>`),
+        because the model's default is exactly the absent value.
+        """
+        fresh = self._posture()
+        self.assertIsNone(
+            fresh.last_beat_at,
+            "a campus that has never been beaten reports a heartbeat — the "
+            "one claim 0098's missing DEFAULT exists to make unmakeable")
+        stamp = datetime(2026, 8, 13, 9, 30, tzinfo=timezone.utc)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenants SET last_beat_at = %s "
+                        "WHERE tenant_id = %s", (stamp, self.campus))
+        self.assertEqual(self._posture().last_beat_at, stamp)
+        # AND IT IS NOT THE FENCE. A heartbeat, present or absent, may never
+        # move what the rail says about whether bytes can move — that is the
+        # "two readings of one switch" this module's header refuses.
+        self.assertTrue(self._posture().sends_open)
+        self._throw(self.campus, "R.Okafor", "an outage", frozen=True)
+        after = self._posture()
+        self.assertFalse(after.sends_open)
+        self.assertEqual(after.last_beat_at, stamp,
+                         "a frozen campus lost its heartbeat reading — the "
+                         "one moment an operator most needs to know whether "
+                         "anything is running")
+
+    def test_a_FOREIGN_campus_heartbeat_is_not_THIS_campuss(self):
+        """The tenant predicate on the new statement, held the way
+        `test_a_FOREIGN_campus_freeze_does_not_close_THIS_campus` holds the
+        fence's: BOTH halves, so a read that returned the newest row on the
+        table could not pass."""
+        other = self._new_campus()
+        stamp = datetime(2026, 8, 13, 11, 0, tzinfo=timezone.utc)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.tenants SET last_beat_at = %s "
+                        "WHERE tenant_id = %s", (stamp, other))
+        self.assertIsNone(self._posture().last_beat_at,
+                          "a neighbouring campus's beat was reported as this "
+                          "seat's — the rail would call a dead worker alive")
+        self.assertEqual(self._posture(other).last_beat_at, stamp,
+                         "the foreign stamp never landed — this test would "
+                         "have proven nothing")
 
 
 if __name__ == "__main__":

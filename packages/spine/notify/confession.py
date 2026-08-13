@@ -829,6 +829,17 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     with no outbox item. That is C1b's own terminal-refusal retry door: the
     path forward is a fresh C1a mint and another C1b, which strands nothing
     (the fence anchors a confession by identity, not recency).
+
+    **THAT PREMISE WAS BROKEN BY THE HEARTBEAT AND IS TRUE AGAIN SINCE
+    ARC-ε.** *"Nothing can dispatch a notice with no outbox item"* stopped
+    being a fact the day `worker.py::_arm_approved` existed: it armed every
+    `approved` notice carrying no rail item, which is precisely the shape
+    this paragraph describes. The ARC-ε door drove the consequence twice —
+    the orphan flew on a 7-day expiry nobody chose (the fence only refuses a
+    NON-NULL expiry that has passed), and beside a lawful retry it put TWO
+    texts on the harmed person's phone past a live STOP. The worker now
+    carries `AND NOT n.harm_correction`, so this sentence is a fact again
+    and a confession is armed by THIS ACT ALONE.
     """
     # Refused BEFORE any read or write: an expiry that is already past, or
     # one with no clock at all, is a next-update the notice cannot honestly
@@ -1144,6 +1155,18 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
         # stays honest — unarmed, never flown, its `confession_reach`
         # reading `no_delivery_record` forever — and this act supersedes
         # it by doing what it could not.
+        #
+        # **THAT "NEVER FLOWN" IS LOAD-BEARING FOR THIS GUARD'S SAFETY, AND
+        # ARC-ε IS WHAT PUT IT BACK.** Letting the retry through is only
+        # safe while the orphan cannot fly on its own: for the window when
+        # `worker.py::_arm_approved` armed every unarmed `approved` notice,
+        # this deliberate non-refusal became the second half of a
+        # DOUBLE-TEXT — the orphan flown by the machine, the retry flown by
+        # the human, both to the same harmed person, past a live STOP. The
+        # door drove exactly that, twice. The worker's
+        # `AND NOT n.harm_correction` is what makes the sentence above true,
+        # so if that predicate is ever removed, THIS non-refusal is the
+        # thing it breaks.
         cur.execute(
             "SELECT n.notice_id, n.state, EXISTS ("
             "  SELECT 1 FROM spine.outbox o "

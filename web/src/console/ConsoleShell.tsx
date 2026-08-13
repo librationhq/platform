@@ -191,12 +191,19 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 // the `time` in the founder's own R2 sentence — *"the standing strip flips
 // FROZEN with owner/reason/time"* — and it rides the A13 precedent with the
 // two rows already beside it.
+//
+// **`last_beat_at` IS THE THIRD ONE THIS COMMENT ONCE WOULD HAVE REFUSED, AND
+// IT IS HIS (§11-A38, ruling C3-4).** A38's own third column offered the
+// honest middle — *"a rail row that says 'last beat 4 minutes ago' with no
+// colour and no verdict"* — and that is what is rendered: an elapsed age, in
+// ordinary ink, and the plain admission when there is none.
 type SendPosture = {
   sends_open: boolean
   frozen_for_campus: boolean
   thrown_by: string | null
   reason: string | null
   at: string | null
+  last_beat_at: string | null
 }
 
 /** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
@@ -494,7 +501,17 @@ function ThisSeat({ seat }: { seat: WhoAmI | null }) {
             takes the fixture and this card refuses one. §7.1: nothing to
             show is nothing shown; never filler. **And this is no longer
             only a comment:** `ConsoleShell.test.tsx` goes RED on any of the
-            four appearing here. */}
+            four appearing here.
+
+            **AND THE CARD NOW CARRIES ONE ROW §5.5 NEVER DREW — `Last beat`
+            — WHICH IS THE RULE, NOT THE EXCEPTION TO IT (§11-A38, ruling
+            C3-4).** The law above is that a rail row must be a READOUT OF
+            MACHINE STATE with a real read behind it; that is exactly what
+            `last_beat_at` is (0098, stamped by the worker's own beat). What
+            it refuses is what the four refuse: it states a fact and takes
+            no verdict, so it can never become the green chip §8.4 warns
+            about. It is his row and not mine — flagged in DESIGN.md §11
+            beside the two the freeze already put here (A13). */}
 
         {/* LOADING IS THIS — the shell already painted, and this row not yet
             materialized (§7.2, §11-A5b). No spinner exists in the product
@@ -562,10 +579,44 @@ function ThisSeat({ seat }: { seat: WhoAmI | null }) {
                 <span className="v mono">{since(posture.at)}</span>
               </div>
             )}
+            {/* **THE HONEST MIDDLE — §11-A38, ruled C3-4.** The founder's own
+                shape, taken whole: a fact, no colour, no verdict. It stands
+                UNCONDITIONALLY, unlike the three rows above it, because those
+                explain a state that is true and this one IS the state — a row
+                that appeared only when a beat existed would hide exactly the
+                campus this row is for.
+
+                ELAPSED AGE, on `since` (the F4 law, shared with the freeze's
+                own row): a worker that died three days ago must not read as a
+                clock time from this morning.
+
+                **AND ABSENCE IS A SENTENCE, IN THE ORDINARY REGISTER.** Never
+                amber (§4 / DON'T 2: attention is earned by a state being bad,
+                and at T0 no worker is deployed anywhere — a missing heartbeat
+                is the ordinary answer, not a breakage), never blank (DON'T 6),
+                never `—`. `since()` returns '' for a null or unparseable
+                timestamp, which is what makes one expression cover both. */}
+            <div className="kv">
+              <span className="k">Last beat</span>
+              {since(posture.last_beat_at)
+                ? (
+                  <span className="v mono">
+                    {since(posture.last_beat_at)}
+                  </span>
+                  )
+                : <span className="v">no heartbeat recorded</span>}
+            </div>
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
-                readout it moves, because that readout is where §5.8 says the
-                switch is reached from — and the strip it flips is the one
-                directly above it, updated from the act's own answer. */}
+                readouts, because the `Sends` row is where §5.8 says the
+                switch is reached from — and the strip it flips is in the
+                group above it, updated from the act's own answer.
+
+                **"DIRECTLY above it" IS WHAT THIS USED TO SAY, AND A38's
+                row made that false rather than merely loose.** `Last beat`
+                is a readout and belongs with the readouts, so it stands
+                between them and the act; the act still answers with
+                `read_send_posture`'s own model, so every row above it —
+                the heartbeat included — is refreshed by the throw. */}
             <FreezeSwitch
               posture={posture}
               seat={seat}

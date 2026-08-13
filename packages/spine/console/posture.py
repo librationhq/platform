@@ -27,6 +27,13 @@ read must never do — say `open` while bytes are being refused — is now also
 the one thing a freshly-thrown switch must never say back to the human who
 threw it.
 
+**AND SINCE ARC-ε IT CARRIES ONE FACT THAT IS NOT THE FENCE'S: THE LAST
+BEAT** (§11-A38, founder ruling C3-4). It is read in its own statement, from
+`spine.tenants.last_beat_at` (0098), and it is deliberately NOT folded into
+the fence expression below — see `read_send_posture`. It rides this model
+because this is the seat's standing readout of whether bytes can move, and
+`open` is half an answer on a campus whose worker is not running.
+
 The fence (`notify/send.py:161-167`), verbatim in its logic:
 
     global : COALESCE((SELECT (value->>'frozen') FROM send_policy
@@ -163,16 +170,58 @@ class SendPosture(BaseModel):
     at: datetime | None = None
     scope: Literal["global", "tenant"] | None = None
 
+    #: **WHEN THIS CAMPUS'S WORKER LAST FINISHED A BEAT — §11-A38's honest
+    #: middle, ruled C3-4 (THE THIRD COUNCIL 2026-08-13).** It rides this
+    #: model because this is the seat's standing readout of whether bytes
+    #: can move, and "the switch is open" without "and something is
+    #: running" is half an answer: at T0 no worker is deployed anywhere, so
+    #: an open campus with a dead heartbeat is the ordinary state and the
+    #: rail was saying `open` about it.
+    #:
+    #: **IT IS A FACT AND NEVER A VERDICT, and this field must never grow
+    #: one.** No threshold, no `healthy` boolean, no colour — §8.4 forbids
+    #: the pretended NOC more than it forbids the missing one, and a
+    #: `worker_healthy: bool` computed here would be this build inventing
+    #: the number of seconds a campus may go unbeaten.
+    #:
+    #: **`None` MEANS NO BEAT HAS EVER BEEN RECORDED** (0098 seeds no
+    #: default, deliberately), and the surface must render that as "no
+    #: heartbeat recorded" in the ordinary register — never an alarm, and
+    #: never a blank. It is unlike the `None`s above it in one way worth
+    #: stating: those are absences of an EXPLANATION for a state that is
+    #: true, this one is the absence of the fact itself.
+    last_beat_at: datetime | None = None
+
 
 def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
     """The `Sends` row's whole truth. Read-only; opens no transaction."""
     with conn.cursor() as cur:
         cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
         frozen_globally, frozen_for_campus = cur.fetchone()
+        # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
+        # reproduce the fence's predicate and nothing else — the drift
+        # witness extracts `notify/send.py`'s own legs and asserts the two
+        # ANSWER alike at every step — and the heartbeat is not the fence's
+        # business: putting a liveness column inside the predicate that
+        # decides whether bytes may move is exactly the "two readings of one
+        # switch" this file's header refuses. One extra primary-key lookup,
+        # and the fence's expression stays the fence's.
+        cur.execute("SELECT last_beat_at FROM spine.tenants "
+                    "WHERE tenant_id = %(t)s", {"t": tenant_id})
+        beat = cur.fetchone()
         posture = SendPosture(
             sends_open=not frozen_globally and not frozen_for_campus,
             frozen_globally=frozen_globally,
-            frozen_for_campus=frozen_for_campus)
+            frozen_for_campus=frozen_for_campus,
+            # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
+            # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
+            # on `spine.current_tenant()`, so a session whose GUC does not
+            # match reads NO row here — the same silent zero this repo's
+            # tenancy guard exists for. It cannot mislead: the honest answer
+            # for "no row" and for "row with no beat" is the identical
+            # sentence, *no heartbeat recorded*, which is the safe direction
+            # in both worlds.
+            last_beat_at=beat[0] if beat else None)
         if posture.sends_open:
             # No episode is fetched when sends are open, deliberately: the
             # last freeze that was LIFTED is history, and showing it beside
