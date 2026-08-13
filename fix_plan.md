@@ -16,6 +16,32 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⚡⚡ THE SECOND COUNCIL — FOUR RULINGS SEATED (2026-08-13 ~09:00 IST,
+> AskUserQuestion, all recommendations taken):**
+> **C2-1 · THE NEXT ARC IS THE LIVING LOOP.** The measured fact that ruled
+> it: run_send + fold_staging have ZERO production callers; understand/
+> assess/confession have no routes — the loop is a door-proven anatomy
+> with no heartbeat. Build: the dispatch worker on its own clock
+> (autocommit per P2-1's law) + the missing organ routes; the rehearsal
+> extends to witness the loop driving ITSELF. **ENTRY CONDITIONS (armed
+> at exactly this door, cured BEFORE the worker):** P2-2 (the campus-wide
+> ghost-row refusal) + the fold-tie defect (multi-event txns already make
+> row_hash non-reproducible — the F2 docket's premise is dead).
+> **C2-2 · A35 BY RATIFICATION SHEET.** I draft candidates ONLY for the
+> words that render on built surfaces today (~15, channel_failed first),
+> each machine-marked BUILD_AUTHORED (the guard refuses the mark's
+> absence); he strikes/rewrites/ratifies line by line; his word replaces
+> mine wherever he touches. The other ~83 wait for their surfaces.
+> **C2-3 · THE EXPORT IS GATED NOW** — one Depends(require_operator) on
+> the R3 precedent; the gravest payload on the router stops being one
+> curl away. (E10.6's affected-person path stays a FUTURE lawful door —
+> the gate must never become the reason a harmed person cannot see their
+> own case; noted, not built.)
+> **C2-4 · T1 PRE-RULING: REAL IdP/SSO CROSSES FIRST** when he says go —
+> lowest liability (no member data, no sends); the sandbox password
+> retires at that crossing. Every T1 crossing still waits on his explicit
+> per-crossing go.
+>
 > **✅ R8 — THE LEXICON LANDED (this commit, door ADMIT: "no invented
 > sentence wears his authority, no cite is false, no drift escapes the
 > totality"). THE RULED RUN IS COMPLETE.** The real measurement: the wire
