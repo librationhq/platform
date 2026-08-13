@@ -16,6 +16,28 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C3-1a — THE REAL MIND LANDED (this commit; door ADMIT round 1 +
+> five cures verified).** The assembler gives the heartbeat its thinking
+> half: the REAL router build_call → anthropic → stream_call, the REAL
+> durable breaker (P5 discharged by the production path), the ratified
+> taxonomy release read by 0039's own in-force rule, BUDGETS imported
+> not restated. THE FOUR-GATE MEASUREMENT: his funded key is one of
+> FOUR gates — the prompts' voice, the per-step routing rows
+> (ai_model_routing does not exist; router.py's own law makes it his
+> ratified rows), and the campus clock are ALL HIS, seated as §11-A40
+> (+ the MAX_TOKENS money-knob + the .env note). Nothing invented; the
+> assembler refuses BY NAME on every missing gate. THE WIRE IS PROVEN
+> end-to-end on a local SSE fake (8 ai_runs with the provider's own
+> token counts; over-ceiling → zero connections, spend abstains;
+> truncation → Abstained never silent). THE NO-TEST-CAN-BILL TRIPWIRE:
+> socket-level, in tests/__init__ (the chokepoint every TCP client must
+> cross; loopback+AF_UNIX allowed; covers paths nobody has written yet)
+> — the full 1151-test oracle IS its evidence: zero egress with the
+> guard armed. calendar_window is now window_at(now) — a callable, so a
+> boot-frozen clock can never route a 2am card to a dark desk. NOTE FOR
+> THE KEY'S LANDING DAY: F1 is cured structurally; the key can land in
+> the env without a single test being able to bill.
+>
 > **⚡⚡ THE THIRD COUNCIL — SEATED 2026-08-13 ~15:30 IST (AskUserQuestion;
 > every recommendation taken + THE FIRST REALNESS CROSSING AUTHORIZED):**
 > **C3-1a · WIRE THE REAL MIND.** The Anthropic call factory + $200/mo
@@ -46,6 +68,33 @@ sorted; checked items are pruned once their proof is in the record.*
 > ∥ the deploy-council research (docs-only) → ARC-ζ (the real mind) →
 > ARC-η (T1 IdP, maximal doors). A35 sheet still awaits his pass.
 >
+> **✅ ARC-ζ — THE REAL MIND IS WIRED (this pass; no commit).** C3-1a is
+> built: `worker.assemble_understanding` wires the Anthropic call factory
+> (`router.build_call` → `provider.make_anthropic_call` →
+> `client.stream_call`), the DURABLE breaker (`durable_health` — **P5
+> DISCHARGED**, the obligation `test_pipeline::walk_known` could only ever
+> instruct), the ratified taxonomy release read from `spine.releases`
+> (0039's *"in force = most recently ratified"*, reused not re-invented),
+> and `pipeline.BUDGETS` themselves, into the worker's understanding seam;
+> `main()` calls it at boot. The $200/mo ceiling is consulted BEFORE the
+> wire (witnessed: over-ceiling ⇒ zero connections, eight `spend_ceiling`
+> abstains, no tokens added to the sum that gates the next pass). The
+> witness drives a real card over a real socket into eight sealed
+> `ai_runs` rows carrying the provider's own token counts — **no test in
+> this repo ever calls the live provider** (billing + determinism), and
+> `build_call`'s host override is loopback-only by construction.
+> **THE MEASUREMENT THAT IS HIS TO RULE — §11-A40:** the key was not the
+> only gate. Three more ingredients have no ratified source and none is a
+> machine's to fill — **the prompts** (no prompt text anywhere in
+> `packages/` or the database; the seam is a callable because it must
+> carry the reporter's own words), **the per-step model** (`router.py`'s
+> own law: a founder-RATIFIED ROW; `ai_model_routing` does not exist), and
+> **the calendar window** (the vocabulary is seeded in 0032; the CLOCK
+> that says which one it is now exists only as English in a node label).
+> The assembler names all four by name and refuses; the beat keeps its
+> `{"unconfigured": …}` honesty. Residual closed: `durable_health` no
+> longer *"awaits the first real model assembler"*.
+>
 > **✅ C2-1 — THE LIVING LOOP LANDED (this commit; door round 1 REFUSE →
 > cures → round 2 ADMIT "the round closes clean").** THE MACHINE MOVES
 > ITS OWN MAIL: `python3 -m packages.spine.worker` — one beat, lawful
@@ -70,7 +119,8 @@ sorted; checked items are pruned once their proof is in the record.*
 > reachable. NEW §11 ROWS FOR HIS HAND: A36 (no understand-route
 > deviation) · A37 (arming placement + rail schema-teeth) · A38 (worker
 > liveness) · A39 (colleague-expiry). Residuals honest: durable_health
-> awaits the first real model assembler; the rail stays check-then-act
+> awaits the first real model assembler (**CLOSED by ARC-ζ above — the
+> assembler is written and calls it**); the rail stays check-then-act
 > pending A37.
 >
 > **⚡⚡ THE SECOND COUNCIL — FOUR RULINGS SEATED (2026-08-13 ~09:00 IST,

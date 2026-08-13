@@ -84,10 +84,14 @@ already refused to default, and the refusals are not mine:
     RELEASE … a module-level fallback would seal a release id nobody chose
     into an unerasable row"*. `pipeline.py`: `model_for` had a silent
     `("fake-model","v0")` and a door called it a P1. `router.build_call`
-    refuses without a funded key. **At T0 there is no key, no ratified
-    per-tenant taxonomy pin and no prompt text anywhere in `packages/`** —
-    so the standing process runs with understanding OFF and says so on
-    every beat. The witness injects the stub the rehearsal already uses.
+    refuses without a funded key. **`main()` NOW ASSEMBLES THIS SEAM FOR
+    REAL** (`assemble_understanding`, ARC-ζ / founder ruling C3-1a) — the
+    call comes from `router.build_call` over the door-proven transport, the
+    breaker from `durable_health`, the release from the founder's own
+    `spine.releases` row — and it still refuses to invent the ingredients
+    nothing ratifies: the funded key, the prompts, the per-step model and
+    the calendar window. `understanding_gaps` returns those BY NAME, so an
+    unconfigured campus says what is owed rather than only that it is off.
   * `adapter` — the SMS seam. There is no provider, no credential and no
     network behind it in this repo (`sms.py`); the real Twilio adapter
     lands at the wire gate. Unconfigured ⇒ nothing is claimed, nothing is
@@ -102,9 +106,10 @@ already refused to default, and the refusals are not mine:
     string — so the breaker's own connections would have failed
     authentication on any password-protected campus, silently turning the
     durable breaker back into the always-closed one Q-14 exists to abolish.
-    `api/app.py` builds it from the DSN it holds; so does whoever assembles
-    this bundle, and `walk.py` already refuses a `health=None` default for
-    the same reason.
+    `api/app.py` builds it from the DSN it holds; so does
+    `assemble_understanding` (from `SPINE_DATABASE_URL`, the one variable
+    this process cannot run without), and `walk.py` already refuses a
+    `health=None` default for the same reason.
 
 ## THE ONE NEW ACT, DECLARED RATHER THAN SLIPPED IN
 
@@ -220,6 +225,8 @@ from packages.spine.store.fold import fold_staging
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth)
+from packages.spine.understand.pipeline import BUDGETS
+from packages.spine.understand.router import PROVIDERS, build_call
 from packages.spine.walk import understand_and_route
 
 log = logging.getLogger(__name__)
@@ -230,9 +237,18 @@ log = logging.getLogger(__name__)
 #: every report on the campus, which is a stub wearing the pipeline's
 #: clothes. No prompt text exists in `packages/` today (measured), so the
 #: builder that fills this is owed and this seam is where it lands.
+#: `window_at(now) -> str` is a CALLABLE for a sharper reason than either of
+#: its siblings, and a door named it: the mind is assembled ONCE, at boot, and
+#: a calendar window is definitionally time-varying. A frozen string would be
+#: right for part of a day and wrong for the rest of it — a worker booted in
+#: the morning would route every 2 a.m. card to a desk that is dark, which is
+#: the exact harm `resolve.py` names (*"a routing decision that cheerfully
+#: assigns a closed desk is a card nobody picks up until morning"*). It is the
+#: shape A40's eventual ruling needs anyway: business hours are a function of
+#: the campus's clock, never a constant.
 Understanding = namedtuple(
     "Understanding", "call prompts_for model_for taxonomy_release "
-                     "calendar_window health")
+                     "window_at health")
 
 #: **A COURTESY TO THE BEAT'S WALL CLOCK, NOT A RATE LIMIT** — the same
 #: distinction `intake/worker.py::MAX_ROWS_PER_CHANNEL` draws, and for a
@@ -321,7 +337,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 prompts=understanding.prompts_for(card_id),
                 input_refs=input_refs, model_for=understanding.model_for,
                 taxonomy_release=understanding.taxonomy_release,
-                calendar_window=understanding.calendar_window, now=now,
+                calendar_window=understanding.window_at(now), now=now,
                 health=understanding.health)
             understood += 1
             if walked["route"] != "continue":
@@ -697,19 +713,219 @@ def durable_health(dsn: str):
     rather than a connection on purpose: `conn.info.dsn` omits the
     password.
 
-    **AND THE OBLIGATION IS DISCHARGED BY A WITNESS'S CONSTRUCTOR, NOT BY A
-    PRODUCTION ASSEMBLER — SAID PLAINLY BECAUSE THERE IS NO ASSEMBLER
-    YET.** `test_pipeline.py::walk_known` requires every production caller
-    of `understand_and_route` to hand the pipeline the DURABLE breaker, and
-    its own honest limit is that it enumerates and instructs rather than
-    type-checking. The only thing that builds one for this worker today is
-    `test_living_loop.py`'s inline `DbProviderHealth(...)`; `main()` below
-    assembles no `Understanding` at all (no key, no prompt text, no
-    ratified per-tenant taxonomy pin). So the day the real assembler is
-    written, THIS is the function it must call — named here so the gap is
-    met rather than rediscovered by whoever wires the first model."""
+    **AND THE OBLIGATION IS NOW DISCHARGED BY THE PRODUCTION PATH — the
+    entry this docstring used to hold open is closed.** It used to say the
+    only thing building one for this worker was `test_living_loop.py`'s
+    inline `DbProviderHealth(...)`, and that the day a real assembler was
+    written THIS was the function it must call. `assemble_understanding`
+    below is that assembler and it calls this function; `main()` calls it;
+    `test_living_loop.py` drives a DEAD provider through the assembled
+    bundle and reads the outcomes back out of `spine.provider_health`, which
+    is the one assertion an in-memory breaker cannot pass.
+    `test_pipeline.py::walk_known` still enumerates rather than type-checks,
+    and that honest limit is why that witness exists."""
     return DbProviderHealth(lambda: psycopg.connect(dsn, autocommit=True),
                             provider=HEALTH_PROVIDER)
+
+
+# ── ARC-ζ: THE REAL MIND — the seam bundle, assembled ────────────────────
+#: What ONE step may spend on the wire. **A KNOB, AND NAMED AS ONE.** §5.1
+#: quotes its budgets in SECONDS and no canon anywhere states an output cap,
+#: so `build_call`'s REQUIRED `max_tokens` has no ratified source and this
+#: number is one I chose. It is sized against the ledger it feeds: eight steps
+#: at 2048 output tokens is ≤16k per card — about $0.24 at 0080's ratified
+#: $15/MTok-out basis, inside D-015's own "≈$0.15–0.45 Sonnet-heavy" arithmetic
+#: for a whole card. **Truncation is not silent:** a cut-off JSON claim fails
+#: `json.loads` in `provider.py`, comes back as raw text, and `parse_response`
+#: turns it into an honest `Abstained("invalid_output")` — the card reaches a
+#: person rather than a half-claim reaching an unerasable row.
+MAX_TOKENS_PER_STEP = 2048
+
+
+def _taxonomy_release_in_force(conn) -> str | None:
+    """The ratified taxonomy release, or `None` when the registry names none.
+
+    **THE RULE IS MIGRATION 0039'S, REUSED — NOT A NEW ONE.** *"in force =
+    most recently RATIFIED"*, id as tiebreak: the same reading the graph
+    resolver already commits, carrying the same named residue (Q-17 — two
+    releases ratified on one date still tiebreak on the id string, because
+    `ratified_at` is a date). Reusing it is the point; a second interpretation
+    of "current" would be a second thing to keep true.
+
+    **THIS IS A READ, NOT A DEFAULT, and the difference is the whole reason
+    it is lawful.** `taxonomy.py` refuses a module-level fallback because *"a
+    module-level fallback would seal a release id nobody chose into an
+    unerasable row"* — and that still stands. What this returns is the id the
+    FOUNDER ratified into `spine.releases` (0005, D-058); an empty registry
+    yields `None` and the mind refuses to assemble rather than inventing one.
+
+    **PER-TENANT PINNING SUPERSEDES THIS THE DAY IT EXISTS** — `taxonomy.py`:
+    *"Tenant release pinning lands with tenant activation and does not exist
+    yet"*. When it does, the pin is the answer and this becomes the reading
+    for a tenant that has none.
+    """
+    with conn.cursor() as cur:
+        cur.execute("SELECT release_id FROM spine.releases "
+                    "WHERE kind = 'taxonomy' "
+                    "ORDER BY ratified_at DESC, release_id DESC LIMIT 1")
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
+def understanding_gaps(conn, *, model=None, prompts_for=None,
+                       window_at=None) -> list[str]:
+    """Which of the mind's lawful ingredients are missing, BY NAME.
+
+    Public and named because §8.4's honest visibility is the whole shape of
+    this seam. A bare `unconfigured` says the organ is off; it does not say
+    what is owed, and what is owed here is a short list with a named owner
+    for every item.
+
+      * **`ANTHROPIC_API_KEY`** — the funded key, and the founder's own
+        condition on C3-1a (*"unconfigured honesty preserved until his funded
+        key lands in the environment"*). **This function reads only whether
+        the environment carries one; the VALUE goes nowhere near it.** The one
+        place the value is read at all is `build_call`, which takes it from
+        the provider's own env var at build time and hands it straight to the
+        factory as a header — nothing logs it, nothing stores it, and no
+        committed file may hold it (`SPINE_SESSION_SECRET`'s law, applied
+        identically: *"a shipped default secret is a signing key anyone can
+        forge against"*).
+      * **`prompts`** — `prompts_for(card_id) -> {step: prompt}`. **There is
+        no prompt text anywhere in `packages/` and none in the database**
+        (measured at this tip: `spine.ai_runs` stores a `prompt_hash`, never
+        a prompt). Writing eight is not a gap a machine may fill: the prompt
+        is what the model is TOLD about a real person's report, it must carry
+        the report's own text (which is why the seam is a callable and not a
+        dict), and `pii.assert_no_person_data` fires on it before the card
+        moves. §11-A40, for his hand.
+      * **`model`** — `(model_id, model_version)`, sealed into immutable
+        `ai_runs` rows. **`router.py` already ruled where this comes from:**
+        *"per-step model choice and per-(provider,model) prices are
+        founder-RATIFIED ROWS (`ai_model_routing` / `ai_model_prices`, the
+        registry-rows slice)"*. That table does not exist, so there is no
+        ratified source, and a model id this module picked would be exactly
+        the P1 a door already found in `model_for`'s silent
+        `("fake-model","v0")` — one row further down.
+      * **`calendar_window`** (the seam is `window_at(now)` — the gap is the
+        campus's window CLOCK, the argument is its shape) — the window whose
+        seat answers now. The VOCABULARY is ratified (0032 seeds
+        `business_hours` / `after_hours`), but the CLOCK that decides which one
+        it is at this moment exists only as English in a node label
+        (*"Weekdays 08:00-17:00"*). Guessing it is a routing decision about
+        who wakes up — `resolve.py` names the harm exactly (*"a routing
+        decision that cheerfully assigns a closed desk is a card nobody picks
+        up until morning"*) — and Q-31's precedent is that we refuse *"to send
+        a holdable notice on a guessed clock"*.
+      * **`taxonomy_release`** — and it is deliberately NOT in that list at
+        this tip: `issue-taxonomy/v0` IS ratified (0005, D-058), so the
+        assembler READS it instead of asking for it.
+
+    The three arguments default to `None` and `None` is a GAP, never a
+    silent default — the direction that whole class of P1 gets wrong.
+    """
+    return _ingredients(conn, model, prompts_for, window_at)[0]
+
+
+def _ingredients(conn, model, prompts_for, window_at):
+    """`(gaps, release)` — the ratified release read ONCE.
+
+    Both callers need the same answer, and asking twice is asking for the two
+    to disagree: one of them is a boolean about whether to run at all, the
+    other is the id sealed into rows nothing can repair.
+    """
+    release = _taxonomy_release_in_force(conn)
+    gaps = []
+    if not os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, "").strip():
+        gaps.append(PROVIDERS[HEALTH_PROVIDER].key_env)
+    if prompts_for is None:
+        gaps.append("prompts")
+    if model is None:
+        gaps.append("model")
+    if release is None:
+        gaps.append("taxonomy_release")
+    if window_at is None:
+        gaps.append("calendar_window")
+    return gaps, release
+
+
+def assemble_understanding(conn, *, model=None, prompts_for=None,
+                           window_at=None, host=None,
+                           port=None) -> Understanding | None:
+    """The mind, or `None` and the reason — founder ruling C3-1a, THE THIRD
+    COUNCIL: *"the Anthropic call factory + $200/mo breaker + router (D5,
+    door-proven) wire into the worker's understanding seam — fictional
+    inputs, REAL model, every call metered; unconfigured honesty preserved
+    until his funded key lands in the environment."*
+
+    What it builds from the REAL production machinery, never a witness's
+    constructor:
+
+      * **the call** — `router.build_call`, which is the egress ALLOWLIST as
+        code, over `provider.make_anthropic_call` and `client.stream_call`'s
+        socket-holding §5.1 watchdog. The budgets are `pipeline.BUDGETS`
+        themselves, imported rather than restated, so the client's deadline
+        and the runner's round deadline cannot drift apart.
+      * **the breaker** — `durable_health`, and THAT is this function's
+        gravest obligation (`test_pipeline.py::walk_known`): a fresh
+        in-memory `ProviderHealth` per call is structurally always-closed, so
+        `spine.provider_health` would stay empty and §5.1a(iii)'s intake
+        interstitial could never fire. It takes the DSN and not this
+        connection because `conn.info.dsn` omits the PASSWORD — a "durable"
+        breaker that fails authentication is the always-closed one wearing a
+        durable one's clothes.
+      * **the release** — read from `spine.releases`, the founder's own
+        ratification act, never a module-level default.
+
+    **THE PROVIDER IS ONE NAME, DELIBERATELY.** `HEALTH_PROVIDER` keys both
+    the registry row this call is built from and the breaker that measures its
+    outages — because §5.1's breaker is *provider* health, and a reader and a
+    writer under two different names is the P1 the piece-2 door already closed.
+
+    **`host`/`port` ARE FOR WITNESSES AND `build_call` ENFORCES IT** — the
+    override is loopback-only by construction, and TLS follows: the registry
+    endpoint always speaks it, a local fake never does. No test in this repo
+    calls the live provider; the real call fires in production, on his key.
+
+    **WHAT THIS FUNCTION MAY NOT INVENT** is `understanding_gaps`' list, and
+    an incomplete campus gets `None` plus one honest log line rather than a
+    mind assembled around a guess.
+
+    **THE CEILING, NAMED: ONE MODEL FOR THE WHOLE PASS.** `run_pipeline`'s
+    seam is `call(step, prompt, on_progress)` — the call carries the model, and
+    the step never reaches the factory — so per-step routing (the shape those
+    ratified rows will have) needs a dispatching call over one `build_call`
+    per row. One line when the rows exist; not built while they do not.
+    """
+    gaps, release = _ingredients(conn, model, prompts_for, window_at)
+    if gaps:
+        # NAMES, never values: every item here is the NAME of a missing
+        # ingredient, and the one that is a secret is named by its variable.
+        log.info("understanding: unconfigured — missing %s", ", ".join(gaps))
+        return None
+    # A LOUD REFUSAL BEATS A SILENT UNPACK. `_seal` does
+    # `model_id, model_version = model_for(step)`, so a bare two-character
+    # string would unpack into two one-character columns of an immutable row.
+    if not (isinstance(model, tuple) and len(model) == 2
+            and all(isinstance(p, str) and p for p in model)):
+        raise ValueError(
+            "model must be (model_id, model_version) — both non-empty "
+            "strings; they are sealed into `spine.ai_runs`, which cannot be "
+            f"repaired, and {model!r} is not that")
+    return Understanding(
+        call=build_call(
+            provider=HEALTH_PROVIDER, model=model[0],
+            first_progress_seconds=BUDGETS["first_progress_seconds"],
+            hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
+            max_tokens=MAX_TOKENS_PER_STEP,
+            host=host, port=port, tls=host is None),
+        prompts_for=prompts_for,
+        model_for=lambda step: model,
+        taxonomy_release=release,
+        window_at=window_at,
+        # THE CREDENTIALED DSN, from the one variable this process already
+        # cannot run without (`main` reads it to connect at all).
+        health=durable_health(os.environ["SPINE_DATABASE_URL"]))
 
 
 def _log_beat(out: dict) -> None:
@@ -782,12 +998,22 @@ def _install_signal_handlers() -> None:  # pragma: no cover
 def main(argv=None) -> int:  # pragma: no cover
     """`python3 -m packages.spine.worker [--once] [--interval N]`.
 
-    **IT ASSEMBLES NOTHING IT MAY NOT.** The env carries the two variables
-    the API already reads (a worker that invented its own names meant
-    copying the API's environment got a KeyError at boot). Every other seam
-    is absent at T0 and the beat says so — which is what an honest first
-    run of this process looks like: it folds the chain, sweeps the last
-    inch, and reports that understanding and dispatch have no seams.
+    **IT ASSEMBLES WHAT IT MAY, AND NOTHING IT MAY NOT.** The env carries the
+    two variables the API already reads (a worker that invented its own names
+    meant copying the API's environment got a KeyError at boot) and, when the
+    founder's funded key lands beside them, `ANTHROPIC_API_KEY`. The mind is
+    assembled ONCE, at boot: a call, a breaker and a release are boot facts,
+    and re-deriving them every beat would ask `spine.releases` a question
+    whose answer is a ratification act. Whatever is missing is named in one
+    log line and the beat reports `unconfigured` — which is still what an
+    honest first run of this process looks like: it folds the chain, sweeps
+    the last inch, and says which seams it does not have.
+
+    **THE BOOT READ IS ITS OWN CONNECTION, and the ceiling is the module's
+    own posture:** `run_forever` reconnects around a world failure, this one
+    does not — a database that is down at boot ends the process, and a
+    supervisor restarting a dead worker is recoverable (this file's own rule
+    for anything row-shaped).
     """
     ap = argparse.ArgumentParser(prog="packages.spine.worker",
                                  description="the dispatch worker's clock")
@@ -798,9 +1024,15 @@ def main(argv=None) -> int:  # pragma: no cover
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     _install_signal_handlers()
-    run_forever(os.environ["SPINE_DATABASE_URL"],
-                tenant_id=os.environ["SPINE_TENANT_ID"],
-                interval=args.interval, once=args.once)
+    dsn = os.environ["SPINE_DATABASE_URL"]
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    conn = _connect(dsn, tenant_id)
+    try:
+        understanding = assemble_understanding(conn)
+    finally:
+        conn.close()
+    run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
+                once=args.once, understanding=understanding)
     return 0
 
 

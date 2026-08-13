@@ -1745,6 +1745,18 @@ class DegradedLandingTest(unittest.TestCase):
             # `test_living_loop.py` holds both halves: the module offers no
             # in-memory fallback, and the constructor's key is the shared
             # symbol.
+            #
+            # **AND THE BUNDLE NOW HAS A PRODUCTION ASSEMBLER (ARC-ζ, founder
+            # ruling C3-1a), WHICH IS WHAT THIS ENUMERATION WAS WAITING FOR.**
+            # `worker.assemble_understanding` is the caller that builds the
+            # seam `main()` runs on, and it calls `worker.durable_health` —
+            # so the obligation this list can only *instruct* is discharged
+            # by the path production actually takes. The type-check this
+            # comment admits it cannot do lives in `test_living_loop.py`, in
+            # the only form that cannot be faked: a DEAD provider driven
+            # through the assembled bundle, and its outcomes read back out
+            # of `spine.provider_health`. An in-memory breaker leaves that
+            # table untouched, which is exactly what goes RED.
             "packages/spine/worker.py",
         }
         walk_callers = []

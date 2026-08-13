@@ -63,10 +63,13 @@ fake signer: what is witnessed here is the worker's CADENCE (anchor what is
 not yet anchored, and nothing on the next beat), never the token — a REAL
 RFC-3161 token is `test_proof_verify.py`'s subject and the rehearsal's ⑩.
 """
+import contextlib
 import json
 import os
 import pathlib
+import socket
 import sys
+import threading
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -157,6 +160,154 @@ def _confident(step):
         "u7": {**base, "issue_description": "the hall lost power"},
         "u8": {**base},
     }[step]
+
+
+#: The env var the funded key lives in — asserted against `worker`'s own gap
+#: name, so the two can never drift into naming different variables.
+KEY_ENV = "ANTHROPIC_API_KEY"
+#: Obviously not a credential. `make_anthropic_call` only checks that the key
+#: is non-empty, and every witness below points at a LOCAL fake — the registry
+#: host is never reached, and `build_call` refuses a non-loopback override.
+FICTIONAL_KEY = "fictional-key-not-funded"
+
+
+@contextlib.contextmanager
+def _key(value):
+    """`ANTHROPIC_API_KEY` present (a fictional string) or absent, for the
+    length of a block, restored either way. The key is an ENVIRONMENT fact —
+    `SPINE_SESSION_SECRET`'s law applies to it identically — so a witness
+    that wants one sets the environment, exactly as a deploy does."""
+    old = os.environ.get(KEY_ENV)
+    if value is None:
+        os.environ.pop(KEY_ENV, None)
+    else:
+        os.environ[KEY_ENV] = value
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop(KEY_ENV, None)
+        else:
+            os.environ[KEY_ENV] = old
+
+
+def _chunk(payload: bytes) -> bytes:
+    return b"%x\r\n%s\r\n" % (len(payload), payload)
+
+
+def _frame(obj: dict) -> bytes:
+    return _chunk(b"data: " + json.dumps(obj).encode() + b"\n\n")
+
+
+class FakeProvider:
+    """A LOCAL server speaking Anthropic's documented streaming frames.
+
+    **THE TRANSPORT IS REAL; ONLY THE PROVIDER IS FAKE.** Everything between
+    this socket and the claim — `client.stream_call`'s watchdog, the
+    `ANTHROPIC` adapter's terminal/progress/error predicates,
+    `provider._assemble`'s text-and-usage read, `CallResult`, the tokens that
+    reach `ai_runs` — is the production code, on a real wire. NO TEST IN THIS
+    REPO EVER CALLS THE LIVE PROVIDER (billing + determinism): the founder's
+    funded key exists only in a deployed environment, and `build_call`'s host
+    override is loopback-only by construction.
+
+    `test_provider.py::_FakeAnthropic` serves ONE connection; a whole
+    understanding pass is EIGHT (three rounds, four concurrent at the peak),
+    so this one accepts in a loop and answers each on its own thread. It
+    reads the step out of the prompt it was sent and answers with the
+    rehearsal's own confident claim for that step.
+    """
+
+    def __init__(self, *, input_tokens=11, output_tokens=7):
+        self._in, self._out = input_tokens, output_tokens
+        self.connections = 0
+        self.sock = socket.socket()
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(8)
+        self.port = self.sock.getsockname()[1]
+        self._stop = False
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def close(self):
+        """Kill the wire. A later connect is REFUSED, which is what makes the
+        breaker leg a real transport failure rather than a stubbed one."""
+        self._stop = True
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def _accept(self):
+        while not self._stop:
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            self.connections += 1
+            threading.Thread(target=self._answer, args=(conn,),
+                             daemon=True).start()
+
+    @staticmethod
+    def _request(c) -> dict:
+        """The POSTed body, read to its declared LENGTH.
+
+        **ONE `recv` IS NOT A REQUEST, and this fake learned it the way
+        everything here gets learned — measured.** A single read returned a
+        split request often enough that round 3's steps came back
+        token-less: the fake failed to parse, hung up, and the production
+        client honestly reported a truncated stream. A fake that is flaky is
+        a witness that lies in both directions.
+        """
+        raw = b""
+        while b"\r\n\r\n" not in raw:
+            chunk = c.recv(65536)
+            if not chunk:
+                raise ConnectionError("no request")
+            raw += chunk
+        head, _, body = raw.partition(b"\r\n\r\n")
+        headers = dict(line.split(b":", 1)
+                       for line in head.split(b"\r\n")[1:] if b":" in line)
+        length = int(headers.get(b"Content-Length",
+                                 headers.get(b"content-length", b"0")))
+        while len(body) < length:
+            chunk = c.recv(65536)
+            if not chunk:
+                break
+            body += chunk
+        return json.loads(body)
+
+    def _answer(self, c):
+        try:
+            body = self._request(c)
+            prompt = body["messages"][0]["content"]
+            step = next(s for s in STEPS if prompt.endswith(s))
+            text = json.dumps(_confident(step))
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                      b"Transfer-Encoding: chunked\r\n\r\n")
+            c.sendall(_frame({"type": "message_start", "message": {
+                "id": "msg_1", "model": body["model"],
+                "usage": {"input_tokens": self._in, "output_tokens": 1}}}))
+            c.sendall(_frame({"type": "content_block_start", "index": 0,
+                              "content_block": {"type": "text", "text": ""}}))
+            c.sendall(_frame({"type": "content_block_delta", "index": 0,
+                              "delta": {"type": "text_delta", "text": text}}))
+            c.sendall(_frame({"type": "content_block_stop", "index": 0}))
+            c.sendall(_frame({"type": "message_delta",
+                              "delta": {"stop_reason": "end_turn"},
+                              "usage": {"output_tokens": self._out}}))
+            c.sendall(_frame({"type": "message_stop"}))
+            c.sendall(b"0\r\n\r\n")
+        except Exception:      # noqa: BLE001 — a fake, never the subject
+            pass
+        finally:
+            # The request was fully drained before the first byte of the
+            # answer, so this is a FIN and not the RST `test_provider.py`
+            # warns about — a fake that hangs up on the client it answers.
+            try:
+                c.close()
+            except OSError:
+                pass
 
 
 class LivingLoop(unittest.TestCase):
@@ -275,7 +426,7 @@ class LivingLoop(unittest.TestCase):
             prompts_for=lambda card_id: {s: f"prompt for {s}" for s in STEPS},
             model_for=lambda step: ("stub-model", "v0"),
             taxonomy_release="issue-taxonomy/v0",
-            calendar_window="business_hours",
+            window_at=lambda now: "business_hours",
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
 
@@ -1143,13 +1294,18 @@ class LivingLoop(unittest.TestCase):
         """`python3 -m packages.spine.worker --once` — the real entry point,
         with nothing wired.
 
-        **THIS IS WHAT AN HONEST FIRST RUN LOOKS LIKE (§8.4).** At T0 there
-        is no funded model key, no ratified per-tenant taxonomy pin, no
-        prompt text in `packages/` and no SMS provider — so the two organs
-        that need them report `unconfigured` and drive nothing, while the
-        record organs (the sweep and the chain) run for real. A worker that
-        reported `understood: 0` and `dispatched: []` here would be telling
-        an operator that a quiet campus had nothing to do.
+        **THIS IS WHAT AN HONEST FIRST RUN LOOKS LIKE (§8.4).** `main()` now
+        assembles the mind for real (ARC-ζ) and it still comes back `None`
+        here, because the four things it may not invent are the four this
+        campus does not carry: **`ANTHROPIC_API_KEY`, `prompts`, `model` and
+        `calendar_window`** — the exact list `understanding_gaps` prints. (The
+        taxonomy release is NOT among them any more: `issue-taxonomy/v0` is
+        ratified, and the assembler reads it.) There is no SMS provider
+        either, so the two organs that need seams report `unconfigured` and
+        drive nothing, while the record organs (the sweep and the chain) run
+        for real. A worker that reported `understood: 0` and `dispatched: []`
+        here would be telling an operator that a quiet campus had nothing to
+        do.
         """
         import signal as _signal
         old = {s: _signal.getsignal(s)
@@ -1194,6 +1350,280 @@ class LivingLoop(unittest.TestCase):
             "the worker can construct an IN-MEMORY breaker — outages would "
             "stop accumulating where §5.1a(iii)'s intake surface reads them "
             "and the 911 interstitial would never fire")
+
+    # ── ARC-ζ · THE REAL MIND — the assembler, at its seams ──────────────
+    def _health_outcomes(self) -> list:
+        """The DURABLE breaker's rolling window, newest last. The one read
+        that can tell `durable_health` from an in-memory breaker: an
+        in-memory one leaves this table untouched forever.
+
+        **COUNTING IT WOULD NOT DO, and that is `ProviderHealth`'s own
+        semantics rather than a quirk of this fixture:** the window is capped
+        at `BREAKER["window"]` (10), so on a campus that has already been
+        busy the count stops growing while the CONTENT keeps changing. What
+        this witness reads is therefore the newest OUTCOME.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT outcomes FROM spine.provider_health "
+                        "WHERE provider = 'anthropic'")
+            row = cur.fetchone()
+        return list(row[0]) if row else []
+
+    def _close_the_circuit(self):
+        """Start from a KNOWN-CLOSED breaker.
+
+        **THE INTERFERENCE THIS AVOIDS IS ITSELF THE PROOF.** The dead-wire
+        witness's failures land in this same `spine.provider_health` row —
+        across two tests, two bundles and two connections — because the
+        breaker the assembler builds is the DURABLE one. An in-memory breaker
+        could not reach from one test into the next, and this method would
+        never have been needed. So the state is stated rather than inherited.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM spine.provider_health WHERE provider = %s",
+                        ("anthropic",))
+
+    def _runs(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT step, model_id, model_version, tokens_in, "
+                        "tokens_out, output FROM spine.ai_runs "
+                        "WHERE tenant_id = %s AND card_id = %s ORDER BY step",
+                        (T1, card_id))
+            return cur.fetchall()
+
+    def _assemble(self, fake, **kw):
+        """The production assembler, with the THREE values no ratified row
+        carries yet supplied by the witness — a fictional model name, the
+        rehearsal's stub prompts, and a window. Everything else it derives
+        itself: the key from the environment, the release from
+        `spine.releases`, the call from `router.build_call`, the breaker from
+        `worker.durable_health`."""
+        with _key(FICTIONAL_KEY):
+            return worker.assemble_understanding(
+                self.conn,
+                model=("fictional-sonnet", "alias"),
+                prompts_for=lambda card_id: {s: f"prompt for {s}"
+                                             for s in STEPS},
+                window_at=lambda now: "business_hours",
+                host="127.0.0.1", port=fake.port, **kw)
+
+    def test_the_MIND_REFUSES_ITSELF_without_the_founders_funded_key(self):
+        """**UNCONFIGURED HONESTY, PRESERVED — the founder's own condition
+        on C3-1a** (*"unconfigured honesty preserved until his funded key
+        lands in the environment"*).
+
+        With no key the assembler builds NOTHING and says which ingredients
+        are missing, by name. It never reads the key's VALUE — only whether
+        the environment carries one — and `build_call` reads it straight from
+        the environment at build time, so no committed file anywhere can hold
+        it (`SPINE_SESSION_SECRET`'s law, applied identically).
+        """
+        with _key(None):
+            gaps = worker.understanding_gaps(self.conn)
+            self.assertEqual(gaps[0], KEY_ENV, gaps)
+            self.assertIsNone(
+                worker.assemble_understanding(self.conn),
+                "the assembler built a mind with no funded key")
+        # AND THE BEAT IS EXACTLY THE SHAPE IT IS TODAY: the organ says
+        # `unconfigured` and drives nothing — never a zero that reads like a
+        # quiet campus.
+        out = worker.beat(self.conn, tenant_id=T1, understanding=None, now=NOW)
+        self.assertIn("unconfigured", out["understanding"])
+        self.assertEqual(out["errors"], {})
+
+    def test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet(self):
+        """The measured truth this arc found, held as a guard so it cannot be
+        forgotten: with a key in the environment the mind STILL does not
+        assemble, because three of its ingredients have no ratified source in
+        this repo — the per-step model (`router.py`: *"per-step model choice
+        … are founder-RATIFIED ROWS (`ai_model_routing`)"* — no such table
+        exists), the prompt text (none anywhere in `packages/`), and the
+        calendar window (the vocabulary is seeded; the CLOCK that decides
+        which window it is now exists only as English in a node label).
+
+        The taxonomy release is NOT in that list, and that is the point of
+        the distinction: `issue-taxonomy/v0` IS ratified (0005, D-058), so
+        the assembler reads it rather than asking for it.
+        """
+        with _key(FICTIONAL_KEY):
+            gaps = worker.understanding_gaps(self.conn)
+        self.assertEqual(gaps, ["prompts", "model", "calendar_window"], gaps)
+        self.assertNotIn("taxonomy_release", gaps)
+
+    def test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER(self):
+        """**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit
+        `build_call`'s loopback `host=` with a key in the environment and the
+        call is built against `api.anthropic.com` — a real, BILLED call on the
+        founder's key, with every gate still green. `packages/spine/tests/
+        __init__.py` arms a process-wide tripwire on `socket.socket.connect`
+        before any test module is imported; this is the drive that proves it
+        catches the exact mistake, through the production assembler, not
+        through a scan of the source that could be worded around.
+        """
+        # (a) DETERMINISTIC, DNS-FREE AND EGRESS-FREE EVEN WHEN IT FAILS:
+        # 192.0.2.1 is RFC 5737 TEST-NET-1, which is never routed to a real
+        # host — so a DISARMED tripwire (the sabotage that proves this guard
+        # is load-bearing) reaches nobody, and the short timeout makes it fail
+        # in a fifth of a second instead of hanging.
+        sock = socket.socket()
+        sock.settimeout(0.2)
+        self.addCleanup(sock.close)
+        with self.assertRaises(RuntimeError) as literal:
+            sock.connect(("192.0.2.1", 443))
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(literal.exception))
+        # (b) THE REAL MISTAKE: a witness that forgets `host=`. The bundle
+        # assembles happily — the registry endpoint is the LAWFUL production
+        # target — and the wire is what refuses.
+        with _key(FICTIONAL_KEY):
+            astray = worker.assemble_understanding(
+                self.conn, model=("fictional-sonnet", "alias"),
+                prompts_for=lambda card_id: {s: f"prompt for {s}"
+                                             for s in STEPS},
+                window_at=lambda now: "business_hours")
+        self.assertIsNotNone(astray)
+        with self.assertRaises(RuntimeError) as caught:
+            astray.call("u1", "prompt for u1", lambda: None)
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
+
+    def test_a_MALFORMED_MODEL_SHAPE_is_REFUSED_not_unpacked(self):
+        """`_seal` does `model_id, model_version = model_for(step)`, so a bare
+        two-character string unpacks into two ONE-CHARACTER columns of a row
+        that cannot be repaired. The guard is the loud refusal that stops it,
+        and an unwitnessed guard is one a later hand deletes."""
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        for bad in ("ab", ("only-one",), ("model", ""), ["model", "v1"]):
+            with self.subTest(model=bad), _key(FICTIONAL_KEY):
+                with self.assertRaises(ValueError) as caught:
+                    worker.assemble_understanding(
+                        self.conn, model=bad,
+                        prompts_for=lambda card_id: {s: f"prompt for {s}"
+                                                     for s in STEPS},
+                        window_at=lambda now: "business_hours",
+                        host="127.0.0.1", port=fake.port)
+                self.assertIn("(model_id, model_version)",
+                              str(caught.exception))
+
+    def test_the_ASSEMBLED_MIND_drives_a_BEAT_over_a_REAL_WIRE(self):
+        """**THE ARC ITSELF: the worker's understanding seam, wired to the
+        REAL call factory, driving a real beat end to end.**
+
+        Nothing here is stubbed above the socket. `assemble_understanding`
+        builds the call through `router.build_call` → `make_anthropic_call` →
+        `client.stream_call`; the answer comes back over a real TCP
+        connection as documented SSE frames; the usage the provider reported
+        is read out by `provider._assemble` and sealed into `spine.ai_runs`.
+        That last fact is what makes D5 piece 1's ceiling see real money —
+        left unthreaded, the breaker sums zeros forever.
+        """
+        self._close_the_circuit()
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        card = self._report("Loop Hall lost power again tonight and the "
+                            "outlets on the second floor are dead.")
+        mind = self._assemble(fake)
+        self.assertIsNotNone(mind, "the assembler refused a complete bundle")
+
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["understanding"]["failures"], [])
+        self.assertGreaterEqual(out["understanding"]["understood"], 1)
+
+        runs = self._runs(card)
+        self.assertEqual([r[0] for r in runs], list(STEPS),
+                         "the eight U-steps did not all seal")
+        for step, model_id, model_version, t_in, t_out, output in runs:
+            self.assertEqual(model_id, "fictional-sonnet")
+            self.assertEqual(model_version, "alias")
+            # THE PROVIDER'S OWN NUMBERS, off the wire — not a fabricated
+            # zero and not a NULL. A bare-dict fake seals NULLs here; only a
+            # real `CallResult` from a real stream carries these.
+            self.assertEqual((t_in, t_out), (11, 7), step)
+            self.assertNotIn("cause", output, f"{step} abstained: {output}")
+        self.assertGreaterEqual(fake.connections, len(STEPS))
+        # AND THE CARD MOVED THE WHOLE WAY on what a real model said: off
+        # `received`, understood, routed, and OWNED by a named desk — the
+        # same end state the stubbed story reaches, reached here over a
+        # socket.
+        self.assertEqual(self._card_state(card), ("active", "owner_assigned"))
+
+    def test_a_DEAD_WIRE_is_recorded_by_the_DURABLE_breaker(self):
+        """**P5 DISCHARGED, AND THIS IS THE READ THAT PROVES IT.**
+        `durable_health` said in its own docstring that its obligation was
+        *"discharged by a witness's constructor, not by a production
+        assembler — said plainly because there is no assembler yet"*. There
+        is one now, and it calls THIS function: the outcomes of a dead
+        provider land in `spine.provider_health`, the shared table
+        `api/app.py::_safety_line_elevated` reads to decide whether §5.1a(iii)
+        elevates the 911 line. A fresh in-memory breaker would leave the
+        table exactly as it found it — which is the whole hole Q-14 exists
+        to abolish, and it is what this assertion catches.
+        """
+        self._close_the_circuit()
+        fake = FakeProvider()
+        fake.close()                      # the wire is dead before we call it
+        mind = self._assemble(fake)
+        self.assertIsNotNone(mind)
+        self._report("The annex lights are out and the door will not open.")
+
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        self.assertEqual(out["errors"], {})
+        outcomes = self._health_outcomes()
+        self.assertTrue(
+            outcomes,
+            "a refused provider recorded NOTHING in spine.provider_health — "
+            "the assembler is not handing the pipeline the DURABLE breaker")
+        self.assertIs(
+            outcomes[-1][0], False,
+            f"the refusal was recorded as a SUCCESS: {outcomes[-1]!r}")
+
+    def test_the_SPEND_CEILING_refuses_BEFORE_anything_reaches_the_wire(self):
+        """**D5 piece 1, consulted by the assembled mind** — the $200/mo
+        ceiling ratified in 0080 (slate I). `_run_pass` asks
+        `spend_ceiling_reached` BEFORE any model call, so an over-budget
+        campus abstains WHOLE in front of a named human and spends nothing.
+
+        **THE DRIVE IS THE CEILING SIDE OF `spend >= ceiling`, DELIBERATELY.**
+        `spine.ai_runs` is immutable at rest (0007 R4), so a witness that
+        seeded spend to cross a $200 wall could never un-seed it — every
+        later pass on this campus would abstain forever. Lowering the
+        ratified row and restoring it exercises the same predicate and leaves
+        the record as it found it.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            ratified = cur.fetchone()[0]
+
+        def restore():
+            with self.conn.cursor() as cur2:
+                cur2.execute("UPDATE spine.send_policy SET value = %s "
+                             "WHERE policy_key = 'ai_spend_ceiling'",
+                             (json.dumps(ratified),))
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'ai_spend_ceiling'",
+                        (json.dumps({**ratified, "usd_month": 0}),))
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        card = self._report("The east stair light is flickering badly.")
+        mind = self._assemble(fake)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+
+        self.assertEqual(out["errors"], {})
+        self.assertGreaterEqual(out["understanding"]["to_a_human"], 1)
+        self.assertEqual(
+            fake.connections, 0,
+            "a card over the ratified ceiling still reached the provider")
+        runs = self._runs(card)
+        self.assertEqual([r[0] for r in runs], list(STEPS))
+        for step, _m, _v, t_in, t_out, output in runs:
+            self.assertEqual(output.get("cause"), "spend_ceiling", step)
+            # An abstained run records NO tokens — it must add nothing to the
+            # sum that gates the next pass.
+            self.assertEqual((t_in, t_out), (None, None), step)
 
 
 def _boom(*_args, **_kwargs):
