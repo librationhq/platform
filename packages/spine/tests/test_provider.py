@@ -60,33 +60,81 @@ class _FakeAnthropic:
         threading.Thread(target=self._serve, daemon=True).start()
 
     def _serve(self):
-        # Like test_client's `_Server`: serve once and let the connection
-        # be reclaimed. Closing it eagerly here RESET the stream mid-read
-        # (unread request bytes → RST, not FIN) — a fake that hangs up on
-        # the client it is meant to answer.
+        # **DRAIN BEFORE CLOSING** — the law `test_client.py`'s `_Server`
+        # already carries, and the root of the gate's recurring
+        # `ConnectionResetError: [Errno 54]`. `http.client` sends headers
+        # and body in TWO `send()` calls and this handler does ONE
+        # `recv`, so the body is often still unread — and closing a
+        # socket with unread data sends **RST, not FIN**, which discards
+        # the client's still-buffered response mid-read.
+        #
+        # DELETING THE EAGER `close()` WAS NOT THE CURE, MEASURED: `c` is
+        # a local, so it is reclaimed at scope exit and the RST simply
+        # moved a few microseconds later — turning a deterministic break
+        # into a flake. A probe mirroring this handler byte for byte,
+        # closing NOTHING explicitly, still left unread request bytes on
+        # **7%** of connections and still reset the client. Across the
+        # three shipped wire cases at tip: **12/900 (1.33%) idle,
+        # 95/3600 (2.64%) under a CPU squeeze — and 0/8100 after this
+        # drain.** A harness bug, but `npm run gate` is the success
+        # condition and it was nondeterministic.
+        #
+        # **RE-MEASURED INDEPENDENTLY (2026-08-14), APPENDED RATHER THAN
+        # REWRITTEN — the numbers above are this commit's own and the
+        # ones below are a second lens's.** Under a 10-/12-way squeeze
+        # the door measured **12/2700 = 0.44% pre-cure, 0/2700 post** —
+        # and **all twelve were HERE**, in this file's two `_FakeAnthropic`
+        # cases. Zero appeared in `test_openai_adapter.py`'s wire case
+        # across 900 samples of it. So the rate is real and this handler
+        # is where it was measured; the identically-shaped drain in the
+        # OpenAI-side fake is **PROPHYLACTIC** — same shape, same law, no
+        # observed flake of its own. Measured-versus-inherited, said
+        # plainly, because a cure that borrows another case's evidence is
+        # a claim nobody checked.
         try:
             c, _ = self.sock.accept()
         except OSError:
             return
-        c.recv(65536)
-        c.sendall(_HEAD)
-        c.sendall(_frame({"type": "message_start", "message": {
-            "id": "msg_1",
-            "usage": {"input_tokens": self._in, "output_tokens": 1}}}))
-        c.sendall(_frame({"type": "content_block_start", "index": 0,
-                          "content_block": {"type": "text", "text": ""}}))
-        # the model's answer streamed in two text deltas, as it really is.
-        half = len(self._text) // 2
-        for piece in (self._text[:half], self._text[half:]):
-            c.sendall(_frame({"type": "content_block_delta", "index": 0,
-                              "delta": {"type": "text_delta", "text": piece}}))
-            time.sleep(0.01)
-        c.sendall(_frame({"type": "content_block_stop", "index": 0}))
-        c.sendall(_frame({"type": "message_delta",
-                          "delta": {"stop_reason": "end_turn"},
-                          "usage": {"output_tokens": self._out}}))
-        c.sendall(_frame({"type": "message_stop"}))
-        c.sendall(b"0\r\n\r\n")
+        try:
+            c.recv(65536)
+            c.sendall(_HEAD)
+            c.sendall(_frame({"type": "message_start", "message": {
+                "id": "msg_1",
+                "usage": {"input_tokens": self._in, "output_tokens": 1}}}))
+            c.sendall(_frame({"type": "content_block_start", "index": 0,
+                              "content_block": {"type": "text", "text": ""}}))
+            # the model's answer streamed in two text deltas, as it
+            # really is.
+            half = len(self._text) // 2
+            for piece in (self._text[:half], self._text[half:]):
+                c.sendall(_frame({
+                    "type": "content_block_delta", "index": 0,
+                    "delta": {"type": "text_delta", "text": piece}}))
+                time.sleep(0.01)
+            c.sendall(_frame({"type": "content_block_stop", "index": 0}))
+            c.sendall(_frame({"type": "message_delta",
+                              "delta": {"stop_reason": "end_turn"},
+                              "usage": {"output_tokens": self._out}}))
+            c.sendall(_frame({"type": "message_stop"}))
+            c.sendall(b"0\r\n\r\n")
+        except OSError:
+            pass                                # the client hung up first
+        finally:
+            try:
+                # FIN first, so the client finishes and closes; then
+                # swallow whatever of the request is still queued, so the
+                # close below meets an EMPTY receive buffer and sends FIN
+                # rather than RST.
+                c.shutdown(socket.SHUT_WR)
+                while c.recv(65536):
+                    pass
+            except OSError:
+                pass
+            for s in (c, self.sock):            # single-shot: no lingering
+                try:                            # listener, no leaked fd
+                    s.close()
+                except OSError:
+                    pass
 
 
 class ProviderAssemblyTest(unittest.TestCase):

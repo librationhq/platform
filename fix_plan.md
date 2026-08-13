@@ -16,6 +16,62 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ THE VACUOUS-WITNESS HUNT + THE FLAKE'S ROOT CAUSE (this commit;
+> door ADMIT + six corrections closed). NO PRODUCTION LINE CHANGED — 8 test
+> files, +16 witnesses, and the proof got teeth where it had only prose.**
+> WHY THE ARC EXISTED: a guard that cannot fail is a lie that says "proven",
+> and the class had been caught THREE times by accident in three days (the
+> non-prime modulus · the alg-pin · the console setTimeout). This repo's own
+> scar is a FALSE PROOF (G-17), so the sweep turned the doors' sabotage
+> discipline inward: for each guard, delete the exact production line its
+> own name claims to hold — **GREEN means the guard is a lie.**
+> **78 hunts against 62 named guards → 14 FINDINGS.** Eight were claims the
+> code made with NO WITNESS AT ALL, five of those SECURITY claims, each
+> reproduced by the door with its consequence driven through production:
+> **a card-aligned export window verified `ok=True`** while silently omitting
+> an entire walk — its assessment AND the named human's approval (the one
+> artifact whose whole job is to be doubted) · **a forged card_merkle LEAF
+> rode inside a green proof** (the tamper moved the root, never a leaf) ·
+> **an expired session token returned a seated operator** (a captured cookie
+> was a seat forever, and every "a named human approved this" downstream is
+> signed by whoever holds it) · **HttpOnly/SameSite=strict were claimed in
+> three docstrings and witnessed by nothing** (a third-party page could drive
+> the approve route or the freeze switch in a signed-in operator's browser) ·
+> **a notice whose expiry passed under a hold drove its held rows onto the
+> wire** · plus the fence's claimant lock, the global-freeze leg, OIDC cl.4.
+> The other six were SUBSUMED legs — a leg covered by a sibling at the only
+> place it is driven (the alg-pin shape exactly). THE HONEST BOUNDARY: 71 of
+> 74 hunts came back RED — the suite is genuinely strong — and ~5% of tests
+> were mutated, chosen by covenant weight; **the untouched 95% is SILENCE,
+> NOT A PASS**, and the untouched families are named in the report.
+> **THE DOOR THEN HELD THE CURES TO THE ARC'S OWN THESIS** (mutate the named
+> line → RED; mutate a neighbour → must stay GREEN; prove each positive
+> control exercises the code): all 13 isolating, each reddening exactly one
+> test — and it returned six corrections, all closed, including one the
+> maker owned plainly: **its headline was true of the class and false of the
+> shape it shipped** (the green window is CARD-ALIGNED; that witness now
+> exists). Two more vacuous claims fell in the closing pass (`_rs256_ok`'s
+> length leg; two tautological assertions demoted to comments).
+> **THE GATE STOPS CRYING WOLF.** The ConnectionResetError that RED-ed the
+> one green gate four times in three days is root-caused: `http.client` sends
+> headers and body as two `send()`s, the fakes did one `recv()`, and closing
+> a socket with unread bytes makes the kernel send **RST, not FIN** —
+> discarding the client's buffered response mid-read. The previous "cure"
+> (deleting a `close()`) was the flake-MAKER: the local was reclaimed
+> microseconds later anyway, turning a deterministic break into a random one.
+> Cured by the drain law `test_client.py` already proved in August
+> (shutdown(SHUT_WR) → drain → close): **12/2700 → 0/2700 under a 10-way
+> squeeze**, all twelve in `_FakeAnthropic`; the adapter's drain is named
+> PROPHYLACTIC rather than borrowing a rate measured elsewhere. A leaked
+> listener socket (one bound port + fd per server, forever) closed with it.
+> **MY OWN ERROR, TWICE, RECORDED AS LAW:** I ran a mutation sweep concurrent
+> with other agents' oracles. File-disjointness is NOT enough when an arc's
+> METHOD is to break production source — and "the agent reported" is not
+> "the agent is terminated". **A mutating arc owns the whole tree until its
+> process is dead; anything else measures nothing.** The door caught it,
+> voided its own baseline, and re-measured in an isolated clone — which is
+> the shape any future mutation work should use from the start.
+>
 > **✅ C3-1c — THE T1 IdP CROSSING LANDED (this commit; TWO doors REFUSED →
 > cures → a third verify-door ADMIT). THE FIRST REALNESS CROSSING IS MADE.**
 > OIDC authorization-code on session.py's seam: the IdP replaces ONLY the

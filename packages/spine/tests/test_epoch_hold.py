@@ -21,6 +21,15 @@ authorization is re-derived and compared against what was signed:
     signed for, which is the count E9.2's threshold binds;
   * the freezes — redundantly with `_move`'s legs, because a loud refusal
     at the notice's head beats four hundred quiet ones at the rows.
+  * **the EXPIRY — the leg this list left out, appended 2026-08-14 rather
+    than rewritten.** `dispatch.py::verify_hold_epoch` names it FIRST
+    ("the leg canon's list does not name and the ARC-δ door proved was
+    missing"): a held row does not outlive the clock a named human set on
+    the notice it belongs to. The list above was the code's own list at
+    the time and stopped being true when the leg landed; the mutation
+    sweep found the WITNESS missing for the same reason the list was —
+    nothing in this module, `test_send_deferral` or `test_q34_q35` went
+    RED when the leg was deleted.
 
 **WHAT IS DELIBERATELY NOT RE-CHECKED, AND WHY IT IS NOT A HOLE:** the
 graph-release leg. The fence's release compare exists to catch a NEW
@@ -313,7 +322,10 @@ class LegWitnesses(unittest.TestCase):
                     "(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                     (T1, rid, cls.ontology,
                      '{"source":"synthetic fixture","ingestion_run":"q33l"}'))
-            for sfx in ("state", "frz", "kind"):
+            # "gfrz"/"expy" seat the 2026-08-14 isolating witnesses — a
+            # space of their own, because a witness borrowing another
+            # test's space is a witness whose subject is not its own.
+            for sfx in ("state", "frz", "kind", "gfrz", "expy"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -391,9 +403,149 @@ class LegWitnesses(unittest.TestCase):
                 "witness')", (T1, notice, ref, phone))
         return notice
 
+    def test_the_HEADS_OWN_FREEZE_LEG_refuses_DIRECTLY_BOTH_HALVES(self):
+        """**THE ISOLATING WITNESS FOR THE SIBLING BELOW, and it is not
+        optional here.** `test_the_FREEZE_leg_refuses_at_the_HEAD_and_
+        records` drives `release_deferred`, and `_move` carries its OWN
+        freeze legs at the rows — so the sweep refuses either way.
+        Measured 2026-08-14: neutering `verify_hold_epoch`'s
+        `if grow[0]["frozen"] or (trow and trow[0])` left that test GREEN.
+        A leg 'DELIBERATELY redundant' is still a leg, and a redundancy
+        nothing can distinguish is not a measurement.
+
+        This calls `verify_hold_epoch` DIRECTLY, so nothing stands behind
+        it, and it drives the TWO HALVES SEPARATELY — the campus switch
+        and the platform switch — because a half covered by its sibling
+        half is the same hole one level down. Each half is thrown with the
+        other verifiably OPEN, and the refusal must NAME which switch it
+        read: a message saying "tenant" while the GLOBAL switch is the
+        live one is a false record handed to the operator.
+
+        RED-first (2026-08-14): with the leg neutered, both halves return
+        None and both `assertRaises` blocks fail.
+        """
+        from packages.spine.notify.dispatch import (EpochStale,
+                                                    verify_hold_epoch)
+        notice = self._held_notice_leg("gfrz", "+15550184")
+
+        def _tenant(frozen):
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenant_send_freeze SET "
+                            "frozen = %s WHERE tenant_id = %s AND "
+                            "frozen <> %s", (frozen, T1, frozen))
+                if frozen and cur.rowcount == 0:
+                    cur.execute("INSERT INTO spine.tenant_send_freeze "
+                                "(tenant_id, frozen) VALUES (%s, true) "
+                                "ON CONFLICT (tenant_id) DO NOTHING", (T1,))
+
+        def _global(frozen):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.send_policy SET value = "
+                    "jsonb_set(value,'{frozen}',%s::jsonb) "
+                    "WHERE policy_key = 'global_send_freeze' "
+                    "AND (value->>'frozen')::boolean <> %s",
+                    (json.dumps(frozen), frozen))
+
+        # ① the CAMPUS half alone.
+        _tenant(True)
+        try:
+            with self.assertRaises(
+                    EpochStale,
+                    msg="the head let a held notice through with the CAMPUS "
+                        "freeze live — the loud refusal at the notice head "
+                        "is gone, and only `_move`'s four hundred quiet "
+                        "row-level ones remain") as caught:
+                verify_hold_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        finally:
+            _tenant(False)
+        self.assertIn("tenant send FREEZE", str(caught.exception),
+                      "the campus switch was live and the head named some "
+                      "other refusal — or named the wrong switch")
+
+        # ② the PLATFORM half alone, with the campus switch OPEN and said
+        #    so rather than assumed.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COALESCE(frozen,false) FROM "
+                        "spine.tenant_send_freeze WHERE tenant_id = %s",
+                        (T1,))
+            row = cur.fetchone()
+        self.assertFalse(row and row[0],
+                         "the campus switch is still thrown — half ② would "
+                         "pass on half ①'s leg and prove nothing")
+        _global(True)
+        try:
+            with self.assertRaises(
+                    EpochStale,
+                    msg="the head let a held notice through with the "
+                        "PLATFORM freeze live — a held send outlived the "
+                        "kill switch an operator throws when something is "
+                        "wrong everywhere") as caught2:
+                verify_hold_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        finally:
+            _global(False)
+        self.assertIn("GLOBAL send FREEZE", str(caught2.exception),
+                      "the platform switch was live and the head did not "
+                      "name it — the operator would read the wrong switch")
+
+    def test_an_EXPIRY_THAT_PASSED_UNDER_THE_HOLD_refuses_AT_THE_HEAD(self):
+        """**THE LEG THIS FILE'S OWN HEADER NEVER LEARNED.** The module
+        docstring above lists what `verify_hold_epoch` re-verifies —
+        state, token, cap, freezes — and the EXPIRY is not in it, while
+        `dispatch.py::verify_hold_epoch` lists it FIRST ("the leg canon's
+        list does not name and the ARC-δ door proved was missing").
+        Measured 2026-08-14: neutering that leg left every test in this
+        module, in `test_send_deferral` and in `test_q34_q35` GREEN — the
+        leg had NO witness anywhere.
+
+        A held row must not outlive the clock a named human set on the
+        notice it belongs to: a notice expires at midnight, its rows are
+        held until morning, and the sweeper must not drive them at 08:00
+        with guidance the institution has already said is over. The
+        `expire_due_notices` sweeper is the ENDING act and cannot cover
+        this half — the two are complementary — so this leg is the only
+        thing between a passed clock and a wire.
+
+        Direct, so nothing stands behind it, and the ONLY defect in the
+        world it builds is the clock: state `dispatching`, token live,
+        cap intact, both switches open.
+
+        RED-first (2026-08-14): with the leg neutered this returns None
+        and the `assertRaises` fails.
+        """
+        from packages.spine.notify.dispatch import (EpochStale,
+                                                    verify_hold_epoch)
+        notice = self._held_notice_leg("expy", "+15550185")
+        # the epoch stands before the clock moves — so the refusal below
+        # is the CLOCK's and not some leg that was already broken.
+        verify_hold_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET expiry = now() - "
+                        "interval '1 minute' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, notice))
+        with self.assertRaises(
+                EpochStale,
+                msg="a held row outlived the expiry a NAMED HUMAN set on "
+                    "its notice — the sweeper would drive it in the morning "
+                    "and reach people with guidance the institution has "
+                    "already said is over") as caught:
+            verify_hold_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        self.assertIn("passed under the hold", str(caught.exception),
+                      "a held row outlived the named human's own clock, or "
+                      "some other leg refused and this witness proves "
+                      "nothing about the expiry")
+
     def test_the_FREEZE_leg_refuses_at_the_HEAD_and_records(self):
         """The head's freeze leg is DELIBERATELY redundant with `_move`'s
-        — this witnesses the head's own refusal and its record."""
+        — this witnesses the head's own refusal and its record.
+
+        **WHAT IT ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION SWEEP
+        (kept, annotated, never weakened):** that the SWEEP refuses and
+        RECORDS under a live campus freeze. It cannot tell the head's leg
+        from `_move`'s — neutering the head's leg leaves it GREEN — so the
+        "at the HEAD" half of its name is held by
+        `test_the_HEADS_OWN_FREEZE_LEG_refuses_DIRECTLY_BOTH_HALVES`
+        above. The recording half is this test's own and stays here."""
         notice = self._held_notice_at("space-q33l-frz", "frz", "+15550182")
         # the throw ASKS FIRST (`AND NOT frozen`, `DO NOTHING`), because
         # 0083 refuses by name a write that puts the switch where it

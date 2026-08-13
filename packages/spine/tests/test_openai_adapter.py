@@ -271,30 +271,68 @@ class OpenAIWire(unittest.TestCase):
         port = srv.getsockname()[1]
 
         def serve():
-            # test_provider's house style: serve once, no eager close.
+            # Serve once, then DRAIN BEFORE CLOSING — `test_client.py`'s
+            # `_Server` law, mirrored in `test_provider.py`'s
+            # `_FakeAnthropic`. `http.client` sends headers and body in
+            # TWO `send()` calls and this handler does ONE `recv`, so
+            # closing on the unread remainder sends RST, not FIN, and
+            # discards the client's still-buffered response mid-read:
+            # the gate's recurring `ConnectionResetError [Errno 54]`,
+            # measured at 1.33% of wire cases idle / 2.64% under load.
+            #
+            # **THAT LAST CLAUSE ATTRIBUTED SOMEBODY ELSE'S MEASUREMENT TO
+            # THIS CASE, corrected 2026-08-14 by appending rather than
+            # rewriting.** The rates it quotes were measured across the
+            # wire cases as a group, and an independent re-run localised
+            # them: **12/2700 = 0.44% pre-cure under a 10-/12-way squeeze,
+            # 0/2700 post — ALL TWELVE in `test_provider.py`'s two
+            # `_FakeAnthropic` cases, and ZERO here across 900 samples of
+            # this case.** So THIS drain is **PROPHYLACTIC**: the same
+            # handler shape under the same law, cured because the law is
+            # the law, not because this socket was ever observed to reset.
+            # The measured case is `test_provider.py`; a comment that let
+            # a borrowed number read as this case's own was presumed shown
+            # as confirmed, one file over.
             try:
                 c, _ = srv.accept()
             except OSError:
                 return
-            c.recv(65536)
-            c.sendall(HEAD)
-            c.sendall(frame({"id": "c1", "object": "chat.completion.chunk",
-                             "model": "kimi-k3", "choices": [
-                                 {"index": 0, "delta": {"role": "assistant",
-                                                        "content": ""},
-                                  "finish_reason": None}]}))
-            c.sendall(frame({"model": "kimi-k3", "choices": [
-                {"index": 0, "delta": {"reasoning_content": "hm"},
-                 "finish_reason": None}]}))
-            c.sendall(frame({"model": "kimi-k3", "choices": [
-                {"index": 0, "delta": {"content": "{\"ok\": true}"},
-                 "finish_reason": None}]}))
-            # Moonshot shape: usage rides the finish_reason chunk.
-            c.sendall(frame({"model": "kimi-k3", "choices": [
-                {"index": 0, "delta": {}, "finish_reason": "stop",
-                 "usage": {"prompt_tokens": 19, "completion_tokens": 13}}]}))
-            c.sendall(chunk(b"data: [DONE]\n\n"))
-            c.sendall(b"0\r\n\r\n")
+            try:
+                c.recv(65536)
+                c.sendall(HEAD)
+                c.sendall(frame({"id": "c1",
+                                 "object": "chat.completion.chunk",
+                                 "model": "kimi-k3", "choices": [
+                                     {"index": 0,
+                                      "delta": {"role": "assistant",
+                                                "content": ""},
+                                      "finish_reason": None}]}))
+                c.sendall(frame({"model": "kimi-k3", "choices": [
+                    {"index": 0, "delta": {"reasoning_content": "hm"},
+                     "finish_reason": None}]}))
+                c.sendall(frame({"model": "kimi-k3", "choices": [
+                    {"index": 0, "delta": {"content": "{\"ok\": true}"},
+                     "finish_reason": None}]}))
+                # Moonshot shape: usage rides the finish_reason chunk.
+                c.sendall(frame({"model": "kimi-k3", "choices": [
+                    {"index": 0, "delta": {}, "finish_reason": "stop",
+                     "usage": {"prompt_tokens": 19,
+                               "completion_tokens": 13}}]}))
+                c.sendall(chunk(b"data: [DONE]\n\n"))
+                c.sendall(b"0\r\n\r\n")
+            except OSError:
+                pass                            # the client hung up first
+            finally:
+                try:
+                    c.shutdown(socket.SHUT_WR)
+                    while c.recv(65536):
+                        pass
+                except OSError:
+                    pass
+                try:
+                    c.close()
+                except OSError:
+                    pass
 
         threading.Thread(target=serve, daemon=True).start()
         os.environ["MOONSHOT_API_KEY"] = "fake-key-for-the-local-wire"

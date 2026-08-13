@@ -178,9 +178,168 @@ class SessionSeamTest(unittest.TestCase):
     def test_a_cross_tenant_token_is_refused(self):
         # A token minted for another campus is not this seat's — the console is
         # bound to SPINE_TENANT_ID and a foreign tid never reaches a row read.
+        #
+        # **WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION SWEEP
+        # (kept, annotated, never weakened):** that a foreign-tid token is
+        # REFUSED — and the seat lookup refuses it anyway, because
+        # `_SEAT_SELECT` filters on this console's own tenant and a random
+        # uuid backs no row here. Deleting `if token_tenant != tenant_id`
+        # left this GREEN. The half the leg exists for — "checked BEFORE the
+        # connection so a cross-tenant token costs nothing and cannot probe"
+        # — is held by
+        # `test_a_cross_tenant_token_NEVER_REACHES_THE_DATABASE` below.
         foreign = mint_token(str(uuid.uuid4()),
                              "00000000-0000-4000-8000-0000000000ff")
         self.assertEqual(self._whoami_with(foreign).status_code, 401)
+
+    def test_a_cross_tenant_token_NEVER_REACHES_THE_DATABASE(self):
+        """**THE ISOLATING WITNESS: the tenant leg is about WHERE the
+        refusal happens, and only a call-count can see that.**
+        `_resolve_operator` says it out loud — *"Checked BEFORE the
+        connection so a cross-tenant token costs nothing and cannot
+        probe"* — and the sibling above cannot tell a refusal at the
+        tenant check from one at the row read, because both answer the
+        same flat 401.
+
+        WHY THE PLACE MATTERS: this guard fronts the whole acting plane
+        and takes its only input from an attacker-controlled cookie. A
+        foreign token that reaches a connection turns an unauthenticated
+        request into a database round-trip — a free amplification lever,
+        and a timing channel that answers "is this id seated here?" from
+        outside.
+
+        THE POSITIVE CONTROL IS WHAT MAKES IT ISOLATING: a SAME-tenant
+        ghost token — identical in every way except the `tid` — MUST
+        reach the connection. Without it the assertion would also pass on
+        a guard that never touched the database at all.
+
+        RED-first (2026-08-14): with the tenant leg deleted the foreign
+        token opens a connection and the first count is 1.
+        """
+        from unittest import mock
+
+        from packages.spine.api import session as session_mod
+
+        real_conn, calls = session_mod._conn, []
+
+        def _counting_conn(*a, **kw):
+            calls.append(1)
+            return real_conn(*a, **kw)
+
+        foreign = mint_token(str(uuid.uuid4()),
+                             "00000000-0000-4000-8000-0000000000ff")
+        native = mint_token(str(uuid.uuid4()), db_util.TENANT)
+        with mock.patch.object(session_mod, "_conn", _counting_conn):
+            self.assertEqual(self._whoami_with(foreign).status_code, 401)
+            self.assertEqual(
+                calls, [],
+                "a token for ANOTHER campus reached the database — the "
+                "acting-plane guard let an unauthenticated cookie buy a "
+                "connection, which is the probe the leg exists to refuse")
+            self.assertEqual(self._whoami_with(native).status_code, 401)
+            self.assertEqual(
+                len(calls), 1,
+                "the SAME-tenant ghost did not reach the database either — "
+                "so the assertion above proves nothing about the tenant leg")
+
+    def test_an_EXPIRED_session_token_is_refused(self):
+        """**THE EXPIRY LEG OF `_verify_token`, WHICH ITS OWN DOCSTRING
+        CLAIMS AND NOTHING WITNESSED.** *"the signed payload, or None for
+        anything not currently valid — a wrong signature, a tampered
+        payload, a malformed token, or an EXPIRED one."* Measured
+        2026-08-14: weakening `exp < time.time()` out of that check left
+        every test in this module GREEN.
+
+        WHAT IT COSTS: a session is a bearer credential. Without the
+        expiry leg a cookie captured once — a shared machine, a stale
+        browser profile, a log line — is a seat FOREVER, and every
+        "a named human approved this" downstream is signed by whoever
+        holds it. The TTL is the only thing that ever ends a session that
+        was never logged out.
+
+        THE ISOLATION IS THE PAIR: the same real, seated operator, the
+        same signing secret, the same everything — one token minted NOW
+        (must be accepted) and one minted a full TTL + a minute ago (must
+        be refused). The only difference between the two calls is the
+        clock.
+
+        RED-first (2026-08-14): with the expiry comparison removed the
+        stale token answers 200.
+        """
+        import base64
+        import json
+        import time
+
+        from packages.spine.api.session import SESSION_TTL_SECONDS
+
+        # a REAL seated operator, taken from the session the server itself
+        # minted — a fabricated id would be refused by the directory and
+        # the witness would prove nothing about the clock.
+        r = self._sign_in()
+        self.assertEqual(r.status_code, 200, r.text)
+        msg = r.cookies[SESSION_COOKIE].split(".")[0]
+        seated = json.loads(base64.urlsafe_b64decode(
+            msg + "=" * (-len(msg) % 4)))["op"]
+
+        now = int(time.time())
+        fresh = mint_token(seated, db_util.TENANT, now=now)
+        self.assertEqual(
+            self._whoami_with(fresh).status_code, 200,
+            "the control token was refused — the refusal below would then "
+            "prove nothing about the expiry")
+        stale = mint_token(seated, db_util.TENANT,
+                           now=now - SESSION_TTL_SECONDS - 60)
+        self.assertEqual(
+            self._whoami_with(stale).status_code, 401,
+            "an EXPIRED session token was accepted — a cookie captured "
+            "once would be a seat forever, and every approval it signs "
+            "would name a human who was not there")
+
+    def test_the_session_cookie_is_HTTPONLY_and_SAMESITE_STRICT(self):
+        """**THE COOKIE'S OWN FLAGS, claimed in three docstrings and
+        witnessed by nothing.** `session.py` says it twice — *"HttpOnly
+        (below), so page script can neither read nor exfiltrate it"* and
+        *"the cookie is set HttpOnly + SameSite=strict"* — and the flow
+        cookie's `lax` is contrasted with it as a deliberate difference.
+        Measured 2026-08-14: setting `httponly=False, samesite="none"`
+        left every test in this module GREEN.
+
+        WHAT IT COSTS: without HttpOnly, any script that ever runs on the
+        console origin reads the seat's bearer credential; without
+        SameSite=strict, any other site can drive a state-changing
+        console act in a signed-in operator's browser — the approve
+        route, the freeze switch — with the operator never seeing it.
+        Those are the two acts this system's whole covenant is built on
+        being a NAMED HUMAN'S OWN.
+
+        Asserted on the raw `Set-Cookie` header rather than the cookie
+        jar, because the jar keeps the value and discards exactly the
+        attributes this test is about.
+        """
+        r = self._sign_in()
+        self.assertEqual(r.status_code, 200, r.text)
+        raw = [v for k, v in r.headers.items()
+               if k.lower() == "set-cookie" and v.startswith(SESSION_COOKIE)]
+        self.assertEqual(len(raw), 1,
+                         f"login did not set exactly one {SESSION_COOKIE} "
+                         f"cookie: {raw}")
+        # **TOKENS, NOT A SUBSTRING (the door's F7, 2026-08-14).** The
+        # first cut used `assertIn` against the raw header, so
+        # `path=/anything` satisfied `"path=/"` and a narrowed cookie
+        # would have passed unnoticed. Splitting on ';' compares whole
+        # attributes, which is what the law is about.
+        attrs = [a.strip().lower() for a in raw[0].split(";")]
+        self.assertIn("httponly", attrs,
+                      "the session cookie is readable by page script — an "
+                      "XSS anywhere on this origin is the operator's seat")
+        self.assertIn("samesite=strict", attrs,
+                      "the session cookie rides cross-site requests — a "
+                      "third-party page could drive an approval or the "
+                      "freeze switch in a signed-in operator's browser")
+        self.assertIn("path=/", attrs,
+                      f"the session cookie is not scoped to the whole "
+                      f"origin — a narrowed Path silently un-authenticates "
+                      f"every route outside it: {attrs}")
 
     def test_a_validly_signed_token_with_a_NON_UUID_op_refuses_FLAT_not_500(self):
         # The auth door's F1: a signed `op` is not a well-formed one. A non-UUID

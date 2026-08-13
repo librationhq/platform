@@ -431,6 +431,42 @@ class OidcCrossingTest(unittest.TestCase):
         # never fires for a single audience).
         self._assert_flat_401(self._cross(extra={"azp": "some-other-client"}))
 
+    def test_a_MULTI_AUDIENCE_token_with_NO_azp_is_REFUSED(self):
+        """**OIDC Core §3.1.3.7 cl.4, WHICH `validate_id_token`'s DOCSTRING
+        CLAIMS AND NOTHING WITNESSED.** *"a multi-audience token must carry
+        such an `azp` (cl.4)"* — measured 2026-08-14: deleting
+        `if len(audience) > 1 and azp != prov.client_id` left this whole
+        module GREEN. Its sibling `test_a_FOREIGN_azp_on_a_SINGLE_audience…`
+        drives cl.5 (an azp that is PRESENT and wrong); nothing drove the
+        token that carries NO azp at all, which is the only shape cl.4
+        exists for.
+
+        WHAT IT COSTS: a token an IdP minted for another relying party,
+        listing us in `aud` alongside them and naming nobody as the
+        authorized party, is a token addressed to someone else. Admitting
+        it seats a session on a credential this campus was never the
+        subject of — the named-human-in-the-loop principle failing at the
+        door, before any approval can even be asked for.
+
+        THE ISOLATION IS THE PAIR: the same multi-audience token WITH a
+        correct `azp` must still CROSS. So the refusal below is about the
+        missing `azp` and not about multi-audience tokens being refused
+        wholesale — a one-sided witness here would pass against a verifier
+        that simply rejected every plural `aud`, which is a different
+        (and wrong) law.
+
+        RED-first (2026-08-14): with the cl.4 leg deleted, the first half
+        answers 303 and `_assert_flat_401` fails.
+        """
+        self._assert_flat_401(
+            self._cross(aud=[CLIENT_ID, "some-other-relying-party"]))
+        r = self._cross(aud=[CLIENT_ID, "some-other-relying-party"],
+                        extra={"azp": CLIENT_ID})
+        self.assertEqual(r.status_code, 303, r.text)
+        self.assertIn(SESSION_COOKIE, r.cookies,
+                      "a multi-audience token that DOES name this client as "
+                      "the authorized party is lawful (cl.4) and must cross")
+
     def test_an_issuer_configured_WITH_A_TRAILING_SLASH_still_crosses(self):
         # The issuer identifier is an EXACT string in OIDC, and a provider
         # whose identifier really ends in `/` is a correct deployment this
@@ -797,6 +833,113 @@ class IdTokenVerifierTest(unittest.TestCase):
         sig = _rs256_sign(b"the-real-message")
         self.assertTrue(oidc._rs256_ok(b"the-real-message", sig, jwk))
         self.assertFalse(oidc._rs256_ok(b"the-real-messagf", sig, jwk))
+
+    def test_a_SIGNATURE_OF_THE_WRONG_LENGTH_is_refused(self):
+        """**THE IMMEDIATE NEIGHBOUR OF THE LEG I DID CATCH, and it was
+        vacuous too (the door's F4, 2026-08-14).** `_rs256_ok` opens with
+        `k = (n.bit_length() + 7) // 8` and `if len(signature) != k: return
+        False`. Delete that line and `test_session_oidc` stays 38/38 — the
+        length leg had no witness, in the very function this sweep
+        audited.
+
+        WHY IT IS NOT COSMETIC: RSASSA-PKCS1-v1_5 fixes the signature at
+        exactly k octets. Without the check, `int.from_bytes` happily
+        reads a LONGER string, and any number of leading zero bytes
+        yields the SAME integer — so one message gains an unbounded
+        family of byte-distinct signatures that all verify. It is the
+        same malleability the `s >= n` leg refuses, entering by the other
+        door, and it is why the two legs sit one line apart.
+
+        THE ISOLATION: one honest signature, asserted to verify; then the
+        SAME signature with a single leading zero byte. The integers are
+        asserted EQUAL, so the only difference the verifier can possibly
+        be reacting to is the length — that assertion is not decoration,
+        it is what makes the refusal attributable.
+
+        RED-first (2026-08-14): with `if len(signature) != k` deleted the
+        padded spelling verifies and `assertFalse` fails.
+        """
+        from packages.spine.api import oidc
+        jwk = {"kty": "RSA", "n": _int_b64u(_N), "e": _int_b64u(_E)}
+        message = b"a signature is exactly k octets"
+        honest = _rs256_sign(message)
+        self.assertTrue(oidc._rs256_ok(message, honest, jwk),
+                        "the honest signature does not verify — the refusal "
+                        "below would prove nothing")
+        padded = b"\x00" + honest
+        self.assertEqual(
+            int.from_bytes(padded, "big"), int.from_bytes(honest, "big"),
+            "the padded spelling is a different NUMBER, so a refusal below "
+            "could be the arithmetic rather than the length")
+        self.assertFalse(
+            oidc._rs256_ok(message, padded, jwk),
+            "a signature of the WRONG LENGTH verified: leading zero bytes "
+            "leave the integer unchanged, so this message now has an "
+            "unbounded family of byte-distinct signatures that all pass")
+
+    def test_an_OUT_OF_RANGE_SIGNATURE_SPELLING_is_refused(self):
+        """**ONE SIGNATURE PER MESSAGE — the `s >= n` leg, which the code
+        claims in a comment and nothing witnessed.** `_rs256_ok` says it:
+        *"s and s+n recover identically; refusing the out-of-range spelling
+        keeps one signature per message."* Measured 2026-08-14: deleting
+        `if s >= n: return False` left the whole module GREEN.
+
+        WHY IT IS NOT COSMETIC: `pow(s, e, n)` reduces mod n, so `s` and
+        `s + n` recover the SAME block. Without this leg a token has TWO
+        byte-distinct signatures that both verify — RSASSA-PKCS1-v1_5 is
+        specified as a DETERMINISTIC scheme precisely so it does not, and
+        anything downstream that ever keys, caches, de-duplicates or
+        blacklists a credential by its signature bytes would treat one
+        forged spelling as a different credential.
+
+        THE ISOLATION IS THE PAIR AND THE LENGTH: the malleable spelling is
+        the SAME length as the honest one (so the `len(signature) != k` leg
+        cannot be what refuses it), over the SAME message, under the SAME
+        key — and the honest spelling is asserted to VERIFY. The only
+        difference between the two calls is `s` vs `s + n`.
+
+        `s + n` must still fit in k bytes or the length leg would take it,
+        so the witness searches a few messages for one that does and says
+        so if it cannot find one — a witness that silently degraded into
+        "no candidate, nothing asserted" would be the shape this whole
+        sweep exists to refuse.
+
+        RED-first (2026-08-14): with `if s >= n` deleted, the malleable
+        spelling verifies and `assertFalse` fails.
+        """
+        from packages.spine.api import oidc
+        jwk = {"kty": "RSA", "n": _int_b64u(_N), "e": _int_b64u(_E)}
+        k = (_N.bit_length() + 7) // 8
+        message = malleable = None
+        for i in range(64):
+            candidate = b"one-spelling-per-message-%d" % i
+            s = int.from_bytes(_rs256_sign(candidate), "big")
+            if s + _N < 256 ** k:
+                message, malleable = candidate, (s + _N).to_bytes(k, "big")
+                break
+        self.assertIsNotNone(
+            message,
+            "no signature in 64 tries had room for the s+n spelling inside "
+            "k bytes — this witness asserted NOTHING, which is worse than "
+            "no witness at all")
+        honest = _rs256_sign(message)
+        # **TWO ASSERTIONS THAT USED TO SIT HERE COULD NOT FAIL, and the
+        # door struck them (F5, 2026-08-14): `len(malleable) ==
+        # len(honest)` is forced — both are `.to_bytes(k, "big")` — and
+        # `malleable != honest` is forced because N > 0. A guard that
+        # cannot fail is the exact thing this arc exists to refuse, so
+        # they are comments now rather than assertions wearing a guard's
+        # clothes.** What they were reaching for is real and IS enforced:
+        # the search above only accepts a candidate when `s + _N` fits in
+        # k bytes, so the length leg cannot be what refuses below.
+        self.assertTrue(oidc._rs256_ok(message, honest, jwk),
+                        "the honest signature does not verify — the refusal "
+                        "below would prove nothing")
+        self.assertFalse(
+            oidc._rs256_ok(message, malleable, jwk),
+            "an OUT-OF-RANGE signature spelling verified: s and s+n recover "
+            "identically, so this message now has two valid signatures and "
+            "the scheme is no longer deterministic")
 
     def test_a_SHORT_MODULUS_is_refused_however_valid_its_signature(self):
         """A 511-bit issuer key is a broken issuer, and the floor refuses it

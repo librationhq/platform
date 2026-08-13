@@ -65,7 +65,11 @@ class SendPolicy(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"q22"}'))
-            for sfx in ("small", "big", "frz", "gfrz", "bnd", "flp", "leg"):
+            # "gonly"/"gleg" seat the 2026-08-14 isolating witnesses for the
+            # PLATFORM switch — its own campus, because a witness borrowing
+            # another test's space is a witness whose subject is not its own.
+            for sfx in ("small", "big", "frz", "gfrz", "bnd", "flp", "leg",
+                        "gonly", "gleg"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -177,6 +181,18 @@ class SendPolicy(unittest.TestCase):
                         claimant="w-frz")
 
     def test_a_GLOBAL_freeze_REFUSES_between_claim_and_wire(self):
+        """**WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION
+        SWEEP (kept, annotated, never weakened):** it measures that the
+        claim→wire WINDOW is closed against a global throw — and that
+        property is held by the fence's OWN SQL leg
+        (`NOT COALESCE((SELECT … 'global_send_freeze'), true)`), not by
+        `current_epoch`'s Python read. Deleting the Python leg's global
+        half (`if gfreeze["frozen"] or tfrozen:` → `if tfrozen:`) left
+        this test GREEN. The TENANT sibling above does not have this hole
+        because it calls `current_epoch` DIRECTLY; the global one only
+        ever went through `proceed_to_wire`. The isolating twin is
+        `test_a_GLOBAL_freeze_REFUSES_AT_THE_RECOMPUTE_ITSELF` below.
+        """
         drafted, outbox = self._claimed_notice("gfrz", people=3)
         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="w-gfrz", lease_seconds=60)
@@ -185,6 +201,67 @@ class SendPolicy(unittest.TestCase):
         with self.assertRaises(EpochStale):
             proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
                             claimant="w-gfrz")
+
+    def test_a_GLOBAL_freeze_REFUSES_AT_THE_RECOMPUTE_ITSELF(self):
+        """**THE ISOLATING TWIN OF THE SIBLING ABOVE, and the asymmetry it
+        closes was a real hole.** `current_epoch` refuses outright on a
+        live freeze *at the claim AND at the wire* — this module's own
+        header says so — and the CLAIM half has no fence behind it: a
+        throw that lands before any worker claims is caught by this
+        Python read or by nothing at all.
+
+        So this drives the read DIRECTLY, with the TENANT switch verifiably
+        OPEN, so the ONLY defect in the world it builds is the GLOBAL
+        switch: the refusal must name GLOBAL, not merely "a freeze". Then
+        the claim itself is asserted to fail closed — the door a held
+        outbox row never reaches.
+
+        RED-first (2026-08-14): with the global half of
+        `if gfreeze["frozen"] or tfrozen:` removed, `current_epoch`
+        returns an epoch and both `assertRaises` blocks fail.
+        """
+        drafted, outbox = self._claimed_notice("gonly", people=3)
+        # the tenant switch is OPEN and said so, not assumed: setUp only
+        # lowers a raised one, and a witness that cannot see the sibling
+        # switch cannot claim to isolate this one.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COALESCE(frozen, false) FROM "
+                        "spine.tenant_send_freeze WHERE tenant_id = %s",
+                        (T1,))
+            row = cur.fetchone()
+        self.assertFalse(row and row[0],
+                         "the campus switch is thrown — this witness would "
+                         "pass on the TENANT leg and prove nothing about "
+                         "the GLOBAL one")
+        self._global_freeze(True)
+        with self.assertRaises(
+                EpochStale,
+                msg="`current_epoch` returned an epoch while the PLATFORM "
+                    "kill switch was live: the read that refuses at the "
+                    "CLAIM — where no fence stands behind it — does not "
+                    "see the global switch at all") as caught:
+            current_epoch(self.conn, tenant_id=T1,
+                          notice_id=drafted["notice_id"])
+        self.assertIn("GLOBAL", str(caught.exception),
+                      "the refusal did not name the GLOBAL switch — either "
+                      "some other leg refused, or the read named the wrong "
+                      "kill switch to the operator reading it")
+        # and the CLAIM fails closed on the same read: this is the half no
+        # fence stands behind, because no claim exists yet to fence.
+        with self.assertRaises(
+                EpochStale,
+                msg="an outbox item was CLAIMED under a live GLOBAL freeze "
+                    "— the claim path has no fence behind it, so this read "
+                    "is the only thing between the platform kill switch and "
+                    "a pinned authorization"):
+            claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                           claimant="w-gonly", lease_seconds=60)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id=%s",
+                        (outbox,))
+            self.assertEqual(cur.fetchone()[0], "pending",
+                             "the item was claimed under a live GLOBAL "
+                             "freeze — the switch did not stop the claim")
 
     def test_an_OVER_CAP_audience_is_REFUSED_naming_the_second_approval(self):
         drafted, outbox = self._claimed_notice("big", people=151)
@@ -216,7 +293,14 @@ class SendPolicy(unittest.TestCase):
         recompute→UPDATE window was outrun (check-then-hope). The
         recompute is pinned here to the claim-time epoch (simulating the
         race's timing), the tenant switch is thrown, and the WHERE leg
-        alone must refuse — and release the claim."""
+        alone must refuse — and release the claim.
+
+        **THIS TEST THROWS THE *TENANT* SWITCH, SO IT WITNESSES EXACTLY ONE
+        OF THE FENCE'S TWO FREEZE LEGS** (noted 2026-08-14, kept as it
+        stands). Deleting the fence's GLOBAL leg left it GREEN — the
+        platform switch's own leg had no witness at all. Its twin is
+        `test_the_FENCE_ITSELF_refuses_a_GLOBAL_throw_the_recompute_missed`
+        below."""
         import packages.spine.notify.dispatch as dispatch_mod
         drafted, outbox = self._claimed_notice("leg", people=3)
         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
@@ -231,6 +315,61 @@ class SendPolicy(unittest.TestCase):
             with self.assertRaises(EpochStale):
                 proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
                                 claimant="w-leg")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id=%s",
+                        (outbox,))
+            self.assertEqual(cur.fetchone()[0], "pending",
+                             "the refused claim was not released")
+
+    def test_the_FENCE_ITSELF_refuses_a_GLOBAL_throw_the_recompute_missed(
+            self):
+        """**THE PLATFORM SWITCH'S OWN FENCE LEG, which had no witness.**
+        The fence carries TWO freeze legs in its UPDATE's WHERE — one per
+        switch — and the sibling above throws only the campus one.
+        Measured 2026-08-14: replacing the GLOBAL leg with `AND true`
+        left the whole suite GREEN. The platform switch is the one an
+        operator throws when something is wrong EVERYWHERE, and it is the
+        one whose in-fence leg nothing was checking.
+
+        Same shape as its twin, and the isolation is the same: the
+        recompute is pinned to the claim-time epoch (so the Python read
+        cannot be what refuses — it is the check-then-hope window,
+        simulated), the CAMPUS switch is verifiably OPEN, and the only
+        moved fact in the world is the platform switch. The WHERE leg
+        alone must refuse, and the claim must fail CLOSED back to
+        `pending`.
+
+        RED-first (2026-08-14): with the fence's global leg replaced by
+        `AND true`, the UPDATE matches and `proceed_to_wire` returns
+        instead of raising.
+        """
+        import packages.spine.notify.dispatch as dispatch_mod
+        drafted, outbox = self._claimed_notice("gleg", people=3)
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-gleg", lease_seconds=60)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT claimed_epoch FROM spine.outbox "
+                        "WHERE outbox_id = %s", (outbox,))
+            pinned = cur.fetchone()[0]
+            cur.execute("SELECT COALESCE(frozen,false) FROM "
+                        "spine.tenant_send_freeze WHERE tenant_id = %s",
+                        (T1,))
+            row = cur.fetchone()
+        self.assertFalse(row and row[0],
+                         "the campus switch is thrown — this witness would "
+                         "ride the TENANT leg and prove nothing about the "
+                         "GLOBAL one")
+        self._global_freeze(True)
+        with mock.patch.object(dispatch_mod, "current_epoch",
+                               return_value=pinned):
+            with self.assertRaises(
+                    EpochStale,
+                    msg="the fence's UPDATE matched with the PLATFORM freeze "
+                        "live: a throw landing in the recompute→UPDATE "
+                        "window is outrun, which is the check-then-hope §5.7 "
+                        "calls 'a race, not a lock'"):
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="w-gleg")
         with self.conn.cursor() as cur:
             cur.execute("SELECT state FROM spine.outbox WHERE outbox_id=%s",
                         (outbox,))

@@ -14,6 +14,7 @@ import sys
 import pathlib
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -501,7 +502,19 @@ class AuthorizationEpoch(unittest.TestCase):
 
     def test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED(self):
         """Claims are single-claimant leases. A second worker holding
-        no claim must not carry someone else's to the wire."""
+        no claim must not carry someone else's to the wire.
+
+        **WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION SWEEP
+        (kept, annotated, never weakened):** the COURTESY check
+        (`state != "claimed" or holder != claimant`) refuses it, three
+        statements before the fence. `dispatch.py` says the courtesy is
+        "NOT THE LOCK — the FENCE below catches the same cases: its WHERE
+        clause carries `o.claimant = %(c)s`" — and measured, the reverse
+        also holds: deleting `o.claimant = %(c)s` from the fence left this
+        test GREEN, so the LOCK the module names had no witness and only
+        its courtesy did. The isolating witness is
+        `test_the_FENCES_OWN_CLAIMANT_LEG_REFUSES_A_STOLEN_CLAIM` below.
+        """
         card, notice, approval, token, outbox = self._approved_notice()
         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="worker-one", lease_seconds=60)
@@ -509,10 +522,92 @@ class AuthorizationEpoch(unittest.TestCase):
             proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
                             claimant="worker-two")
 
+    def test_the_FENCES_OWN_CLAIMANT_LEG_REFUSES_A_STOLEN_CLAIM(self):
+        """**THE LOCK, NOT THE COURTESY — the leg `dispatch.py` calls "what
+        makes them unnecessary" and nothing exercised.**
+
+        The courtesy check reads `state`/`claimant` ONCE and then the fence
+        re-derives everything inside its own UPDATE. Every case the
+        courtesy can see, it refuses first — so the fence's claimant leg is
+        reachable only in the window the courtesy cannot see: the claim
+        moving to another worker BETWEEN the read and the write. That is
+        the whole reason §5.7 says compare-and-proceed must live inside the
+        claim, and it is exactly the shape a lease exists to stop: two
+        workers, one outbox row, one provider call.
+
+        The window is made DETERMINISTIC the way this repo already makes
+        the freeze race deterministic (`test_send_policy.py`'s
+        `test_the_FENCE_ITSELF_refuses_a_throw_the_recompute_missed`): the
+        recompute is where the interleaving is spliced in. So the courtesy
+        passes on a truthful read, the claim is then stolen, and the ONLY
+        thing left that can refuse is `o.claimant = %(c)s` in the fence.
+
+        RED-first (2026-08-14): with that leg dropped from the UPDATE the
+        row goes to `executed` under a claimant that no longer holds it,
+        and the `assertRaises` fails.
+        """
+        import packages.spine.notify.dispatch as dispatch_mod
+        card, notice, approval, token, outbox = self._approved_notice(
+            prefix="stolen")
+        claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="worker-one", lease_seconds=60)
+        real_epoch = dispatch_mod.current_epoch
+
+        def _steal_mid_recompute(conn, *, tenant_id, notice_id):
+            # a truthful epoch — nothing about the AUTHORIZATION moves, so
+            # the canonical compare still matches and the only defect left
+            # in the world is who holds the lease.
+            epoch = real_epoch(conn, tenant_id=tenant_id,
+                               notice_id=notice_id)
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.outbox SET claimant = 'worker-two' "
+                            "WHERE tenant_id = %s AND outbox_id = %s "
+                            "AND claimant = 'worker-one'", (T1, outbox))
+                assert cur.rowcount == 1, "the steal did not land"
+            return epoch
+
+        with mock.patch.object(dispatch_mod, "current_epoch",
+                               side_effect=_steal_mid_recompute):
+            with self.assertRaises(
+                    EpochStale,
+                    msg="the fence authorized the wire for a worker whose "
+                        "lease had been taken between the courtesy read and "
+                        "the UPDATE — `o.claimant = %(c)s` is not in the "
+                        "WHERE, so the lease decides nothing and two workers "
+                        "can drive one send"):
+                proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
+                                claimant="worker-one")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, claimant FROM spine.outbox WHERE "
+                        "tenant_id = %s AND outbox_id = %s", (T1, outbox))
+            state, holder = cur.fetchone()
+        self.assertNotEqual(
+            state, "executed",
+            "the fence authorized a wire for a worker whose lease had been "
+            "taken — two workers, one row, and the lease decided nothing")
+        self.assertEqual(holder, "worker-two",
+                         "the loser's fail-closed release rewrote the "
+                         "winner's claim")
+
     def test_THE_WORKER_REREADS_THE_APPROVAL_RATHER_THAN_TRUSTING_THE_CLAIM(self):
         """Lock 3 is an INDEPENDENT re-verification. A notice whose
         approval is missing at the wire must not send because the claim
-        once said it was fine."""
+        once said it was fine.
+
+        **WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION SWEEP
+        (kept, annotated, never weakened):** it measures that
+        `proceed_to_wire` REFUSES a withdrawn notice — the SYSTEM-level
+        property — and NOT that `current_epoch`'s own re-read is what
+        refuses it. Deleting `current_epoch`'s
+        `state != "approved" or approval_id is None` leg left this test
+        GREEN, because the fence's own SQL carries
+        `AND n.state = 'approved'` and catches the same case one layer
+        down. That is the alg-pin shape: a leg covered by a sibling leg.
+        The isolating witness for the leg this test's NAME claims is
+        `test_the_REREAD_IS_current_epoch_S_OWN_LEG_NOT_THE_FENCE_S`
+        below; this one stays because the system-level property is worth
+        holding in its own right.
+        """
         card, notice, approval, token, outbox = self._approved_notice()
         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox,
                        claimant="worker-one", lease_seconds=60)
@@ -522,6 +617,78 @@ class AuthorizationEpoch(unittest.TestCase):
         with self.assertRaises(EpochStale):
             proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox,
                             claimant="worker-one")
+
+    def test_the_REREAD_IS_current_epoch_S_OWN_LEG_NOT_THE_FENCE_S(self):
+        """**THE ISOLATING WITNESS FOR THE SIBLING ABOVE.** Its claim is
+        that the WORKER RE-READS — an INDEPENDENT re-verification, the
+        §5.6.3 obligation `current_epoch` exists to discharge — and the
+        sibling proves only that SOMETHING refuses, because it drives the
+        whole `proceed_to_wire` path, whose UPDATE re-derives
+        `n.state = 'approved'` for itself. Measured 2026-08-14: with
+        `current_epoch`'s state leg deleted, the sibling stayed GREEN.
+
+        So this calls `current_epoch` DIRECTLY, with NOTHING behind it:
+        the claim is never taken, no fence runs, and the ONLY defect in
+        the world this builds is the notice's state. It fails for that
+        reason and no other — which is the whole of the cure.
+
+        **WHICH HALF OF THE DISJUNCT THIS ACTUALLY WITNESSES, corrected
+        by the door (F1, 2026-08-14) rather than left standing.** The
+        first version of this docstring claimed "both halves of the leg
+        are exercised". That is FALSE: deleting only `or approval_id is
+        None` leaves this module 17/17 OK, because probe (2) below builds
+        `state='draft'`, so the `state != "approved"` disjunct fires
+        first and the second is never reached. **The isolating shape —
+        `state='approved'` WITH `approval_id IS NULL` — is forbidden by
+        `0004`'s `approval_before_flight` CHECK**, which is lock 2 doing
+        its job: the pair cannot exist in `spine.notices`. So the
+        `approval_id is None` disjunct is DEFENCE IN DEPTH BEHIND THE
+        SCHEMA and is unwitnessable while that CHECK stands; faking it
+        against a stubbed row would witness the stub, not the system.
+        What this test holds is the STATE half, twice over — and probe
+        (2) is kept because a `draft` reaching the epoch read is a
+        distinct world from a `withdrawn` one, not because it isolates
+        anything.
+
+        RED-first (2026-08-14): with the state disjunct neutered this
+        raises nothing and both `assertRaises` blocks fail.
+        """
+        card, notice, approval, token, outbox = self._approved_notice()
+        # (1) the STATE half — withdrawn, approval row untouched.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'withdrawn' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+        with self.assertRaises(
+                EpochStale,
+                msg="current_epoch RE-READ a WITHDRAWN notice and returned "
+                    "an epoch: the independent re-verification §5.6.3 "
+                    "requires is not happening, and a claim would pin an "
+                    "authorization the notice no longer carries") as caught:
+            current_epoch(self.conn, tenant_id=T1, notice_id=notice)
+        self.assertIn("no longer the notice's state", str(caught.exception),
+                      "the re-read refused for some OTHER reason than the "
+                      "notice's state — the witness is not isolating")
+
+        # (2) a DRAFT with no approval attached — the shape `0004`'s CHECK
+        #     DOES admit. It fires the same STATE disjunct (see the
+        #     docstring's correction); it is not an isolation of the
+        #     `approval_id` half, and it is not claimed to be. A fence
+        #     cannot cover this one either — nothing has been claimed — so
+        #     the re-read is the only thing that can refuse.
+        _c2, notice2, _a2, _t2, _o2 = self._approved_notice(prefix="reread")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET state = 'draft', "
+                        "approval_id = NULL "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice2))
+        with self.assertRaises(
+                EpochStale,
+                msg="current_epoch returned an epoch for a DRAFT carrying "
+                    "no approval — a machine's own draft would be claimable "
+                    "as if a human had signed it") as caught2:
+            current_epoch(self.conn, tenant_id=T1, notice_id=notice2)
+        self.assertIn("no longer the notice's state", str(caught2.exception))
 
     def test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT(self):
         card, notice, approval, token, outbox = self._approved_notice()
