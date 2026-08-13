@@ -501,6 +501,14 @@ main.console {
   margin-bottom: 14px;
 }
 .console .signin .fill { width: 100%; }
+/* THE T1 CROSSING's link, when the password door has retired (§11-A41). No
+   new visual language: the drawn `.fill` slab, laid out as an anchor — three
+   layout properties, no colour and no type of its own. */
+.console .signin a.fill {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
 /* a refused sign-in earns amber ATTENTION (§4, voice 2) — never alarm; a
    refusal that worked is the system behaving (§7.3, DON'T 2). --warn-text on
    --raised (the card face) is a proven pair. */

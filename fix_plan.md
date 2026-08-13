@@ -16,6 +16,47 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C3-1c — THE T1 IdP CROSSING LANDED (this commit; TWO doors REFUSED →
+> cures → a third verify-door ADMIT). THE FIRST REALNESS CROSSING IS MADE.**
+> OIDC authorization-code on session.py's seam: the IdP replaces ONLY the
+> password check; `mint_token`/`require_operator`/the cookie contract are
+> AST-byte-identical (door-verified), so the whole witnessed-seat
+> architecture stands unchanged and the session still carries the SPINE's
+> operator_id — never the IdP subject, so the directory is re-read every
+> request and a seat disabled mid-shift still stops acting. THE DIRECTORY
+> REMAINS THE AUTHORITY: an IdP subject with no `spine.operators` row gets
+> a flat 401 — NO auto-provisioning anywhere in `packages/` (a seat is an
+> institutional act, not a login side effect). Hand-written RS256 (the repo
+> has no JOSE dep — D-081.4 flagged): construct-and-compare EMSA blocks,
+> 2048-bit floor, alg pinned — an 11-case forgery battery WITH a positive
+> control could not forge a token, a session, or a seat.
+> **THE PANEL'S FOUR BLOCKERS, ALL CURED + RED-first witnessed:** (B1) a
+> FLAKY REFUSAL LEG — the fake IdP's shared "last token" slot let an
+> unknown-kid token be ADMITTED under shard load (green once, red once on
+> one tree); the fake now keys responses to the request's OWN code — proven
+> by 3× green oracle + an interleaved-flows witness. (B2) THE CROSSING
+> FAILED OPEN — a crossed campus losing ONE secret silently un-retired the
+> password and 0092's PUBLISHED sandbox seats signed back in; now
+> `SPINE_OIDC_REQUIRED` (default off; HIS act declares the crossing) fails
+> CLOSED. (B3) `hmac.compare_digest` RAISED on non-ASCII at three sites —
+> incl. `_verify_token`, which fronts the ENTIRE acting plane — a 500 where
+> every docstring promised one flat refusal; one `ct_eq` helper now fronts
+> all three, and per the verify-door's F-1 it uses `surrogatepass` so it is
+> TOTAL over every str (the promise is the function's own, not a borrowed
+> property of Starlette's decoder). (B4) THE ALG-PIN HAD NO WITNESS —
+> deleting it stayed green (the old test hit the signature-LENGTH leg); an
+> HS512-header-over-valid-RS256 token now isolates it. Plus: PKCE disclosed,
+> the http→loopback SSRF exception env-gated, `azp` verified whenever
+> present, issuer-mismatch told apart from an outage.
+> **THE CROSSING IS BUILT BUT NOT YET CROSSED — §11-A41's TEN FACTS ARE
+> HIS:** which provider · issuer + client registration (env only, no value
+> committed) · the redirect URI + proxy headers · **HOW A SUBJECT EVER
+> REACHES A SEAT (0099 seeds none, no code writes it, and there is NO
+> surface, route, or ceremony for that act — the landing-day blocker)** ·
+> the sandbox seats' fate · `password_hash` still NOT NULL (+ its bcrypt
+> CHECK shape) · openid-only scope · the crossing's face · the JOSE
+> dependency. Until he seats them, every operator is refused — honestly.
+>
 > **✅ C3-1a — THE REAL MIND LANDED (this commit; door ADMIT round 1 +
 > five cures verified).** The assembler gives the heartbeat its thinking
 > half: the REAL router build_call → anthropic → stream_call, the REAL

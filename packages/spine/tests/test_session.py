@@ -121,6 +121,41 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(self._whoami_with(f"{bad_msg}.{sig}").status_code, 401,
                          "a tampered payload must refuse")
 
+    def test_a_NON_ASCII_signature_refuses_and_does_NOT_raise(self):
+        # F1 (auth panel B3) at the guard that fronts the WHOLE acting plane:
+        # `_verify_token` compared the cookie's signature with
+        # `hmac.compare_digest`, which raises TypeError the instant a `str`
+        # holds a non-ASCII code point — a 500 where the contract promises one
+        # flat refusal. A client controls the cookie, so this is reachable by
+        # anyone. Asserted at the function (deterministic — no transport
+        # re-encoding of the byte): it must RETURN None, never raise. RED-first:
+        # revert `oidc.ct_eq` to `hmac.compare_digest` → this ERRORS with
+        # TypeError instead of refusing.
+        from packages.spine.api.session import _verify_token
+        self.assertIsNone(_verify_token("bWFsaWNl.café☠"),
+                          "a non-ASCII signature must be a flat None, not a "
+                          "raised TypeError that becomes a 500")
+
+    def test_the_constant_time_compare_is_TOTAL_over_every_str(self):
+        """The verify-door's F-1: `ct_eq` must accept EVERY `str` there is.
+
+        Its first cure used `surrogateescape`, which round-trips only
+        U+DC80-U+DCFF — so a high surrogate still raised `UnicodeEncodeError`
+        and the flat-refusal promise had a hole in it. The hole was not
+        client-reachable (Starlette's latin-1 / errors="replace" decoding
+        cannot emit a surrogate), which is exactly why it is worth pinning: the
+        promise rested on a decoder this repo does not own, one codec change
+        away from a 500 on the guard that fronts the whole acting plane.
+        `surrogatepass` encodes every str, so the promise is `ct_eq`'s own.
+        RED-first: revert to `surrogateescape` → the high-surrogate cases raise
+        instead of refusing."""
+        from packages.spine.api.oidc import ct_eq
+        for s in ("a\ud800", "a\udbff", "a\udc00", "a\udc80", "a\udfff",
+                  "café☠", "\ufffd", "\x00", "plain"):
+            with self.subTest(s=repr(s)):
+                self.assertFalse(ct_eq(s, "b"), "a mismatch must be False")
+                self.assertTrue(ct_eq(s, s), "and equality must still hold")
+
     def test_the_signing_bites_when_the_SECRET_is_sabotaged(self):
         # Mint a real token, then change the signing secret out from under it.
         # A token signed with one key does not verify under another — the whole

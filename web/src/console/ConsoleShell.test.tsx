@@ -208,6 +208,55 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
     expect(screen.getByLabelText('Password')).toBeTruthy()
   })
 
+  it('shows the RETIRED password door and the crossing that replaced it',
+     async () => {
+    // ARC-η. When the campus has an IdP the server answers the sign-in POST
+    // with 410 and a sentence naming the crossing (`session.py::
+    // _PASSWORD_RETIRED`). Before this branch existed that answer fell into
+    // the generic failure and this form said "Please try again" — an
+    // instruction to retry a door that is closed for good.
+    const detail =
+      'the sandbox password retired when this campus crossed to its identity '
+      + 'provider (T1, founder ruling C3-1c, 2026-08-13). Sign in at '
+      + '/api/console/session/oidc/start — the seat is the same; only the '
+      + 'proof of who you are moved.'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      if (url.includes('/session/login')) {
+        return Promise.resolve(jsonResponse({ detail }, 410))
+      }
+      if (url.includes('/session/whoami')) {
+        return Promise.resolve(jsonResponse({ detail: 'no' }, 401))
+      }
+      if (url.includes('/escalations')) {
+        return Promise.resolve(jsonResponse({ escalations: [] }))
+      }
+      return Promise.resolve(
+        jsonResponse({ sends_open: true, thrown_by: null, reason: null }),
+      )
+    })
+    const { container } = await at('/console')
+    await waitFor(() =>
+      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    fireEvent.change(screen.getByLabelText('Operator handle'),
+                     { target: { value: 'dean-rivera' } })
+    fireEvent.change(screen.getByLabelText('Password'),
+                     { target: { value: 'meridian-sandbox' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    // THE SERVER'S OWN SENTENCE, verbatim — it carries the ruling and the path.
+    await waitFor(() =>
+      expect(container.querySelector('.signin .refused')!.textContent)
+        .toBe(detail))
+    // and a way through: the link, pointing at the crossing's own route.
+    const link = screen.getByRole('link',
+                                  { name: 'Sign in with your campus account' })
+    expect(link.getAttribute('href')).toBe('/api/console/session/oidc/start')
+    // the retired door is GONE, not merely refused — no field invites a
+    // password the server will never look at again.
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
   it('admits it could not read the seat rather than showing a name', async () => {
     // The seat read can fail like any other (DON'T 6). The masthead must not
     // invent a name on our uncertainty; it says so, and shows no sign-in form

@@ -103,16 +103,30 @@ function useSeat(): { seat: SeatState; refresh: () => void } {
   return { seat, refresh }
 }
 
+/** THE T1 CROSSING's front door — the exact path `session.py` names inside its
+ *  own retirement sentence (`_PASSWORD_RETIRED`). */
+const OIDC_START = '/api/console/session/oidc/start'
+
 // THE LOGIN SEAM — minimal, and the SHAPE of auth real even though the seats
 // are fictional. An operator signs in against the seeded directory; the server
-// mints the signed session (session.py). Real SSO replaces this form at T1;
-// the whoami surface above does not change when it does.
+// mints the signed session (session.py). The whoami surface above does not
+// change when the campus crosses to its IdP — and neither does this form's
+// job: it either signs a seat in, or it says the door it fronts has retired.
+//
+// **THE 410 BRANCH IS THE ONLY THING ARC-η ADDED HERE, AND IT EXISTS BECAUSE
+// THE ALTERNATIVE WAS A LIE.** When `SPINE_OIDC_*` is configured the server
+// retires the password path; without this branch that answer fell into `!r.ok`
+// and this form told the operator "The sign-in could not be sent. Please try
+// again." forever — a dead end, and an instruction to retry a door that is
+// closed for good. The server's own sentence is rendered VERBATIM (it names
+// the ruling and the door that replaced this one) beside a link to it.
 function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [handle, setHandle] = useState('')
   const [password, setPassword] = useState('')
-  const [state, setState] = useState<'idle' | 'sending' | 'refused' | 'failed'>(
-    'idle',
-  )
+  const [retired, setRetired] = useState('')
+  const [state, setState] = useState<
+    'idle' | 'sending' | 'refused' | 'failed' | 'retired'
+  >('idle')
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -126,6 +140,16 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       // The anti-oracle refusal (session.py): one message, handle or password.
       if (r.status === 401) {
         setState('refused')
+        return
+      }
+      if (r.status === 410) {
+        const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
+        setRetired(
+          typeof body.detail === 'string'
+            ? body.detail
+            : 'This campus signs in through its identity provider.',
+        )
+        setState('retired')
         return
       }
       if (!r.ok) throw new Error(r.statusText)
@@ -148,32 +172,48 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           The sign-in could not be sent. Please try again.
         </p>
       )}
-      <form onSubmit={submit}>
-        <label htmlFor="op-handle">Operator handle</label>
-        <input
-          id="op-handle"
-          autoComplete="username"
-          value={handle}
-          onChange={(e) => setHandle(e.target.value)}
-          disabled={state === 'sending'}
-        />
-        <label htmlFor="op-password">Password</label>
-        <input
-          id="op-password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          disabled={state === 'sending'}
-        />
-        <button
-          type="submit"
-          className="fill"
-          disabled={state === 'sending' || !handle.trim() || !password}
-        >
-          {state === 'sending' ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
+      {state === 'retired' ? (
+        <>
+          <p className="refused" role="status">
+            {retired}
+          </p>
+          {/* The words on this link, and whether the crossing deserves a
+              button before an operator has tried the retired door at all, are
+              the founder's — DESIGN.md §11-A41. The drawn candidate has no SSO
+              affordance, so this invents no visual language: it is the drawn
+              `.fill` slab, laid out as an anchor. */}
+          <a className="fill" href={OIDC_START}>
+            Sign in with your campus account
+          </a>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          <label htmlFor="op-handle">Operator handle</label>
+          <input
+            id="op-handle"
+            autoComplete="username"
+            value={handle}
+            onChange={(e) => setHandle(e.target.value)}
+            disabled={state === 'sending'}
+          />
+          <label htmlFor="op-password">Password</label>
+          <input
+            id="op-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={state === 'sending'}
+          />
+          <button
+            type="submit"
+            className="fill"
+            disabled={state === 'sending' || !handle.trim() || !password}
+          >
+            {state === 'sending' ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      )}
     </section>
   )
 }

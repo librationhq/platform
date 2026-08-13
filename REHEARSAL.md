@@ -65,6 +65,24 @@ with the sandbox password **`meridian-sandbox`**, written in the open
 because this is a sandbox and a shipped default secret would be a forgeable
 key. Sign in as **`dean-rivera`**.
 
+> **THE SIGN-IN HAS TWO POSTURES SINCE ARC-η (the T1 IdP crossing, founder
+> ruling C3-1c), and this walkthrough runs the first one.** The shell you
+> exported above sets no `SPINE_OIDC_*` variables, so **no identity provider
+> is configured**: the sandbox password is the sign-in, exactly as written
+> above, and `GET /api/console/session/oidc/start` answers `503 — no identity
+> provider is configured for this deployment`. The moment all three of
+> `SPINE_OIDC_ISSUER`, `SPINE_OIDC_CLIENT_ID` and `SPINE_OIDC_CLIENT_SECRET`
+> are in the environment, the posture flips: **the password door refuses
+> `410`** with a sentence naming the crossing, the console's sign-in card
+> renders that sentence with a link to `/api/console/session/oidc/start`
+> instead of the form, and a seat is reached only by an ID token whose `sub`
+> matches a row's `oidc_subject` (migration `0099` — seeded with nothing, so
+> every seat must be granted its subject deliberately). Neither posture is
+> ever pretended: the crossing says it is unwired rather than half-working,
+> and the retirement says it is retired rather than "try again". The curl
+> recipes below are the unconfigured posture's; under a live IdP the cookie
+> jar is filled by a browser walking the crossing, not by a password POST.
+
 ---
 
 ## 1 · A member reports · **the form at `/`**

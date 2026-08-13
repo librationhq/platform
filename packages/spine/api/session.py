@@ -58,15 +58,69 @@ string and becomes `operator.handle` — a handle the login witnessed against
 the directory. The functions do not change; what feeds them does. That is the
 whole seam, and it is the reason this brick is laid first.
 
-**T0, AND SAID PLAINLY. REAL SSO/IdP IS THE T1 SEAM.** The login here verifies
-a per-seat SANDBOX password (bcrypt in the directory) — the SHAPE of auth real
-against FICTIONAL identities. A real deployment replaces the password path with
-the campus IdP (SAML/OIDC) and mints the SAME signed session on the far side of
-it; nothing downstream of `require_operator` changes when it does. The signing
-secret is `SPINE_SESSION_SECRET` (the founder's to set at deploy); unset, this
-process signs with an EPHEMERAL per-run secret and says so — sessions then die
-on restart, which is honest and safe for a sandbox and refuses to be a
-forgeable hardcoded key.
+**THE T1 CROSSING IS BUILT — AND IT MOVED EXACTLY ONE MOMENT (ARC-η).** This
+docstring used to say *"a real deployment replaces the password path with the
+campus IdP … nothing downstream of `require_operator` changes when it does."*
+That sentence is now machinery, on the founder's ruling **C3-1c (THE THIRD
+COUNCIL, 2026-08-13)**: *"T1 CROSSING GO — REAL IdP … OIDC authorization-code,
+the IdP replaces only the password check — the operator DIRECTORY stays the
+authority and the witnessed-seat architecture stands unchanged."*
+
+**WHAT CHANGED, MEASURED AND EXHAUSTIVE: the authentication moment, and
+nothing else.** `mint_token`, `_verify_token`, `SESSION_COOKIE`, the cookie's
+name, `require_operator`, `WitnessedOperator`, `whoami` and `logout` are
+untouched, and every acting route behind `Depends(require_operator)` with them.
+**THE EDITS THAT ARE NOT NOTHING, SAID RATHER THAN GLOSSED:** `_resolve_operator`
+and `login` now build their row read from the shared `_SEAT_SELECT` +
+`_witnessed` instead of each spelling the same four columns (three doors, one
+read — a mechanical dedup with no predicate moved); the session cookie's
+`secure` flag follows the request's scheme instead of a hardcoded `False`
+(`_set_session_cookie`), curing a residual this docstring already owed; and
+`_verify_token`'s signature compare goes through `oidc.ct_eq` so a non-ASCII
+cookie can no longer raise a 500 out of the guard that fronts the whole acting
+plane (the auth panel's F1). Two doors now open onto the same corridor:
+
+    POST /session/login          → bcrypt against the directory  (T0 sandbox)
+    GET  /session/oidc/callback  → an ID token from the campus IdP (T1)
+
+and both end in the identical line — `mint_token(operator.operator_id,
+tenant_id)` over a row `spine.operators` returned. **The session token never
+carries an IdP subject.** The subject is exchanged for a SEAT once, at the
+callback, and what rides the cookie afterwards is the spine's own
+`operator_id`; so the directory is still re-read on every single request and a
+seat disabled mid-shift stops acting exactly as before.
+
+**THE DIRECTORY DECIDES, THE IdP ONLY ASSERTS.** A validated token proves who
+a person is; it does not grant anything. The callback looks the subject up in
+`spine.operators.oidc_subject` (migration 0099) and **an identity with no row
+is refused flatly and provisions NOTHING** — a seat is a founder/institutional
+act, and a machine that seats its own operators has repealed the covenant this
+module exists to keep.
+
+**THE POSTURE SWITCH IS THE ENVIRONMENT, AND IT IS HONEST IN BOTH POSITIONS.**
+`oidc.provider()` reads `SPINE_OIDC_ISSUER` + `SPINE_OIDC_CLIENT_ID` +
+`SPINE_OIDC_CLIENT_SECRET` (all three or none) on every call:
+
+  * **UNCONFIGURED — which is this whole tree today** — the T0 sandbox
+    password stands with its honest non-production label, and the crossing's
+    two routes answer *"no identity provider is configured"* rather than
+    pretending. (A provider that IS configured and cannot be reached gets its
+    own sentence: pretending an outage is a posture would be the same lie in
+    the other direction.) No real IdP is reachable from any test: the socket
+    tripwire in `packages/spine/tests/__init__.py` refuses every non-loopback
+    connect.
+  * **CONFIGURED** — the sandbox password is RETIRED: `login` refuses **410**
+    with a sentence naming the crossing and the door that replaced it, before
+    it touches the database, and the refusal is byte-identical for a correct
+    password, a wrong one and an unknown handle (so a closed door is not a
+    directory either).
+
+The signing secret is `SPINE_SESSION_SECRET` (the founder's to set at deploy);
+unset, this process signs with an EPHEMERAL per-run secret and says so —
+sessions then die on restart, which is honest and safe for a sandbox and
+refuses to be a forgeable hardcoded key. The IdP's client secret obeys the
+same law: it lives in the environment, never in a committed file, and no value
+of it appears anywhere in this tree.
 """
 from __future__ import annotations
 
@@ -82,9 +136,11 @@ import uuid
 from contextlib import contextmanager
 
 import psycopg
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from packages.spine.api import oidc
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console", tags=["console-session"])
@@ -97,6 +153,19 @@ SESSION_COOKIE = "spine_operator_session"
 #: short enough that a stateless token (no server-side revocation in T0 — see
 #: `logout`) cannot outlive its usefulness by much.
 SESSION_TTL_SECONDS = 12 * 3600
+
+#: THE CROSSING'S OWN COOKIE — the `state` and `nonce` of ONE sign-in attempt,
+#: signed with the same key as the session and carrying nothing else. It is
+#: separate from the session cookie because it is not an identity: it is a
+#: browser proving that the callback landing on it is the one IT started.
+OIDC_FLOW_COOKIE = "spine_oidc_flow"
+
+#: Long enough for a person to type a campus password and answer an MFA
+#: prompt; short enough that an abandoned attempt is not a standing invitation.
+OIDC_FLOW_TTL_SECONDS = 600
+
+#: The path the operator is returned to once the crossing succeeds.
+OIDC_LANDING = "/console"
 
 _LOG = logging.getLogger(__name__)
 
@@ -192,8 +261,12 @@ def _verify_token(token: str) -> dict | None:
     if len(parts) != 2:
         return None
     msg, sig = parts
-    # constant-time — a timing side channel on the signature is a slow forge.
-    if not hmac.compare_digest(sig, _sign(msg)):
+    # Constant-time — a timing side channel on the signature is a slow forge —
+    # AND via `oidc.ct_eq`, which compares BYTES so a non-ASCII `sig` (an
+    # attacker controls the cookie) cannot raise TypeError → 500 out of the
+    # guard that fronts the whole acting plane (the auth panel's F1, one of
+    # three sites fixed by the one helper).
+    if not oidc.ct_eq(sig, _sign(msg)):
         return None
     try:
         payload = json.loads(_b64d(msg))
@@ -203,6 +276,38 @@ def _verify_token(token: str) -> dict | None:
         return None
     exp = payload.get("exp")
     if not isinstance(exp, (int, float)) or exp < time.time():
+        return None
+    return payload
+
+
+def _mint_flow(state: str, nonce: str, *, now: int | None = None) -> str:
+    """One sign-in attempt's `state` and `nonce`, signed into the browser's own
+    cookie — the same `msg.sig` shape as the session, so the crossing needs no
+    server-side store and no second signer.
+
+    **THE `t` STAMP IS LOAD-BEARING.** Both cookies are signed with the same
+    key, so without a type stamp a stolen session token would parse as a flow
+    (and the reverse). `_read_flow` requires it; `_resolve_operator` refuses a
+    flow payload anyway (its `op` is absent, and absent is not a UUID), so the
+    class is closed from both ends rather than one.
+    """
+    issued = int(now if now is not None else time.time())
+    payload = {"t": "flow", "st": state, "no": nonce,
+               "exp": issued + OIDC_FLOW_TTL_SECONDS}
+    msg = _b64e(json.dumps(payload, separators=(",", ":"),
+                           sort_keys=True).encode("utf-8"))
+    return f"{msg}.{_sign(msg)}"
+
+
+def _read_flow(raw: str | None) -> dict | None:
+    """The signed flow, or None for anything not currently valid."""
+    if not raw:
+        return None
+    payload = _verify_token(raw)
+    if payload is None or payload.get("t") != "flow":
+        return None
+    if not isinstance(payload.get("st"), str) or not isinstance(
+            payload.get("no"), str):
         return None
     return payload
 
@@ -232,6 +337,95 @@ _UNWITNESSED = HTTPException(
            "This refusal does not say whether a session was absent, expired, "
            "or forged, deliberately.")
 
+#: THE CROSSING'S ONE REFUSAL. A missing or replayed flow cookie, a state that
+#: does not round-trip, a code the provider will not exchange, a token that
+#: fails any validation leg, and **an IdP identity that holds no seat on this
+#: campus** all answer with this exact sentence. That last one is why the
+#: flatness matters most: a refusal that said *"we know who you are, you just
+#: have no seat"* would confirm to anyone with a campus account whether a given
+#: person is an operator here, which is a directory of the people who can act.
+_OIDC_REFUSED = HTTPException(
+    status_code=401,
+    detail="sign-in refused — this identity does not hold a seat on this "
+           "campus, or the sign-in could not be completed. This refusal does "
+           "not say which, deliberately.")
+
+#: The honest unconfigured posture. Not a 404 (the route exists), not a 401
+#: (nobody was refused) — the crossing is simply not wired here yet, and
+#: saying so is the whole of it.
+_NO_IDP = HTTPException(
+    status_code=503,
+    detail="no identity provider is configured for this deployment — the "
+           "campus sign-in crossing is not wired here. This is a statement "
+           "about this deployment, not about you.")
+
+#: **A DIFFERENT FACT, AND IT GETS ITS OWN SENTENCE.** A configured provider
+#: that cannot be reached is not an unconfigured deployment, and answering
+#: "not wired here" would be this module lying about its own state. It is safe
+#: to say: nobody has identified themselves yet, so this leaks nothing about
+#: anybody — and an operator staring at a door deserves to know the fault is
+#: not theirs. (The CALLBACK deliberately does NOT distinguish this: there, an
+#: exchange that failed could be a dead provider or a forged code, and saying
+#: which would be an oracle.)
+_IDP_UNREACHABLE = HTTPException(
+    status_code=503,
+    detail="the campus identity provider could not be reached — sign-in "
+           "cannot start right now. This is a statement about the provider, "
+           "not about you; nothing here is wrong with your account.")
+
+#: **THE ISSUER-MISMATCH FACT, TOLD APART FROM AN OUTAGE (R4).** The provider
+#: WAS reached and named itself differently than configured — the likeliest
+#: landing-day fault (a wrong `SPINE_OIDC_ISSUER`), and reporting it as "could
+#: not be reached" would send an admin chasing a network problem that isn't
+#: there. Safe to say plainly: nobody has identified themselves yet.
+_IDP_ISSUER_MISMATCH = HTTPException(
+    status_code=503,
+    detail="the campus identity provider was reached but identifies itself "
+           "differently than this deployment expects — sign-in cannot proceed "
+           "until the configured issuer matches it. This is a configuration "
+           "fault to fix, not a problem with your account.")
+
+#: **THE LATCH'S REFUSAL (B2).** SSO was DECLARED required (`SPINE_OIDC_REQUIRED`)
+#: but the config is missing or partial. Fail CLOSED — the published sandbox
+#: seats must NOT sign back in on a lost secret. 503, because the deployment is
+#: incompletely configured; an administrator must finish it, and there is no
+#: password fallback while SSO is required, deliberately.
+_OIDC_MISCONFIGURED = HTTPException(
+    status_code=503,
+    detail="this deployment requires campus single sign-on, but its identity "
+           "provider is not fully configured — sign-in is unavailable until an "
+           "administrator completes it. No password fallback is offered while "
+           "single sign-on is required, deliberately.")
+
+#: THE RETIREMENT, in one sentence that names the ruling, the door that
+#: replaced this one, and the one thing that did NOT change: the seat.
+_PASSWORD_RETIRED = HTTPException(
+    status_code=410,
+    detail="the sandbox password retired when this campus crossed to its "
+           "identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in "
+           "at /api/console/session/oidc/start — the seat is the same; only "
+           "the proof of who you are moved.")
+
+
+#: ONE seat read, three ways in. The session guard looks a seat up by its id,
+#: the T0 login by handle-and-password, the T1 callback by the IdP subject —
+#: and all three must return the SAME columns of the SAME live row, or the
+#: identity the console renders depends on which door it came through. The
+#: caller appends its own predicate; `o.active` is already in here because
+#: *every* door refuses a disabled seat.
+_SEAT_SELECT = (
+    "SELECT o.operator_id, o.handle, o.display_name, t.display_name "
+    "FROM spine.operators o "
+    "JOIN spine.tenants t ON t.tenant_id = o.tenant_id "
+    "WHERE o.tenant_id = %s AND o.active AND ")
+
+
+def _witnessed(row, tenant_id: str) -> WitnessedOperator:
+    """A `_SEAT_SELECT` row → the identity every surface downstream uses."""
+    return WitnessedOperator(operator_id=str(row[0]), handle=row[1],
+                             display_name=row[2], tenant_id=tenant_id,
+                             campus=row[3])
+
 
 def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator | None:
     """The signed operator id → a LIVE directory row, or None. The directory is
@@ -260,18 +454,10 @@ def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator 
         # the guard's miss already fails closed, but an unset/mismatched GUC is
         # named loudly rather than read as "no such operator".
         assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT o.operator_id, o.handle, o.display_name, t.display_name "
-            "FROM spine.operators o "
-            "JOIN spine.tenants t ON t.tenant_id = o.tenant_id "
-            "WHERE o.tenant_id = %s AND o.operator_id = %s AND o.active",
-            (tenant_id, operator_id))
+        cur.execute(_SEAT_SELECT + "o.operator_id = %s",
+                    (tenant_id, operator_id))
         row = cur.fetchone()
-    if row is None:
-        return None
-    return WitnessedOperator(operator_id=str(row[0]), handle=row[1],
-                             display_name=row[2], tenant_id=tenant_id,
-                             campus=row[3])
+    return None if row is None else _witnessed(row, tenant_id)
 
 
 def require_operator(
@@ -332,8 +518,27 @@ def _whoami(operator: WitnessedOperator) -> WhoAmI:
                   seat=f"{operator.campus} · {operator.display_name}")
 
 
+def _set_session_cookie(request: Request, response: Response,
+                        operator: WitnessedOperator, tenant_id: str) -> None:
+    """The ONE line both doors end on — the T0 password and the T1 crossing
+    hand the browser the identical cookie, minted the identical way.
+
+    `secure` follows the request's own scheme rather than a constant: an https
+    deployment gets the flag it is owed, and the T0 http sandbox keeps a cookie
+    a hardcoded `secure=True` would silently drop. **Behind a TLS-terminating
+    proxy this reads `http` unless the server is run with proxy headers
+    honoured** — the cookie still works, it merely loses a flag, which is the
+    non-breaking direction; the proxy's configuration is the founder's
+    (§11-A41).
+    """
+    response.set_cookie(
+        SESSION_COOKIE, mint_token(operator.operator_id, tenant_id),
+        max_age=SESSION_TTL_SECONDS, httponly=True, samesite="strict",
+        secure=request.url.scheme == "https", path="/")
+
+
 @router.post("/session/login", response_model=WhoAmI)
-def login(body: LoginIn, response: Response) -> WhoAmI:
+def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
     """An operator signs in → a SIGNED session cookie → the witnessed seat.
 
     The password is verified IN SQL against the directory's bcrypt hash
@@ -351,21 +556,41 @@ def login(body: LoginIn, response: Response) -> WhoAmI:
     marker — and the whole password path DISSOLVES at the T1 SSO cutover, which
     is why the fix is this honest scope + the flag (§11) rather than constant-
     work bolted onto a doomed path. THE FLAG THE CUTOVER MUST CARRY: SSO must
-    not reintroduce a skip-work-on-unknown-subject timing oracle. On
+    not reintroduce a skip-work-on-unknown-subject timing oracle. **IT DID
+    NOT, AND THE SHAPE IS WHY:** the crossing does no per-subject work at all
+    until it holds a cryptographically validated token, and both answers then
+    run the SAME indexed point lookup — a seated subject additionally mints a
+    token and sets a cookie, microseconds behind three network round trips
+    (discovery, the code exchange, the JWKS fetch) that dominate the whole
+    request. There is no cheap path for a phantom to be measured against. On
     success the cookie is set HttpOnly + SameSite=strict (page script cannot
     read or forge it; it does not ride a cross-site request, which is the
-    acting plane's CSRF floor). `Secure` is owed at the HTTPS deploy seam — a
-    T0 http sandbox cannot set it without dropping the cookie, and SameSite +
-    HttpOnly carry the sandbox until then.
+    acting plane's CSRF floor). `Secure` rides the request's own scheme
+    (`_set_session_cookie`), so a T0 http sandbox still keeps its cookie and an
+    https deployment gets the flag it is owed without a second knob to forget.
+
+    **AND WHEN THE CAMPUS HAS AN IdP, THIS DOOR IS CLOSED.** The retirement is
+    the first thing that happens here — before the body is read for anything,
+    before a connection is opened — so a retired password costs the database
+    nothing and can time nothing.
+
+    **AND WHEN SSO IS DECLARED REQUIRED BUT THE CONFIG IS PARTIAL, THIS DOOR
+    IS ALSO CLOSED (the latch, B2).** Without the latch a crossed campus that
+    lost one secret would silently fall back to the PUBLISHED sandbox seats —
+    the most dangerous state made the most permissive. `oidc.required()` is the
+    founder's declaration that turns that fallback into a fail-closed 503.
     """
+    if oidc.provider() is not None:
+        raise _PASSWORD_RETIRED
+    if oidc.required():
+        # SSO declared binding, config missing/partial → fail CLOSED, never
+        # fall back to the published sandbox password (auth panel B2).
+        raise _OIDC_MISCONFIGURED
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT o.operator_id, o.handle, o.display_name, t.display_name "
-            "FROM spine.operators o "
-            "JOIN spine.tenants t ON t.tenant_id = o.tenant_id "
-            "WHERE o.tenant_id = %s AND o.handle = %s AND o.active "
+            _SEAT_SELECT + "o.handle = %s "
             "AND o.password_hash = crypt(%s, o.password_hash)",
             (tenant_id, body.handle, body.password))
         row = cur.fetchone()
@@ -375,13 +600,8 @@ def login(body: LoginIn, response: Response) -> WhoAmI:
             detail="sign-in refused — the handle and password did not match "
                    "an active seat. This refusal does not say which was "
                    "wrong, deliberately.")
-    operator = WitnessedOperator(operator_id=str(row[0]), handle=row[1],
-                                 display_name=row[2], tenant_id=tenant_id,
-                                 campus=row[3])
-    response.set_cookie(
-        SESSION_COOKIE, mint_token(operator.operator_id, tenant_id),
-        max_age=SESSION_TTL_SECONDS, httponly=True, samesite="strict",
-        secure=False, path="/")
+    operator = _witnessed(row, tenant_id)
+    _set_session_cookie(request, response, operator, tenant_id)
     return _whoami(operator)
 
 
@@ -393,6 +613,160 @@ def whoami(operator: WitnessedOperator = Depends(require_operator)) -> WhoAmI:
     ask it to be anyone else. Refuses 401 (the flat refusal) without a session.
     """
     return _whoami(operator)
+
+
+# ── THE T1 CROSSING — OIDC authorization-code (founder ruling C3-1c) ────────
+def _resolve_by_subject(subject: str) -> WitnessedOperator | None:
+    """A validated IdP subject → the seat this campus granted it, or None.
+
+    **THE ONLY NEW DIRECTORY READ IN THE WHOLE CROSSING**, and it is the same
+    read the other two doors make (`_SEAT_SELECT`), one predicate different. It
+    WRITES NOTHING: there is no branch here that creates an operator, and no
+    PRODUCTION code path writes `oidc_subject` — only the arc's own witness
+    does, by hand, to prove a seating. A person's seat arrives by a
+    founder/institutional act or it does not exist.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn, conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_SEAT_SELECT + "o.oidc_subject = %s", (tenant_id, subject))
+        row = cur.fetchone()
+    return None if row is None else _witnessed(row, tenant_id)
+
+
+@router.get("/session/oidc/start")
+def oidc_start(request: Request) -> RedirectResponse:
+    """Begin the crossing: mint a `state` and a `nonce`, remember them in the
+    browser's own signed cookie, and send the operator to the campus IdP.
+
+    **THE FLOW COOKIE IS `SameSite=lax` AND THE SESSION COOKIE IS `strict`, AND
+    THAT DIFFERENCE IS LOAD-BEARING.** The callback arrives as a top-level
+    navigation FROM the provider — a cross-site context — and a `strict` cookie
+    is not sent on one. A crossing whose CSRF cookie is unreadable at the
+    moment it is checked fails every sign-in; `lax` is the exact grade that
+    rides a top-level GET and nothing else. The session cookie stays `strict`
+    because nothing about the acting plane's CSRF floor moved.
+
+    Its `path` is the crossing's own, so it is not attached to a single other
+    request in the product, and it expires in ten minutes either way.
+    """
+    prov = oidc.provider()
+    if prov is None:
+        # Required-but-partial fails CLOSED (misconfigured); otherwise this
+        # deployment simply has no crossing wired (the honest T0 posture).
+        raise _OIDC_MISCONFIGURED if oidc.required() else _NO_IDP
+    try:
+        doc = oidc.discover(prov.issuer)
+        state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+        target = oidc.authorization_url(
+            doc, prov, redirect_uri=_redirect_uri(request), state=state,
+            nonce=nonce)
+    except oidc.IssuerMismatch:
+        # The provider ANSWERED and named a different issuer — a deployment
+        # misconfiguration, not an outage, and told apart from one (R4).
+        _LOG.warning("the identity provider names a different issuer than "
+                     "SPINE_OIDC_ISSUER — a deployment misconfiguration")
+        raise _IDP_ISSUER_MISMATCH
+    except Exception:
+        # The provider is unreachable or answering nonsense. That is not a
+        # refusal of this person and it is not "unconfigured" either — it is
+        # its own fact, said in its own words and logged in full.
+        _LOG.exception("the identity provider's discovery could not be read")
+        raise _IDP_UNREACHABLE
+    # 307, not 302: the method is preserved by definition and there is no
+    # chance of a body being dropped by a client that rewrites the verb.
+    response = RedirectResponse(target, status_code=307)
+    response.set_cookie(
+        OIDC_FLOW_COOKIE, _mint_flow(state, nonce),
+        max_age=OIDC_FLOW_TTL_SECONDS, httponly=True, samesite="lax",
+        secure=request.url.scheme == "https",
+        path="/api/console/session/oidc")
+    return response
+
+
+@router.get("/session/oidc/callback")
+def oidc_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    flow: str | None = Cookie(default=None, alias=OIDC_FLOW_COOKIE),
+) -> RedirectResponse:
+    """The far side of the crossing: an authorization code becomes a WITNESSED
+    session, or nothing at all.
+
+    The order is deliberate — **the browser's own claim is checked before the
+    provider is ever contacted**, so a forged callback cannot make this
+    deployment talk to an IdP on an attacker's schedule:
+
+      1. the flow cookie must verify (signed, unexpired, stamped `flow`);
+      2. `state` must match it, compared in constant time — the CSRF leg;
+      3. the code is exchanged for an ID token over the back channel;
+      4. the token is validated whole (`api/oidc.py`: RS256 signature against
+         the published JWKS, `iss`, `aud`/`azp`, `exp`, and the `nonce` this
+         browser started with);
+      5. **the subject is looked up in the directory**, which is the only step
+         that decides anything: a seat, or the flat refusal.
+
+    Every failure above raises the SAME `_OIDC_REFUSED`, and the cause is
+    logged rather than spoken. **The subject is deliberately absent from that
+    log**: it is the provider's name for a real person, and an operations log
+    is not a place to accumulate identities. The seat that could not be found
+    is found by asking the IdP's own console, not by reading ours.
+
+    **RESIDUAL — the nonce is bound, not single-use.** A successful crossing
+    deletes the flow cookie, but a failed or abandoned attempt leaves its nonce
+    replayable for the cookie's 600s life (`OIDC_FLOW_TTL_SECONDS`). Binding
+    already stops a token minted for ANOTHER attempt; a one-time nonce store
+    would additionally stop the SAME token being replayed inside that window,
+    and it is the T1-hardening seam named here rather than implied (§11-A41).
+    """
+    prov = oidc.provider()
+    if prov is None:
+        raise _OIDC_MISCONFIGURED if oidc.required() else _NO_IDP
+    payload = _read_flow(flow)
+    if payload is None or not state or not oidc.ct_eq(payload["st"], state):
+        _LOG.warning("an OIDC callback arrived with no matching flow cookie")
+        raise _OIDC_REFUSED
+    if not code:
+        # The provider refused, or the person cancelled (`?error=...`). Their
+        # reason is theirs; ours is one flat refusal.
+        _LOG.warning("an OIDC callback arrived without an authorization code")
+        raise _OIDC_REFUSED
+    try:
+        doc = oidc.discover(prov.issuer)
+        raw = oidc.exchange_code(doc, prov, code=code,
+                                 redirect_uri=_redirect_uri(request))
+        keys = oidc.fetch_jwks(doc)
+    except Exception:
+        _LOG.exception("the OIDC code exchange failed")
+        raise _OIDC_REFUSED
+    subject = oidc.validate_id_token(raw, prov=prov, keys=keys,
+                                     nonce=payload["no"])
+    if subject is None:
+        _LOG.warning("an OIDC id_token failed validation and was refused")
+        raise _OIDC_REFUSED
+    operator = _resolve_by_subject(subject)
+    if operator is None:
+        _LOG.warning("an authenticated identity holds no seat on this campus "
+                     "— refused, and NOTHING was provisioned")
+        raise _OIDC_REFUSED
+    response = RedirectResponse(OIDC_LANDING, status_code=303)
+    _set_session_cookie(request, response, operator, operator.tenant_id)
+    response.delete_cookie(OIDC_FLOW_COOKIE, path="/api/console/session/oidc")
+    return response
+
+
+def _redirect_uri(request: Request) -> str:
+    """Where the provider sends the operator back.
+
+    `SPINE_OIDC_REDIRECT_URI` when set, because the value REGISTERED with the
+    provider is the founder's and must match to the byte (§11-A41); otherwise
+    this server's own callback URL, which is right for a direct-served
+    deployment and for the witness, and wrong for a proxy that rewrites the
+    host — which is exactly when the founder sets the variable.
+    """
+    configured = os.environ.get("SPINE_OIDC_REDIRECT_URI", "").strip()
+    return configured or str(request.url_for("oidc_callback"))
 
 
 @router.post("/session/logout")
