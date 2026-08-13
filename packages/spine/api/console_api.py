@@ -70,9 +70,20 @@ posture is not.
 `POST /api/console/send-posture/freeze` and `…/freeze/lift`, behind the same
 `require_operator` and fed the same `operator.handle`. The READ stays open and
 the ACTS are gated, which is the whole shape of this router: seeing a campus's
-posture is not the same permission as stopping every send on it. Four acting
-routes now sit behind one guard (withdraw · approve · resolve · freeze), and
-not one of them can be handed a name by a caller.
+posture is not the same permission as stopping every send on it.
+
+**AND SINCE C2-1 THE CONFESSION HAS ITS TWO DOORS** — `POST
+/cards/{id}/corrections` (a named human says our guidance harmed these people)
+and `POST /cards/{id}/confessions` (the same institution authorizes the
+apology, with the expiry §5.6 requires and nothing may default). They are the
+one pair of the four routeless organs the founder's ruling named that
+MEASURED as needing a route at all: understand and assess/draft are driven by
+the card's own state from `packages/spine/worker.py`, and dispatch IS that
+worker. **SIX acting routes now sit behind one guard** (withdraw · approve ·
+resolve · freeze · correct · confess), and not one of them can be handed a
+name by a caller — the confession least of all, because its approver is read
+back out of the SEALED CHAIN and not even this router's own session may
+supply it.
 """
 from __future__ import annotations
 
@@ -80,6 +91,7 @@ import os
 import re
 import uuid
 from contextlib import contextmanager
+from datetime import datetime, timezone
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
@@ -92,6 +104,8 @@ from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
 from packages.spine.notify.compose import record_approval
+from packages.spine.notify.confession import authorize_confession_send
+from packages.spine.notify.correction import issue_correction
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import withdraw_from_approved_notice
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
@@ -906,3 +920,232 @@ def console_lift_freeze(
     own reading and not with a report about the row it touched.
     """
     return _move_switch(frozen=False, reason=body.reason, operator=operator)
+
+
+# ── THE CONFESSION'S TWO HUMAN ACTS (C2-1's "missing organ routes") ──────────
+#: The last-inch task's flat miss, one class over: these two routes point at a
+#: SEALED EVENT, and a refusal that told a witnessed seat "that event exists
+#: but is not a correction" from "that event is not on this card" would let one
+#: campus's seat walk another campus's chain by id. One sentence, three causes.
+_FLAT_MISS_CORRECTION = (
+    "no sealed correction is readable for that id on that card from this "
+    "seat — it may not exist, may belong to another campus, may not be a "
+    "correction, or may still be staged and unfolded. This refusal does not "
+    "say which, deliberately.")
+
+
+class CorrectionIn(BaseModel):
+    """The correction body — the harm, the reason, and what it corrects.
+
+    **THE HUMAN WHO ANSWERS FOR IT IS NOT HERE AND CANNOT BE** — the fifth
+    time this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
+    `FreezeIn`) and the time the record depends on it most. `issue_correction`
+    seals `_actor: {"type": "human", "ref": actor_ref}` into the chain, and
+    that sealed name is later READ BACK OUT by `authorize_confession_send` and
+    used as the confession's APPROVER. A caller-supplied string here would
+    therefore not merely mis-attribute a correction; it would let anyone
+    approve a send to named people under a name they chose. The body that even
+    TRIES it is refused (`extra="forbid"` → 422).
+
+    `harmed_recipients` is what makes this a CONFESSION rather than a typo
+    fix, and it is the one field a machine may never compute: §5.6's own words
+    are that the harmed set is *"a HUMAN's answer to 'who did we harm?'"*.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    corrects_event_id: uuid.UUID
+    corrects_notice_id: uuid.UUID | None = None
+    harmed_recipients: list[str] = Field(default_factory=list, max_length=500)
+
+
+@router.post("/cards/{card_id}/corrections")
+def console_issue_correction(
+    card_id: uuid.UUID, body: CorrectionIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN SAYS OUR GUIDANCE HARMED THESE PEOPLE.**
+
+    Piece B of §5.6's confession machinery had no door: `issue_correction`
+    has never had a production caller, so the gravest sentence this
+    institution can say about itself could only be said from a python shell.
+    This is that door, and it is behind the same guard as every other act on
+    this router.
+
+    **IT STAGES; IT DOES NOT SEAL.** `issue_correction` writes to
+    `event_staging`, and a staged correction is *"not yet a naming anyone can
+    verify"* (`confession.py`'s own refusal). The heartbeat
+    (`packages/spine/worker.py`) folds it into the hash chain on its next
+    beat, and only then can the confession below be authorized against it.
+    That gap is deliberate and it is the loop working: the human names the
+    harm, the machine seals the naming, the human then chooses how long the
+    apology stands.
+
+    **THE CORRECTION IS APPENDED — THE RECORD IS NEVER REWRITTEN.** The event
+    it corrects is untouched; `corrects_event_id` is how the tie shows.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming an actor → 422 (`extra="forbid"`);
+      * a blank/whitespace reason → 422 (a correction states why);
+      * harmed refs that are all blank → 422, refused HERE as well as in the
+        act, because a caller who named harmed people and handed empty
+        strings must never silently declass a harm_correction to a routine
+        one;
+      * an event or notice that is not on this card, in this campus → 404,
+        FLAT. **The 404/409 boundary is structural, not a string match:**
+        after the three edge refusals above, the only `ValueError` arms left
+        in `issue_correction` are its two existence checks (read the
+        function — the anonymous-actor arm is unreachable behind
+        `require_operator`, and the blank-reason and empty-harmed arms are
+        refused above). So this route does not have to guess which sentence
+        it caught.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not body.reason.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="a correction states why the record is being corrected — "
+                   "an institution correcting itself with no account of what "
+                   "it got wrong has corrected nothing")
+    named = [h for h in body.harmed_recipients if h.strip()]
+    if body.harmed_recipients and not named:
+        raise HTTPException(
+            status_code=422,
+            detail="harmed people were named and every ref is blank — a "
+                   "confession must know who it is owed to, and a blank name "
+                   "would quietly turn it into an ordinary correction")
+    with _conn() as conn:
+        try:
+            harm = issue_correction(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                corrects_event_id=str(body.corrects_event_id),
+                corrects_notice_id=(str(body.corrects_notice_id)
+                                    if body.corrects_notice_id else None),
+                reason=body.reason, actor_ref=operator.handle,
+                harmed_recipients=named)
+        except ValueError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_CORRECTION) from None
+    # The witnessed name rides back so the surface can say who answered for
+    # this without re-asking — the server's own answer, never the client's
+    # claim. `harm_correction` tells the operator whether what they just
+    # staged obliges a confession.
+    return {"staged": True, "harm_correction": harm,
+            "issued_by": operator.handle}
+
+
+class ConfessIn(BaseModel):
+    """The confession body — the correction it flies for, and its EXPIRY.
+
+    **THERE IS NO REASON FIELD, AND THAT IS THE LAW RATHER THAN AN OMISSION.**
+    C1b records the correction's own sealed `reason` as the approval's reason:
+    the human already said why, in the act that named the harm, and a second
+    free-text box here would let a different sentence ride under that
+    signature.
+
+    **THERE IS NO APPROVER FIELD EITHER, AND FOR A STRONGER REASON THAN ITS
+    SIBLINGS.** On every other acting route the name comes from the session.
+    Here it comes from the SEALED EVENT — `authorize_confession_send` reads
+    the correction's `actor_ref` out of the chain and hands it to C1b, because
+    *"a confession's authority is the person who NAMED the harm"* and *"no
+    fresh sign-off is invented"*. So this route cannot name an approver even
+    from its own session, and it does not try.
+
+    **THE EXPIRY IS REQUIRED AND HAS NO DEFAULT — MEASURED, NOT CHOSEN.**
+    `authorize_confession_send`: canon names no confession window, so the act
+    takes it as a required argument and invents nothing. This edge inherits
+    that exactly, and adds the one refusal an edge owes: an expiry in the past
+    is a notice that is over before it flies.
+    """
+    model_config = ConfigDict(extra="forbid")
+    correction_event_id: uuid.UUID
+    expiry: datetime
+
+
+@router.post("/cards/{card_id}/confessions")
+def console_authorize_confession(
+    card_id: uuid.UUID, body: ConfessIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE APOLOGY IS AUTHORIZED — C1a·C1b·C1c through one door.**
+
+    The rehearsal's organ table has read *"⑥ confession — SEAM, no route
+    exists"* since it was written. This is that route: it seals the harmed
+    people into an audience against the exact guidance that harmed them
+    (C1a), binds the correction's own human as the approver (C1b), seats the
+    §5.6 expiry and arms §5.7's rail (C1c). The heartbeat then drives the
+    wire — through the SAME fence, which is where R1 (frontier council) bites:
+    **a harm_correction never transmits through a live STOP**, and the
+    suppressed person's obligation opens a restore-reach task for a named
+    human to carry by hand.
+
+    **THE HUMAN WHO POSTS THIS IS NOT NECESSARILY THE HUMAN WHO SIGNS IT, AND
+    THE ASYMMETRY IS THE RULED LAW RATHER THAN A HOLE I LEFT.** The approver
+    is the correction's actor, off the chain. This seat chooses the EXPIRY —
+    §5.6's third triad leg — and nothing else. Whether one operator may seat
+    the clock on a colleague's confession is a question canon does not answer
+    and this route does not decide: it is **flagged §11-A39** rather than
+    settled by a rule I invented. What is NOT in doubt is the one that matters: no
+    caller, witnessed or not, can put a name on a confession.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming an approver or a reason → 422 (`extra="forbid"`);
+      * an expiry that is not in the future → 422 (an apology that is over
+        before it is sent);
+      * a correction id that is not a FOLDED `correction.issued` on this card
+        in this campus → 404, FLAT (`_FLAT_MISS_CORRECTION`), asked of the
+        database HERE for the reason `console_approve_notice` documents: the
+        act raises `ValueError` for every refusal, so a route that inferred
+        the miss from the sentence would make the 404/409 boundary a property
+        of prose somebody might reword;
+      * everything else the act refuses → 409 carrying its own sentence: this
+        correction has ALREADY been confessed (0087's structural key, naming
+        every notice on the card that carries it), a live send-freeze (canon
+        requires a two-person ceremony there and it is unbuilt), an urgency
+        below canon's safety floor, a correction naming nobody harmed or no
+        corrected notice, or a harmed member with no resolvable membership.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if body.expiry <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=422,
+            detail="a confession's expiry is when this apology stops being "
+                   "in effect, and it cannot already have passed — §5.6's "
+                   "third triad leg is a promise about the future")
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
+            # act's own three legs (a sealed event, on this card, in this
+            # tenant, that is a `correction.issued`). A staged-but-unfolded
+            # correction is absent from `spine.events` and lands here as the
+            # same flat 404, which is the true answer: it is not yet a naming
+            # anyone can verify.
+            cur.execute(
+                "SELECT 1 FROM spine.events WHERE tenant_id = %s "
+                "AND event_id = %s AND card_id = %s "
+                "AND literal = 'correction.issued'",
+                (tenant_id, str(body.correction_event_id), str(card_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_CORRECTION)
+        try:
+            notice_id = authorize_confession_send(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                correction_event_id=str(body.correction_event_id),
+                expiry=body.expiry)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+        with conn.cursor() as cur:
+            # WHO IT FLIES UNDER, read from the record rather than assumed.
+            # The seat that posted this must not be able to read its own
+            # handle back and believe it signed the apology.
+            cur.execute(
+                "SELECT a.approver_ref FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+                "  AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, notice_id))
+            approved_by = cur.fetchone()[0]
+    return {"notice_id": notice_id, "state": "approved",
+            "approved_by": approved_by, "authorized_by": operator.handle}

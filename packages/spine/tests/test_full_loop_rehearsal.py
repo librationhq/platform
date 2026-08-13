@@ -25,22 +25,38 @@ catch:**
 |---|---|---|
 | ⓪ a member's STOP | `POST /webhooks/sms/inbound` | **ROUTE** (in the fixture — it predates the incident) |
 | ① intake | `POST /api/reports` | **ROUTE** (the member web channel) |
-| ② understand+route | `walk.understand_and_route` | **SEAM** — no HTTP route exists |
-| ③ assess+draft | `notify.draft.assess_and_draft` | **SEAM** — no HTTP route exists |
+| ② understand+route | `walk.understand_and_route` | **SEAM** — no HTTP route exists (and none is owed: see below) |
+| ③ assess+draft | `notify.draft.assess_and_draft` | **SEAM** — no HTTP route exists (and none is owed: see below) |
 | ④ sign | `POST /api/console/notices/{id}/approve` | **ROUTE** (hold-to-sign's) |
-| ⑤ dispatch | `notify.send.run_send` | **SEAM** — no worker/route exists |
-| ⑥ confession | `notify.confession.authorize_confession_send` | **SEAM** — no route exists |
+| ⑤ dispatch | `notify.send.run_send` | **SEAM** here — a WORKER drives it since ARC-δ |
+| ⑥ confession | `notify.confession.authorize_confession_send` | **SEAM** here — a ROUTE exists since ARC-δ |
 | ⑦ escalate | `GET /api/console/escalations` | **ROUTE** (read) + **SEAM** (the sweep) |
 | ⑧ resolve | `POST /api/console/escalations/{id}/resolve` | **ROUTE** |
 | ⑨ freeze | `POST /api/console/send-posture/freeze` + `/lift` | **ROUTE** |
 | ⑩ seal+export | `GET /api/console/cards/{id}/export` | **ROUTE** (the seal itself is a SEAM) |
 
-**THE FOUR ORGANS THAT HAVE NO ROUTE, NAMED SO THE GAP IS OWED RATHER
-THAN FORGOTTEN:** the understand pipeline, the assessment/draft, the send
-worker and the confession wiring are all driven here as library calls
-because nothing in `api/` exposes them. That is not a narrowing this
-witness chose — it is the shape of the system today, and the day any of
-them lands a route this file is where the walk moves onto it.
+**THE FOUR ORGANS THAT HAD NO TRIGGER — AND WHAT ARC-δ DID ABOUT EACH
+(founder ruling C2-1, 2026-08-13).** When this file was written, the
+understand pipeline, the assessment/draft, the send worker and the
+confession wiring were driven here as library calls because nothing in
+`api/` exposed them and no process called them. That gap is now closed,
+and NOT all in one direction — the shape was measured per organ:
+
+  * understand and assess/draft are STATE-DRIVEN and need no route at all;
+    `packages/spine/worker.py` walks a card off `received` and stops at the
+    draft, which is exactly what §5.5/§5.6 say the machine may do alone;
+  * the send worker IS that file — `run_send` and `fold_staging` had ZERO
+    production callers, which is the measurement that ruled the arc;
+  * the confession needed a HUMAN at both ends and got two routes:
+    `POST /api/console/cards/{id}/corrections` and `…/confessions`.
+
+**THIS FILE STILL DRIVES ALL FOUR AS LIBRARY CALLS, DELIBERATELY.** Its
+subject is the ORGANS and the joints between them, and driving them
+directly is what lets it place a refusal at an exact seam. The witness
+that the LOOP MOVES ITSELF is `test_living_loop.py` — same story, no organ
+call after intake, every machine act inside a worker beat and every human
+act through a route. Two witnesses, two subjects; neither replaces the
+other, and a reader who wants "is there a heartbeat?" wants that file.
 
 **WHAT THIS CANNOT DO.** It proves the joints hold for ONE happy-ish path
 and its two ruled refusals (fork #3, the freeze fence). It is not a
@@ -526,8 +542,9 @@ class FullLoopRehearsal(unittest.TestCase):
             "SHOWN ≠ BOUND: the console showed the human one number of "
             "phones and their signature bound another")
 
-        # ── ⑤ DISPATCH — the send worker drives the wire (a seam: no route
-        # and no worker process exists). Four people, three outcomes, and
+        # ── ⑤ DISPATCH — the send worker drives the wire (driven here as a
+        # library call; `packages/spine/worker.py` is what drives it in a
+        # running process since ARC-δ). Four people, three outcomes, and
         # the covenant is that NOBODY IS SILENTLY DROPPED: a person not
         # messaged is RECORDED as withheld, with the reason.
         wire = FakeWire(refuse={EP[WREN]})
@@ -627,8 +644,9 @@ class FullLoopRehearsal(unittest.TestCase):
                          "confession REACHED")
         self.assertEqual(tally["harmed"][OKAFOR]["outcome"], "reached")
 
-        # ── ⑦ ESCALATE — the sweep opens the last-inch tasks (a seam: no
-        # worker runs it yet), and the ONE console read that names a person
+        # ── ⑦ ESCALATE — the sweep opens the last-inch tasks (called directly
+        # here; the worker's beat runs it in production since ARC-δ), and
+        # the ONE console read that names a person
         # answers only to a witnessed seat (R3).
         opened = {(o["notice_id"], o["member_ref"]): o
                   for o in open_restore_reach_tasks(self.conn, tenant_id=T1)}

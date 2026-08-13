@@ -16,6 +16,33 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C2-1 — THE LIVING LOOP LANDED (this commit; door round 1 REFUSE →
+> cures → round 2 ADMIT "the round closes clean").** THE MACHINE MOVES
+> ITS OWN MAIL: `python3 -m packages.spine.worker` — one beat, lawful
+> order: expire (organ 2, BEFORE dispatch) → understanding → dispatch →
+> last inch → chain; per-organ isolation; SIGTERM between organs;
+> autocommit per P2-1; unconfigured seams report honestly. The worker
+> ARMS approved notices (mints NOTHING — authority re-derived at the
+> fence; door-proven via withdraw-after-arm refusal). Correction +
+> confession get their human routes (the confession's approver is
+> UNFORGEABLE from route/body/session — it is the sealed correction's
+> actor). The self-driving witness (zero organ calls after intake +
+> human ceremonies) joins the oracle: 79 modules, 1140 tests.
+> THE DOOR'S TWO GRAVE CATCHES, both cured at the root: (1) AN EXPIRED
+> APOLOGY COULD FLY — no fence leg read expiry, the sweeper had zero
+> callers; now BOTH fence homes refuse by name + expire_due_notices is
+> the beat's own organ (E2 witnessed with the sweeper KILLED — the fence
+> alone between a passed clock and a person's phone). (2) THE LOOP WAS
+> QUIET-HOURS-IMMUNE — walk.py computed but never returned
+> safety_adjacent AND the worker dropped urgency → every loop-drafted
+> notice was NULL-unclassified (0075: not held); cured at the root; the
+> loop's drafts now hold at quiet hours and Q-38's carve-out is
+> reachable. NEW §11 ROWS FOR HIS HAND: A36 (no understand-route
+> deviation) · A37 (arming placement + rail schema-teeth) · A38 (worker
+> liveness) · A39 (colleague-expiry). Residuals honest: durable_health
+> awaits the first real model assembler; the rail stays check-then-act
+> pending A37.
+>
 > **⚡⚡ THE SECOND COUNCIL — FOUR RULINGS SEATED (2026-08-13 ~09:00 IST,
 > AskUserQuestion, all recommendations taken):**
 > **C2-1 · THE NEXT ARC IS THE LIVING LOOP.** The measured fact that ruled

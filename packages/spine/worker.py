@@ -1,0 +1,699 @@
+"""THE HEARTBEAT — one process, one campus, the loop driving ITSELF.
+
+**THE MEASURED FACT THAT RULED THIS FILE (founder ruling C2-1, THE SECOND
+COUNCIL 2026-08-13):** *"run_send + fold_staging have ZERO production
+callers; understand/assess/confession have no routes — the loop is a
+door-proven anatomy with no heartbeat."* Every organ below was already
+built, already witnessed, and already unreachable from any running
+process: the only thing that had ever called them was a test. This module
+is the clock they hang off.
+
+**IT IS AN ORCHESTRATOR AND IT LIVES ABOVE THE LAYERS** — `walk.py`'s own
+placement law (*"1b lives ABOVE the layers, never inside one … an
+orchestrator that depends on both, and that neither depends on, is where
+the wire belongs"*), which is why it sits at `packages/spine/` beside
+`walk.py` rather than inside `notify/` or `understand/`. `intake/worker.py`
+is a DIFFERENT process with a different law (rate, not speed) and is not
+replaced by this one; the two are siblings.
+
+## THE BEAT, IN LAWFUL ORDER
+
+  1. **UNDERSTANDING** — cards sitting on `received` are walked through the
+     REAL pipeline (`walk.understand_and_route` → `run_pipeline`), then
+     drafted (`notify.draft.assess_and_draft`). The trigger is the CARD's
+     OWN STATE, which is why neither organ gets an HTTP route: see THE
+     ROUTE QUESTION below.
+  2. **THE CLOCK A HUMAN SET** — notices whose own expiry has passed are
+     ENDED (`lifecycle.expire_due_notices`, Q-35), their held rows
+     withdrawn with that clock as the reason. It runs BEFORE the wire so
+     nothing that is over gets a chance at it.
+  3. **DISPATCH** — approved notices are armed on §5.7's rail, the rail is
+     drained through `notify.send.run_send`, and held rows whose clock has
+     elapsed are released (`release_deferred`). Every one of those goes
+     through the REAL fence: a freeze refuses, a revocation refuses, the
+     cap refuses, a suppression is recorded per person.
+  4. **THE LAST INCH** — `open_restore_reach_tasks` opens the tasks a named
+     human must work, and seals that it did.
+  5. **THE CHAIN** — `fold_staging` folds this beat's staged events into
+     the hash chain, and (only when a TSA signer is configured) anchors
+     the cards whose folded events are not yet under a Merkle leaf.
+
+Fold is LAST on purpose: everything the beat sealed lands in the chain
+before the process sleeps, and a correction a human staged through the
+console becomes a FOLDED event — which is the only kind
+`authorize_confession_send` will confess to — by the next beat.
+
+## THE ROUTE QUESTION, MEASURED AND ANSWERED PER ORGAN
+
+The ruling's words were *"the dispatch worker … + the missing organ
+routes"*, and the four organs the rehearsal named as routeless were
+understand · assess/draft · dispatch · confession. Measured at tip:
+
+  * **understand and assess/draft need NO route, and building one would be
+    the wrong shape.** `run_pipeline` is STATE-DRIVEN: `enter_understanding`
+    is a compare-and-swap `received → understanding`, `_seal_pipeline` moves
+    `understanding → triage_review`, `walk._advance_to_triaged` moves
+    `understanding → triaged`. Nothing about that hop is a human's decision
+    — §5.5/§5.1 are explicit that the machine does everything it may do on
+    its own and then STOPS at the draft. A `POST /understand/{card}` would
+    be a button whose only lawful caller is a machine, and it would let a
+    caller drive the model with a card id and no ceremony. So the WORKER is
+    the trigger, and that is a deviation from the ruling's letter in favour
+    of its point (*"the loop driving itself"*). **Flagged §11-A36 for his
+    hand** — if he wants a re-run/kick button on the operator console, it
+    is a different act (a named human re-driving a stalled card) and it
+    gets its own ceremony.
+  * **the dispatch worker IS this file.** No route: a send is not a thing a
+    caller asks for; it is what the fence permits after a human approved.
+  * **the confession DOES need routes, and they are built** — in
+    `api/console_api.py`, because both halves are a named human's grave
+    act: `POST /cards/{id}/corrections` (the human NAMES who was harmed)
+    and `POST /cards/{id}/confessions` (the human seats the expiry §5.6's
+    triad requires and nothing may default). Between them sits this
+    worker's fold, which is what makes the correction a sealed event.
+
+## WHAT THIS PROCESS MAY NOT INVENT — THE FOUR INJECTED SEAMS
+
+Every seam below is an ARGUMENT with no default, and an unconfigured seam
+makes its organ report `unconfigured` rather than pretend (§8.4: *"honest
+visibility, never a pretended NOC"*). Each one is a value this repo has
+already refused to default, and the refusals are not mine:
+
+  * `understanding` — the model `call`, the per-card prompts, `model_for`
+    and the taxonomy release. `taxonomy.py`: *"AND THERE IS NO DEFAULT
+    RELEASE … a module-level fallback would seal a release id nobody chose
+    into an unerasable row"*. `pipeline.py`: `model_for` had a silent
+    `("fake-model","v0")` and a door called it a P1. `router.build_call`
+    refuses without a funded key. **At T0 there is no key, no ratified
+    per-tenant taxonomy pin and no prompt text anywhere in `packages/`** —
+    so the standing process runs with understanding OFF and says so on
+    every beat. The witness injects the stub the rehearsal already uses.
+  * `adapter` — the SMS seam. There is no provider, no credential and no
+    network behind it in this repo (`sms.py`); the real Twilio adapter
+    lands at the wire gate. Unconfigured ⇒ nothing is claimed, nothing is
+    driven, and the rail is left exactly where it was.
+  * `sign` — the RFC-3161 TSA. `anchor.py`: *"which TSA is trusted is a
+    FOUNDER/config choice, named here and never invented"*. Unconfigured ⇒
+    the beat still FOLDS (the chain advances) and simply does not anchor.
+  * `understanding.health` — the provider breaker, and it rides the SAME
+    bundle rather than being derived here. **That is a measured choice, not
+    tidiness:** the obvious version built `DbProviderHealth` from
+    `conn.info.dsn`, and psycopg does not return the PASSWORD in that
+    string — so the breaker's own connections would have failed
+    authentication on any password-protected campus, silently turning the
+    durable breaker back into the always-closed one Q-14 exists to abolish.
+    `api/app.py` builds it from the DSN it holds; so does whoever assembles
+    this bundle, and `walk.py` already refuses a `health=None` default for
+    the same reason.
+
+## THE ONE NEW ACT, DECLARED RATHER THAN SLIPPED IN
+
+**ARMING.** `authorize_confession_send` arms its own rail item; NOTHING in
+`packages/` has ever armed an ORDINARY approved notice — every send witness
+in the repo hand-INSERTs one (the rehearsal's `_arm` says so). A dispatch
+worker with nothing to drain is not a heartbeat, so `_arm_approved` below
+mints the `notice.dispatch` row for a notice a named human has approved and
+that carries no rail item yet. **It mints no authority:** the outbox row is
+a work item, and every question of whether this send may happen is
+re-derived from the approval, the tokens, the freeze, the cap and the
+signed snapshot INSIDE `claim_for_send`/`proceed_to_wire` at the moment of
+the wire. **Flagged §11-A37** — the placement is his: arming could equally
+live on the approve ROUTE (approval means "send it now"). It is NOT in
+`record_approval`, and that is measured rather than chosen:
+`compose_and_approve_confession` calls `record_approval`, so arming there
+would arm every confession twice and the confession's own double-arm guard
+would then refuse the confession it just composed.
+
+## WHAT THIS WORKER DOES NOT DO, NAMED SO IT IS OWED RATHER THAN FORGOTTEN
+
+  * **`expire_due_notices` WAS on this list, and its being here was the
+    defect.** The first cut of this file reasoned that a lifecycle sweeper
+    was out of scope, and the door proved what that cost within one run: a
+    confession authorized with a three-second expiry, held by a freeze,
+    lifted after the clock passed — and the next beat SENT it, then parked
+    the notice `notice_active` carrying a past expiry forever. A worker
+    that drives a wire and does NOT run the sweeper that ends a notice is
+    the machinery for exactly that. **It is organ 2 now** (and the fence
+    grew the expiry leg it never had), so this entry stays as the RECORD
+    of a wrong call rather than being deleted — a list that quietly loses
+    the item it got wrong teaches nothing.
+  * **`resume_send` and `mark_ambiguous` are not run.** They are crash
+    recovery, and `mark_ambiguous` needs an `older_than_seconds` its own
+    docstring calls *"the operator's promise"* — an unratified number. A
+    worker that picked one would be inventing the moment at which we stop
+    waiting for a provider to answer about a person.
+  * **No dead-letter, no reaper.** `dispatch.py` declares both as missing
+    and they still are: an item the fence refuses returns to `pending` and
+    is retried on the NEXT beat, forever, with `attempt_count` climbing and
+    no page. This worker makes that gap REACHABLE (before it, nothing
+    claimed at all), which is an honest cost of a heartbeat and is why the
+    per-item refusal rides the beat's return where an operator's future
+    surface can read it.
+  * **A card that reached `triaged` with no notice is not re-drafted.**
+    `assess_and_draft` is not idempotent (its own F4: a second call seals a
+    second snapshot and drafts a second notice), so drafting happens once,
+    in the same beat as the understanding that produced it. A crash between
+    the two leaves a routed card with no notice and no automated recovery —
+    the same class `walk.py` already declares for its own seal/move gap.
+  * **Liveness is a log line and nothing more.** No table records that this
+    process ran, and no console surface says whether it is alive; §8.4
+    forbids the pretended NOC more than it forbids the missing one, and
+    inventing a heartbeat row would put a green light on a screen with
+    nothing behind it. **Flagged §11-A38.**
+
+## ONE CAMPUS PER PROCESS, AND THE ISOLATION LAW
+
+`intake/worker.py`'s law, verbatim in force here: a worker cannot enumerate
+tenants for itself (`spine.tenants` is FORCE-RLS'd), so multi-tenant
+scheduling is an orchestrator's job. One tenant, one connection, autocommit
+— which is not a preference: `dispatch.py`'s fence, `restore_reach`'s
+resolve (ARC-β P2-1) and `confession.py`'s lease ALL refuse a connection
+that is not autocommit and idle, because their fail-closed writes must be
+durable independently of a caller's transaction.
+
+**EVERY ORGAN IS ISOLATED.** One organ raising never ends the beat and
+never skips the ones after it: the failure is caught, named by TYPE and
+sentence in the beat's return, logged, and the loop goes on. A beat that
+died on its first bad card would stop folding the chain for a campus.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import signal
+import time
+from collections import namedtuple
+from datetime import datetime, timezone
+
+import psycopg
+
+from packages.spine.intake.damper import WORLD
+from packages.spine.notify.dispatch import EpochStale
+from packages.spine.notify.draft import assess_and_draft
+from packages.spine.notify.lifecycle import expire_due_notices
+from packages.spine.notify.restore_reach import open_restore_reach_tasks
+from packages.spine.notify.send import release_deferred, run_send
+from packages.spine.route.resolve import Assignment
+from packages.spine.store.anchor import checkpoint_card
+from packages.spine.store.fold import fold_staging
+from packages.spine.tenancy import assert_session_tenant
+from packages.spine.understand.health_store import (
+    HEALTH_PROVIDER, DbProviderHealth)
+from packages.spine.walk import understand_and_route
+
+log = logging.getLogger(__name__)
+
+#: The un-defaultable inputs `run_pipeline` demands, as ONE argument.
+#: `prompts_for(card_id) -> {step: prompt}` is a CALLABLE for the same
+#: reason `model_for` is: a single fixed dict would send one prompt for
+#: every report on the campus, which is a stub wearing the pipeline's
+#: clothes. No prompt text exists in `packages/` today (measured), so the
+#: builder that fills this is owed and this seam is where it lands.
+Understanding = namedtuple(
+    "Understanding", "call prompts_for model_for taxonomy_release "
+                     "calendar_window health")
+
+#: **A COURTESY TO THE BEAT'S WALL CLOCK, NOT A RATE LIMIT** — the same
+#: distinction `intake/worker.py::MAX_ROWS_PER_CHANNEL` draws, and for a
+#: sharper reason: understanding is EIGHT model calls per card under a 30s
+#: per-round backstop, so an unbounded first organ would starve the
+#: dispatch that follows it. The queue is not dropped, only deferred to
+#: the next beat. No ratified value exists; this is a knob.
+CARDS_PER_BEAT = 10
+
+#: The standing interval. Unratified and deliberately a knob: no canon
+#: names a dispatch cadence. Shorter only means work starts sooner.
+BEAT_SECONDS = 30
+
+#: A world failure must not kill the standing process — it reconnects
+#: (`intake/worker.py`'s measured lesson: a worker that keeps ticking
+#: against a dead connection reports "backing off" forever).
+BACKOFF_SECONDS = 30
+
+#: Set by the SIGTERM/SIGINT handler that `run_forever` installs. A signal
+#: is a PROCESS fact, so the flag is a module fact; a library caller of
+#: `beat` installs no handler and is never interrupted by this.
+_STOPPING = False
+
+
+def _stop_requested() -> bool:
+    return _STOPPING
+
+
+def _connect(dsn: str, tenant_id: str):
+    """`intake/worker.py::_connect`, verbatim in intent: autocommit, with
+    the tenant GUC applied AT CONNECT. A connection that came back without
+    its context would be RLS-blind and would report an empty campus —
+    trading a loud stall for a silent one."""
+    conn = psycopg.connect(dsn, autocommit=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+    except Exception:
+        conn.close()
+        raise
+    return conn
+
+
+# ── organ 1: understanding ───────────────────────────────────────────────
+def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
+    """Cards on `received` with the reports that are their input refs.
+
+    OLDEST FIRST: a queue that served the newest first would leave the
+    first report of a flood permanently behind the last one.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at) "
+            "FROM spine.cards c "
+            "JOIN spine.reports r ON r.tenant_id = c.tenant_id "
+            "  AND r.card_id = c.card_id "
+            "WHERE c.tenant_id = %s AND c.base = 'received' "
+            "GROUP BY c.card_id, c.created_at "
+            "ORDER BY c.created_at, c.card_id LIMIT %s",
+            (tenant_id, limit))
+        return [(str(c), [f"report:{r}" for r in refs])
+                for c, refs in cur.fetchall()]
+
+
+def _understand(conn, *, tenant_id: str, understanding: Understanding,
+                now: datetime) -> dict:
+    """Walk every pending card through the REAL pipeline, then draft.
+
+    Per-card isolation inside the organ: one card whose model call dies
+    must not cost the campus the rest of its queue. The card is left
+    wherever the pipeline left it (`understanding` on a mid-pass failure,
+    which `walk.py` already declares as a strand with no automated
+    recovery), and the beat carries the reason.
+    """
+    understood = drafted = 0
+    to_a_human = 0
+    failures = []
+    for card_id, input_refs in _pending_cards(
+            conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+        try:
+            walked = understand_and_route(
+                conn, tenant_id=tenant_id, card_id=card_id,
+                call=understanding.call,
+                prompts=understanding.prompts_for(card_id),
+                input_refs=input_refs, model_for=understanding.model_for,
+                taxonomy_release=understanding.taxonomy_release,
+                calendar_window=understanding.calendar_window, now=now,
+                health=understanding.health)
+            understood += 1
+            if walked["route"] != "continue":
+                # The pipeline parked the card for a named human (§5.9
+                # `pipeline_abstain`). The machine stops — auto-routing a
+                # card it was not confident about is the guessed entity
+                # §5.1 forbids.
+                to_a_human += 1
+                continue
+            if not isinstance(walked["outcome"], Assignment):
+                # A `RoutingException`: no owner resolved, so there is no
+                # accountable name to hang §5.6's triad on and NOTHING is
+                # drafted. The card is already in `routing_exception` with
+                # its partial path sealed; a person takes it from there.
+                continue
+            # **THE CLASS U4 COMPUTED MUST REACH THE NOTICE, AND THE FIRST
+            # CUT OF THIS CALL DROPPED IT — found by the expiry witness's
+            # held leg, which could not hold a row because every notice
+            # this loop drafted was UNCLASSIFIED.** 0075 is explicit that
+            # NULL means "unclassified" and that an unclassified notice is
+            # **NOT HELD** (the asymmetry is deliberate: never delay a gas
+            # leak for a comfort feature). So a worker that dropped the
+            # class made every notice it drafted immune to quiet hours,
+            # and Q-38's opt-out carve-out unreachable — the machine
+            # computing a person-facing classification and then throwing
+            # it away one function later.
+            out = assess_and_draft(
+                conn, tenant_id=tenant_id, card_id=card_id,
+                entities=walked["entities"],
+                owner_ref=walked["outcome"].owner_ref, now=now,
+                urgency=walked["urgency"],
+                safety_adjacent=walked["safety_adjacent"])
+            # `notice_id is None` is §5.5's RECORDED no-impact
+            # determination — sealed, and deliberately not a notice to
+            # nobody. It is not a failure and is not counted as a draft.
+            drafted += 1 if out["notice_id"] else 0
+        except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            # THE CARD ID IS A CARD, NOT A PERSON (γ-D2's open log-shape
+            # question answered conservatively): the id and the exception
+            # type are what a log may carry.
+            failures.append({"card_id": card_id,
+                             "error": f"{type(exc).__name__}: {exc}"})
+    return {"understood": understood, "drafted": drafted,
+            "to_a_human": to_a_human, "failures": failures}
+
+
+# ── organ 2: the clock a human set ───────────────────────────────────────
+def _expire(conn, *, tenant_id: str) -> dict:
+    """End the notices whose OWN expiry has passed (Q-35, ruled
+    2026-08-08: *"a sweeper MAY expire a notice on the clock a human
+    already set"*).
+
+    **THE OTHER HALF OF THE ARC-δ DOOR'S P1, AND IT IS ONLY A HALF.** The
+    fence now refuses to send past an expiry (`dispatch.py`, both legs);
+    this ENDS the notice so the refusal is not a permanent strand — an
+    active notice past its printed clock is *"its own small dishonesty"*,
+    and its held rows are withdrawn with the human's own clock cited. The
+    two are complementary and the split is by STATE: this sweeps
+    `notice_active`, the fence covers `approved` (a notice that never
+    dispatched is never swept, and that is exactly the shape the door
+    drove — an accumulate-then-wire-later apology).
+
+    **IT USES THE WALL CLOCK, NOT THE BEAT'S `now`, AND THAT IS NOT A
+    DETAIL.** The beat's `now` is a DOMAIN input — `assess_and_draft`'s
+    impact window brackets it, and a witness or a replay legitimately
+    walks a fixture date. Enforcing a human's real-world deadline against
+    a fixture clock would expire live notices on a rehearsal's calendar.
+    So the sweeper reads the process clock and the fence reads the
+    database's; both are wall clocks, and a skew between them only decides
+    WHICH of the two refuses first — the notice is refused either way.
+    """
+    ended = expire_due_notices(conn, tenant_id=tenant_id,
+                               now=datetime.now(timezone.utc))
+    # COUNT ONLY: each entry names a notice and its ending, and the record
+    # already carries every one (`notice.expired`, sealed). γ-D2's
+    # log-shape question stays answered conservatively.
+    return {"expired": len(ended)}
+
+
+# ── organ 3: dispatch ────────────────────────────────────────────────────
+def _arm_approved(conn, *, tenant_id: str) -> int:
+    """Put every approved-and-unarmed notice on §5.7's rail. Returns how
+    many were armed.
+
+    **THE GUARD IS `NOT EXISTS`, AND ITS CEILING IS NAMED.** There is no
+    unique index on `payload_ref->>'notice_id'`, so this is a
+    check-then-act; two dispatch workers on one campus could both arm one
+    notice. The second item is then refused by the fence (the notice is no
+    longer `approved`) rather than sending twice — the harm is a stuck
+    `pending` row, not a double text — and the posture that keeps even that
+    from happening is `intake/worker.py`'s: ONE process per campus. Schema
+    teeth are a future migration's, exactly as `confession.py` says of the
+    same shape one organ over.
+
+    A confession is skipped by the same predicate: `authorize_confession_
+    send` armed it inside the transaction that seated its expiry, so an
+    outbox row already names it.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+            "payload_ref) "
+            "SELECT n.tenant_id, 'notice.dispatch', "
+            "       jsonb_build_object('notice_id', n.notice_id::text) "
+            "FROM spine.notices n "
+            "WHERE n.tenant_id = %s AND n.state = 'approved' "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.outbox o "
+            "                  WHERE o.tenant_id = n.tenant_id "
+            "                    AND o.payload_ref->>'notice_id' = "
+            "                        n.notice_id::text)",
+            (tenant_id,))
+        return cur.rowcount
+
+
+def _pending_items(conn, *, tenant_id: str) -> list[str]:
+    """The rail's claimable notice dispatches.
+
+    `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
+    §5.7's rail carries every external side effect, and `dispatch.py`
+    refuses a non-notice item with a typed `EpochStale`. Handing this
+    worker a `workorder.push` would make it report a refusal for an item
+    it was never the right driver for.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT outbox_id FROM spine.outbox WHERE tenant_id = %s "
+            "AND state = 'pending' AND side_effect_type = 'notice.dispatch' "
+            "ORDER BY created_at, outbox_id", (tenant_id,))
+        return [str(o) for (o,) in cur.fetchall()]
+
+
+def _dispatch(conn, *, tenant_id: str, adapter, claimant: str) -> dict:
+    """Arm, drain, release. Every send rides the REAL fence.
+
+    The pending set is read ONCE per beat and each item is attempted at
+    most once, so an item the fence permanently refuses cannot spin inside
+    a single beat (across beats it retries — the declared no-dead-letter
+    gap, which is `dispatch.py`'s and not this worker's to invent a cure
+    for).
+    """
+    armed = _arm_approved(conn, tenant_id=tenant_id)
+    dispatched, refused = [], []
+    for outbox_id in _pending_items(conn, tenant_id=tenant_id):
+        try:
+            out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                           claimant=claimant, adapter=adapter)
+        except EpochStale as exc:
+            # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
+            # lost claim. It is a refusal to send, never an ending: the
+            # item is back on `pending` and the next beat re-validates it.
+            refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+            continue
+        except Exception as exc:  # noqa: BLE001 — one item, never the beat
+            refused.append({"outbox_id": outbox_id,
+                            "error": f"{type(exc).__name__}: {exc}"})
+            continue
+        dispatched.append(out)
+    # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
+    # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
+    # per-notice isolation is the one that matters and this call needs no
+    # loop of its own.
+    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)
+    return {"armed": armed, "dispatched": dispatched, "refused": refused,
+            "released": released}
+
+
+# ── organ 5: the chain ───────────────────────────────────────────────────
+def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
+    """Cards carrying folded events that no Merkle leaf covers yet.
+
+    **THE CADENCE IS DERIVED FROM THE RECORD, NOT INVENTED.**
+    `checkpoint_card` is per-card, re-runnable and additive (leaves are
+    `ON CONFLICT DO NOTHING`; every call writes a NEW checkpoint), and
+    nothing in this repo states how often a card should be anchored. So
+    the rule is the only one that needs no number: anchor what is not yet
+    anchored. A campus with nothing new to seal signs nothing.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT DISTINCT e.card_id FROM spine.events e "
+            "LEFT JOIN spine.card_merkle m ON m.tenant_id = e.tenant_id "
+            "  AND m.event_id = e.event_id "
+            "WHERE e.tenant_id = %s AND e.card_id IS NOT NULL "
+            "  AND m.event_id IS NULL", (tenant_id,))
+        return [str(c) for (c,) in cur.fetchall()]
+
+
+def _seal(conn, *, tenant_id: str, sign) -> dict:
+    """Fold, then anchor. Folding always runs; anchoring runs only when a
+    TSA signer is configured (`anchor.py`: which authority is trusted is a
+    founder/config choice)."""
+    folded = fold_staging(conn, tenant_id=tenant_id)
+    anchored = 0
+    if sign is not None:
+        for card_id in _unanchored_cards(conn, tenant_id=tenant_id):
+            checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
+                            sign=sign)
+            anchored += 1
+    return {**folded, "anchored": anchored,
+            "anchoring": "on" if sign is not None else "unconfigured"}
+
+
+# ── the beat ─────────────────────────────────────────────────────────────
+def beat(conn, *, tenant_id: str, adapter=None,
+         understanding: Understanding | None = None, sign=None,
+         now: datetime | None = None, claimant: str | None = None) -> dict:
+    """ONE beat. Returns what moved, per organ, plus what refused.
+
+    Nothing here is a schedule: this is the unit, and `run_forever` is the
+    clock. An organ whose seam is not configured reports `unconfigured`
+    and drives nothing — never a zero that reads like a quiet campus.
+
+    **ISOLATION IS THE CONTRACT.** Each organ runs inside its own
+    `try`, and a failure lands in `errors` under the organ's own name with
+    the exception TYPE and its sentence. The beat continues: a campus whose
+    chain stopped folding because one card's model call raised would be a
+    worse machine than one that says so and keeps going.
+    """
+    now = now or datetime.now(timezone.utc)
+    claimant = claimant or f"spine.worker:{os.getpid()}"
+    out: dict = {"errors": {}}
+
+    def organ(name, fn, seam=None, seam_name=""):
+        # A stop asked for BETWEEN organs is honored between organs: the
+        # current organ finishes, and nothing new is started. Never
+        # mid-transaction, because there is no transaction open here — the
+        # organs own theirs.
+        if _stop_requested():
+            out.setdefault("stopped_before", []).append(name)
+            return
+        if seam_name and seam is None:
+            out[name] = {"unconfigured": seam_name}
+            return
+        try:
+            out[name] = fn()
+        except Exception as exc:  # noqa: BLE001 — one organ, never the beat
+            out["errors"][name] = f"{type(exc).__name__}: {exc}"
+
+    organ("understanding",
+          lambda: _understand(conn, tenant_id=tenant_id,
+                              understanding=understanding, now=now),
+          understanding,
+          "understanding (call · prompts · model · release · breaker)")
+    # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets a
+    # chance at the wire on this beat. The fence would refuse it anyway —
+    # this is the half that ENDS it instead of leaving it refused forever.
+    organ("lifecycle", lambda: _expire(conn, tenant_id=tenant_id))
+    organ("dispatch",
+          lambda: _dispatch(conn, tenant_id=tenant_id, adapter=adapter,
+                            claimant=claimant),
+          adapter, "adapter (the SMS seam — no provider exists at T0)")
+    organ("last_inch",
+          lambda: _sweep(conn, tenant_id=tenant_id))
+    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
+    return out
+
+
+def _sweep(conn, *, tenant_id: str) -> dict:
+    """The restore-reach sweep, counted rather than quoted.
+
+    **THE RETURN IS COUNTS AND NOTHING ELSE, DELIBERATELY.** Every row
+    `open_restore_reach_tasks` returns names a PERSON (`member_ref`), and
+    this dict is what a beat logs. γ-D2's log-shape question is open, so
+    the conservative answer stands until he rules: the record already
+    carries who is owed (`restore_reach_tasks` + the sealed
+    `restore_reach.opened`), and the console's gated `/escalations` is
+    where a witnessed seat reads them.
+    """
+    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id)
+    return {"opened": sum(1 for t in tasks if t.get("opened")),
+            "standing": sum(1 for t in tasks
+                            if not t.get("opened") and not t.get("refused")),
+            "refused": sum(1 for t in tasks if t.get("refused"))}
+
+
+def durable_health(dsn: str):
+    """The breaker `Understanding` must carry — DURABLE, per Q-14, built the
+    way `api/app.py` builds it (same provider key, same DSN) so an outage
+    accumulates where §5.1a(iii)'s intake surface reads it. Takes the DSN
+    rather than a connection on purpose: `conn.info.dsn` omits the
+    password.
+
+    **AND THE OBLIGATION IS DISCHARGED BY A WITNESS'S CONSTRUCTOR, NOT BY A
+    PRODUCTION ASSEMBLER — SAID PLAINLY BECAUSE THERE IS NO ASSEMBLER
+    YET.** `test_pipeline.py::walk_known` requires every production caller
+    of `understand_and_route` to hand the pipeline the DURABLE breaker, and
+    its own honest limit is that it enumerates and instructs rather than
+    type-checking. The only thing that builds one for this worker today is
+    `test_living_loop.py`'s inline `DbProviderHealth(...)`; `main()` below
+    assembles no `Understanding` at all (no key, no prompt text, no
+    ratified per-tenant taxonomy pin). So the day the real assembler is
+    written, THIS is the function it must call — named here so the gap is
+    met rather than rediscovered by whoever wires the first model."""
+    return DbProviderHealth(lambda: psycopg.connect(dsn, autocommit=True),
+                            provider=HEALTH_PROVIDER)
+
+
+def _log_beat(out: dict) -> None:
+    """One line per beat, and only when something moved or something
+    failed — a heartbeat that printed on every idle tick would bury the
+    beat that mattered. Counts and ids of RECORDS, never a person."""
+    interesting = {k: v for k, v in out.items()
+                   if k != "errors" and v and not (
+                       isinstance(v, dict) and set(v) <= {"unconfigured"})}
+    if not interesting and not out["errors"]:
+        return
+    log.info("beat: %s", json.dumps(
+        {**interesting, **({"errors": out["errors"]} if out["errors"]
+                           else {})}, default=str))
+
+
+def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
+                once: bool = False, **seams) -> dict:  # pragma: no cover
+    """The standing loop, or ONE beat under `--once`.
+
+    RECONNECTS on a world failure for `intake/worker.py`'s measured reason:
+    a door restarted PostgreSQL under that worker and watched every later
+    tick raise against the corpse while the process stayed up and its log
+    said "backing off". A worker that wedges quietly is worse than one that
+    dies.
+
+    The world-vs-row classification is `damper.WORLD`, imported rather than
+    re-listed: it is PUBLIC for exactly this ("the standing worker must
+    classify"), and a second copy of that tuple is a second thing to keep
+    true. Anything outside it is row-shaped, is not caught here, and ends
+    the process — a supervisor restarting a dead worker is recoverable.
+    """
+    conn = None
+    try:
+        while True:
+            try:
+                if conn is None:
+                    conn = _connect(dsn, tenant_id)
+                out = beat(conn, tenant_id=tenant_id, **seams)
+                _log_beat(out)
+                if once or _stop_requested():
+                    return out
+                time.sleep(interval)
+            except WORLD as exc:
+                log.warning("beat: the world failed (%s) — reconnecting "
+                            "in %ss", type(exc).__name__, BACKOFF_SECONDS)
+                try:
+                    if conn is not None:
+                        conn.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                conn = None
+                if once:
+                    raise
+                time.sleep(BACKOFF_SECONDS)
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def _install_signal_handlers() -> None:  # pragma: no cover
+    def _handler(_signum, _frame):
+        global _STOPPING
+        _STOPPING = True
+        log.info("beat: stop requested — finishing the current organ")
+    signal.signal(signal.SIGTERM, _handler)
+    signal.signal(signal.SIGINT, _handler)
+
+
+def main(argv=None) -> int:  # pragma: no cover
+    """`python3 -m packages.spine.worker [--once] [--interval N]`.
+
+    **IT ASSEMBLES NOTHING IT MAY NOT.** The env carries the two variables
+    the API already reads (a worker that invented its own names meant
+    copying the API's environment got a KeyError at boot). Every other seam
+    is absent at T0 and the beat says so — which is what an honest first
+    run of this process looks like: it folds the chain, sweeps the last
+    inch, and reports that understanding and dispatch have no seams.
+    """
+    ap = argparse.ArgumentParser(prog="packages.spine.worker",
+                                 description="the dispatch worker's clock")
+    ap.add_argument("--once", action="store_true",
+                    help="run exactly one beat and exit")
+    ap.add_argument("--interval", type=int, default=BEAT_SECONDS,
+                    help=f"seconds between beats (default {BEAT_SECONDS})")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    _install_signal_handlers()
+    run_forever(os.environ["SPINE_DATABASE_URL"],
+                tenant_id=os.environ["SPINE_TENANT_ID"],
+                interval=args.interval, once=args.once)
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

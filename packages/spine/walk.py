@@ -83,8 +83,20 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         conn, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
         entities=entities, urgency=u4.urgency,
         calendar_window=calendar_window, now=now)
+    # **`safety_adjacent` RIDES OUT WITH `urgency`, AND IT WAS MISSING —
+    # measured by ARC-δ's worker, which is the first thing that ever
+    # carried this return on to §5.6's composition.** U4 answers TWO
+    # questions about a card's class and only one of them was reaching a
+    # caller: `notices.safety_adjacent` is the column Q-38's ratified
+    # carve-out reads (a safety-adjacent notice overrides a member's
+    # routine opt-out), so an orchestrator drafting from this dict could
+    # only ever compose notices that were not safety-adjacent — a silent
+    # narrowing of the one band that exists to reach someone in danger.
+    # Adding the key changes no existing caller: a dict that grows a key
+    # breaks nothing that does not ask for it.
     return {"route": "continue", "issue_class": u2.leaf, "entities": entities,
-            "urgency": u4.urgency, "outcome": outcome}
+            "urgency": u4.urgency, "safety_adjacent": u4.safety_adjacent,
+            "outcome": outcome}
 
 
 def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:

@@ -1722,9 +1722,31 @@ class DegradedLandingTest(unittest.TestCase):
         # fires (the door proved it live). So walk's callers are enumerated
         # exactly like run_pipeline's: a production caller must construct
         # the durable breaker (the AST key scan then governs its key) and
-        # be named here with its reason. Today there are NONE — 1c's api
-        # caller will be the first, and must land with its enumeration.
-        walk_known = set()
+        # be named here with its reason.
+        # **THE FIRST ONE ARRIVED (ARC-δ, 2026-08-13), AND IT IS NOT THE
+        # CALLER THIS COMMENT PREDICTED.** The line above used to say "Today
+        # there are NONE — 1c's api caller will be the first"; the first is
+        # the HEARTBEAT, because the measured shape of understanding is that
+        # it is driven by a card's own state and never by an HTTP request
+        # (`worker.py`'s ROUTE QUESTION section carries that measurement).
+        # The prediction is corrected rather than deleted: a guard whose
+        # prose names the wrong caller teaches the next hand the wrong law.
+        walk_known = {
+            # THE HEARTBEAT (C2-1). It does not construct a breaker per call
+            # and cannot: the breaker rides `worker.Understanding`, the seam
+            # bundle a caller assembles, exactly as `walk.py` takes `health`
+            # from ITS caller. The module's ONLY breaker constructor is
+            # `worker.durable_health(dsn)` — `DbProviderHealth` under
+            # `HEALTH_PROVIDER`, which the AST key scan governs — and it
+            # takes a DSN rather than a live connection because
+            # `conn.info.dsn` omits the password, which would have made the
+            # "durable" breaker fail authentication and silently behave like
+            # the fresh per-call one this whole tripwire exists to abolish.
+            # `test_living_loop.py` holds both halves: the module offers no
+            # in-memory fallback, and the constructor's key is the shared
+            # symbol.
+            "packages/spine/worker.py",
+        }
         walk_callers = []
         for path in (root / "packages").rglob("*.py"):
             if ("tests" in path.parts or "__pycache__" in path.parts

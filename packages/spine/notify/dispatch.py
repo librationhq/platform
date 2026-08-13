@@ -245,7 +245,13 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT n.state, n.approval_id, s.graph_release_ref "
+            # **THE EXPIRY IS READ WITH THE STATE, AND COMPARED AGAINST THE
+            # DATABASE'S OWN `now()`** — one clock for a fact about time,
+            # the same discipline `o.lease_expires_at > now()` already
+            # keeps in the fence below. A Python-side compare would put a
+            # process clock in charge of whether a person is reached.
+            "SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry, "
+            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a "
             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
@@ -307,7 +313,35 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
         row = cur.fetchone()
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
-        state, approval_id, graph_release = row
+        state, approval_id, graph_release, expiry, expired = row
+        if expired:
+            # **AN EXPIRED APOLOGY CAN FLY — the ARC-δ door's P1, driven
+            # live: a confession authorized with a three-second expiry,
+            # held by a campus freeze, lifted after the clock passed, and
+            # the next beat SENT it.** Before the heartbeat this was
+            # unreachable (nothing claimed an outbox item at all), which is
+            # why a fence built around §5.7's four components never grew a
+            # fifth leg for the one fact §5.6 makes a NAMED HUMAN'S OWN:
+            # the triad's expiry. `expire_due_notices` cannot cover this
+            # half — it sweeps `notice_active`, and a notice that has never
+            # dispatched is still `approved`, so the two are complementary
+            # and neither is redundant.
+            #
+            # REFUSED OUTRIGHT rather than pinned-and-compared, which is
+            # the freeze and cap precedent forty lines down: a compare-only
+            # leg would bless a world expired at BOTH ends. It is
+            # deliberately NOT a fifth `EPOCH_COMPONENTS` entry either —
+            # that tuple is a QUOTATION of §5.7's own list, and inventing a
+            # component canon never named is the failure mode this module
+            # already refuses in the other direction.
+            raise EpochStale(
+                f"notice {notice_id!r} EXPIRED at {expiry.isoformat()} and "
+                "has not been dispatched: §5.6's triad makes the expiry a "
+                "named human's own clock, and bytes leaving after it would "
+                "reach people with guidance the institution has already "
+                "said is over. A passed clock does not re-open — the "
+                "lawful moves are a human's withdraw (the console act) or "
+                "a fresh notice with a fresh signature")
         if state != "approved" or approval_id is None:
             # The worker RE-READS rather than trusting the claim: lock 3
             # is an INDEPENDENT re-verification, and a notice withdrawn
@@ -421,6 +455,13 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     hours ago.
 
     THE LEGS, against `current_epoch`'s six:
+      * **EXPIRY — the leg canon's list does not name and the ARC-δ door
+        proved was missing.** §5.7 enumerates revocation, freeze, cap and
+        release; §5.6's triad makes the expiry a named human's own act,
+        and no fence read it. Added in BOTH places rather than here alone,
+        because the two cover disjoint states (`approved` there,
+        `dispatching`/`notice_active` here) and a leg in one is a hole in
+        the other.
       * STATE — replaced, not reused: the fence requires `approved`; here
         the notice must still be `dispatching`/`notice_active` with its
         approval attached. An ended notice's held rows are the ending
@@ -461,7 +502,9 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id' "
+            "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
+            "       n.expiry, "
+            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "  AND a.approval_id = n.approval_id "
@@ -470,7 +513,27 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         row = cur.fetchone()
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
-        state, approval_id, snapshot_id = row
+        state, approval_id, snapshot_id, expiry, expired = row
+        if expired:
+            # **THE TWIN OF `current_epoch`'s LEG, AND THE HOLD IS WHERE IT
+            # BITES HARDEST.** This function exists because D3 built a
+            # DESIGNED multi-hour gap between the fence and the wire; the
+            # canon list it re-verifies (*"any revocation, freeze, cap
+            # change, or release change"*) never named the notice's OWN
+            # clock, so 400 rows held 21:30→08:00 for a notice that expired
+            # at midnight would all have driven at 08:00. Same refusal
+            # shape as the legs below: the rows stay `queued`, recoverable,
+            # never an ending — and the ENDING is `lifecycle.
+            # expire_due_notices`' to make, which withdraws these rows with
+            # the human's clock cited as the reason. The heartbeat runs
+            # that sweeper on every beat, so this refusal is a brief
+            # window and not a permanent strand.
+            raise EpochStale(
+                f"notice {notice_id!r}: its own expiry "
+                f"{expiry.isoformat()} passed under the hold — a held row "
+                "does not outlive the clock a named human set on the "
+                "notice it belongs to. The expiry sweeper ends the notice "
+                "and withdraws these rows with that clock as the reason")
         if (state not in ("dispatching", "notice_active")
                 or approval_id is None):
             raise EpochStale(
