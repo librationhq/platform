@@ -9641,8 +9641,26 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Queue (E19.5 — parked for the founder; he drains asynchronously; acting on a parked item before resolution = campaign P0)
 
-- **⚡ THE EXPORT QUESTION (P1, found by ARC-α's door 2026-08-13, driven
-  live):** `GET /api/console/cards/{card_id}/export` is UNAUTHENTICATED
+- **✅ THE EXPORT QUESTION — RULED (C2-3) + BUILT + door-confirmed (this
+  commit): gated behind require_operator; the ten-person leak witness
+  RED-first; the read stays open; the button honest signed-out; E10.6
+  noted as a future lawful door.** ARC-γ door dockets (2026-08-13):
+  **γ-D1** workorder/store.py:419-426 `_already_recorded` orders
+  event_staging by created_at DESC with NO tiebreak — the fold-tie's
+  sibling shape, latent (one seal/txn; blast radius = a missed/duplicated
+  idempotency verdict, never chain order) — cure when the workorder path
+  next moves. **γ-D2 (HIS EYE — person-data vs loudness):** the P2-2
+  refusal logs member_refs at ERROR — the exact field C2-3 gated on the
+  wire now flows to an ungated log sink with no retention clock; cheap
+  alternative = log notice_id+count (refs stay in the return). The
+  covenant wants the person visible; pii-discipline wants person-data
+  out of logs. His call. **γ-D3** test_console_ledger:592's rationale
+  overclaims (payload_keys already serves the shape); assertion right,
+  reason narrowed when next touched. **γ-D4** the seat prop has no
+  shell-level witness (a dropped prop hides the export button for every
+  operator, all tests green) — one ConsoleShell.test.tsx assertion owed.
+  (Original record follows:) found by ARC-α's door 2026-08-13, driven
+  live: `GET /api/console/cards/{card_id}/export` is UNAUTHENTICATED
   and serves the sealed chain's payloads VERBATIM — which carry
   `member_ref` (every `delivery.endpoint_suppressed` payload, written by
   `send.py::_seal`) and the HARMED ROSTER + reason (`correction.issued`).

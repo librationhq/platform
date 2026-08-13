@@ -75,7 +75,7 @@ unbuilt… whether it lives on this seat, behind a named lawful reach, or on a
 different surface is his to rule"*. **HE RULED BOTH HALVES: built (safety
 fork #2), and — on 2026-08-12 (R3) — it STAYS ON THIS SEAT, behind the
 seat's own auth.** `GET /api/console/escalations` carries
-`Depends(require_operator)`, the only gated read on the console router,
+`Depends(require_operator)`, one of the TWO gated reads on the console router (the export joined under C2-3),
 which is what makes serving a person's ref here honest; the sibling reads
 stay open per the declared T0 posture (the export among them is NOT
 aggregate-only — its verbatim payloads can carry refs; its route flags it

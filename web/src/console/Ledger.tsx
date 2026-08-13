@@ -174,7 +174,15 @@ function ChainHead({ chain }: { chain: ChainCondition }) {
   )
 }
 
-export function Ledger({ cardId }: { cardId: string }) {
+/** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
+ *  down rather than re-fetched: the masthead already asked. The shape
+ *  `CaseRoom.tsx` and `Escalations.tsx` already take, for the same reason,
+ *  declared locally by the same house rule they follow. */
+export type Seat = { handle: string; display_name: string }
+
+export function Ledger(
+  { cardId, seat = null }: { cardId: string; seat?: Seat | null },
+) {
   const [led, setLed] = useState<CardLedger | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
 
@@ -272,18 +280,47 @@ export function Ledger({ cardId }: { cardId: string }) {
                 asking, so it takes no hold, no name and no reason. The
                 browser's own download is the whole mechanism; a blob built
                 in JS would put this build between the skeptic and the bytes
-                the server sealed. */}
-            <a
-              className="sealbtn"
-              href={`/api/console/cards/${led.card_id}/export`}
-              download={`libration-proof-${led.card_id}.json`}
-            >
-              Export sealed proof
-              <small>
-                a file a skeptic verifies offline — no database, no trust in
-                us
-              </small>
-            </a>
+                the server sealed.
+
+                **AND SINCE C2-3 IT RENDERS ONLY FOR A WITNESSED SEAT** (the
+                founder, 2026-08-13: the export route carries
+                `Depends(require_operator)` because its sealed payloads name
+                people). The link is WITHHELD rather than left to 401, and
+                the reason is the mechanism: an anchor is a NAVIGATION, so
+                nothing in this build ever sees the refusal and this surface
+                cannot say a word about it. What the browser does with a 401
+                under a `download` attribute varies — a bare error page, or
+                the response body saved as
+                `libration-proof-<card>.json`, a refusal wearing the
+                record's own filename. What does NOT vary is that the
+                console stays silent through it, which is DON'T 6. The
+                mechanism is unchanged for the seat that has one; the
+                anchor stays an anchor and this build still sits nowhere
+                between a skeptic and the sealed bytes. */}
+            {seat ? (
+              <a
+                className="sealbtn"
+                href={`/api/console/cards/${led.card_id}/export`}
+                download={`libration-proof-${led.card_id}.json`}
+              >
+                Export sealed proof
+                <small>
+                  a file a skeptic verifies offline — no database, no trust in
+                  us
+                </small>
+              </a>
+            ) : (
+              // The reason, in the surface's own words (§7.3: mark and
+              // reason, never a silent drop) — and it is NOT DON'T 11's
+              // sentence, one reason over: the export takes no name because
+              // asking is free. What needs the seat is the PAYLOAD, and
+              // saying so is what tells an operator why signing in changes
+              // anything here.
+              <p className="unsigned">
+                Sign in to export. The sealed proof carries the people this
+                campus wrote to, so it answers only to a witnessed seat.
+              </p>
+            )}
             <div className="exportnote">
               The export carries the chain, the Merkle root, and the anchor
               receipt. Verification needs only the file and mathematics.

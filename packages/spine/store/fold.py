@@ -4,6 +4,13 @@
 # sha256(prev_hash ‖ canonical_bytes) — the same recomputation the shipped
 # verifier will make (D-014).
 #
+# **THE FOLD IS DETERMINISTIC IN THE ORDER IT SEALS (0096, C2-1), and that
+# is a property of the chain and not of this file's tidiness:** the order
+# below assigns `seq`, `seq` is inside the canonical bytes, and the bytes
+# are what the hash covers — so two folds of the same staged facts must
+# produce the same chain or "the record cannot be quietly rewritten" is a
+# claim about luck. See the ORDER BY's own note for what was measured.
+#
 # Canonicalization (D-081.5's declared gap): sorted-key minimal-separator
 # JSON — full RFC 8785 number/string canonicalization hardens at the D-014
 # verifier slice; the canonical bytes are stored, so later
@@ -42,10 +49,29 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                 "WHERE tenant_id = %s FOR UPDATE", (tenant_id,))
             head_seq, head_hash = cur.fetchone()
             prev = bytes(head_hash) if head_hash is not None else b""
+            # **THE ORDER IS THE CHAIN (0096, founder ruling C2-1).** This
+            # ORDER BY assigns `seq`, and `seq` is inside the canonical bytes
+            # the row hashes — so it is not a display preference, it decides
+            # what the record IS. `created_at` DEFAULTs to `now()` =
+            # transaction start, so every event a producer stages in ONE
+            # transaction ties to the microsecond, and the old tiebreak
+            # (`staging_id`, a random uuid) resolved that tie BY COIN TOSS:
+            # measured 27/200 folded in insertion order, flat across all six
+            # permutations. `notify/send.py::run_send` has staged
+            # `notice.dispatched` plus one `delivery.endpoint_suppressed` per
+            # withheld leg in one transaction since it was written, so this
+            # was live, not hypothetical.
+            #
+            # CLOCK FIRST, SEQUENCE SECOND — 0093's reasoning, and
+            # deliberately not the reverse: sequence values are drawn before
+            # COMMIT, so two SEPARATE transactions can commit in the opposite
+            # order to the values they drew, and the meaningful order of two
+            # different transactions is the clock. Within one transaction the
+            # clock is a constant and the sequence is the whole answer.
             cur.execute(
                 "SELECT staging_id, card_id, literal, payload "
                 "FROM spine.event_staging WHERE tenant_id = %s "
-                "AND folded = false ORDER BY created_at, staging_id",
+                "AND folded = false ORDER BY created_at, staging_seq",
                 (tenant_id,))
             rows = cur.fetchall()
             for staging_id, card_id, literal, payload in rows:

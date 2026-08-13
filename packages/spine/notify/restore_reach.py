@@ -184,8 +184,32 @@ slower TIMEOUT task, never a dropped one.
 from __future__ import annotations
 
 import json
+import logging
 
 from packages.spine.tenancy import assert_session_tenant
+
+_LOG = logging.getLogger(__name__)
+
+
+class UnclassifiablePerson(ValueError):
+    """A person the sealed traces cannot place in or out of §5.5's most-at-
+    risk class — `_high_need`'s two refusals, given a type so a caller can
+    SCOPE them instead of only catching them (ARC-β docket P2-2).
+
+    **A `ValueError`, deliberately.** Every existing caller and every existing
+    witness catches `ValueError`, and the refusal's meaning has not changed —
+    only its granularity has. Narrowing the base class would be a contract
+    break bought by nothing; widening the type is what the cure needed.
+
+    `notice_id` and `member_refs` carry what the message already said in
+    prose, so the sweep can surface the PEOPLE rather than re-parsing a
+    sentence written for a human."""
+
+    def __init__(self, message: str, *, notice_id: str,
+                 member_refs: list[str]):
+        super().__init__(message)
+        self.notice_id = notice_id
+        self.member_refs = member_refs
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -386,6 +410,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     `notice_id` omitted = every notice this campus has rows for: the
     sweep. Returns one dict per unreached person: `notice_id`,
     `member_ref`, `reason`, `high_need`.
+
+    **AND, IN THE SWEEP ONLY, ONE DICT PER PERSON ON A NOTICE IT HAD TO
+    REFUSE** — same three keys with `reason` and `high_need` set to None,
+    plus `refused` carrying the refusal's own sentence (P2-2). A caller must
+    branch on `refused`: those people are NOT classified, no clock was
+    chosen for them, and `open_restore_reach_tasks` opens them no task. They
+    are in the list because the alternative is dropping them, and this
+    module's whole subject is that nobody gets dropped. A single-notice call
+    RAISES instead, as it always has — see the scoping note below.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -441,11 +474,53 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         owed: dict[str, set[str]] = {}
         for nid, member_ref, *_ in candidates:
             owed.setdefault(nid, set()).add(member_ref)
-        high = {nid: _high_need(cur, tenant_id, nid, refs)
-                for nid, refs in sorted(owed.items())}
+        # **P2-2 — THE REFUSAL IS SCOPED TO ITS NOTICE, NEVER TO THE CAMPUS
+        # (ARC-β door docket, cured under founder ruling C2-1's entry
+        # conditions).** This was one dict comprehension, so a SINGLE
+        # unclassifiable person on ONE notice raised out of the whole
+        # function and the sweep returned nobody — the never-drop module
+        # dropping everyone at once, which is the exact failure it exists to
+        # prevent, at campus scale.
+        #
+        # **A SINGLE-NOTICE CALL STILL RAISES, UNCHANGED.** When the caller
+        # named a notice there is no rest-of-the-campus to protect: the
+        # refusal IS the answer to what was asked, and every witness of it
+        # keeps its contract. The scoping applies to the SWEEP alone, which
+        # is the only call that has other notices to keep answering for.
+        high: dict[str, set[str]] = {}
+        refused: dict[str, str] = {}
+        for nid, refs in sorted(owed.items()):
+            try:
+                high[nid] = _high_need(cur, tenant_id, nid, refs)
+            except UnclassifiablePerson as exc:
+                if notice_id is not None:
+                    raise
+                # LOUD, and loud FIRST — before any caller decides what to
+                # do with the return. `error`, not `warning`: a person the
+                # record cannot classify is not a degraded reading, it is a
+                # shape this repo did not write, sitting on a notice
+                # somebody was supposed to be reached about.
+                _LOG.error(
+                    "restore-reach sweep REFUSED notice %s and swept the "
+                    "rest of the campus: %s", nid, exc)
+                refused[nid] = str(exc)
     unreached = []
     for nid, member_ref, any_closed, all_closed, any_dead, suppressions \
             in candidates:
+        if nid in refused:
+            # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
+            # named ghost alone: with `_high_need` refused there is no
+            # classification for ANYONE on this notice, so there is no clock
+            # to choose and no honest way to say which of its candidates
+            # would have been tasked. Every candidate on it comes back
+            # carrying the refusal, and `reason`/`high_need` are None because
+            # the machine does not know them — a word invented here would be
+            # the silent downgrade one layer up. The safe direction is to
+            # surface one person too many, never one too few.
+            unreached.append({"notice_id": nid, "member_ref": member_ref,
+                              "reason": None, "high_need": None,
+                              "refused": refused[nid]})
+            continue
         mark = member_ref in high[nid]
         # **R5, THE WHOLE RULING, IN ONE LINE.** High-need: the earliest
         # channel's lapse. Ordinary: only when the last one has closed.
@@ -522,14 +597,14 @@ def _high_need(cur, tenant_id: str, notice_id: str,
     rows = cur.fetchall()
     blind = sorted(ref for ref, _, keyed in rows if not keyed)
     if blind:
-        raise ValueError(
+        raise UnclassifiablePerson(
             f"notice {notice_id}'s sealed traces carry no `high_need` key "
             f"for {blind} — refusing to record the most-at-risk class as "
             "ordinary because a snapshot this repo did not write left the "
-            "flag out")
+            "flag out", notice_id=notice_id, member_refs=blind)
     ghosts = sorted(owed - {ref for ref, _, _ in rows})
     if ghosts:
-        raise ValueError(
+        raise UnclassifiablePerson(
             f"notice {notice_id}'s sealed traces do not resolve to "
             f"{ghosts}, who this sweep is about to task — refusing to "
             "record them as ordinary, which is what silence here would "
@@ -537,7 +612,7 @@ def _high_need(cur, tenant_id: str, notice_id: str,
             "never signed, or the reason row a trace names is gone from "
             "the guarded mirror; both are shapes this repo did not write, "
             "and both downgrade exactly the person the founder's fourth "
-            "clause is about")
+            "clause is about", notice_id=notice_id, member_refs=ghosts)
     return {ref for ref, high, _ in rows if high}
 
 
@@ -560,11 +635,23 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     standing — a re-sweep records that the worker ran, which is not a
     fact about a person.
 
+    **AND IT NO LONGER LETS ONE BROKEN RECORD DENY A CAMPUS (P2-2).**
+    `_high_need`'s refusal used to raise out of `derive_unreached`
+    wholesale, so one unclassifiable person on one notice meant NO task
+    opened anywhere on the campus — the never-drop module dropping everyone
+    at once. In the sweep the refusal is now scoped to its own notice: the
+    clean notices open their tasks, and the refused notice's people come
+    back carrying `refused` instead of quietly vanishing. A call that NAMES
+    a notice still raises, because there is nothing else it was asked about.
+
     Returns one dict per unreached person — `notice_id`, `member_ref`,
     `reason`, `high_need`, `opened`, `task_id`. `opened=False` means a
     task was already standing, which is a normal sweep result and not a
     failure; reporting it is how a caller can tell a quiet sweep from a
-    broken one."""
+    broken one. **A dict carrying `refused` is the third case and the loud
+    one:** no task was opened and none could be — `reason` and `high_need`
+    are None because the sealed record cannot say — and a caller that treats
+    it as a task is writing a value nobody ruled."""
     unreached = derive_unreached(conn, tenant_id=tenant_id,
                                  notice_id=notice_id)
     if not unreached:
@@ -581,6 +668,18 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                     (tenant_id, sorted({u["notice_id"] for u in unreached})))
         cards = {str(n): str(c) for n, c in cur.fetchall()}
         for u in unreached:
+            if u.get("refused"):
+                # **A REFUSED PERSON IS REPORTED, NEVER WRITTEN (P2-2).**
+                # `restore_reach_tasks.reason` and `.high_need` are ruled
+                # vocabulary — 0094's CHECK holds the words and §5.5 holds
+                # the flag — and this sweep knows neither for them. Opening
+                # a task would mean minting a value nobody ruled; skipping
+                # them silently would mean the never-drop module dropping
+                # exactly the person whose record is broken. So they ride
+                # the return with `opened=False` and their refusal intact,
+                # and the human who reads a sweep's result meets them.
+                opened.append({**u, "opened": False, "task_id": None})
+                continue
             with conn.transaction():
                 cur.execute(
                     "INSERT INTO spine.restore_reach_tasks (tenant_id, "
@@ -664,12 +763,14 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
     its seal land together or not at all, with a `created_at` that is
     this act's own moment.
 
-    **AND IT DOES NOT INHERIT P2-2's BLAST RADIUS.** That docket is
-    `_high_need`'s campus-wide refusal: one unclassifiable person denies
-    the whole sweep. This act derives nothing — it touches ONE task by
-    id, reads no snapshot and no traces, and calls neither
-    `derive_unreached` nor `_high_need`. A person the sealed traces
-    cannot classify cannot stop a human from closing somebody else's
+    **AND IT NEVER INHERITED P2-2's BLAST RADIUS.** That docket was
+    `_high_need`'s campus-wide refusal — one unclassifiable person denied
+    the whole sweep — and it is CURED at the sweep itself under C2-1's
+    entry conditions (`derive_unreached` scopes a sweep's refusal to its own
+    notice). This act was never exposed to it either way: it derives
+    nothing, touches ONE task by id, reads no snapshot and no traces, and
+    calls neither `derive_unreached` nor `_high_need`. A person the sealed
+    traces cannot classify cannot stop a human from closing somebody else's
     last inch.
 
     Returns the closed task: `task_id`, `notice_id`, `member_ref`,

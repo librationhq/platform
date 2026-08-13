@@ -29,10 +29,13 @@ session-derived witnessed operator; it may NEVER accept an operator name from
 the request body. `require_operator` is the dependency that enforces it — it
 reads ONLY the signed cookie and has no parameter a body could bind to, so a
 route that gets its operator from `Depends(require_operator)` cannot be handed
-a forged one. READS are untouched: the T0 house posture (the queue, the
-ledger, the notices, the send-posture — all unauthenticated by declared design,
-§6 puts SSO in Phase 2) still answers; this guard gates the ACTING plane —
-and, since R3 (2026-08-12), the ONE person-naming read (`/escalations`).
+a forged one. The AGGREGATE READS are untouched: the T0 house posture (the
+queue, the ledger, the notices, the send-posture — all unauthenticated by
+declared design, §6 puts SSO in Phase 2) still answers; this guard gates the
+ACTING plane — and, since R3 (2026-08-12), the person-naming read
+(`/escalations`), and since C2-3 (2026-08-13) the card EXPORT, whose verbatim
+sealed payloads carry `member_ref` and the harmed roster. Two reads, one
+guard, one reason: a person's ref is served to a witnessed seat or to nobody.
 
 **HOW THE NEXT ARCS PLUG IN — AND BOTH HAVE NOW LANDED ON EXACTLY THIS
 SHAPE.** This arc built no act; withdraw-from-approved (safety fork #1),

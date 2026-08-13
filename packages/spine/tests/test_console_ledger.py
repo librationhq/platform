@@ -14,12 +14,13 @@ properties the surface cannot hold for itself:
      migration granted the role and the read should move onto it;
   4. the two card-scoped routes refuse a fabricated id with the SAME words
      they refuse a real-but-unsealed one — no enumeration oracle on an
-     unauthenticated edge.
+     half-open edge (the ledger read open; the export gated, C2-3).
 
 Plus the export route's bundle round-tripping through `verify_export`
 against a CA pinned OUT OF BAND — the whole point of the file being served.
 """
 import base64
+import json
 import os
 import pathlib
 import shutil
@@ -56,6 +57,22 @@ TENANT = "00000000-0000-4000-8000-0000000000d2"
 #: test's docstring: the reason is `proof/export.py`'s inherited residual,
 #: measured through the route rather than assumed away.
 EXPORT_TENANT = "00000000-0000-4000-8000-0000000000d3"
+#: **C2-3's LEAK WITNESS gets a THIRD campus, and the isolation is the
+#: point.** It stages TEN named people into one card's sealed payloads, and
+#: `verify_export`'s coverage rule means a campus's card count is load-bearing
+#: for the round-trip witness above — so borrowing `EXPORT_TENANT` would make
+#: two tests depend on which ran first. A separate campus costs one tenant row
+#: and buys order-independence.
+LEAK_TENANT = "00000000-0000-4000-8000-0000000000d4"
+#: The seeded sandbox password (migration 0092, documented there in the open).
+PW = "meridian-sandbox"
+#: TEN NAMED PEOPLE, all fictional, sealed into one card's payloads. Ten and
+#: not one because the finding this gate answers was a ROSTER: the export
+#: served the campus's whole chain, so a single ref would understate what a
+#: cookieless caller used to receive in one response.
+PEOPLE = tuple(f"leak-witness-{n}" for n in (
+    "abernathy", "boateng", "castellanos", "duong", "eskildsen",
+    "fitzwilliam", "gyllenhammar", "haverford", "ionescu", "jankowski"))
 RELEASE = "console-ledger-graph/v1"
 #: IN THE PAST, and the schema is why: `a_mirrored_belief_is_not_rewritten`
 #: refuses an `as_of` later than `now()` ("this would make stale data look
@@ -67,12 +84,31 @@ NOW = datetime(2026, 8, 1, 4, 0, tzinfo=timezone.utc)
 APPROVER = "dean-okonkwo"
 
 
+def _seat(cur, tenant_id):
+    """One witnessed seat on a campus of this file's own making.
+
+    `crypt(..., gen_salt('bf'))` is migration 0092's own idiom, not a second
+    one: the column's CHECK requires a bcrypt hash, so a test that stored a
+    plaintext password would be refused at the schema — which is the point of
+    the CHECK. The caller's cursor must already carry this tenant's
+    `app.tenant_id` (spine.operators is FORCE-RLS)."""
+    cur.execute(
+        "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+        "password_hash) VALUES (%s,%s,'Dean Okonkwo',crypt(%s,gen_salt('bf')))"
+        " ON CONFLICT DO NOTHING", (tenant_id, APPROVER, PW))
+
+
 class ConsoleLedgerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
         os.environ["SPINE_TENANT_ID"] = TENANT
+        # C2-3: the export is gated, so this file signs in. A FIXED signing
+        # secret (the `test_console_approve.py` protocol) — unset, `session.py`
+        # signs with an ephemeral per-process key it announces, and the cookie
+        # this file mints would depend on which module booted the process.
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.conn.cursor() as cur:
             cur.execute(
@@ -101,6 +137,12 @@ class ConsoleLedgerTest(unittest.TestCase):
                 "'space','Halvorsen Hall','asserted_fact',"
                 "'{\"source_document\":\"plan.pdf\"}')",
                 (TENANT, RELEASE, cls.ontology))
+            # C2-3's seat on THIS campus. 0092 seeds its fictional directory
+            # into Meridian Ridge alone, and every campus in this file is its
+            # own — so the seat is minted the same way 0092 mints one (bcrypt
+            # via pgcrypto, never a plaintext column), on the connection whose
+            # `app.tenant_id` the FORCE-RLS policy will check.
+            _seat(cur, TENANT)
         cls.tsa_dir = tempfile.mkdtemp(prefix="libration-ledger-tsa-")
         _generate_local_tsa(cls.tsa_dir)
         with open(os.path.join(cls.tsa_dir, "ca.crt"), "rb") as f:
@@ -340,15 +382,29 @@ class ConsoleLedgerTest(unittest.TestCase):
         finally:
             bare.close()
 
+    def _sign_in(self, handle=APPROVER):
+        """A witnessed seat, through the real login seam. Signing in against
+        the CURRENT `SPINE_TENANT_ID`, because `_resolve_operator` refuses a
+        token whose `tid` is not it — a test that signed in before switching
+        campuses would meet the gate's flat 401 and read it as the gate."""
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": handle, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+
     def test_both_card_ROUTES_refuse_FLAT_with_no_enumeration_oracle(self):
         """A fabricated id and a real-but-unsealed card get the SAME words.
 
-        These routes are unauthenticated (the declared house posture, §6's
-        SSO still owed). A refusal that said "no such card" for one and "no
-        events yet" for the other would let anyone walk the id space and
-        learn which cards a campus holds — an enumeration oracle assembled
-        out of two honest error messages.
+        The ledger is unauthenticated (the declared house posture, §6's SSO
+        still owed) and the export is GATED (C2-3) — and the flatness is owed
+        on both. A refusal that said "no such card" for one and "no events
+        yet" for the other would let a caller walk the id space and learn
+        which cards a campus holds — an enumeration oracle assembled out of
+        two honest error messages. The gate narrows WHO may walk it; it does
+        not make the oracle acceptable to whoever gets through, which is why
+        this witness signs in and asks anyway.
         """
+        self._sign_in()
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
                         "(%s,'triaged') RETURNING card_id", (TENANT,))
@@ -415,8 +471,17 @@ class ConsoleLedgerTest(unittest.TestCase):
                  f'"ref":"{APPROVER}"}}}}'))
         fold_staging(solo, tenant_id=EXPORT_TENANT)
 
+        with solo.cursor() as cur:
+            _seat(cur, EXPORT_TENANT)          # this campus's own seat (C2-3)
+
         os.environ["SPINE_TENANT_ID"] = EXPORT_TENANT
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", TENANT)
+        self.addCleanup(self.client.cookies.clear)
+        # AFTER the campus switch, never before: the token carries a `tid` and
+        # `_resolve_operator` refuses one that is not the console's current
+        # tenant, so a cookie minted on the other campus would answer 401 and
+        # this witness would read the GATE where it means to read the ROUTE.
+        self._sign_in()
 
         # An UNANCHORED card refuses — §5.7's own law one layer down: a
         # skeptic is never handed a proof that must fail.
@@ -450,6 +515,101 @@ class ConsoleLedgerTest(unittest.TestCase):
         # the edge assembled.
         direct = export_card(solo, tenant_id=EXPORT_TENANT, card_id=card)
         self.assertEqual(len(bundle["events"]), len(direct["events"]))
+
+    # ── 6 · C2-3 · THE EXPORT IS BEHIND THE SEAT ───────────────────────────
+    def _leak_campus(self):
+        """A campus whose sealed payloads NAME TEN PEOPLE, anchored so the
+        route can answer 200 — the thing the gate exists to keep off an
+        unwitnessed caller's screen.
+
+        The payload shape is `send.py::_seal`'s own, not one invented here:
+        `delivery.endpoint_suppressed` carries `member_ref` verbatim into the
+        chain, which is exactly the finding that queued this question."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'console-leak','Console Leak College',"
+                "true) ON CONFLICT DO NOTHING", (LEAK_TENANT,))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (LEAK_TENANT,))
+            _seat(cur, LEAK_TENANT)
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (LEAK_TENANT,))
+            card = str(cur.fetchone()[0])
+            for ref in PEOPLE:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES "
+                    "(%s,%s,'delivery.endpoint_suppressed',%s)",
+                    (LEAK_TENANT, card, json.dumps(
+                        {"notice_id": "n-leak", "member_ref": ref,
+                         "channel": "sms", "why": "opted_out",
+                         "_actor": {"type": "system_job",
+                                    "ref": "notify.send"}})))
+        fold_staging(conn, tenant_id=LEAK_TENANT)
+        checkpoint_card(conn, tenant_id=LEAK_TENANT, card_id=card,
+                        sign=local_tsa_signer(self.tsa_dir))
+        os.environ["SPINE_TENANT_ID"] = LEAK_TENANT
+        self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", TENANT)
+        self.addCleanup(self.client.cookies.clear)
+        return card
+
+    def test_the_export_REFUSES_without_a_session_and_NAMES_NOBODY(self):
+        """**C2-3 — THE GRAVEST PAYLOAD ON THIS ROUTER STOPS BEING ONE CURL
+        AWAY** (THE SECOND COUNCIL, 2026-08-13: *"the export is gated now —
+        one Depends(require_operator) on the R3 precedent"*).
+
+        The export was never aggregate-only. It serves the sealed chain's
+        payloads VERBATIM, and `send.py::_seal` writes a `member_ref` into
+        every `delivery.endpoint_suppressed` — so before this gate, one card
+        id handed a caller with no session the campus's whole sealed record
+        with its named people inside it. This witness stages TEN of them and
+        proves the refusal carries NONE.
+
+        **THE REFUSAL IS THE GUARD'S OWN, FLAT, AND NAMES NOBODY** — the same
+        one-signal contract `/escalations` stands on (absent / expired /
+        forged indistinguishable), raised before the body runs, so it never
+        touches the database and never names whom it is refusing to serve.
+
+        RED-first: drop `Depends(require_operator)` from the route and a
+        cookieless caller gets 200 with all ten names in the body."""
+        card = self._leak_campus()
+        self.client.cookies.clear()
+        r = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(r.status_code, 401, r.text[:400])
+        self.assertIn("no witnessed session", r.json()["detail"],
+                      "the refusal is not the acting-plane guard's own flat "
+                      "sentence — a second refusal string here is a second "
+                      "contract to keep in sync")
+        leaked = sorted(p for p in PEOPLE if p in r.text)
+        self.assertEqual([], leaked,
+                         f"the 401 NAMED {leaked} — the person-data this gate "
+                         "exists for leaked through the refusal itself")
+        self.assertNotIn("member_ref", r.text,
+                         "the refusal carries the person-data field at all — "
+                         "an unwitnessed caller learns the shape of what is "
+                         "behind the seat")
+
+    def test_a_SIGNED_IN_seat_STILL_GETS_the_whole_sealed_proof(self):
+        """THE POSITIVE CONTROL, and it is load-bearing: a route that refused
+        EVERYONE would pass the witness above green while §5.7's whole promise
+        — *"a file a skeptic verifies offline"* — quietly stopped being
+        reachable. The gate changed WHO may ask, never WHAT is answered.
+
+        So this asks for the same card with a witnessed cookie and requires
+        the bundle back WITH the ten names in it. That is not a leak: a seat
+        the system witnessed is exactly who §5.7 hands the record to."""
+        card = self._leak_campus()
+        self._sign_in()
+        r = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(r.status_code, 200, r.text[:400])
+        self.assertEqual(sorted(PEOPLE), sorted(p for p in PEOPLE
+                                                if p in r.text),
+                         "a witnessed seat cannot read the sealed payloads it "
+                         "is entitled to — the gate closed the export instead "
+                         "of guarding it")
 
 
 if __name__ == "__main__":

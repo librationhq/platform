@@ -801,6 +801,13 @@ class FullLoopRehearsal(unittest.TestCase):
         fold_staging(self.conn, tenant_id=T1)
         checkpoint_card(self.conn, tenant_id=T1, card_id=card,
                         sign=local_tsa_signer(self.tsa_dir))
+        # THE SEAT FROM ⑨ IS STILL SIGNED IN, AND SINCE C2-3 THAT MATTERS:
+        # the export carries `Depends(require_operator)` because its payloads
+        # name people. The walk needs no new ceremony — the operator who
+        # approved, froze and lifted is the one who exports — but a future
+        # reordering that clears the cookie before this line turns the 200
+        # into the guard's flat 401, so the dependency is named here rather
+        # than left for whoever debugs it.
         served = self.client.get(f"/api/console/cards/{card}/export")
         self.assertEqual(served.status_code, 200, served.text)
         d = tempfile.mkdtemp(prefix="libration-rehearsal-proof-")

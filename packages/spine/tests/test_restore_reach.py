@@ -63,6 +63,13 @@ from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
+#: **P2-2's OWN CAMPUS**, and the isolation is the witness's subject rather
+#: than its convenience: the cure is that ONE broken notice no longer denies
+#: A WHOLE CAMPUS, so the sweep has to run over a campus whose entire contents
+#: this test seeded. On the shared campus a sweep would open every other
+#: witness's tasks as a side effect, and "the clean ones swept" would be a
+#: claim about whichever test ran first.
+T_P22 = "00000000-0000-4000-8000-0000000000e2"
 RELEASE = "restore-reach-graph/v1"
 NOW = datetime(2026, 8, 11, 14, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
@@ -112,14 +119,19 @@ class RestoreReach(unittest.TestCase):
         cls.conn.close()
 
     # ── fixture ──────────────────────────────────────────────────────
-    def _notice(self, sfx, members=(), declared=()):
+    def _notice(self, sfx, members=(), declared=(), *, conn=None, tenant=T1):
         """An APPROVED notice whose sealed snapshot signed exactly these
         people — the real assess → approve path, because `high_need` is
-        only readable through the approval's own `inclusion_traces`."""
+        only readable through the approval's own `inclusion_traces`.
+
+        `conn`/`tenant` default to this campus (T1); P2-2's witness passes a
+        SECOND campus's connection and tenant so its sweep sees exactly the
+        notices it seeded — the `test_console_escalations.py` precedent."""
+        conn = conn or self.conn
         space = f"space-rr-{sfx}"
-        with self.conn.cursor() as cur:
+        with conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
+                        "(%s,'triaged') RETURNING card_id", (tenant,))
             card = str(cur.fetchone()[0])
             for ref in members:
                 cur.execute(
@@ -127,7 +139,7 @@ class RestoreReach(unittest.TestCase):
                     "entity_ref, relation, valid_from, source, as_of, "
                     "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
                     "'sis.housing',%s,%s)",
-                    (T1, ref, space, NOW - timedelta(days=30),
+                    (tenant, ref, space, NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
             for ref in declared:
                 # the §5.5 most-at-risk class: a standing declared
@@ -136,30 +148,30 @@ class RestoreReach(unittest.TestCase):
                     "INSERT INTO spine.declared_dependencies (tenant_id, "
                     "member_ref, target_ref, target_kind, relation, "
                     "placed_at) VALUES (%s,%s,%s,'space','depends on it',%s)",
-                    (T1, ref, space, NOW - timedelta(days=5)))
-        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                    (tenant, ref, space, NOW - timedelta(days=5)))
+        drafted = assess_and_draft(conn, tenant_id=tenant, card_id=card,
                                    entities=[space], owner_ref="ops-lead",
                                    now=NOW)
-        record_approval(self.conn, tenant_id=T1,
+        record_approval(conn, tenant_id=tenant,
                         notice_id=drafted["notice_id"],
                         approver_ref=APPROVER,
                         reason="the outage affects Reach Hall")
         return drafted["notice_id"]
 
     def _row(self, notice, ref, channel, state, *, ago_minutes=None,
-             detail=None):
+             detail=None, conn=None, tenant=T1):
         """One delivery projection, seated. `ago_minutes` is the ACCEPT
         MOMENT — the honest dispatch anchor (0089), NULL when the bytes
         never left."""
         accepted = (None if ago_minutes is None
                     else f"now() - interval '{ago_minutes} minutes'")
-        with self.conn.cursor() as cur:
+        with (conn or self.conn).cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, "
                 "notice_id, recipient_ref, channel, endpoint, state, "
                 f"detail, accepted_at) VALUES (%s,%s,%s,%s,%s,%s,%s,"
                 f"{accepted or 'NULL'})",
-                (T1, notice, ref, channel,
+                (tenant, notice, ref, channel,
                  "+15550142" if channel == "sms" else "r@example.edu",
                  state, detail))
 
@@ -757,6 +769,146 @@ class RestoreReach(unittest.TestCase):
             self.assertEqual(str(at), "2026-08-11",
                              f"{key} is not dated to the sitting that "
                              "ruled it")
+
+    # ── P2-2 · ONE BROKEN NOTICE IS NOT A BROKEN CAMPUS ─────────────────
+    def _p22_campus(self):
+        """A campus of this witness's own: its own connection, its own
+        session tenant, its own graph. Returns the connection."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'restore-reach-p22','Restore Reach "
+                "P22 College',true) ON CONFLICT DO NOTHING", (T_P22,))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (T_P22,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (T_P22, RELEASE, self.ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"p22"}'))
+            for sfx in ("p22a", "p22b", "p22g"):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}') "
+                    "ON CONFLICT DO NOTHING",
+                    (T_P22, RELEASE, self.ontology, f"space-rr-{sfx}",
+                     f"Reach Hall {sfx}"))
+        return conn
+
+    def test_ONE_GHOST_NOTICE_DOES_NOT_DENY_THE_WHOLE_CAMPUS_SWEEP(self):
+        """**P2-2 — THE NEVER-DROP MODULE COULD DROP EVERYONE AT ONCE**
+        (ARC-β door docket, cured at C2-1's entry-condition door
+        2026-08-13).
+
+        `_high_need` was consulted for every notice inside ONE dict
+        comprehension, so a single ghost row — a delivery for someone the
+        sealed snapshot never signed — raised out of `derive_unreached`
+        wholesale. Every unreached person on every OTHER notice on that
+        campus then went untasked, silently, and the sweep looked like a
+        campus with nobody unreached: the exact failure this module exists
+        to prevent, at the widest possible scale.
+
+        **WHAT THE CURE MAY NOT DO IS TURN THE REFUSAL INTO A SKIP.** The
+        person behind a ghost row is precisely who needs a human — a record
+        the machine cannot read is not a person who is fine — so the
+        refusal stays a refusal: it is LOGGED at ERROR, and every candidate
+        on the refused notice comes back carrying `refused` with no task,
+        no reason and no `high_need`, because inventing any of those three
+        is the silent downgrade `_high_need` refuses in the first place.
+
+        RED-first: restore the campus-wide raise (put `_high_need` back in
+        one comprehension) and the two clean people vanish from the sweep
+        entirely — the assertion below goes RED on a `ValueError` where a
+        task should be."""
+        conn = self._p22_campus()
+        clean = {"p22a": "p22-clean-alvarez", "p22b": "p22-clean-boateng"}
+        notices = {}
+        for sfx, ref in clean.items():
+            n = self._notice(sfx, members=[ref], conn=conn, tenant=T_P22)
+            self._row(n, ref, "email", "dispatched", ago_minutes=61,
+                      conn=conn, tenant=T_P22)
+            notices[sfx] = n
+        # THE GHOST NOTICE: one person the snapshot signed, and one it never
+        # did — the shape `test_a_GHOST_recipient_REFUSES…` drives one notice
+        # at a time, here sitting on a campus that has other work to do.
+        ghost_n = self._notice("p22g", members=["p22-signed-castellanos"],
+                               conn=conn, tenant=T_P22)
+        self._row(ghost_n, "p22-signed-castellanos", "email", "dispatched",
+                  ago_minutes=61, conn=conn, tenant=T_P22)
+        self._row(ghost_n, "p22-ghost-delacroix", "email", "dispatched",
+                  ago_minutes=61, conn=conn, tenant=T_P22)
+
+        with self.assertLogs("packages.spine.notify.restore_reach",
+                             "ERROR") as logged:
+            swept = {(o["notice_id"], o["member_ref"]): o
+                     for o in open_restore_reach_tasks(conn, tenant_id=T_P22)}
+
+        # 1 · THE CLEAN NOTICES SWEPT. This is the whole cure: before it,
+        # this dict was never built because the call raised.
+        for sfx, ref in clean.items():
+            row = swept[(notices[sfx], ref)]
+            self.assertTrue(
+                row["opened"],
+                f"{ref} was not tasked — a broken notice elsewhere on the "
+                "campus denied a person who has nothing to do with it")
+            self.assertIsNone(row.get("refused"))
+            self.assertEqual(
+                self._open_tasks_on(conn, notices[sfx]),
+                [(ref, "unreached_timeout", False)],
+                "the clean notice's task did not land in the table")
+
+        # 2 · THE GHOST'S NOTICE REFUSED, LOUDLY, AND NAMED THE PERSON.
+        ghost = swept[(ghost_n, "p22-ghost-delacroix")]
+        self.assertIn(
+            "p22-ghost-delacroix", ghost["refused"] or "",
+            "the refusal that came back does not name the person it cannot "
+            "class — a scoped refusal nobody can act on is a skip with a "
+            "longer message")
+        self.assertFalse(ghost["opened"])
+        self.assertIsNone(ghost["task_id"])
+        self.assertIsNone(ghost["reason"],
+                          "a reason word was invented for a person the "
+                          "sealed record cannot classify")
+        self.assertIsNone(ghost["high_need"],
+                          "the most-at-risk flag was decided for someone the "
+                          "traces refuse to place — the silent downgrade")
+
+        # 3 · AND NOBODY ELSE ON THAT NOTICE WAS QUIETLY DROPPED. The person
+        # the snapshot DID sign is on a notice whose classification failed,
+        # so no clock can be chosen for them either; they surface refused
+        # rather than vanishing, which is the safe direction of an
+        # unreadable record.
+        self.assertIsNotNone(
+            swept[(ghost_n, "p22-signed-castellanos")].get("refused"),
+            "a person on the refused notice came back as if nothing was "
+            "wrong, or did not come back at all")
+        self.assertEqual(
+            self._open_tasks_on(conn, ghost_n), [],
+            "a task was written on a notice whose classification refused — "
+            "the half-built queue that reads exactly like a finished one")
+
+        # 4 · THE LOG IS THE 'VISIBLY' HALF. A scoped refusal that only ever
+        # rode a return value would be invisible to an operator running the
+        # sweep from a worker that logs.
+        self.assertTrue(
+            any("p22-ghost-delacroix" in line for line in logged.output),
+            f"the refusal was not logged with the person in it: "
+            f"{logged.output}")
+
+    def _open_tasks_on(self, conn, notice):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT member_ref, reason, high_need FROM "
+                "spine.restore_reach_tasks WHERE tenant_id = %s AND "
+                "notice_id = %s AND resolved_at IS NULL ORDER BY member_ref",
+                (T_P22, notice))
+            return cur.fetchall()
 
     def test_a_NON_IMMEDIATE_ruling_REFUSES_because_nothing_can_honor_it(self):
         """The two behaviour rows are read, not decoration. There is no

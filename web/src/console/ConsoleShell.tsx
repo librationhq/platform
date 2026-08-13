@@ -709,7 +709,15 @@ export function ConsoleShell() {
               seat={seat.at === 'in' ? seat.who : null}
             />
           )}
-          {card && <Ledger cardId={card} />}
+          {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
+              one over from the case-room's: the export takes NO name (asking
+              is free), but since 2026-08-13 the route behind it carries
+              `Depends(require_operator)` because its sealed payloads name
+              people. An `<a download>` cannot show a 401 — the browser saves
+              the refusal under the proof's own filename — so the ledger
+              withholds the link and says why. The READ above it stands
+              regardless: the entries and the chain header are open. */}
+          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
               reason: the `Sends` row now carries the FREEZE SWITCH, the act
               names the human who throws it, and a rail offers no ceremony at

@@ -431,9 +431,9 @@ everything, headed **`2 unreached · a named human is owed`**:
   survives the suppression."* If you ran step 6 she is there twice — once
   for the notice, once for the apology she never got.
 
-**Sign out** (or open a private window) and reload: the panel shows the
+**Open a private window** (do NOT sign out — steps 7–9 need your seat) and reload there: the panel shows the
 amber admission and no names at all. This read is gated because it names a
-person, and that is the only console read that is.
+person, and that and the export (C2-3) are the two console reads that are.
 
 **Now close one.** On `reh-wren`'s row, type a reason —
 
@@ -600,11 +600,27 @@ PY
 ```
 
 Reload the console and **click `Export sealed proof`** — the file lands in
-your downloads as `libration-proof-<card>.json`. Or ask the API for the same
-bytes (it is the identical route; the button is an `<a download>` over it):
+your downloads as `libration-proof-<card>.json`. **You must be signed in for
+that button to be there at all** (you signed in at step 4 and the seat has not
+moved): since the founder's ruling C2-3 (2026-08-13) the export route carries
+`Depends(require_operator)`, because the bundle's payloads name people —
+`member_ref` rides in every `delivery.endpoint_suppressed`, and the harmed
+roster rides in `correction.issued`. Signed out, the ledger withholds the link
+and says why — a link is a navigation, so the page would never see the refusal
+and could tell you nothing, leaving your browser to show a bare error or to
+save the refusal under the proof's own filename.
+
+Or ask the API for the same bytes (it is the identical route; the button is an
+`<a download>` over it) — the shell needs its own seat, so sign in once into a
+cookie jar and ask with it:
 
 ```bash
-curl -s "localhost:8000/api/console/cards/$CARD/export" > /tmp/proof.json
+curl -s -c /tmp/rehearsal-cookies -X POST \
+  localhost:8000/api/console/session/login \
+  -H 'content-type: application/json' \
+  -d '{"handle":"dean-rivera","password":"meridian-sandbox"}' > /dev/null
+curl -s -b /tmp/rehearsal-cookies \
+  "localhost:8000/api/console/cards/$CARD/export" > /tmp/proof.json
 python3 - <<'PY'
 import json
 d = json.load(open("/tmp/proof.json"))
@@ -626,21 +642,40 @@ sitting in one chain, in order (this is a real run of this document):
  12 impact.assessed                system_job criteria.assess
  13 notice.drafted                 system_job notify.compose
  14 notice.approved                human      dean-rivera     ← your hold
- 15 delivery.endpoint_suppressed   system_job notify.send     ← the STOP
- 16 notice.dispatched              system_job notify.send
+ 15 notice.dispatched              system_job notify.send
+ 16 delivery.endpoint_suppressed   system_job notify.send     ← the STOP
  17 delivery.state_changed         system_job notify.send     ← ×4
  21 correction.issued              human      dean-rivera     ← the harm
  22 impact.assessed                system_job criteria.assess
- 23 notice.approved                human      dean-rivera     ← the apology
- 24 notice.drafted                 system_job notify.compose
- 25 delivery.endpoint_suppressed   system_job notify.send     ← R1, refused
- 26 notice.dispatched              system_job notify.send
+ 23 notice.drafted                 system_job notify.compose
+ 24 notice.approved                human      dean-rivera     ← the apology
+ 25 notice.dispatched              system_job notify.send
+ 26 delivery.endpoint_suppressed   system_job notify.send     ← R1, refused
  27 delivery.state_changed         system_job notify.send     ← ×2
  29 restore_reach.opened           system_job notify.restore_reach ← ×3
  32 restore_reach.resolved         human      dean-rivera     ← the knock
  33 impact.assessed                system_job criteria.assess ← the follow-up
  34 notice.drafted   … 41 delivery.state_changed
 ```
+
+**FOUR OF THOSE ROWS MOVED ON 2026-08-13, AND WHY THEY MOVED IS WORTH THE
+PARAGRAPH.** Until migration 0096 the fold broke a tie AT RANDOM: events
+staged inside ONE transaction all carry `now()`, which is transaction start,
+so they tied to the microsecond and the old tiebreak was a random uuid. The
+order it picked assigned `seq`, and `seq` is inside the bytes the chain
+hashes — so the same sitting could seal a different chain each time it ran.
+An earlier copy of this table, printed from a real run, showed `15
+delivery.endpoint_suppressed` before `16 notice.dispatched` and — the one
+that gives the defect away — **`23 notice.approved` before `24
+notice.drafted`, a notice approved before it was written.** That never
+happened; the toss said it. The order above is now the order the producers
+staged in, every run, on every machine.
+
+*(The counts are the recorded sitting's own — a live run whose hand-driven
+steps differ slightly from the automated witness in
+`packages/spine/tests/test_full_loop_rehearsal.py`. What 0096 pins is the
+ORDER, which is derivable from the code; the number of `delivery.state_changed`
+rows depends on how many legs you drive.)*
 
 **Read the actor column — it is the whole covenant in one column.** Every
 act a person took carries that person's name: the report carries the
@@ -670,9 +705,12 @@ either.
 
 **One thing to know about that file:** it carries the tenant's *whole*
 genesis-rooted chain, not just this card's, because a proof that starts
-mid-stream cannot prove its own prefix. On an unauthenticated edge that
-means one card id serves the campus's whole sealed record. That is flagged,
-not decided.
+mid-stream cannot prove its own prefix. That means one card id serves the
+campus's whole sealed record — which is why C2-3 put the route behind the
+seat. **Half of that flag is now decided and half is not:** who may ask is
+decided (a witnessed operator, nobody else); how much one card id reaches
+is not, and the cure for it is a Merkle consistency proof that lets one
+card travel alone, which `proof/export.py` names as its own residual.
 
 ---
 

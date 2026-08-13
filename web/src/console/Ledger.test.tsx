@@ -71,9 +71,19 @@ function brokenLedger(): CardLedger {
   return l
 }
 
+/** A witnessed seat — the shape `ConsoleShell.tsx` passes down from whoami.
+ *  Fictional, like every identity in this repo. */
+const SEAT = { handle: 'dean-okonkwo', display_name: 'Dean Okonkwo' }
+
 /** Mount the component with one canned answer, inside the console scope the
- *  sheet targets. */
-async function withLedger(body: unknown, status = 200) {
+ *  sheet targets.
+ *
+ *  **THE SEAT DEFAULTS TO SIGNED-IN since C2-3.** Every property in this file
+ *  except the export pair is about the READ, which is open to everyone; the
+ *  export link is the one thing the seat governs, so defaulting it in keeps
+ *  the other witnesses measuring what they were written to measure. */
+async function withLedger(body: unknown, status = 200,
+                          seat: typeof SEAT | null = SEAT) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(JSON.stringify(body), {
       status,
@@ -82,7 +92,7 @@ async function withLedger(body: unknown, status = 200) {
   )
   const view = render(
     <main className="console">
-      <Ledger cardId={CARD} />
+      <Ledger cardId={CARD} seat={seat} />
     </main>,
   )
   return view
@@ -285,6 +295,40 @@ describe('§5.7 — the export is the one act that is only asking', () => {
     // §5.7: its caption is law, not copy.
     expect(a.querySelector('small')!.textContent)
       .toContain('a skeptic verifies offline')
+  })
+
+  it('WITHHOLDS the link with a reason when nobody is signed in', async () => {
+    // **C2-3 (founder, 2026-08-13) — the export route now carries
+    // `Depends(require_operator)` because its sealed payloads name people.**
+    //
+    // THE DEFECT THIS CLOSES IS THE QUIET ONE, and it is a property of the
+    // ANCHOR rather than of this build: a link is a navigation, so no code
+    // here ever sees the 401 and this surface cannot explain it. What the
+    // browser then does varies — a bare error page, or the response body
+    // saved as `libration-proof-<card>.json`, a refusal wearing the
+    // record's own filename. What does not vary is the console saying
+    // nothing, which is DON'T 6 with the seal's clothes on. (jsdom performs
+    // no navigation, so the assertion below is on what is RENDERED — which
+    // is the half this build controls and the half the cure changes.)
+    //
+    // So the anchor is not rendered at all, and the reason is stated.
+    // RED-first — restore the unconditional `<a>` and this witness FAILS (measured by the door - the guard is live)
+    // while the surface still offers a link that downloads a refusal.
+    // (The sentence above avoids naming a colour on purpose: the design
+    // guard's literal scan reads `word: … <colour> …` in a `//` comment as a
+    // raw value, and it has cost a pass once already.)
+    const { container } = await withLedger(cleanLedger(), 200, null)
+    await waitFor(() =>
+      expect(container.querySelector('.exportrow')).toBeTruthy())
+    expect(container.querySelector('a.sealbtn')).toBeNull()
+    // §7.3 — a mark AND a reason. A withheld affordance with no sentence
+    // beside it is the same silence in a different costume.
+    expect(container.querySelector('.unsigned')!.textContent)
+      .toContain('Sign in to export')
+    // The READ is untouched: the entries and the chain header are open to
+    // everyone (the acting-plane guard gates acts and person-data, never the
+    // ledger). A gate that blanked the record would be the wrong cure.
+    expect(container.querySelectorAll('.lentry').length).toBe(2)
   })
 })
 

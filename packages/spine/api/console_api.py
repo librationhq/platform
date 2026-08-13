@@ -12,26 +12,34 @@ where they are — moving them would be a large diff in the shared file to buy
 tidiness, which is the trade this boundary exists to refuse.
 
 **AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
-THE ONE PERSON-NAMING READ IS NOT (R3, ruled 2026-08-12).** The house
-sentence is `app.py::_witnessed_tier`'s (cited by NAME — the line reference
-that stood here, `app.py:376-378`, had already rotted onto an unrelated
-docstring): §6 puts SSO in Phase 2, so there is no session layer to
-authenticate against and the tier reads `unverified` for the same reason.
-That posture still governs `/send-posture`, the card ledger,
-the card notices and the export. The first three carry aggregates, chain
-entries and operational facts; **the export is NOT aggregate-only** — it
-serves the sealed chain's payloads verbatim, and payloads there DO carry
-`member_ref` (`send.py::_seal` writes it into every
-`delivery.endpoint_suppressed` payload) and the harmed roster
-(`correction.issued`). Its own route flags this; whether the T0
-unauthenticated export stays open now that it provably serves
-person-naming payloads is QUEUED FOR THE FOUNDER (fix_plan), not decided
-here.
+THE TWO THAT SERVE A PERSON'S REF ARE NOT (R3, ruled 2026-08-12; C2-3,
+ruled 2026-08-13).** The house sentence is `app.py::_witnessed_tier`'s
+(cited by NAME — the line reference that stood here, `app.py:376-378`, had
+already rotted onto an unrelated docstring): §6 puts SSO in Phase 2, so
+there is no session layer to authenticate against and the tier reads
+`unverified` for the same reason. That posture still governs
+`/send-posture`, the card ledger and the card notices — aggregates, chain
+entries and operational facts.
 
-**`/escalations` IS THE EXCEPTION, AND IT IS NOW GATED.** It NAMES the
-unreached person (`member_ref`) — the only console read whose RESPONSE
-MODEL names a person (the export can carry refs inside verbatim sealed
-payloads — see above), the
+**IT NO LONGER GOVERNS THE EXPORT.** The export was never aggregate-only:
+it serves the sealed chain's payloads verbatim, and payloads there DO
+carry `member_ref` (`send.py::_seal` writes it into every
+`delivery.endpoint_suppressed` payload) and the harmed roster
+(`correction.issued`) — the gravest payload on this router, and it was one
+curl away. Its own route flagged that and QUEUED it; the founder drained
+the queue at THE SECOND COUNCIL (C2-3, 2026-08-13): *"the export is gated
+now — one Depends(require_operator) on the R3 precedent."* One line, the
+same guard, no new refusal invented. **E10.6's affected-person path is a
+FUTURE LAWFUL DOOR and was ruled so in the same breath** — the gate must
+never become the reason a harmed person cannot see their own case; that
+door is a different caller, a different scope and a redaction this route
+does not perform (the route says so at length).
+
+**`/escalations` WAS THE FIRST GATED READ, AND SINCE C2-3 IT IS NOT ALONE.**
+It NAMES the unreached person (`member_ref`) — the only console read whose
+RESPONSE MODEL names a person; the export reaches refs the other way, inside
+verbatim sealed payloads (above), and the two are now behind the same guard
+for the same reason. `/escalations` is the
 §11-A26 departure the founder ruled built during safety fork #2. This module
 previously flagged the unauthenticated-person-data question FOR HIM rather
 than deciding it; he decided it at the FRONTIER COUNCIL: *"gate that one read
@@ -91,11 +99,14 @@ from packages.spine.proof.export import export_card
 
 router = APIRouter(prefix="/api/console", tags=["console"])
 
-#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** These
-#: routes are unauthenticated (see the module docstring), so a refusal that
-#: distinguished "no such card" from "a card in another campus" from "a card
-#: nothing has sealed yet" would let anyone walk the id space and learn which
-#: cards exist. One string, three causes, and the sentence says so rather
+#: **THE FLAT REFUSAL — ONE SENTENCE FOR EVERY CARD-SCOPED MISS.** The ledger
+#: and the notices are unauthenticated (see the module docstring) and the
+#: export is gated since C2-3 — but the flatness is owed on all three, because
+#: a refusal that distinguished "no such card" from "a card in another campus"
+#: from "a card nothing has sealed yet" would let a caller walk the id space
+#: and learn which cards exist. A gate narrows WHO may walk it; it does not
+#: make an enumeration oracle acceptable to whoever gets through.
+#: One string, three causes, and the sentence says so rather
 #: than pretending the card simply is not there — DON'T 6 forbids a silent
 #: anything, and a refusal whose reason is a lie is worse than a bare one.
 _FLAT_MISS = ("no sealed record is readable for that card from this seat — "
@@ -193,13 +204,16 @@ def console_escalations(
     escalation task (ARCHITECTURE.md:803-807) landing LOUDLY on the seat,
     read from the record the machine already wrote.
 
-    **BEHIND `require_operator` — THE ONLY GATED READ ON THIS ROUTER (R3,
+    **BEHIND `require_operator` — THE FIRST GATED READ ON THIS ROUTER (R3,
     ruled 2026-08-12: *"gate that one read now; the named-person surface
-    stays on this seat"*).** Every sibling read here is unauthenticated by
-    the declared T0 house posture and stays that way. This is the one
-    read whose RESPONSE MODEL carries `member_ref` (the export can carry
-    refs inside verbatim sealed payloads — the module docstring + its own
-    route flag say so). It names an unreached
+    stays on this seat"*).** It was the only one until C2-3 gated the export
+    (2026-08-13) on this exact precedent; the AGGREGATE siblings — the
+    posture, the ledger, the notices — are unauthenticated by the declared
+    T0 house posture and stay that way. This is the one
+    read whose RESPONSE MODEL carries `member_ref`; the export reaches refs
+    the other way, inside verbatim sealed payloads (the module docstring +
+    its own route say so), which is why it is now beside this one rather
+    than open. It names an unreached
     person — and §6's deferred SSO was not deferrable on a route that serves
     a person's ref to anyone who asks. The §11-A26 placement question the
     module docstring used to flag is CLOSED by the same ruling: the surface
@@ -294,7 +308,10 @@ def console_card_notices(card_id: uuid.UUID) -> CardNotices:
 
 
 @router.get("/cards/{card_id}/export")
-def console_card_export(card_id: uuid.UUID) -> dict:
+def console_card_export(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
     """The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
 
     `proof/export.py::export_card` already mints it and `proof/verify.py::
@@ -308,16 +325,40 @@ def console_card_export(card_id: uuid.UUID) -> dict:
     second, weaker statement of it, and a field the model dropped would leave
     a skeptic verifying something the record does not contain.
 
-    **⚠ THIS ROUTE'S REACH IS WIDER THAN ANY CONSOLE READ BEFORE IT, AND IT
-    IS FLAGGED, NOT DECIDED.** The export carries the tenant's FULL
-    genesis-rooted chain — every card's events and every payload, not this
-    card's — because `proof/verify.py` refuses a window that cannot prove its
-    own prefix, and `export.py`'s own header names that as a residual it
-    inherited. On an UNAUTHENTICATED edge (the declared house posture above,
-    §6's SSO still owed) that means one card id serves the campus's whole
-    sealed record. The queue read has a column-level shield under it; this
-    has none, because the proof is the whole chain or it is not a proof. The
-    recommendation is in the phase-2 report; nothing here rules on it.
+    **THIS ROUTE'S REACH IS WIDER THAN ANY CONSOLE READ BEFORE IT, AND THAT
+    IS NOW RULED, NOT FLAGGED (C2-3, THE SECOND COUNCIL 2026-08-13:** *"the
+    export is gated now — one Depends(require_operator) on the R3 precedent;
+    the gravest payload on the router stops being one curl away"*). The ⚠ this
+    docstring carried is answered by the line above it. The export carries the
+    tenant's FULL genesis-rooted chain — every card's events and every payload,
+    not this card's — because `proof/verify.py` refuses a window that cannot
+    prove its own prefix, and `export.py`'s own header names that as a residual
+    it inherited. Those payloads carry `member_ref` verbatim (`send.py::_seal`
+    writes one into every `delivery.endpoint_suppressed`) and the harmed roster
+    (`correction.issued`), so one card id served the campus's whole sealed
+    record — with its named people in it — to anyone who asked. The queue read
+    has a column-level shield under it; this has none, because the proof is the
+    whole chain or it is not a proof. The gate is what makes serving it honest.
+
+    **THE GUARD IS `/escalations`' OWN, UNCHANGED (R3's precedent, taken
+    exactly).** No session → the guard's one flat 401, raised before this body
+    runs, so the refusal never touches the database and names nobody — the same
+    one-signal contract (absent / expired / forged indistinguishable). It is
+    still a READ and takes no act: `operator` is bound for the gate alone and
+    nothing here records it. The bytes served to a witnessed seat are byte-for-
+    byte the bytes `write_export` writes; the gate changed WHO may ask, never
+    WHAT is answered.
+
+    **AND THE GATE MUST NEVER BECOME THE REASON A HARMED PERSON CANNOT SEE
+    THEIR OWN CASE (E10.6, noted with the ruling and NOT built here).** The
+    constitution says a person may obtain the proof-log record of their own
+    case, redacted of others' person-data, honored directly by us if the
+    institution will not. That is a DIFFERENT door — a different caller, a
+    different scope (their case, not the campus chain) and a redaction this
+    route does not perform — and the council recorded it as a FUTURE LAWFUL
+    DOOR, not as an objection to this one. Whoever builds it builds it beside
+    this route; nobody should read this 401 as the answer to E10.6, because it
+    is not being asked here.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
