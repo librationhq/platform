@@ -16,6 +16,24 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ R4b/c — THE FULL-LOOP REHEARSAL LANDED (this commit, door ADMIT
+> "genuine end-to-end crossing, not fixture theater").** ONE standing
+> witness walks a fictional incident ⓪→⑩ through the REAL organs — the
+> STOP via its real webhook (F2 cure: both consent halves), intake route,
+> understand+assess (seams, honestly named — with the stub-model
+> disclosure in the module, F3), hold-to-sign approve route, dispatch to
+> the fake wire, the confession fork REFUSING the STOP (fork #3 law),
+> escalate (gated read), resolve route, freeze/lift at the real fence,
+> fold→export→verify (41 events, one-char tamper fails at chain). Joins
+> the sharded oracle FOREVER (77 modules, 1124 tests). Six sabotages
+> RED + one honestly-survived (disclosed + door-verified); F1 cure makes
+> the confession's OWN arming load-bearing (organ's outbox row driven,
+> deleted-INSERT → RED 0≠1). REHEARSAL.md = the founder's console
+> walkthrough, RUN not written (export button/ledger caption/reload
+> corrected from the live screens). FOUR ORGAN GAPS named plainly:
+> understand · assess/draft · dispatch-worker · confession have NO
+> route — the honest next-surfaces list for the pilot.
+>
 > **✅ R2 — THE FREEZE SWITCH LANDED (this commit, door ADMIT). §11-A7
 > CLOSED.** The gravest control is real at the fence: a route-thrown
 > freeze refuses a real send (EpochStale driven); lift → proceeds.
@@ -7546,7 +7564,7 @@ sorted; checked items are pruned once their proof is in the record.*
             digests are the point: edit a prompt and the case fails
             loudly. It also STATES what it does not witness — timing —
             so nobody reads a green replay as proof of §5.1's budgets.
-      - [ ] **WATCH · an unreproduced flake.** `test_client` +
+      - [ ] **WATCH · an unreproduced flake.** `test_client` + **RECURRED 2026-08-13 05:39 (chain run) + ~04:50 (rehearsal maker's run 2/3) — twice in one night; 'unreproduced' is aging, likely load-coupled (six shards + a live chain on one box). Worth a retry-once wrapper or an isolation fix when next touched.**
             `test_pipeline` run together errored ONCE (a
             `ConnectionResetError` surfaced near
             `test_an_ABORTED_call_ENDS_ITS_THREAD`); three immediate
