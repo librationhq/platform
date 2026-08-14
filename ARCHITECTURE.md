@@ -915,8 +915,13 @@ confirmed · unobtainable — cures BP-6) · **retention.\*** (`shredded` ·
 named as LITERALS per W9-3: the effective-clock verifier computes over these,
 and "clock events" as a description was the same
 closed-taxonomy contradiction cured
-per W3-audit and again per W8A-2) · degrade.* · restore.* · anchor.* ·
-access.*`.
+per W3-audit and again per W8A-2) · degrade.* · restore.* · restore_reach.* ·
+quarantine.* · anchor.* ·
+access.*`. *(This prose list is shorthand — the authoritative table below is
+what binds. `restore_reach.*` (0094/0095) and `quarantine.*` (0102) are
+admitted to it by the D-059 act's own precedent, which admitted `claim.*`
+for exactly this omission class: a namespace that sat in the authoritative
+table with no prose sibling.)*
 
 **THE CLOSED LITERAL TABLE (cures X-16 — a wildcard namespace list is
 extensible, not closed; this table is AUTHORITATIVE, prose wildcards are
@@ -953,7 +958,13 @@ performed · **`restore_reach.` opened · resolved**
 *(new namespace, ratified by the founder's R6 2026-08-12 and minted in
 0094 — the last-inch task waiting for a named human; CARD-SCOPED, sealed
 beside the notice's own card, never `restore.*` which is retention's and
-system-scoped)* · `anchor.` superseded · `access.` member_view ·
+system-scoped)* · **`quarantine.` readmitted**
+*(new namespace, ratified by the founder's C5-7 2026-08-14 and minted in
+0102 — a NAMED HUMAN reversed the machine's destruction, putting a
+dead-lettered report back through the real intake door; CARD-SCOPED,
+sealed against the card the re-entry mints, beside the `report.received`
+that arrival stages with the REPORTER as its actor)* ·
+`anchor.` superseded · `access.` member_view ·
 export_generated · export_superseded · audience_viewed · door_answered ·
 holder_registered. **A literal not in this table does not exist; adding
 one is a versioned schema act.**
