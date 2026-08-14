@@ -16,6 +16,55 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C4-3 — THE QUARANTINE GETS A READ SURFACE AND A HUMAN RE-ADMIT
+> (this commit). THE INVISIBILITY THE P1 EXPOSED IS CLOSED.** Until now a
+> report the machine could not parse simply VANISHED — `staging_quarantine`
+> had three writers and zero readers, so nobody could see it happened.
+> Now: `GET /api/console/quarantine` (gated) shows every destroyed report
+> with the machine's reason VERBATIM, the channel/tier the payload CLAIMS,
+> **the lane recomputed under today's lexicon**, and when it died — on the
+> P1's own row that reads *"queue row names no usable source_channel ·
+> member_sms · unverified · tripwire_lexicon"*, an undeniable emergency.
+> And `POST .../{id}/readmit` puts it back BY A NAMED HUMAN'S HAND: typed
+> reason required, CAS so one row is re-admitted once (a second try = 409
+> naming the first human), flat 404 cross-tenant, re-entry through the REAL
+> intake path so **the cap decides again and `received_at` is NOT
+> backdated** (0010's law, kept by writing nothing — the reporter's earlier
+> moment rides `provenance.time`). 0101 adds `reconciled_by`/
+> `reconciled_reason` + an all-three-or-none CHECK. 19 witnesses, 17
+> sabotages RED (incl. one the maker caught VACUOUS on itself — an indent
+> that was not a transaction split — and re-ran properly).
+> **THE PERSON-DATA DECISION, MEASURED AND DECLARED: THE READ SERVES NONE.**
+> Not the contact (0015 already denies `reporter_ref` to the console role —
+> this read must not do by CONNECTION what the role is denied by GRANT),
+> not the words (a quarantined row never became a report, so no shield
+> level exists; serving them would publish unshielded exactly what the
+> shield withholds), and no per-row open. §11-A26's necessity is ABSENT
+> here: the operator reaches nobody — C4-3 says the person is UNTOUCHED.
+> The words ARE read into the process (the lane is a function of them) and
+> never returned, logged, or modelled.
+> **⚑ TWO RULINGS OWED. (1) NO WORD EXISTS FOR THE HUMAN'S ACT.** 0095's
+> precedent makes minting a literal HIS act, and C4-3 said *reasoned* but
+> never *sealed* — so the human is recorded on the ROW and the chain shows
+> `report.received` with the REPORTER as actor. Nothing says an operator
+> chose to put it back. `quarantine.readmitted` is one migration and one
+> ruling. **(2) §11-A42 — THE QUARANTINE HAS NO DRAWN FACE.** Swept the
+> whole design corpus (nine variants, the LOCK CANDIDATE, CONSOLE_VISION):
+> ZERO occurrences of quarantine/destroyed/re-admit, and §10 has no row,
+> not even an owed one. §11's seal forbids inventing a screen he did not
+> draw — and `reason` is free text the MACHINE composes (an exception class
+> name), outside R8's six registries, so no lexicon can be total over it.
+> One line from him — *a card in the escalations grammar* / *its own
+> surface* / *no screen; the route is enough at T0* — makes it one pass.
+> Also: fold-shaped rows are VISIBLE but un-readmittable (re-staging an
+> event is a different act nobody ruled) — the read shows them, the act
+> refuses them by name.
+> **⚑ AND A DOCKET FROM THE MACHINE, NOT THE CODE:** this arc was blocked
+> for hours because Docker's VM disk had silently grown to **740 GB** on
+> this session's own test containers — the gate watched the code every time
+> and nothing watched the machine under it. Before any unattended pilot
+> runs on real infrastructure, a standing container/disk reaper is owed.
+>
 > **✅ THE THIRD SWEEP — LANDED (this commit; door REFUSED on the record,
 > 8 items cured, ONE DELIBERATELY NOT SHIPPED). 197 mutations · 172 guards
 > in the two families that decide WHO GETS REACHED and HOW THE MIND

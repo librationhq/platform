@@ -72,6 +72,17 @@ posture is not.
 the ACTS are gated, which is the whole shape of this router: seeing a campus's
 posture is not the same permission as stopping every send on it.
 
+**AND SINCE C4-3 THE DEAD-LETTER HAS A READER AND A HAND** — `GET
+/api/console/quarantine` and `POST /api/console/quarantine/{id}/readmit`, the
+fourth council's ruling (2026-08-14). `spine.staging_quarantine` had THREE
+WRITERS AND ZERO READERS while holding reports the machine DESTROYED; 0100
+measured that while curing the P1 that destroyed a member's emergency SMS.
+**Its read is gated for a reason the others are not:** it carries NO
+person-data at all — the ruling gated it, and this router did not then also
+serve the reporter's words and contact just because the gate would have made
+it "honest" (`console/quarantine_read.py` argues that decision at length, and
+flags §11-A42 rather than deciding the founder's half of it).
+
 **AND SINCE C2-1 THE CONFESSION HAS ITS TWO DOORS** — `POST
 /cards/{id}/corrections` (a named human says our guidance harmed these people)
 and `POST /cards/{id}/confessions` (the same institution authorizes the
@@ -79,11 +90,11 @@ apology, with the expiry §5.6 requires and nothing may default). They are the
 one pair of the four routeless organs the founder's ruling named that
 MEASURED as needing a route at all: understand and assess/draft are driven by
 the card's own state from `packages/spine/worker.py`, and dispatch IS that
-worker. **SIX acting routes now sit behind one guard** (withdraw · approve ·
-resolve · freeze · correct · confess), and not one of them can be handed a
-name by a caller — the confession least of all, because its approver is read
-back out of the SEALED CHAIN and not even this router's own session may
-supply it.
+worker. **SEVEN acting routes now sit behind one guard** (withdraw · approve ·
+resolve · freeze · correct · confess · re-admit), and not one of them can be
+handed a name by a caller — the confession least of all, because its approver
+is read back out of the SEALED CHAIN and not even this router's own session
+may supply it.
 """
 from __future__ import annotations
 
@@ -103,6 +114,9 @@ from packages.spine.console.escalation_read import (
 from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.console.quarantine_read import (
+    OpenQuarantine, read_quarantine)
+from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import issue_correction
@@ -149,6 +163,25 @@ _FLAT_MISS_NOTICE = ("no notice record is readable for that card from this "
 _FLAT_MISS_TASK = ("no open last-inch task is readable for that id from this "
                    "seat — it may not exist or may belong to another campus. "
                    "This refusal does not say which, deliberately.")
+
+#: The dead-letter's own flat miss (C4-3). FLAT for the last-inch task's exact
+#: reason, one table over: a quarantine row IS a person's destroyed report, so
+#: a refusal that distinguished "no such row" from "a row in another campus"
+#: would let a witnessed seat at one campus confirm that some other campus is
+#: destroying member reports — and how many. **AND IT NAMES NOTHING:** not the
+#: reason, not the channel, not the campus, and least of all the payload. The
+#: 409 one route down is the only refusal that says anything about a real row,
+#: and it says it about the OPERATOR who already re-admitted it.
+#:
+#: **IT LISTS TWO CAUSES AND NOT THREE, AND THE MISSING ONE IS DELIBERATE:** a
+#: row this campus HAS already re-admitted answers 409, never this — the CAS
+#: reads it back and names the colleague. A sentence that also offered
+#: "already handled" here would be a cause this refusal cannot have, which is
+#: the flat miss telling its own small lie to sound thorough.
+_FLAT_MISS_QUARANTINE = ("no quarantined row is readable for that id from "
+                         "this seat — it may not exist or may belong to "
+                         "another campus. This refusal does not say which, "
+                         "deliberately.")
 
 
 # ponytail: `app.py` has the identical pair. It is not imported from there
@@ -264,6 +297,174 @@ def console_escalations(
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         return read_escalations(conn, tenant_id=tenant_id)
+
+
+# ── THE DEAD-LETTER GETS A READER (C4-3) ────────────────────────────────────
+@router.get("/quarantine", response_model=OpenQuarantine)
+def console_quarantine(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> OpenQuarantine:
+    """**WHAT THE MACHINE DESTROYED** — the OPEN `spine.staging_quarantine`
+    rows for this campus, newest first (founder ruling C4-3, the fourth
+    council 2026-08-14).
+
+    `0100` cured the P1 that dead-lettered a member's emergency SMS and then
+    measured the hole underneath: that table had THREE WRITERS AND ZERO
+    READERS. This is the reader. A dead-letter nothing can open is not a
+    dead-letter.
+
+    **BEHIND `require_operator`, AND THE RULING SAYS SO IN SO MANY WORDS**
+    (*"behind require_operator"*). The gate is NOT bought by the response
+    model here — this read serves no person-data at all (`quarantine_read.py`
+    argues the decision at length: no reporter ref, no content, no per-row
+    open). It is gated because the ruling gates it, and because a list of
+    every safety report a campus destroyed, with its lane and its channel, is
+    operational intelligence about that campus's failures. **The
+    no-person-data posture is a SECOND belt, never a substitute for the
+    first** — and it is why this route's own answer, unlike `/escalations`,
+    would name nobody even if the gate were removed.
+
+    **THE GUARD IS THE ACTING PLANE'S, UNCHANGED AND UNREINVENTED.** No
+    session → the guard's one flat 401 (absent / expired / forged
+    indistinguishable, deliberately), raised before this body runs, so the
+    refusal never touches the database. `operator` is bound for the gate
+    alone: this route takes no acts.
+
+    Seat-scoped like `/send-posture` and `/escalations` — no id in the path,
+    and **no flat 404**: an empty list is §7.1's calm best-state (the machine
+    has destroyed nothing), a truthful answer and not a missing record.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_quarantine(conn, tenant_id=tenant_id)
+
+
+class ReadmitIn(BaseModel):
+    """The re-admit body — a REASON, and only a reason.
+
+    **THE HUMAN WHO PUTS IT BACK IS NOT HERE AND CANNOT BE** — the sixth time
+    this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`, `FreezeIn`,
+    `CorrectionIn`) and the same law each time: the name is the session's
+    witnessed operator, and a body that even TRIES to name one is REFUSED
+    (`extra="forbid"` → 422) rather than silently dropped. Here the act is a
+    human overruling the machine's own recorded judgment about a member's
+    report — the record of WHO overruled it is the whole accountability of
+    the act, and quietly re-attributing it to whoever holds the cookie would
+    put that judgment under a name that never made it.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/quarantine/{quarantine_id}/readmit")
+def console_readmit_quarantined(
+    quarantine_id: uuid.UUID, body: ReadmitIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3:
+    *"re-admission by a NAMED HUMAN's hand; re-entry respects the cap and the
+    received_at law; the person is UNTOUCHED"*).
+
+    The read above surfaces what the machine destroyed. This is the other end
+    of it: the operator judges that a payload should never have been
+    dead-lettered — the P1's own case, where the recorded reason was FALSE
+    about the report it filed — and sends it back through the real intake
+    door with their name and their reason on the row.
+
+    **IT RE-ENTERS THROUGH `submit_report`, SO NOTHING IS BYPASSED.** The cap
+    decides again (a re-admitted report does NOT jump the queue — a full
+    window answers `overflowed`, and this route returns that word rather than
+    smoothing it into success); the lexicon decides again, floored upward, so
+    a report the lexicon has since learned about comes back in the emergency
+    lane; and `received_at` is not backdated — the column is `DEFAULT now()`
+    and nothing on this path writes it, which is the only way that law can be
+    kept. `readmit_quarantined`'s own docstring carries the measurement.
+
+    **THE PERSON IS UNTOUCHED.** No notice, no message, nothing read about
+    them but the lane. What a person is told about a report that was
+    destroyed and then restored — after the surface already told them it was
+    received — is the T1 question the founder RESERVED, and this route
+    answers it in neither direction.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs), naming nothing —
+        an unwitnessed caller may not learn that this campus destroys
+        reports, let alone which;
+      * a body naming an operator → 422 (`extra="forbid"`, never a silent
+        re-attribution);
+      * a blank/whitespace reason → 422 (a judgment nobody can review);
+      * a row already re-admitted → 409, carrying WHO re-admitted it and
+        WHEN, so the second operator learns a colleague got there instead of
+        minting a DUPLICATE report out of one person's one report;
+      * a row that is not a queued report — `store/fold.py`'s unfoldable
+        staged EVENT — → 409 naming the shape it found, because pushing one
+        through intake would fabricate a report out of something that never
+        was one;
+      * a payload the arrival path REFUSES (an unknown channel, a broken
+        provenance) → 409 carrying `submit_report`'s own sentence, **and the
+        row stays open**: the act's transaction rolls the CAS back, because
+        the one thing worse than a destroyed report is a destroyed report
+        marked handled;
+      * a row this seat cannot see (absent / cross-campus) → 404, flat.
+
+    **THE ROW AND THE RE-ENTRY LAND TOGETHER OR NOT AT ALL.**
+    `readmit_quarantined` opens ONE transaction over the CAS and the
+    `submit_report` call, on the AUTOCOMMIT connection `_conn` gives it —
+    which it REFUSES to run without, the `resolve_restore_reach_task`
+    precedent (ARC-β door P2-1). So there is no reconciled row whose report
+    never landed.
+
+    **THE 404/409 BOUNDARY IS STRUCTURAL, NOT A STRING MATCH** — the act
+    raises `LookupError` for the record this seat cannot see and `ValueError`
+    for every conflict, the `lifecycle.py` shape the withdraw and resolve
+    routes already read.
+
+    **WHAT IS SEALED, AND WHAT IS NOT — flagged, not invented (§11-A42).**
+    The re-entry seals `report.received` through `intake_report`, exactly as
+    any arrival does, and that is a true and ratified word. Nothing in the
+    chain says a named OPERATOR chose to put it back: the human's act is
+    recorded on the quarantine row (0101's `reconciled_by`/`reconciled_reason`
+    and their together-CHECK) and nowhere else. A sealed word for the act
+    would need a literal in `spine.event_literals`, and minting one is a
+    founder act — the 0076/0079/0084/0094/0095 precedent, each one a ruling
+    that said the act was *sealed*. **C4-3 does not say it.** So none is
+    minted here; the gap is named for his eye instead.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not body.reason.strip():
+        # `Field(min_length=1)` refuses "" at the model; this refuses the
+        # whitespace-only reason, which is the same false record one space
+        # over. Refused before the connection opens — nothing is written, and
+        # the act's own guard refuses it again for any caller that does not
+        # come through here.
+        raise HTTPException(
+            status_code=422,
+            detail="putting a destroyed report back carries its reason — why "
+                   "the recorded reason was wrong about this payload, or why "
+                   "the defect behind it is cured. A report re-admitted with "
+                   "no account is a machine's judgment overruled on nobody's "
+                   "stated grounds")
+    with _conn() as conn:
+        try:
+            return readmit_quarantined(
+                conn, tenant_id=tenant_id, quarantine_id=str(quarantine_id),
+                operator_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            # absent / cross-tenant / RLS-hidden — one flat answer. The route
+            # is not an enumeration oracle for which reports a campus
+            # destroyed.
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_QUARANTINE) from None
+        except ValueError as e:
+            # every conflict, carrying the act's own sentence: already
+            # re-admitted (naming the OPERATOR and the clock), not a report,
+            # or a payload the arrival path refuses. **The residual, named:**
+            # the act's autocommit and blank-argument arms would also land
+            # here, and all three are unreachable from this route (`_conn` is
+            # autocommit; the handle comes from the guard; the reason is
+            # refused above) — each is a refusal to write rather than a
+            # write, and each says what actually happened.
+            raise HTTPException(status_code=409, detail=str(e)) from None
 
 
 @router.get("/cards/{card_id}/ledger", response_model=CardLedger)

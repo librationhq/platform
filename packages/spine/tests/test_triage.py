@@ -93,7 +93,7 @@ class TriageFloorTest(unittest.TestCase):
 
     # ── the tier must be DURABLE ──────────────────────────────────────
     def test_an_ADMITTED_report_carries_its_tier(self):
-        """`_priority_of` ran only on the OVERFLOW insert, so a report
+        """`priority_of` ran only on the OVERFLOW insert, so a report
         on the fast path — the common case, and every case when there is
         no flood — had no tier at all and the floor was inert."""
         out = self._submit(LEP)

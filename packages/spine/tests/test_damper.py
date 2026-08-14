@@ -1721,7 +1721,7 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(len(terse.split()), 5,
                          "the probe is not under the six-word floor, so it "
                          "measures the ratio and not the floor")
-        self.assertEqual(damper._priority_of(terse), "normal",
+        self.assertEqual(damper.priority_of(terse), "normal",
                          "a five-word English report was filed in the LEP "
                          "lane on a stopword ratio the floor exists to "
                          "refuse to read")
@@ -1731,7 +1731,7 @@ class DamperTest(unittest.TestCase):
         at_floor = terse + " wing"
         self.assertEqual(len(at_floor.split()), 6)
         self.assertEqual(
-            damper._priority_of(at_floor), "lep_low_confidence",
+            damper.priority_of(at_floor), "lep_low_confidence",
             "above the floor the ratio is not being read at all — the "
             "control proves nothing about what the floor suppresses")
 

@@ -1,0 +1,254 @@
+"""THE DEAD-LETTER GETS A READER — the reports the machine destroyed.
+
+**FOUNDER RULING C4-3 (THE FOURTH COUNCIL, 2026-08-14), verbatim:** *"THE
+QUARANTINE GETS A READ SURFACE + HUMAN RE-ADMIT (behind require_operator;
+re-entry respects the cap + the received_at law; the person UNTOUCHED; what
+the person is TOLD stays a T1 question)."*
+
+**WHY THIS FILE EXISTS.** `0100` cured a live P1 — a member's emergency SMS
+(*"There is smoke in the east stairwell"*, the `tripwire_lexicon` lane) was
+destroyed past the cap and filed under a reason that was FALSE about it — and
+in curing it measured the hole underneath: `spine.staging_quarantine` had
+THREE WRITERS and ZERO READERS. `0100`'s own header says so
+(*"no query, no view, no console projection, no API route anywhere in
+`packages/` or `web/` reads it"*), and the payloads are intact the whole time.
+A table that holds destroyed safety reports and cannot be opened is not a
+dead-letter, it is a grave. This is the reader.
+
+**THIS MODULE IS A READ, AND ONLY A READ.** The act is one module over —
+`intake/damper.py::readmit_quarantined` — which is where the intake law and
+both report-shaped writers already live, exactly as `escalation_read.py`
+reads and `notify/restore_reach.py::resolve_restore_reach_task` acts.
+
+── THE PERSON-DATA QUESTION, DECIDED AND DECLARED ─────────────────────────
+
+**THIS READ SERVES NO PERSON-DATA AT ALL: not the reporter's contact, not
+their words, and there is no per-row open that reveals either.** That is a
+DECISION, and the four measurements it rests on are:
+
+  1. **THE SCHEMA ALREADY REFUSES THE CONTACT.** `spine_console_reader`
+     (migration 0015) holds SELECT on NAMED COLUMNS of `spine.reports` and
+     `reporter_ref` is deliberately not among them — *"reaching for it does
+     not leak a reporter; it raises InsufficientPrivilege"* (`console/
+     queue.py`'s header). The application connects as `postgres`
+     (`rolsuper`/`rolbypassrls`), so that GRANT cannot bind this statement —
+     which means this read must not do BY CONNECTION what the console's own
+     role is denied BY GRANT. `staging_row->'payload'->>'reporter_ref'` is
+     the same reporter field one table over.
+  2. **THE WORDS HAVE NO SHIELD HERE, AND ON THE QUEUE THEY DO.**
+     `console.queue` shows `content_text` only under `content_withheld`,
+     computed per report from `shield_level = 'elevated'` (W4-P2a: content
+     re-identifies). A quarantined row NEVER BECAME A REPORT — no card, no
+     `spine.reports` row, no shield level — so there is no way to know
+     whether these particular words are the withheld kind. Serving them here
+     would publish, unshielded, exactly what the console's own shield exists
+     to withhold, on the one population whose report already went wrong once.
+  3. **THE NECESSITY THAT JUSTIFIED THE ONE EXISTING DEPARTURE DOES NOT
+     EXIST HERE.** `escalation_read.py` carries `member_ref` because *"a
+     human cannot work the last inch without knowing WHO to reach"* (§11-A26,
+     ruled built at R3). The founder's C4-3 ruling says the opposite about
+     this surface in its own words: **the person is UNTOUCHED**. The operator
+     reaches nobody; they decide whether a payload goes back into intake. A
+     name would be person-data this act has no use for.
+  4. **WHAT THE JUDGMENT ACTUALLY NEEDS IS ALL NON-PERSON**, and it is
+     served in full: the reason the machine recorded, the channel and tier
+     the payload CLAIMS, the lane, the clock, and whether the row is
+     report-shaped at all. On the P1's own row that reads *"queue row names
+     no usable source_channel · member_sms · authenticated_member ·
+     tripwire_lexicon"* — which is a destroyed emergency, undeniably, with
+     nobody's words on the screen.
+
+**THE COST OF THAT DECISION, NAMED — it is not free.** An operator cannot
+read the report to judge whether it is real, so they are judging the RECORD
+(a reason, a lane, a channel) and not the content. That is the right trade
+here — the question is *"did the machine destroy something it should not
+have"*, which is a question about the machine — but it is a trade, and if the
+founder wants the words on this seat that is his to rule. **Flagged §11-A42**
+rather than decided by a per-row open nobody asked for.
+
+**THE WORDS ARE STILL READ INTO THIS PROCESS, and that is said rather than
+hidden:** `_OPEN` selects the whole `staging_row`, because the lane is a
+function of the text. They are used to compute one word and are never
+returned, never logged, and never put in a model field.
+
+── THE ROLE, AND THE TENANT BELT ──────────────────────────────────────────
+
+The same wall `console/ledger.py`, `console/notice_read.py`,
+`console/posture.py` and `console/escalation_read.py` all met:
+`spine_console_reader` holds SELECT on three `console.` views and no base
+table, `spine.staging_quarantine` is not among them, and minting a `console.`
+DEFINER view over it is a migration `db/migrations` owns. So this read runs as
+the connected role with the tenant predicate written explicitly into the
+statement, and `assert_session_tenant` proves the SESSION may see that tenant
+before a row is read — because the table is FORCE-RLS and an unset
+`app.tenant_id` would otherwise return EMPTY, which on THIS surface reads as
+*"nothing was destroyed"*, the most dangerous possible lie about a dead-letter.
+
+── WHAT IS IN THE RECORD AND WHAT IS NOT ──────────────────────────────────
+
+**THE ENQUEUE MOMENT IS NOT PRESERVED, AND THE SURFACE MUST NOT INVENT ONE.**
+Both report-shaped writers copy the overflow row's `payload` and drop its
+`enqueued_at` (`damper.py:730-733` and `:818-821`), and the payload never
+carried one. So the earliest moment about this report that the record can
+prove is `created_at` — the moment the machine wrote it into the quarantine —
+and that is the only clock this read reports. It is an UPPER bound on when the
+person actually reported: for the sweep path the two are within one drain tick
+(five seconds), and for the drain path within one claim, but neither is a
+guarantee this module can make. `readmit_quarantined` uses the same moment for
+the same reason and says so there.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+from packages.spine.intake.damper import priority_of
+from packages.spine.tenancy import assert_session_tenant
+
+#: The marker `intake/damper.py`'s two writers put on a REPORT-shaped row.
+#: `store/fold.py`'s rows carry no `source` key at all — they are an
+#: unfoldable STAGED EVENT (`staging_id`/`card_id`/`literal`/`payload`), a
+#: different thing entirely, and nothing may re-admit one through intake.
+INTAKE_SOURCE = "spine.intake_overflow"
+
+# THE OPEN DEAD-LETTER, NEWEST FIRST (the founder's own word). Newest-first
+# and not oldest-first because this queue's subject is a DEFECT: the rows
+# arriving now are the ones a live bug is producing, and an operator meeting
+# a three-week-old row before today's would be reading the archive while the
+# machine is still destroying reports. `quarantine_id` is the stable final
+# tiebreak so two reads render one order.
+_OPEN = """
+SELECT q.quarantine_id, q.reason, q.created_at, q.staging_row
+FROM spine.staging_quarantine q
+WHERE q.tenant_id = %(t)s AND q.reconciled_at IS NULL
+ORDER BY q.created_at DESC, q.quarantine_id
+"""
+
+
+class QuarantinedRow(BaseModel):
+    """One thing the machine destroyed, as an operator may see it.
+
+    `extra="forbid"` — this crosses the API boundary, and a field that
+    arrives without passing through this docstring is a claim nobody read.
+    On this model that is load-bearing twice over: the fields NOT here are
+    the person's words and the person's contact, and `forbid` is what makes
+    their absence a contract rather than an omission.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: WHAT THE RE-ADMIT ACT IS PERFORMED AGAINST. 0002's primary key.
+    quarantine_id: str
+    #: THE REASON THE MACHINE RECORDED, VERBATIM AND IN ITS OWN VOICE —
+    #: `queue row names no usable source_channel`, `undrainable
+    #: intake_overflow row: <Type>`, `unfoldable staging row: <Type>`. It is
+    #: NOT re-worded here, because the whole point of the P1 was that this
+    #: sentence can be FALSE about the payload it filed, and an operator can
+    #: only catch that by reading what the machine actually claimed.
+    reason: str
+    #: WHEN THE MACHINE DESTROYED IT — `created_at`. Read the module
+    #: docstring: this is NOT when the person reported, and the enqueue
+    #: moment is not in the record at all.
+    quarantined_at: datetime
+
+    #: WHICH WRITER, from the row's own marker: `spine.intake_overflow` for
+    #: the two intake writers, `None` for the fold's unfoldable staged event.
+    source: str | None
+    #: WHETHER THE RE-ADMIT ACT WILL TAKE THIS ROW. Derived, never a taste:
+    #: only a report-shaped row can go back through intake, and a surface
+    #: that offered the act on a row the act refuses would be teasing a
+    #: recovery that cannot happen. An unfoldable EVENT is visible here —
+    #: it is equally invisible in the repo today and equally a human's
+    #: problem — but it is not a report and re-admitting it would fabricate
+    #: one.
+    readmittable: bool
+
+    #: WHAT THE PAYLOAD CLAIMS ABOUT ITSELF — claims, never facts, and the
+    #: word is chosen: the P1 happened precisely because a payload's claimed
+    #: channel and the column derived from it disagreed. `None` when the
+    #: payload does not carry the key (every field of a fold-shaped row).
+    claimed_channel: str | None
+    claimed_tier: str | None
+    #: THE LANE, RECOMPUTED — `damper.priority_of` under TODAY's lexicon, the
+    #: same function the arrival path computes with. The lane the row carried
+    #: when it was queued is NOT in the record (both writers drop the queue
+    #: row's `priority` column), so this is a fresh derivation and is named
+    #: as one. That is also the SAFE direction: the tripwire lexicon only
+    #: ever grows, so a report the old lexicon missed reads as the emergency
+    #: it is — the same floor-upward rule `intake_report` applies at landing.
+    #: `tripwire_lexicon` here is the loudest fact on this surface: an
+    #: emergency-lane report was destroyed.
+    claimed_lane: str | None
+
+
+class OpenQuarantine(BaseModel):
+    """Everything this campus destroyed and has not reconciled. An EMPTY
+    list is not a miss and never a 404 — it is §7.1's best state, the calm
+    page that says the machine has destroyed nothing. The distinction
+    between empty-because-empty and empty-because-the-read-failed is the
+    surface's to keep honest, and it is the sharpest such distinction in the
+    product: a false calm here says "nothing was lost"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    quarantined: list[QuarantinedRow]
+
+
+def read_quarantine(conn, *, tenant_id: str) -> OpenQuarantine:
+    """The OPEN quarantine rows for this campus, newest first.
+
+    Read-only; opens no transaction. Returns every row with
+    `reconciled_at IS NULL` — a reconciled row has been dealt with by a
+    named human and drops out, which is what makes this the live work
+    rather than a history. Never raises `LookupError`: this is a
+    seat-scoped read like `read_escalations`, and its empty answer is a
+    truthful calm, not a missing record.
+    """
+    with conn.cursor() as cur:
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW. The
+        # table is FORCE-RLS; with `app.tenant_id` unset RLS returns EMPTY
+        # and this read would report "nothing was destroyed" — the silent
+        # zero wearing the best possible news, on the surface built because
+        # something WAS destroyed. Refuse loudly, naming the GUC.
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(_OPEN, {"t": tenant_id})
+        rows = cur.fetchall()
+    return OpenQuarantine(quarantined=[
+        _row(quarantine_id, reason, created_at, staging_row)
+        for (quarantine_id, reason, created_at, staging_row) in rows])
+
+
+def _row(quarantine_id, reason, created_at, staging_row) -> QuarantinedRow:
+    """One row, derived from the record and inventing nothing.
+
+    Every arm tolerates a shape it does not recognise rather than raising:
+    a row this function could not parse is a row an operator would never
+    see, and hiding a destroyed report because its envelope surprised us is
+    this surface's one unforgivable failure. Unknown shape ⇒ the claims read
+    `None` and `readmittable` is false, which is the honest answer — the
+    reason and the clock still surface, and those are the two facts that
+    prove something was destroyed at all.
+    """
+    row = staging_row if isinstance(staging_row, dict) else {}
+    payload = row.get("payload")
+    if not isinstance(payload, dict):
+        payload = {}
+    text = payload.get("content_text")
+    return QuarantinedRow(
+        quarantine_id=str(quarantine_id),
+        reason=reason,
+        quarantined_at=created_at,
+        source=row.get("source") if isinstance(row.get("source"), str)
+        else None,
+        readmittable=row.get("source") == INTAKE_SOURCE,
+        claimed_channel=payload.get("source_channel")
+        if isinstance(payload.get("source_channel"), str) else None,
+        claimed_tier=payload.get("verification_tier")
+        if isinstance(payload.get("verification_tier"), str) else None,
+        # THE WORDS ARE READ AND NOT RETURNED. `priority_of` is the arrival
+        # path's own function (one home — `damper.headroom`'s lesson), and
+        # its answer is the only thing that leaves this line.
+        claimed_lane=priority_of(text) if isinstance(text, str) and text
+        else None,
+    )

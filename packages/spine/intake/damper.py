@@ -75,6 +75,7 @@ import psycopg
 
 from packages.spine.intake.intake import PRIORITY_ORDER, intake_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.tenancy import assert_session_tenant
 
 # Registry seeds — founder-ratifiable values, named here so his number
 # replaces a constant rather than a design.
@@ -194,7 +195,15 @@ def _looks_lep_or_low_confidence(text: str) -> bool:
     return (hits / len(words)) < 0.15
 
 
-def _priority_of(content_text: str) -> str:
+def priority_of(content_text: str) -> str:
+    """The lane a body belongs in, under TODAY's lexicon.
+
+    PUBLIC since C4-3, and for `headroom`'s own reason: the quarantine
+    read (`console/quarantine_read.py`) must show an operator which lane a
+    DESTROYED report was in, and a second copy of this rule on the console
+    would be a second answer to "is this an emergency" — the one question
+    on that surface that decides whether a human acts.
+    """
     if tripwire_hit(content_text):
         return "tripwire_lexicon"
     if _looks_lep_or_low_confidence(content_text):
@@ -571,12 +580,12 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             burst = record_content_key(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
                 key=content_key(content_text))
-        # ONCE. `_priority_of` was evaluated only on the overflow
+        # ONCE. `priority_of` was evaluated only on the overflow
         # branch (and twice on it), so a report ADMITTED on the fast
         # path — the common case, and every case when there is no flood
         # — carried no tier at all and §5.1a(iv)'s floor had nothing to
         # sort by. Two call sites on two branches can also disagree.
-        priority = _priority_of(content_text)
+        priority = priority_of(content_text)
         damped = (verification_tier == "unverified"
                   and (landed + queued >= cap
                        or burst > BURST["identical_tolerance"]))
@@ -825,6 +834,205 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
                     "WHERE overflow_id = %s", (overflow_id,))
         swept += 1
     return swept
+
+
+#: The marker the two writers above put on a REPORT-shaped quarantine row.
+#: `store/fold.py`'s rows carry no `source` key: they are an unfoldable
+#: STAGED EVENT, not a report, and nothing may push one through intake.
+_INTAKE_SOURCE = "spine.intake_overflow"
+
+
+def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
+                        operator_ref: str, reason: str) -> dict:
+    """**A NAMED HUMAN PUTS A DESTROYED REPORT BACK** (founder ruling C4-3,
+    the fourth council 2026-08-14: *"the quarantine gets a read surface +
+    human re-admit — behind require_operator; re-entry respects the cap +
+    the received_at law; the person UNTOUCHED"*).
+
+    Everything above this line is the machine destroying things it could not
+    process, which is the right behaviour and stays. This is the only act in
+    this module a HUMAN performs, and it exists because `0100` measured what
+    that behaviour costs when the machine is WRONG: a member's emergency SMS
+    was dead-lettered under *"queue row names no usable source_channel"*, a
+    reason false about it, and nothing in the repo could see it happen.
+
+    **IT RE-ENTERS THROUGH THE REAL DOOR, AND THAT IS THE WHOLE DESIGN.**
+    The payload goes back through `submit_report` — not `intake_report`, not
+    a direct INSERT — so every law the arrival path enforces decides again,
+    with nothing bypassed and nothing special-cased:
+
+      * **THE CAP DECIDES AGAIN.** A re-admitted report is `admitted` only if
+        the window has room; otherwise it comes back `overflowed` and waits
+        its turn in the law's own order. It does not jump the queue and it
+        does not get a private lane. The caller is told WHICH, because "put
+        back in the queue" and "landed on the desk" are two different facts
+        and a surface that conflated them would be the presumed-vs-confirmed
+        falsehood wearing a recovery.
+      * **`received_at` IS NOT BACKDATED, and it is not backdated by DOING
+        NOTHING — which is the only way this law can be kept.** The column is
+        `NOT NULL DEFAULT now()` (0004:79) and `intake_report` deliberately
+        never writes it: *"that column is what §5.0 step 4's rate limiter
+        counts to measure DESK LOAD. Backdating it removed drained reports
+        from the window, which reopened the door at full rate."* So a
+        re-admitted report's `received_at` means exactly what it means for
+        every other report — **the moment work reached the desk** — and this
+        act has no parameter that could say otherwise.
+      * **THE LEXICON DECIDES AGAIN.** `submit_report` recomputes the lane
+        with `priority_of` and `intake_report` then FLOORS IT UPWARD against
+        a fresh tripwire check. A report the lexicon did not understand when
+        it was queued comes back in the emergency lane if it understands it
+        now — which is the direction that matters, since the lexicon only
+        grows.
+      * **AND THE VALIDATION DECIDES AGAIN**, which is why a payload that
+        cannot land NEVER gets marked reconciled: `_validate` raises, the
+        whole transaction rolls back, and the row stays open and visible.
+        The one thing worse than a destroyed report is a destroyed report
+        marked handled.
+
+    **WHEN THE PERSON REPORTED IS NOT IN THE RECORD, AND THIS DOES NOT
+    INVENT IT.** Both writers copy the overflow row's `payload` and drop its
+    `enqueued_at`; the payload never carried one. §5.0's rule is *"`time` is
+    the channel's own timing where it has one; when the channel gives none,
+    the received moment IS the time"* — so where the reporter's channel
+    supplied a `provenance.time` it survives UNTOUCHED, and where it did not
+    this fills the quarantine row's own `created_at`: the earliest moment
+    about this payload the record can prove. That is an UPPER bound on when
+    the person actually reported (later than the truth, never earlier) and it
+    is strictly better than the alternative of letting `intake_report`
+    default it to `now()`, which would erase the whole dwell. Named as a
+    bound rather than presented as the reporter's moment.
+
+    **THE PERSON IS UNTOUCHED.** Nothing here writes to them, tells them, or
+    reads them for any purpose but the lane. What a person is told about a
+    report that was destroyed and then restored — after the surface already
+    told them it was received — is the T1 question the founder reserved, and
+    this act does not answer it in either direction.
+
+    **THE CAS IS `reconciled_at IS NULL`** — 0002's own column, unwritten by
+    anything until this act, and the same predicate `console/
+    quarantine_read.py`'s `_OPEN` stands on. A second re-admission therefore
+    moves NOTHING and lands NOTHING: `ValueError` naming who reopened it and
+    when, so the second operator learns a colleague already did it instead of
+    minting a DUPLICATE report from one person's one report (the
+    `record_approval` re-sign lesson, with a person's words at stake). A row
+    this tenant cannot see — absent, cross-campus, RLS-hidden — is
+    `LookupError`, a DIFFERENT fact, so the acting route can answer its flat
+    404 and never leak "exists but already handled" for an id this seat has
+    no business knowing about.
+
+    **ONLY REPORT-SHAPED ROWS.** `store/fold.py` quarantines an UNFOLDABLE
+    STAGED EVENT — `{staging_id, card_id, literal, payload}`, no `source`
+    key — which is not a report and never was. Pushing one through intake
+    would FABRICATE a report out of an event, so it is refused with a
+    `ValueError` that says which shape it found. Those rows are still on the
+    read (they are equally invisible today and equally a human's problem);
+    re-staging one is a different act nobody has ruled.
+
+    **AUTOCOMMIT IS REQUIRED, AND IT IS REFUSED RATHER THAN ASSUMED**
+    (`resolve_restore_reach_task`'s own posture, ARC-β door P2-1). On an
+    autocommit connection `conn.transaction()` opens a REAL transaction, so
+    the CAS and the landing commit together or not at all. Inside a
+    caller-owned transaction they collapse to savepoints under someone
+    else's commit, and the row could be marked reconciled by a transaction
+    that never lands the report.
+
+    Returns: `quarantine_id`, `disposition` (`admitted` or `overflowed` —
+    `submit_report`'s own word, never smoothed), `readmitted_by`,
+    `readmitted_at`, plus whichever of `card_id`/`report_id`/`overflow_id`
+    the disposition earned.
+    """
+    if not conn.autocommit:
+        raise ValueError(
+            "readmit_quarantined requires an AUTOCOMMIT connection: inside a "
+            "caller-owned transaction the CAS and the re-entry collapse to "
+            "savepoints under somebody else's commit, and a rollback there "
+            "would leave a quarantine row marked reconciled by a report that "
+            "never landed")
+    if not operator_ref or not operator_ref.strip():
+        raise ValueError(
+            "a destroyed report is put back by a NAMED human — a payload that "
+            "re-enters intake on nobody's authority is the machine quietly "
+            "undoing its own destruction with no one accountable for the "
+            "judgment")
+    if not reason or not reason.strip():
+        raise ValueError(
+            "re-admitting carries its reason: why the recorded reason was "
+            "wrong about this payload, or why the defect behind it is cured. "
+            "A report put back with no account is a judgment nobody can "
+            "review")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # THE CAS. The three columns move TOGETHER — 0101's
+            # `staging_quarantine_reconciled_together` refuses any other
+            # shape, so this statement is the only spelling the schema
+            # admits.
+            cur.execute(
+                "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+                "reconciled_by = %s, reconciled_reason = %s "
+                "WHERE tenant_id = %s AND quarantine_id = %s "
+                "  AND reconciled_at IS NULL "
+                "RETURNING staging_row, created_at, reconciled_at",
+                (operator_ref.strip(), reason.strip(), tenant_id,
+                 quarantine_id))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    "SELECT reconciled_at, reconciled_by FROM "
+                    "spine.staging_quarantine "
+                    "WHERE tenant_id = %s AND quarantine_id = %s",
+                    (tenant_id, quarantine_id))
+                got = cur.fetchone()
+                if got is None:
+                    raise LookupError(
+                        f"no quarantined row {quarantine_id!r} is readable in "
+                        "this tenant")
+                raise ValueError(
+                    f"quarantined row {quarantine_id!r} was already "
+                    f"re-admitted at {got[0].isoformat()} by {got[1]!r} — a "
+                    "second re-admission would mint a DUPLICATE report from "
+                    "one person's one report, which is the harm this queue "
+                    "exists to end, doubled")
+            staging_row, quarantined_at, reconciled_at = row
+        row_ = staging_row if isinstance(staging_row, dict) else {}
+        if row_.get("source") != _INTAKE_SOURCE:
+            # Refused INSIDE the transaction, so the CAS above rolls back and
+            # the row stays open. A fold-shaped row is not a report; naming
+            # the shape is what stops the next reader believing this act
+            # could handle one.
+            raise ValueError(
+                f"quarantined row {quarantine_id!r} is not a queued report "
+                f"(its staging_row names source {row_.get('source')!r}, not "
+                f"{_INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
+                "pushing it through intake would fabricate a report out of "
+                "something that never was one")
+        payload = row_.get("payload")
+        if not isinstance(payload, dict):
+            raise ValueError(
+                f"quarantined row {quarantine_id!r} carries no payload object "
+                "to re-admit — the envelope is a shape this repo did not "
+                "write, and guessing a report out of it is exactly the "
+                "invention this act refuses")
+        # §5.0's own fill, done with the truest moment the record holds. The
+        # reporter's channel time survives untouched where it exists; where
+        # it does not, the quarantine's own clock is an upper bound on when
+        # we received it — see the docstring. Copied, never mutated in place:
+        # a rollback rolls back the DATABASE, not this dict (fold.py's F4).
+        provenance = payload.get("provenance")
+        if isinstance(provenance, dict):
+            provenance = dict(provenance)
+            provenance.setdefault("time", quarantined_at.isoformat())
+        out = submit_report(
+            conn, tenant_id=tenant_id,
+            source_channel=payload.get("source_channel"),
+            reporter_ref=payload.get("reporter_ref"),
+            verification_tier=payload.get("verification_tier"),
+            content_text=payload.get("content_text"),
+            provenance=provenance,
+            occurred_at=payload.get("occurred_at"))
+    return {"quarantine_id": str(quarantine_id),
+            "readmitted_by": operator_ref.strip(),
+            "readmitted_at": reconciled_at.isoformat(), **out}
 
 
 def overflow_age_seconds(conn, *, tenant_id: str):
