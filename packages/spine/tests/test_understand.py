@@ -19,7 +19,8 @@ from pydantic import ValidationError  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
-from packages.spine.understand.runs import prompt_hash, record_step  # noqa: E402
+from packages.spine.understand.runs import (  # noqa: E402
+    parse_response, prompt_hash, record_step)
 
 T = db_util.TENANT
 
@@ -104,6 +105,59 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(
             law <= set(C.U7PacketDraft.model_fields),
             f"missing: {law - set(C.U7PacketDraft.model_fields)}")
+
+    def test_a_MODEL_may_RETURN_an_abstention_and_the_contract_ACCEPTS_it(self):
+        # **FIVE OF THE EIGHT STEPS HAD NO SCHEMA-LAWFUL WAY TO SAY "I
+        # DON'T KNOW."** U1 has `campus_relevant: false`, U2 has the
+        # release's `unknown`, U3 has `no_match` — U4·U5·U6·U7·U8 had
+        # nothing, and had to answer under total doubt. `Abstained` was a
+        # member of every step's output union that only the RUNNER could
+        # reach: a model that emitted one failed validation and sealed
+        # `invalid_output`, a positive claim that IT ANSWERED BADLY, into
+        # a row that cannot be repaired. That is the opposite of the
+        # honest-AI principle, and no prompt can teach an abstention the
+        # schema cannot express.
+        for step in C.STEPS:
+            with self.subTest(step):
+                out = parse_response(
+                    step, {"abstained": True, "cause": "low_confidence",
+                           "detail": "the report names no location"},
+                    leaves={"access.entrance": True})
+                self.assertIsInstance(out, C.Abstained)
+                self.assertEqual(out.cause, "low_confidence",
+                                 "an honest declination was read as a "
+                                 "malformed answer")
+
+    def test_a_model_may_NOT_claim_a_fact_about_the_WIRE_or_the_BUDGET(self):
+        # The declination is the MODEL's; every other cause is a fact
+        # about the wire, the runner's own thread, or the tenant's
+        # month — and a model asserting one into an unerasable row would
+        # be the `not_dispatched`/`refusal` conflation all over again.
+        # `refusal` in particular floors a card into §5.1a(iii)'s
+        # protected triage lane, so a self-reported one would let a
+        # report sort itself ahead of a gas leak.
+        for cause in ("spend_ceiling", "breaker_open", "transport_error",
+                      "hard_timeout", "first_progress", "not_dispatched",
+                      "refusal", "invalid_output"):
+            with self.subTest(cause):
+                out = parse_response("u7", {"abstained": True,
+                                            "cause": cause})
+                self.assertEqual(out.cause, "invalid_output")
+        # `failure_kind` SURVIVES THE SEAL (it is exempt from
+        # `_PROSE_FIELDS` because the runner writes a closed vocabulary
+        # there), so a model-written one is model prose in a row that
+        # forbids repair.
+        self.assertEqual(
+            parse_response("u7", {"abstained": True,
+                                  "cause": "low_confidence",
+                                  "failure_kind": "a person's name"}).cause,
+            "invalid_output")
+        # And the shape is still the contract's: `extra="forbid"` bites.
+        self.assertEqual(
+            parse_response("u7", {"abstained": True,
+                                  "cause": "low_confidence",
+                                  "recipients": ["x@example.edu"]}).cause,
+            "invalid_output")
 
     def test_u1_proposes_and_cannot_dispose(self):
         # §5.1 makes `not_campus` OPERATOR-RATIFIED: the AI proposes, a

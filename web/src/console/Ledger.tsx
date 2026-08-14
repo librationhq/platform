@@ -22,7 +22,8 @@ import { sentence } from './lexicon'
 //     founder ruled: **R8, 2026-08-12 — "A20: HIS DRAWN SENTENCES ARE LAW."**
 //     So the bridge is now `lexicon.ts`, it carries HIS three headlines and
 //     nothing else, and every other literal still renders as itself in the
-//     machine voice — 78 of the 81 words, each on §11-A35 for his hand. The
+//     machine voice — 72 of the 81 words after the A35-RAT sitting, each
+//     still on §11-A35 for his hand. The
 //     refusal did not weaken; it got a ruling and a machine-checked domain.
 //  2. **A DISPLAY NAME.** `actor_ref` is a tenant-registry identity ref
 //     (`dean-okonkwo`), not the `D. Rivera` the candidate draws (L431).

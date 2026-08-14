@@ -170,6 +170,56 @@ class PiiPipelineTest(unittest.TestCase):
         self.assertNotIn(_REAL_EMAIL, str(caught.exception),
                          "the raise must not re-leak the value it caught")
 
+    def test_a_prompt_built_from_a_LATER_ROUND_is_CHECKED_TOO(self):
+        """**THE COVERAGE THE UP-FRONT CHECK COULD NEVER HAVE HAD.**
+        §5.1 gives U6/U7/U8 the *card so far*, so a late prompt is
+        assembled from a PRIOR STEP'S OUTPUT — and a model's paraphrase
+        of a report is new bytes (W5-1). Person-data can therefore enter
+        the pass long after the precondition ran. The guard fires on the
+        round that carries it, before that round is submitted.
+
+        **THE RESIDUE IS NAMED, NOT TRADED AWAY:** a card-so-far prompt
+        cannot be seen before the pass starts, so a late breach strands
+        the card in `understanding` instead of leaving it untouched on
+        `received` (the same shape as the unratified-release check, the
+        third door's P2-1). What is NOT given up is the thing the guard
+        exists for — the model is never asked with a dirty prompt.
+        """
+        calls = []
+
+        def spy(step, prompt, on_progress):
+            calls.append(step)
+            on_progress()
+            return {"rationale": "because", "confidence": 0.8,
+                    "campus_relevant": True, "emergency_like": False,
+                    "person_implicating": False}
+
+        def prompts(step, card_so_far):
+            if step == "u1":
+                return f"{_FICTIONAL} — step u1"
+            # the reporter's own callback number, carried forward by a
+            # step that read it out of the report.
+            return f"step {step} — reach them on {_REAL_PHONE}"
+
+        with self.assertRaises(pii.PersonalDataInPrompt) as caught:
+            self._run(prompts, spy)
+
+        self.assertEqual(calls, ["u1"],
+                         "a prompt built from an earlier step's output "
+                         "reached the model carrying person-data")
+        self.assertEqual(caught.exception.where, "prompt")
+        self.assertNotIn(_REAL_PHONE, str(caught.exception),
+                         "the raise must not re-leak the value it caught")
+        self.assertEqual(
+            self._scalar("SELECT count(*) FROM spine.ai_runs WHERE "
+                         "card_id = %s", self.card),
+            1, "only the clean round-one step may seal a row")
+        self.assertEqual(
+            self._scalar("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                         "AND card_id = %s", T, self.card),
+            "understanding", "the named residue, pinned so it cannot drift "
+            "silently: a late breach strands the card off `received`")
+
     def test_clean_fictional_prompts_reach_the_model(self):
         """The mirror: a fictional-register prompt is not a breach, so the
         precondition passes and the pass dispatches."""

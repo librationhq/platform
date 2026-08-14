@@ -6,6 +6,7 @@
 # view: the FIRST hung call could ride the 30s backstop while the
 # breaker was still closed, so a system whose only defence is a timeout
 # blows its ≤5s promise on the very first failure.
+import json
 import pathlib
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
+from packages.spine.understand.runs import prompt_hash  # noqa: E402
 
 T = db_util.TENANT
 
@@ -78,13 +80,134 @@ class PipelineTest(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall()
 
-    def _run(self, call, health=None):
+    def _run(self, call, health=None, prompts=None):
         return P.run_pipeline(
             self.conn, tenant_id=T, card_id=self.card, call=call,
-            prompts={s: f"prompt for {s}" for s in C.STEPS},
+            prompts=({s: f"prompt for {s}" for s in C.STEPS}
+                     if prompts is None else prompts),
             input_refs=["report:1"], health=health,
             taxonomy_release="issue-taxonomy/v0",
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+
+    # ── §5.1's "Card so far" ──────────────────────────────────────────
+    def test_a_LATER_ROUND_SEES_what_an_EARLIER_ROUND_CLAIMED(self):
+        """§5.1's input column gives U6 *"Card so far"*, U7 *"Card +
+        graph slice"*, U8 *"Card + dependency edges"* — and the seam
+        could not deliver the first of those. All eight prompts were
+        built before U1 ran (the missing-prompt check and the PII
+        precondition both wanted the whole dict up front), so round 3 was
+        STRUCTURALLY BLIND: a model asked to draft the work-order packet
+        could not see what the classification found, and one asked to
+        hypothesise impact could not see which entity was resolved.
+        **A model that cannot see the card cannot be honest about it,
+        whatever the prompt says.**
+        """
+        seen: dict[str, list[str]] = {}
+
+        def prompts(step, card_so_far):
+            seen[step] = sorted(card_so_far)
+            u2, u4 = card_so_far.get("u2"), card_so_far.get("u4")
+            return ("prompt for " + step
+                    + (f" · classified {u2.leaf}" if u2 is not None else "")
+                    + (f" · urgency {u4.urgency}" if u4 is not None else ""))
+
+        asked: dict[str, str] = {}
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            asked[step] = prompt
+            return _claim(step)
+
+        out = self._run(call, prompts=prompts)
+        self.assertEqual(out["route"], "continue")
+        # ROUND 1 SEES NOTHING — there is no card yet.
+        self.assertEqual(seen["u1"], [])
+        # ROUND 2 SEES U1, AND NOT ITS OWN SIBLINGS. §5.1's DAG runs
+        # U2·U3·U4·U5 in parallel, so a seam that showed a sibling's
+        # answer would be describing a different machine.
+        self.assertEqual(seen["u2"], ["u1"])
+        self.assertEqual(seen["u5"], ["u1"],
+                         "a step saw a SIBLING's answer — §5.1 runs round "
+                         "two in parallel and no such ordering exists")
+        # ROUND 3 SEES ALL FIVE — and it is in the string that MOVED,
+        # not merely in a dict the builder was handed.
+        for step in ("u6", "u7", "u8"):
+            with self.subTest(step):
+                self.assertEqual(seen[step],
+                                 ["u1", "u2", "u3", "u4", "u5"])
+                self.assertIn(
+                    "classified access.entrance", asked[step],
+                    f"{step} was asked to answer without the classification "
+                    "§5.1 says enters it — the later step is blind")
+                self.assertIn("urgency routine", asked[step])
+        self.assertNotIn("classified", asked["u2"],
+                         "round two saw a claim that did not exist yet")
+        # AND THE ROW PINS WHAT WAS ACTUALLY ASKED, not the source's
+        # first guess: `ai_runs.prompt_hash` is the answer to "what did
+        # the system know at time T?" and it cannot be repaired.
+        self.assertEqual(
+            self._q("SELECT prompt_hash FROM spine.ai_runs WHERE "
+                    "card_id = %s AND step = 'u7'", self.card)[0][0],
+            prompt_hash(asked["u7"]))
+
+    # ── the model's own declination ───────────────────────────────────
+    def test_a_step_the_MODEL_DECLINED_seals_as_DECLINED_not_as_FAILED(self):
+        """Five of the eight steps had no schema-lawful way to say "I
+        don't know", and the sealed record could not tell a model that
+        declined from one that answered badly: an honest abstention
+        failed contract validation and sealed `invalid_output` — a
+        POSITIVE CLAIM THAT THE MODEL ANSWERED BADLY — into a row that
+        forbids repair, and §5.1a(iv) excludes `invalid_output` from its
+        outage set by name, so our misreading also reordered triage."""
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u6":
+                return {"abstained": True, "cause": "low_confidence",
+                        "detail": "the report says nothing about access"}
+            return _claim(step)
+
+        out = self._run(call)
+        self.assertEqual(out["causes"], ["low_confidence"],
+                         "the model's honest 'I don't know' was sealed as "
+                         "`invalid_output` — the record blamed the model "
+                         "for answering badly when it had declined")
+        self.assertEqual(out["route"], "triage_review")
+        rows = [r[1] for r in self._q(
+            "SELECT literal, payload FROM spine.event_staging "
+            "WHERE card_id = %s AND literal = 'understand.abstained'",
+            self.card)]
+        self.assertEqual([p["step"] for p in rows], ["u6"])
+        self.assertEqual(rows[0]["cause"], "low_confidence")
+        # THE MODEL'S WORDS STILL NEVER REACH THE UNERASABLE ROW (W5-1):
+        # `detail` is prose and is withheld exactly as it is for every
+        # abstention the runner writes.
+        sealed = self._q("SELECT output FROM spine.ai_runs WHERE "
+                         "card_id = %s AND step = 'u6'", self.card)[0][0]
+        self.assertNotIn("nothing about access", json.dumps(sealed))
+
+    def test_an_HONEST_DECLINATION_does_not_open_the_CIRCUIT(self):
+        """A provider that answers "I don't know" is a HEALTHY provider.
+        The health line scored every `Abstained` a failure, so seven
+        honest declinations in a row would open the circuit against a
+        provider answering perfectly — U-steps skipped for the whole open
+        window, and §5.1a(iv) elevating the 911 interstitial on the
+        intake surface for an outage that is not happening."""
+        health = P.ProviderHealth()
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                return _claim("u1")
+            return {"abstained": True, "cause": "low_confidence"}
+
+        out = self._run(call, health=health)
+        self.assertEqual(out["causes"], ["low_confidence"],
+                         "an honest 'I don't know' was scored as a provider "
+                         "outage and the breaker skipped the next round")
+        self.assertFalse(health.is_open,
+                         "the circuit opened against a provider that "
+                         "answered every call")
+        self.assertEqual(len(out["degraded"]), 7)
 
     # ── the liveness window ───────────────────────────────────────────
     def test_a_provider_that_PROGRESSES_then_goes_SILENT_is_not_carried_to_the_backstop(self):

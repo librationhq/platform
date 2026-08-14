@@ -24,21 +24,32 @@
 # **WHAT THIS MODULE ASSERTS, and why each one is a different failure:**
 #
 #   1. TOTALITY — the map's keys are EXACTLY the six registries' words minus
-#      the three the drawings deliberately keep raw. A word the schema gains
-#      goes RED naming it; a key for a word no registry admits goes RED too
-#      (a sentence for a dead literal is a claim about a word that cannot
-#      arrive).
-#   2. AUTHORITY — every sentence that is not `null` cites a line of the
-#      founder's locked candidate, **and that line really contains those
-#      words.** A cite nobody checks is decoration; this reads the HTML.
+#      the FIVE raw words (three the drawings keep raw, two he ruled raw as an
+#      axis). A word the schema gains goes RED naming it; a key for a word no
+#      registry admits goes RED too (a sentence for a dead literal is a claim
+#      about a word that cannot arrive). BOTH exclusions are PINNED, because
+#      an exclusion shrinks the domain.
+#   2. AUTHORITY — every sentence that is not `null` cites its authority, in
+#      one of exactly two shapes: a line of the founder's locked candidate —
+#      **and that line really contains those words**, this reads the HTML — or
+#      the sitting that ratified it, `A35-RAT <date>`, **and that sitting's
+#      result is really recorded in his register**, item 4 reads the row. A
+#      cite nobody checks is decoration whichever authority it names.
 #   3. DISCLOSURE — the entries that are NOT his are named in
-#      `BUILD_AUTHORED`, are real keys, and are not `null`. The map's whole
-#      authority claim is "these are his", so the exceptions must be listed
-#      where the claim is made.
+#      `BUILD_AUTHORED`, are real keys, and are not `null`. **There are none
+#      left** — `A35-RAT 2026-08-14` ratified the last two — so the
+#      declaration is DELETED and the guard holds the map to never marking an
+#      entry build-authored without one. Every tooth returns with the set.
 #   4. THE TWO HOMES RE-AGREE — DESIGN.md §11-A35's unmapped list is exactly
-#      the map's `null` keys. §11 is where he rules; a register that has
-#      quietly fallen behind the code is a ruling surface showing him last
-#      month's questions.
+#      the map's `null` keys, and §11's `A35-RAT` row is exactly what the
+#      sitting settled (the sentences citing it, plus the two words it ruled
+#      raw). §11 is where he rules; a register that has quietly fallen behind
+#      the code is a ruling surface showing him last month's questions.
+#   5. NO SECOND HOME — no console surface falls back from a lexicon read to
+#      prose written at the call site. R8's sweep left exactly one such
+#      sentence alive (the fate row's tail, which was not a map entry and so
+#      was nobody's to cite); row 12's ratification retired it and this
+#      refuses the next one structurally.
 #
 # No container, no network, stdlib only — it costs its shard nothing, and it
 # rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
@@ -91,6 +102,42 @@ DELIBERATELY_RAW = {
     # L331 `Critical · tripwire "smell of gas" · needs a decision` · L426 the
     # ledger entry's own kicker · L476
     "urgency:critical": (331, 426, 476),
+}
+
+#: The founder's ratification cite. The A35 sheet returned FULLY RULED on
+#: 2026-08-14 — 16 candidates ratified as drafted, the 2 already-live
+#: build-authored sentences ratified unchanged, 2 words ruled RAW as an axis,
+#: nothing struck. This is what a ratified sentence carries where a drawn one
+#: carries its `L<n>`, and `_CITE` below admits both shapes and no others.
+RATIFIED = "A35-RAT 2026-08-14"
+
+#: **RULED RAW — A SECOND EXCLUSION, WITH A DIFFERENT KIND OF EVIDENCE, AND
+#: THAT IS WHY IT IS A SECOND SET AND NOT TWO MORE ROWS ABOVE.**
+#:
+#: `DELIBERATELY_RAW` means *the drawing itself writes the machine's term and
+#: glosses it*, and every member pays for that claim with lines of the locked
+#: candidate that `test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites`
+#: reads. These two cannot pay it, and the measurement is the point:
+#:
+#:   · **`elevated` does not appear in the locked candidate at all** — not as
+#:     the class, not as a word. There is no line to cite.
+#:   · **`routine` appears twice and never as the urgency class** — L291
+#:     *"Three routine items hold for morning"* and L314's ask-well example
+#:     *"hold everything routine"*, both ordinary English. A cite to either
+#:     would pass the word-bounded check and be false, which is the exact
+#:     failure that guard's own docstring names: a domain shrink passing on a
+#:     line that does not carry the word, a cite that READS verified.
+#:
+#: So filing them above would have forced one of two things: a false cite, or
+#: a guard branched to skip its own check for two of its members. Both bend a
+#: guard around a ruling. Their authority is not a drawing — it is his ruling
+#: on the sheet ("the two you never drew match the two you did"), so they are
+#: held HERE, cited to the sitting, and pinned by their own test. The pin that
+#: moved is this one, and it moved WITH the ruling; `DELIBERATELY_RAW` stays
+#: exactly three, because his DRAWN raw words did not move.
+RULED_RAW = {
+    "urgency:routine": RATIFIED,
+    "urgency:elevated": RATIFIED,
 }
 
 
@@ -146,16 +193,25 @@ def event_literals() -> frozenset[str]:
 
 def the_domain() -> frozenset[str]:
     """Every `<axis>:<literal>` a console surface can be handed, minus the
-    words the drawings themselves keep raw."""
+    five raw words: the three the drawings keep raw and the two he ruled raw
+    as an axis. Both exclusions shrink the domain, so both are pinned."""
     keys = {f"event:{lit}" for lit in event_literals()}
     for axis, table, column in REGISTRIES:
         keys |= {f"{axis}:{w}" for w in registry_words(table, column)}
-    return frozenset(keys - set(DELIBERATELY_RAW))
+    return frozenset(keys - set(DELIBERATELY_RAW) - set(RULED_RAW))
 
 
 #: One entry: its key, whether it answers with a sentence, and the text from
 #: its own line through to the next entry (where its cite lives).
 _ENTRY = re.compile(r"^  '(?P<key>[^']+)':\s*(?P<val>null\b|')", re.M)
+
+#: The two shapes a cite may take, and no others: a line of the locked
+#: candidate, or the sitting that ratified the sentence. The date is matched
+#: as a shape rather than pinned to one sitting for the same reason `L\d{2,3}`
+#: is not pinned to one line — a second ratification is lawful; an uncited
+#: sentence never is.
+_CITE = re.compile(r"L\d{2,3}|A35-RAT \d{4}-\d{2}-\d{2}")
+_RAT_CITE = re.compile(r"A35-RAT \d{4}-\d{2}-\d{2}")
 
 
 def parse_lexicon() -> tuple[dict[str, bool], dict[str, str]]:
@@ -178,8 +234,21 @@ def parse_lexicon() -> tuple[dict[str, bool], dict[str, str]]:
 
 
 def build_authored() -> frozenset[str]:
+    """The declared exceptions, or NOTHING when the declaration is gone.
+
+    It is gone as of `A35-RAT 2026-08-14`: the two sentences it disclosed were
+    put to the founder as candidates and he ratified both, so there is nothing
+    left to except. Its own guard demanded the deletion rather than an empty
+    set ("an empty exception list that still exists reads as 'nothing to
+    disclose'"), and the guard below keeps every tooth for the day one comes
+    back — an absent declaration is not a licence, it is the stronger claim,
+    and item 2 then holds EVERY sentence to a cite with no exception at all.
+    """
     text = LEXICON_TS.read_text()
-    block = text[text.index("export const BUILD_AUTHORED"):]
+    at = text.find("export const BUILD_AUTHORED")
+    if at < 0:
+        return frozenset()
+    block = text[at:]
     return frozenset(re.findall(r"'([^']+)'", block[:block.index("])")]))
 
 
@@ -237,6 +306,44 @@ class TheLexiconIsTotal(unittest.TestCase):
                              "map. One of the two is wrong and the surface "
                              "will pick whichever it reads first")
 
+    def test_the_RULED_RAW_set_is_PINNED_to_these_two(self):
+        """The same law as the pin above, for the second exclusion.
+
+        A ruling that takes a word OUT of the map's obligations is exactly as
+        load-bearing as a drawing that does, and it is even easier to widen
+        quietly — a ruling has no HTML to check it against. Pinned, so a third
+        ruled-raw word is a founder-visible act with a diff, and cited to the
+        sitting that made it.
+        """
+        self.assertEqual(
+            {"urgency:routine", "urgency:elevated"}, set(RULED_RAW),
+            "the ruled-raw exclusions moved. Each one takes a word OUT of the "
+            "map's domain on his ruling alone, so this set is pinned: change "
+            "it in DESIGN.md §11 and here, in the same act, or not at all")
+        for key, cite in RULED_RAW.items():
+            self.assertEqual(
+                RATIFIED, cite,
+                f"{key} is excluded as ruled-raw and cites {cite!r}. A raw "
+                "ruling with no sitting behind it is an exclusion this build "
+                "granted itself")
+
+    def test_the_RULED_RAW_words_are_real_and_are_NOT_in_the_map(self):
+        """Same two teeth as the drawn-raw set: a decision about a word that
+        exists, and never in both places at once."""
+        answers, _ = parse_lexicon()
+        every = ({f"event:{lit}" for lit in event_literals()}
+                 | {f"{axis}:{w}" for axis, t, c in REGISTRIES
+                    for w in registry_words(t, c)})
+        for key in RULED_RAW:
+            self.assertIn(key, every,
+                          f"{key} is excluded from the map as 'ruled raw' and "
+                          "no registry admits it — the exclusion is guarding "
+                          "a word that does not exist")
+            self.assertNotIn(key, answers,
+                             f"{key} is BOTH ruled raw AND in the map. One of "
+                             "the two is wrong and the surface will pick "
+                             "whichever it reads first")
+
     def test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites(self):
         """The drawings really do write these raw, on those lines.
 
@@ -260,17 +367,32 @@ class TheSentencesAreHis(unittest.TestCase):
     """R8's "HIS DRAWN SENTENCES ARE LAW" — checked, not asserted."""
 
     def test_every_sentence_cites_a_drawing_line_or_declares_itself_mine(self):
+        """**EXTENDED, NOT LOOSENED, FOR THE RATIFICATION (E19.7).**
+
+        A word can reach this map two ways now: he DREW it, or he RULED on it.
+        The old shape admitted only the first, so seating his ratified
+        sentences under it would have meant either a fake `L<n>` or a guard
+        that stopped asking — one more sentence cited to a line that does not
+        carry it, or the check deleted. `_CITE` gains the second shape and
+        keeps the first; a sentence with NEITHER still goes RED, which is the
+        whole tooth. What backs the new shape is
+        `test_every_RATIFIED_sentence_is_recorded_in_the_register` below: the
+        drawn cites are checked against the HTML, and the ratified ones
+        against his own register, because a cite nobody can check is
+        decoration whichever authority it names.
+        """
         answers, blocks = parse_lexicon()
         mine = build_authored()
         for key, has_sentence in answers.items():
             if not has_sentence or key in mine:
                 continue
             self.assertRegex(
-                blocks[key], r"L\d{2,3}",
-                f"{key} answers with a sentence and cites no line of the "
-                "locked candidate. Every word on this map is either the "
-                "founder's with its L-number or declared BUILD_AUTHORED — "
-                "an uncited sentence is this build writing the record's prose")
+                blocks[key], _CITE.pattern,
+                f"{key} answers with a sentence and cites neither a line of "
+                "the locked candidate nor the sitting that ratified it. Every "
+                "word on this map is his — drawn, with its L-number, or "
+                f"ratified, with {RATIFIED!r} — and an uncited sentence is "
+                "this build writing the record's prose")
 
     def test_every_cited_line_really_carries_those_words(self):
         """The strongest form of "his, verbatim": read the HTML."""
@@ -301,7 +423,26 @@ class TheSentencesAreHis(unittest.TestCase):
                                 "harvest is 8 sentences carrying 13 cites")
 
     def test_the_sentences_that_are_NOT_his_are_named_as_such(self):
+        """**THE DECLARATION IS GONE, AND ITS TEETH ARE NOT.**
+
+        `A35-RAT 2026-08-14` ratified both sentences it disclosed, so the set
+        was DELETED rather than emptied — which is what the old assertion
+        below asked for in its own failure message. Every tooth it had still
+        bites the moment a `BUILD_AUTHORED` declaration comes back: non-empty,
+        real keys, no null exceptions. And while it is absent, the map may not
+        keep CLAIMING exceptions it no longer has — a header still advertising
+        build-authored entries after the last one was ratified is the same
+        drift in prose that the register test refuses in the list.
+        """
         answers, _ = parse_lexicon()
+        text = LEXICON_TS.read_text()
+        if "export const BUILD_AUTHORED" not in text:
+            self.assertNotIn(
+                "BUILD-AUTHORED §11-A35", text,
+                "the BUILD_AUTHORED declaration is gone and the map still "
+                "MARKS an entry as build-authored. One of the two is a lie "
+                "about whose sentence that is")
+            return
         mine = build_authored()
         self.assertTrue(mine, "BUILD_AUTHORED is empty. If every sentence is "
                               "now the founder's, say so by deleting the set "
@@ -336,6 +477,83 @@ class TheRegisterAgreesWithTheMap(unittest.TestCase):
             "§11-A35 asks him to rule on a word that is no longer unmapped — "
             f"the register is showing him a settled question: "
             f"{sorted(listed - unmapped)}")
+
+    def test_every_RATIFIED_sentence_is_recorded_in_the_register(self):
+        """**WHAT MAKES THE NEW CITE SHAPE CHECKABLE.**
+
+        A drawn cite is checked against the candidate's own HTML. A ratified
+        cite has no HTML — the authority is a sitting — so it is checked
+        against the surface where he rules: §11's `A35-RAT` row must name
+        EXACTLY the words that sitting settled. That is the 18 sentences the
+        map now cites to it PLUS the 2 it ruled raw, which is the whole result
+        of the sitting and nothing else. Without this, `A35-RAT 2026-08-14` is
+        a string any hand can type above any sentence it wants to keep.
+        """
+        _, blocks = parse_lexicon()
+        cited = {k for k, b in blocks.items() if _RAT_CITE.search(b)}
+        row = [ln for ln in DESIGN_MD.read_text().splitlines()
+               if ln.startswith("| **A35-RAT**")]
+        self.assertEqual(1, len(row), "DESIGN.md §11 must carry exactly one "
+                                      "A35-RAT row — the record of what the "
+                                      "ratification sitting settled")
+        self.assertIn(RATIFIED, row[0],
+                      "the A35-RAT row does not name the cite the map's "
+                      "sentences carry, so nothing ties them to a sitting")
+        listed = set(re.findall(r"`([a-z_]+:[a-z_.]+)`", row[0]))
+        self.assertEqual(
+            sorted(cited | set(RULED_RAW)), sorted(listed),
+            "THE MAP AND HIS REGISTER DISAGREE ABOUT WHAT HE RATIFIED. Either "
+            "a sentence carries his cite and the register never recorded that "
+            "ruling — a build granting itself his authority one word at a "
+            "time — or the register claims a ruling the map does not carry: "
+            f"{sorted(set(listed) ^ (cited | set(RULED_RAW)))}")
+
+
+class TheMapIsTheOnlyHome(unittest.TestCase):
+    """R8's other half: no second home for a wire word's human sentence.
+
+    **THIS IS THE GUARD THE ORPHAN NEEDED AND DID NOT HAVE.** R8 swept every
+    surface's inline prose into the map and one sentence survived the sweep —
+    the fate row's fallback tail (`"… · did not reach the channel"`), an
+    unratified, unmarked sentence living OUTSIDE the map, on a surface,
+    because a FALLBACK is not a map entry and nothing here read the call
+    sites. `A35-RAT 2026-08-14` ratified the word it was standing in for
+    (`delivery:failed`) and the tail was deleted; this refuses the next one
+    structurally rather than by review.
+    """
+
+    #: The surfaces, not their tests: a test may legitimately spell a sentence
+    #: out to assert on it.
+    SURFACES = sorted(p for p in (REPO / "web" / "src" / "console").glob("*.tsx")
+                      if not p.name.endswith(".test.tsx"))
+
+    #: EVERY `??` on these four surfaces is a lexicon fallback — MEASURED, all
+    #: seven of them: the kicker's two, the channel helper, the confession
+    #: line, the last inch's `why`, and the two that fall back off a hoisted
+    #: `said` (the fate row and the ledger headline). The orphan lived on one
+    #: of the hoisted pair, which is exactly why this scan is unqualified
+    #: rather than anchored on `sentence(`: a guard that only reads the direct
+    #: form would have watched the orphan's slot and never seen it.
+    FALLBACK = re.compile(r"\?\?\s*(\S)")
+
+    def test_no_surface_composes_prose_where_the_map_answers_null(self):
+        found = 0
+        for path in self.SURFACES:
+            for m in self.FALLBACK.finditer(path.read_text()):
+                found += 1
+                self.assertNotIn(
+                    m.group(1), "'\"`",
+                    f"{path.name} falls back to a STRING LITERAL. On these "
+                    "surfaces every `??` is a lexicon fallback, and `null` "
+                    "means render the wire's own word raw — prose composed at "
+                    "a call site is a sentence with no entry, no cite and no "
+                    "way onto his sheet, which is exactly the orphan row 12 "
+                    f"retired: {m.group(0)[:60]!r}")
+        # A scan that matched nothing passes exactly like one that scanned.
+        self.assertGreaterEqual(found, 7, "the call-site scan found "
+                                f"{found} `??` sites — the console writes 7, "
+                                "so the regex has gone deaf or a surface lost "
+                                "its lexicon read")
 
 
 if __name__ == "__main__":

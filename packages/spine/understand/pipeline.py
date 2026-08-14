@@ -58,7 +58,7 @@ from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
     StreamTruncated)
 from packages.spine.understand.contracts import (
-    Abstained, U2Classification, U3Resolution,
+    Abstained, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
 )
 from packages.spine.pii import assert_no_person_data
 from packages.spine.understand.runs import parse_response, record_step
@@ -481,8 +481,22 @@ def _await_round(pending: dict, health: ProviderHealth,
         # PARSE BEFORE RECORDING HEALTH: a provider that is up but
         # returning garbage is not healthy, and counting it a success
         # made a broken provider invisible to the circuit.
+        #
+        # **AN HONEST DECLINATION IS A HEALTHY PROVIDER, and this line
+        # would have called it an outage.** Now that a model may RETURN
+        # an abstention (`MODEL_DECLINABLE_CAUSES`), a bare
+        # `isinstance(parsed, Abstained)` scores "I don't know" as a
+        # provider failure: a few low-signal reports in a row would open
+        # the circuit against a provider answering perfectly, U-steps
+        # would be skipped for the whole open window, and §5.1a(iv)
+        # would elevate the 911 interstitial on the intake surface for
+        # an outage that is not happening. The model's own declination
+        # is an ANSWER; only the wire's, the runner's and the budget's
+        # abstentions are failures.
         parsed = parse_response(step, slot.result, leaves)
-        health.record(not isinstance(parsed, Abstained), latency)
+        answered = (not isinstance(parsed, Abstained)
+                    or parsed.cause in MODEL_DECLINABLE_CAUSES)
+        health.record(answered, latency)
         out[step] = (parsed, latency)
     return out
 
@@ -671,8 +685,65 @@ def _card_lease(conn, tenant_id: str, card_id: str):
                 "SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
 
 
+def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
+    """The prompts for ONE round, PII-checked before any of them moves.
+
+    **§5.1'S INPUT COLUMN NAMES THE CARD, NOT THE REPORT.** U6 takes
+    *"Card so far"*, U7 *"Card + graph slice"*, U8 *"Card + dependency
+    edges"* — and the seam could not deliver the first of those. All
+    eight prompts were built before U1 ran (the missing-prompt check and
+    the PII precondition both wanted the whole dict up front), so round
+    3 was STRUCTURALLY BLIND: a model drafting the work-order packet
+    could not see what the classification found, and one asked to
+    hypothesise impact could not see which entity was resolved. No
+    prompt text can cure that; the seam has to carry it.
+
+    So a prompt source may be a CALLABLE `(step, card_so_far) -> str`,
+    asked at the top of each round with every claim the PRIOR ROUNDS
+    committed. **Prior ROUNDS, never siblings** — §5.1's DAG runs
+    U2·U3·U4·U5 in parallel, so no step in a round can see another's
+    answer, and a seam that implied otherwise would be describing a
+    different machine. A plain `{step: prompt}` dict is the older shape
+    and stays lawful: it is read, never asked.
+
+    **THE PII PRECONDITION MOVES WITH THE BUILD AND LOSES NOTHING.**
+    `assert_no_person_data` exists so no prompt reaches `call` carrying
+    real person-data, and a prompt built FROM A PRIOR STEP'S OUTPUT can
+    carry it forward — a model's paraphrase of a report is new bytes
+    (W5-1), and no up-front check could ever have seen them. So the
+    check fires HERE, on every prompt of the round, immediately before
+    that round is submitted. A dict source is checked here too, on top
+    of its own up-front precondition: one line is the wall, rather than
+    two call sites that have to keep agreeing.
+
+    **THE RESIDUE, NAMED.** For a dict source the precondition still
+    raises before `enter_understanding` and the card never leaves
+    `received` (`test_pii`'s load-bearing witness). For a CALLABLE
+    source that is true of round 1 only: a dirty prompt built in round 2
+    or 3 raises mid-pass and strands the card in `understanding`,
+    exactly like the unratified-release check below (docketed as the
+    third door's P2-1). What is NOT traded away is the thing the guard
+    is for — no prompt reaches the model unchecked.
+    """
+    if callable(prompts):
+        built = {}
+        for step in steps:
+            text = prompts(step, dict(claims))
+            if not isinstance(text, str) or not text:
+                raise ValueError(f"no prompt for step(s) {[step]!r}")
+            built[step] = text
+    else:
+        missing = [s for s in steps if s not in prompts]
+        if missing:
+            raise ValueError(f"no prompt for step(s) {missing!r}")
+        built = {s: prompts[s] for s in steps}
+    assert_no_person_data(built, [])
+    return built
+
+
 def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
-                 prompts: dict[str, str], input_refs: list[str],
+                 prompts: dict[str, str] | Callable[[str, dict], str],
+                 input_refs: list[str],
                  model_for: Callable[[str], tuple[str, str]],
                  taxonomy_release: str,
                  health: ProviderHealth | None = None) -> dict:
@@ -685,6 +756,12 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     immutable-at-rest, so a caller who forgot either sealed a permanent
     falsehood into the row §6.6 and AC-9 make the answer to "what did
     the system know about card X at time T?".
+
+    `prompts` is EITHER the whole `{step: prompt}` dict (built before the
+    pass, blind by construction) OR a callable `(step, card_so_far) ->
+    str` asked at the top of each round — §5.1's "Card so far".
+    `_round_prompts` carries both, and the PII precondition that binds
+    them.
     """
     with _card_lease(conn, tenant_id, card_id):
         return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
@@ -694,7 +771,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
 
 
 def _run_pass(conn, *, tenant_id: str, card_id: str, call,
-              prompts: dict[str, str], input_refs: list[str],
+              prompts: dict[str, str] | Callable[[str, dict], str],
+              input_refs: list[str],
               model_for: Callable[[str], tuple[str, str]],
               taxonomy_release: str,
               health: ProviderHealth | None = None) -> dict:
@@ -705,13 +783,22 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     health = health or ProviderHealth()
     claims: dict[str, Any] = {}
     degraded: list[str] = []
-    # EVERY PROMPT UP FRONT. This check used to sit inside the submit
-    # loop, so a missing prompt raised only after earlier steps of the
-    # same round had already been submitted and — worse — after `admit`
-    # had spent the half-open probe token, orphaning both.
-    missing = [s for r in ROUNDS for s in r if s not in prompts]
-    if missing:
-        raise ValueError(f"no prompt for step(s) {missing!r}")
+    #: Every prompt this pass actually built, by step — what `_seal`
+    #: hashes into the unerasable row. A dict source fills it up front; a
+    #: card-so-far source fills it one round at a time.
+    built: dict[str, str] = {}
+    # EVERY PROMPT UP FRONT — **WHEN THE SOURCE HAS THEM.** This check
+    # used to sit inside the submit loop, so a missing prompt raised only
+    # after earlier steps of the same round had already been submitted
+    # and — worse — after `admit` had spent the half-open probe token,
+    # orphaning both. `_round_prompts` keeps that property at the
+    # granularity the harm has: a whole round is built before any step of
+    # it is submitted, so no sibling is ever orphaned.
+    lazy = callable(prompts)
+    if not lazy:
+        missing = [s for r in ROUNDS for s in r if s not in prompts]
+        if missing:
+            raise ValueError(f"no prompt for step(s) {missing!r}")
     # NO REAL PERSON-DATA REACHES THE MODEL (D5 piece 2). This is a
     # fictional-only system; a prompt or input-ref carrying a real-looking
     # email or phone is a data-integrity breach, not an operational
@@ -724,7 +811,14 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # bug to fix loudly, and the card must not advance a single state on
     # it. The raise names the step and the KIND, never the value — echoing
     # the PII into a traceback would commit the very leak it prevents.
-    assert_no_person_data(prompts, input_refs)
+    #
+    # **THE INPUT REFS ARE KNOWN UP FRONT WHATEVER SHAPE THE PROMPTS
+    # TAKE**, so they are checked here either way. The prompts are checked
+    # here too when the source is a dict — which is what keeps the card
+    # UNTOUCHED on `received` for every caller that exists today — and
+    # again, per round, in `_round_prompts`, which is the only place a
+    # card-so-far prompt can be seen at all.
+    assert_no_person_data({} if lazy else prompts, input_refs)
     # §5.9's u_pipeline_start, BEFORE any step runs — so a card whose
     # first call hangs is already off `received` and visibly in flight,
     # rather than looking untouched for the whole hard-timeout budget.
@@ -757,10 +851,16 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # `triage_review` rather than stranding it in `understanding` — the
     # very trap the unratified-release line above still falls into.
     if spend_ceiling_reached(conn, tenant_id=tenant_id):
+        # `ai_runs.prompt_hash` is NOT NULL, so even a step that was
+        # never called seals the prompt it would have been asked. With a
+        # card-so-far source that means asking the builder for all eight
+        # against an EMPTY card — which is the truth: no step ran, so no
+        # step had a card so far.
+        built = _round_prompts(prompts, [s for r in ROUNDS for s in r], {})
         for step in (s for r in ROUNDS for s in r):
             claims[step] = _seal(conn, tenant_id, card_id, step,
                                  Abstained(cause="spend_ceiling"),
-                                 prompts, input_refs, model_for, None,
+                                 built, input_refs, model_for, None,
                                  leaves, taxonomy_release)
             degraded.append(step)
         _seal_pipeline(conn, tenant_id, card_id,
@@ -770,6 +870,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 "degraded": degraded, "causes": ["spend_ceiling"]}
 
     for round_ in ROUNDS:
+        # **BUILT BEFORE THE CLOCK STARTS.** §5.1's budgets time the
+        # PROVIDER; a builder that reads the card so far is our own work,
+        # and stamping `round_started` first would spend the round's
+        # first-progress budget on it.
+        built.update(_round_prompts(prompts, round_, claims))
         round_started = time.monotonic()
         pending: dict[str, _Slot] = {}
         skipped: dict[str, Abstained] = {}
@@ -791,7 +896,7 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 probe_holder = step
             slot = _Slot(started=time.monotonic())
             try:
-                _spawn(call, step, prompts[step], slot)
+                _spawn(call, step, built[step], slot)
             except RuntimeError:
                 # The ONLY way a step is never dispatched now that there
                 # is no queue: the OS refused the thread. Still ours,
@@ -817,7 +922,7 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # read out reaches `ai_runs` here.
             slot = pending.get(step)
             claims[step] = _seal(
-                conn, tenant_id, card_id, step, output, prompts, input_refs,
+                conn, tenant_id, card_id, step, output, built, input_refs,
                 model_for, latency, leaves, taxonomy_release,
                 tokens_in=(slot.tokens_in if slot else None),
                 tokens_out=(slot.tokens_out if slot else None))
@@ -846,9 +951,13 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             "degraded": degraded, "causes": causes}
 
 
-def _seal(conn, tenant_id, card_id, step, response, prompts, input_refs,
+def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
           model_for, latency, leaves, taxonomy_release,
           tokens_in=None, tokens_out=None):
+    """`built` is the prompt this pass ACTUALLY sent (or would have) —
+    never the caller's source, which may be a callable that has to be
+    asked. The hash sealed into an unerasable row must be of the string
+    the model saw."""
     model_id, model_version = model_for(step)
     # THE RELEASE IS AN INPUT TO U2 — §5.1's U3 row calls the graph
     # release slice an input in exactly the same way — AND IT IS NOT AN
@@ -862,7 +971,7 @@ def _seal(conn, tenant_id, card_id, step, response, prompts, input_refs,
     _run_id, out = record_step(
         conn, tenant_id=tenant_id, card_id=card_id, step=step,
         model_id=model_id, model_version=model_version,
-        prompt=prompts[step], input_refs=step_inputs,
+        prompt=built[step], input_refs=step_inputs,
         source_refs=input_refs, response=response, latency_ms=latency,
         tokens_in=tokens_in, tokens_out=tokens_out, leaves=leaves)
     return out

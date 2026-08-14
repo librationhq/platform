@@ -46,7 +46,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from packages.spine.understand.contracts import (
-    Abstained, CLAIM_TYPES, STEPS,
+    Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS,
 )
 
 #: The two literals this module may stage, as an explicit map rather
@@ -139,9 +139,49 @@ def parse_response(step: str, response: Any,
     who did not pass the release is a PROGRAMMING failure, and it
     raises, because sealing an unvalidated classification into a table
     that forbids repair is permanent.
+
+    **AND A MODEL MAY NOW SAY "I DON'T KNOW", IN THE SHAPE THE CONTRACT
+    ALREADY MODELS.** `contracts.py`'s law 2 declares `Abstained` "a
+    first-class member of every step's output union"; this function
+    validated against `CLAIM_TYPES[step]` alone, so it was a member only
+    the RUNNER could reach. A model that emitted an honest abstention
+    got `invalid_output` — a positive claim that IT ANSWERED BADLY —
+    sealed into an unerasable row, and five of the eight steps had no
+    other way to decline at all. The declination is read here, at the
+    same wall the claim is, so it can never depend on a caller's habit.
     """
     if isinstance(response, Abstained):
         return response
+    if isinstance(response, dict) and response.get("abstained") is True:
+        # The model is declining. It must decline in the contract's own
+        # shape (`extra="forbid"` still bites), and it may claim ONLY
+        # what a model can know — see `MODEL_DECLINABLE_CAUSES`.
+        try:
+            declined = Abstained.model_validate(response)
+        except ValidationError as exc:
+            return Abstained(
+                cause="invalid_output",
+                detail=f"{len(exc.errors())} field(s) off contract")
+        if (declined.cause not in MODEL_DECLINABLE_CAUSES
+                # `failure_kind` SURVIVES THE SEAL — it is deliberately
+                # exempt from `_PROSE_FIELDS` because the RUNNER writes a
+                # closed vocabulary there. A model-written one would be
+                # ≤64 bytes of model prose in a row that cannot be
+                # repaired, which is W5-1's whole lesson.
+                or declined.failure_kind is not None):
+            return Abstained(
+                cause="invalid_output",
+                detail="a model may decline only as "
+                       f"{sorted(MODEL_DECLINABLE_CAUSES)}, and never with "
+                       "`failure_kind` — the rest are facts about the wire, "
+                       "the runner, or the budget")
+        # Re-made rather than passed through, so the model's `detail`
+        # rides the same 200-char bound the runner's own details take.
+        # It is withheld from the seal (`_PROSE_FIELDS`) and reaches the
+        # operator as a claim, which is where a model's words belong.
+        return Abstained(cause=declined.cause,
+                         detail=declined.detail[:200] if declined.detail
+                         else None)
     if step == "u2" and leaves is None:
         raise ValueError(
             "u2 needs its ratified taxonomy release — a leaf sealed "

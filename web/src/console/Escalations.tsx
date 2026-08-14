@@ -280,10 +280,12 @@ function EscRow(
           (R8: one home). DON'T 5 says the reason is never bare, and this
           surface is the one that exists because a real person was not
           reached — but the candidate never DREW it (§11-A26), so its two
-          sentences are the only BUILD-AUTHORED entries in the lexicon and
-          they are marked as such there and in §11-A35. **The third reason is
-          bare today and this arc is what found it:** 0094 widened 0091's
-          CHECK with `channel_failed` and nothing ever gave it words, so a
+          sentences were the only BUILD-AUTHORED entries in the lexicon —
+          **and the founder RATIFIED both at the sitting of 2026-08-14
+          (`A35-RAT`), so nothing here is build-authored any more.** **The
+          third reason was bare and this arc is what found it:** 0094 widened
+          0091's CHECK with `channel_failed` and nothing ever gave it words,
+          so a
           dead-channel task renders the column's own term. Raw is the safe
           direction and inventing a third sentence is not this build's to do
           — it is §11-A35's loudest row, and the totality guard is now what

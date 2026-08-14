@@ -173,23 +173,19 @@ describe('the unreached HIGH-NEED person lands LOUDLY (safety fork #2)', () => {
     expect(container.textContent).toContain('ops-lead')
   })
 
-  it('shows the THIRD reason bare, because nobody has written it (R8)',
+  it('speaks the THIRD reason in HIS words — the bare token is gone (A35)',
      async () => {
-    // **THE DEFECT THE R8 SWEEP FOUND, held as a live witness rather than
-    // quietly cured.** 0091 admitted two reasons and `why()` answered two;
-    // **0094 widened the CHECK to three** — `channel_failed`, R6's
-    // dead-channel fast-path, written by `restore_reach.py:455` — and nothing
-    // gave it words. DON'T 5 says a reason is never bare, and this is the one
-    // surface that exists because a real person was not reached.
+    // **THE DEFECT THE R8 SWEEP FOUND, ANSWERED BY THE HAND THAT COULD.**
+    // 0091 admitted two reasons and `why()` answered two; **0094 widened the
+    // CHECK to three** — `channel_failed`, R6's dead-channel fast-path,
+    // written by `restore_reach.py:455` — and nothing gave it words, so this
+    // surface rendered the column's own token where DON'T 5 demands a reason.
+    // It was §11-A35's loudest row and the arc refused to invent a sentence
+    // for it; row 1 of the A35 sheet put it to the founder and he ratified it
+    // as drafted (`A35-RAT 2026-08-14`).
     //
-    // It renders RAW and it is NOT cured here, deliberately: R8's law is that
-    // HIS drawn sentences are law and the candidate never drew this surface
-    // (§11-A26), so a third sentence would be this build inventing a reason on
-    // a safety task. It stands at the top of §11-A35 for his hand. What HAS
-    // changed is that it can no longer hide: `test_console_lexicon.py` holds
-    // the map total over the CHECK, so the next widening fails loudly, naming
-    // the word. (The colour-name that belongs in that last sentence is the one
-    // §12's item 6 refuses in this directory — reworded, never carved out.)
+    // The sentence says the thing the operator has to act on: no clock will
+    // fix this, the machine will not retry, the last inch is a human's walk.
     const body = JSON.parse(JSON.stringify(data)) as OpenEscalations
     body.escalations[0].reason = 'channel_failed'
     const { container } = await withEscalations(body)
@@ -198,7 +194,12 @@ describe('the unreached HIGH-NEED person lands LOUDLY (safety fork #2)', () => {
       expect(el).toBeTruthy()
       return el!
     })
-    expect(why.textContent).toBe('channel_failed')
+    expect(why.textContent).toBe(
+      'the channel is dead and no clock will fix it — the machine will not '
+      + 'try again, so reaching them is a human’s walk.')
+    // the column's word is GONE from the one surface that exists because a
+    // real person was not reached.
+    expect(container.textContent).not.toContain('channel_failed')
   })
 })
 

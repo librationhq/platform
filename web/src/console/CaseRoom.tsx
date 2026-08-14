@@ -99,16 +99,22 @@ function clock(iso: string | null): string {
 /** The kicker names the state and — when the state earns it — takes amber
  *  (§5.3/§5.4: attention is earned by state, never by decoration).
  *
- *  **BOTH WORDS GO THROUGH THE LEXICON (R8).** `pending_approval` is the one
- *  state he drew a sentence for — L295's `Awaiting signature · urgent ·
- *  overrides quiet hours, recorded` and L339's `Urgent · awaiting signature`
- *  — so this row now renders his kicker, not the column's word. The urgency
- *  leg asks too and gets `null` for all four: `urgent` and `critical` are
- *  DELIBERATELY RAW in his own mono kicker, `routine` and `elevated` he never
- *  drew. It asks anyway so the map's domain and this surface's reads are the
- *  same set — a map entry nothing consults is the drift the guard exists to
- *  refuse. The ATTENTION test below stays on the raw wire word: the register
- *  is earned by the state, and a sentence must never be able to move it. */
+ *  **BOTH WORDS GO THROUGH THE LEXICON (R8), AND THE STATE LEG NOW ALWAYS
+ *  ANSWERS.** `pending_approval` is the one state he DREW — L295's `Awaiting
+ *  signature · urgent · overrides quiet hours, recorded` and L339's `Urgent ·
+ *  awaiting signature` — and the other eight he RATIFIED (`A35-RAT
+ *  2026-08-14`), so every notice state this room can be handed reads as his
+ *  sentence and none of the nine renders as the column's word.
+ *
+ *  **THE URGENCY LEG IS RAW BY RULING, ON THE WHOLE AXIS.** All four words
+ *  answer `null`: `urgent` and `critical` are DELIBERATELY RAW in his own mono
+ *  kicker, and `routine`/`elevated` he RULED raw — "the two you never drew
+ *  match the two you did" — so neither is a key in the map at all. It asks
+ *  anyway, through the same one gate as the state, because a second home is
+ *  how the two-voices drift starts; an unknown key answers `null` and the wire
+ *  word renders, which is the ruling. The ATTENTION test below stays on the
+ *  raw wire word: the register is earned by the state, and a sentence must
+ *  never be able to move it. */
 function Kicker({ n }: { n: CardNotice }) {
   const attn = n.harm_correction
     || n.urgency === 'urgent' || n.urgency === 'critical'
@@ -212,10 +218,18 @@ function Delivery({ n }: { n: CardNotice }) {
       ))}
       {fates.map((d) => {
         const held = d.state === 'endpoint_suppressed'
-        // HIS SENTENCE FOR THE FATE (L355, via the lexicon) — this line used
-        // to carry a paraphrase of it inline, which is exactly the second
-        // home R8 closed. A fate he never drew keeps the machine's own term
-        // plus the one thing that is true of every one of them.
+        // HIS SENTENCE FOR THE FATE, VIA THE LEXICON — L355 for the
+        // suppression he drew, `A35-RAT 2026-08-14` for the failure he
+        // ratified. Both words `_DID_NOT_GO` admits now speak in his voice.
+        //
+        // **THE ORPHAN DIED WITH THAT RATIFICATION.** This line carried a
+        // build-authored tail — `did not reach the channel` — as the
+        // fallback: a sentence living OUTSIDE the map, on the surface,
+        // unmarked, the last one R8's sweep could not reach because a
+        // fallback is not a map entry. Row 12 gave the slot his words, so the
+        // tail is gone and the fallback is the raw wire term, which is what
+        // `null` MEANS everywhere else on this console. Composing prose here
+        // again would be growing the second home back.
         const said = sentence(`delivery:${d.state}`)
         return (
           <div className={`fate ${held ? 'held' : 'gone'}`}
@@ -225,7 +239,7 @@ function Delivery({ n }: { n: CardNotice }) {
                 state's, and a sentence must never be able to move it. */}
             <b>{held ? '◦' : '✕'}</b>{' '}
             {`${d.count} ${chan(d.channel)} · `}
-            {said ?? `${d.state} · did not reach the channel`}
+            {said ?? d.state}
           </div>
         )
       })}

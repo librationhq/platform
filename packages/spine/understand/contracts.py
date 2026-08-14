@@ -126,6 +126,30 @@ class Abstained(BaseModel):
     failure_kind: str | None = Field(default=None, max_length=64)
 
 
+#: **THE ONLY CAUSE A MODEL MAY RETURN.** Law 2 above says abstention is
+#: "a first-class member of every step's output union" — and until this
+#: constant existed that was true of the RUNNER only: `parse_response`
+#: validated against `CLAIM_TYPES[step]` alone, so a model that emitted
+#: `{"abstained": true, …}` FAILED validation and sealed `invalid_output`.
+#: Five of the eight steps (U4·U5·U6·U7·U8) had no other channel either —
+#: U1 has `campus_relevant: false`, U2 has the release's `unknown`, U3 has
+#: `no_match`, and the rest had to answer under total doubt. A schema that
+#: forbids "I don't know" is the opposite of the honest-AI principle, and
+#: no prompt can teach an abstention the contract cannot express.
+#:
+#: **EVERY OTHER CAUSE IS A FACT ABOUT THE WIRE, THE RUNNER, OR THE
+#: BUDGET, AND A MODEL MUST NOT ASSERT ONE INTO AN UNERASABLE ROW.**
+#: `breaker_open`/`not_dispatched`/`spend_ceiling` are OUR state;
+#: `transport_error`/`first_progress`/`hard_timeout` are the wire's;
+#: `invalid_output` is a verdict ON the model, not one FOR it. `refusal`
+#: stays the client's to read from a `stop_reason` (see `Abstained`):
+#: §5.1a(iii) floors a refusal into the protected triage lane, so a
+#: self-reported one would let a report sort itself ahead of a gas leak.
+#: `low_confidence` was minted for exactly this meaning and had no
+#: producer anywhere in the repo until now.
+MODEL_DECLINABLE_CAUSES = frozenset({"low_confidence"})
+
+
 class _Claim(BaseModel):
     """Common shape: every step says how sure it is and why.
 

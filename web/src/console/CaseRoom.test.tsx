@@ -197,11 +197,40 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
     expect(held.textContent).toContain('SMS')
     expect(held.textContent).not.toContain('sms')
     const gone = container.querySelector('.fate.gone')!
-    expect(gone.textContent).toContain('✕')
-    // A fate he never drew keeps the machine's own term — raw, never invented.
-    expect(gone.textContent).toContain('failed')
+    // `A35-RAT 2026-08-14` row 12 — the other half of `_DID_NOT_GO` now
+    // speaks too, and the WHOLE ROW is asserted rather than a substring: this
+    // is the slot where the console's last build-authored sentence lived (the
+    // fallback tail `· did not reach the channel`, outside the map, unmarked,
+    // uncited), and an exact match is what proves the tail is gone rather
+    // than merely joined by his words.
+    expect(gone.textContent).toBe(
+      '✕ 1 email · the carrier failed it — nothing reached them')
     // ✕ is INK, never alarm — a refusal that worked is the system behaving.
     expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('renders a fate with NO sentence as the wire\'s own word, never prose',
+     async () => {
+    // **THE RETIRED ORPHAN, HELD DOWN.** Both words `_DID_NOT_GO` admits are
+    // ratified today, so this hands the row a state the map answers `null`
+    // for — the contract is `honesty`, not the state name — to exercise the
+    // fallback ITSELF. `null` means render the machine's term raw, the same
+    // instruction every other slot on this console obeys. If prose is ever
+    // composed here again, this goes RED on the sentence and
+    // `test_console_lexicon.py`'s call-site scan goes RED on the source.
+    const n = approved()
+    n.deliveries = [
+      { channel: 'sms', state: 'queued', count: 4,
+        honesty: 'did_not_go', claims_read: false },
+    ]
+    const { container } = await withNotices(notices([n]))
+    const gone = await waitFor(() => {
+      const el = container.querySelector('.fate.gone')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(gone.textContent).toBe('✕ 4 SMS · queued')
+    expect(gone.textContent).not.toContain('did not reach the channel')
   })
 })
 
@@ -225,9 +254,25 @@ describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
     expect(k.textContent).toContain('urgent')
   })
 
-  it('keeps a state he never drew RAW', async () => {
+  // `A35-RAT 2026-08-14` — the other EIGHT notice states, ratified as
+  // drafted. Every state this room can be handed now speaks his sentence, so
+  // there is no longer a notice state that renders as the column's word: the
+  // pair `notice_resolved`/`expired` carries his own ledger discrimination
+  // onto the kicker (a named human's act vs the clock's), and the kicker is
+  // where an operator meets that distinction FIRST.
+  const RATIFIED: [string, string][] = [
+    ['draft', 'drafted, unsigned'],
+    ['approved', 'signed, not yet sent'],
+    ['dispatching', 'going out now'],
+    ['notice_active', 'live'],
+    ['notice_resolved', 'ended by a human'],
+    ['expired', 'ended on its clock'],
+    ['withdrawn', 'withdrawn before it flew'],
+    ['rejected', 'refused signature'],
+  ]
+  it.each(RATIFIED)('speaks his ratified sentence for %s', async (st, said) => {
     const n = approved()
-    n.state = 'notice_active'
+    n.state = st
     n.urgency = null
     const { container } = await withNotices(notices([n]))
     const k = await waitFor(() => {
@@ -235,7 +280,35 @@ describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
       expect(el).toBeTruthy()
       return el!
     })
-    expect(k.textContent).toContain('notice_active')
+    // EXACT, not `toContain` plus a `not.toContain(state)`: two of his
+    // sentences carry the wire word inside them — `draft` inside *drafted,
+    // unsigned*, `withdrawn` inside *withdrawn before it flew* — which is the
+    // same substring trap `test_console_lexicon.py`'s word-bounded cite check
+    // names. The whole textContent equalling his sentence already proves the
+    // column's word does not render as itself, and it proves it in the one
+    // form a substring cannot fake.
+    expect(k.textContent).toBe(said)
+  })
+
+  it('keeps the URGENCY raw — the axis he ruled, not a gap', async () => {
+    // `A35-RAT 2026-08-14`, rows 10-11: he ruled `urgency:*` RAW as an AXIS
+    // ("the two you never drew match the two you did"), so `routine` and
+    // `elevated` are not keys in the map at all — the kicker asks, gets
+    // `null` for an unknown key, and renders the wire's own word, exactly as
+    // it always has for the `urgent`/`critical` he wrote raw himself.
+    const n = approved()
+    n.state = 'notice_active'
+    n.urgency = 'routine'
+    const { container } = await withNotices(notices([n]))
+    const k = await waitFor(() => {
+      const el = container.querySelector('.notekick')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(k.textContent).toBe('live · routine')
+    // and a ruled-raw urgency earns NO attention register — the amber is the
+    // state's to earn (§5.3), never the sentence's or the lack of one.
+    expect(k.className).not.toContain('attn')
   })
 })
 
@@ -265,8 +338,9 @@ describe('§5.6/§5.7 — the confession linkage points back', () => {
   })
 
   it('keeps a literal he never drew RAW, rather than inventing one', async () => {
-    // The other half of R8's law, on the same line: 78 of the 81 event words
-    // have no drawn sentence, and this surface renders those as themselves.
+    // The other half of R8's law, on the same line: 72 of the 81 event words
+    // still have no sentence of his, and this surface renders those as
+    // themselves — `notice.dispatched` is one, and its producer is live.
     const n = approved()
     n.harm_correction = true
     n.confession = {

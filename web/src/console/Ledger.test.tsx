@@ -213,20 +213,48 @@ describe('§5.7 — every entry is attributed, in the voice its kind earns',
     expect(chip.textContent).toContain('sealed')
   })
 
-  it('renders a literal HE NEVER DREW as the machine wrote it, in mono',
+  it('renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono',
      async () => {
     // R8's other half. The candidate draws human headlines; the wire serves a
-    // term from a closed vocabulary, and 78 of the 81 words have no drawn
-    // sentence. Those render as themselves, in the machine voice — the safe
-    // direction, and each one stands on §11-A35 for his hand.
-    const { container } = await withLedger(cleanLedger())
+    // term from a closed vocabulary, and 72 of the 81 words still have no
+    // sentence of his. Those render as themselves, in the machine voice — the
+    // safe direction, and each one stands on §11-A35 for his hand.
+    // `notice.dispatched` is one of them AND its producer is live, so this is
+    // a headline a real campus can put on the ledger tomorrow.
+    const led = cleanLedger()
+    led.entries[0].literal = 'notice.dispatched'
+    const { container } = await withLedger(led)
     const h = await waitFor(() => {
       const el = container.querySelector('.lentry h4')
       expect(el).toBeTruthy()
       return el!
     })
-    expect(h.textContent).toBe('notice.drafted')
+    expect(h.textContent).toBe('notice.dispatched')
     expect(h.className).toContain('mono')
+  })
+
+  it('renders a RATIFIED headline in his words, and drops the machine voice',
+     async () => {
+    // `A35-RAT 2026-08-14` — six ledger headlines came back ratified as
+    // drafted, and the fixture's own two are among them. The FACE moves with
+    // the answer exactly as it does for a drawn sentence: a ruling is an
+    // authorship, not a lesser one.
+    //
+    // `notice.approved` → *Notice signed* is a READING he took as drafted:
+    // the wire word is `approved` and every hand he drew on the act says
+    // SIGN, so the act's word won over the column's.
+    const { container } = await withLedger(cleanLedger())
+    const heads = await waitFor(() => {
+      const els = container.querySelectorAll('.lentry h4')
+      expect(els.length).toBe(2)
+      return els
+    })
+    expect(heads[0].textContent).toBe('Notice drafted')
+    expect(heads[1].textContent).toBe('Notice signed')
+    for (const h of heads) {
+      expect(h.className).not.toContain('mono')
+      expect(h.textContent).not.toContain('notice.')
+    }
   })
 
   it('renders HIS SENTENCE where he drew one, and drops the machine voice',

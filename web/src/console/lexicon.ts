@@ -6,14 +6,25 @@
 // machine-voice where the drawings themselves used them; unmapped literals =
 // §11 flags."**
 //
-// **EVERY SENTENCE BELOW IS THE FOUNDER'S, VERBATIM, WITH THE LINE OF
-// `design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html` IT CAME
-// FROM.** Nothing here is written by this build except the two entries marked
-// `BUILD-AUTHORED`, which are disclosed one by one below and again in
-// DESIGN.md §11-A35. A literal→sentence map is prose ABOUT sealed events shown
-// AS the record — §11-A20's own objection — so the authority for each word has
-// to be checkable, not asserted. It is: `test_console_lexicon.py` refuses a
-// sentence that carries no drawing cite.
+// **EVERY SENTENCE BELOW IS THE FOUNDER'S, VERBATIM.** Each one carries either
+// the line of `design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`
+// it was drawn on, or the cite of the sitting that ratified it. A
+// literal→sentence map is prose ABOUT sealed events shown AS the record —
+// §11-A20's own objection — so the authority for each word has to be
+// checkable, not asserted. It is: `test_console_lexicon.py` refuses a sentence
+// that carries no cite of either shape.
+//
+// **THE A35 SHEET RETURNED FULLY RULED — `A35-RAT 2026-08-14`, the fifth
+// council's sitting.** Sixteen candidates were ratified as drafted and are
+// seated below in his words; the two sentences that were already live and were
+// NOT his — the last inch's two reasons — were put to him as candidates in the
+// sheet's §4 and ratified unchanged. He struck nothing. **THE
+// `BUILD_AUTHORED` EXCEPTION SET IS THEREFORE GONE — deleted, not emptied**,
+// exactly as its own guard demanded ("an empty exception list that still
+// exists reads as 'nothing to disclose'"). The two sentences' WORDS did not
+// move; their AUTHORITY did. Nothing on this map is now this build's prose,
+// and nothing outside it is either: the fate row's build-authored fallback
+// tail died with row 12 (`CaseRoom.tsx`), so the map is the only home.
 //
 // **THE KEY IS `<axis>:<literal>`, AND THE AXIS IS LOAD-BEARING.** One word
 // lives in two registries with two different meanings: `endpoint_suppressed`
@@ -23,14 +34,14 @@
 // says the opposite of why that task exists.
 //
 // **`null` IS NOT A GAP IN THIS FILE — IT IS THE FLAG.** The map is TOTAL
-// over every word the six registries admit (108 keys), so a word the drawings
-// never gave a sentence is present and explicitly `null`: the surface renders
-// the literal raw — the safe direction, honest-ugly rather than fluent-false —
-// and the word is on §11-A35's list for his hand. **Ninety-eight of the 108
-// are null.** That number is the arc's finding, not its failure: he drew eight
-// words — and only FIVE of them change what an operator reads, since `email`
-// and `voice` are byte-identical to the wire's own term and `SMS` only moves
-// the case. This build refuses to invent the other ninety-eight.
+// over every word the six registries admit (106 keys), so a word he has given
+// no sentence is present and explicitly `null`: the surface renders the
+// literal raw — the safe direction, honest-ugly rather than fluent-false —
+// and the word is on §11-A35's list for his hand. **Eighty of the 106 are
+// null.** He drew eight words and ratified eighteen more, and the eighteen are
+// the ones an operator meets first: every word the four built slots can
+// actually render now speaks in his voice. The eighty that remain have no
+// surface yet, and this build still refuses to invent one of them.
 //
 // **WHAT IS NOT HERE, AND WHY.** Three words are DELIBERATELY RAW — the
 // drawings themselves write the machine's own term and gloss it rather than
@@ -48,6 +59,19 @@
 // They are excluded from the map's domain and NAMED in the guard with those
 // cites, so "raw" here is a drawn decision and not an unmapped hole.
 //
+// **AND TWO MORE ARE RAW BY A RULING RATHER THAN BY A DRAWING** —
+// `urgency:routine` and `urgency:elevated`, ruled raw AS AN AXIS on the A35
+// sheet (`A35-RAT 2026-08-14`), his reasoning: *"the two you never drew match
+// the two you did."* They leave the map the way the three above do, and they
+// are held in a SEPARATE set in the guard, because their evidence is a
+// different kind and the difference is measurable: `urgency:elevated` appears
+// nowhere in the locked candidate at all, and `routine` appears only as
+// English prose (L291 `Three routine items hold for morning`, L314 the
+// ask-well's `hold everything routine`) — never as the urgency CLASS written
+// raw in a kicker. Filing them beside the drawn-raw three would have meant
+// either a cite that reads verified and is not, or a guard bent to skip the
+// check for two of its members. The ruling is recorded as a ruling instead.
+//
 // **THE MONO SLOTS ARE NOT SWEPT, FOR THE SAME REASON.** §5.6's `.prov` line
 // is the machine voice and the drawing fills it with machine words
 // (`confirmed · three agreeing reports · sealed e-99f2 ⛓`, L378), so the
@@ -58,14 +82,16 @@
 // voice, and only `Ledger.tsx`'s refusal made it mono), the notice kicker,
 // the fate rows, and the last inch's `why`.
 
-/** `<axis>:<literal>` → the founder's sentence, or `null` where his drawings
- *  give none. TOTAL over the six registries minus the three deliberately-raw
- *  words; `test_console_lexicon.py` re-derives the domain from the migrations
- *  and goes RED on a word that gained a sentence it was never drawn, a word
- *  that lost one, and a word the schema added with no entry at all. */
+/** `<axis>:<literal>` → the founder's sentence, or `null` where he has given
+ *  none. TOTAL over the six registries minus the FIVE raw words — the three
+ *  the drawings keep raw and the two he ruled raw as an axis;
+ *  `test_console_lexicon.py` re-derives the domain from the migrations and
+ *  goes RED on a word that gained a sentence he never gave it, a word that
+ *  lost one, and a word the schema added with no entry at all. */
 export const LEXICON: Record<string, string | null> = {
   // ── EVENT LITERALS · `spine.event_literals` (81 words, 0002+0076+0079+
-  //    0084+0094+0095) → §5.7's ledger headline. HE DREW THREE.
+  //    0084+0094+0095) → §5.7's ledger headline. HE DREW THREE AND RATIFIED
+  //    SIX — the six whose producers are routed or already observed there.
   'event:access.audience_viewed': null,
   'event:access.door_answered': null,
   'event:access.export_generated': null,
@@ -96,16 +122,23 @@ export const LEXICON: Record<string, string | null> = {
   'event:delivery.resent_on_ambiguity': null,
   'event:delivery.state_changed': null,
   'event:delivery.suppressed_shadow': null,
-  'event:impact.assessed': null,
+  // A READING (§3 R-b of the sheet, taken as drafted): the literal is sealed
+  // by `criteria/people.py::seal_assessment`, which decides WHO is affected
+  // — an audience, in his own word. `Impact assessed` is closer to the wire
+  // and further from the drawing; he took the drawing.
+  'event:impact.assessed': 'Audience assessed', // A35-RAT 2026-08-14
   'event:impact.danger_flagged': null,
   'event:impact.expanded': null,
   'event:impact.reassessed': null,
   'event:notice.addition_dispatched': null,
-  'event:notice.approved': null,
+  // A READING (§3 R-a, taken as drafted): the wire word is `approved` and
+  // every hand he drew on the act says SIGN. The ledger headline is the
+  // human voice, so the act's word won over the column's.
+  'event:notice.approved': 'Notice signed', // A35-RAT 2026-08-14
   'event:notice.clarify_sent': null,
   'event:notice.corrected': null,
   'event:notice.dispatched': null,
-  'event:notice.drafted': null,
+  'event:notice.drafted': 'Notice drafted', // A35-RAT 2026-08-14
   'event:notice.expired': null,
   'event:notice.rejected': null,
   // L430's `who` line is `act of D. Rivera · "repair confirmed by facilities"`
@@ -115,10 +148,12 @@ export const LEXICON: Record<string, string | null> = {
   'event:notice.resolved': 'Notice ended', // L430
   'event:notice.stale_escalated': null,
   'event:notice.updated': null,
-  'event:notice.withdrawn': null,
+  'event:notice.withdrawn': 'Notice withdrawn', // A35-RAT 2026-08-14
   'event:protect.obligation_discharged': null,
   'event:redirect.contact_attempted': null,
-  'event:redirect.deflection_sealed': null,
+  // NEVER-CLAIM-MORE, in a headline: the overlay was SHOWN. Nothing proves
+  // the person read it or walked through the door.
+  'event:redirect.deflection_sealed': 'Shown a better door', // A35-RAT 2026-08-14
   'event:redirect.handoff_confirmed': null,
   'event:report.dispositioned': null,
   'event:report.media_stored': null,
@@ -135,7 +170,11 @@ export const LEXICON: Record<string, string | null> = {
   'event:report.stale_escalated': null,
   'event:restore.performed': null,
   'event:restore_reach.opened': null,
-  'event:restore_reach.resolved': null,
+  // DELIBERATELY LONGER THAN THE HEADLINE SHAPE, and he kept it that way:
+  // the resolve act records a CLAIM, not a receipt — no wire proves a knock
+  // on a door — and a headline reading `Reached` would be the console
+  // asserting a delivery nothing witnessed.
+  'event:restore_reach.resolved': 'A human says they reached them', // A35-RAT 2026-08-14
   'event:retention.clock_paused': null,
   'event:retention.clock_resumed': null,
   'event:retention.exit_accounting': null,
@@ -162,20 +201,32 @@ export const LEXICON: Record<string, string | null> = {
   'event:workorder.sync_degraded': null,
 
   // ── NOTICE STATE · `spine.notices.state` (0003) → §5.3/§5.4's kicker.
-  'notice_state:approved': null,
-  'notice_state:dispatching': null,
-  'notice_state:draft': null,
-  'notice_state:expired': null,
-  'notice_state:notice_active': null,
-  'notice_state:notice_resolved': null,
+  // Claims nothing the wire has not proven: an approved notice has a
+  // signature and no dispatch.
+  'notice_state:approved': 'signed, not yet sent', // A35-RAT 2026-08-14
+  // Avoids "sent" for the same reason his own delivery panel does.
+  'notice_state:dispatching': 'going out now', // A35-RAT 2026-08-14
+  'notice_state:draft': 'drafted, unsigned', // A35-RAT 2026-08-14
+  // THE PAIR THAT CARRIES HIS LEDGER DISCRIMINATION ONTO THE KICKER, and
+  // the kicker is where an operator meets it FIRST, before any ledger entry
+  // exists: a resolve is a named human's act with a reason; an expiry is
+  // the clock's and carries no act.
+  'notice_state:expired': 'ended on its clock', // A35-RAT 2026-08-14
+  'notice_state:notice_active': 'live', // A35-RAT 2026-08-14
+  'notice_state:notice_resolved': 'ended by a human', // A35-RAT 2026-08-14
   'notice_state:pending_approval': 'awaiting signature', // L295, L339, L465
-  'notice_state:rejected': null,
-  'notice_state:withdrawn': null,
+  'notice_state:rejected': 'refused signature', // A35-RAT 2026-08-14
+  // safety fork #1's own law: a wrong approval is recallable before it flies.
+  'notice_state:withdrawn': 'withdrawn before it flew', // A35-RAT 2026-08-14
 
   // ── URGENCY · `spine.notices.urgency` (0075) → the same kicker, beside
-  //    the state. `urgent` and `critical` are DELIBERATELY RAW (below).
-  'urgency:elevated': null,
-  'urgency:routine': null,
+  //    the state. **THE WHOLE AXIS IS RAW AND NONE OF ITS FOUR WORDS IS A KEY
+  //    HERE.** `urgent` and `critical` are DELIBERATELY RAW — he writes the
+  //    machine's term and glosses it, three screens over. `routine` and
+  //    `elevated` are RULED RAW: he never had to draw them, and he ruled that
+  //    the two he never drew match the two he did. The kicker still ASKS this
+  //    map for the urgency and gets `null` for an unknown key, exactly as it
+  //    always has for `urgent`.
 
   // ── DELIVERY STATE · `spine.delivery_projections.state` (0006, WIDENED
   //    by 0070 to nine) → §5.7's fate rows. `gateway_accepted` is
@@ -193,7 +244,12 @@ export const LEXICON: Record<string, string | null> = {
   // lands, this entry needs a second home keyed by surface, not by axis** —
   // and shipping the rail's words on the ledger would be the quieter wrong.
   'delivery:endpoint_suppressed': 'they texted STOP — honored ahead of the roster', // L355
-  'delivery:failed': null,
+  // ROW 12, AND ITS RATIFICATION RETIRED AN ORPHAN. `_DID_NOT_GO` is
+  // {endpoint_suppressed, failed} and both now speak, so the fate row's
+  // build-authored fallback tail — a sentence living OUTSIDE this map, on
+  // the surface — is gone from `CaseRoom.tsx`. A fate with no sentence
+  // renders the machine's own term there now, like every other slot.
+  'delivery:failed': 'the carrier failed it — nothing reached them', // A35-RAT 2026-08-14
   'delivery:outcome_ambiguous': null,
   'delivery:queued': null,
   'delivery:sending': null,
@@ -207,30 +263,29 @@ export const LEXICON: Record<string, string | null> = {
   'channel:voice': 'voice', // L393
 
   // ── RESTORE-REACH REASON · `spine.restore_reach_tasks.reason` (0091,
-  //    WIDENED by 0094 to three) → the last inch's `why`. HE DREW NONE:
-  //    the escalations surface is undrawn (§11-A26).
-  'reason:channel_failed': null,
+  //    WIDENED by 0094 to three) → the last inch's `why`. HE DREW NONE — the
+  //    escalations surface is undrawn (§11-A26) — AND HE RATIFIED ALL THREE.
+  // THE LOUDEST ROW ON THE SHEET, ANSWERED. This renders bare on a live
+  // safety surface until it lands: 0091's CHECK admitted two reasons and
+  // `Escalations.tsx` answered two; 0094 widened it to three for the
+  // dead-channel fast-path and nothing gave the third any words, so an
+  // operator working the last inch read the token itself where DON'T 5
+  // demands a reason. The sentence borrows his own 0094 column comment.
+  'reason:channel_failed': 'the channel is dead and no clock will fix it — the machine '
+    + 'will not try again, so reaching them is a human’s walk.',
+    // A35-RAT 2026-08-14
+  // THE TWO THAT WERE ONCE MINE. They were build-authored prose in
+  // `Escalations.tsx::why()`, moved here and marked rather than re-authored;
+  // the sheet's §4 put them to him as candidates like any other and he
+  // ratified both. Not one word moved — the authority did, and the mark that
+  // disclosed them is gone because there is nothing left to disclose.
   'reason:endpoint_suppressed': 'their endpoint is suppressed, and they are still owed this '
     + 'notice on another handle — the obligation survives the suppression.',
-    // BUILD-AUTHORED §11-A35
+    // A35-RAT 2026-08-14
   'reason:unreached_timeout': 'the channel window ran out and the machine could not confirm '
     + 'reaching them — the last inch is a human’s to walk.',
-    // BUILD-AUTHORED §11-A35
+    // A35-RAT 2026-08-14
 }
-
-/** THE TWO SENTENCES THAT ARE NOT HIS, named so the map's authority claim is
- *  checkable rather than decorative. The last-inch queue is a surface the
- *  candidate never drew (§11-A26), so its two reasons have no drawing to cite
- *  — and DON'T 5 forbids a bare mark on the one surface that exists because a
- *  real person was not reached. They were already live prose in
- *  `Escalations.tsx::why()`; this arc MOVED them rather than re-authoring
- *  them, and marks them. The third reason `channel_failed` (0094) got no
- *  sentence from this build at all: it renders raw and it is §11-A35's
- *  loudest row. */
-export const BUILD_AUTHORED: ReadonlySet<string> = new Set([
-  'reason:unreached_timeout',
-  'reason:endpoint_suppressed',
-])
 
 /** The founder's sentence for a wire word, or `null` when he drew none.
  *

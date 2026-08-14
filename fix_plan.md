@@ -16,6 +16,117 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ C5-1 + C5-2/C5-3 LANDED (this commit): HIS VOICE IS ON THE SCREENS,
+> AND THE MIND CAN NOW SAY "I DON'T KNOW".**
+> **THE LEXICON IS SEATED — 18 sentences carrying `A35-RAT 2026-08-14`,**
+> machine-verified verbatim against the sheet (18/18 exact; one disclosed
+> byte-normalization, `human's`→`human’s`, because the sheet has 0 curly
+> apostrophes in 43 and its own §4 transcribes the already-live curly form
+> as straight — the straight is the transcription, not the register).
+> `BUILD_AUTHORED` is DELETED, not emptied (its own guard demanded that);
+> 108→106 keys, 98→80 null. **THE ORPHAN IS DEAD:** `CaseRoom.tsx:228`'s
+> unmapped tail is gone, the fate row renders HIS sentence, asserted as an
+> exact whole-row match. **THE AXIS RULING GOT ITS OWN HOME, honestly:**
+> the seater MEASURED that `urgency:elevated` appears NOWHERE in the locked
+> candidate and `routine` only as ordinary English — so joining
+> `DELIBERATELY_RAW` would have cost either a CITE THAT IS FALSE or a guard
+> branched to skip two members. It built `RULED_RAW` with its own pin
+> instead ("a ruling-based exclusion is easier to widen quietly than a
+> drawing-based one"). **FIVE GUARDS EXTENDED, ALL APPEND-ONLY:** the cite
+> shape admits `A35-RAT` AND a new guard holds those keys EQUAL to §11's
+> register row (a ratified cite was otherwise a string any hand could
+> type); the `RULED_RAW` pin; the disclosure guard kept whole; and
+> **`TheMapIsTheOnlyHome`** — the root-cause guard scanning ALL 7 `??`
+> sites unqualified, because a scan anchored on `sentence(` would have
+> watched the orphan's own slot and never seen it.
+> **THE MIND'S TWO SEAMS ARE FIXED. F-2:** `run_pipeline` now builds each
+> round's prompts WITH the prior rounds' claims (§5.1's input column kept
+> true) — and the measurement proved a caller-shape change ALONE could not
+> do it, since only `run_pipeline` holds the intermediate claims. **PII
+> COVERAGE GOT STRICTLY LARGER:** every prompt is checked immediately
+> before its round, including one built from a prior step's output — bytes
+> no up-front check could ever have seen — and the two checks are proven
+> NOT redundant (dropping either reddens a different witness). **F-3: NO
+> WORD WAS MINTED.** `Abstained.cause` already carried `low_confidence`
+> and NOTHING in the repo had ever produced it; `contracts.py`'s own law
+> already called `Abstained` "a first-class member of every step's output
+> union" — it was a member only the RUNNER could reach. The parse now lets
+> a model reach it, so the unerasable row says **"the model declined, with
+> its reason"** where it said *"the model answered badly"*. Deliberately
+> ONE word wide: every other cause is a fact about the wire/runner/budget,
+> and `refusal` is EXCLUDED because §5.1a(iii) floors it into the protected
+> triage lane — a self-reported refusal would let a report SORT ITSELF
+> AHEAD OF A GAS LEAK. The breaker also stopped scoring an honest "I don't
+> know" as a provider outage.
+> **⚑ THREE RULINGS OWED (the structure is built and DELIBERATELY UN-WIRED
+> — `worker._understand` still passes the old dict, so naming the seam is a
+> ONE-LINE change):** (1) the seam's shape — `prompts_for(card_id,
+> card_so_far)` per round, or `prompts_for(card_id, step, card_so_far)` per
+> step; (2) **§5.1's U4 cell is AMBIGUOUS** — the table says U4 takes "the
+> classified report", but the ratified DAG runs U2 and U4 in the SAME
+> round, so U4 can never see the classification (either "classified" means
+> "U1-screened", as built, or U4 belongs in round 3 — a DAG change); (3)
+> `low_confidence` gains its first producer, so what the §5.6 record CAN
+> say has changed.
+> **MY ORCHESTRATION ERROR, THIRD TIME, NOW STATED AS LAW:** I told the
+> mind-arc "you own this tree alone" and then launched the lexicon arc into
+> it. Their FILES were disjoint; their ORACLE RUNS were not — the mind-arc
+> hit a RED whose traceback carets landed inside a docstring, the signature
+> of a file changing mid-import. It diagnosed the race, re-ran green, and
+> disclosed it. **FILE-DISJOINTNESS IS NOT ENOUGH WHEN EITHER ARC VERIFIES
+> AGAINST THE WHOLE SUITE. Serialize verification.**
+>
+> **⚡⚡ THE FIFTH COUNCIL + THE RATIFICATION SITTING — HIS WHOLE QUEUE
+> DRAINED IN ONE SITTING (2026-08-14, AskUserQuestion ×5 rounds). THE
+> BOTTLENECK WAS THE MECHANISM, NOT THE CONTENT — he ruled every open
+> question in about an hour.**
+> **C5-1 · THE A35 LEXICON IS FULLY RULED. Cite `A35-RAT 2026-08-14`.
+> NOTHING STRUCK.** 16 sentences ratified as drafted + BOTH §4 sentences
+> that were already live and unratified; `urgency:*` RULED RAW AS AN AXIS
+> ("the two you never drew match the two you did"); both §3 readings taken
+> as drafted (`notice.approved` → **Notice signed**, the drawing's word
+> over the column's; `impact.assessed` → **Audience assessed**); row 17
+> keeps its deliberate over-length — **A human says they reached them** —
+> because the resolve act records a CLAIM and no wire proves a knock on a
+> door. Row 12's ratification RETIRES the build-authored orphan tail at
+> `CaseRoom.tsx:228`, the last unmarked sentence R8 could not reach. **His
+> voice now governs every word an operator can meet on a built surface.**
+> **C5-2 · THE MIND'S STRUCTURE IS FIXED BEFORE ITS PROMPTS LAND** (Q2:
+> "fix the structure first"): later steps receive the CARD-SO-FAR (§5.1
+> kept true — they were blind), and every step gets a SCHEMA-LAWFUL way to
+> say "I don't know" (5 of 8 could not — the honest-AI principle was
+> structurally impossible). IN FLIGHT.
+> **C5-3 · A REAL SYSTEM TURN** (F-1): the standing instruction is
+> separated from the person's words, so the prompt-injection boundary is
+> structural and not typographic.
+> **C5-4 · U7's TWO STRUCK FIELDS STAY NULL** — `responsible_team` and
+> `priority` are a human's; §5.2 says the AI never routes and `priority`
+> has no ratified vocabulary. Ten fields drafted, two honest blanks.
+> **C5-5 · U5 IS SKIPPED UNTIL RECALL EXISTS** — no pgvector search, no
+> episodic store: the step abstains with an honest seal and costs NOTHING
+> rather than paying for a question the system cannot ask.
+> **C5-6 · U6's VOICE RATIFIED INCLUDING ITS SILENCE** — one question or
+> none, no false promises, and NULL (ask nothing) when the person may be
+> in danger: a clarifying question is the wrong act for someone in a
+> stairwell.
+> **C5-7 · MINT `quarantine.readmitted`** — a named human's reversal of the
+> machine's destruction belongs in the sealed chain, not only on the row.
+> **C5-8 · A42: THE QUARANTINE GETS A CARD IN THE ESCALATIONS GRAMMAR** —
+> reusing the last-inch surface's exact shape (gated list, per-row
+> hold-to-sign), inventing no visual language he did not draw.
+> **C5-9 · THE DOUBT MARGIN INCLUDES AND RECORDS WHY** — §5.5's default
+> wins: an unnamed adjacency is FOLLOWED and the trace records that it was
+> included without a named relation. Errs toward reaching a person.
+> **C5-10 · SCHEMA DISCIPLINE, BOTH AS RULED** — a vocabulary WIDENING owes
+> an explicit justification (L6 cannot tell widening from narrowing), and
+> `ENABLE REPLICA TRIGGER` joins the enumerated weakening list.
+> **C5-11 · THE PROSPECTUS IS NOT MINE TO DRAFT** — the campus conversation
+> is his voice from the first word; I supply only a technical appendix on
+> request. **Codex witness Aug 17: NOT ticked — I do not launch it.**
+> **STILL HIS, UNCHANGED:** the eight PROMPT TEXTS themselves (the mind
+> stays honest-idle until they return), the deploy hands-list + the E16.7
+> witness gate, the funded key + slate-I, A41's ten IdP facts, CI billing.
+>
 > **✅ C4-4 — THE .SQL SWEEP (this commit; the sweeps REST after it, as he
 > ruled). The deepest layer, where a false guard means THE RECORD ITSELF
 > CAN BE REWRITTEN.** ~119 mutations against the schema objects the three
