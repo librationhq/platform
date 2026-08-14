@@ -313,6 +313,19 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **⚠ THE SECOND WITNESS IS DOWN — CI BILLING (found 05:08 IST 2026-08-15,
+> on the idle check).** Every ai-code-gates run since `8a3839d` (12:17Z
+> Aug-14, BEFORE the sitting landed) fails in 4 seconds, zero steps, no
+> logs. GitHub's own annotation: *"The job was not started because recent
+> account payments have failed or your spending limit needs to be
+> increased."* **All eight of the day's landings (c9f0232 → 94846b2) are
+> verified by the LOCAL oracle only** — every one ran the full sharded
+> suite green through the gated chain, so nothing landed unverified, but
+> the independent runner has not re-witnessed a single one. **The fix is
+> one click in GitHub Billing & plans — yours alone.** When it returns,
+> the next push re-witnesses the whole tree state (CI runs the tip, so
+> re-witnessing 94846b2's tree needs no re-push of the eight).
+>
 > **⚡⚡ THE SIXTH COUNCIL — THE ASCENT'S COURSE IS RULED (2026-08-14).**
 > **⚑ MY OVERCLAIM, CONFESSED AT THE COUNCIL:** I reported "every ruling
 > from the sitting is built." FALSE. C5-1/2/7/8/9/10 landed; **C5-3 (the
