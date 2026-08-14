@@ -498,8 +498,18 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
                    _has(j, Notice.DRAFT, Notice.PENDING_APPROVAL),
                    (lambda j: lambda s: _notice_set(s, j, Notice.WITHDRAWN))(j)))
         add(Action(f"notice_reject_{j}",
-                   "§5.9 (B-4): approver declines — a DRAFT-side terminal; same law",
-                   _has(j, Notice.PENDING_APPROVAL),
+                   "§5.9 (B-4): approver declines — a DRAFT-side terminal; same "
+                   "law, and since D-081 (founder, 2026-08-14: 'WIDEN REFUSE TO "
+                   "MATCH SIGN') the same STATES: draft ∪ pending_approval, the "
+                   "identical guard to its twin above. It left pending_approval "
+                   "alone until then — a state whose only non-test writer "
+                   "(reassess.py) has no caller — so on a real drafted notice a "
+                   "human could SIGN and not REFUSE, and the named-human seat "
+                   "had one exit. The machine drafts; refusing to sign a "
+                   "MACHINE's draft is precisely what 'the approver declines' "
+                   "means. Disposal-shaped (_has, like both siblings), never "
+                   "_prog: a resting draft may always be disposed of",
+                   _has(j, Notice.DRAFT, Notice.PENDING_APPROVAL),
                    (lambda j: lambda s: _notice_set(s, j, Notice.REJECTED))(j)))
         add(Action(f"notice_dispatch_{j}", "§5.6: approved → dispatching",
                    _has(j, Notice.APPROVED),

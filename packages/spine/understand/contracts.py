@@ -289,6 +289,12 @@ class U7PacketDraft(_Claim):
     location_or_asset: str | None = None
     submitted_proof: list[str] = Field(default_factory=list)
     source_and_timestamp: str | None = None
+    #: **STRUCK. A HUMAN FILLS THESE TWO** — founder ruling C5-4,
+    #: `A40-PROMPT-RAT 2026-08-14`: *"Both stay null — a human fills
+    #: them."* They were merely OPTIONAL, which is not the same law: a
+    #: model could fill either, and both SURVIVE THE SEAL (they are not
+    #: in `runs._PROSE_FIELDS`) into a row that forbids repair. See
+    #: `_the_struck_fields_are_a_humans` below for the enforcement.
     responsible_team: str | None = None
     priority: str | None = None
     duplicate_links: list[str] = Field(default_factory=list)
@@ -297,6 +303,56 @@ class U7PacketDraft(_Claim):
     recommended_first_action: str | None = None
     policy_flags: list[str] = Field(default_factory=list)
     proof_trail_from_intake: list[str] = Field(default_factory=list)
+
+    @field_validator("responsible_team", "priority")
+    @classmethod
+    def _the_struck_fields_are_a_humans(cls, v, info):
+        """C5-4 ENFORCED, not merely asked for in a prompt.
+
+        The ruling struck both fields to `null`, and the sheet that
+        carried it left them `str | None` — *optional*, which is a
+        request. A prompt that says "answer null" is a wish; a model
+        that answers anyway wrote into `spine.ai_runs`, and BOTH of
+        these are among the four U7 fields that SURVIVE the seal into a
+        row where UPDATE raises.
+
+        Each has its own reason and neither is a style preference.
+        `responsible_team` is a ROUTING answer and §5.2 is one sentence:
+        *"AI never routes — it classified; the graph routes."* A model's
+        team name in the permanent record sits beside the graph's real
+        one, unattributable and unrepairable. `priority` HAS NO RATIFIED
+        VOCABULARY anywhere in the release (the urgency enum is U4's and
+        is a different question), so any word here is a vocabulary a
+        machine minted into a permanent row.
+
+        **THE VERDICT IS `invalid_output`, DECLARED RATHER THAN
+        INVENTED.** A ValidationError from this raise reaches
+        `runs.parse_response`, which returns
+        `Abstained(cause="invalid_output")` — and that is the honest
+        word for what happened: this is a verdict ON the model ("it
+        answered, just badly"), not a fact about the wire, the runner or
+        the budget. It is excluded BY NAME from §5.1a(iv)'s outage set,
+        which is right — a model filling a struck field is not an
+        outage and must not floor an LEP card ahead of a real one. A
+        NEW cause word would have been a ratified-vocabulary act, and
+        the four existing verdicts that are not `invalid_output` are all
+        claims about something other than the answer.
+
+        **AND IT ABSTAINS THE WHOLE STEP, which is the house law here,
+        not a severity choice.** `extra="forbid"` already loses an
+        entire claim for one unasked-for key, and `_groups_are_not_
+        people` two types down already abstains U8 whole for one bad
+        group string. Nulling the field and keeping the rest would be
+        this machine silently rewriting a model's answer, which is the
+        one thing the record may never do.
+        """
+        if v is not None:
+            raise ValueError(
+                f"{info.field_name} is struck: a human fills it (C5-4, "
+                "A40-PROMPT-RAT 2026-08-14). §5.2 — the AI never routes, "
+                "and `priority` has no ratified vocabulary; both survive "
+                "into a row that can never be repaired")
+        return v
 
 
 class U8ImpactHypothesis(_Claim):

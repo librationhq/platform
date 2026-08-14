@@ -28,6 +28,27 @@ from typing import Callable
 
 from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                CallResult, stream_call)
+from packages.spine.understand.runs import Prompt
+
+
+def _turns(prompt) -> tuple[str | None, str]:
+    """`(system, user)` — the ONLY place this seam splits a prompt.
+
+    **THE INJECTION BOUNDARY IS STRUCTURAL HERE OR IT IS NOWHERE**
+    (founder ruling C5-3 / F-1). A `Prompt` travels as two turns and
+    NOTHING in this module concatenates them; a bare `str` is one user
+    turn with no system turn, which is what every caller meant before the
+    split existed and is still the honest state until the founder's
+    standing instruction lands (`PROMPTS_RATIFICATION.md` §2).
+
+    Written once and read by both factories, because the defect was
+    never Anthropic-specific: `make_openai_compat_call` shipped the same
+    single user message to a different vendor.
+    """
+    if isinstance(prompt, Prompt):
+        return prompt.system, prompt.user
+    return None, prompt
+
 
 #: Anthropic's streamed answer is a sequence of SSE `data:` objects; the
 #: model's text rides `content_block_delta`, and the token usage rides
@@ -109,13 +130,22 @@ def make_anthropic_call(*, model: str, api_key: str,
         "content-type": "application/json",
     }
 
-    def call(step: str, prompt: str, on_progress):
+    def call(step: str, prompt, on_progress):
+        system, user = _turns(prompt)
         body = {
             "model": model,
             "max_tokens": max_tokens,
             "stream": True,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "user", "content": user}],
         }
+        # ANTHROPIC'S OWN SLOT — a TOP-LEVEL `system`, never a message
+        # with `role: "system"` (the Messages API refuses that role). The
+        # key is ABSENT rather than null when there is no standing
+        # instruction: a `"system": null` would be a request field the
+        # provider must interpret, where absence is simply the older
+        # shape every existing recording was made against.
+        if system is not None:
+            body["system"] = system
         raw = stream_call(
             host=host, port=port, path=_PATH, headers=headers, body=body,
             on_progress=on_progress,
@@ -217,13 +247,22 @@ def make_openai_compat_call(*, model: str, api_key: str,
         "content-type": "application/json",
     }
 
-    def call(step: str, prompt: str, on_progress):
+    def call(step: str, prompt, on_progress):
+        system, user = _turns(prompt)
+        # THE SAME BOUNDARY, THIS PROTOCOL'S SPELLING. OpenAI-compatible
+        # hosts carry the standing instruction as a FIRST MESSAGE with
+        # `role: "system"`; there is no top-level field. The person's
+        # words stay in their own turn either way, which is the law —
+        # the wire format is the vendor's.
+        messages = [{"role": "user", "content": user}]
+        if system is not None:
+            messages.insert(0, {"role": "system", "content": system})
         body = {
             "model": model,
             "max_completion_tokens": max_completion_tokens,
             "stream": True,
             "stream_options": {"include_usage": True},
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
         }
         raw = stream_call(
             host=host, port=port, path=path, headers=headers, body=body,

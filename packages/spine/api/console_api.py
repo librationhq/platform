@@ -95,6 +95,15 @@ resolve · freeze · correct · confess · re-admit), and not one of them can be
 handed a name by a caller — the confession least of all, because its approver
 is read back out of the SEALED CHAIN and not even this router's own session
 may supply it.
+
+**AND SINCE D-078 THERE ARE EIGHT, BECAUSE THE SEAT HAD ONLY ONE EXIT** — `POST
+/notices/{id}/reject`, the sixth council's ruling (2026-08-14): *"refusal is
+signing's EQUAL"*. `reject_notice` was written at D6 and called by nothing, so
+a named human could sign or stay silent and there was no third thing; the
+console could not record a NO at all. It is the approve route's mirror in every
+respect the covenant cares about — the same guard, the same forbidden-extras
+body, the same required reason, the same flat 404, the same wrong-state 409 —
+and it seals the human, never the machine.
 """
 from __future__ import annotations
 
@@ -121,7 +130,8 @@ from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import issue_correction
 from packages.spine.notify.freeze import set_freeze
-from packages.spine.notify.lifecycle import withdraw_from_approved_notice
+from packages.spine.notify.lifecycle import (
+    reject_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.proof.export import export_card
 
@@ -766,6 +776,118 @@ def console_approve_notice(
     # re-asking — it is the server's own answer, never the client's claim.
     return {"approval_id": approval_id, "state": "approved",
             "approved_by": operator.handle}
+
+
+# ── THE SEAT'S OTHER EXIT — hold-to-refuse (the named human's NO, D-078) ─────
+class RejectIn(BaseModel):
+    """The refuse body — a REASON, and only a reason.
+
+    **THE REFUSER IS NOT HERE AND CANNOT BE**, `ApproveIn`'s posture on the
+    other exit and for the same reason. A body that even TRIES to name a
+    refuser is REFUSED (`extra="forbid"` → 422) rather than silently dropped:
+    on the act whose entire meaning is WHO said no, quietly discarding the
+    client's stated refuser and attributing to whoever holds the cookie is the
+    reinterpretation the covenant distrusts (`WithdrawIn`, `ResolveIn`,
+    `session.py::LoginIn`).
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/notices/{notice_id}/reject")
+def console_reject_notice(
+    notice_id: uuid.UUID, body: RejectIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN, AT THEIR SEAT, REFUSES TO SIGN — AND THE CHAIN SAYS
+    SO** (founder ruling D-078, THE SIXTH COUNCIL 2026-08-14: *"refusal is
+    signing's EQUAL: same 900ms hold weight, typed reason REQUIRED, sealed to
+    the chain as the named human's NO"*).
+
+    **THE HOLE THIS CLOSES.** `reject_notice` has been fully written since D6
+    — *"the approver declines, with the reason the covenant owes the
+    drafter"* — with no route, no console act and no caller anywhere, while
+    the ratification sitting gave the state its sentence (*refused signature*,
+    `A35-RAT 2026-08-14`). A seat whose only exits are SIGN and SILENCE is a
+    ratchet with a delay: the approver's real "no" was to leave a notice
+    sitting forever, unrecorded. `notice.rejected` gains its first producer
+    here.
+
+    **THE REFUSER IS THE SESSION'S, NEVER THE BODY'S** — `operator.handle`
+    from `Depends(require_operator)`, sealed as `_actor {type: human}` by
+    `_end_notice`. There is no parameter a client could bind a refuser to,
+    and this route is the only writer of `notices.state='rejected'` this API
+    exposes.
+
+    The refusals, each its own honest answer and each the approve route's
+    twin:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming a refuser → 422 (`extra="forbid"`, never a silent
+        re-attribution);
+      * a blank/whitespace reason → 422. **This is the covenant point, not a
+        validation nicety:** D-078 makes the reason REQUIRED because a
+        drafter whose notice was refused for no stated reason has nothing to
+        appeal;
+      * a notice this seat cannot see (absent / cross-campus) → 404, the FLAT
+        miss the sibling reads use, so the route is not an enumeration oracle;
+      * a notice that is not `draft` or `pending_approval` → 409, the CAS,
+        carrying the state it actually found.
+
+    **THE MISS NEEDS NO PRE-READ HERE, AND THAT IS THE ONE PLACE THIS ROUTE
+    IS NOT THE APPROVE ROUTE'S COPY.** `console_approve_notice` asks the
+    database first because `record_approval` raises `ValueError` for every
+    refusal INCLUDING the missing notice, so its 404/409 boundary would
+    otherwise be a property of a sentence somebody might reword. `_end_notice`
+    already separates the two — `LookupError` for "no notice this tenant can
+    read", `ValueError` for the wrong-state CAS — so the boundary is a TYPE
+    here, which is the stronger form. This is the withdraw route's shape
+    (`console_withdraw_notice`), one act over, for exactly the same reason.
+
+    **THE CAS IS THE STATESPEC'S AND IT IS THE SIGNATURE'S OWN** (founder
+    ruling D-081, 2026-08-14: *"WIDEN REFUSE TO MATCH SIGN — `notice_reject_`
+    accepts `draft` ∪ `pending_approval`, exactly as signing does. The
+    asymmetry reads as an oversight, not a design: the machine drafts, so
+    refusing to sign a MACHINE's draft is precisely what 'the approver
+    declines' means."*). **THE FLAG THIS DOCSTRING USED TO CARRY IS THE
+    RULING'S OWN CAUSE, AND IT IS NOW CLOSED:** the edge left
+    `pending_approval` alone, whose only non-test writer is `reassess.py:196`
+    in a function with no caller — so on a real drafted notice a human could
+    SIGN and not REFUSE, and this seat's second exit reached no live beat.
+    It reaches one now. The edge stops at `approved`: a signed or flown
+    notice answers 409, which is the ruling's own direction — the refusal
+    moved one state EARLIER, never one state later.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not body.reason.strip():
+        # `Field(min_length=1)` refuses "" at the model; this refuses the
+        # whitespace-only reason, which is the same false record one space
+        # over. Refused before the connection opens — nothing is written.
+        raise HTTPException(
+            status_code=422,
+            detail="a refusal carries its reason — the covenant owes the "
+                   "drafter the reason their notice was refused, and a "
+                   "refusal nobody can explain is one nobody can appeal")
+    with _conn() as conn:
+        try:
+            # The act's own answer, plus the witnessed name so the surface can
+            # say who refused without re-asking — the server's answer, never
+            # the client's claim (`console_approve_notice`'s `approved_by`).
+            return {**reject_notice(conn, tenant_id=tenant_id,
+                                    notice_id=str(notice_id),
+                                    actor_ref=operator.handle,
+                                    reason=body.reason),
+                    "rejected_by": operator.handle}
+        except LookupError:
+            # absent / cross-tenant / RLS-hidden — one flat answer, never
+            # "exists but wrong state" for an id this seat cannot see.
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
+        except ValueError as e:
+            # the CAS refusal: the notice is not `draft`/`pending_approval`
+            # (D-081's widened edge — the signature's own from-states). A
+            # wrong-state conflict, distinct from the missing-record 404
+            # above; the message names the state it actually found.
+            raise HTTPException(status_code=409, detail=str(e)) from None
 
 
 # ── THE LAST INCH IS CLOSED BY A NAME — the resolve act (R4a) ────────────────

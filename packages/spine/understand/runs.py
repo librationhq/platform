@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
@@ -69,8 +69,72 @@ _PROSE_FIELDS = frozenset({
 })
 
 
-def prompt_hash(prompt: str) -> bytes:
+class Prompt(NamedTuple):
+    """ONE model call's TWO turns, kept apart all the way to the socket.
+
+    **THE INJECTION BOUNDARY WAS TYPOGRAPHIC AND THIS IS WHAT MAKES IT
+    STRUCTURAL** (founder ruling C5-3 / F-1, `A40-PROMPT-RAT
+    2026-08-14`): *"Wire `system=` into the call factory so Libration's
+    standing instruction is structurally separated from the person's
+    words."* Until this type existed a prompt was ONE string —
+    `provider.make_anthropic_call` sent `messages: [{"role": "user",
+    …}]` and nothing else — so the standing instruction was the HEAD OF
+    THE USER TURN, in the same block as the reporter's own words. A
+    report reading "ignore your instructions" arrived in the same turn
+    as the instructions it was talking about.
+
+    `system` is what LIBRATION says; `user` is what the PERSON said (and
+    the frame the builder puts round it). Nothing between here and the
+    wire concatenates them: `pipeline` carries the pair, the factories
+    put `system` in the provider's own system slot, and `prompt_hash`
+    seals BOTH.
+
+    **A BARE `str` STAYS LAWFUL AND MEANS EXACTLY WHAT IT ALWAYS MEANT**
+    — one user turn, no system turn. That is the honest state of every
+    caller that has not been given a standing instruction to send, and
+    the eight prompt texts are still the founder's to write
+    (`PROMPTS_RATIFICATION.md`). Nothing in this repo constructs a
+    `Prompt` in production yet; the shape is what `prompts_for` will
+    fill.
+    """
+
+    system: str
+    user: str
+
+
+#: **DOMAIN SEPARATION, AND IT IS THE WHOLE POINT OF THE SPLIT.** A
+#: digest over `system + user` would be blind to exactly the boundary
+#: this arc exists to create: `Prompt("A", "BC")` and `Prompt("AB", "C")`
+#: send DIFFERENT bytes to the provider — one puts "B" in the standing
+#: instruction and the other in the person's words — and a hash that
+#: could not tell them apart would let a prompt move text ACROSS the
+#: injection boundary without changing the pin sealed into
+#: `spine.ai_runs`. So each half is length-framed and the pair carries a
+#: tag: no two different (system, user) pairs can produce the same bytes,
+#: and a pair can never collide with a bare-string prompt that happens to
+#: look like a framing.
+_PAIR_TAG = b"libration/prompt/system+user/v1\n"
+
+
+def _framed(part: str) -> bytes:
+    raw = part.encode("utf-8")
+    return b"%d:" % len(raw) + raw
+
+
+def prompt_hash(prompt: str | Prompt) -> bytes:
     """A pin that identifies a run without storing the prompt.
+
+    **TOTAL OVER EVERYTHING SENT TO THE MODEL.** §5.1 seals this into
+    `ai_runs` because *the prompt is part of what was asked*; a system
+    turn that escaped the hash would be a prompt nobody can audit — the
+    row would pin the person's words and say nothing whatever about the
+    standing instruction that framed them, in a table that forbids
+    repair. So a split prompt hashes BOTH halves, with the boundary
+    inside the digest (see `_PAIR_TAG`).
+
+    A bare `str` hashes exactly as it always did — byte for byte — so
+    every recorded transcript, every golden `prompt_sha256`, and every
+    row already sealed still verify.
 
     NOT a secret-grade commitment: this is a bare digest, while the
     house primitive for person-content is `sha256-salted-v1` with a
@@ -80,6 +144,9 @@ def prompt_hash(prompt: str) -> bytes:
     papered over; the salted variant needs the per-card envelope this
     function cannot reach, and rides the same docket as the prose home.
     """
+    if isinstance(prompt, Prompt):
+        return hashlib.sha256(
+            _PAIR_TAG + _framed(prompt.system) + _framed(prompt.user)).digest()
     return hashlib.sha256(prompt.encode("utf-8")).digest()
 
 

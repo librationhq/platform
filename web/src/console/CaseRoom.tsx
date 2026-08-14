@@ -466,6 +466,191 @@ function SignPanel(
   )
 }
 
+/** The states a notice may be REFUSED from — `lifecycle.py`'s `_ACTS`, which
+ *  quotes the statespec verbatim: since **D-081** (founder, 2026-08-14 —
+ *  *"WIDEN REFUSE TO MATCH SIGN"*) `notice_reject_{j}` is
+ *  `_has(j, Notice.DRAFT, Notice.PENDING_APPROVAL)`, the identical guard to
+ *  its B-4 twin `notice_withdraw_{j}`. **THE TWO LISTS ARE NOW THE SAME LIST
+ *  AND THAT IS THE RULING**: the machine drafts, so refusing to sign a
+ *  MACHINE's draft is precisely what "the approver declines" means, and this
+ *  surface's second exit finally reaches the state a live beat produces
+ *  (`assess_and_draft`) rather than one whose only non-test writer has no
+ *  caller.
+ *
+ *  They stay two constants, not one, because they are two acts' CAS and the
+ *  next ruling may move one without the other — DESIGN.md L567 binds this
+ *  surface to whatever the schema says today (*"the surface must not offer a
+ *  path that the schema will refuse"*), and **the edges are still the
+ *  statespec's, never this surface's**. Widening either here without the
+ *  edge buys a button that answers 409. */
+const REFUSABLE = ['draft', 'pending_approval']
+
+/** **THE OTHER EXIT — the named human's NO, with the signature's own weight**
+ *  (founder ruling D-078, THE SIXTH COUNCIL 2026-08-14: *"refusal is signing's
+ *  EQUAL: same 900ms hold weight, typed reason REQUIRED, sealed to the chain
+ *  as the named human's NO"*).
+ *
+ *  Until this panel the seat had ONE exit. `reject_notice` was written at D6
+ *  and called by nothing, the ratification sitting gave the state a sentence
+ *  (*refused signature*) no path could reach, and an approver who would not
+ *  sign could only leave the notice sitting — a refusal nobody could read,
+ *  appeal or count.
+ *
+ *  **IT INVENTS NO FACE.** Every atom is `SignPanel`'s — `.theact`, the reason
+ *  well, the action row, the `.fill` + its `small`, the 900ms ink ring, the
+ *  weight-note, the amber refusal line. `refuseact` is the one class it adds
+ *  and it is deliberately UNSTYLED (C5-8's `qqueued` precedent): a class with
+ *  no rule cannot fork the grammar, and its witnesses need a handle. So the
+ *  ceremony is EQUAL structurally rather than by assertion — the ring's
+ *  duration, its `data-safety-motion` exemption and the disabled-until-typed
+ *  gate are the same rules, not copies of them.
+ *
+ *  **ITS REASON IS ITS OWN.** Two panels, two inputs, and the signature's
+ *  half-typed words can never become the sentence sealed as why the notice was
+ *  refused — the record would then explain a refusal with an approval's
+ *  reason.
+ *
+ *  **AND IT CLAIMS NO DELIVERY** (DON'T 4, on this exit). The reason is sealed
+ *  into the chain, where the covenant owes it; NOTHING in the product tells
+ *  the drafter. The weight-note says exactly that and no more. */
+function RefusePanel(
+  { n, seat, onRefused }:
+  { n: CardNotice; seat: Seat | null; onRefused: () => void },
+) {
+  const [reason, setReason] = useState('')
+  const [holding, setHolding] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const ready = reason.trim().length > 0 && !sending
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => stop, [stop])
+
+  async function commit() {
+    stop()
+    setSending(true)
+    setRefused(null)
+    try {
+      const r = await fetch(`/api/console/notices/${n.notice_id}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // A REASON AND NOTHING ELSE. There is no refuser field here and the
+        // server FORBIDS one (`RejectIn`, extra=forbid) — the name comes from
+        // the session or the request is refused.
+        body: JSON.stringify({ reason }),
+      })
+      if (!r.ok) {
+        const body = await r.json().catch(() => null)
+        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+        // 409 telling this operator that the notice was signed while they
+        // typed is the most useful thing this surface can say.
+        throw new Error(body?.detail || `the refusal was refused (${r.status})`)
+      }
+      onRefused()
+    } catch (e) {
+      setRefused((e as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function start() {
+    if (!ready || timer.current !== null) return
+    setHolding(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  return (
+    <div className="theact refuseact">
+      <h4>Refuse this notice</h4>
+      {/* §5.3's TERMS on this exit. There is no consequence in PEOPLE to
+          state — nobody is reached by a no — so the terms row states the
+          consequence there IS, and it is stated for every notice: this panel
+          is never gated on `recipient_count`, because a notice the machine
+          cannot count is exactly one a human must still be able to refuse. */}
+      <p className="terms">
+        A refusal ends this notice. <b>Nobody is reached</b>, and it can never
+        be signed or sent afterwards.
+      </p>
+      {seat ? (
+        <>
+          <label className="reasonlabel" htmlFor={`no-${n.notice_id}`}>
+            Why you are refusing, in your words
+          </label>
+          <input
+            id={`no-${n.notice_id}`}
+            className="reasonin"
+            value={reason}
+            disabled={sending}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="actrow">
+            <button
+              type="button"
+              className={`fill signhold${holding ? ' holding' : ''}`}
+              disabled={!ready}
+              aria-describedby={`weight-no-${n.notice_id}`}
+              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
+              // a refusal is as permanent as a signature — `rejected` is a
+              // terminal state — and it must not land on a keypress that
+              // happens to be where the focus was.
+              onPointerDown={start}
+              onPointerUp={stop}
+              onPointerLeave={stop}
+              onPointerCancel={stop}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
+              }}
+              onKeyUp={(e) => { if (e.key === ' ') stop() }}
+              onBlur={stop}
+            >
+              Hold to refuse
+              {/* §5.1's `.fill small` — the accountability line, never
+                  optional, naming the human the SERVER will record. */}
+              <small>
+                refuses as {seat.display_name} · reason required · sealed
+              </small>
+              {/* THE INK RING, on the same §11-A10 hook: the reduced-motion
+                  block does not reach it, so the 900ms deliberation stands on
+                  BOTH exits for the operator who most needs it. */}
+              <span className="holdring" data-safety-motion aria-hidden="true" />
+            </button>
+            {/* §5.2's LAW in the weight-note's voice, and Voice 3 under it
+                admitting what the act does NOT do. */}
+            <p className="wnote" id={`weight-no-${n.notice_id}`}>
+              <b>Nobody is reached, and this notice ends here.</b>{' '}
+              The hold is the weight.
+              <span className="wmeta">
+                your reason is sealed on the record under your name — nothing
+                carries it to the drafter
+              </span>
+            </p>
+          </div>
+          {refused && (
+            // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
+            // never alarm, and the notice STAYS: a refused refusal must leave
+            // it exactly where it was, still awaiting a human.
+            <p className="refused" role="status">{refused}</p>
+          )}
+        </>
+      ) : (
+        // DON'T 11 / §5.9 — no name, no act. Saying no is signing your name
+        // too, which is the whole of D-078.
+        <p className="unsigned">
+          Asking is free; acting signs your name. Sign in to refuse this
+          notice.
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function CaseRoom(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
@@ -537,6 +722,14 @@ export function CaseRoom(
               ceremony and a second one would be a false one. */}
           {APPROVABLE.includes(n.state) && (
             <SignPanel n={n} seat={seat} onSigned={reload} />
+          )}
+          {/* THE SECOND EXIT, BELOW THE FIRST (D-078). §5.6's gravity folds
+              down and a refusal is the heavier act — it ENDS the notice. It
+              reloads through the same `reload`: the state the surface then
+              shows is the RECORD's answer, read back from the wire, never a
+              local patch claiming a refusal that may not have landed. */}
+          {REFUSABLE.includes(n.state) && (
+            <RefusePanel n={n} seat={seat} onRefused={reload} />
           )}
         </article>
       ))}

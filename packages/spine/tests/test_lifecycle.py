@@ -18,7 +18,10 @@ THE RATIFIED EDGES, from `statespec/model.py`, not invented:
   * withdraw: draft/pending_approval → withdrawn — "§5.9 (B-4): drafter
     abandons pre-approval — a DRAFT-side terminal; terminates the draft,
     NEVER the audience obligation";
-  * reject: pending_approval → rejected — "approver declines".
+  * reject: draft/pending_approval → rejected — "approver declines";
+    the same from-states as withdraw since D-081 (founder, 2026-08-14:
+    "WIDEN REFUSE TO MATCH SIGN"), which is what B-4 always called them
+    both — DRAFT-side terminals.
 
 THE COVENANT'S SHAPE, from `record_approval`'s own pattern: a named human
 (non-blank), a non-empty reason, the state move and its seal in ONE

@@ -61,7 +61,7 @@ from packages.spine.understand.contracts import (
     Abstained, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
 )
 from packages.spine.pii import assert_no_person_data
-from packages.spine.understand.runs import parse_response, record_step
+from packages.spine.understand.runs import Prompt, parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
 
@@ -107,6 +107,50 @@ BREAKER = {
 #: §5.1's DAG, as data.
 ROUNDS: tuple[tuple[str, ...], ...] = (
     ("u1",), ("u2", "u3", "u4", "u5"), ("u6", "u7", "u8"))
+
+#: **THE STEPS THE SYSTEM CANNOT ASK — so it does not pay to ask them.**
+#: Founder ruling C5-5 (`A40-PROMPT-RAT 2026-08-14`), on U5: *"There is no
+#: pgvector search, no episodic store, no rule keys — so the step abstains
+#: structurally with an honest seal ('no candidate list was available') and
+#: costs NOTHING, rather than paying for a model call on a question the
+#: system cannot ask. It turns on when recall lands."*
+#:
+#: MEASURED at this tip, not assumed: §5.1 gives U5 *"pgvector recall over
+#: episodic store + rule keys (asset+type+window)"*, and `db/migrations/`
+#: contains no vector column, no extension, no episodic store and no
+#: rule-key path — nothing anywhere in the repo can hand U5 a candidate to
+#: compare against. The step was still dispatched, and the only lawful
+#: answer it could ever return was an empty list it had not been given the
+#: means to fill.
+#:
+#: **A SET OF STEPS, NOT A BOOLEAN, AND THAT IS THE POINT.** A
+#: `RECALL_EXISTS = False` flag can be flipped by a hand that has not built
+#: anything; membership here is removed only by naming the step, and the
+#: day recall lands the change is deleting `"u5"` — one edit, no half
+#: state. A `recall=` seam on `run_pipeline` was measured and REFUSED: it
+#: has zero producers, its shape would be invented rather than ruled, and
+#: it would put a SECOND source of truth beside the prompt builder, which
+#: is the only thing that can actually paste candidates in front of a
+#: model. **What makes this un-rottable is not the constant but the pin**:
+#: `test_pipeline` scans `db/` for a recall producer and REDS the day one
+#: appears, naming this line. The switch cannot silently stay dark.
+STEPS_WITHOUT_AN_INPUT: frozenset[str] = frozenset({"u5"})
+
+#: The machine token the structural skip seals. **`failure_kind` AND NOT A
+#: NEW `cause`, deliberately.** None of the nine ratified causes means "we
+#: chose not to ask": `not_dispatched` is the nearest — it is the one that
+#: says the step never left this process, it never feeds the breaker, and
+#: it is honest that the failure is OURS and not the wire's — but its own
+#: docstring says the only way to reach it is the OS refusing a thread, so
+#: it carries the smell of a failure. Minting the word that would say this
+#: exactly is a ratified-vocabulary act and is HIS (flagged, not invented).
+#: Meanwhile `failure_kind` is by construction "a word this repo chose", a
+#: model may never write one (`parse_response` refuses that), and it
+#: SURVIVES the seal — so the unerasable row is unambiguous today about
+#: which of the two `not_dispatched` means.
+NO_INPUT_KIND = "no_recall_producer"
+#: His own sentence for the seal, from the ruling.
+NO_INPUT_DETAIL = "no candidate list was available"
 
 #: ONE DAEMON THREAD PER STEP. **NO POOL — and the pool is what two
 #: doors kept finding harm in.**
@@ -501,6 +545,21 @@ def _await_round(pending: dict, health: ProviderHealth,
     return out
 
 
+def _structurally_skipped(claim) -> bool:
+    """A step that was never asked because the system cannot ask it —
+    told apart from a step that was asked and failed.
+
+    **THE PAIR, NEVER THE CAUSE ALONE.** A real `not_dispatched` (the OS
+    refused the thread) is an outage-class failure: it belongs in
+    `degraded`, in the pipeline's `cause` list, and it must pull a human
+    onto the card. A structural skip is none of those, and reading the
+    cause alone would have swallowed the real one with it.
+    """
+    return (isinstance(claim, Abstained)
+            and claim.cause == "not_dispatched"
+            and claim.failure_kind == NO_INPUT_KIND)
+
+
 def _needs_an_operator(claims: dict, leaves: dict[str, bool]) -> bool:
     """§5.1's routing rules, beyond abstention.
 
@@ -522,6 +581,15 @@ def _needs_an_operator(claims: dict, leaves: dict[str, bool]) -> bool:
     """
     for c in claims.values():
         if isinstance(c, Abstained):
+            # **A STEP NOBODY ASKED IS NOT A STEP THAT FAILED** (C5-5).
+            # Without this line U5's structural skip would route EVERY
+            # card in the system to `triage_review` forever — the model
+            # answering perfectly, the queue filling with cards nothing
+            # is wrong with, and the §5.1a floor's inbox crying wolf on
+            # every report. A REAL abstention still returns True on the
+            # very next line; only the never-asked one is passed over.
+            if _structurally_skipped(c):
+                continue
             return True
         if isinstance(c, U2Classification):
             # ASKED OF THE RELEASE, not quoted from it. This read
@@ -553,6 +621,106 @@ def _ambiguous(u3: U3Resolution) -> bool:
     if len(ranked) == 1:
         return False
     return (ranked[0].score - ranked[1].score) < BUDGETS["min_candidate_gap"]
+
+
+def _may_be_in_danger(claims: dict) -> bool:
+    """C5-6's *"the person may be in danger"*, resolved from the claims
+    U6's round ACTUALLY has — three ratified contract fields, no fourth
+    predicate invented.
+
+    U6 runs in round 3, so by the time it answers the card carries U1
+    (round 1, or the pass would have gated) and U2·U3·U4·U5 (round 2).
+    Exactly three of those fields are about danger, and each is quoted
+    from the contract that defines it:
+
+    * **`U1.emergency_like`** — `contracts.U1Relevance`: *"recall-biased
+      toward 911 by §5.1a's floor"*. This IS the "someone is in danger
+      now" determination; nothing else in the DAG is.
+    * **`U4.urgency in {urgent, critical}`** — the ratified enum's top
+      two bands. `critical` is someone in danger or cut off from where
+      they must be, now; `urgent` is someone being harmed today —
+      cannot get in, **cannot get out**. A stairwell is `urgent` before
+      it is anything else.
+
+    `urgency == "elevated"` is deliberately OUT: the enum's own meaning
+    is "degrading someone's day and will get worse if it waits", which
+    is not danger, and taking it would silence the clarify question on
+    the ordinary majority of cards.
+
+    **`U4.safety_adjacent` WAS IN THIS PREDICATE AND THE GOLDEN CASE
+    THREW IT OUT.** It reads *"a person's safety is anywhere NEAR
+    this"*, its own ratified instruction is *"lean toward true … when
+    you cannot tell, mark it true"*, and it exists to answer a
+    DIFFERENT question — Q-38's carve-out, whether a notice may override
+    a member's routine opt-out. Taking it as danger looked defensible
+    on the words ("may" is a doubt word) and was measured false in one
+    run: `golden/aspen_elevator.json` is a stopped lift with a person
+    in a wheelchair waiting, `safety_adjacent: true`, `urgency:
+    elevated` — and it refused *"How long has the elevator been out?"*,
+    which is a kind and useful question to a person who is not in a
+    stairwell at all. The committed case routed `triage_review` against
+    an expected `continue`. A predicate that silences the ratified
+    clarify voice on most of the board is not the ruling; it is the
+    ruling over-read. The line is danger, not proximity to safety.
+
+    **AN ABSTAINED U4 READS AS "NOT DANGER" HERE, AND THAT FORK IS
+    FLAGGED, NOT SETTLED.** `getattr` yields False for a step that never
+    answered, so a pass whose U4 failed still permits a question. The
+    house has a precedent pointing the other way —
+    `contracts.person_implicating` returns `None` for "no machine
+    determination exists" and says a caller "must treat `None` as 'ask a
+    human', never as 'no'" — and it is a REAL fork, not a detail. What
+    it costs is bounded and measured: U1 abstaining gates the pass
+    before U6 runs at all, so the only reachable case is U4 abstaining,
+    which already marks the pass degraded and routes the card to a named
+    human. Choosing the wider reading would refuse a drafted question on
+    every degraded pass, which is a behaviour nobody ruled. The narrow
+    reading changes nothing that exists; the wide one is his to order.
+    """
+    u1, u4 = claims.get("u1"), claims.get("u4")
+    return bool(getattr(u1, "emergency_like", False)
+                or getattr(u4, "urgency", None) in ("urgent", "critical"))
+
+
+def _no_question_when_they_may_be_in_danger(step, output, claims):
+    """C5-6's ENFORCEMENT half. Founder ruling, verbatim: *"one question
+    or none; and `null` — ask nothing — when the person may be in
+    danger. A clarifying question is the wrong act for someone in a
+    stairwell."*
+
+    The prompt half of that ruling can only ASK. This refuses: a
+    `drafted_question` returned on a card carrying a danger signal never
+    becomes a claim, so it can never reach the operator's screen as a
+    question to approve, and `notice.clarify_sent` can never be built
+    from it.
+
+    **THE WHOLE STEP ABSTAINS; THE FIELD IS NEVER QUIETLY NULLED.**
+    Nulling `drafted_question` and keeping the rest would be the machine
+    rewriting a model's answer inside the record — and the operator
+    would read a U6 claim that looks like the model had nothing to ask,
+    which is a different and false statement. `invalid_output` is the
+    verdict for the same reason it is C5-4's: this is a verdict ON the
+    answer, not a fact about the wire or the budget, and §5.1a(iv)
+    excludes it from the outage set, which is right — a refused question
+    is not a provider outage and must not floor an LEP card. The
+    `failure_kind` is what keeps the unerasable row from reading like an
+    ordinary schema failure.
+
+    **IT CANNOT LIVE IN `parse_response`, WHICH IS WHERE C5-4's TWIN
+    LIVES.** That function sees one step's response and the taxonomy
+    release — never the card so far — so a cross-step predicate is not
+    expressible there. This is the first U-step law that reads another
+    step's claim, and the runner is the only layer that holds both.
+    """
+    if step != "u6" or isinstance(output, Abstained):
+        return output
+    if output.drafted_question is None or not _may_be_in_danger(claims):
+        return output
+    return Abstained(
+        cause="invalid_output", failure_kind="clarify_under_danger",
+        detail="a clarifying question is the wrong act when the report "
+               "carries a danger signal (C5-6): this needs a person now, "
+               "not a question later")
 
 
 def _gated(claims: dict) -> bool:
@@ -729,7 +897,7 @@ def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
         built = {}
         for step in steps:
             text = prompts(step, dict(claims))
-            if not isinstance(text, str) or not text:
+            if not isinstance(text, (str, Prompt)) or not text:
                 raise ValueError(f"no prompt for step(s) {[step]!r}")
             built[step] = text
     else:
@@ -737,8 +905,34 @@ def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
         if missing:
             raise ValueError(f"no prompt for step(s) {missing!r}")
         built = {s: prompts[s] for s in steps}
-    assert_no_person_data(built, [])
+    assert_no_person_data(_pii_view(built), [])
     return built
+
+
+def _pii_view(prompts) -> dict[str, str]:
+    """Every STRING a prompt source would put on the wire, labelled.
+
+    **THE SYSTEM TURN IS COVERED TOO, AND THAT IS NOT AUTOMATIC.**
+    `assert_no_person_data` walks a `{label: str}` map; a `Prompt` is a
+    two-string tuple, so the split would have handed it an object with
+    no `.encode` — and the shape that raises loudly at least fails
+    honestly, while a `str()` of it would have "checked" a repr and
+    passed anything. Both halves are checked, under labels that name
+    WHICH half, so the exception still says where without ever echoing
+    the value.
+
+    ONE flattening, read by both checks — `_run_pass`'s up-front
+    precondition on a dict source and this per-round one — rather than
+    two that have to keep agreeing about what a prompt is.
+    """
+    flat: dict[str, str] = {}
+    for step, text in prompts.items():
+        if isinstance(text, Prompt):
+            flat[f"{step}.system"] = text.system
+            flat[f"{step}.user"] = text.user
+        else:
+            flat[step] = text
+    return flat
 
 
 def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
@@ -818,7 +1012,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # UNTOUCHED on `received` for every caller that exists today — and
     # again, per round, in `_round_prompts`, which is the only place a
     # card-so-far prompt can be seen at all.
-    assert_no_person_data({} if lazy else prompts, input_refs)
+    assert_no_person_data({} if lazy else _pii_view(prompts),
+                          input_refs)
     # §5.9's u_pipeline_start, BEFORE any step runs — so a card whose
     # first call hangs is already off `received` and visibly in flight,
     # rather than looking untouched for the whole hard-timeout budget.
@@ -880,6 +1075,32 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         skipped: dict[str, Abstained] = {}
         probe_holder = None
         for step in round_:
+            # **NOT ASKED, NOT PAID FOR** (C5-5). BEFORE `admit()`, and
+            # the order decides what the unerasable ROW SAYS: placed
+            # after it, a skipped step takes the CIRCUIT's answer
+            # instead of its own, so on a half-open or open round U5
+            # seals `breaker_open` — a word in `card_triage_signals`'
+            # §5.1a(iv) OUTAGE set — for a step nobody was ever going to
+            # ask. Driven, not assumed.
+            #
+            # **THE PROBE-ORPHAN HAZARD IS NOT CONSTRUCTIBLE HERE, AND
+            # SAYING SO IS THE POINT.** `admit` also SPENDS the single
+            # half-open token, and a token stranded on a step that never
+            # reached the wire is exactly the harm `release_probe`
+            # exists to undo — but U5 is the LAST member of round 2, so
+            # `u2` always reaches `admit` first and U5 can never be the
+            # step holding the probe. This comment claimed that harm
+            # before it was measured; the claim is corrected rather than
+            # left to read as a live hazard.
+            #
+            # No thread, no socket, no tokens — and the row still seals
+            # the `prompt_hash` of the prompt it WOULD have been asked,
+            # exactly as the spend-ceiling gate above does.
+            if step in STEPS_WITHOUT_AN_INPUT:
+                skipped[step] = Abstained(cause="not_dispatched",
+                                          failure_kind=NO_INPUT_KIND,
+                                          detail=NO_INPUT_DETAIL)
+                continue
             # THE CIRCUIT IS ASKED PER STEP, and it genuinely fires
             # within a round: `admit` spends the half-open probe token,
             # so the first step of a half-open round goes and its
@@ -915,6 +1136,10 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # latency — recording 0 made an outage look like an
             # improvement in §8.1's time-to-understand.
             output, latency = results.get(step) or (skipped[step], None)
+            # C5-6, and it sits HERE because this is the first point that
+            # holds both U6's answer and the earlier rounds' claims.
+            output = _no_question_when_they_may_be_in_danger(
+                step, output, claims)
             # The dispatched step's slot is still in `pending` and carries
             # the provider's token usage; a skipped/abstained step has no
             # slot and no tokens (NULL). This is what makes the spend
@@ -926,7 +1151,17 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 model_for, latency, leaves, taxonomy_release,
                 tokens_in=(slot.tokens_in if slot else None),
                 tokens_out=(slot.tokens_out if slot else None))
-            if isinstance(claims[step], Abstained):
+            # A NEVER-ASKED STEP IS NOT A DEGRADED PASS (C5-5). Left in,
+            # `degraded` would be non-empty on every card in the system:
+            # the literal would read `understand.pipeline_degraded`
+            # forever, `pipeline_completed` would become unreachable, and
+            # the console could no longer tell a healthy pass from a
+            # broken one. Worse at the margin — `card_triage_signals`
+            # floors an LEP card when `steps_degraded` reaches FOUR, so a
+            # free +1 on every card would push three real failures over
+            # §5.1a(iv)'s outage line.
+            if (isinstance(claims[step], Abstained)
+                    and not _structurally_skipped(claims[step])):
                 degraded.append(step)
         # U1 GATES EVERYTHING — hoisted OUT of the healthy path. It used
         # to sit after a `continue`, so a breaker-skipped round 1 jumped
@@ -936,8 +1171,13 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         if round_ is ROUNDS[0] and _gated(claims):
             break
 
+    # THE SAME EXCLUSION, AND THIS IS THE ONE THE §5.1a FLOOR READS.
+    # `card_triage_signals` (0018) matches `not_dispatched` inside this
+    # very list; a structural skip publishing it on every card would put
+    # an outage word in the record of every healthy pass.
     causes = sorted({c.cause for c in claims.values()
-                     if isinstance(c, Abstained)})
+                     if isinstance(c, Abstained)
+                     and not _structurally_skipped(c)})
     literal = ("understand.pipeline_degraded" if degraded
                else "understand.pipeline_completed")
     # THE ROUTE IS DECIDED BEFORE THE SEAL, because the seal and the card

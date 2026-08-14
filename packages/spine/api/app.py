@@ -451,8 +451,9 @@ LIVE_STATES = frozenset({"draft", "pending_approval", "approved",
 # is owed the real one; "expired" is not a polite synonym for "resolved".
 #
 # The DRAFT-SIDE terminals are here too, and they say something different
-# ON PURPOSE. §5.9 (B-4) makes `withdrawn` reachable only from
-# draft/pending_approval and `rejected` only from pending_approval — both
+# ON PURPOSE. §5.9 (B-4) makes `withdrawn` and `rejected` alike reachable
+# only from draft/pending_approval (D-081 widened reject to match the
+# signature; both were always B-4's DRAFT-side terminals) — both
 # strictly BEFORE approval — while a `page_token` exists only on a
 # delivery row, which `run_send` creates only AFTER approval. So a reader
 # cannot lawfully be on this page for either one. The first version of this

@@ -20,7 +20,7 @@ from pydantic import ValidationError  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import (  # noqa: E402
-    parse_response, prompt_hash, record_step)
+    Prompt, parse_response, prompt_hash, record_step)
 
 T = db_util.TENANT
 
@@ -521,6 +521,121 @@ class RunEnvelopeTest(unittest.TestCase):
             record_step(self.conn, tenant_id=T, card_id=str(self.card),
                        step="u9", model_id="m", model_version="v",
                        prompt="…", input_refs=[], response=self._claim(), source_refs=['report:1'])
+
+    # ── C5-3 · THE SEAL IS TOTAL OVER A SPLIT PROMPT ──────────────────
+    def test_a_SPLIT_PROMPT_seals_BOTH_TURNS_into_the_unerasable_row(self):
+        """**THE SYSTEM TURN MUST NOT ESCAPE THE HASH.** §5.1 seals
+        `prompt_hash` because the prompt is part of what was ASKED; a
+        pin taken over the user turn alone would say nothing whatever
+        about the standing instruction that framed the person's words,
+        in a table that forbids repair.
+
+        SABOTAGE DRIVEN: `prompt_hash` returning
+        `sha256(prompt.user.encode())` for a `Prompt` — i.e. the system
+        turn silently dropped from the pin — REDS this.
+        """
+        pair = Prompt("you are part of Libration", "the lift is stopped")
+        record_step(self.conn, tenant_id=T, card_id=str(self.card),
+                    step="u1", model_id="m", model_version="v",
+                    prompt=pair, input_refs=["report:1"],
+                    source_refs=["report:1"], response=self._claim())
+        sealed = self._q("SELECT prompt_hash FROM spine.ai_runs "
+                         "WHERE card_id = %s", self.card)[0][0]
+        self.assertEqual(bytes(sealed), prompt_hash(pair))
+        self.assertNotEqual(bytes(sealed), prompt_hash(pair.user),
+                            "the row pins only the person's words — the "
+                            "standing instruction escaped the seal")
+        self.assertNotEqual(bytes(sealed), prompt_hash(pair.system))
+
+    def test_MOVING_TEXT_ACROSS_THE_BOUNDARY_changes_the_pin(self):
+        """The boundary is IN the digest, which is the only thing that
+        makes it auditable. `Prompt("AB","C")` and `Prompt("A","BC")`
+        send different bytes to the provider — one puts "B" in
+        Libration's standing instruction, the other in the person's
+        words — so a pin that could not tell them apart would let a
+        prompt move text ACROSS the injection boundary while the
+        unerasable row said nothing changed.
+
+        SABOTAGE DRIVEN: hashing `(system + user).encode()` — the
+        obvious one-liner — REDS this and passes every other prompt
+        test in the suite.
+        """
+        self.assertNotEqual(prompt_hash(Prompt("AB", "C")),
+                            prompt_hash(Prompt("A", "BC")))
+        # and a pair never collides with the bare string of its parts
+        self.assertNotEqual(prompt_hash(Prompt("AB", "C")),
+                            prompt_hash("ABC"))
+
+    def test_a_BARE_STRING_prompt_hashes_EXACTLY_as_it_always_did(self):
+        """Every recording, every golden `prompt_sha256` and every row
+        already sealed was taken over `sha256(prompt)`. The split is
+        APPEND-ONLY or it silently invalidates the whole recorded
+        corpus."""
+        import hashlib
+        self.assertEqual(prompt_hash("U-step u1 · campus continuity"),
+                         hashlib.sha256(
+                             b"U-step u1 \xc2\xb7 campus continuity").digest())
+
+    def test_REPLAY_keys_a_transcript_to_the_SAME_digest_the_row_seals(self):
+        """`replay.prompt_fingerprint`'s own docstring: *"Deliberately
+        the SAME function, not a second one that happens to agree
+        today"* — and it was a second one, an inline
+        `sha256(prompt.encode())`. Two identical bodies agree until one
+        of them grows a case, which is exactly what the system turn did.
+        A transcript keyed to the person's words alone would replay
+        green against a CHANGED standing instruction — replay's second
+        dishonest kindness ("a STALE recording that replays anyway"),
+        arriving through the one seam this arc creates.
+
+        SABOTAGE DRIVEN: restoring the inline digest REDS the pair
+        below on the split prompt (and, before that, dies on `.encode`).
+        """
+        from packages.spine.understand.replay import prompt_fingerprint
+        for prompt in ("a bare prompt", Prompt("standing", "the person's")):
+            with self.subTest(type(prompt).__name__):
+                self.assertEqual(prompt_fingerprint(prompt),
+                                 prompt_hash(prompt).hex())
+
+    # ── C5-4 · U7's TWO STRUCK FIELDS ─────────────────────────────────
+    def test_a_MODEL_that_fills_a_STRUCK_U7_FIELD_is_REFUSED(self):
+        """Founder ruling C5-4: *"Both stay null — a human fills them."*
+        They were merely OPTIONAL, so a model COULD fill either — and
+        both survive `_PROSE_FIELDS` into a row that forbids repair.
+
+        The verdict is `invalid_output`, declared: a verdict ON the
+        answer, excluded by name from §5.1a(iv)'s outage set.
+
+        SABOTAGE DRIVEN: deleting the validator returns a lawful
+        `U7PacketDraft` carrying `responsible_team='facilities'` and
+        REDS both halves of this.
+        """
+        for field, value in (("responsible_team", "facilities"),
+                             ("priority", "P1")):
+            with self.subTest(field):
+                out = parse_response("u7", {
+                    "rationale": "r", "confidence": 0.8,
+                    "issue_description": "the lift is stopped",
+                    field: value})
+                self.assertIsInstance(out, C.Abstained)
+                self.assertEqual(out.cause, "invalid_output")
+
+    def test_U7_still_drafts_its_TEN_fields_with_the_two_left_NULL(self):
+        """The refusal must not be a schema that refuses the CORRECT
+        answer — the exact defect this type was already cured of once
+        (eight fields against D-047's twelve)."""
+        out = parse_response("u7", {
+            "rationale": "r", "confidence": 0.8,
+            "issue_description": "the lift is stopped",
+            "location_or_asset": "Aspen Hall, third floor",
+            "submitted_proof": [], "source_and_timestamp": "member_web",
+            "responsible_team": None, "priority": None,
+            "duplicate_links": [], "missing_information": ["which lift"],
+            "affected": ["people using the upper floors"],
+            "recommended_first_action": "check the controller",
+            "policy_flags": [], "proof_trail_from_intake": ["report:1"]})
+        self.assertIsInstance(out, C.U7PacketDraft)
+        self.assertIsNone(out.responsible_team)
+        self.assertIsNone(out.priority)
 
 
 if __name__ == "__main__":

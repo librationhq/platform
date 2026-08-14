@@ -345,6 +345,98 @@ class TestWithdrawFromApproved(unittest.TestCase):
                          "the discharge law must still bind after a recall")
 
 
+class TestRejectMatchesSign(unittest.TestCase):
+    """D-081 (founder, 2026-08-14): **WIDEN REFUSE TO MATCH SIGN.**
+    *"`notice_reject_` accepts `draft` ∪ `pending_approval`, exactly as
+    signing does. The asymmetry reads as an oversight, not a design: the
+    machine drafts, so refusing to sign a MACHINE's draft is precisely what
+    'the approver declines' means."*
+
+    Before this, reject left `pending_approval` alone — a state whose only
+    non-test writer is `reassess.py:196`, whose function has no caller. So on
+    a real drafted notice a human could SIGN and not REFUSE: the seat still
+    had one exit. §5.9's B-4 row already spoke of *"a no-longer-needed or
+    **rejected draft**"* and of `withdrawn`/`rejected` as *"first-class DRAFT
+    terminals"*, and its twin `notice_withdraw_` has always left from
+    draft ∪ pending_approval — so this is the canon's own reading, not a new
+    law."""
+
+    def setUp(self):
+        self.acts = actions()
+        self.drafted = _walk(
+            INITIAL, self.acts,
+            "u_pipeline_start", "pipeline_complete", "routing_success",
+            "impact_estimated_1aud", "guide", "notice_draft_aud0")
+
+    def test_a_DRAFT_can_be_REJECTED(self):
+        """The ruling itself, at the model. RED before it: the guard was
+        `_has(j, Notice.PENDING_APPROVAL)` and answered False here."""
+        s = self.drafted
+        self.assertIs(s.notices[0].state, Notice.DRAFT)
+        self.assertTrue(_act(self.acts, "notice_reject_0").guard(s),
+                        "a DRAFT cannot be refused — the seat's second exit "
+                        "still leaves from a state no beat produces")
+        self.assertIs(
+            _walk(s, self.acts, "notice_reject_0").notices[0].state,
+            Notice.REJECTED)
+
+    def test_reject_and_withdraw_are_now_ENABLED_at_exactly_the_same_states(self):
+        """§5.9 B-4 calls them the same law (*"a DRAFT-side terminal; same
+        law"*) and now the guards agree at every reachable state, not just in
+        the prose. A widening that stopped one state short would pass the test
+        above and fail this one."""
+        rej, wd = (_act(self.acts, "notice_reject_0"),
+                   _act(self.acts, "notice_withdraw_0"))
+        seen, stack, diff = {INITIAL}, [INITIAL], []
+        while stack:
+            s = stack.pop()
+            if rej.guard(s) != wd.guard(s):
+                diff.append(s)
+            for a in self.acts:
+                if a.guard(s):
+                    t = a.effect(s)
+                    if t not in seen:
+                        seen.add(t)
+                        stack.append(t)
+        self.assertEqual(diff, [], "reject and withdraw disagree about where "
+                                   "a draft-side terminal is lawful")
+
+    def test_the_WIDENING_DID_NOT_WIDEN_ANYTHING_ELSE(self):
+        """The neighbours are pinned by their ENABLED SETS, not by reading the
+        source: an edit that widened `notice_approve_0` or
+        `notice_withdraw_approved_0` while widening reject would leave the two
+        tests above green and redden this one. The signature in particular
+        must NOT move — D-081 widened the refusal to match it, not both."""
+        approved = _walk(self.drafted, self.acts,
+                         "notice_submit_0", "notice_approve_0")
+        # sign: pending_approval ONLY, in the model (`_prog`) — its runtime CAS
+        # is the wider draft ∪ pending_approval, and that asymmetry is Q-19
+        # door F3's, untouched here.
+        self.assertFalse(_act(self.acts, "notice_approve_0").guard(self.drafted))
+        self.assertTrue(_act(self.acts, "notice_approve_0").guard(
+            _walk(self.drafted, self.acts, "notice_submit_0")))
+        self.assertFalse(_act(self.acts, "notice_approve_0").guard(approved))
+        # the approved-side siblings: still approved-only, both of them.
+        for name in ("notice_dispatch_0", "notice_withdraw_approved_0"):
+            self.assertTrue(_act(self.acts, name).guard(approved))
+            self.assertFalse(_act(self.acts, name).guard(self.drafted),
+                             f"{name} leaked onto a draft")
+        # and a REFUSED notice is terminal — reject does not re-fire on itself.
+        rejected = _walk(self.drafted, self.acts, "notice_reject_0")
+        self.assertFalse(_act(self.acts, "notice_reject_0").guard(rejected))
+
+    def test_a_REFUSED_DRAFT_still_never_completes_protect(self):
+        """FX-1's negative leg survives the widening: the ruling gives the
+        approver a second exit, never a cheaper way to close a card owing a
+        person a notice. `TestDischargeLaw` pins this through the SUBMIT path;
+        this pins the new one."""
+        s = _walk(self.drafted, self.acts, "notice_reject_0")
+        self.assertEqual(s.audiences, (Aud.UNSERVED,))
+        self.assertFalse(_act(self.acts, "protect_complete").guard(s),
+                         "refusing a draft completed the protect track — "
+                         "draft disposal is not discharge (FX-1)")
+
+
 class TestGeneratedTable(unittest.TestCase):
     """The authoritative enumeration never drifts from the model."""
 

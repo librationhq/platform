@@ -1554,12 +1554,26 @@ class LivingLoop(unittest.TestCase):
         for step, model_id, model_version, t_in, t_out, output in runs:
             self.assertEqual(model_id, "fictional-sonnet")
             self.assertEqual(model_version, "alias")
+            # **U5 NEVER REACHES THE WIRE** — founder ruling C5-5
+            # (`A40-PROMPT-RAT 2026-08-14`): there is no pgvector recall,
+            # no episodic store and no rule keys, so the step abstains
+            # structurally and costs NOTHING rather than paying for a
+            # question the system cannot ask. It still SEALS — the row
+            # count asserted above is unchanged — and it is pinned here
+            # BY NAME AND BY CAUSE, so a second step going quiet on the
+            # wire cannot hide behind this branch.
+            if step == "u5":
+                self.assertEqual(output.get("cause"), "not_dispatched", step)
+                self.assertEqual(output.get("failure_kind"),
+                                 "no_recall_producer", step)
+                self.assertEqual((t_in, t_out), (None, None), step)
+                continue
             # THE PROVIDER'S OWN NUMBERS, off the wire — not a fabricated
             # zero and not a NULL. A bare-dict fake seals NULLs here; only a
             # real `CallResult` from a real stream carries these.
             self.assertEqual((t_in, t_out), (11, 7), step)
             self.assertNotIn("cause", output, f"{step} abstained: {output}")
-        self.assertGreaterEqual(fake.connections, len(STEPS))
+        self.assertGreaterEqual(fake.connections, len(STEPS) - 1)
         # AND THE CARD MOVED THE WHOLE WAY on what a real model said: off
         # `received`, understood, routed, and OWNED by a named desk — the
         # same end state the stubbed story reaches, reached here over a

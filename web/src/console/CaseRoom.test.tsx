@@ -463,8 +463,17 @@ describe('§5.2 — the consequence is stated IN PEOPLE, beside the button', () 
     // DON'T 6 / the silent-zero law: `null` is not `0`. With no consequence to
     // state, §5.2's law cannot be kept — so there is no button, and the panel
     // says why (the server refuses the same case).
+    //
+    // **THE SELECTOR IS SCOPED, AND D-081 IS WHY.** Widening the refusal onto
+    // `draft` put a SECOND `.signhold` on this exact page — the refusal's,
+    // which is offered here ON PURPOSE (nobody is reached by a no, so a human
+    // may refuse a notice the machine cannot count; witnessed below). An
+    // unscoped `toBeNull()` reddened the moment the ruling landed, and the
+    // honest reading is not that the ruling broke this law but that this
+    // assertion had been naming the page when it meant the SIGNATURE.
     const { container } = await withAct(draft({ recipient_count: null }))
-    expect(container.querySelector('.signhold')).toBeNull()
+    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
+      .toBeNull()
     expect(container.textContent).toContain('cannot be stated')
     expect(container.textContent).not.toContain('0 phones will ring')
   })
@@ -627,6 +636,303 @@ describe('axe — the necessary layer, never the sufficient one', () => {
         + `INCOMPLETE (not passes): `
         + result.incomplete.map((r) => r.id).join(', '))
     }
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})
+
+// ── THE SEAT'S OTHER EXIT: HOLD TO REFUSE (D-078) ───────────────────────────
+//
+// The founder's ruling at THE SIXTH COUNCIL (2026-08-14): *"refusal is
+// signing's EQUAL — the same 900ms hold weight, typed reason REQUIRED, sealed
+// to the chain as the named human's NO."* Until it, `reject_notice` had no
+// route and no console act: the approver could sign, or leave the notice
+// sitting forever unrecorded, and there was no third thing.
+//
+// The properties the python witnesses cannot see: that the refusal reaches the
+// SCREEN with the same ceremony as the signature, that it is offered ONLY
+// where the schema will accept it (DESIGN.md L567), that its reason is its
+// OWN — never the half-typed signature reason one panel up — and that nothing
+// on it claims the drafter was told.
+
+/** The wire, dispatching on URL like `mockWire` but answering the REFUSAL —
+ *  its own helper rather than a widened one, so the sign witnesses above keep
+ *  the exact wire they were written against. */
+function mockRefuseWire(read: unknown, status = 200) {
+  const calls: Array<{ url: string; init?: RequestInit }> = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                     init?: RequestInit) => {
+    calls.push({ url: String(url), init })
+    const refusing = String(url).includes('/reject')
+    return Promise.resolve(new Response(
+      JSON.stringify(refusing
+        ? { notice_id: N1, state: 'rejected', held_rows_withdrawn: 0,
+            rejected_by: SEAT.handle }
+        : read),
+      { status: refusing ? 200 : status,
+        headers: { 'Content-Type': 'application/json' } }))
+  }) as typeof fetch)
+  return calls
+}
+
+/** A notice at a state the statespec's `notice_reject_` edge leaves from —
+ *  since D-081 there are TWO of them, `draft` ∪ `pending_approval`, the
+ *  signature's own set. Both carry the signature too, so both exits render
+ *  and every witness here runs against the real two-act panel. */
+function pending(over: Partial<CardNotice> = {}): CardNotice {
+  return { ...approved(), state: 'pending_approval', approval: null,
+           deliveries: [], ...over }
+}
+
+async function withRefuse(n: CardNotice, seat: Seat | null = SEAT) {
+  const calls = mockRefuseWire(notices([n]))
+  const view = render(
+    <main className="console"><CaseRoom cardId={CARD} seat={seat} /></main>,
+  )
+  await waitFor(() =>
+    expect(view.container.querySelector('.casenote')).toBeTruthy())
+  return { ...view, calls }
+}
+
+describe('D-078 — the refusal is offered only where the schema accepts it', () => {
+  it('offers the refusal on pending_approval', async () => {
+    const { container } = await withRefuse(pending())
+    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+    expect(container.textContent).toContain('Hold to refuse')
+    // …and the SIGNATURE is still there. The seat's two exits are EQUAL and
+    // both are offered: a refusal that replaced the signature would be a
+    // different ruling than the one he made.
+    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
+      .toBeTruthy()
+  })
+
+  it('offers the refusal on a DRAFT — D-081, the state a beat really makes',
+     async () => {
+    // **THE RULING ON THE SURFACE** (founder D-081, 2026-08-14: *"WIDEN
+    // REFUSE TO MATCH SIGN"*). Until it, this panel appeared only on
+    // `pending_approval` — a state whose only non-test writer has no caller —
+    // so an operator looking at the notice the machine actually drafted could
+    // SIGN it and had no way to say no. Both exits render here, side by side,
+    // on the state `assess_and_draft` produces.
+    const { container } = await withRefuse(pending({ state: 'draft' }))
+    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+    expect(container.textContent).toContain('Hold to refuse')
+    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
+      .toBeTruthy()
+  })
+
+  it('offers NO refusal on any state the schema refuses — approved and after',
+     async () => {
+    // `lifecycle._ACTS` quotes the statespec: reject leaves draft ∪
+    // pending_approval and NOWHERE ELSE. DESIGN.md L567: *"the surface must
+    // not offer a path that the schema will refuse."* D-081 moved the edge one
+    // state EARLIER, never one later — `approved` is the boundary, and a
+    // refusal offered on anything from there on is a button that answers 409.
+    for (const state of ['approved', 'dispatching', 'notice_active',
+                         'withdrawn', 'rejected', 'notice_resolved']) {
+      const { container, unmount } = await withRefuse(pending({ state }))
+      expect(container.querySelector('.refuseact')).toBeNull()
+      expect(container.textContent).not.toContain('Hold to refuse')
+      unmount()
+    }
+  })
+
+  it('offers the refusal even when the consequence CANNOT be counted',
+     async () => {
+    // THE ASYMMETRY, and it runs the honest way: §5.2 forbids SIGNING what
+    // cannot be stated in people, so the signature disappears — but nobody is
+    // reached by a no, and a human may refuse a notice the machine cannot
+    // even count. A refusal gated on the count would let an uncountable
+    // notice sit forever, which is the exact defect D-078 names.
+    const { container } = await withRefuse(pending({ recipient_count: null }))
+    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
+      .toBeNull()
+    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+  })
+})
+
+describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () => {
+  it('refuses to arm without a typed reason', async () => {
+    const { container } = await withRefuse(pending())
+    const btn = container.querySelector('.refuseact .signhold') as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    fireEvent.change(container.querySelector('.refuseact .reasonin')!,
+                     { target: { value: 'the draft names the wrong building' } })
+    expect((container.querySelector('.refuseact .signhold') as HTMLButtonElement)
+      .disabled).toBe(false)
+  })
+
+  it('keeps its own reason — the signature\'s words never become the NO\'s',
+     async () => {
+    // **THE COVENANT POINT ON THE SURFACE.** The reason the record seals is
+    // the reason the drafter is owed for the REFUSAL. One shared input would
+    // let a half-typed approval reason ("the outage affects Cadwell Commons")
+    // become the sealed sentence explaining why the notice was refused — a
+    // false record composed out of a UI convenience.
+    const { container } = await withRefuse(pending())
+    fireEvent.change(container.querySelector('.theact:not(.refuseact) .reasonin')!,
+                     { target: { value: 'the outage affects Cadwell Commons' } })
+    const no = container.querySelector('.refuseact .reasonin') as HTMLInputElement
+    expect(no.value).toBe('')
+    expect((container.querySelector('.refuseact .signhold') as HTMLButtonElement)
+      .disabled).toBe(true)
+  })
+
+  it('commits NOTHING on an early release', async () => {
+    const { container, calls } = await withRefuse(pending())
+    fireEvent.change(container.querySelector('.refuseact .reasonin')!,
+                     { target: { value: 'too quick' } })
+    const btn = container.querySelector('.refuseact .signhold')!
+    fireEvent.pointerDown(btn)
+    expect(btn.className).toContain('holding')
+    fireEvent.pointerUp(btn)
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(calls.filter((c) => c.url.includes('/reject'))).toHaveLength(0)
+  })
+
+  it('a full hold POSTS a reason and NOTHING that names a refuser', async () => {
+    const { container, calls } = await withRefuse(pending())
+    fireEvent.change(container.querySelector('.refuseact .reasonin')!,
+                     { target: { value: 'the draft names the wrong building' } })
+    fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
+    const post = await waitFor(() => {
+      const c = calls.find((x) => x.url.includes('/reject'))
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toContain(`/notices/${N1}/reject`)
+    expect(post.init!.method).toBe('POST')
+    const body = JSON.parse(String(post.init!.body))
+    expect(body).toEqual({ reason: 'the draft names the wrong building' })
+    // THE LOAD-BEARING NEGATIVE: no refuser rides the body. The name is the
+    // session's, and the server FORBIDS a body that carries one.
+    expect(JSON.stringify(body)).not.toContain(SEAT.handle)
+  })
+
+  it('never refuses on Enter — pointer-hold or Space-hold only', async () => {
+    const { container, calls } = await withRefuse(pending())
+    fireEvent.change(container.querySelector('.refuseact .reasonin')!,
+                     { target: { value: 'a reason' } })
+    const btn = container.querySelector('.refuseact .signhold')!
+    fireEvent.keyDown(btn, { key: 'Enter' })
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(calls.filter((c) => c.url.includes('/reject'))).toHaveLength(0)
+    expect(btn.className).not.toContain('holding')
+  })
+
+  it('carries the SAME safety ring and the SAME 900ms clock', async () => {
+    // §7.5's law reaches the refusal because the founder said EQUAL: the ring
+    // is marked `data-safety-motion` so the reduced-motion block cannot cut
+    // it, and the clock that commits is the one constant the drawn-clock
+    // guard holds to `--dur-hold-sign`.
+    const { container } = await withRefuse(pending())
+    const ring = container.querySelector('.refuseact .holdring')!
+    expect(ring.hasAttribute('data-safety-motion')).toBe(true)
+    expect(HOLD_MS).toBe(900)
+  })
+
+  it('names the human who will refuse, on the button itself', async () => {
+    const { container } = await withRefuse(pending())
+    const small = container.querySelector('.refuseact .signhold small')!
+    expect(small.textContent).toContain('Dean Rivera')
+    expect(small.textContent).toContain('reason required')
+    expect(small.textContent).toContain('sealed')
+  })
+
+  it('offers NO refusal at all when no one is at the seat', async () => {
+    const { container } = await withRefuse(pending(), null)
+    // the PANEL is still there and says why (SignPanel's shape) — asserted so
+    // this negative cannot pass by the whole act having been deleted.
+    const panel = container.querySelector('.refuseact')!
+    expect(panel).toBeTruthy()
+    expect(panel.querySelector('.signhold')).toBeNull()
+    expect(panel.querySelector('.reasonin')).toBeNull()
+    expect(panel.textContent).toContain('Asking is free')
+  })
+
+  it('CLAIMS NO DELIVERY — the record carries the reason, not the drafter',
+     async () => {
+    // DON'T 4, on the other exit. `reject_notice` seals the reason into the
+    // chain; NOTHING in the product tells the drafter. A weight-note reading
+    // "the drafter is told why" would be this surface inventing a
+    // notification that does not exist.
+    const { container } = await withRefuse(pending())
+    const note = container.querySelector('.refuseact .wnote')!
+    expect(note.textContent).toContain('The hold is the weight')
+    expect(note.textContent).toContain('on the record')
+    expect(note.textContent).not.toContain('told')
+  })
+
+  it('shows the server\'s refusal, quietly, and the notice stays', async () => {
+    const calls: Array<{ url: string }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string) => {
+      calls.push({ url: String(url) })
+      const refusing = String(url).includes('/reject')
+      const detail = 'notice … is \'approved\' and reject moves only from '
+        + 'pending_approval — the statespec\'s own edge, not a preference'
+      return Promise.resolve(new Response(
+        JSON.stringify(refusing ? { detail } : notices([pending()])),
+        { status: refusing ? 409 : 200,
+          headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.refuseact .signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.refuseact .reasonin')!,
+                     { target: { value: 'a reason' } })
+    fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.refuseact .refused')).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    // the server's own sentence, not narrowed — and never the alarm register.
+    expect(container.querySelector('.refuseact .refused')!.textContent)
+      .toContain('the statespec')
+    expect(container.querySelector('.breakage')).toBeNull()
+    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+  })
+
+  it('gives the second act its OWN ids — one label, one input', async () => {
+    // **THE TWO ACTS SHARE EVERY ATOM, SO THEY SHARE EVERY `id` SHAPE**, and
+    // a refusal reusing the signature's `htmlFor`/`aria-describedby` ships a
+    // page where one label names two inputs and one weight-note describes two
+    // buttons — on the panel where the operator must know which act they are
+    // about to take.
+    //
+    // **AND AXE DOES NOT CATCH IT. THAT IS DRIVEN, NOT ASSUMED.** The
+    // sabotage was applied (both panels re-pointed at `why-`/`weight-`) and
+    // axe-core 4.12.1 stayed GREEN: `duplicate-id` and `duplicate-id-active`
+    // are deprecated and ship `enabled: false`, and `duplicate-id-aria` did
+    // not run on the rendered panel at all (a probe found it in neither
+    // `passes` nor `inapplicable`). The axe witness below is real and it is
+    // NOT this property's guard — this is.
+    const { container } = await withRefuse(pending())
+    const ids = [...container.querySelectorAll('.reasonin')]
+      .map((i) => i.id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(2)
+    const labels = [...container.querySelectorAll('label.reasonlabel')]
+      .map((l) => l.getAttribute('for'))
+    expect(new Set(labels)).toEqual(new Set(ids))
+    const described = [...container.querySelectorAll('.signhold')]
+      .map((b) => b.getAttribute('aria-describedby'))
+    expect(described).toHaveLength(2)
+    expect(new Set(described).size).toBe(2)
+    // …and each really points at a note that is on the page: distinct ids
+    // pointing at nothing would satisfy the counts above and help nobody.
+    for (const id of described) {
+      expect(container.querySelector(`#${id}`)).toBeTruthy()
+    }
+  })
+
+  it('finds no axe violation with BOTH exits on the panel', async () => {
+    // The necessary layer, never the sufficient one — the second act adds a
+    // second labelled input, a second button and a second describedby, and
+    // none of them introduces a violation the first did not have.
+    const { container } = await withRefuse(pending())
+    const result = await axe.run(container, {
+      resultTypes: ['violations', 'incomplete'],
+    })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
 })

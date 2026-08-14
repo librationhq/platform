@@ -11,8 +11,8 @@ renderings. These are the acts.
 
 **THE EDGES ARE THE STATESPEC'S, NOT MINE**, quoted from `model.py`:
 resolve and expire from `notice_active` only — "the honest lifecycle end;
-its audience is SERVED"; withdraw from draft/pending_approval and reject
-from pending_approval — "§5.9 (B-4): … a DRAFT-side terminal; terminates
+its audience is SERVED"; withdraw AND reject (since D-081) both from
+draft/pending_approval — "§5.9 (B-4): … a DRAFT-side terminal; terminates
 the draft, NEVER the audience obligation."
 
 **EVERY ENDING IS A NAMED HUMAN'S ACT WITH A REASON**, in
@@ -66,8 +66,18 @@ _ACTS = {
     "expire": ("notice.expired", ("notice_active",), "expired", True, False),
     "withdraw": ("notice.withdrawn", ("draft", "pending_approval"),
                  "withdrawn", False, False),
-    "reject": ("notice.rejected", ("pending_approval",), "rejected", False,
-               False),
+    # D-081 (founder, 2026-08-14): **WIDEN REFUSE TO MATCH SIGN.** Reject left
+    # `pending_approval` alone until this line — a state whose only non-test
+    # writer is `reassess.py:196`, in a function with no caller — while
+    # `record_approval` has always moved a `draft` too. On a real drafted
+    # notice a human could SIGN and not REFUSE: the named-human seat had ONE
+    # exit, which is a ratchet with a delay. The from-states are now byte-
+    # identical to `withdraw`'s above, which is what §5.9 B-4 has always said
+    # they are — both are DRAFT-side terminals, and its own prose speaks of "a
+    # no-longer-needed or REJECTED DRAFT". `rows_may_exist` stays False: the
+    # draft-side guard is unchanged and now covers the draft leg too.
+    "reject": ("notice.rejected", ("draft", "pending_approval"), "rejected",
+               False, False),
     # THE APPROVED-SIDE WITHDRAWAL (safety fork #1, founder ruling
     # 2026-08-12): a NAMED HUMAN ends an approved-but-undispatched notice, so
     # a wrong approval is RECALLABLE before it flies. It seals the SAME
@@ -254,8 +264,11 @@ def withdraw_notice(conn, *, tenant_id: str, notice_id: str,
 
 def reject_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                   reason: str) -> dict:
-    """pending_approval → rejected: the approver declines, with the
-    reason the covenant owes the drafter."""
+    """draft/pending_approval → rejected: the approver declines, with the
+    reason the covenant owes the drafter. Since D-081 the from-states are
+    the SIGNATURE's — the machine drafts, so refusing to sign a MACHINE's
+    draft is precisely what "the approver declines" means, and the seat's
+    two exits finally leave from the same place."""
     return _end_notice(conn, tenant_id=tenant_id, notice_id=notice_id,
                        actor_ref=actor_ref, reason=reason, act="reject")
 

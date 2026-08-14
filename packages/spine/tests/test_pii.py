@@ -22,6 +22,7 @@ from packages.spine import pii  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
+from packages.spine.understand.runs import Prompt  # noqa: E402
 
 T = db_util.TENANT
 
@@ -239,6 +240,68 @@ class PiiPipelineTest(unittest.TestCase):
         except Exception:
             pass  # any downstream abstain is fine; the precondition passed
         self.assertTrue(calls, "the fictional prompt must reach the model")
+
+    # ── C5-3 · THE SYSTEM TURN IS A PROMPT TOO ────────────────────────
+    def test_the_SYSTEM_TURN_is_CHECKED_and_the_raise_NAMES_WHICH_HALF(self):
+        """**THE SPLIT COULD HAVE OPENED A HOLE STRAIGHT THROUGH THIS
+        GUARD.** `assert_no_person_data` walks a `{label: str}` map, and
+        a `Prompt` is a two-string tuple: the standing instruction is
+        bytes bound for the wire exactly like the user turn, and a check
+        that saw only one half would let a builder that pastes a contact
+        into the standing instruction sail past the one precondition
+        that exists to stop it.
+
+        Both halves are checked, and the label names WHICH — while the
+        message still never echoes the value.
+
+        SABOTAGE DRIVEN: dropping the `.system` entry from
+        `pipeline._pii_view` REDS this; the user-turn half of the pair
+        below stays green, which is what makes it isolating.
+        """
+        for half, prompt in (
+                ("system", Prompt(f"you may write to {_REAL_EMAIL}", "clean")),
+                ("user", Prompt("clean", f"call me on {_REAL_PHONE}"))):
+            with self.subTest(half):
+                self.setUp()
+                prompts = {s: f"prompt for {s}" for s in C.STEPS}
+                prompts["u2"] = prompt
+
+                def spy(step, p, on_progress):
+                    raise AssertionError("the model was called with "
+                                         "person-data upstream")
+
+                with self.assertRaises(pii.PersonalDataInPrompt) as caught:
+                    self._run(prompts, spy)
+                self.assertIn(f"u2.{half}", str(caught.exception))
+                self.assertNotIn(_REAL_EMAIL, str(caught.exception))
+                self.assertNotIn(_REAL_PHONE, str(caught.exception))
+                self.assertEqual(
+                    self._scalar("SELECT base FROM spine.cards WHERE "
+                                 "tenant_id = %s AND card_id = %s",
+                                 T, self.card), "received")
+
+    def test_a_CLEAN_SPLIT_PROMPT_reaches_the_model_as_TWO_TURNS(self):
+        """The mirror, and the proof the check is not simply refusing
+        every `Prompt` it cannot read."""
+        seen = []
+
+        def spy(step, prompt, on_progress):
+            seen.append(prompt)
+            on_progress()
+            return {"rationale": "because", "confidence": 0.8,
+                    "campus_relevant": True, "emergency_like": False,
+                    "person_implicating": False}
+
+        prompts = {s: Prompt("standing instruction", f"{_FICTIONAL} — {s}")
+                   for s in C.STEPS}
+        try:
+            self._run(prompts, spy)
+        except pii.PersonalDataInPrompt:  # pragma: no cover
+            self.fail("a fictional-register split prompt was wrongly refused")
+        except Exception:
+            pass
+        self.assertTrue(seen)
+        self.assertIsInstance(seen[0], Prompt)
 
 
 if __name__ == "__main__":

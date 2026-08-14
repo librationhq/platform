@@ -176,8 +176,16 @@ class PipelineTest(unittest.TestCase):
             "SELECT literal, payload FROM spine.event_staging "
             "WHERE card_id = %s AND literal = 'understand.abstained'",
             self.card)]
-        self.assertEqual([p["step"] for p in rows], ["u6"])
-        self.assertEqual(rows[0]["cause"], "low_confidence")
+        # **C5-5 ADDED A SECOND ABSTAINED ROW AND IT IS NOT THIS TEST'S
+        # SUBJECT.** U5 is no longer dispatched at all, so it stages its
+        # own honest `understand.abstained`. Pinning BOTH by name is
+        # stricter than the old positional list: the declination's cause
+        # is still asserted exactly, and the skip can never drift into
+        # looking like one.
+        by_step = {p["step"]: p for p in rows}
+        self.assertEqual(sorted(by_step), ["u5", "u6"])
+        self.assertEqual(by_step["u6"]["cause"], "low_confidence")
+        self.assertEqual(by_step["u5"]["cause"], "not_dispatched")
         # THE MODEL'S WORDS STILL NEVER REACH THE UNERASABLE ROW (W5-1):
         # `detail` is prose and is withheld exactly as it is for every
         # abstention the runner writes.
@@ -207,7 +215,15 @@ class PipelineTest(unittest.TestCase):
         self.assertFalse(health.is_open,
                          "the circuit opened against a provider that "
                          "answered every call")
-        self.assertEqual(len(out["degraded"]), 7)
+        # NAMED, NOT COUNTED. The count was 7 while U5 was still
+        # dispatched and declined with the rest; C5-5 stops dispatching
+        # it, and its structural skip is deliberately NOT a degradation
+        # (`_structurally_skipped`). Listing the steps says which six and
+        # why the seventh is absent — a bare count could have absorbed a
+        # real step going missing.
+        self.assertEqual(sorted(out["degraded"]),
+                         ["u2", "u3", "u4", "u6", "u7", "u8"])
+        self.assertTrue(P._structurally_skipped(out["claims"]["u5"]))
 
     # ── the liveness window ───────────────────────────────────────────
     def test_a_provider_that_PROGRESSES_then_goes_SILENT_is_not_carried_to_the_backstop(self):
@@ -746,12 +762,18 @@ class PipelineTest(unittest.TestCase):
             out = self._run(call)
         finally:
             P.BUDGETS["first_progress_seconds"] = 4.0
-        for step in ("u3", "u4", "u5"):
+        for step in ("u3", "u4"):
             self.assertIsInstance(
                 out["claims"][step], C.Abstained,
                 f"{step} first-tokened at 0.9s against a 0.4s budget and "
                 "was accepted — the budget bound only the first step")
             self.assertEqual(out["claims"][step].cause, "first_progress")
+        # **U5 CANNOT WITNESS A BUDGET IT NEVER SPENDS** (C5-5): it is no
+        # longer dispatched, so its abstention is structural rather than
+        # late. Asserted rather than dropped, so this loop shrinking by
+        # one step can never hide a step that stopped being bound.
+        self.assertEqual(out["claims"]["u5"].cause, "not_dispatched")
+        self.assertEqual(out["claims"]["u5"].failure_kind, P.NO_INPUT_KIND)
 
     def test_an_INSTANT_failure_is_a_TRANSPORT_ERROR_not_a_fabricated_timeout(self):
         # A client raising before its first token was sealed
@@ -1288,6 +1310,279 @@ class PipelineTest(unittest.TestCase):
             self.card)]
         self.assertIn("understand.pipeline_degraded", literals)
         self.assertNotIn("understand.pipeline_completed", literals)
+
+    # ── C5-5 · U5 IS SKIPPED UNTIL RECALL EXISTS ──────────────────────
+    def test_U5_IS_NEVER_ASKED_and_the_ROW_SAYS_SO(self):
+        """Founder ruling C5-5: *"There is no pgvector search, no
+        episodic store, no rule keys — so the step abstains structurally
+        with an honest seal ('no candidate list was available') and costs
+        NOTHING, rather than paying for a model call on a question the
+        system cannot ask."*
+
+        The step was dispatched on every card, and the only answer it
+        could give was an empty list it had never been given the means to
+        fill.
+
+        SABOTAGE DRIVEN: emptying `STEPS_WITHOUT_AN_INPUT` — i.e. the
+        shape at tip `d672168` — REDS this on U5 reaching the fake.
+        """
+        asked = []
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            asked.append(step)
+            return _claim(step)
+
+        out = self._run(call)
+        self.assertNotIn("u5", asked, "U5 was PAID FOR on a question the "
+                                      "system cannot ask")
+        self.assertEqual(sorted(asked), ["u1", "u2", "u3", "u4", "u6", "u7",
+                                         "u8"])
+        # THE SEAL IS HONEST, AND IT IS STILL THERE. A skipped step that
+        # sealed nothing would leave the record silent about a step the
+        # DAG contains.
+        u5 = out["claims"]["u5"]
+        self.assertIsInstance(u5, C.Abstained)
+        self.assertEqual(u5.cause, "not_dispatched")
+        self.assertEqual(u5.failure_kind, P.NO_INPUT_KIND)
+        self.assertEqual(u5.detail, "no candidate list was available")
+        row = self._q("SELECT tokens_in, tokens_out, latency_ms, output "
+                      "FROM spine.ai_runs WHERE card_id = %s AND step = 'u5'",
+                      self.card)[0]
+        self.assertEqual(row[:3], (None, None, None),
+                         "a step that never left the process billed tokens "
+                         "or claimed a latency")
+        # `failure_kind` SURVIVES the seal (it is not prose), so the
+        # unerasable row can tell this apart from the OS refusing a
+        # thread — which shares the cause word.
+        self.assertEqual(row[3]["failure_kind"], P.NO_INPUT_KIND)
+
+    def test_a_SKIPPED_U5_neither_DEGRADES_the_pass_nor_PULLS_A_HUMAN(self):
+        """**THE LOAD-BEARING HALF.** `_needs_an_operator` returns True
+        for ANY abstention and `degraded` collects every one, so a U5
+        that abstains on every card would route EVERY card in the system
+        to `triage_review`, make `pipeline_completed` unreachable, and
+        publish an outage word (`not_dispatched` is in
+        `card_triage_signals`' §5.1a(iv) set) in the record of every
+        healthy pass.
+
+        SABOTAGE DRIVEN: deleting the `_structurally_skipped` guard from
+        `_needs_an_operator` REDS the route; deleting it from the
+        `degraded` append REDS the literal and `steps_degraded`.
+        """
+        def call(step, prompt, on_progress):
+            on_progress()
+            return _claim(step)
+
+        out = self._run(call)
+        self.assertEqual(out["route"], "continue")
+        self.assertEqual(out["degraded"], [])
+        self.assertEqual(out["causes"], [])
+        payload = self._q(
+            "SELECT payload FROM spine.event_staging WHERE card_id = %s "
+            "AND literal = 'understand.pipeline_completed'", self.card)[0][0]
+        self.assertEqual(payload["steps_degraded"], [])
+        self.assertIs(payload["needs_operator"], False)
+        # AND THE OUTAGE WORD IS NOT IN THE RECORD OF A HEALTHY PASS.
+        # `card_triage_signals` floors an LEP card once four steps
+        # degrade, so a free +1 on every card would push three real
+        # failures over §5.1a(iv)'s line.
+        self.assertNotIn("cause", payload)
+
+    def test_a_REAL_not_dispatched_STILL_degrades_and_routes(self):
+        """The NEGATIVE the exclusion owes. `not_dispatched` also means
+        the OS refused a thread — a genuine failure that must still
+        reach a human. The guard reads the (cause, failure_kind) PAIR
+        for exactly this reason.
+
+        SABOTAGE DRIVEN: widening `_structurally_skipped` to
+        `claim.cause == "not_dispatched"` alone REDS this — the thread
+        refusal is silently swallowed and the card sails through as
+        `continue`.
+        """
+        real = C.Abstained(cause="not_dispatched")
+        self.assertFalse(P._structurally_skipped(real))
+        self.assertTrue(P._needs_an_operator({"u3": real}, {}))
+        skip = C.Abstained(cause="not_dispatched",
+                           failure_kind=P.NO_INPUT_KIND)
+        self.assertTrue(P._structurally_skipped(skip))
+        self.assertFalse(P._needs_an_operator({"u5": skip}, {}))
+
+    def test_the_SKIP_is_decided_BEFORE_the_CIRCUIT_is_ASKED(self):
+        """ORDER OF OPERATIONS, and what it decides is what the
+        unerasable row SAYS. Placed after `health.admit()`, a skipped
+        step takes the circuit's answer instead of its own: on a
+        half-open round U5 seals `breaker_open` — a word in
+        `card_triage_signals`' §5.1a(iv) OUTAGE set — for a step nobody
+        was ever going to ask.
+
+        **THE PROBE-ORPHAN HAZARD IS NOT WITNESSED HERE BECAUSE IT IS
+        NOT CONSTRUCTIBLE, AND THIS DOCSTRING SAID OTHERWISE UNTIL IT
+        WAS DRIVEN.** `admit` spends the single half-open token, and a
+        stranded token is the harm `release_probe` undoes — but U5 is
+        the LAST member of round 2, so `u2` always takes the probe
+        first and U5 can never hold it. What this test drives is the
+        CAUSE WORD, not the token.
+
+        SABOTAGE DRIVEN: moving the `STEPS_WITHOUT_AN_INPUT` check below
+        `health.admit()` REDS this — U5's row reads `breaker_open`.
+        """
+        health = P.ProviderHealth()
+        health.opened_at = health.clock() - BREAKER_OPEN - 1
+        before = health.probing
+        self.assertFalse(before)
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            return _claim(step)
+
+        # Round 2 is where U5 lives, and a half-open round refuses every
+        # sibling after the one that takes the probe. U5 must not be
+        # among them: it was never going to be asked.
+        self._run(call, health=health)
+        self.assertNotIn("u5", [r[0] for r in self._q(
+            "SELECT step FROM spine.ai_runs WHERE card_id = %s AND "
+            "output->>'cause' = 'breaker_open'", self.card)],
+            "the skipped step sealed an OUTAGE word for a question the "
+            "system was never going to ask")
+
+    def test_RECALL_HAS_NO_PRODUCER_and_this_REDS_the_DAY_ONE_LANDS(self):
+        """**THE PIN THAT MAKES THE SWITCH UN-ROTTABLE.** C5-5 ends *"It
+        turns on when recall lands."* A constant cannot notice that
+        happening, and a `recall=` seam with zero producers would be an
+        invented shape guessing at a design nobody has ruled. So the
+        measurement itself is the guard: §5.1 gives U5 *"pgvector recall
+        over episodic store + rule keys"*, and the day any of that
+        appears in a migration THIS test REDS and names the one line to
+        change.
+
+        Note the container image is already `pgvector/pgvector:pg18` —
+        the extension is AVAILABLE and simply never created, so this
+        scans for the migration that would use it, not for the image.
+        """
+        found = []
+        for mig in sorted((pathlib.Path(__file__).resolve().parents[3]
+                           / "db" / "migrations").glob("[0-9]*.sql")):
+            body = strip_comments(mig.read_text()).lower()
+            for token in ("extension vector", "extension if not exists vector",
+                          "vector(", "episodic", "halfvec", "ivfflat", "hnsw"):
+                if token in body:
+                    found.append((mig.name, token))
+        self.assertEqual(
+            found, [],
+            "A RECALL PRODUCER HAS LANDED — U5 has an input now. Delete "
+            "'u5' from `pipeline.STEPS_WITHOUT_AN_INPUT` (and re-record "
+            "the golden set), then delete this assertion's premise: "
+            f"{found!r}")
+        self.assertEqual(P.STEPS_WITHOUT_AN_INPUT, frozenset({"u5"}),
+                         "the skip set changed without this pin moving")
+
+    # ── C5-6 · NO QUESTION WHEN THEY MAY BE IN DANGER ─────────────────
+    def test_a_CLARIFYING_QUESTION_under_a_DANGER_SIGNAL_is_REFUSED(self):
+        """Founder ruling C5-6: *"one question or none; and `null` — ask
+        nothing — when the person may be in danger. A clarifying question
+        is the wrong act for someone in a stairwell."*
+
+        The prompt half can only ASK. This refuses, so the question never
+        becomes a claim an operator could approve into
+        `notice.clarify_sent`.
+
+        Each of the three signals is driven ALONE, so no one of them can
+        be carrying the others.
+
+        SABOTAGE DRIVEN: deleting the
+        `_no_question_when_they_may_be_in_danger` call from the seal loop
+        REDS all three; dropping any single term from `_may_be_in_danger`
+        REDS that term's subTest and leaves the other two green.
+        """
+        cases = {
+            "u1.emergency_like": ("u1", {"emergency_like": True}),
+            "u4.urgency=urgent": ("u4", {"urgency": "urgent"}),
+            "u4.urgency=critical": ("u4", {"urgency": "critical"}),
+        }
+        for name, (signal_step, over) in cases.items():
+            with self.subTest(name):
+                self.setUp()                     # a fresh card per case
+
+                def call(step, prompt, on_progress, _s=signal_step, _o=over):
+                    on_progress()
+                    if step == "u6":
+                        return _claim("u6", drafted_question=(
+                            "Which floor are you on?"))
+                    if step == _s:
+                        return _claim(step, **_o)
+                    return _claim(step)
+
+                out = self._run(call)
+                u6 = out["claims"]["u6"]
+                self.assertIsInstance(
+                    u6, C.Abstained,
+                    "a clarifying question survived a danger signal")
+                self.assertEqual(u6.cause, "invalid_output")
+                self.assertEqual(u6.failure_kind, "clarify_under_danger")
+                # AND THE UNERASABLE ROW SAYS WHICH REFUSAL THIS WAS —
+                # otherwise it reads as an ordinary schema failure.
+                row = self._q("SELECT output FROM spine.ai_runs WHERE "
+                              "card_id = %s AND step = 'u6'", self.card)[0][0]
+                self.assertEqual(row["failure_kind"], "clarify_under_danger")
+                self.assertNotIn("drafted_question", row)
+                self.assertEqual(out["route"], "triage_review")
+
+    def test_SAFETY_ADJACENT_ALONE_is_NOT_DANGER_and_the_QUESTION_SURVIVES(self):
+        """**THE NEGATIVE CONTROL, AND IT IS THE ONE THE GOLDEN CASE
+        WROTE.** `safety_adjacent` was in the danger predicate for one
+        run. It reads *"a person's safety is anywhere NEAR this"*, its
+        own ratified instruction is "lean toward true", and it answers
+        Q-38's question — may a notice override a routine opt-out — not
+        this one.
+
+        The shape below is `golden/aspen_elevator.json` exactly:
+        `safety_adjacent: true`, `urgency: elevated`, and the drafted
+        question *"How long has the elevator been out?"* — a kind and
+        useful thing to ask a person waiting for a lift, who is not in a
+        stairwell. The committed case routed `triage_review` against its
+        expected `continue`, which is how the over-read was caught.
+
+        SABOTAGE DRIVEN: putting `safety_adjacent` back into
+        `_may_be_in_danger` REDS this AND reds
+        `test_replay.GoldenSetTest`.
+        """
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u6":
+                return _claim("u6", drafted_question=(
+                    "How long has the elevator been out?"))
+            if step == "u4":
+                return _claim("u4", urgency="elevated", safety_adjacent=True)
+            return _claim(step)
+
+        out = self._run(call)
+        u6 = out["claims"]["u6"]
+        self.assertIsInstance(u6, C.U6MissingInfo)
+        self.assertEqual(u6.drafted_question,
+                         "How long has the elevator been out?")
+        self.assertEqual(out["route"], "continue")
+
+    def test_ASKING_NOTHING_under_danger_is_the_RULED_ANSWER_not_a_refusal(self):
+        """`null` IS the ruling. A U6 that returns no question on a
+        dangerous card must sail through as a lawful claim — refusing it
+        too would punish the model for obeying."""
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u1":
+                return _claim("u1", emergency_like=True)
+            if step == "u6":
+                return _claim("u6", missing=["which lift"])
+            return _claim(step)
+
+        out = self._run(call)
+        self.assertIsInstance(out["claims"]["u6"], C.U6MissingInfo)
+        self.assertIsNone(out["claims"]["u6"].drafted_question)
+
+
+#: `BREAKER["open_seconds"]` at import time — read once so a test that
+#: arms a half-open circuit cannot drift from the module's own value.
+BREAKER_OPEN = P.BREAKER["open_seconds"]
 
 
 if __name__ == "__main__":

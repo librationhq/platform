@@ -39,9 +39,10 @@ construction and the recordings live where the PII lint can see them.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import pathlib
+
+from packages.spine.understand.runs import prompt_hash
 
 
 class RecordingMissing(RuntimeError):
@@ -61,14 +62,23 @@ class RecordingStale(RuntimeError):
     """
 
 
-def prompt_fingerprint(prompt: str) -> str:
+def prompt_fingerprint(prompt) -> str:
     """The same digest `runs.prompt_hash` seals, in hex.
 
     Deliberately the SAME function, not a second one that happens to
     agree today: a transcript keyed by a digest the store does not use
     could drift from the sealed record without either side noticing.
+
+    **AND IT SAID THAT WHILE BEING A SECOND ONE.** This re-implemented
+    `sha256(prompt.encode())` inline — agreeing with `runs.prompt_hash`
+    by coincidence of two identical bodies, which is exactly the drift
+    the sentence above forbids. The system turn (C5-3) is what turned
+    the latent duplication into a real one: `prompt_hash` grew a
+    two-turn form, this did not, and a `Prompt` here would have died on
+    `.encode` — or worse, silently keyed a transcript to the person's
+    words alone. It now CALLS the sealing function.
     """
-    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+    return prompt_hash(prompt).hex()
 
 
 def load_transcript(path: pathlib.Path) -> dict:
