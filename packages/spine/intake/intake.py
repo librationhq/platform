@@ -51,6 +51,30 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
         raise ValueError(f"unknown source_channel {source_channel!r}")
     if verification_tier not in _ALLOWED_TIERS:
         raise ValueError(f"unknown verification_tier {verification_tier!r}")
+    # **A WHITESPACE REF IS NOBODY, AND IT REACHED THIS FUNCTION FROM THE
+    # OPEN NET.** `reporter_ref or "anonymous"` (below, and again at the DEK
+    # envelope) defaulted None and "" and passed "   " straight through —
+    # whitespace is truthy. Both intake surfaces are client-reachable with
+    # it: `api/app.py`'s `reporter_ref` has no pattern, and `from_number`'s
+    # `min_length=5` is satisfied by five spaces.
+    #
+    # It became load-bearing the day `store/fold.py` began REFUSING a
+    # `report.received` with no human in it: a blank-but-truthy ref made the
+    # report COMMIT to `spine.reports` while its seal quarantined forever —
+    # and a later `quarantine.readmitted` would seal, leaving the chain
+    # holding a named human's reversal of a report it has no record ever
+    # arrived. **Refusing the report is not the alternative** — this
+    # function's own floor-upward rule forbids sending a real member's
+    # report down the poison branch over its form.
+    #
+    # NORMALISED ONCE, HERE, so all three consumers agree: the sealed
+    # actor, the DEK envelope's `person_ref` (keyed per person×class×card —
+    # a salt filed under "   " is filed under nobody), and the
+    # `spine.reports` column, which now records NULL rather than blanks.
+    # This is the upstream guard the other seven human-act literals already
+    # have, and it is what makes `store/fold.py`'s claim about this literal
+    # true.
+    reporter_ref = (reporter_ref or "").strip() or None
     # §5.0's Report schema names provenance{source, chain, time}. The
     # shape is enforced HERE, at the seal boundary, because every caller
     # is a channel adapter and the sealed record must carry the law's

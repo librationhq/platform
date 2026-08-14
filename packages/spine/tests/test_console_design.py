@@ -784,15 +784,20 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         one layer up.
 
         The totality premise is real but secondary, and it is MEASURED
-        rather than asserted: there are exactly THREE composition sites —
+        rather than asserted: there are exactly FIVE composition sites —
         `damper.py`'s `undrainable intake_overflow row: <ExceptionType>` and
         `store/fold.py`'s `unfoldable staging row: <Type>`, both with an
-        UNBOUNDED `type(exc).__name__` tail, plus `damper.py`'s fixed `queue
-        row names no usable source_channel`. A map over the two PREFIXES and
-        the one fixed string IS buildable, so "no lexicon can be total" does
-        not close this by itself. What it does establish is what such a map
-        would drop: the TAIL — the exception class, the most diagnostic
-        token on the row — while the mapped stem reads authoritative.
+        UNBOUNDED `type(exc).__name__` tail; `damper.py`'s fixed `queue
+        row names no usable source_channel`; and `store/fold.py`'s `human-act
+        literal without its human: <literal>` and `_actor is not {type,
+        ref}: <literal>` (the F5 cure, 2026-08-15), whose tails are BOUNDED
+        by 0002's closed literal table. A map over the
+        two PREFIXES, the fixed string and the bounded family IS buildable,
+        so "no lexicon can be total" does not close this by itself. What it
+        does establish is what such a map would drop: the TAIL — the
+        exception class, or the literal naming WHICH act lost its human, the
+        most diagnostic token on the row — while the stem reads
+        authoritative.
         (`test_console_lexicon.py` cannot reach this string either way: its
         claim is totality over a CLOSED set, and this is not one.)
 

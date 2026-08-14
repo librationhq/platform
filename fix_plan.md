@@ -265,6 +265,54 @@ sorted; checked items are pruned once their proof is in the record.*
 > twice) without a separate fresh door — said plainly, per §21's disclosure
 > rather than silently classed as doored.
 >
+> **✅ F5's OWED CURE LANDED (this commit; door REFUSED once, and its
+> gravest finding was a regression MY cure would have shipped): THE FOLD
+> REFUSES TO INVENT A HUMAN.**
+> A `HUMAN_ACT_LITERALS` member staged with no `_actor` — or claiming
+> `human` while naming nobody — is QUARANTINED under a reason naming the
+> defect, never sealed misattributed. The set was DERIVED, not freehanded:
+> all 18 production staging sites swept (the door re-derived independently
+> — 18=18, no indirect staging anywhere), 8 human-act, 4 mixed excluded
+> with every machine leg cited, the rest honestly the machine's. The law
+> the maker shipped and the door CONFIRMED against the confession
+> machinery's own witness: **the fold refuses its own INVENTION, never a
+> producer's explicit declaration** — §5.6's boundary depends on a
+> machine-actored correction folding so it can refuse it downstream.
+> **⚑ THE DOOR'S BLOCKING FIND: THE CURE WOULD HAVE QUARANTINED A REAL
+> MEMBER'S REPORT.** `intake.py`'s reporter default (`reporter_ref or
+> "anonymous"`) passes WHITESPACE (truthy), and both intake surfaces accept
+> it (no strip/pattern; five spaces satisfy from_number's min_length). So a
+> member's report would COMMIT to the queue while its `report.received`
+> seal quarantined FOREVER — and a later re-admission would seal its
+> reversal while the thing reversed never sealed. CURED AT THE ENTRY GUARD,
+> wider than the door asked, for a measured reason: `reporter_ref` had
+> THREE consumers with the same bug — the sealed actor, the reports column,
+> and **the DEK envelope's `person_ref` (a salt filed under "   " is filed
+> under NOBODY)**. One normalization makes all three agree. The API models
+> deliberately do NOT strip: rejecting an emergency message over its FORM
+> would poison a real member's report — the seal boundary carries it as
+> `anonymous`, honestly.
+> **⚑ THE PIN'S SECOND TOOTH WAS ONE TOKEN WIDE** — `count('"human"')`,
+> evaded by single quotes, `dict()` kwargs, a bound constant, and (its own
+> docstring's named example!) a new `_ACTS` entry. Cured both halves: the
+> lifecycle members are now DERIVED FROM `_ACTS` BY CONSTRUCTION, and the
+> scan is AST-based — all four evasions re-driven to RED, and the residual
+> ceiling DISCLOSED BY NAME (a spelling this module never uses; an imported
+> value) rather than claimed closed.
+> **ALSO CURED:** the `_actor` SHAPE clause (an extra key sealed a row the
+> shipped verifier calls broken — now refused for EVERY literal, zero
+> measured blast radius) · the docstring that promised a "human
+> reconciliation" path that does not exist (now: preserved, visible,
+> TERMINAL — and the pager + re-staging route DOCKETED as owed, with why
+> it is not built: who may attribute an act after the fact is a ruling) ·
+> two dead caller-supplied actor dicts deleted so source and seal agree
+> (measured: letting the caller win would have broken two live pins).
+> **⚑ STILL HIS:** whether a human-act literal may EVER carry a machine
+> actor (today's line — invention refused, declaration folded — is pinned
+> by witness 4b until he rules) · `claim.ratified` / `protect.obligation_
+> discharged` are named human acts with NO producer; the derivation tooth
+> reddens the day one is wired.
+>
 > **⚡⚡ THE SIXTH COUNCIL — THE ASCENT'S COURSE IS RULED (2026-08-14).**
 > **⚑ MY OVERCLAIM, CONFESSED AT THE COUNCIL:** I reported "every ruling
 > from the sitting is built." FALSE. C5-1/2/7/8/9/10 landed; **C5-3 (the

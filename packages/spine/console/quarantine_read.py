@@ -142,7 +142,10 @@ class QuarantinedRow(BaseModel):
     quarantine_id: str
     #: THE REASON THE MACHINE RECORDED, VERBATIM AND IN ITS OWN VOICE —
     #: `queue row names no usable source_channel`, `undrainable
-    #: intake_overflow row: <Type>`, `unfoldable staging row: <Type>`. It is
+    #: intake_overflow row: <Type>`, `unfoldable staging row: <Type>`, and
+    #: (the F5 cure, 2026-08-15) `human-act literal without its human:
+    #: <literal>` and `_actor is not {type, ref}: <literal>` — the two
+    #: shapes the fold CHOOSES rather than catches. It is
     #: NOT re-worded here, because the whole point of the P1 was that this
     #: sentence can be FALSE about the payload it filed, and an operator can
     #: only catch that by reading what the machine actually claimed.

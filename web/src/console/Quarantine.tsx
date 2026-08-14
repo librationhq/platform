@@ -35,17 +35,21 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // undo that refusal one layer up.
 //
 // A HALF-mapped one is worse than either extreme, and this is the measured
-// part. There are exactly THREE composition sites in the repo:
+// part. There are exactly FIVE composition sites in the repo:
 // `damper.py`'s `undrainable intake_overflow row: <ExceptionType>` and
 // `fold.py`'s `unfoldable staging row: <Type>`, both carrying an UNBOUNDED
-// `type(exc).__name__` tail, and `damper.py`'s fixed `queue row names no
-// usable source_channel`. So a map over the two PREFIXES plus the one fixed
-// string is buildable — "no lexicon can be total over it" alone does NOT
-// close this, and saying so would be a premise doing work it cannot do. What
-// such a map would drop is precisely the TAIL: the exception class, the most
-// diagnostic token on the row, gone while the mapped stem reads
-// authoritative. The evidence argument closes it; the unboundedness only
-// says the map could never even be finished.
+// `type(exc).__name__` tail; `damper.py`'s fixed `queue row names no
+// usable source_channel`; and `fold.py`'s `human-act literal without its
+// human: <literal>` and `_actor is not {type, ref}: <literal>` (the F5
+// cure, 2026-08-15), whose tails are BOUNDED — a member of 0002's closed
+// literal table. So a map over the two unbounded
+// PREFIXES plus the fixed string plus the bounded family is buildable — "no
+// lexicon can be total over it" alone does NOT close this, and saying so
+// would be a premise doing work it cannot do. What such a map would drop is
+// precisely the TAIL: the exception class, or the literal naming WHICH act
+// lost its human — the most diagnostic token on the row either way, gone
+// while the mapped stem reads authoritative. The evidence argument closes
+// it; the unboundedness only says the map could never even be finished.
 //
 // So it is rendered raw, in the `.escwho` atom — the same slot the last inch
 // gives the member ref, under §3.1's own law: *"JetBrains Mono speaks only

@@ -816,13 +816,21 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                 # Q-34, ratified 2026-08-08: the refusal is SEALED, not
                 # only row-detail'd — an operator asking "why didn't the
                 # morning batch go?" gets a chain fact. The row-write and
-                # the seal commit together (§5.7). `_actor` is the sweep
-                # itself: no named human refused this — the epoch did.
+                # the seal commit together (§5.7). The actor is the sweep
+                # itself: no named human refused this — the epoch did, and
+                # `_seal` stamps `_ACTOR` for that reason.
+                #
+                # A caller-supplied `_actor` USED TO SIT HERE and never
+                # reached the chain: `_seal` spreads `{**payload, "_actor":
+                # _ACTOR}`, so its own key wins and the seal always read
+                # `notify.send`. Dead intent — deleted so the source says
+                # what the record says. Nothing was misattributed (both were
+                # `system_job`) and nothing pinned the unreachable ref;
+                # `notify.send` is what `test_proof_chain.py:214` and
+                # `test_console_ledger.py:550` pin.
                 _seal(cur, tenant_id, str(card_id),
                       "delivery.release_refused",
-                      {"notice_id": str(notice_id), "reason": str(exc),
-                       "_actor": {"type": "system_job",
-                                  "ref": "notify.release_deferred"}})
+                      {"notice_id": str(notice_id), "reason": str(exc)})
             released.append({"notice_id": str(notice_id),
                              "epoch_refused": str(exc)})
             continue
@@ -1193,13 +1201,14 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
                 (f"cancelled: {channel} delivered first", tenant_id,
                  notice_id, recipient_ref, channel))
             for sib_id, sib_channel in cur.fetchall():
+                # (the same dead caller-supplied `_actor` was deleted here —
+                # `_seal`'s own `_ACTOR` has always won the spread, so the
+                # chain reads `notify.send` and now the source does too.)
                 _seal(cur, tenant_id, str(card_id),
                       "delivery.endpoint_suppressed",
                       {"notice_id": str(notice_id),
                        "member_ref": recipient_ref, "channel": sib_channel,
-                       "why": "sibling_delivered",
-                       "_actor": {"type": "system_job",
-                                  "ref": "notify.record_dlr"}})
+                       "why": "sibling_delivered"})
 
 
 def mark_ambiguous(conn, *, tenant_id: str,
