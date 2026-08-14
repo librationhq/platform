@@ -58,7 +58,7 @@ class Expansion(unittest.TestCase):
             for node in ("space-aspen-3f", "room-301", "room-302",
                          "space-aspen-2f", "asset-elevator-a",
                          "route-north-accessible", "seat-facilities-mgr",
-                         "space-far-wing"):
+                         "space-far-wing", "space-unnamed-adjacency"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -90,7 +90,23 @@ class Expansion(unittest.TestCase):
                     # mutates a ratified registry cannot clean up after
                     # itself and poisons every sibling that follows.
                     ("adjacent_to", "space-aspen-3f", "room-301",
-                     '{"relation": "shares_wall"}')):
+                     '{"relation": "shares_wall"}'),
+                    # **C5-9's SHAPE, AND IT IS WHAT THE SCHEMA ALLOWS.**
+                    # `spine.graph_edges.attrs` is `jsonb NOT NULL
+                    # DEFAULT '{}'` with NO constraint requiring a
+                    # `relation` key (0031), so a lawful `adjacent_to`
+                    # row that names no relation is an ordinary
+                    # ingestion product — a floor plan that records the
+                    # adjacency and not its kind. Two of them, because
+                    # the pair discriminates FOLLOWED-and-recorded from
+                    # recorded-for-anything-the-margin-touched:
+                    #   3f → space-unnamed-adjacency reaches a node
+                    #        NOTHING ELSE reaches;
+                    #   301 → 302 reaches a node the ratified `contains`
+                    #        already claimed one edge earlier.
+                    ("adjacent_to", "space-aspen-3f",
+                     "space-unnamed-adjacency", "{}"),
+                    ("adjacent_to", "room-301", "room-302", "{}")):
                 cur.execute(
                     "INSERT INTO spine.graph_edges (tenant_id, release_id, "
                     "ontology_release, edge_type, src_node, dst_node, "
@@ -359,6 +375,132 @@ class Expansion(unittest.TestCase):
         self.assertIn("space-aspen-2f",
                       set(self._expand(["space-aspen-3f"], depth=1,
                                        doubt=True).nodes))
+
+    def test_AN_UNNAMED_ADJACENCY_AT_THE_MARGIN_IS_FOLLOWED_AND_SAYS_SO(self):
+        """**THE FOUNDER'S C5-9 RULING, VERBATIM:** *"§5.5's default
+        wins at the margin: an unnamed adjacency is FOLLOWED and the
+        trace records that it was included WITHOUT a named relation.
+        Errs toward reaching a person."*
+
+        **THE DEFECT IT CURES.** The relations filter was
+        `attrs->>'relation' = ANY(%s)`, and SQL's `= ANY` is FALSE
+        against NULL — so a lawful adjacency naming no relation was
+        dropped with no marker, no `unfollowed` entry, and no record of
+        any kind. §5.5 says *"inclusion is the default at the margin"*
+        and *"narrowing without an operator act is forbidden here in
+        every form"*: the drop was a silent narrowing of WHO IS
+        NOTIFIED, decided by an absent jsonb key.
+
+        **THE PERSON IS THE POINT**, so this witness carries one all
+        the way through step 3 rather than stopping at a node id.
+
+        **WHY THE RECORD IS NODE-SCOPED AND RIDES BESIDE `unfollowed`
+        RATHER THAN AS A FIFTH FLAG ON `Person`:** the fact is about
+        the EDGE that put an entity in the set, and `Person`'s four
+        flags each carry a ruled per-axis aggregation (`under_doubt`
+        ANDs, `high_need` ORs) that nobody has ruled for this one.
+        `unfollowed`/`unknown_seeds` are the shape that already exists
+        for "a §5.5 fact about the traversal, sealed with the
+        assessment", so this joins them and invents nothing.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,'member-c5-9',"
+                "'space-unnamed-adjacency','residence',%s,'sis.housing',"
+                "%s,%s)",
+                (T1, _NOW - timedelta(days=30), _NOW - timedelta(hours=1),
+                 _NOW))
+        # A caller whose (step 2, unbuilt) rule chose ONE relation —
+        # §5.5's own worked example, "water intrusion: include floor
+        # below". The adjacency that names nothing is not `below`, and
+        # under the old filter that is exactly why it vanished.
+        got = self._expand(["space-aspen-3f"], depth=1, doubt=True,
+                           doubt_relations=("below",))
+        self.assertIn(
+            "space-unnamed-adjacency", set(got.nodes),
+            "a lawful adjacency that names no relation was DROPPED at "
+            "the margin — §5.5's default is inclusion, and the ruling "
+            "makes the unnamed case follow it")
+        # …and the RECORD, which is the half a reader can act on: not
+        # an absence, a fact.
+        self.assertEqual(
+            ("space-unnamed-adjacency",),
+            got.included_without_named_relation,
+            "the entity was included and the record does not say it "
+            "came in WITHOUT a named relation — an operator narrowing "
+            "cannot tell it from a ratified `below`")
+        # THE NEGATIVE, in the same breath: the ruling widens the
+        # UNNAMED case and NOT the filter. `space-aspen-2f` names
+        # `below` and IS asked for; `room-301`'s `shares_wall` is not
+        # asked for and is reached only by the certain `contains`.
+        self.assertIn("space-aspen-2f", set(got.nodes))
+        self.assertNotIn("space-aspen-2f", got.included_without_named_relation,
+                         "a NAMED relation was recorded as unnamed")
+        # **THE ISOLATING ANCHOR: recorded only where the unnamed edge
+        # actually PUT the entity in the set.** `room-302` carries an
+        # unnamed adjacency from `room-301` AND a ratified `contains`
+        # from it; certain edges are walked first, so the `contains`
+        # claims it. Claiming it here would repeat, one field over, the
+        # defect a door already cured for `under_doubt`: presenting an
+        # entity a ratified edge reached as a cautious inclusion.
+        deep = self._expand(["space-aspen-3f"], depth=2, doubt=True,
+                            doubt_relations=("below",))
+        self.assertIn("room-302", set(deep.nodes))
+        self.assertNotIn(
+            "room-302", deep.included_without_named_relation,
+            "a ratified `contains` put this entity in the set — the "
+            "unnamed adjacency recorded a claim it did not decide")
+        # AN ABSENCE MUST NOT LIE: with NO filter at all nothing was at
+        # risk of being dropped, but the edge still named no relation.
+        # A record that spoke only under a filter would read "no
+        # unnamed adjacency was followed" on a run where one was.
+        wide = self._expand(["space-aspen-3f"], depth=1, doubt=True)
+        self.assertEqual(("space-unnamed-adjacency",),
+                         wide.included_without_named_relation)
+        # …and with the margin OFF the edge is not walked at all, so
+        # the field is empty because nothing happened — not because the
+        # record is a constant.
+        off = self._expand(["space-aspen-3f"], depth=1)
+        self.assertNotIn("space-unnamed-adjacency", set(off.nodes))
+        self.assertEqual((), off.included_without_named_relation)
+        # ── AND THE PERSON, THROUGH STEP 3 AND INTO THE IMMUTABLE ROW ──
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) "
+                        "VALUES (%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            audience = resolve_people(
+                cur, tenant_id=T1, card_id=card, expansion=got,
+                window_start=_NOW - timedelta(days=1),
+                window_end=_NOW + timedelta(days=1), now=_NOW,
+                freshness_threshold=timedelta(days=2))
+        audience = dedupe(audience)
+        self.assertIn(
+            "member-c5-9", {p.member_ref for p in audience.people},
+            "the margin's default reached nobody — the person on the "
+            "unnamed adjacency is who this ruling is about")
+        self.assertEqual(("space-unnamed-adjacency",),
+                         audience.included_without_named_relation,
+                         "step 1's record died at step 3, the seam a "
+                         "door already found broken for the other "
+                         "visible narrowings")
+        seal_assessment(
+            self.conn, audience=audience, criteria_version="criteria/v1",
+            registry_thresholds={
+                "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "literal = 'impact.assessed' AND card_id = %s",
+                        (card,))
+            payload = cur.fetchone()[0]
+        self.assertEqual(
+            ["space-unnamed-adjacency"],
+            payload["included_without_named_relation"],
+            "the sealed row cannot say the margin's default was what "
+            "reached this person — and `spine.impact_snapshots` and "
+            "the staged event are INSERT-only, so it never will")
 
     def test_A_DOUBT_EDGE_IS_TRAVERSED_BOTH_WAYS(self):
         """Stated, not guessed: an adjacency relates two spaces whichever

@@ -124,6 +124,26 @@ class Expansion:
     #: forbids. `route/resolve.py::_partition_known` already had this
     #: check, against this same gated view, for this same reason.
     unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
+    #: **THE MARGIN'S DEFAULT, WHEREVER IT WON — the founder's C5-9
+    #: ruling.** *"§5.5's default wins at the margin: an unnamed
+    #: adjacency is FOLLOWED and the trace records that it was included
+    #: WITHOUT a named relation. Errs toward reaching a person."*
+    #:
+    #: The relations filter read `attrs->>'relation' = ANY(...)`, and
+    #: `spine.graph_edges.attrs` is `jsonb NOT NULL DEFAULT '{}'` with
+    #: no constraint requiring the key — so a lawful adjacency that
+    #: names no relation compared FALSE against NULL and was dropped
+    #: with nothing said. Not a marker, not an `unfollowed` entry: an
+    #: absence, in the step that decides who is notified.
+    #:
+    #: Entities listed here were put in the set BY the default — the
+    #: edge that reached them named no relation at all. Node-scoped and
+    #: beside `unfollowed` because the fact is about the EDGE that
+    #: included an entity, and populated whether or not a filter was in
+    #: force: a record that spoke only under a narrowing would read
+    #: "no unnamed adjacency was followed" on a run where one was.
+    included_without_named_relation: tuple[str, ...] = field(
+        default_factory=tuple)
     #: The release this ran against, so the object can say which law
     #: produced it rather than only which laws happened to fire.
     release_id: str = ""
@@ -234,6 +254,15 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     ontology's legal set and refuses an unratified one.** `None` means
     every relation follows — inclusion is the default at the margin.
 
+    **AN EDGE THAT NAMES NO RELATION IS FOLLOWED WHATEVER THE FILTER
+    SAYS (C5-9, his ruling):** *"§5.5's default wins at the margin: an
+    unnamed adjacency is FOLLOWED and the trace records that it was
+    included WITHOUT a named relation. Errs toward reaching a person."*
+    A named relation the caller did NOT ask for is still excluded — the
+    ruling widens the unnamed case, not the filter — and every entity
+    the default let in is named in
+    `Expansion.included_without_named_relation`.
+
     **DOUBT EDGES ARE TRAVERSED IN BOTH DIRECTIONS, STATED.** The first
     version walked them `fwd` by an undocumented guess, in the module
     that refused to guess a direction for `terminal`. An adjacency
@@ -308,6 +337,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     # applied set is the outcome, and a snapshot needs both.
     considered = tuple(sorted((t, r.get("expands")) for t, r in rules.items()))
     unfollowed: list[str] = []
+    unnamed: list[str] = []
     truncated = False
 
     depth = 0
@@ -366,18 +396,39 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                     rel_filter = ""
                     params = [release_id, ontology_release, edge_type, here.node]
                     if mark == _DOUBT_ONLY and doubt_relations is not None:
-                        rel_filter = " AND attrs->>'relation' = ANY(%s)"
+                        # **THE DEFAULT WINS AT THE MARGIN (C5-9).** The
+                        # first limb is the ruling: `= ANY` is FALSE
+                        # against NULL, so an adjacency naming no
+                        # relation used to be dropped by a filter it was
+                        # never a candidate for. The second limb is
+                        # UNTOUCHED — a NAMED relation the caller did
+                        # not ask for is still excluded, because the
+                        # ruling widens the unnamed case and not the
+                        # filter.
+                        rel_filter = (" AND (attrs->>'relation' IS NULL "
+                                      "OR attrs->>'relation' = ANY(%s))")
                         params.append(list(doubt_relations))
                     cur.execute(
-                        f"SELECT {far} FROM graph.edges WHERE release_id = %s "
+                        f"SELECT {far}, attrs->>'relation' FROM graph.edges "
+                        f"WHERE release_id = %s "
                         f"AND ontology_release = %s AND edge_type = %s "
                         f"AND {near} = %s{rel_filter} ORDER BY {far}",
                         params)
-                    for (other,) in cur.fetchall():
+                    for other, relation in cur.fetchall():
                         applied.add((edge_type, mark))
 
                         if other in seen:
                             continue
+                        # **RECORDED WHERE THE EDGE ACTUALLY DECIDED**,
+                        # below the `seen` guard: certain edges are
+                        # walked first, so an entity a ratified edge
+                        # already claimed must not be presented as an
+                        # inclusion the margin's default made. That is
+                        # the defect a door cured for `under_doubt`, and
+                        # it is the same handle an operator narrowing
+                        # would grip.
+                        if mark == _DOUBT_ONLY and relation is None:
+                            unnamed.append(other)
                         step = Reached(
                             node=other, depth=depth,
                             # The EDGE as it is stored — src, type, dst —
@@ -398,6 +449,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         reached=tuple(sorted(seen.values(), key=lambda r: (r.depth, r.node))),
         truncated_at_depth=truncated,
         unfollowed=tuple(sorted(set(unfollowed))),
+        included_without_named_relation=tuple(sorted(set(unnamed))),
         rules_applied=tuple(sorted(applied)),
         rules_considered=considered,
         unknown_seeds=unknown_seeds,

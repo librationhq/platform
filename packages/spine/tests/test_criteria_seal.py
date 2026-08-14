@@ -665,7 +665,8 @@ class SealAssessment(unittest.TestCase):
             entities_without_people=("hallway",),
             entities_whose_people_were_all_excluded=("space-y",),
             entities_whose_declarations_were_all_revoked=("asset-x",),
-            possible_ref_case_mismatch=("Space-A",)))
+            possible_ref_case_mismatch=("Space-A",),
+            included_without_named_relation=("space-unnamed",)))
         self._seal(aud)
         with self.conn.cursor() as cur:
             cur.execute("SELECT payload FROM spine.event_staging WHERE "
@@ -681,7 +682,13 @@ class SealAssessment(unittest.TestCase):
                 ("entities_without_people", ["hallway"]),
                 ("entities_whose_people_were_all_excluded", ["space-y"]),
                 ("entities_whose_declarations_were_all_revoked", ["asset-x"]),
-                ("possible_ref_case_mismatch", ["Space-A"])):
+                ("possible_ref_case_mismatch", ["Space-A"]),
+                # **THE ONE THAT IS NOT A SHORTNESS**, riding the same
+                # rail for the same reason: C5-9's margin default put
+                # somebody in the set whom no chosen relation named, and
+                # an operator ratifying a narrowing must be able to see
+                # that before the row goes immutable.
+                ("included_without_named_relation", ["space-unnamed"])):
             with self.subTest(field=field):
                 self.assertEqual(payload[field], expected,
                                  f"{field} is not in the seal — §5.5 makes "

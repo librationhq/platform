@@ -1101,6 +1101,24 @@ _WEAKENING = re.compile(
     # without changing a byte of its body (fourth door); `CREATE ROLE`
     # can carry BYPASSRLS or SUPERUSER, which no other law here sees.
     r"|ALTER\s+FUNCTION|CREATE\s+ROLE"
+    # `ENABLE REPLICA TRIGGER` — HIS C5-10 RULING, and C4-4 is why it
+    # was put to him. It re-aims a trigger at `session_replication_role
+    # = replica`, which is the one setting that turns every `ENABLE
+    # ALWAYS` guard in this schema back off: the sealed event chain,
+    # `card_merkle`, `checkpoints`, the literal registry. C4-4 measured
+    # that the shape was invisible to L6 AND to every behavioural
+    # witness; it closed the behaviour and left the SPELLING to him,
+    # because a spelling is paid for in false positives. There are none
+    # to pay here — the corpus carries this shape ZERO times, against
+    # 59 `ENABLE ALWAYS TRIGGER` and 53 `ENABLE ROW LEVEL SECURITY`
+    # that a looser pattern would have reddened. Both are anchored in
+    # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`.
+    # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
+    # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
+    # the same harm; he ruled REPLICA, the corpus carries the bare form
+    # zero times, and it is flagged in the report rather than minted
+    # here.
+    r"|ENABLE\s+REPLICA\s+TRIGGER"
     # `CREATE OR REPLACE VIEW` was missing, and 0015 made that matter:
     # part of the reporter shield now lives in a VIEW, so replacing one
     # can widen a projection — put `reporter_ref` back into
@@ -1120,6 +1138,60 @@ _WEAKENING = re.compile(
     r"|SET\s+EXPRESSION"
     r"|ALTER\s+(?:COLUMN\s+)?\"?\w+\"?\s+(?:SET\s+DATA\s+)?TYPE",
     re.IGNORECASE)
+
+#: L7 — THE VOCABULARY WIDENING MUST DECLARE ITSELF (the founder's
+#: C5-10 ruling: *"a vocabulary WIDENING owes an explicit justification
+#: (L6 cannot tell widening from narrowing)"*).
+#:
+#: A COLUMN VOCABULARY is a CHECK whose WHOLE expression is `<col> IN
+#: (<literals>)`. **The "whole" is what makes this precise and it was
+#: measured, not assumed:** keying on any `IN (…)` list that mentions a
+#: column conflated six PARTIAL checks with the vocabulary on the same
+#: column — `delivery_honesty_ceiling`, `work_orders`' crossing rules,
+#: `send_policy`'s two typed-value arms, `spine.cards`' `NOT (base IN
+#: …)` guards — and reported five re-statements that never happened.
+#: A partial check carries an `OR`, a `NOT` or a second predicate, so
+#: requiring the IN-test to close the CHECK excludes every one of them.
+_COLUMN_VOCABULARY = re.compile(
+    r"CHECK\s*\(\s*(?P<lhs>[a-z_][a-z0-9_]*)\s+IN\s*\(\s*"
+    r"(?P<lits>(?:'[^']*'\s*,\s*)*'[^']*'\s*)\)\s*\)", re.IGNORECASE)
+#: …and a vocabulary does not have to live in a CHECK. `0010` compiles
+#: the intake-overflow channel law into a GENERATED column and `0100`
+#: widened it with `SET EXPRESSION`, which is the same act on the same
+#: words in a different organ. Keyed on the tested EXPRESSION
+#: (`payload->>'source_channel'`) so both shapes land on one history.
+_DERIVED_VOCABULARY = re.compile(
+    r"(?:GENERATED\s+ALWAYS|SET\s+EXPRESSION)\s+AS\s*\(.*?"
+    r"(?P<lhs>[a-z_][a-z0-9_]*\s*->>\s*'[^']*')\s+IN\s*\(\s*"
+    r"(?P<lits>(?:'[^']*'\s*,\s*)*'[^']*'\s*)\)",
+    re.IGNORECASE | re.DOTALL)
+_TABLE_OF = re.compile(
+    r"\b(?:CREATE|ALTER)\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
+    r"([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)", re.IGNORECASE)
+
+
+def _authorization_comments() -> dict[str, str]:
+    """version → the comment block that AUTHORIZES its entry.
+
+    The run of `#` lines immediately above a `"NNNN":` key, which is
+    where every `ALLOWED_WEAKENINGS` reason has always been written.
+    Read from this file rather than kept as a second structure, for the
+    same reason `test_every_CITED_probe_name_is_a_LIVE_probe_name`
+    reads it: the authorization and the check must not be able to
+    disagree.
+    """
+    blocks: dict[str, str] = {}
+    buffer: list[str] = []
+    for line in pathlib.Path(__file__).read_text().splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("#"):
+            buffer.append(stripped)
+            continue
+        key = re.match(r'"(\d{4})":', stripped)
+        if key:
+            blocks[key.group(1)] = "\n".join(buffer)
+        buffer = []
+    return blocks
 
 
 class TestMigrationCorpus(unittest.TestCase):
@@ -1244,6 +1316,150 @@ class TestMigrationCorpus(unittest.TestCase):
                 "change: add it here with its reason, and re-witness the "
                 "law it weakens in db/apply_harness.py with a named= "
                 "probe, or do not land it.")
+
+    def test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING(self):
+        """**THE FOUNDER'S C5-10 RULING, HALF ONE:** *"`ENABLE REPLICA
+        TRIGGER` joins the enumerated weakening list."*
+
+        C4-4 measured the harm and then measured that NOTHING SAW IT.
+        `ALTER TABLE … ENABLE REPLICA TRIGGER` re-aims a trigger at
+        `session_replication_role = replica` — the setting a superuser
+        needing NO DDL flips to walk straight through the insert-only
+        guards on the sealed chain, the Merkle leaves and the TSA
+        anchors. It was invisible to L6 (no enumerated spelling) AND,
+        before C4-4, to every behavioural witness. The behaviour is
+        closed; this is the spelling, and it is his call because the
+        cost of a spelling is false positives.
+
+        **THE TWO ANCHORS ARE THE WHOLE DIFFICULTY.** `ENABLE ALWAYS
+        TRIGGER` is the STRENGTHENING this corpus uses 59 times — it is
+        what makes a guard survive `replica` — and `ENABLE ROW LEVEL
+        SECURITY` is what L2 REQUIRES on every non-global table, 53
+        times. A pattern loose enough to catch the weakening and sloppy
+        enough to catch either of those would redden the entire corpus
+        and be "cured" by deleting the law.
+        """
+        weakening = ("ALTER TABLE spine.events "
+                     "ENABLE REPLICA TRIGGER events_insert_only;")
+        self.assertTrue(
+            _WEAKENING.findall(weakening),
+            "ENABLE REPLICA TRIGGER is not an enumerated spelling, so a "
+            "migration re-aiming an ENABLE ALWAYS guard at replica mode "
+            "lands with no ALLOWED_WEAKENINGS entry and no review — and "
+            "the sealed chain becomes rewritable by a superuser who "
+            "needs no DDL at all")
+        for strengthening in (
+                "ALTER TABLE spine.events "
+                "ENABLE ALWAYS TRIGGER events_insert_only;",
+                "ALTER TABLE spine.reports ENABLE ROW LEVEL SECURITY;"):
+            with self.subTest(sql=strengthening):
+                self.assertEqual(
+                    [], _WEAKENING.findall(strengthening),
+                    "the new spelling flags a STRENGTHENING this corpus "
+                    "relies on — L6 would redden every migration and the "
+                    "cheapest cure would be deleting the law")
+
+    def test_a_vocabulary_WIDENING_DECLARES_THE_WORDS_IT_ADDED(self):
+        """**THE FOUNDER'S C5-10 RULING, HALF TWO:** *"a vocabulary
+        WIDENING owes an explicit justification (L6 cannot tell
+        widening from narrowing)."*
+
+        **WHY IT CANNOT BE A SPELLING.** A widening and a narrowing are
+        the SAME statements — `DROP CONSTRAINT` then `ADD CONSTRAINT`,
+        or `SET EXPRESSION` — and both are already enumerated, so both
+        already owe an `ALLOWED_WEAKENINGS` entry. What the entry did
+        not have to do was SAY WHICH WAY the vocabulary moved. That is
+        the gap his ruling closes, and it is a rule about what a
+        CHECK-touching migration DECLARES, not a new regex over SQL.
+
+        **THE DIFF IS COMPUTED FROM THE CORPUS, so the declaration is
+        CHECKED and not merely present** — the defect class this file
+        already cured once, when three authorization comments in a row
+        cited `named=` probes that existed nowhere. A comment is prose
+        about the code; prose with no referee is where every one of
+        those lived.
+
+        Measured over the corpus at the time of writing: FIVE
+        re-statements, every one a pure widening, none a narrowing —
+        `0031` (`releases.kind` += graph), `0070`
+        (`delivery_projections.state` += queued/sending/
+        carrier_delivered), `0078` (`reports.source_channel` +=
+        member_sms), `0094` (`restore_reach_tasks.reason` +=
+        channel_failed), `0100` (`intake_overflow`'s GENERATED
+        expression += member_sms). **Every one of the five already
+        names its added words in its own entry**, so this rule ratifies
+        the practice the authors were already keeping and needs no
+        retroactive entry and papers over nothing. `0100` is worth
+        naming precisely: it is NOT a CHECK — it is a generated
+        column's expression — and it is a vocabulary widening all the
+        same, so the walk keys on the tested EXPRESSION rather than on
+        the shape that carries it.
+
+        **THE RESIDUAL, NAMED.** The declaration is checked by
+        whole-word presence, so a comment that happens to contain the
+        added word for an unrelated reason satisfies it. That is a real
+        weakness and it is bounded: it can only be reached by short,
+        common words, and it still forces the author to write the word
+        into the authorization. What it CANNOT do is let a widening
+        land with an entry that says nothing about it. Both halves of
+        that were DRIVEN, not predicted.
+
+        A re-statement that RENAMES the tested expression — quoting the
+        column, say — leaves the walk's key entirely. **Measured rather
+        than assumed:** quoting `0094`'s `reason` really does make its
+        widening vanish from the walk, AND the count control below
+        catches exactly that, because the corpus's five known widenings
+        drop to four. So the hole is narrower than it first looks: it
+        can swallow a FUTURE widening that arrives already-renamed, and
+        it cannot quietly swallow one of the five already standing.
+        """
+        history, widenings = {}, []
+        for p in MIGRATIONS:
+            version = p.name.split("_")[0]
+            for stmt in strip_comments(p.read_text()).split(";"):
+                table = _TABLE_OF.search(stmt)
+                if not table:
+                    continue
+                for rx in (_COLUMN_VOCABULARY, _DERIVED_VOCABULARY):
+                    for m in rx.finditer(stmt):
+                        key = (table.group(1).lower(),
+                               re.sub(r"\s+", "", m.group("lhs").lower()))
+                        words = frozenset(
+                            re.findall(r"'([^']*)'", m.group("lits")))
+                        was = history.get(key)
+                        if was and words - was[1]:
+                            widenings.append(
+                                (version, key, was[0], sorted(words - was[1])))
+                        history[key] = (version, words)
+        # THE EMPTY-EXTRACTION CONTROL, both halves: a walk that parsed
+        # nothing would report no widening and print the same word as a
+        # clean corpus.
+        self.assertGreater(len(history), 20,
+                           "no column vocabulary was extracted from the "
+                           "migrations, so this law is passing over an "
+                           "empty room")
+        self.assertGreaterEqual(
+            len(widenings), 5,
+            "the five widenings this corpus is known to carry were not "
+            "found — the walk stopped seeing re-statements, and a rule "
+            "that finds nothing to check always passes")
+        blocks = _authorization_comments()
+        for version, key, before, added in widenings:
+            entry = blocks.get(version, "")
+            missing = [w for w in added
+                       if not re.search(rf"\b{re.escape(w)}\b", entry)]
+            with self.subTest(migration=version, vocabulary=".".join(key)):
+                self.assertEqual(
+                    [], missing,
+                    f"{version} widens {'.'.join(key)} (stated at "
+                    f"{before}) with {missing}, and its "
+                    "ALLOWED_WEAKENINGS entry does not name "
+                    f"{'them' if len(missing) > 1 else 'it'}. L6 cannot "
+                    "tell a widening from a narrowing — both wear the "
+                    "same statements — so the entry is the only place "
+                    "that can say which way the vocabulary moved. Name "
+                    "the added word(s) there with the reason they are "
+                    "lawful, or do not land the widening.")
 
     def test_rls_law_every_table(self):
         for p in MIGRATIONS:

@@ -179,6 +179,16 @@ class Audience:
     truncated_at_depth: bool = False
     unfollowed: tuple[str, ...] = field(default_factory=tuple)
     unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
+    #: **THE ONE STEP-1 FACT THAT IS A WIDENING, NOT A NARROWING** —
+    #: the founder's C5-9 ruling. Entities the doubt margin included
+    #: through an adjacency whose `attrs` names no relation, i.e. by
+    #: §5.5's default rather than by the caller's chosen relations. It
+    #: rides for the same reason its siblings do: an operator deciding
+    #: whom to remove must be able to tell an entity a ratified
+    #: relation reached from one the default let in, and after step 6
+    #: the row can never be told anything again.
+    included_without_named_relation: tuple[str, ...] = field(
+        default_factory=tuple)
     #: §5.5 step 5's trace is *"edge path + membership source + RULE
     #: VERSIONS"*, and a door found the third missing: the releases and
     #: the rules that produced the reached set died at step 3, so step
@@ -446,6 +456,10 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         truncated_at_depth=bool(getattr(expansion, "truncated_at_depth", False)),
         unfollowed=tuple(getattr(expansion, "unfollowed", ())),
         unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())),
+        # C5-9's widening at the margin, carried for the same reason:
+        # a door found step 1's honesty dying at its first consumer.
+        included_without_named_relation=tuple(
+            getattr(expansion, "included_without_named_relation", ())),
         tenant_id=str(tenant_id),
         card_id=str(card_id),
         release_id=getattr(expansion, "release_id", ""),
@@ -1220,6 +1234,13 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                     "truncated_at_depth": audience.truncated_at_depth,
                     "unfollowed": list(audience.unfollowed),
                     "unknown_seeds": list(audience.unknown_seeds),
+                    # **NOT A NARROWING — the one entry here that says
+                    # the answer is WIDE.** C5-9: the margin's default
+                    # won, so an entity nobody's chosen relation named
+                    # is in the set. An operator ratifying a narrowing
+                    # needs to see it, and this row is INSERT-only.
+                    "included_without_named_relation":
+                        list(audience.included_without_named_relation),
                     "coverage_gap": [c for c, _ in audience.coverage_gap],
                     "stale_sources": list(audience.stale_sources),
                     "entities_without_people":

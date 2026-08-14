@@ -216,7 +216,13 @@ class Dedupe(unittest.TestCase):
             entities_whose_declarations_were_all_revoked=("asset-x",),
             entities_whose_people_were_all_excluded=("space-y",),
             truncated_at_depth=True, unfollowed=("space-beyond",),
-            unknown_seeds=("space-typo",), release_id="rel/v1",
+            unknown_seeds=("space-typo",),
+            # C5-9's widening rides the same rail as step 1's
+            # narrowings. Set here rather than left to default so the
+            # derived guard exercises it — an empty tuple compared to an
+            # empty tuple is a subTest that passes over nothing.
+            included_without_named_relation=("space-unnamed",),
+            release_id="rel/v1",
             ontology_release="ont/v1", rules_applied=(("contains", "fwd"),))
         after = dedupe(before)
         for f in dataclasses.fields(Audience):

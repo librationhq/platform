@@ -139,6 +139,53 @@ sorted; checked items are pruned once their proof is in the record.*
 > (the fold succeeds green and the chain reads `unattributed` for a named
 > human's act), docketed with its cure named, not built.
 >
+> **✅ C5-9 + C5-10 LANDED (this commit) — EVERY RULING FROM HIS SITTING IS
+> NOW BUILT.**
+> **C5-9 · THE DOUBT MARGIN INCLUDES, AND RECORDS WHY.** `attrs->>'relation'
+> = ANY(...)` compares FALSE against NULL, and `graph_edges.attrs` requires
+> no `relation` key — so a lawful `adjacent_to` edge naming no relation was
+> SILENTLY DROPPED at the margin: no marker, no `unfollowed`, nothing, on
+> the path that decides WHO IS NOTIFIED. §5.5 verbatim: *"inclusion is the
+> default at the margin"* and *"narrowing without an operator act is
+> forbidden here in every form."* Now it is FOLLOWED and the assessment
+> seals `included_without_named_relation`. **THE RECORD SHAPE WAS MEASURED,
+> NOT CHOSEN:** the obvious home (the per-person `inclusion_traces` flags)
+> was rejected because each of those carries a RULED per-axis aggregation
+> (`under_doubt` ANDs, `high_need` ORs) that nobody has ruled for this
+> fact; it extends the node-scoped `unfollowed` vocabulary instead,
+> inverted — **so no new ratified word was needed.** The witness ends at a
+> PERSON in an immutable row, not a node id. Nine sabotages driven,
+> including the NEGATIVE his ruling requires: widening the filter to
+> everything reddens a DIFFERENT test — a NAMED relation the caller did not
+> ask for is still excluded. (The maker's first attempt at that mutant was
+> malformed SQL and could not fire; it caught that itself and re-drove.)
+> **C5-10 · SCHEMA DISCIPLINE, BOTH RULES.** `ENABLE REPLICA TRIGGER` joins
+> the enumerated weakenings (0 in the corpus today, so no retroactive RED;
+> anchored against the 59 `ENABLE ALWAYS` and 53 `ENABLE ROW LEVEL
+> SECURITY` a loose pattern would catch). And a vocabulary WIDENING now
+> owes a declaration CHECKED AGAINST A DIFF COMPUTED FROM THE CORPUS — not
+> a comment with no referee, which is the phantom-citation class this file
+> already cured once. **THE CORPUS MEASUREMENT FOUND NOTHING TO PAPER
+> OVER:** 50 vocabularies, 5 re-statements (0031/0070/0078/0094/0100),
+> every one a pure widening, ZERO narrowings, and **all five already
+> declare their added words in their own authorization comments** — the
+> rule ratifies practice the authors were keeping. Two corrections to my
+> brief, measured: `_WEAKENING` lives in `test_migrations.py` (the harness
+> holds the `named=` live probes), and 0100 is a GENERATED expression, not
+> a CHECK — which is why the walk keys on the tested expression rather than
+> the shape carrying it.
+> **FLAGGED, NOT INVENTED (four):** bare `ALTER TABLE … ENABLE TRIGGER`
+> downgrades an `ENABLE ALWAYS` guard to origin-only — the same harm class
+> he ruled for REPLICA, 0 occurrences today, named not minted ·
+> `_has_unreached_neighbours` applies no relations filter, so at the depth
+> bound it attributes to the BOUND what the FILTER excluded (pre-existing,
+> inclusion-biased on the honesty side) · a re-statement that RENAMES the
+> tested expression escapes the widening walk's key (driven — quoting a
+> column really does hide it — but the count control catches exactly that,
+> 5→4, so it can only swallow a future already-renamed widening) · the
+> declaration is whole-word presence, so a comment carrying the word for
+> another reason satisfies it (stated, not claimed away).
+>
 > **⚡⚡ THE FIFTH COUNCIL + THE RATIFICATION SITTING — HIS WHOLE QUEUE
 > DRAINED IN ONE SITTING (2026-08-14, AskUserQuestion ×5 rounds). THE
 > BOTTLENECK WAS THE MECHANISM, NOT THE CONTENT — he ruled every open
