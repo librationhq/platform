@@ -1,0 +1,707 @@
+"""D-082 · THE HEALTH SEAM + THE CONSOLE MOUNT — DEPLOY_RUNBOOK §III.1/§III.4.
+
+Three artifacts the runbook names as the last builder work before Gate A, and
+this file is the reason each is a measurement rather than a guess.
+
+**WHAT IS ACTUALLY AT RISK HERE, in the order it would hurt.**
+
+1. **THE PUBLIC ROUTE LEAKING.** `/healthz` is the one surface in this repo a
+   stranger reaches with no session at all. The pressure on it is not malice,
+   it is HELPFULNESS: the next hand to touch it will want to add the beat age
+   ("so the checker can tell"), or a db flag, or a version string, and every
+   one of those hands a stranger an inference about a campus. So the witness
+   asserts the response body as a WHOLE DICT and not field-by-field —
+   `assertEqual(r.json(), {"status": "up"})` — because a field-by-field
+   assertion is exactly the shape that stays green while the body grows.
+   DRIVEN: adding one field turns it RED (see the arc's report).
+
+2. **THE GATE COMING OFF.** `/api/console/health` says out loud what
+   `/healthz` refuses to. It is worth saying only because a named human is
+   the one hearing it, so `test_the_honest_picture_REFUSES_without_a_session`
+   is the load-bearing test in this file, not a formality.
+
+3. **THE MOUNT SWALLOWING THE API.** Measured before a line was written: with
+   a catch-all registered and no prefix guard, `GET /api/nope` answers **200
+   with the HTML shell**, so a client checking `res.ok` reads a retired
+   endpoint as success. And with the mount registered FIRST rather than last,
+   the entire API disappears behind it. Both are DRIVEN here — the second by
+   this file physically inverting the route order on the real app and proving
+   the API breaks. An ordering assertion whose sabotage cannot fire is
+   decoration, and four arcs on this platform have now shipped exactly that.
+
+**THE FIXTURE IS A TEMP `web/dist`, AND THAT IS THE ONLY WAY THIS RUNS ON
+CI.** `web/dist` is git-ignored (`web/.gitignore:2`), so a clean checkout has
+none and the import-time mount in `app.py` is skipped there. A witness that
+needed the developer's own build would be green-by-absence on every CI run —
+the vacuum this file exists to avoid. So `setUpClass` strips whatever mount
+the import may have made, mounts a fixture directory onto the REAL app (real
+routes, real registration order), and puts the route list back verbatim in
+`tearDownClass` — the modules sharing this shard's process must not inherit a
+mount pointing at a deleted temp directory.
+
+MODULE-LEVEL NOTE — RUN THIS FILE DIRECTLY:
+`SPINE_TEST_WORKER=2001 python3 -m unittest
+packages.spine.tests.test_health_seam -v`. It is auto-discovered by
+`evals/statespec_shards.py` (`GLOB = "test*.py"`) and rides the sharded gate
+with no edit to `evals/`.
+"""
+import inspect
+import os
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.understand.health_store import (  # noqa: E402
+    HEALTH_PROVIDER)
+from packages.spine.understand.router import PROVIDERS  # noqa: E402
+
+T1 = db_util.TENANT
+#: The seeded sandbox seat + password (migration 0092, documented there in
+#: the open) — the same pair `test_console_freeze.py` signs in as.
+SEAT = "dean-rivera"
+PW = "meridian-sandbox"
+#: The env var the mind's configured/idle answer reads. Taken from the SAME
+#: two symbols the route and `worker._ingredients` read it from, never spelled
+#: again: if the route is changed to consult some other name, this file keeps
+#: setting the real one and the witness goes RED.
+KEY_ENV = PROVIDERS[HEALTH_PROVIDER].key_env
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+
+#: A stand-in for the vite build's shell. `<div id="root">` is what the real
+#: `web/dist/index.html` carries; the comment is a marker only this fixture
+#: has, so a test can prove WHICH file was served.
+FIXTURE_INDEX = (
+    "<!doctype html><html lang=en><head><title>console fixture</title></head>"
+    "<body><!--spa-shell-fixture--><div id=\"root\"></div></body></html>")
+
+
+class HealthSeam(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        # A fixed secret: unset, `session.py` signs with an ephemeral per-run
+        # key, which is right in production and useless for a repeatable
+        # witness (`test_session.py` says the same, for the same reason).
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import app as app_mod
+        cls.mod = app_mod
+        cls.app = app_mod.app
+
+        cls.dist = pathlib.Path(tempfile.mkdtemp(prefix="spine-console-dist-"))
+        (cls.dist / "assets").mkdir()
+        (cls.dist / "index.html").write_text(FIXTURE_INDEX, encoding="utf-8")
+
+        # Put the app in a KNOWN mount state. On a developer machine the
+        # import above already mounted the real `web/dist`; on CI it did not.
+        # Both become "mounted at the fixture, registered last", so the
+        # assertions below mean the same thing everywhere.
+        cls._saved_routes = list(cls.app.router.routes)
+        cls.app.router.routes[:] = [
+            r for r in cls._saved_routes
+            if getattr(r, "path", None) != "/{spa_path:path}"
+            and getattr(r, "name", None) != "console-assets"]
+        app_mod.mount_console(cls.app, cls.dist)
+
+        cls.client = TestClient(cls.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        # VERBATIM restoration. These modules share a shard process; leaving a
+        # mount behind that points at the temp directory removed on the next
+        # line would fail some other file's tests, in some other file, with an
+        # error naming neither.
+        cls.app.router.routes[:] = cls._saved_routes
+        shutil.rmtree(cls.dist, ignore_errors=True)
+        db_util.stop_db()
+
+    def setUp(self):
+        self.client.cookies.clear()
+        # The mind is UNCONFIGURED unless a test says otherwise — the honest
+        # default, and the state this platform is actually in until the
+        # founder's funded key lands.
+        os.environ.pop(KEY_ENV, None)
+
+    def tearDown(self):
+        os.environ.pop(KEY_ENV, None)
+
+    # ── helpers ────────────────────────────────────────────────────────────
+    def _sign_in(self):
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": SEAT, "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r
+
+    def _health(self):
+        r = self.client.get("/api/console/health")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def _stamp_beat(self, when):
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("UPDATE spine.tenants SET last_beat_at = %s "
+                            "WHERE tenant_id = %s", (when, T1))
+
+    # ── 1 · the public route: answers to anyone, tells them nothing ────────
+    def test_healthz_answers_WITHOUT_a_session(self):
+        # No cookie in the jar (setUp cleared it) — the load balancer has no
+        # session and never will.
+        self.assertEqual(self.client.cookies.get("spine_operator_session"),
+                         None)
+        r = self.client.get("/healthz")
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_healthz_LEAKS_NOTHING(self):
+        """THE WHOLE BODY, AS ONE VALUE.
+
+        Asserted as a dict rather than key-by-key on purpose: the failure
+        this guards is a body that GROWS, and `assertEqual(body["status"],
+        "up")` stays green through every field a later hand adds. A beat age
+        here tells a stranger whether the campus's worker is dead; a db flag
+        tells them when to try again. Neither is theirs.
+        """
+        body = self.client.get("/healthz").json()
+        self.assertEqual(body, {"status": "up"},
+                         "`/healthz` grew a field. It is the one surface a "
+                         "stranger reaches with no session: every fact added "
+                         "here is an inference about a campus handed to "
+                         "whoever asks. The honest picture belongs at "
+                         "`GET /api/console/health`, behind the operator "
+                         "gate.")
+
+    def test_healthz_answers_the_SAME_when_the_world_is_broken(self):
+        """It is a LIVENESS check, and this pins the claim its docstring
+        makes: a database that cannot be reached changes nothing here.
+
+        This is the honest cost of the shape, made visible rather than
+        argued: `/healthz` stays 200 while the campus's database is gone.
+        The route's docstring says exactly that, and this test is what makes
+        the sentence checkable instead of a promise.
+        """
+        real = os.environ["SPINE_DATABASE_URL"]
+        os.environ["SPINE_DATABASE_URL"] = (
+            "postgresql://postgres:test@127.0.0.1:1/postgres")
+        try:
+            r = self.client.get("/healthz")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json(), {"status": "up"})
+        finally:
+            os.environ["SPINE_DATABASE_URL"] = real
+
+    # ── 2 · the operator route: refuses, then tells the truth ──────────────
+    def test_the_honest_picture_REFUSES_without_a_session(self):
+        """THE LOAD-BEARING TEST IN THIS FILE.
+
+        Everything `/healthz` refuses to say is said here, so the gate is
+        the only reason saying it is lawful. 401 and flat — the same one
+        `require_operator` gives every acting route.
+        """
+        r = self.client.get("/api/console/health")
+        self.assertEqual(r.status_code, 401, r.text)
+        # And nothing leaked in the refusal itself.
+        self.assertNotIn("last_beat", r.text)
+        self.assertNotIn("breaker", r.text)
+        self.assertNotIn("mind", r.text)
+
+        # STRUCTURAL, on `test_console_freeze.py`'s precedent and for its
+        # reason: *"a route that merely happens to 401 today could be
+        # un-guarded by an edit no behavioural test would catch."* The 401
+        # above is the behaviour; this is the guard.
+        from packages.spine.api.console_api import console_health
+        from packages.spine.api.session import require_operator
+        sig = inspect.signature(console_health)
+        self.assertIs(sig.parameters["operator"].default.dependency,
+                      require_operator,
+                      "`/api/console/health` is not behind the acting-plane "
+                      "guard — every field it carries is an inference about "
+                      "a real campus")
+
+    def test_the_honest_picture_CARRIES_the_four_facts_with_a_session(self):
+        self._sign_in()
+        body = self._health()
+        self.assertEqual(
+            set(body),
+            {"db_reachable", "last_beat_at", "last_beat_age_seconds",
+             "provider_breaker_open", "spend_ceiling_reached",
+             "spend_this_month_usd", "mind"})
+        self.assertTrue(body["db_reachable"])
+        self.assertFalse(body["provider_breaker_open"],
+                         "a provider that has never failed reads CLOSED")
+
+    # ── 2b · the $200/mo spend breaker, driven to BOTH of its values ───────
+    def test_the_spend_breaker_reads_BOTH_ways_against_the_ratified_ceiling(
+            self):
+        """**THE REASON THIS FIELD SHIPPED AT ALL.** `spend_ceiling_reached`
+        answers a bare `False` both for "under budget" and for "no budget is
+        set", so on a platform with no ratified ceiling it could only ever
+        have said one thing — a constant wearing a measurement's clothes,
+        and not worth a stranger's bandwidth or an operator's trust.
+
+        The ceiling IS ratified ($200/mo: seeded by 0080, ratified by 0082),
+        so the field is real — and this test is what proves it rather than
+        asserting it. It drives BOTH values through the route: under the
+        ceiling, then over it, by writing token counts into the immutable
+        `ai_runs` ledger the way `test_spend.py` does.
+        """
+        self._sign_in()
+        under = self._health()
+        self.assertFalse(under["spend_ceiling_reached"])
+        self.assertEqual(under["spend_this_month_usd"], 0.0)
+
+        # 70 MTok in at the seeded $3/MTok = $210, over the $200 ceiling.
+        # INSERT is lawful on `ai_runs`; only UPDATE/DELETE are not.
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                            "RETURNING card_id", (T1,))
+                card = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                    "model_id, model_version, prompt_hash, input_refs, "
+                    "output, tokens_in, tokens_out) VALUES "
+                    "(%s,%s,'u1','m','v',%s,'[]','{}',%s,0)",
+                    (T1, card, b"\x00", 70_000_000))
+
+        over = self._health()
+        self.assertTrue(over["spend_ceiling_reached"],
+                        "$210 of priced spend against a ratified $200 "
+                        "ceiling must read as REACHED — every understanding "
+                        "pass is abstaining to a human and the seat is the "
+                        "one place that is visible")
+        self.assertAlmostEqual(over["spend_this_month_usd"], 210.0, places=2)
+
+    def test_no_beat_ever_recorded_reads_as_ABSENT_and_not_as_zero(self):
+        """0098 seeds no default, deliberately, and a campus whose worker is
+        not deployed is the ORDINARY state at T0. `None`, never `0` — an age
+        of zero would say the worker beat this instant."""
+        self._stamp_beat(None)
+        self._sign_in()
+        body = self._health()
+        self.assertIsNone(body["last_beat_at"])
+        self.assertIsNone(body["last_beat_age_seconds"])
+        self.assertTrue(body["db_reachable"],
+                        "no beat is not an unreadable database — the two "
+                        "`None`s are told apart by exactly this field")
+
+    def test_the_beat_AGE_is_the_servers_own_subtraction(self):
+        stamp = datetime.now(timezone.utc) - timedelta(seconds=900)
+        self._stamp_beat(stamp)
+        self._sign_in()
+        body = self._health()
+        self.assertIsNotNone(body["last_beat_at"])
+        # A window, not an equality: the clock moves between the stamp and
+        # the read. Wide enough never to flake, narrow enough that a route
+        # returning a constant, or seconds-vs-milliseconds, fails.
+        self.assertGreaterEqual(body["last_beat_age_seconds"], 890)
+        self.assertLess(body["last_beat_age_seconds"], 960)
+
+    def test_the_beat_is_the_RAILS_OWN_READ_and_cannot_disagree(self):
+        """The seat has two readouts of `spine.tenants.last_beat_at` — this
+        route and the rail's `Sends` row. They must be ONE read: an operator
+        told two different last-beats stops believing both."""
+        from packages.spine.console.posture import read_send_posture
+        stamp = datetime.now(timezone.utc) - timedelta(seconds=61)
+        self._stamp_beat(stamp)
+        self._sign_in()
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            rail = read_send_posture(conn, tenant_id=T1).last_beat_at
+        self.assertEqual(self._health()["last_beat_at"],
+                         rail.isoformat().replace("+00:00", "Z")
+                         if rail.tzinfo else rail.isoformat())
+
+    # ── 3 · the mind: idle is a STATE, never an error ──────────────────────
+    def test_the_mind_with_no_key_reads_UNCONFIGURED_and_does_not_raise(self):
+        """C3-1a's *"unconfigured honesty preserved until his funded key
+        lands"*. The whole route must still answer 200 — an absent key is
+        the platform's lawful posture today, not a fault."""
+        os.environ.pop(KEY_ENV, None)
+        self._sign_in()
+        self.assertEqual(self._health()["mind"], "unconfigured")
+
+    def test_the_mind_with_a_key_reads_CONFIGURED(self):
+        """The other half, and the drift guard: this sets
+        `PROVIDERS[HEALTH_PROVIDER].key_env` — the symbol — so a route that
+        started reading some other env name fails here instead of reporting
+        a funded platform as idle forever."""
+        os.environ[KEY_ENV] = "sk-not-a-real-key"
+        self._sign_in()
+        self.assertEqual(self._health()["mind"], "configured")
+
+    def test_a_BLANK_key_is_unconfigured_not_configured(self):
+        """`_ingredients` strips before testing, and so must this: an env var
+        seated as `""` by a deploy template is an absent key wearing a
+        present one's clothes."""
+        os.environ[KEY_ENV] = "   "
+        self._sign_in()
+        self.assertEqual(self._health()["mind"], "unconfigured")
+
+    # ── 3b · db_reachable: false, and the ceiling that makes it narrow ─────
+    def test_an_UNREACHABLE_database_reports_itself_and_does_not_guess(self):
+        """`db_reachable: false`, with every DB-derived fact `None` rather
+        than a confident default.
+
+        **CALLED DIRECTLY, NOT OVER HTTP, AND THAT IS THE FINDING — NOT A
+        CONVENIENCE.** `require_operator` resolves the signed cookie against
+        `spine.operators`, which is itself a database round-trip, so a
+        database that is fully down never reaches this handler: the gate
+        raises first (`test_a_dead_database_is_a_LOUD_500` drives exactly
+        that). Over HTTP this field could therefore only ever say `true` —
+        an unmakeable claim wearing a measurement's clothes. The branch is
+        real and it is what runs when the database goes away BETWEEN the
+        gate and these reads, so it is exercised where it can be reached.
+        The route's own model docstring states the same ceiling.
+        """
+        from packages.spine.api.console_api import console_health
+        from packages.spine.api.session import WitnessedOperator
+
+        real = os.environ["SPINE_DATABASE_URL"]
+        os.environ[KEY_ENV] = "sk-not-a-real-key"
+        os.environ["SPINE_DATABASE_URL"] = (
+            "postgresql://postgres:test@127.0.0.1:1/postgres")
+        try:
+            out = console_health(operator=WitnessedOperator(
+                operator_id="00000000-0000-4000-8000-0000000000ff",
+                handle=SEAT, display_name="Dean Rivera", tenant_id=T1,
+                campus="Meridian Ridge"))
+        finally:
+            os.environ["SPINE_DATABASE_URL"] = real
+        self.assertFalse(out.db_reachable)
+        self.assertEqual(out.mind, "configured",
+                         "the mind is an ENVIRONMENT fact, read outside the "
+                         "try — the one thing still knowable in an outage")
+        self.assertIsNone(out.last_beat_at,
+                          "not read — and `db_reachable: false` is what says "
+                          "so, rather than this None meaning 'never beat'")
+        self.assertIsNone(out.last_beat_age_seconds)
+        self.assertIsNone(out.provider_breaker_open,
+                          "not read — never reported as CLOSED")
+        self.assertIsNone(out.spend_ceiling_reached,
+                          "not read — never reported as UNDER the ceiling")
+        self.assertIsNone(out.spend_this_month_usd,
+                          "not read — never reported as $0 spent")
+
+    def test_a_dead_database_is_a_LOUD_500_and_not_a_quiet_false(self):
+        """THE CEILING, DRIVEN. With the database gone, the operator gate
+        cannot resolve the session, so this route RAISES — it does not answer
+        200 with `db_reachable: false`. The blunt operational signal for a
+        dead database is this route failing, and the runbook should say so
+        rather than let someone wait for a `false` that cannot arrive."""
+        self._sign_in()          # a real cookie, minted while the world works
+        real = os.environ["SPINE_DATABASE_URL"]
+        os.environ["SPINE_DATABASE_URL"] = (
+            "postgresql://postgres:test@127.0.0.1:1/postgres")
+        try:
+            with self.assertRaises(psycopg.OperationalError):
+                self.client.get("/api/console/health")
+        finally:
+            os.environ["SPINE_DATABASE_URL"] = real
+
+    def test_a_missing_TENANT_env_is_LOUD_and_not_a_database_outage(self):
+        """The narrow catch, driven. A deploy that forgot `SPINE_TENANT_ID`
+        must not be reported as `db_reachable: false` — that sends a human to
+        the wrong system in the middle of the night."""
+        self._sign_in()
+        real = os.environ["SPINE_TENANT_ID"]
+        del os.environ["SPINE_TENANT_ID"]
+        try:
+            with self.assertRaises(KeyError):
+                self.client.get("/api/console/health")
+        finally:
+            os.environ["SPINE_TENANT_ID"] = real
+
+    # ── 4 · the SPA mount: serves the shell, shadows nothing ───────────────
+    def test_a_console_DEEP_LINK_serves_the_shell_and_not_a_404(self):
+        """`/console/cards/{id}` is resolved by TanStack Router in the
+        BROWSER. Typed into the address bar or reloaded it reaches this
+        server, which has no route for it; without the fallback the console
+        is unreachable by link and every refresh is a 404."""
+        for path in ("/", "/console", "/emergency-help",
+                     "/console/cards/6f1b2c34-0000-4000-8000-000000000001"):
+            with self.subTest(path=path):
+                r = self.client.get(path)
+                self.assertEqual(r.status_code, 200, path)
+                self.assertTrue(
+                    r.headers["content-type"].startswith("text/html"), path)
+                self.assertIn("spa-shell-fixture", r.text, path)
+
+    def test_the_fallback_REFUSES_the_machine_prefixes(self):
+        """MEASURED BEFORE THIS WAS WRITTEN: with no guard, `GET /api/nope`
+        answers 200 with the HTML shell, and a client checking `res.ok`
+        reads a retired endpoint as SUCCESS before parsing `<!doctype html>`
+        as JSON. A miss on the machine surface stays a flat JSON 404."""
+        for path in ("/api", "/api/nope", "/api/console/nope",
+                     "/webhooks", "/webhooks/nope"):
+            with self.subTest(path=path):
+                r = self.client.get(path)
+                self.assertEqual(r.status_code, 404, path)
+                self.assertNotIn("spa-shell-fixture", r.text, path)
+                self.assertTrue(
+                    r.headers["content-type"].startswith("application/json"),
+                    f"{path} answered {r.headers['content-type']} — a machine "
+                    "surface must miss in the register it hits in")
+
+    def test_a_non_GET_miss_becomes_405_and_stays_JSON(self):
+        """THE ONE EXTERNALLY-VISIBLE BEHAVIOUR CHANGE THIS MOUNT MAKES,
+        pinned so it is a recorded decision and not a 2am discovery.
+
+        The fallback is GET-only. Starlette records a path-matched,
+        method-mismatched route as a PARTIAL match and answers **405** where
+        an unrouted path previously answered 404 — so a mistyped webhook URL
+        (`POST /webhooks/nope`) now reads Method Not Allowed rather than Not
+        Found. Accepted, not cured: 405 is a true statement about a path with
+        no POST handler, the body stays `application/json`, and no client
+        ever parses HTML as a result. Widening the catch-all to every method
+        purely to turn 405 back into 404 would be code written for cosmetics.
+        """
+        for method, path in (("POST", "/api/does-not-exist"),
+                             ("POST", "/webhooks/nope"),
+                             ("PUT", "/api/nope")):
+            with self.subTest(method=method, path=path):
+                r = self.client.request(method, path)
+                self.assertEqual(r.status_code, 405)
+                self.assertTrue(
+                    r.headers["content-type"].startswith("application/json"),
+                    "a machine surface must miss in the register it hits in")
+                self.assertNotIn("spa-shell-fixture", r.text)
+
+    def test_the_REAL_api_routes_are_untouched_by_the_mount(self):
+        """The other half of the same guarantee: the guard above must not have
+        been bought by breaking the routes it protects."""
+        r = self.client.get("/api/intake/safety-posture")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(set(r.json()), {"elevate_safety_line"})
+
+        # The webhook surface: reached, and refusing on its own terms (a body
+        # it does not accept) rather than answering HTML or 405 from a
+        # catch-all that swallowed it.
+        r = self.client.post("/webhooks/sms/inbound", json={})
+        self.assertNotEqual(r.status_code, 404, r.text)
+        self.assertNotIn("spa-shell-fixture", r.text)
+
+        # And the gated console route still refuses rather than 404-ing.
+        self.assertEqual(
+            self.client.get("/api/console/health").status_code, 401)
+
+    def test_the_members_notice_page_is_not_shadowed(self):
+        """`GET /n/{token}` is server-rendered onto a dying phone (E15.3). It
+        is a REAL route registered above the mount, so it answers itself."""
+        r = self.client.get("/n/not-a-real-token")
+        self.assertNotIn("spa-shell-fixture", r.text)
+
+    def test_a_MALFORMED_notice_link_gets_the_shell_and_its_911_line(self):
+        """`/n/` is deliberately NOT a refused prefix. Nothing but a mangled
+        notice link reaches here, it is read by a frightened person and not
+        by a machine, and the SPA shell it gets carries the standing safety
+        line (§5.1a leg (i)) and a way back. A JSON 404 would be correct and
+        useless."""
+        r = self.client.get("/n/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("spa-shell-fixture", r.text)
+
+    def test_INVERTING_the_route_order_really_does_break_the_api(self):
+        """THE ORDERING ASSERTION, DRIVEN ON THIS APP.
+
+        `mount_console`'s guarantee is registration ORDER — Starlette matches
+        `app.routes` in order and returns on the first full match, so a
+        catch-all registered last shadows nothing. That is only a guarantee
+        if the inverse is a real failure, so this test performs the inverse
+        on the real app and proves the API disappears. Without this, the
+        paragraph in `mount_console` is a claim nobody checked.
+        """
+        healthy = self.client.get("/api/intake/safety-posture")
+        self.assertEqual(healthy.status_code, 200)
+        notice = self.client.get("/n/not-a-real-token").text
+
+        saved = list(self.app.router.routes)
+        spa = [r for r in saved
+               if getattr(r, "path", None) == "/{spa_path:path}"]
+        self.assertEqual(len(spa), 1,
+                         "the fallback must be registered exactly once")
+        try:
+            self.app.router.routes.remove(spa[0])
+            self.app.router.routes.insert(0, spa[0])       # the sabotage
+
+            # Leg 1 — the typed API is gone. The prefix guard turns every
+            # API path into a 404, so the routes do not merely answer wrong,
+            # they cease to exist.
+            self.assertEqual(
+                self.client.get("/api/intake/safety-posture").status_code,
+                404,
+                "mounting the console FIRST must swallow the API — if this "
+                "passes, the ordering guarantee is not what protects it and "
+                "`mount_console`'s docstring is wrong")
+
+            # Leg 2 — the member's notice page answers with the SPA shell
+            # instead of its own server-rendered HTML.
+            shadowed = self.client.get("/n/not-a-real-token")
+            self.assertIn("spa-shell-fixture", shadowed.text)
+            self.assertNotEqual(shadowed.text, notice)
+        finally:
+            self.app.router.routes[:] = saved
+
+        # Restored, and green again — so a later failure in this file is not
+        # this test's leftovers.
+        self.assertEqual(
+            self.client.get("/api/intake/safety-posture").status_code, 200)
+
+    def test_the_mount_is_registered_exactly_once(self):
+        paths = [getattr(r, "path", None) for r in self.app.router.routes]
+        self.assertEqual(paths.count("/{spa_path:path}"), 1)
+
+    def test_NOTHING_registers_a_route_below_the_mount_call(self):
+        """`app.py`'s ordering, read out of `app.py` — and the second draft of
+        this test, because the first one was DECORATION and driving it proved
+        so.
+
+        **THE VACUUM, NAMED.** The first version asserted
+        `app.routes[-1] == "/{spa_path:path}"` at runtime. It cannot fail:
+        `setUpClass` strips the import-time mount and re-mounts the fixture,
+        so the fallback is appended last BY THIS FILE, and the assertion only
+        ever re-measured the test's own setup. Driven with a route appended
+        below the mount call in `app.py` — the exact defect it claims to
+        catch — it returned **OK**. A green witness for a shipped defect is
+        worse than no witness, because the next reader stops looking.
+
+        So the ordering is checked where it actually lives: in the SOURCE.
+        This also works identically on CI, where `web/dist` is git-ignored,
+        no import-time mount happens, and every runtime shape of this
+        question is vacuous by construction.
+        """
+        src = (REPO / "packages" / "spine" / "api" / "app.py").read_text(
+            encoding="utf-8")
+        anchor = "mount_console(app, CONSOLE_DIST)"
+        self.assertIn(anchor, src,
+                      "the mount call moved or was renamed — this witness is "
+                      "now blind; re-anchor it before trusting a green run")
+        below = src[src.index(anchor) + len(anchor):]
+        # `@target.get` / `target.mount` inside `mount_console` are the
+        # fallback's OWN registration and are bound to the parameter, not to
+        # `app`; only `app`-bound registrations are the defect.
+        stragglers = re.findall(
+            r"(?m)^\s*(@app\.(?:get|post|put|patch|delete)|"
+            r"app\.(?:mount|include_router)\()", below)
+        self.assertEqual(
+            stragglers, [],
+            "a route is registered BELOW the SPA fallback in app.py. "
+            "Starlette matches in registration order, so it is unreachable: "
+            "an `/api/*` path there answers the fallback's flat 404 and any "
+            "other path answers the HTML shell. Move it above the mount.")
+
+    def test_a_missing_build_serves_the_api_and_NOT_a_fake_console(self):
+        """CI's real state (`web/dist` is git-ignored) and any image whose
+        copy failed. The API must keep working; the console must 404 rather
+        than render a shell with nothing in it."""
+        saved = list(self.app.router.routes)
+        empty = pathlib.Path(tempfile.mkdtemp(prefix="spine-no-dist-"))
+        try:
+            self.app.router.routes[:] = [
+                r for r in saved
+                if getattr(r, "path", None) != "/{spa_path:path}"
+                and getattr(r, "name", None) != "console-assets"]
+            self.mod.mount_console(self.app, empty)
+            self.assertEqual(self.client.get("/console").status_code, 404)
+            self.assertEqual(
+                self.client.get("/api/intake/safety-posture").status_code, 200)
+        finally:
+            self.app.router.routes[:] = saved
+            shutil.rmtree(empty, ignore_errors=True)
+
+
+class DockerfileDeclaration(unittest.TestCase):
+    """The image's pins, held to the declaration they mirror.
+
+    §III.1 asks for *"the four pinned deps from
+    `packages/spine/pyproject.toml`"*, and the Dockerfile spells them again
+    because pip cannot read that file without a build backend — the same
+    duplication `.github/workflows/ai-code-gates.yml` already carries. A
+    duplicated pin drifts silently and is discovered in production, so it is
+    held here instead. No database, no docker daemon: this reads two files.
+    """
+
+    def _pins(self, text):
+        return set(re.findall(r'"([A-Za-z0-9_.\[\]-]+==[0-9][^"]*)"', text))
+
+    def test_the_Dockerfiles_pins_MATCH_the_declared_dependencies(self):
+        pyproject = (REPO / "packages" / "spine" / "pyproject.toml"
+                     ).read_text(encoding="utf-8")
+        # `[project] dependencies` only — the `test` extra is deliberately
+        # absent from the runtime image.
+        # Split on "\n]" and not on "]" — the first `]` in this block is
+        # inside `psycopg[binary]`, which truncated the parse to nothing and
+        # made this witness pass a set of zero pins against a set of zero
+        # pins. It was caught on the first run; it is written down because a
+        # parser that reads NOTHING is the failure mode a drift witness dies
+        # of, and this one nearly shipped that way.
+        declared = self._pins(
+            pyproject.split("dependencies = [")[1].split("\n]")[0])
+        self.assertEqual(len(declared), 4, f"expected 4 runtime deps: "
+                                           f"{sorted(declared)}")
+        image = self._pins((REPO / "Dockerfile").read_text(encoding="utf-8"))
+        self.assertEqual(
+            image, declared,
+            "the Dockerfile's pins and pyproject.toml's have drifted — the "
+            "deployed image would run a different spine than every witness "
+            "did. Move both, in one commit, or neither.")
+
+    def test_the_test_only_dep_is_NOT_INSTALLED_in_the_image(self):
+        """Asserted on the INSTALLED PINS, not on the file's text: the
+        Dockerfile's comment names `httpx` in order to explain why it is
+        absent, and a witness that read raw text would fail on the sentence
+        that documents the very thing it is checking."""
+        installed = self._pins(
+            (REPO / "Dockerfile").read_text(encoding="utf-8"))
+        self.assertFalse(
+            [p for p in installed if p.startswith("httpx")],
+            "`httpx` is `[project.optional-dependencies].test`; nothing in "
+            "packages/ imports it at runtime, and a production image carrying "
+            "its test tooling is attack surface wearing convenience's clothes")
+
+    def test_the_image_runs_as_NON_ROOT(self):
+        """§III.1, verbatim: *"runs as non-root"*. Asserted on the file
+        because the alternative is discovering it on a live App Runner
+        service."""
+        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(image, r"(?m)^USER\s+spine\s*$")
+        # And the USER must come after the last install/copy, or the process
+        # runs as root anyway.
+        self.assertGreater(image.rindex("USER spine"),
+                           image.rindex("COPY --from=console"))
+
+    def test_the_THREE_commands_ride_ONE_image(self):
+        """The runbook's whole reason for one image: *"what the API runs is
+        byte-identical to what the workers run"*. That is a property of this
+        file having no role switch in it — one CMD, and two documented
+        overrides."""
+        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        for command in ("uvicorn packages.spine.api.app:app",
+                        "python3 -m packages.spine.worker",
+                        "python3 -m packages.spine.intake.worker"):
+            self.assertIn(command, image)
+        self.assertEqual(len(re.findall(r"(?m)^CMD ", image)), 1)
+        self.assertEqual(len(re.findall(r"(?m)^ARG ", image)), 0,
+                         "a build ARG that selects a role would give three "
+                         "images built alike where the runbook asked for one "
+                         "image run three ways")
+
+
+if __name__ == "__main__":
+    unittest.main()

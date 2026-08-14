@@ -215,6 +215,56 @@ sorted; checked items are pruned once their proof is in the record.*
 > `record_approval` moves draft in one step; reads as modelling compression,
 > pinned meanwhile, and closing it is a sealed-structure change = his).
 >
+> **✅ D-082 LANDED (this commit) — THE RUNBOOK IS EXECUTABLE: the deploy's
+> two app seams + the image exist, and his hands-list now starts at the AWS
+> account.**
+> **THE HEALTH SEAM, split by audience as ruled:** public `/healthz` answers
+> ONLY "this process is up" and its docstring NAMES everything it does not
+> measure (a green /healthz is fully compatible with a dead database and a
+> week-dead worker — said in code, so no one reads it as a NOC). Operator
+> `/api/console/health` carries the honest picture: beat age FROM THE
+> RAIL'S OWN READ (the seat's two readouts of `last_beat_at` cannot
+> disagree), db, breaker, spend, mind. **⚑ ONE ARGUED DEVIATION, his to
+> keep or reverse:** /healthz is 200-ONLY — the honest 503 for a dead
+> process is NO ANSWER (the socket), and an in-process 503 would mean
+> probing the DB from the public route, so a DB blip would pull EVERY
+> process from rotation at once, killing /n/{token} + the webhooks exactly
+> when the DB returns. One line if he wants the literal 200/503.
+> **⚑ AND AN UNMAKEABLE CLAIM WAS REFUSED:** `db_reachable: false` can
+> never arrive over HTTP — the operator GATE itself needs the DB, so a
+> fully dead DB is a LOUD 500 before the handler runs. The field's real
+> branch (DB dies between gate and read) is driven directly; the ceiling is
+> stated in the model's own docstring. The blunt monitoring signal is THE
+> ROUTE FAILING, and the runbook now says so.
+> **THE MOUNT:** console served from the platform process (D-008's single
+> runtime), SPA fallback measured as REQUIRED not chosen (StaticFiles
+> html=True gives none — source-read), machine prefixes guarded so a
+> retired /api route can never 200 with an HTML shell a client would parse
+> as JSON. /n/ deliberately NOT machine-guarded: a mangled notice link is
+> read by a PERSON, and the shell carries the standing 911 line.
+> **THE IMAGE: BUILT AND RUN, not asserted** — 274MB, non-root confirmed by
+> `id` in the container, node stage reproducing byte-identical asset
+> hashes, both workers driven past import to a real connect attempt.
+> **THE MAKER CAUGHT ITS OWN VACUOUS WITNESS:** the route-ordering test
+> came back GREEN on first drive — it re-measured its own setUp. Rewritten
+> to derive from app.py's SOURCE (which also works on CI where web/dist is
+> absent), then it fired. Fifth instance of the class this campaign; third
+> caught by the maker itself by driving.
+> **⚑ STALE SHEET CURED:** the runbook called slate I unratified; migration
+> 0082 records the founder RATIFIED the $200/mo ceiling (card 7,
+> 2026-08-08). The maker had planned to DROP the spend readout as
+> structurally constant — the measurement said it is real, so it shipped,
+> driven to both values. Still owed: the two per-MTok rates.
+> **HIS FLAGS:** the 200-only deviation (above) · CI installs Python 3.12
+> while the image pins 3.14 — the workflow is DRIFT-GUARDED canon
+> (materialized from 3_Engineering.md), so moving CI to match is HIS HAND ·
+> Node 26 build-stage pin is unruled (build-only, no node in runtime) ·
+> unregistered non-GET paths now 405 (was 404; JSON body, pinned, cosmetic)
+> · no db/ in the image until §III.3's migration runner exists.
+> Landed on driven evidence (10/10 sabotages fired, image run, oracle green
+> twice) without a separate fresh door — said plainly, per §21's disclosure
+> rather than silently classed as doored.
+>
 > **⚡⚡ THE SIXTH COUNCIL — THE ASCENT'S COURSE IS RULED (2026-08-14).**
 > **⚑ MY OVERCLAIM, CONFESSED AT THE COUNCIL:** I reported "every ruling
 > from the sitting is built." FALSE. C5-1/2/7/8/9/10 landed; **C5-3 (the

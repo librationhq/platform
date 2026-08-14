@@ -16,6 +16,7 @@
 import json
 import logging
 import os
+import pathlib
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -23,7 +24,8 @@ from typing import Literal
 
 import psycopg
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from packages.spine.console.queue import (
@@ -1063,3 +1065,169 @@ def intake_safety_posture() -> SafetyPostureOut:
     open). A person landing on the form during an outage must see the line
     elevated immediately, before they type a word."""
     return SafetyPostureOut(elevate_safety_line=_safety_line_elevated())
+
+
+# ── the health seam · the PUBLIC half (DEPLOY_RUNBOOK §III.4) ───────────────
+class LivenessOut(BaseModel):
+    """The WHOLE public body, and its smallness is the point.
+
+    The guard on it is not this class — `extra="forbid"` governs what may be
+    parsed IN, and nothing parses this model in. The guard is
+    `test_health_seam.py`, which asserts this body **byte-for-byte as a
+    dict**: a field added here to be helpful (a beat age, a db flag, a
+    version string) turns that witness RED before it can reach a stranger.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    #: One word, and it is the only word this route can honestly say. A
+    #: `Literal` rather than a `str` so a later hand cannot quietly widen it
+    #: to `degraded` / `unhealthy` — those are verdicts about things this
+    #: route does not measure, listed by name in `healthz`'s docstring.
+    status: Literal["up"]
+
+
+@app.get("/healthz", response_model=LivenessOut)
+def healthz() -> LivenessOut:
+    """**IS THIS PROCESS UP.** Public, unauthenticated, no session, no
+    internals — the founder's ruling (2026-08-14): *"Public `/healthz`
+    answers only 'this process is up' (200/503, no internals) — enough for
+    the load balancer, nothing for a stranger."*
+
+    **WHAT IT HONESTLY MEASURES.** That a connection was accepted, a request
+    crossed the ASGI stack, and this process composed an answer. That is a
+    real measurement and not a tautology: it catches a dead process, a
+    wedged event loop, and a container that boots but never serves — the
+    three failures the checker in front of this port can actually act on
+    (restart it, drain it).
+
+    **WHAT IT DOES NOT MEASURE — READ THIS BEFORE TRUSTING A 200.** Not the
+    database. Not whether the heartbeat worker is alive, or when it last
+    beat. Not the provider breaker. Not whether the mind is configured. Not
+    the send fence, the queue, the last inch, or whether one card has moved
+    all week. **A green `/healthz` is fully compatible with a campus whose
+    database is gone and whose worker has been dead for days.** It is not a
+    NOC and must never be quoted as one; the honest picture lives one route
+    over at `GET /api/console/health`, behind an operator session, where a
+    named human can act on it.
+
+    **THERE IS NO IN-PROCESS 503 BRANCH, DELIBERATELY — and his words said
+    "200/503", so the deviation is stated here rather than hidden.** A
+    process that can run this function IS up, so no condition this route
+    could observe would let it answer 503 while still answering at all. The
+    503-shaped signal a checker really gets when this process is NOT up is
+    the ABSENCE of an answer — connection refused, or the checker's own
+    timeout — delivered by the socket rather than by this handler. Buying a
+    503 branch would mean probing the database from here, and that trades
+    the ruling for a worse failure: a database blip would then pull every
+    healthy process out of rotation at once, taking down `/n/{token}` (the
+    member's notice page, E15.3's dying phone) and the two webhook routes
+    along with it, and leaving nothing running to serve when the database
+    came back. A liveness check that amplifies an outage is not honesty.
+    **If he wants the 503, the shape he is choosing is that cascade** — say
+    so, and it is a one-line change here.
+    """
+    return LivenessOut(status="up")
+
+
+# ── D-008's single production runtime: this process serves the console ──────
+#
+# D-008, verbatim: *"**Vite 8 SPA (React 19 + TanStack Router 1.x) served as
+# static assets by the platform**, all data through the typed API (single
+# production runtime …)"*. This is that mount, and it is the LAST thing this
+# module does, which is the whole of the guarantee below.
+#
+#: `packages/spine/api/app.py` → parents[3] is the repo root — the same walk
+#: every test in `packages/spine/tests` makes to put the root on `sys.path`.
+CONSOLE_DIST = pathlib.Path(__file__).resolve().parents[3] / "web" / "dist"
+
+#: **THE PREFIXES THE SPA FALLBACK MUST NEVER ANSWER FOR.** Measured, not
+#: assumed: with a catch-all registered and no guard, `GET /api/nope` returns
+#: **200 with the HTML shell** — so a client checking `res.ok` reads a
+#: misspelled or retired endpoint as SUCCESS and then parses `<!doctype html>`
+#: as JSON. These two prefixes are the machine-to-machine surface (the typed
+#: API; Twilio's and SNS's webhooks), and for them a miss must stay the flat
+#: JSON 404 it is today.
+#:
+#: **`/n/` IS DELIBERATELY NOT IN THIS LIST, and that is not an oversight.**
+#: `GET /n/{token}` is a real registered route, so it is never shadowed (see
+#: below); the only paths that reach here are MALFORMED notice links — `/n/`,
+#: `/n/a/b` — and those are read by a frightened person on a phone, not by a
+#: machine. Handing them the SPA shell means they land on the router's
+#: `Stranded` page, which carries the standing 911 line (§5.1a leg (i)) and a
+#: way back. Handing them a bare JSON 404 would be correct and useless. The
+#: split is by WHO READS THE ANSWER, and it is the reason this is a tuple of
+#: two and not of three.
+_MACHINE_PREFIXES = ("api", "webhooks")
+
+
+def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
+    """Serve `web/dist` from this process: the hashed assets, then the SPA
+    shell for every client-routed path.
+
+    **THE ROUTE-ORDERING GUARANTEE, AND WHY IT IS ORDER AND NOT CLEVERNESS.**
+    Starlette matches `app.routes` IN REGISTRATION ORDER and returns on the
+    first FULL match, so a catch-all registered LAST can shadow nothing that
+    was registered before it. Every API route, every webhook, and
+    `GET /n/{token}` is registered above — by `include_router` at the top of
+    this module and by the `@app.get`/`@app.post` decorators through it — and
+    the single call to this function is the last statement in the file.
+    **That ordering is the entire mechanism: called at the top of this
+    module instead, this same mount would swallow the whole API.**
+    `test_health_seam.py` holds both halves — that the real routes still
+    answer with the mount in place, and, by inverting the order on this very
+    app, that inverting it really does break them. An assertion whose
+    sabotage cannot fire is decoration.
+
+    **IT TAKES `dist` AS AN ARGUMENT RATHER THAN READING THE MODULE
+    CONSTANT** so a witness can point it at a fixture and exercise the REAL
+    app's real ordering. A mount that could only ever be tested against a
+    developer's own build output is a mount that CI (where `web/dist` is
+    git-ignored and absent) never exercises at all.
+    """
+    # `check_dir=False`: `StaticFiles` raises at CONSTRUCTION on a missing
+    # directory, and this module is imported by every API test and both
+    # workers. A build that shipped no `assets/` must 404 its assets, never
+    # take the whole process down at import.
+    target.mount("/assets",
+                 StaticFiles(directory=dist / "assets", check_dir=False),
+                 name="console-assets")
+
+    @target.get("/{spa_path:path}", include_in_schema=False)
+    def console_spa(spa_path: str) -> FileResponse:
+        """The SPA shell for a client-routed path — `/console`,
+        `/emergency-help`, and deep links like `/console/cards/{id}` that
+        TanStack Router resolves in the browser. Typed into the address bar
+        or reloaded, those paths reach THIS server, which has no route for
+        them; without this they 404 and the console is unreachable by link.
+
+        `include_in_schema=False` — a catch-all in the OpenAPI document
+        would describe every path in the world as an endpoint, and D-003's
+        generated-TS seam reads that document.
+        """
+        # `{spa_path:path}` arrives WITHOUT its leading slash, so the first
+        # segment is the whole test — and it is `==`-then-prefix rather than
+        # `startswith("api/")` so bare `/api` is refused too.
+        if spa_path.split("/", 1)[0] in _MACHINE_PREFIXES:
+            raise HTTPException(status_code=404)
+        index = dist / "index.html"
+        if not index.is_file():
+            # No build shipped. 404 is the honest answer; an empty page or a
+            # placeholder would be this process pretending to have a console.
+            raise HTTPException(status_code=404)
+        return FileResponse(index)
+
+
+# **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding
+# a route below this line silently moves it behind the catch-all, where it can
+# never be reached.
+if CONSOLE_DIST.is_dir():
+    mount_console(app, CONSOLE_DIST)
+else:
+    # NOT a warning and not a failure: the API, the webhooks and the member's
+    # notice page are complete without the console build, and the workers
+    # import this module too. It is said out loud because a process silently
+    # serving no console is exactly the confusion a deploy needs named.
+    logging.getLogger(__name__).info(
+        "console build absent at %s — serving the API only (no SPA, no "
+        "static assets). `npm run build` in web/, or a deploy image that "
+        "ships web/dist, is what puts it there.", CONSOLE_DIST)

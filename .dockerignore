@@ -1,0 +1,32 @@
+# The build context, kept to what the image actually needs.
+#
+# MEASURED, not tidied: this repo's root carries ~4 MB of governance prose,
+# a multi-hundred-MB `.git`, and `web/node_modules` — none of which any
+# stage below `Dockerfile` reads. Without this file every `docker build`
+# ships all of it to the daemon before the first instruction runs.
+#
+# `web/dist` is excluded ON PURPOSE and it is the important line here.
+# It is git-ignored (`web/.gitignore:2`), so it does not exist in a CI
+# checkout at all — and if a developer's stale build DID leak into the
+# context it would sit in the runtime stage's layer cache beside the one the
+# node stage just built. The image's console is built by the image, always.
+
+.git
+.github
+.claude
+**/__pycache__
+**/*.pyc
+web/node_modules
+web/dist
+web/tsconfig.tsbuildinfo
+
+# The governance corpus — read by humans and by the oracle, never by a
+# running process.
+*.md
+briefs
+design
+evals
+exchange
+research
+specs
+loop.sh

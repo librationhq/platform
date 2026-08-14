@@ -112,6 +112,7 @@ import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
@@ -134,6 +135,11 @@ from packages.spine.notify.lifecycle import (
     reject_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.proof.export import export_card
+from packages.spine.understand.health_store import (
+    HEALTH_PROVIDER, DbProviderHealth)
+from packages.spine.understand.router import PROVIDERS
+from packages.spine.understand.spend import (spend_ceiling_reached,
+                                             spend_this_month_usd)
 
 router = APIRouter(prefix="/api/console", tags=["console"])
 
@@ -250,6 +256,191 @@ def console_send_posture() -> SendPosture:
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         return read_send_posture(conn, tenant_id=tenant_id)
+
+
+# ── the health seam · the OPERATOR half (DEPLOY_RUNBOOK §III.4) ────────────
+class ConsoleHealth(BaseModel):
+    """The honest picture, for a human who can act on it.
+
+    Every field is a FACT and none is a VERDICT. There is no `healthy`
+    boolean, no threshold, no colour — `posture.py` already refused to grow
+    one on the beat (*"a `worker_healthy: bool` computed here would be this
+    build inventing the number of seconds a campus may go unbeaten"*), and
+    the refusal holds one route up. §8.4 forbids the PRETENDED NOC harder
+    than it forbids the missing one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Whether the reads below actually happened.
+    #:
+    #: **THE CEILING ON THIS FIELD, NAMED RATHER THAN HIDDEN:** the operator
+    #: gate above it (`require_operator`) resolves the signed cookie against
+    #: `spine.operators`, which is itself a database round-trip. So a
+    #: DATABASE THAT IS FULLY DOWN never reaches this model at all — the gate
+    #: raises first and this route answers **500**, not `false`. `false` is
+    #: reachable, and only, when the database goes away BETWEEN the gate and
+    #: these reads. That is a narrow window and it is stated plainly so
+    #: nobody reads a green `db_reachable` as "the database was checked from
+    #: cold": it was checked, twice, by a caller who had already succeeded
+    #: once. The blunt operational signal for a dead database is this route
+    #: 500-ing, and the runbook should say so.
+    db_reachable: bool
+
+    #: When this campus's worker last FINISHED a beat, off
+    #: `spine.tenants.last_beat_at` (0098, §11-A38's honest middle) — read
+    #: through `read_send_posture`, the rail's own read, so the seat's two
+    #: readouts of the same column cannot disagree.
+    #:
+    #: **`None` HAS TWO MEANINGS AND `db_reachable` IS WHAT SEPARATES THEM:**
+    #: with `db_reachable=true` it means NO BEAT HAS EVER BEEN RECORDED (the
+    #: ordinary state of a campus whose worker is not deployed — 0098 seeds
+    #: no default, deliberately); with `db_reachable=false` it means NOT
+    #: READ. A reader with only this field cannot tell; a reader of this
+    #: model always has both.
+    last_beat_at: datetime | None = None
+
+    #: The same fact as `last_beat_at`, subtracted against **this server's**
+    #: clock rather than the reader's — an operator reading an age does not
+    #: have to trust their own laptop's time, or work out a timezone, at the
+    #: hour when that arithmetic goes wrong. Derived, never authoritative:
+    #: the stamp above is the record.
+    #:
+    #: **AN AGE IS A FACT; A THRESHOLD WOULD BE A VERDICT.** This build does
+    #: not know how many seconds a campus may go unbeaten, so it reports the
+    #: number and stops. `None` exactly when `last_beat_at` is `None`.
+    last_beat_age_seconds: float | None = None
+
+    #: The DURABLE provider breaker (`spine.provider_health`, founder ruling
+    #: Q-14) — open means the understanding pipeline is degraded, and it is
+    #: also **why every member landing on the intake form is seeing the 911
+    #: line elevated right now** (§5.1a(iii)). That consequence is the reason
+    #: this is the breaker the seat is shown: it is the one whose state has
+    #: already changed what strangers see.
+    #:
+    #: `None` when `db_reachable` is false — not read, never "closed".
+    provider_breaker_open: bool | None = None
+
+    #: **THE $200/mo MODEL-SPEND BREAKER (D5 piece 1).** True means the
+    #: month's priced spend is AT OR ABOVE the ceiling and every
+    #: understanding pass is abstaining in front of a named human — a fact
+    #: the seat must be able to see without reading a worker's logs.
+    #:
+    #: **THE CEILING IS RATIFIED AND THIS FIELD IS THEREFORE REAL.** Measured
+    #: at this tip rather than assumed: 0080 SEEDS the `ai_spend_ceiling` row
+    #: (`usd_month: 200`) and 0082 records the founder's ratification of it
+    #: (*"founder RATIFIED the $200/mo ceiling and the spend_ceiling cause
+    #: word (card 7, 2026-08-08)"*). **`DEPLOY_RUNBOOK.md` §I still describes
+    #: the ceiling as awaiting ratification; the migrations disagree with it
+    #: and they are the record.** Had the row been absent, this field would
+    #: have been left off entirely — `spend_ceiling_reached` answers a bare
+    #: `False` both for "under budget" and for "no budget is set", so on an
+    #: unratified platform it could only ever have said one thing, which is a
+    #: constant wearing a measurement's clothes.
+    #:
+    #: `None` when `db_reachable` is false.
+    spend_ceiling_reached: bool | None = None
+
+    #: The month-to-date figure the boolean above is a threshold ON, in USD —
+    #: `spend.py` makes it public for exactly this (*"Public so the operator
+    #: console can SHOW the figure, not only gate on it"*). A breaker state
+    #: with no number tells an operator nothing about whether they are at $3
+    #: or $199, and the number is a FACT, not the verdict the field above
+    #: already carries.
+    #:
+    #: **IT IS OUR PRICING OF OUR OWN TOKEN COUNTS, NEVER AN INVOICE.** The
+    #: UTC calendar month's `ai_runs` tokens, priced by the per-MTok rates on
+    #: the same policy row — rates 0082 records as *"per-route facts
+    #: maintained from published vendor prices"*, not as a billed amount. A
+    #: surface rendering this as money owed would be overclaiming.
+    spend_this_month_usd: float | None = None
+
+    #: The mind: **`configured` or `unconfigured`, and `unconfigured` is not
+    #: an error.** It is the ordinary, lawful, honest state of this platform
+    #: until the founder's funded key lands in the environment (C3-1a:
+    #: *"unconfigured honesty preserved until his funded key lands"*), and a
+    #: surface that renders it red, or as a failure, is lying about the plan.
+    #:
+    #: **IT READS THIS PROCESS'S ENVIRONMENT, THROUGH THE SAME TWO SYMBOLS
+    #: `worker._ingredients` READS** (`PROVIDERS[HEALTH_PROVIDER].key_env`),
+    #: never a string spelled again here — the key-drift defect
+    #: `health_store.HEALTH_PROVIDER` exists to prevent, one env var over.
+    #: **Only presence is read; the VALUE goes nowhere near this route.**
+    #:
+    #: **AND IT DELIBERATELY DOES NOT CALL `understanding_gaps`.** That
+    #: function answers "which of the mind's ingredients are missing" for the
+    #: WORKER, whose `main` supplies the model, the prompts and the calendar
+    #: window; called from the API — which supplies none of them — it would
+    #: report those three as gaps every time and dress the API's own
+    #: non-assembly as the worker's state. The founder asked for
+    #: configured-or-idle. This answers exactly that, and no more.
+    mind: Literal["configured", "unconfigured"]
+
+
+@router.get("/health", response_model=ConsoleHealth)
+def console_health(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> ConsoleHealth:
+    """THE HONEST PICTURE, OPERATOR-GATED — the founder's ruling
+    (2026-08-14): *"An OPERATOR-GATED `/api/console/health` carries the
+    honest picture: last beat age, DB reachable, breaker state, mind
+    configured-or-idle. §8.4 satisfied where a human can act on it; nothing
+    leaked where they cannot."*
+
+    The gate is the point and not a formality: every field here is an
+    inference about a campus's real operational state, and the public
+    `/healthz` one module over says none of it, on purpose.
+
+    **THE FAILURE DIRECTION IS OPPOSITE TO `_safety_line_elevated`'s, AND
+    THAT IS DELIBERATE.** The intake posture read fails toward ELEVATE —
+    uncertainty there costs a moment and its absence can cost a life. Here,
+    uncertainty is reported AS uncertainty (`db_reachable: false`, the rest
+    `None`), because the reader is a named operator who is worse served by a
+    confident guess than by "I could not read it". The catch is narrowed to
+    `psycopg.Error` for the same reason: a missing `SPINE_TENANT_ID` is a
+    DEPLOY MISCONFIGURATION, not a database outage, and reporting it as
+    `db_reachable: false` would send a human to the wrong system at 2am. It
+    raises, loudly, as it does on every other route in this file.
+    """
+    # Read BEFORE the try and outside it — it is an environment fact, it is
+    # true whether or not the database answers, and a `KeyError` from the
+    # line below must not be swallowed as a database failure.
+    mind = ("configured"
+            if os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, "").strip()
+            else "unconfigured")
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    try:
+        with _conn() as conn:
+            # `read_send_posture` for the beat, rather than a second
+            # `SELECT last_beat_at` written here: `posture.py` owns that
+            # statement, and two hand-written reads of one column is how the
+            # rail and this page start telling one operator two things. The
+            # fence legs it also computes are discarded — one extra
+            # primary-key-shaped read on an operator-only route, against a
+            # class of disagreement that costs a campus its trust.
+            beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
+            # Two reads of `ai_runs` where one scan could serve both, and
+            # deliberately so: `_ceiling` is private to `spend.py`, and
+            # reaching past a module's own seam to save one indexed sum on an
+            # operator-only route would buy microseconds with the boundary
+            # that keeps the ceiling's pricing in one place.
+            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
+            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+        # The breaker takes a CONNECT FACTORY, not a connection (its ops each
+        # want their own short transaction) — `app._safety_line_elevated`
+        # constructs it the identical way, under the identical key symbol.
+        breaker = DbProviderHealth(
+            lambda: psycopg.connect(_dsn(), autocommit=True),
+            provider=HEALTH_PROVIDER).is_open
+    except psycopg.Error:
+        return ConsoleHealth(db_reachable=False, mind=mind)
+    age = (None if beat is None
+           else (datetime.now(timezone.utc) - beat).total_seconds())
+    return ConsoleHealth(db_reachable=True, last_beat_at=beat,
+                         last_beat_age_seconds=age,
+                         provider_breaker_open=breaker,
+                         spend_ceiling_reached=over,
+                         spend_this_month_usd=spent, mind=mind)
 
 
 @router.get("/escalations", response_model=OpenEscalations)
