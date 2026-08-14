@@ -404,6 +404,85 @@ class SendPolicy(unittest.TestCase):
             proceed_to_wire(self.conn, tenant_id=T1, outbox_id=outbox2,
                             claimant="w-flp")
 
+    def test_BOTH_SWITCHES_BUMP_THEIR_OWN_VERSION_ON_A_REAL_FLIP(self):
+        """**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14).**
+        `send_policy_bump` and `tenant_send_freeze_bump` (0068) are what
+        make `version` mean anything: the fence PINS a claim-time epoch
+        and refuses a claimant whose epoch is no longer current, so a
+        switch that moves without moving its version is a stale epoch
+        that still validates — the check-then-hope race the fence test
+        above exists to close, reopened underneath it.
+
+        MEASURED: with `WHEN (false)` on both triggers — the objects,
+        their names and their `ENABLE ALWAYS` flags all intact, so no
+        catalog-name check could tell — the FULL ORACLE returned GREEN.
+        `test_freeze` asserts the version does NOT move on a REFUSED
+        write; nothing asserted it DOES move on an accepted one, which is
+        the half the fence actually reads.
+        """
+        def _v(sql, *a):
+            with self.conn.cursor() as cur:
+                cur.execute(sql, a)
+                return cur.fetchone()[0]
+
+        with self.conn.cursor() as cur:
+            # 0083: the gravest switch is never anonymous — the named
+            # human rides these GUCs, not a column.
+            cur.execute("SELECT set_config('app.freeze_actor','dean-rivera',"
+                        "false), set_config('app.freeze_reason',"
+                        "'the .sql sweep version-bump witness', false)")
+        before = _v("SELECT version FROM spine.send_policy "
+                    "WHERE policy_key = 'global_send_freeze'")
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.send_policy SET value = "
+                            "'{\"frozen\": true}' WHERE policy_key = "
+                            "'global_send_freeze'")
+            after = _v("SELECT version FROM spine.send_policy "
+                       "WHERE policy_key = 'global_send_freeze'")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.send_policy SET value = "
+                            "'{\"frozen\": false}' WHERE policy_key = "
+                            "'global_send_freeze'")
+        self.assertEqual(
+            after, before + 1,
+            "spine.send_policy.version did not move on a real flip — the "
+            "epoch a claimant pins is no longer a fact about the switch, "
+            "so a claim taken before the freeze still validates after it")
+
+        # The campus store may hold no row yet — a rowless campus SEATED
+        # OPEN is refused by name (0083), so a missing row is seated by a
+        # real first throw. `version` is never named in any statement
+        # below: this module's own `_tenant_freeze` helper hand-bumps it,
+        # which is precisely why nothing here noticed the trigger off.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT frozen, version FROM spine.tenant_send_freeze"
+                        " WHERE tenant_id = %s", (T1,))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    "INSERT INTO spine.tenant_send_freeze (tenant_id, frozen,"
+                    " reason) VALUES (%s, true, 'sweep bump seat')", (T1,))
+                cur.execute("SELECT frozen, version FROM "
+                            "spine.tenant_send_freeze WHERE tenant_id = %s",
+                            (T1,))
+                row = cur.fetchone()
+        was, before_t = row[0], row[1]
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenant_send_freeze SET frozen = %s"
+                            " WHERE tenant_id = %s", (not was, T1))
+            after_t = _v("SELECT version FROM spine.tenant_send_freeze "
+                         "WHERE tenant_id = %s", T1)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenant_send_freeze SET frozen = %s"
+                            " WHERE tenant_id = %s", (was, T1))
+        self.assertEqual(
+            after_t, before_t + 1,
+            "spine.tenant_send_freeze.version did not move on a real flip")
+
 
 if __name__ == "__main__":
     unittest.main()

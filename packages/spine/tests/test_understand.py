@@ -196,6 +196,59 @@ class RunEnvelopeTest(unittest.TestCase):
                         "RETURNING card_id", (T,))
             self.card = cur.fetchone()[0]
 
+    def test_EVERY_HOME_OF_THE_STEP_VOCABULARY_SAYS_THE_SAME_WORDS(self):
+        """**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14).** The
+        eight steps are stated FOUR times — `ai_runs_step_check` in 0004,
+        `contracts.STEPS`, `contracts.CLAIM_TYPES`'s keys, and
+        `pipeline.ROUNDS`. `test_every_step_can_abstain` above holds three
+        of those four against each other; the SCHEMA was in none of them.
+
+        MEASURED: widening the CHECK to admit a ninth word and rebuilding
+        the database from zero, the FULL ORACLE returned GREEN.
+
+        WHY IT MATTERS AND IT IS THE P1'S CLASS: `spine.ai_runs` is the
+        model's own record — the run envelope the evidence surface reads
+        and the shield redacts. A step ratified in Python and absent from
+        the CHECK makes every INSERT for that step die AFTER the model has
+        already run and spent, so the card carries an answer with no
+        evidence row behind it; ratified in the CHECK and absent from
+        Python, the column admits a step nothing can ever render.
+
+        The SQL half is EXTRACTED from the catalog, never retyped here.
+        """
+        import re
+
+        from packages.spine.understand import contracts as C
+        from packages.spine.understand import pipeline as P
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                        "WHERE conname = 'ai_runs_step_check'")
+            row = cur.fetchone()
+        self.assertIsNotNone(
+            row, "ai_runs_step_check is gone — the schema home of the step "
+                 "vocabulary is unrefereed and the three Python copies "
+                 "would then be agreeing with each other")
+        inside = re.search(r"ARRAY\[(.*?)\]", row[0], re.S)
+        self.assertIsNotNone(
+            inside, f"no readable ARRAY in {row[0]!r} — the catalog "
+                    "rendering changed and this witness compares nothing")
+        homes = {
+            "ai_runs_step_check": set(re.findall(r"'([^']+)'", inside.group(1))),
+            "contracts.STEPS": set(C.STEPS),
+            "contracts.CLAIM_TYPES": set(C.CLAIM_TYPES),
+            "pipeline.ROUNDS": {s for rnd in P.ROUNDS for s in rnd},
+        }
+        for name, words in homes.items():
+            self.assertEqual(
+                len(words), 8, f"{name} holds {sorted(words)} — the loop has "
+                               "eight steps, so agreement over a different "
+                               "count would be an artefact of the extraction")
+        self.assertEqual(
+            len({frozenset(w) for w in homes.values()}), 1,
+            "the four homes of the step vocabulary do not say the same "
+            "words:\n" + "\n".join(f"  {n:26s} {sorted(w)}"
+                                    for n, w in homes.items()))
+
     def _q(self, sql, *params):
         with self.conn.cursor() as cur:
             cur.execute(sql, params)

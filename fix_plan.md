@@ -16,7 +16,55 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
-> **✅ C4-3 — THE QUARANTINE GETS A READ SURFACE AND A HUMAN RE-ADMIT
+> **✅ C4-4 — THE .SQL SWEEP (this commit; the sweeps REST after it, as he
+> ruled). The deepest layer, where a false guard means THE RECORD ITSELF
+> CAN BE REWRITTEN.** ~119 mutations against the schema objects the three
+> Python sweeps structurally could not reach — triggers, RLS, CHECKs,
+> grants. Test-only: +280/−0, db/ byte-identical, 0 containers left, disk
+> watched start→mid→end (731→710→688 GB). THE GRAVEST FINDINGS, all GREEN
+> (unwitnessed) until this commit:
+> **THE IMMUTABLE RECORD'S `ENABLE ALWAYS` FLAG WAS NEVER CHECKED ON 12 OF
+> 15 TRIGGERS** — the whole suite proved each trigger REFUSES an UPDATE,
+> and nothing proved the flag that makes it survive `session_replication_
+> role = replica` was still on. A superuser needing NO DDL walks straight
+> through and rewrites the sealed chain / the named human's approval / the
+> literal registry. Now derived from `pg_trigger`, never a list, so a
+> table joining the class next year is covered the day its migration lands.
+> **`card_merkle` / `checkpoints` insert-only were unwitnessed** — a forged
+> Merkle leaf or a re-pointed TSA anchor swappable AT REST (the same harm
+> the vacuous-witness commit found inside a green proof, one layer down).
+> **`operators_hash_is_bcrypt` was unwitnessed** — nothing said the seat's
+> stored secret is a HASH; a plaintext password could sit in the column
+> `checkpw` reads. **THE VERIFICATION-TIER VOCABULARY IS THE P1's EXACT
+> THREE-HOME SHAPE, ONE COLUMN OVER** (CHECK · intake._ALLOWED_TIERS ·
+> damper._ALLOWED_TIERS — same table, same modules as source_channel,
+> which got a totality guard AFTER the P1; the tier got nothing until now).
+> Same for `ai_runs_step_check` (four homes). **A SAFETY SWITCH COULD MOVE
+> WITHOUT MOVING ITS VERSION** (`send_policy_bump`/`tenant_send_freeze_bump`
+> unwitnessed) — the epoch the wire fence pins, reopening check-then-hope.
+> **`tenant_timezone_is_real` unwitnessed** — a present-but-nonsense zone
+> straight into the 3am quiet-hours decision. Cured with isolating
+> witnesses; RED came back on every RLS control, `spine.events`
+> UPDATE/DELETE, the ratified enums, and both grant spot-checks (the
+> reader's reporter_ref seal) — the strong core holds. Five retractions
+> against itself, incl. one cure that repeated the workorder family's own
+> error (retyped prose vs the refusing function's catalog name), caught
+> and fixed.
+> **⚑ TWO RULINGS OWED (schema-change discipline, HIS):** (1) should a
+> VOCABULARY WIDENING require a reviewer's mark? — the L6 tripwire cannot
+> tell widening from narrowing (both are weakenings with no spelling), and
+> six single-home CHECKs (shield_level, outbox.state, epistemic, actor_type,
+> scan_state, appeals.state) are stated once so a totality guard would
+> compare the catalog to itself — a rule about what a CHECK change OWES,
+> not a regex. (2) `ALTER TABLE … ENABLE REPLICA TRIGGER` is a real
+> weakening invisible to L6 AND (before this commit) to every behavioural
+> witness — the new census closes the behaviour; whether the SPELLING
+> joins `_WEAKENING` is his call on false-positive cost.
+> **STILL SILENCE (named, not swept):** grants (2 of 439 — but the most
+> witnessed family, test_access_matrix pins every cell), views (0 of 8),
+> generated columns (0 of 3), 104 unmutated CHECKs. The sweeps rest here.
+>
+> **✅ C4-3 — THE QUARANTINE GETS A READ SURFACE> **✅ C4-3 — THE QUARANTINE GETS A READ SURFACE AND A HUMAN RE-ADMIT
 > (this commit). THE INVISIBILITY THE P1 EXPOSED IS CLOSED.** Until now a
 > report the machine could not parse simply VANISHED — `staging_quarantine`
 > had three writers and zero readers, so nobody could see it happened.

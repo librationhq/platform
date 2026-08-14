@@ -388,6 +388,42 @@ class CascadeWire(unittest.TestCase):
                          "an email row exists with no seam to drive it — "
                          "a stranded row wearing a queue's clothes")
 
+    def test_a_CAMPUS_CLOCK_THAT_IS_NOT_A_REAL_ZONE_IS_REFUSED_AT_THE_SCHEMA(self):
+        """**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14).**
+        The sibling below drives the NULL clock, which `tenant_timezone_is_real`
+        (0075) PERMITS — it is the Python backstop that refuses that one.
+        A clock that is present and NONSENSE is the trigger's own case, and
+        nothing anywhere drove it: with `WHEN (false)` on the trigger the
+        FULL ORACLE returned GREEN.
+
+        A garbage zone is worse than a missing one. Q-31's runtime backstop
+        fires on ABSENCE and hands a present-but-unresolvable string
+        straight to the quiet-hours computation, which is what decides
+        whether a person's phone rings at 3am.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT timezone FROM spine.tenants WHERE tenant_id = %s",
+                        (T1,))
+            good = cur.fetchone()[0]
+        try:
+            with self.assertRaises(psycopg.errors.Error) as caught:
+                with self.conn.cursor() as cur:
+                    cur.execute("UPDATE spine.tenants SET timezone = %s "
+                                "WHERE tenant_id = %s",
+                                ("Mars/Olympus_Mons", T1))
+            self.assertIn("a_timezone_must_be_real", str(caught.exception),
+                          "a campus clock that names no real zone was "
+                          "accepted, and quiet hours are computed from it")
+            # the discriminator: a REAL zone still lands, so what was
+            # proved is the law and not a dead column.
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenants SET timezone = 'UTC' "
+                            "WHERE tenant_id = %s", (T1,))
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.tenants SET timezone = %s "
+                            "WHERE tenant_id = %s", (good, T1))
+
     def test_ROUTINE_with_NO_campus_clock_REFUSES_loudly_pre_mint(self):
         """Q-31's runtime backstop. The founder ruled the timezone an
         ACTIVATION constraint, so this state should be impossible for a

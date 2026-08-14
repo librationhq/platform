@@ -1887,6 +1887,74 @@ class DamperTest(unittest.TestCase):
                     "source_channel='member_sms'")[0][0], 1,
             "the report never became a report")
 
+    def test_EVERY_HOME_OF_THE_TIER_VOCABULARY_SAYS_THE_SAME_WORDS(self):
+        """**THE SIBLING THE CHANNEL CURE LEFT BEHIND, FOUND BY THE .SQL
+        SWEEP (C4-4, 2026-08-14).** `verification_tier` is stated THREE
+        times — `reports_verification_tier_check`,
+        `intake._ALLOWED_TIERS` and `damper._ALLOWED_TIERS` — in the same
+        two modules and on the same table as `source_channel`, which
+        carries the four-home guard directly above after the P1. The tier
+        carried nothing.
+
+        MEASURED, not argued: widening the schema CHECK by one invented
+        word (`zz_sweep_probe`) and rebuilding the database from zero,
+        the FULL ORACLE returned GREEN — `check_pins` + 1266 tests across
+        six shards + the live apply harness. Nothing in the repo compares
+        the schema's tier list to either Python copy in either direction.
+
+        WHY IT IS THE P1'S OWN SHAPE. `member_sms` was ratified in three
+        homes and missed in the fourth, and a person's emergency report
+        was destroyed under a reason that was false about it. The tier is
+        how sure we are WHO SPOKE: it decides the cap
+        (`test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE`), it is what
+        `damper._validate` refuses an unknown value on, and it rides the
+        quarantine payload that `readmit_quarantined` re-admits. A tier
+        ratified in the schema and not in the two modules is refused at
+        the door by a `ValueError` the reporter never sees the reason
+        for; ratified in the modules and not the schema, the INSERT dies
+        at the CHECK after the surface has already said "received".
+
+        Both SQL and Python halves are EXTRACTED — the catalog's own
+        rendering and the modules' own sets — so this file restates none
+        of the law and cannot agree with a copy of itself.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                        "WHERE conname = 'reports_verification_tier_check'")
+            check = cur.fetchone()
+        self.assertIsNotNone(
+            check, "reports_verification_tier_check is gone — the SQL home "
+                   "of the tier law is unrefereed, and the two Python "
+                   "copies would then be agreeing with each other")
+        from packages.spine.intake.intake import _ALLOWED_TIERS as INTAKE_TIERS
+        from packages.spine.intake.damper import _ALLOWED_TIERS as DAMPER_TIERS
+        homes = {
+            "spine.reports CHECK": self._channel_words(check[0]),
+            "intake._ALLOWED_TIERS": set(INTAKE_TIERS),
+            "damper._ALLOWED_TIERS": set(DAMPER_TIERS),
+        }
+        for name, words in homes.items():
+            self.assertGreaterEqual(
+                len(words), 5, f"{name} holds {words!r} — too few words to "
+                               "be this vocabulary, so agreement here would "
+                               "be an artefact of the extraction")
+        distinct = {frozenset(w) for w in homes.values()}
+        self.assertEqual(
+            len(distinct), 1,
+            "the three homes of the verification-tier law do not say the "
+            "same words:\n" + "\n".join(
+                f"  {name:44s} {sorted(words)}"
+                for name, words in homes.items()) +
+            "\nA tier ratified in one home and not the others is the P1's "
+            "own mechanism one column over: the door refuses a lawful "
+            "report with a reason the reporter never sees, or the INSERT "
+            "dies at the CHECK after the surface has already said "
+            "'received'.")
+        self.assertIn(
+            "unverified", next(iter(homes.values())),
+            "`unverified` — the tier a person in trouble arrives on, and "
+            "the one the cap counts alone — is not in the vocabulary at all")
+
     # ── OWED, NOT CHASED (F5, 2026-08-14) ─────────────────────────────
     # `_ADMISSION_COUNT_SQL`'s `AND source_channel = %s` has NO witness in
     # this module: widening it tenant-wide leaves all of these green, and

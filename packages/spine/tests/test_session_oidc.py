@@ -592,6 +592,50 @@ class OidcCrossingTest(unittest.TestCase):
             self.assertIn("operators_idp_subject_is_a_subject",
                           str(caught.exception))
 
+    def test_the_DATABASE_refuses_a_PLAINTEXT_PASSWORD_and_a_BLANK_NAME(self):
+        """**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14), beside
+        the subject law one line up.** `operators_hash_is_bcrypt` is the
+        only thing in the system that says the seat's stored secret is a
+        HASH: nothing in `packages/` re-checks the column's shape, and
+        `session.py` hands whatever is stored to `bcrypt.checkpw`.
+
+        MEASURED, not argued: with the CHECK weakened to
+        `password_hash ~ ''` — which matches every string, including a
+        password typed in clear — and the database rebuilt from zero, the
+        FULL ORACLE returned GREEN. `operators_display_name_is_present`
+        weakened from `> 0` to `>= 0` was green in the same run: a seat
+        could be seated with a blank name, and every "a named human
+        approved this" it signs downstream would name nobody.
+
+        The sibling above (`operators_idp_subject_is_a_subject`, 0099)
+        had this witness from the day it landed. 0092's two did not.
+        """
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn, \
+                conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (db_util.TENANT,))
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                cur.execute("UPDATE spine.operators SET password_hash = %s "
+                            "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                            ("correct horse battery staple", db_util.TENANT))
+            self.assertIn("operators_hash_is_bcrypt", str(caught.exception),
+                          "a plaintext password can be stored in the column "
+                          "the login flow compares against")
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                cur.execute("UPDATE spine.operators SET display_name = '   ' "
+                            "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                            (db_util.TENANT,))
+            self.assertIn("operators_display_name_is_present",
+                          str(caught.exception),
+                          "a seat can carry a blank name, and the console "
+                          "renders whoever approved as nothing at all")
+            # the discriminator: a REAL bcrypt hash and a real name land,
+            # so "the column refuses everything" is not what was proved.
+            cur.execute("UPDATE spine.operators SET password_hash = %s, "
+                        "display_name = 'Dean Rivera' "
+                        "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                        ("$2b$12$" + "a" * 53, db_util.TENANT))
+
     # ── the CSRF leg: the state parameter must round-trip ───────────────────
     def test_a_MISMATCHED_state_is_refused(self):
         _r, state, nonce = self._start()
