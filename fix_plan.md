@@ -16,6 +16,94 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **✅ THE THIRD SWEEP — LANDED (this commit; door REFUSED on the record,
+> 8 items cured, ONE DELIBERATELY NOT SHIPPED). 197 mutations · 172 guards
+> in the two families that decide WHO GETS REACHED and HOW THE MIND
+> THINKS. Test-only: +954/−0, production byte-empty.**
+> **THE TWO GRAVEST, both door-confirmed with consequences driven:**
+> **A PERMANENT LATCH** — a step that never reached the wire took the
+> health probe and never gave it back, so `admit()` returned no for every
+> step of every later card. The door proved it worse than the sweep said:
+> production injects the DURABLE breaker, so `probing` is a COLUMN — a
+> restart and a deploy both leave Understand dead, and only a human
+> running an UPDATE lifts it. **A FALSE REASON SEALED** —
+> `truncated_at_depth: false` about a walk that stopped short, in an
+> ENABLE-ALWAYS row (the P1's shape, one organ over). Plus: the doubt
+> margin lost at step 4 (a cautious inclusion and a ratified one became
+> the same fact); the trace's corroboration asserted by KEY not ANSWER;
+> `uses_route`/`uses_service` received by NOTHING, with `coverage_gap`
+> structurally unable to report a class absent from the CHECK it derives
+> from — now tripwired across three homes.
+> **THE DOOR REFUSED ON THE RECORD, AND IT WAS RIGHT:** the sweep's own
+> HEADLINE finding ("the guard whose absence is spelled NOBODY NOTIFIED")
+> was TRUE OF THE CLASS AND FALSE OF THE SHAPE IT SHIPPED — `assert_active_card`
+> runs on the next line and `spine.cards` is FORCE RLS, so the mutation
+> yields a worse MESSAGE, not a silent drop. The identical error the P1's
+> maker had already owned by name. Cured: both docstrings now state the
+> true consequence, and the genuinely-unbelted caller
+> (`assign/store.py::stale_assignments` — the guard with no following
+> lookup) got the witness where the harm is real. Also cured: a FALSE
+> CITATION sealed into a tripwire (0050 does not declare the route/service
+> gap — corrected in place, with the correction itself recorded); a
+> tripwire limb that could not detect what its own message named; and
+> three MORE holes the door found by re-mutating 21 guards itself — the
+> freshness boundary (`>` vs `>=`, deciding `Person.stale` in an immutable
+> seal), the digest's blindness to HOW a person was reached (a mirror row
+> claiming `member.declaration` digested identically to a real one), and
+> the sealed-reason ordering.
+> **⚑ ONE CURE DELIBERATELY NOT SHIPPED, AND IT IS THE BEST ARTIFACT HERE.**
+> RP-f (step 3's `valid_from` sort key) is real and unwitnessed — the code
+> CLAIMS IN PROSE the tie was cured. The maker built the door's own lever
+> (forced Seq Scan + plain Sort, EXPLAIN-confirmed), proved it settles the
+> SIBLING law one file over, and measured that it does NOT settle this one:
+> the executor returned lawful order anyway at n=4 and n=8; the witness
+> reddens standalone and passes in its class. It refused to ship a witness
+> whose RED comes from executor internals rather than the line it names —
+> *"the third arc in a row to land a cure whose RED depends on something
+> other than the line it names"* — and wrote the full experiment, numbers
+> and unidentified mechanism into the file so the next hand starts from a
+> measurement. A WRITTEN NEGATIVE RESULT is worth more than a flaky guard.
+> **DOCKETED, NOT DONE:** `people.py:350-353` is a dead duplicate of
+> `assert_active_card` (annotated; deleting a production line is not a
+> test-hardening arc's to make — owed its own arc + door). **AND A RULING
+> OWED:** `expand.py:369` filters the doubt margin on an `attrs->>'relation'`
+> the schema does not require, so a lawful relation-less `adjacent_to` edge
+> is SILENTLY DROPPED at the margin — latent (its caller is unbuilt), and
+> whether an unnamed adjacency is included, excluded, or reported decides
+> who is notified. **Yours.**
+>
+> **⚡⚡ THE FOURTH COUNCIL — FOUR RULINGS SEATED (2026-08-14 ~11:40 IST,
+> AskUserQuestion; every recommendation taken). THE THEME: the build has
+> outrun the rulings — nearly every remaining inch to a real campus is the
+> founder's hand, so this council sequences HIS work.**
+> **C4-1 · THE PROMPTS' VOICE BY RATIFICATION SHEET (A40's heaviest gate).**
+> I draft the 8 step-prompts as BUILD_AUTHORED against the ratified
+> taxonomy + each step contract's schema, machine-marked mine until his
+> hand touches them, delivered as `PROMPTS_RATIFICATION.md` to
+> strike/rewrite/ratify. The mind stays honest-idle until it returns.
+> **C4-2 · DEPLOY: AWS PILOT-LEAN LOCKED as the shape** (~$57-65/mo,
+> us-east-2, D-007 canon, S3 Object-Lock = D-006's WORM leg, the SES
+> clocks already live there, T1 = a dial). Nothing deploys or spends until
+> HE executes the hands-list (DNS · billing · secrets). **⚠ E16.7(3) NOTE
+> surfaced for his eye, not decided: a named external human witness vests
+> at "first production deployment — the first time Libration stands
+> between a real person and harm"; a fictional-data deploy likely does not
+> trigger it, the first REAL member datum does — worth his ruling before
+> the lock executes.**
+> **C4-3 · THE QUARANTINE GETS A READ SURFACE + HUMAN RE-ADMIT** (behind
+> require_operator; re-entry respects the cap + the received_at law;
+> the person UNTOUCHED; what the person is TOLD stays a T1 question). Closes
+> the invisibility the P1 exposed — destroyed reports with the person's own
+> words currently sit in a table nothing can read. **BUILDS AFTER the
+> third sweep's door lands** (it holds the tree).
+> **C4-4 · THE .SQL SWEEP: RUN ONCE, THEN THE SWEEPS REST** — the schema
+> guards the 3 Python sweeps structurally cannot reach (triggers · CHECKs ·
+> RLS · grants — where the immutability/tenancy/append-only invariants
+> live, ~34 named). Same zero-risk doored append-only shape. After it, the
+> remaining families stay named-in-record and the sweeps stop.
+> **SEQUENCE:** C4-1 sheet ∥ C4-2 deploy-lock doc (both docs-only, NOW) →
+> [third sweep's door lands] → C4-3 quarantine surface → C4-4 .sql sweep.
+>
 > **🚨 A LIVE P1 FOUND AND CURED — A MEMBER'S EMERGENCY REPORT WAS BEING
 > DESTROYED (this commit; door ADMIT + four repairs). YOUR RULING OWED:
 > the quarantine has no reader.**

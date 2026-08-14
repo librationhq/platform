@@ -534,9 +534,169 @@ class DeclaredDependencies(unittest.TestCase):
         they revoke it."""
         self._declare("asset-stamp")
         r = self._union(self._reach("asset-stamp")).recipients[0]
+        # **THIS ASSERTION IS `is not None` AND THAT IS ALL IT IS.** It
+        # cannot tell the declaration's own stamp from ANY stamp — see
+        # `THE_STAMP_IS_THE_DECLARATIONS_OWN_NOT_MERELY_PRESENT` below,
+        # which was written because substituting a hardcoded datetime
+        # here left this line green. Kept, and now labelled.
         self.assertIsNotNone(r.as_of, "the declaration's own currency "
                                       "stamp is discarded")
         self.assertFalse(r.stale)
+
+    # ── THE THIRD SWEEP'S CURES ──────────────────────────────────────
+    def test_THE_STAMP_IS_THE_DECLARATIONS_OWN_NOT_MERELY_PRESENT(self):
+        """**A HARDCODED `datetime` PASSES THE SIBLING ABOVE.** Its
+        assertion is `assertIsNotNone`, so replacing `as_of=placed_at`
+        with a constant — the same class of substitution its own
+        docstring says was the original defect, one value over — left
+        the whole criteria family green.
+
+        `seal_assessment` digests `_as_of_utc(r)` for every recipient,
+        so a substituted stamp makes two declarations placed months
+        apart digest IDENTICALLY, and §5.6's byte-reproducibility claim
+        becomes a claim about a constant. Two declarations, two stamps,
+        asserted against the rows they came from."""
+        early, late = NOW - timedelta(days=200), NOW - timedelta(days=2)
+        with self.conn.cursor() as cur:
+            for who, when in (("member-stamp-early", early),
+                              ("member-stamp-late", late)):
+                cur.execute(
+                    "INSERT INTO spine.declared_dependencies (tenant_id, "
+                    "member_ref, target_ref, target_kind, relation, "
+                    "placed_at) VALUES (%s,%s,'asset-two-stamps','asset',"
+                    "'I depend on this elevator',%s)", (T1, who, when))
+        got = {r.member_ref: r.as_of
+               for r in self._union(self._reach("asset-two-stamps")).recipients}
+        self.assertEqual(got, {"member-stamp-early": early,
+                               "member-stamp-late": late},
+                         "the recipients carry a stamp that is not the "
+                         "one the member's own declaration was placed at")
+
+    def test_THE_DOUBT_MARGIN_RIDES_INTO_THE_DECLARED_UNION(self):
+        """**NO FIXTURE IN THIS FILE HAS EVER SET `under_doubt`.**
+        `union_declared_dependencies` copies it from the reached entity,
+        and that line could be replaced with a literal `False` with this
+        family green — so a declaration holder reached only through
+        §5.5's doubt margin was presented to an operator as a CERTAIN
+        inclusion, on the class §5.5 flags `high_need`.
+
+        Both directions, because a literal `True` is the same defect
+        mirrored."""
+        self._declare("asset-doubtful", member="member-doubtful")
+        self._declare("asset-certain", member="member-certain")
+        margin = Expansion(
+            reached=(Reached(node="asset-doubtful", depth=2,
+                             path=(("space-a", "adjacent_to",
+                                    "asset-doubtful"),), under_doubt=True),
+                     Reached(node="asset-certain", depth=1,
+                             path=(("space-a", "contains", "asset-certain"),),
+                             under_doubt=False)),
+            truncated_at_depth=False)
+        got = {r.member_ref: r.under_doubt
+               for r in self._union(margin).recipients}
+        self.assertEqual(got, {"member-doubtful": True,
+                               "member-certain": False},
+                         "step 4 lost the doubt margin, so a cautious "
+                         "inclusion and a ratified one are the same fact "
+                         "to every reader downstream")
+
+    def test_A_SESSION_THAT_CANNOT_SEE_THIS_TENANT_REFUSES_THE_UNION(self):
+        """Deleting `assert_session_tenant` from step 4 leaves this
+        family and eleven neighbouring modules GREEN, so the line holds
+        nothing today. **But not for the reason the first record of
+        this witness gave.** `tenancy.py`'s class claim — RLS matches
+        nothing, the set comes back empty, empty reads as *"nobody is
+        affected"* — was driven against THIS shape by a door on a real
+        NOSUPERUSER NOBYPASSRLS role, and `assert_active_card` on the
+        very next line fails closed under the same RLS (`spine.cards`
+        is FORCE RLS too). Step 4 still REFUSES.
+
+        What the deleted line costs is the operator-legible REASON, not
+        the audience: *"card does not exist in this tenant"* instead of
+        *"the session's tenant is X and this work is for Y"*. Belt and
+        braces. The "nobody notified" consequence is true one module
+        over, at `assign/store.py::stale_assignments`, and is witnessed
+        there rather than claimed here."""
+        self._declare("asset-session")
+        exp = self._reach("asset-session")
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            ("00000000-0000-4000-8000-000000000002",))
+            with self.assertRaises(ValueError) as caught:
+                self._union(exp)
+            self.assertIn("different campus", str(caught.exception))
+            with self.conn.cursor() as cur:   # `nullif(…, '')` ⇒ NULL
+                cur.execute("SELECT set_config('app.tenant_id', '', false)")
+            with self.assertRaises(ValueError) as caught:
+                self._union(exp)
+            self.assertIn("no tenant context", str(caught.exception))
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+        # POSITIVE CONTROL: restored, the same union finds the holder.
+        self.assertTrue(self._union(exp).recipients)
+
+    def test_THE_SEALED_REASONS_KEEP_THEIR_ORDER_WHEN_THE_PLAN_CHANGES(self):
+        """**A CURE THIS SWEEP WROTE, WITHDREW ON A WRONG MECHANISM, AND
+        A DOOR RE-INSTATED — recorded rather than quietly re-landed.**
+
+        `target_kind` is in step 4's `ORDER BY` and nothing witnessed it.
+        My first witness could not fail, and I withdrew it saying the
+        index supplied the order anyway. **That reasoning was wrong**:
+        `declared_one_live_per_target` is keyed member-before-target, so
+        Postgres always adds an explicit `Sort` — what I had seen was
+        index-scan INPUT order surviving a small unstable sort, not the
+        index providing the answer. And I concluded no plan that
+        reorders the table had been built, when `SET enable_indexscan =
+        off` is that plan and the sibling witness one file over already
+        uses the lever.
+
+        Forced onto a bitmap heap scan the input arrives in heap order,
+        and a sort key that omits `target_kind` ties on the whole key:
+        the four reasons come back `space, service, route, asset`
+        instead of `asset, route, service, space`. That order is sealed
+        into `inclusion_traces.reason_refs`, INSERT-only under an
+        `ENABLE ALWAYS` trigger. A proof whose order is a query plan is
+        not replayable."""
+        deps = {}
+        with self.conn.cursor() as cur:
+            # Inserted in REVERSE of the sort, so heap order disagrees.
+            for kind in ("space", "service", "route", "asset"):
+                cur.execute(
+                    "INSERT INTO spine.declared_dependencies (tenant_id, "
+                    "member_ref, target_ref, target_kind, relation, "
+                    "placed_at) VALUES (%s,'member-plan-4','asset-plan-4',"
+                    "%s,'I depend on this',%s) RETURNING dep_id",
+                    (T1, kind, NOW - timedelta(days=5)))
+                deps[kind] = str(cur.fetchone()[0])
+        expected = [deps[k] for k in sorted(deps)]
+        self.assertEqual(len(expected), 4, "the tie was not built, so this "
+                                           "witness sees nothing")
+        # A SEQ SCAN, not merely "no index scan": with an index still
+        # reachable the planner may choose a shape whose input already
+        # arrives in the sort's order, and the missing key column then
+        # costs nothing. The sibling witness in `test_criteria_people`
+        # was measured doing exactly that. A seq scan supplies no order,
+        # so only the sort key can.
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SET enable_indexscan = off")
+                cur.execute("SET enable_indexonlyscan = off")
+                cur.execute("SET enable_bitmapscan = off")
+            got = [r.membership_ref
+                   for r in self._union(self._reach("asset-plan-4")).recipients]
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("RESET enable_indexscan")
+                cur.execute("RESET enable_indexonlyscan")
+                cur.execute("RESET enable_bitmapscan")
+        self.assertEqual(
+            got, expected,
+            "under a different plan the same union recorded the same "
+            "member's reasons in a DIFFERENT order — sealed into "
+            "`inclusion_traces` in a row nothing can correct")
 
 
 if __name__ == "__main__":

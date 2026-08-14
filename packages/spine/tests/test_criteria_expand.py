@@ -622,6 +622,173 @@ class Expansion(unittest.TestCase):
             "are the ontology's; a literal here is a hand-maintained "
             "list wearing a law's clothes")
 
+    # ── THE THIRD SWEEP'S CURES ──────────────────────────────────────
+    def test_AN_EMPTY_RULE_SET_REFUSES_ON_A_RELEASE_THAT_EXISTS(self):
+        """**THE SIBLING NAMED A RELEASE THAT DOES NOT EXIST, so the
+        refusal it witnessed was the RELEASE check three lines up.**
+        `AN_EMPTY_RULE_SET_REFUSES_INSTEAD_OF_RETURNING_THE_SEEDS` passes
+        `ontology_release="no-such-ontology/v0"` against a real
+        `release_id`, and `expand()` refuses that pair at
+        `graph.releases` before `expansion_rules` is ever called —
+        `if not rules:` can be deleted whole with that witness green.
+        The suite proved that SOMETHING refuses, never that this leg
+        does.
+
+        The reachable shape is a graph release the tenant CAN see, whose
+        pinned ontology ratifies entity types and no edge ones — which is
+        exactly what a first ingestion of a campus looks like before the
+        edge law lands. Without this leg that walk returns the seeds and
+        reports a complete assessment of a campus with no dependencies."""
+        onto, graph = "edgeless-ontology/v0", "edgeless-graph/v0"
+        with self.conn.cursor() as cur:
+            for rid, kind in ((onto, "ontology"), (graph, "graph")):
+                cur.execute(
+                    "INSERT INTO spine.releases (release_id, kind, "
+                    "ratified_by, ratified_at, note) VALUES "
+                    "(%s,%s,'founder (sweep 3)','2026-08-14',%s) "
+                    "ON CONFLICT DO NOTHING", (rid, kind, "edgeless fixture"))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (T1, graph, onto, '{"source": "edgeless fixture"}'))
+            # THE ANCHOR: this release really is visible, so the refusal
+            # below cannot be the release check wearing this test's name.
+            cur.execute("SELECT count(*) FROM graph.releases WHERE "
+                        "release_id = %s AND ontology_release = %s",
+                        (graph, onto))
+            self.assertEqual(cur.fetchone()[0], 1)
+            self.assertEqual(expansion_rules(cur, onto), {},
+                             "the fixture ratifies an edge rule, so the "
+                             "empty-rule leg is not what runs below")
+            with self.assertRaises(ValueError) as caught:
+                expand(cur, tenant_id=T1, release_id=graph,
+                       ontology_release=onto, seeds=["space-aspen-3f"],
+                       max_depth=2)
+        self.assertIn("ratifies no edge rules", str(caught.exception),
+                      "the refusal came from somewhere else — the "
+                      "empty-rule-set leg is still unwitnessed")
+        # POSITIVE CONTROL: the ordinary release still expands.
+        self.assertTrue(self._expand(["space-aspen-3f"], depth=2).reached)
+
+    def test_A_NEGATIVE_DEPTH_IS_NOT_A_BOUND(self):
+        """`expand()` refuses one and nothing witnessed it. A negative
+        bound is not a tighter bound: the loop breaks before its first
+        step, so the walk returns the SEEDS ONLY — and, because the
+        frontier does have somewhere to go, stamps `truncated_at_depth`
+        on them. That is a one-entity assessment wearing the marker
+        §5.5 puts the floor-4 clock on, produced by an argument nobody
+        meant to pass."""
+        with self.conn.cursor() as cur:
+            with self.assertRaises(ValueError) as caught:
+                expand(cur, tenant_id=T1, release_id=RELEASE,
+                       ontology_release=self.ontology,
+                       seeds=["space-aspen-3f"], max_depth=-1)
+        self.assertIn("negative depth", str(caught.exception))
+        # POSITIVE CONTROL: ZERO is a lawful bound — seeds only, and the
+        # module's own threshold comment says so — so this must not have
+        # been cured by refusing every small number.
+        seeds_only = self._expand(["space-aspen-3f"], depth=0)
+        self.assertEqual(seeds_only.nodes, ("space-aspen-3f",))
+        self.assertEqual(seeds_only.thresholds["depth_bound"], 0)
+
+    def test_A_TERMINAL_EDGE_WITH_NOTHING_TO_RECEIVE_IT_IS_A_TRIPWIRE(self):
+        """**A PERSON-ATTACHING VOCABULARY WITH THREE HOMES AND NOTHING
+        COMPARING THEM.** The ontology ratifies which edges are
+        `terminal` — the ones that attach a PERSON — and `occupies`
+        carries its own `source_kinds`. `spine.memberships`' CHECK
+        ratifies which member relations exist to receive them. And
+        `expand.py`'s own comment records, in prose, that **`uses_route`
+        and `uses_service` are received by NOTHING** — so a person the
+        ontology attaches to an affected route or service is unreachable
+        by step 3, and no `coverage_gap` can say so, because that
+        warning is derived from the CHECK and a class absent from the
+        CHECK cannot be reported empty.
+
+        **THAT GAP IS THE MAKERS', IS DOCKETED IN `fix_plan.md`, AND
+        THIS DOES NOT CLOSE IT.** WHICH relation should receive a new
+        terminal edge is a mapping nobody has ratified; inventing one
+        here would decide who gets notified by a rule no human wrote.
+        (An earlier draft of this docstring also cited `0050`'s header
+        as declaring the route/service gap. **It does not** — `0050`
+        contains no occurrence of `route`, `service` or `uses_`; what it
+        declares is the MEETING/SCHEDULE absence, a different decision,
+        cited on its own below. A false citation in a tripwire is the
+        same defect class the tripwire is for.)
+
+        What was missing is the TRIPWIRE. `test_memberships.py` pins the
+        RECEIVING side — `schedule` is refused, by decision, witnessed —
+        and **nothing pinned the ONTOLOGY side**. So the day a sixth
+        terminal edge is ratified, or `occupies.source_kinds` widens, the
+        engine would gain a lawful ratified edge type that reaches
+        nobody, in silence: verbatim the shape `0100` cured for report
+        channels one organ over. It goes red here instead, and a human
+        decides what receives it."""
+        from packages.spine.criteria.people import parse_relation_law
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT edge_type, rule FROM graph.edge_expansion "
+                        "WHERE release_id = %s AND expands = 'terminal' "
+                        "ORDER BY edge_type", (self.ontology,))
+            rows = cur.fetchall()
+            cur.execute(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conrelid = 'spine.memberships'::regclass AND conname "
+                "= 'memberships_relation_is_a_named_sis_relation'")
+            receiving = set(parse_relation_law(cur.fetchone()[0]))
+        terminal = {name: rule for name, rule in rows}
+        # THE EMPTY-EXTRACTION CONTROL: a query that found nothing would
+        # make every set comparison below vacuously true.
+        self.assertTrue(terminal, "no terminal edge was extracted, so this "
+                                  "tripwire is comparing empty to empty")
+        self.assertTrue(receiving, "no member relation was extracted")
+        self.assertEqual(
+            sorted(terminal), ["declared_depends_on", "member_of",
+                               "occupies", "uses_route", "uses_service"],
+            "the ratified TERMINAL set moved. Each of these attaches a "
+            "PERSON, and step 3 reaches people only through "
+            "`spine.memberships` (member_of · occupies) while step 4 "
+            "reaches them through `spine.declared_dependencies`. A new "
+            "one needs a receiver decided by a human before it can be "
+            "ratified quietly into an engine that will not traverse it")
+        self.assertEqual(
+            sorted(terminal["occupies"].get("source_kinds", [])),
+            ["registration", "residence", "role", "schedule"],
+            "`occupies.source_kinds` moved in the ontology while the "
+            "memberships CHECK did not — the two homes of the SAME "
+            "vocabulary")
+        # …and the ONE value they disagree on today is `schedule`, which
+        # `0050`'s header declares absent BY DECISION (meeting times are
+        # the gravest half of the where-will-this-person-be map) and
+        # `test_memberships.py` witnesses as refused. Named here so the
+        # divergence is a recorded fact rather than a discovery every
+        # future reader makes again.
+        self.assertEqual(
+            sorted(set(terminal["occupies"]["source_kinds"]) - receiving),
+            ["schedule"],
+            "the ontology and the mirror now disagree about a DIFFERENT "
+            "member relation than the one `0050` declared absent")
+        # The prose is the third home, and **THIS LIMB IS WEAKER THAN ITS
+        # FIRST MESSAGE CLAIMED.** It said the hand-off comment "that
+        # says which step receives each one" would go red if it fell out
+        # of date — and a door showed it does not: `SOURCE` is the whole
+        # module, so deleting the hand-off block leaves the five-edge
+        # list twenty lines up still naming every edge, and this stays
+        # green. Scoping it to the block does not help either, since both
+        # live in the same run of `#:` lines above `_TERMINAL`.
+        #
+        # So it is reworded to what it actually measures, which is still
+        # worth measuring: a NEWLY RATIFIED terminal edge appears in the
+        # module NOWHERE, and this catches that. Whether the hand-off
+        # PROSE is up to date is not machine-checked by anything here,
+        # and is not claimed to be.
+        for edge in terminal:
+            with self.subTest(edge=edge):
+                self.assertIn(
+                    edge, SOURCE,
+                    "a ratified terminal edge this module does not name "
+                    "ANYWHERE — the engine defers all five out of step 1 "
+                    "and its record does not know this one exists")
+
 
 if __name__ == "__main__":
     unittest.main()

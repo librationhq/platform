@@ -749,6 +749,117 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(health.admit(), (False, False),
                          "a second step must not cross a half-open circuit")
 
+    # ── THE THIRD SWEEP'S CURES ──────────────────────────────────────
+    def test_A_PROBE_THAT_NEVER_REACHED_THE_WIRE_IS_GIVEN_BACK(self):
+        """**THE OTHER HALF OF THE PROBE LAW, AND NOTHING HELD IT.**
+        The sibling above proves an UNOWNED release cannot hand a second
+        card's token away. Nothing proved the token comes BACK when the
+        step that took it never reached the wire — and the two lines
+        that do it (`health.release_probe()` in the `RuntimeError`
+        branch, and the method's own body) could BOTH be deleted with
+        `test_pipeline`, `test_provider_health`, `test_spend`,
+        `test_client`, `test_replay`, `test_pii`, `test_understand`,
+        `test_triage`, `test_api`, `test_openai_adapter`,
+        `test_provider`, `test_taxonomy`, `test_full_loop_rehearsal` and
+        `test_living_loop` all GREEN.
+
+        `record()` is the only other thing that clears `probing`, and a
+        `not_dispatched` step must never call it — the module says so:
+        *"a `not_dispatched` step must not feed the breaker"*, because a
+        provider cannot be blamed for a thread the OS refused. So an
+        orphaned token is never cleared by anything. `admit()` then
+        returns `(False, False)` for every step of every later card
+        FOREVER, and `record` is never reached to reopen it: the
+        permanent latch a door already found once on this class, when
+        `is_open` was a mutating property.
+
+        **AND "FOREVER" IS LITERAL, WHICH THE FIRST VERSION OF THIS
+        RECORD UNDERSTATED BY LEAVING IT TO BE READ AS AN IN-MEMORY
+        FLAG.** Production injects `DbProviderHealth`
+        (`understand/health_store.py`), where `probing` is a COLUMN on
+        `spine.provider_health`. A process restart does not clear it and
+        neither does a deploy: the latch survives both, and the only
+        thing that lifts it is a human running an `UPDATE` against the
+        row. Understand stays dead across restarts until somebody
+        notices and touches the table by hand.
+
+        **THE HALF-OPEN CIRCUIT IS THE PRECONDITION**, so the schedule
+        is: open the breaker, wait out its window, then refuse the
+        thread of the step that takes the probe."""
+        real_thread = threading.Thread
+        clock = [1000.0]
+        health = P.ProviderHealth(clock=lambda: clock[0])
+        for _ in range(P.BREAKER["min_samples"]):
+            health.record(False)
+        clock[0] += P.BREAKER["open_seconds"] + 1
+        self.assertTrue(health.is_open, "the circuit is not half-open, so "
+                                        "no probe is at stake here")
+
+        def refuse_u1(*args, **kwargs):
+            if kwargs.get("name") == "u-step-u1":
+                raise RuntimeError("can't start new thread")
+            return real_thread(*args, **kwargs)
+
+        threading.Thread = refuse_u1
+        try:
+            self._run(lambda step, prompt, on_progress: _claim(step),
+                      health=health)
+        finally:
+            threading.Thread = real_thread
+        # U1 took the one probe and its thread was refused, so the token
+        # was never spent ON THE WIRE.
+        self.assertFalse(
+            health.probing,
+            "the half-open probe was taken by a step that never reached "
+            "the provider and never given back — `record` is deliberately "
+            "not called for `not_dispatched`, so nothing else can clear "
+            "it and this circuit can never admit another call")
+        self.assertEqual(
+            health.admit(), (True, True),
+            "the next step is refused by a token nobody is holding: "
+            "Understand is now permanently dead for every card")
+
+    def test_A_STEP_THAT_RAN_OUT_OF_TIME_IS_A_FAILURE_THE_CIRCUIT_SEES(self):
+        """**THE BREAKER'S WHOLE PURPOSE IS TO OPEN AHEAD OF THE
+        TIMEOUTS, AND NOTHING WITNESSED THE TIMEOUTS FEEDING IT.**
+        `health.record(False, _ms(slot.started))` on the expiry path
+        could be deleted with fourteen modules green.
+
+        Without it a provider that hangs on EVERY call produces no
+        sample the window can see, the rate stays 0, the circuit never
+        opens — and `ProviderHealth`'s own first line, *"Opens AHEAD of
+        per-step timeouts"*, becomes false in the one outage it exists
+        for. Every card then pays the full first-progress budget on
+        every step, forever."""
+        health = P.ProviderHealth()
+        hangs = threading.Event()
+        self.addCleanup(hangs.set)
+
+        def hang(step, prompt, on_progress):
+            hangs.wait(60)
+            return _claim(step)
+
+        # ROUND ONE ALONE is enough: u1 hangs, expires, and u1 GATES the
+        # rest — so this measures the expiry path and nothing else.
+        self._run(hang, health=health)
+        self.assertEqual(
+            [ok for ok, _ in health.outcomes], [False],
+            "a step abandoned at its budget left NO sample in the rolling "
+            "window — the circuit cannot open ahead of a timeout it never "
+            "hears about")
+        self.assertIsNotNone(
+            health.outcomes[0][1],
+            "the sample carries no latency, and §5.1's window is "
+            "'rolling error + latency'")
+        # POSITIVE CONTROL: the same runner on a provider that answers
+        # records SUCCESSES — so the `False` above is the expiry being
+        # seen, not a circuit that records failure whatever happens.
+        healthy = P.ProviderHealth()
+        self._run(lambda step, prompt, on_progress: _claim(step),
+                  health=healthy)
+        self.assertTrue(healthy.outcomes)
+        self.assertTrue(all(ok for ok, _ in healthy.outcomes))
+
     def test_a_window_of_ZERO_neither_grows_forever_nor_stops_rolling(self):
         # The comment claimed the pair was "safe for any values the
         # Registry hands down". At `window = 0` the trim was skipped, so

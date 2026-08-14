@@ -532,6 +532,240 @@ class ResolvePeople(unittest.TestCase):
                              "step 3 left a relation depending on the "
                              "mirror — the map became queryable")
 
+    # ── THE THIRD SWEEP'S CURES ──────────────────────────────────────
+    # Each of the four below names a production line that could be
+    # DELETED with this whole family — and with notify, send-worker,
+    # workorder, tenancy and migrations beside it — still GREEN.
+
+    def test_A_DEPTH_TRUNCATION_SURVIVES_INTO_THE_AUDIENCE(self):
+        """**THE ONE NARROWING THE SIBLING ABOVE COULD NOT SET.**
+        `STEP_ONES_VISIBLE_NARROWINGS_SURVIVE_INTO_THE_AUDIENCE` carries
+        `unfollowed` and `unknown_seeds` through and asserts both — but
+        the local `_Expansion` helper pins `truncated_at_depth=False`,
+        so the one field §5.5 hangs the floor-4 stale-escalation clock
+        on was the one no fixture here could raise. Deleting
+        `truncated_at_depth=...` from `resolve_people`'s `Audience(...)`
+        left this family green.
+
+        What it costs: `seal_assessment` reads THIS field for the
+        `impact.assessed` payload, so the sealed event would say
+        `truncated_at_depth: false` about a walk that stopped short — a
+        reason recorded that is FALSE about the thing it describes, in a
+        row that is INSERT-only under an `ENABLE ALWAYS` trigger."""
+        self._member("space-truncated")
+        got = self._resolve(_RealExpansion(
+            reached=self._reach("space-truncated").reached,
+            truncated_at_depth=True, unfollowed=("space-beyond",)))
+        self.assertTrue(got.truncated_at_depth,
+                        "step 1 said the walk hit its bound and step 3 "
+                        "handed on a complete-looking assessment")
+        # THE POSITIVE CONTROL, and it is not decoration: without it
+        # `truncated_at_depth=True` hardcoded in the constructor would
+        # satisfy the assertion above.
+        self.assertFalse(
+            self._resolve(self._reach("space-truncated")).truncated_at_depth,
+            "a COMPLETE walk is being reported as truncated, which sends "
+            "an operator to look at an assessment that is not short")
+
+    def test_A_NAIVE_CLOCK_IS_REFUSED_BY_THE_GUARD_NOT_BY_ARITHMETIC(self):
+        """**THE SIBLING PROVES A `TypeError`; PYTHON RAISES ONE ANYWAY.**
+        `EVERY_INPUT_THAT_COULD_SILENTLY_SHORTEN_THE_ANSWER_REFUSES`
+        asserts `assertRaises(TypeError)` for a naive clock — and
+        `now - as_of` raises exactly that on its own, from inside the
+        row loop, after the tenant guard, the card guard and the
+        membership query have all run. Deleting the `tzinfo is None`
+        refusal left that witness green: it was measuring the language,
+        not this file.
+
+        The identity of the refusal is the whole point of an input
+        boundary. An incidental `TypeError` names no clock, and the day
+        the arithmetic is reordered (or `stale` is computed lazily) the
+        naive clock stops raising at all and is instead compared in
+        whatever zone the session carries — which silently changes who
+        is in the audience.
+
+        **THE WINDOW BOUNDS ARE ASSERTED AS A PAIR, and that is not
+        laziness.** `window_end <= window_start` runs FIRST, so a lone
+        naive bound raises from the comparison and can never reach its
+        own guard; two naive bounds compare cleanly and do."""
+        who = self._member("space-clock")
+        naive = datetime(2026, 8, 4, 12, 0)
+        naive_end = naive + timedelta(hours=8)
+        for name, kw in (("now", {"now": naive}),
+                         ("window_start", {"w0": naive, "w1": naive_end})):
+            with self.subTest(clock=name):
+                with self.assertRaises(TypeError) as caught:
+                    self._resolve(self._reach("space-clock"), **kw)
+                self.assertIn("timezone-AWARE", str(caught.exception),
+                              "the naive clock reached the arithmetic and "
+                              "raised there; the input boundary never "
+                              "spoke")
+                self.assertIn(name, str(caught.exception),
+                              "the refusal does not say WHICH clock was "
+                              "naive, which is the whole of its job")
+        # POSITIVE CONTROL: the same three clocks, aware, reach the
+        # person — so "refuses every clock" cannot pass the loop above.
+        self.assertEqual(
+            [r.member_ref
+             for r in self._resolve(self._reach("space-clock")).recipients],
+            [who])
+
+    def test_A_SESSION_THAT_CANNOT_SEE_THIS_TENANT_REFUSES(self):
+        """**THE GUARD THAT SUPPLIES THE REASON — and the first record
+        of this witness claimed a harm that is FALSE OF THIS SITE.**
+
+        Deleting `assert_session_tenant` from step 3 leaves this family
+        and eleven neighbouring modules GREEN, so the line genuinely
+        holds nothing today and the witness below is owed. **What it
+        does NOT do is produce an empty audience.** That headline —
+        "nobody notified" — is `tenancy.py`'s class claim, and a door
+        drove the mutation as a genuine NOSUPERUSER NOBYPASSRLS role to
+        check it against THIS shape: `assert_active_card` runs on the
+        very next line, `spine.cards` is FORCE RLS too, and it fails
+        closed. `resolve_people` still REFUSES — with *"card does not
+        exist in this tenant"*.
+
+        So the true cost of the deleted line is the REASON, not the
+        answer: an operator is told a card is missing from a campus
+        that has it, instead of being told the session carries the
+        wrong tenant. Belt and braces, and the braces are the message.
+        Smaller than "nobody notified", real in the one place §5.5 asks
+        a human to ratify a number, and recorded as what it is.
+
+        **THE "NOBODY NOTIFIED" CONSEQUENCE IS TRUE ONE MODULE OVER**,
+        at `assign/store.py::stale_assignments` — the guard with no
+        following lookup, where §5.4's *"delay never becomes a quiet
+        veto"* really does become one. Witnessed there, in
+        `test_tenancy_guard.py`, not claimed here."""
+        self._member("space-session")
+        exp = self._reach("space-session")
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T2,))
+            with self.assertRaises(ValueError) as caught:
+                self._resolve(exp)
+            self.assertIn("different campus", str(caught.exception))
+            with self.conn.cursor() as cur:   # `nullif(…, '')` ⇒ NULL
+                cur.execute("SELECT set_config('app.tenant_id', '', false)")
+            with self.assertRaises(ValueError) as caught:
+                self._resolve(exp)
+            self.assertIn("no tenant context", str(caught.exception))
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+        # POSITIVE CONTROL: with the session restored the same call
+        # resolves people, so "refuses everything" cannot pass this.
+        self.assertTrue(self._resolve(exp).recipients)
+
+    # ── RP-f: STEP 3's `valid_from` SORT KEY — UNWITNESSED, AND THE
+    #    SECOND HONEST NEGATIVE ON IT, THIS TIME WITH THE EXPERIMENT
+    #    WRITTEN DOWN SO THE NEXT HAND STARTS FROM A MEASUREMENT.
+    #
+    # The line is real and it is unwitnessed: dropping `valid_from` from
+    # `resolve_people`'s `ORDER BY` leaves this family and eleven
+    # neighbouring modules GREEN, while `people.py` CLAIMS in prose that
+    # the tie was cured — a guard that cannot fail beside a comment that
+    # says proven. `0051` puts the column in the natural key because
+    # consecutive housing terms and a re-mirrored corrected start are
+    # both ordinary, and the order decides `inclusion_traces.reason_refs`,
+    # sealed INSERT-only under an `ENABLE ALWAYS` trigger.
+    #
+    # **WHAT WAS TRIED, AND THE NUMBERS.** The sibling one test up says
+    # what would settle it is "a plan that reorders this table". That
+    # plan exists — `SET enable_indexscan/indexonlyscan/bitmapscan =
+    # off` forces a Seq Scan + plain Sort, EXPLAIN confirmed
+    # (`Sort Key: member_ref, relation, source`, no `valid_from`) — and
+    # it settles the SIBLING law one file over: step 4's `target_kind`
+    # witness reddens on it, twice measured. **It does not settle this
+    # one.** Four tied rows, then eight, inserted so heap order (ctid
+    # dumped and checked) disagrees with `valid_from` order: under the
+    # mutation the executor still returned exactly `valid_from` ascending
+    # both times. Run ALONE the same witness DOES redden; run inside its
+    # class it does not. The mutated query's order is UNSPECIFIED, and in
+    # this fixture it coincides with the lawful one by a mechanism I did
+    # not identify within this arc.
+    #
+    # So no witness is shipped. A test that reddens standalone and
+    # passes in its own suite is a coin flip on executor internals, and
+    # shipping one would be the third arc in a row to land a cure whose
+    # RED depends on something other than the line it names. The column
+    # stays in the sort because `0051` makes it part of the key and a
+    # total order is the cheap correct thing. DOCKETED with the above as
+    # the starting point, not as a fresh question.
+
+    def test_A_MEMBERSHIP_EXACTLY_AT_THE_FRESHNESS_THRESHOLD_IS_FRESH(self):
+        """**THE DOUBT AXIS HAS A BOUNDARY AND NOTHING PINNED IT.**
+        `stale = (now - as_of) > freshness_threshold` can be turned into
+        `>=` with this whole family green, so which side of its own
+        threshold a membership falls on was never a stated law.
+
+        §5.5 makes staleness *its own doubt axis*, and the flag survives
+        `dedupe` into `Person.stale` and into
+        `corroborated_by_one_reason` — both sealed into
+        `inclusion_traces`. The convention is declared here, in the same
+        shape as the window's: **the threshold is the last FRESH moment**
+        — data exactly as old as the threshold has not yet passed it, so
+        `>` is the comparator and inclusion-bias is not triggered by an
+        equality nobody chose."""
+        at = self._member("space-fresh-edge", as_of=NOW - FRESH)
+        past = self._member("space-fresh-edge",
+                            as_of=NOW - FRESH - timedelta(microseconds=1))
+        got = {r.member_ref: r.stale
+               for r in self._resolve(self._reach("space-fresh-edge"))
+               .recipients}
+        self.assertEqual(
+            got, {at: False, past: True},
+            "the freshness threshold is not a boundary anybody declared: "
+            "one microsecond decides a doubt axis that is sealed "
+            "immutable, and the two rows either side of it must disagree")
+
+    # **A DEAD DUPLICATE, DOCKETED AND DELIBERATELY NOT REMOVED.**
+    # `resolve_people` carries its own `if not card_id or not
+    # card_id.strip()` check immediately above `assert_active_card`,
+    # which refuses the same inputs — a sweep deleted it and this family
+    # plus eleven neighbouring modules stayed GREEN. That violates the
+    # referee's own stated law (*"ONE REFEREE FOR ALL COPIES OF A
+    # LAW"*), and the instinct is to delete the copy.
+    #
+    # It is NOT deleted here, and the reason is the boundary of this
+    # arc: **this round is test-hardening only.** Removing a production
+    # line — even a provably dead one — is a production change and is
+    # owed its own arc and its own door. Docketed as exactly that:
+    # `people.py:350-353`, a dead duplicate of `assert_active_card`'s
+    # first clause.
+
+    def test_A_DROPPED_CLASS_IS_REFUSED_EVEN_WHEN_OTHERS_SURVIVE(self):
+        """**THE SIBLING'S FOUR SHAPES ALL EMPTY THE LIST, so the
+        backstop caught them and the leg never had to.**
+        `A_RESHAPED_RELATION_LAW_REFUSES_INSTEAD_OF_GOING_QUIET` drives
+        `ARRAY[lower('A')::text]` — a SINGLE computed member — and the
+        per-item refusal can be turned into a silent `continue` with
+        that witness still green, because the resulting class list is
+        EMPTY and `if not classes` raises instead.
+
+        A MIXED array is the shape the docstring actually describes: *"a
+        class named outside `[a-z_]+` was DROPPED"*. One literal
+        survives, the computed member vanishes, the list is non-empty,
+        nothing raises — and `coverage_gap` goes permanently quiet about
+        exactly the class it exists to warn about."""
+        mixed = ("CHECK ((relation = ANY (ARRAY['residence'::text,"
+                 "lower('A')::text])))")
+        with self.assertRaises(ValueError) as caught:
+            parse_relation_law(mixed)
+        self.assertIn("lower", str(caught.exception),
+                      "the refusal does not name the member it could not "
+                      "read, so an operator cannot see which class went "
+                      "missing")
+        # POSITIVE CONTROL: the same array with both members literal is
+        # accepted whole — a parser that refused everything would pass
+        # the assertion above.
+        self.assertEqual(
+            parse_relation_law("CHECK ((relation = ANY (ARRAY["
+                               "'residence'::text,'role'::text])))"),
+            ("residence", "role"))
+
 
 if __name__ == "__main__":
     unittest.main()

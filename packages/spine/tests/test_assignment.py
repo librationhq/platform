@@ -393,6 +393,78 @@ class AssignmentSchema(unittest.TestCase):
         for not_stale in (early, acked, already, never):
             self.assertNotIn(not_stale, found)
 
+    def test_A_SWEEP_THAT_CANNOT_SEE_ITS_TENANT_REFUSES_INSTEAD_OF_FINDING_NOTHING(self):
+        """**THE ONE SITE WHERE "A QUIET VETO" IS LITERALLY TRUE.**
+
+        `tenancy.py` names three readers whose empty result is mistaken
+        for good news, and a sweep of the criteria engine found the
+        guard unwitnessed in all of them. But at the criteria sites the
+        very next line looks a card up and fails closed under the same
+        RLS, so the caller still refuses — loudly, with a worse message.
+        **Here there is no next line.** `stale_assignments` asserts the
+        session tenant and then returns a SET, and nothing downstream
+        can tell an empty sweep from a campus where every owner
+        acknowledged in time. §5.4's *"delay never becomes a quiet
+        veto"* becomes exactly that, on an unset environment variable.
+
+        Measured as a real NOSUPERUSER NOBYPASSRLS role, because a
+        superuser bypasses RLS entirely and this suite is otherwise
+        structurally blind to the thing it is about."""
+        from packages.spine.assign.store import stale_assignments as sweep
+        card = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW - timedelta(minutes=1), now=NOW)
+        with self.conn.cursor() as cur:
+            cur.execute("DROP ROLE IF EXISTS probe_stale_sweep")
+            cur.execute("CREATE ROLE probe_stale_sweep LOGIN PASSWORD 'p' "
+                        "NOSUPERUSER NOBYPASSRLS")
+            cur.execute("GRANT USAGE ON SCHEMA spine TO probe_stale_sweep")
+            cur.execute(f"GRANT SELECT ON {TABLE} TO probe_stale_sweep")
+        dsn = db_util.DSN.replace("postgres:test@", "probe_stale_sweep:p@")
+        try:
+            with psycopg.connect(dsn, autocommit=True) as probe:
+                with probe.cursor() as cur:
+                    cur.execute("SELECT rolsuper FROM pg_roles WHERE "
+                                "rolname = current_user")
+                    self.assertFalse(cur.fetchone()[0],
+                                     "the probe is privileged, so RLS says "
+                                     "nothing here and this measures nothing")
+                    # THE HARM, DRIVEN: with no session context the sweep's
+                    # own query returns EMPTY — there is no lookup after
+                    # the guard that could fail closed instead.
+                    cur.execute(
+                        f"SELECT count(*) FROM {TABLE} WHERE tenant_id = %s "
+                        "AND state = 'assigned' AND escalated_at IS NULL "
+                        "AND ack_deadline < %s", (T1, NOW))
+                    self.assertEqual(
+                        cur.fetchone()[0], 0,
+                        "RLS did not empty the read, so the silent veto "
+                        "this witness is about is not reachable and the "
+                        "refusal below proves nothing")
+                # …and THAT is what the guard converts into a refusal.
+                with self.assertRaises(ValueError) as caught:
+                    sweep(probe, tenant_id=T1, now=NOW)
+                self.assertIn("no tenant context", str(caught.exception))
+                # POSITIVE CONTROL: the same role, the same connection,
+                # the context set — the stale assignment IS found. Without
+                # this, "refuses always" would pass the line above.
+                with probe.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, "
+                                "false)", (T1,))
+                self.assertIn(card, {s.card_id for s in
+                                     sweep(probe, tenant_id=T1, now=NOW)},
+                              "the row is invisible to this role even WITH "
+                              "a context, so the empty read above was a "
+                              "grant problem and not the GUC")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute(f"REVOKE ALL ON {TABLE} FROM probe_stale_sweep")
+                cur.execute("REVOKE USAGE ON SCHEMA spine FROM "
+                            "probe_stale_sweep")
+                cur.execute("DROP ROLE IF EXISTS probe_stale_sweep")
+
     def test_the_DETECTOR_CARRIES_NO_PERSON(self):
         """**The door's P0, one layer down.** A list of (worker, card)
         pairs across cards is a cross-card per-worker aggregation whether

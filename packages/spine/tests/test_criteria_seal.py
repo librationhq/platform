@@ -717,6 +717,11 @@ class SealAssessment(unittest.TestCase):
                          "person beside it that is the map §5.5 forbids")
         self.assertTrue(traces[0]["high_need"])
         self.assertTrue(traces[0]["declared"])
+        # **THIS LINE ASSERTS THE KEY AND NOT THE ANSWER.** Sealing a
+        # constant `False` into it left this witness green — see
+        # `THE_SEALED_CORROBORATION_IS_THE_ANSWER_AND_NOT_THE_KEY`
+        # below, which pins the value in both directions. Kept, and
+        # now labelled with what it actually measures.
         self.assertIn("corroborated_by_one_reason", traces[0])
 
     # ── the input boundary, where every door has found the defect ────
@@ -845,6 +850,211 @@ class SealAssessment(unittest.TestCase):
                 with self.conn.cursor() as cur:
                     with self.assertRaises(psycopg.errors.RaiseException):
                         cur.execute(sql, (sid,))
+
+    # ── THE THIRD SWEEP'S CURES ──────────────────────────────────────
+    def test_AN_ASSESSMENT_WITHOUT_A_TENANT_IS_REFUSED(self):
+        """**"EVERY MISSING NOT NULL" WAS THREE OF FOUR.**
+        `EVERY_MISSING_NOT_NULL_REFUSES_RATHER_THAN_GUESSING` drives
+        `release_id`, `card_id` and `criteria_version` — and
+        `impact_snapshots.tenant_id` is `NOT NULL` too. Deleting the
+        `if not audience.tenant_id` refusal left this family and eleven
+        neighbouring modules green.
+
+        It is not a duplicate of the session guard: that one runs INSIDE
+        the transaction, after the digest, the traces and the whole
+        threshold referee have been computed — and it compares the
+        SESSION to the audience, so an audience naming no tenant at all
+        is a different fact from a session pointed at the wrong one."""
+        from dataclasses import replace
+        aud = dedupe(self._aud((_r("member-1"),)))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(replace(aud, tenant_id=""))
+        # **THE MESSAGE, NOT THE TYPE — and the first version of this
+        # witness asserted `"tenant" in ...`, which the SESSION guard's
+        # own refusal also satisfies.** Deleting the line this test names
+        # left it green, because `assert_session_tenant` then refuses the
+        # mismatch between a live session and an empty audience. That is
+        # a different fact and a later one: it fires INSIDE the
+        # transaction, after the digest, the traces and the whole
+        # threshold referee, and it is about the SESSION.
+        self.assertIn("an assessment names its tenant",
+                      str(caught.exception),
+                      "the refusal came from the session guard, so this "
+                      "witness does not show the input boundary holds")
+        # POSITIVE CONTROL: the same audience, tenant intact, seals.
+        self.assertTrue(self._seal(aud))
+
+    def test_THE_SEALED_CORROBORATION_IS_THE_ANSWER_AND_NOT_THE_KEY(self):
+        """**`assertIn("corroborated_by_one_reason", traces[0])` CANNOT
+        FAIL ON A WRONG ANSWER.** Sealing a constant `False` into that
+        field left `THE_TRACE_CARRIES_EVERY_REASON_AND_THE_CORROBORATION`
+        green, because the assertion tests the KEY.
+
+        The flag is the one thing in the sealed trace that distinguishes
+        *"one path was clean on BOTH axes"* from *"the two ANDs above
+        were satisfied by two different partial reasons"* — the
+        conjunction `Person`'s own docstring says no single reason
+        supports. Sealed immutable, and read by whoever is asked to
+        ratify the audience. Both directions."""
+        from dataclasses import replace
+        clean = dedupe(self._aud((_r("member-clean"),)))
+        # Reason A: certain, on stale data. Reason B: fresh, at the
+        # doubt margin. Each AND holds; no ONE reason is clean.
+        assembled = dedupe(self._aud((
+            replace(_r("member-split"), stale=True, under_doubt=False),
+            replace(_r("member-split", "asset-x"), stale=False,
+                    under_doubt=True))))
+        for aud, expected in ((clean, True), (assembled, False)):
+            self._seal(aud)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT inclusion_traces FROM "
+                            "spine.impact_snapshots WHERE card_id = %s",
+                            (aud.card_id,))
+                traces = cur.fetchone()[0]
+            with self.subTest(corroborated=expected):
+                self.assertEqual(
+                    traces[0]["corroborated_by_one_reason"], expected,
+                    "the sealed trace reports a corroboration the "
+                    "audience does not have (or withholds one it does) "
+                    "— in a row that cannot be corrected")
+
+    def test_THE_SEALED_TRACE_NAMES_THE_EDGES_THAT_REACHED_THE_PERSON(self):
+        """`edge_types` is the only part of the sealed trace that says
+        HOW the walk arrived, and **nothing asserted it** — the field
+        could be sealed as `[]` for every person with this family green.
+
+        §5.6 forbids the person↔place pair inline, so the edge TYPES are
+        what survives of the path: an auditor asking *"was this person
+        reached by a ratified `contains` or at the `adjacent_to`
+        margin?"* has this list and nothing else."""
+        from dataclasses import replace
+        two_ways = replace(_r("member-edges", "space-b"),
+                           entity_path=(("space-a", "adjacent_to", "space-b"),
+                                        ("space-b", "contains", "room-9")))
+        aud = dedupe(self._aud((_r("member-edges"), two_ways)))
+        self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                        "WHERE card_id = %s", (aud.card_id,))
+            traces = cur.fetchone()[0]
+        self.assertEqual(traces[0]["edge_types"],
+                         ["adjacent_to", "contains"],
+                         "the sealed trace cannot say which edges reached "
+                         "this person, so the doubt margin is invisible to "
+                         "everyone who reads the row")
+
+    def test_A_THRESHOLD_SHAPE_THE_ROW_CANNOT_HOLD_IS_A_NAMED_REFUSAL(self):
+        """**THE CONTENT LAW'S LAST BRANCH, AND ITS NESTED KEYS.**
+        `NO_KEY_ESCAPES_THE_CONTENT_LAW` drives a free-text key at the
+        TOP level, which `seal_assessment` checks itself one line before
+        it calls the law — so `_assert_no_free_prose`'s own recursion
+        into DICT KEYS could be deleted with that witness green. And no
+        witness anywhere drove a value of a type the law does not
+        model.
+
+        The type branch matters for a reason the module states in its
+        own comment: every refusal here is a `ValueError`, because a
+        caller writing `except ValueError` around the seal must be able
+        to handle a refusal. Without it a `datetime` threshold reaches
+        `json.dumps` fifty lines later and leaves as a `TypeError` —
+        the exact shape `assert_active_card` was cured of."""
+        aud = dedupe(self._aud((_r("member-1"),)))
+        base = {"depth_bound": 3,
+                "doubt_expansion": {"doubt": False, "relations": None}}
+        # ① a free-text key NESTED one level down
+        nested = dedupe(self._aud((_r("member-1"),), thresholds={
+            **base, "registry": {"a key with spaces in it": 1}}))
+        with self.assertRaises(ValueError) as caught:
+            self._seal(nested)
+        self.assertIn("a key with spaces in it", str(caught.exception))
+        # ② a leaf of a type this immutable row has no shape for
+        with self.assertRaises(ValueError) as caught:
+            self._seal(aud, placed=NOW)
+        self.assertIn("datetime", str(caught.exception))
+        # POSITIVE CONTROL: the same two channels carrying lawful
+        # content still seal, so "refuse every nesting" cannot pass.
+        self._seal(dedupe(self._aud((_r("member-1"),), thresholds={
+            **base, "registry": {"seed_version": "v3", "count": 12}})))
+
+    def test_THE_DIGEST_COMMITS_TO_HOW_THE_PERSON_WAS_REACHED(self):
+        """**`str(r.declared)` CAN BE DROPPED FROM THE DIGEST MATERIAL
+        WITH THIS WHOLE FAMILY GREEN**, because every other witness that
+        varies `declared` varies the member too — and
+        `A_ONE_IDENTITY_SWAP_UNDER_CONSTANT_COUNT_BREAKS_THE_DIGEST` is
+        then satisfied by the changed `member_ref` alone.
+
+        `source` does not cover it: `spine.memberships.source` is
+        `[!-~]{1,64}` with **no vocabulary CHECK** (measured), so a
+        mirrored SIS row may lawfully carry the string
+        `member.declaration` while being nothing of the kind. Two
+        recipients identical in every sealed field except *whether the
+        person asked to be told* would then digest byte-identically —
+        §5.6's negative acceptance criterion, on the flag §5.5 uses to
+        tell a member's own standing request from a registrar row."""
+        digests = {}
+        for label, r in (
+                ("declared", _r("m-same", declared=True)),
+                # …the SAME source string, from the mirror, NOT declared.
+                ("mirrored", _r("m-same", source="member.declaration"))):
+            aud = dedupe(self._aud((r,)))
+            self._seal(aud)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT memberships_digest, recipient_count FROM "
+                            "spine.impact_snapshots WHERE card_id = %s",
+                            (aud.card_id,))
+                d, n = cur.fetchone()
+            digests[label] = (bytes(d), n)
+        self.assertEqual(digests["declared"][1], digests["mirrored"][1],
+                         "the counts differ, so this is not a swap under "
+                         "CONSTANT count")
+        self.assertNotEqual(
+            digests["declared"][0], digests["mirrored"][0],
+            "a member's own standing request and a mirror row wearing its "
+            "source string digest identically — the approval binds a "
+            "recipient set that cannot tell them apart")
+
+    def test_THE_SNAPSHOT_DOES_NOT_SURVIVE_A_SEAL_THAT_FAILED(self):
+        """**"LAND TOGETHER" WAS WITNESSED ON THE HAPPY PATH ONLY.**
+        `THE_SNAPSHOT_AND_ITS_SEAL_LAND_TOGETHER` asserts both rows
+        exist after a seal that worked; it never makes one fail.
+        Replacing `with conn.transaction():` with `if True:` left it —
+        and eleven other modules — green.
+
+        The module's own comment says what that costs: *"A card that
+        moved with no event is an unexplained state change in an
+        append-only system... Both are worse than neither."* On an
+        AUTOCOMMIT connection each statement commits on its own, so the
+        snapshot — INSERT-only, under an `ENABLE ALWAYS` trigger —
+        would be stranded forever with nothing to explain it.
+
+        The lever is a NUL in a narrowing field: `unfollowed` rides the
+        EVENT payload and nothing else, and PostgreSQL's `jsonb` refuses
+        `\\u0000`. So the first INSERT succeeds and the second cannot."""
+        aud = dedupe(self._aud((_r("member-atomic"),),
+                               unfollowed=("space-beyond\u0000",)))
+        with self.assertRaises(psycopg.Error):
+            self._seal(aud)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.impact_snapshots "
+                        "WHERE card_id = %s", (aud.card_id,))
+            self.assertEqual(
+                cur.fetchone()[0], 0,
+                "the snapshot survived a seal whose event never landed — "
+                "an immutable record of an assessment with nothing to say "
+                "it happened")
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "literal = 'impact.assessed' AND card_id = %s",
+                        (aud.card_id,))
+            self.assertEqual(cur.fetchone()[0], 0)
+        # POSITIVE CONTROL: the same audience without the NUL lands
+        # BOTH rows, so this cannot be passing on a seal that never ran.
+        good = dedupe(self._aud((_r("member-atomic"),),
+                                unfollowed=("space-beyond",)))
+        self._seal(good)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.impact_snapshots "
+                        "WHERE card_id = %s", (good.card_id,))
+            self.assertEqual(cur.fetchone()[0], 1)
 
 
 if __name__ == "__main__":
