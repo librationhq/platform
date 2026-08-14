@@ -16,6 +16,55 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **🚨 A LIVE P1 FOUND AND CURED — A MEMBER'S EMERGENCY REPORT WAS BEING
+> DESTROYED (this commit; door ADMIT + four repairs). YOUR RULING OWED:
+> the quarantine has no reader.**
+> **THE DEFECT, DRIVEN AT TIP ON A REAL DATABASE:** your Card-2 SMS pivot
+> ratified `member_sms` in `spine.reports`' CHECK, `damper.ALLOWED_CHANNELS`
+> and `intake._ALLOWED_CHANNELS` (0078) — but NOT in
+> `spine.intake_overflow.source_channel`'s GENERATED CASE (0010). So a
+> lawful `member_sms` report arriving **past a campus's cap** got
+> `source_channel = NULL`, became invisible to every channel-scoped drain
+> claim, and `drain_tick` — which runs `sweep_unchanneled` at :138 BEFORE
+> it drains at :171, every 5 seconds — DESTROYED it, filed under
+> *"queue row names no usable source_channel"*, a reason FALSE about it.
+> The door drove it end to end: the surface told the person **"received"**;
+> the report was in the **`tripwire_lexicon` lane — the EMERGENCY lane**;
+> its text was *"There is smoke in the east stairwell."*; it never landed.
+> This is verbatim the harm 0010's own header memorialises ("ten real
+> member reports … deleted, under a recorded reason … which was a LIE"),
+> reopened on the channel a person in a stairwell uses. **And it was a
+> tenant-wide brownout besides:** 20 stranded rows made `_BACKLOG_COUNT_SQL`
+> report `queued=20` for channels with ZERO traffic of their own, so a
+> fresh lawful `campus_email` arrival came back `overflowed` — rows nothing
+> could drain were pushing other people's reports out of the door.
+> **THE CURE (0100, root + class):** one `ALTER TABLE … SET EXPRESSION`
+> widening the CASE to EXACTLY your ratified set (machine-compared from the
+> catalog, no word invented) — measured on live PG18.4 to RECOMPUTE
+> existing rows, preserving the claim index, RLS, and the generated kind;
+> plus **a four-home totality guard** that REDs the day any channel is
+> ratified in one home and forgotten in another (it EXTRACTS from
+> `pg_get_constraintdef`/`pg_get_expr` and the modules — it restates
+> nothing — and was sabotaged in all four divergence directions plus two
+> empty-extraction controls). `test_migrations`' weakening tripwire also
+> learned `SET EXPRESSION` (it narrows as easily as it widens, and L6
+> could not see it — RED-first proven).
+> **⚑ YOUR RULING OWED — `spine.staging_quarantine` HAS THREE WRITERS AND
+> ZERO READERS.** Nothing in the repo can read the table where destroyed
+> reports go. Their payloads are intact — channel, tier, the reporter's own
+> words, their contact — and 0100 recovers NONE of them (its recompute
+> reaches only rows still queued at apply time, i.e. one tick's arrivals).
+> Three questions, each yours: **who** may read a quarantine row (it holds a
+> person's words and contact behind the sequestration wall) · **what** may
+> be re-admitted (it re-enters the cap, the lexicon has moved since, and
+> `received_at` must not be backdated — 0010's own law) · **what the person
+> is told**, given the surface already told them they were received.
+> **Also named, not decided:** 0100 takes AccessExclusiveLock on the table
+> and all four indexes — an INTAKE STALL against a large live queue (moot
+> in Phase 1, real the day it is not; the lawful shapes are named in the
+> header). And the door's ranked residual: `_ADMISSION_COUNT_SQL`'s
+> channel predicate has no witness in `test_damper` — silence, not a pass.
+>
 > **✅ THE VACUOUS-WITNESS HUNT + THE FLAKE'S ROOT CAUSE (this commit;
 > door ADMIT + six corrections closed). NO PRODUCTION LINE CHANGED — 8 test
 > files, +16 witnesses, and the proof got teeth where it had only prose.**

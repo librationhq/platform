@@ -745,6 +745,27 @@ class DamperTest(unittest.TestCase):
         # The same defect's root: the overflow path enqueued WITHOUT
         # validating, so the queue could hold a row the drain would
         # always choke on. Validate where the submission enters.
+        #
+        # **WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION
+        # SWEEP (kept, annotated, never weakened):** that SOMETHING
+        # refuses an unknown channel and nothing is enqueued — which is
+        # true of `intake_report`'s own check on the ADMITTED branch this
+        # test drives. `_validate`'s channel leg can be deleted and this
+        # stays GREEN. The isolating twin that drives the OVERFLOW branch
+        # — the one branch `intake_report` is not on — is
+        # `test_an_UNROUTABLE_channel_PAST_THE_THROTTLE_is_refused_not_
+        # QUEUED` at the foot of this class.
+        #
+        # **AND `_validate`'s TIER LEG IS SUBSUMED WITH NO WITNESS
+        # POSSIBLE, WHICH IS A RESULT AND NOT A GAP.** Deleting
+        # `verification_tier not in _ALLOWED_TIERS` leaves the module and
+        # its wide neighbours GREEN, and no input can distinguish the two
+        # copies: `damped` requires `verification_tier == "unverified"`,
+        # so a tier the door would refuse is by construction never damped
+        # and therefore always reaches `intake_report`, whose refusal is
+        # the same sentence character for character. The leg is defense in
+        # depth over an unreachable difference; writing an assertion for
+        # it would be writing a comment, so this is the comment.
         with self.assertRaises(ValueError):
             submit_report(
                 self.conn, tenant_id=T, source_channel="bogus_channel",
@@ -1288,6 +1309,598 @@ class DamperTest(unittest.TestCase):
         self.assertIsNotNone(m2, "0013's intake_priority CHECK vanished")
         self.assertEqual(set(re.findall(r"'([a-z_]+)'", m2.group(1))),
                          set(damper.PRIORITY_ORDER))
+
+    # ═══ THE SECOND VACUOUS-WITNESS SWEEP (2026-08-14) ════════════════════
+    # `_validate` exists to refuse a submission WHERE IT ENTERS, because
+    # `intake_report` — which checks the same fields — is NOT ON THE
+    # OVERFLOW PATH: past the throttle `submit_report` writes the payload
+    # straight into `spine.intake_overflow` and tells the reporter it was
+    # received. Every witness for those legs submitted into an EMPTY
+    # window, i.e. the ADMITTED branch, where `intake_report` refuses
+    # three lines later and the two are indistinguishable. Deleting the
+    # channel leg, the provenance-legs loop, or the ISO-8601 leg left this
+    # module GREEN. The witnesses below drive the OTHER branch.
+
+    def _past_the_throttle(self):
+        """Fill the window AND the queue, then say so. `damped` is
+        `landed + queued >= cap` and the BACKLOG term is TENANT-wide and
+        saturates at `cap`, so once the queue is full every unverified
+        arrival — on ANY channel, including one that does not exist — takes
+        the OVERFLOW branch, which is the branch `intake_report` is not on.
+
+        The burst route does NOT reach it, and that is measured rather
+        than assumed: `record_content_key` writes inside the same
+        `conn.transaction()` that `intake_report` then raises out of, so a
+        submission that fails rolls its own burst count back and the third
+        identical attempt is still the first."""
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap * 2):
+            self.assertIn(self._submit(f"Flood {i}.")["disposition"],
+                          ("admitted", "overflowed"))
+        landed, queued = damper.window_counts(
+            self.conn, tenant_id=T, source_channel="member_web")
+        self.assertGreaterEqual(
+            landed + queued, cap,
+            "the window is not past the cap, so the next arrival takes the "
+            "ADMITTED branch and this witness measures `intake_report`")
+        _l, q_bogus = damper.window_counts(
+            self.conn, tenant_id=T, source_channel="bogus_channel")
+        self.assertGreaterEqual(
+            q_bogus, cap,
+            "the backlog term does not reach a channel with no traffic of "
+            "its own, so an unroutable arrival would still be ADMITTED")
+        return self._q("SELECT count(*) FROM spine.intake_overflow")[0][0]
+
+    def _submit_raw(self, text, **kw):
+        return submit_report(
+            self.conn, tenant_id=T, content_text=text,
+            **{**dict(source_channel="member_web",
+                      reporter_ref="member-a@example.edu",
+                      verification_tier="unverified",
+                      provenance={"source": "member_web",
+                                  "chain": "direct"}),
+               **kw})
+
+    def test_an_UNROUTABLE_channel_PAST_THE_THROTTLE_is_refused_not_QUEUED(
+            self):
+        """**`_validate`'s channel leg had no witness.**
+        `test_unknown_channel_is_refused_at_entry_not_enqueued` submits
+        into an empty window, so the arrival is ADMITTED and
+        `intake_report` raises the very same `ValueError` from its own
+        `source_channel not in _ALLOWED_CHANNELS`. Deleting `_validate`'s
+        leg left that test green.
+
+        WHAT IT COSTS: past the throttle `submit_report` returns
+        `overflowed` WITHOUT EVER CALLING `intake_report` — the surface
+        renders that as *"received, not yet processed"*. The queued row
+        can never land, and the door corrected the mechanism by which:
+        it is NOT dead-lettered by a later drain, because no drain ever
+        SEES it. `0010`'s GENERATED expression yields NULL for a channel
+        it does not recognise, so the row is invisible to `_CLAIM_SQL`
+        and is destroyed instead by `sweep_unchanneled` — under *"queue
+        row names no usable source_channel"*, which is true of this row
+        and (as F2's witnesses below show) has been false of others. A
+        member was told their report would be picked up, and the record
+        ends with it filed as poison. That is verbatim the defect this
+        module's own comment says entry validation exists to close —
+        *"the overflow path used to accept unvalidated input"* — and the
+        branch it never drove.
+
+        RED-first (2026-08-14): with `if source_channel not in
+        ALLOWED_CHANNELS:` replaced by `if False:` the submission below
+        returns `overflowed` and the queue grows by one.
+        """
+        queued = self._past_the_throttle()
+        # THE POSITIVE CONTROL, and it is the same branch: one more
+        # LAWFUL arrival is QUEUED, so "no row was added" below is the
+        # refusal and not a throttle that has stopped queueing anything.
+        self.assertEqual(
+            self._submit_raw("A lawful arrival, past the cap.")[
+                "disposition"], "overflowed",
+            "a lawful arrival was not queued — this witness cannot reach "
+            "the overflow branch it is about")
+        queued += 1
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0],
+            queued)
+        with self.assertRaises(ValueError) as caught:
+            self._submit_raw("An unroutable arrival, past the cap.",
+                             source_channel="bogus_channel")
+        self.assertIn("source_channel", str(caught.exception))
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0],
+            queued,
+            "a submission naming a channel nothing can route was QUEUED "
+            "rather than refused: the reporter is told it will be picked "
+            "up, and every drain dead-letters it instead")
+
+    def test_a_BAD_PROVENANCE_PAST_THE_THROTTLE_is_refused_not_QUEUED(self):
+        """**`_validate`'s `for leg in ("source", "chain")` loop had no
+        witness.** Door R4-B's own sentence is *"refuse it while the
+        reporter is still there to be told"*, and
+        `test_bad_provenance_refused_at_entry_door_r4b` submits into an
+        empty window — the ADMITTED branch, where `intake_report` runs the
+        identical loop. Deleting `_validate`'s loop left the module green.
+
+        The consequence is the channel leg's exactly: past the throttle
+        the row is QUEUED with a provenance the seal boundary will always
+        refuse, so the member is told "received" and the record ends in
+        `staging_quarantine`.
+
+        RED-first (2026-08-14): with `for leg in ("source", "chain")`
+        changed to `for leg in ():` each submission below returns
+        `overflowed` and the queue grows.
+        """
+        queued = self._past_the_throttle()
+        self.assertEqual(
+            self._submit_raw("A lawful arrival, past the cap.")[
+                "disposition"], "overflowed",
+            "a lawful arrival was not queued — this witness cannot reach "
+            "the overflow branch it is about")
+        queued += 1
+        for missing, prov in (("source", {"chain": "direct"}),
+                              ("chain", {"source": "member_web"})):
+            with self.subTest(missing=missing):
+                with self.assertRaises(ValueError) as caught:
+                    self._submit_raw(f"No {missing}, past the cap.",
+                                     provenance=prov)
+                self.assertIn(missing, str(caught.exception),
+                              "the refusal does not name the missing leg")
+                self.assertEqual(
+                    self._q("SELECT count(*) FROM spine.intake_overflow"
+                            )[0][0], queued,
+                    "a submission whose provenance the seal boundary will "
+                    "always refuse was QUEUED as if it would be picked up")
+
+    def test_the_bad_TIMESTAMP_refusal_is_THE_DOORS_OWN_sentence(self):
+        """**`_validate`'s ISO-8601 leg had no witness.** Deleting the
+        `datetime.fromisoformat` probe left
+        `test_bad_occurred_at_refused_at_entry_door_r5b` GREEN, because
+        `submit_report`'s own parse-once line (door R6) calls
+        `fromisoformat` on the very next statement and raises `ValueError`
+        too. The submission is refused either way — what changes is what
+        the person on the other end is told.
+
+        Door R5-B's leg exists to say the LAW's sentence
+        (*"occurred_at must be an ISO-8601 timestamp"*) rather than
+        CPython's (`Invalid isoformat string: '...'`), which echoes the
+        member's own input back into whatever reads the error. The
+        distinction is the module's own ratio, one door over: a caller
+        error is loud and NAMED, never a traceback from three frames in.
+
+        This does not re-assert that a bad timestamp is refused — the
+        sibling above owns that, and it holds. It asserts WHICH guard
+        refused.
+
+        RED-first (2026-08-14): with the `try: datetime.fromisoformat(...)`
+        probe replaced by `pass`, the raise is the parse-once line's and
+        the `assertIn` below fails.
+        """
+        with self.assertRaises(ValueError) as caught:
+            self._submit_at("A report with a clock nobody can read.",
+                            occurred_at="not-a-timestamp")
+        self.assertIn("occurred_at must be an ISO-8601 timestamp",
+                      str(caught.exception),
+                      "the refusal is the parser's, not the door's — the "
+                      "reporter is handed a CPython message that quotes "
+                      "their own input back")
+        # POSITIVE CONTROL: an ISO-8601 string the same door ADMITS, so
+        # the assertion above is about the shape and not about the field
+        # being rejected outright.
+        out = self._submit_at("A report with a clock that reads.",
+                              occurred_at="2026-08-06T14:00:00+00:00")
+        self.assertEqual(out["disposition"], "admitted",
+                         "the control could not enter — this witness "
+                         "measures a door that refuses everything")
+
+    def _submit_at(self, text, *, occurred_at):
+        return submit_report(
+            self.conn, tenant_id=T, source_channel="member_web",
+            reporter_ref="member-a@example.edu",
+            verification_tier="unverified", content_text=text,
+            provenance={"source": "member_web", "chain": "direct"},
+            occurred_at=occurred_at)
+
+    def test_NO_DIGEST_of_a_members_words_is_written_once_the_CAP_decides(
+            self):
+        """**`and landed + queued < cap` — the P3-10 leg — had no
+        witness.** Its own comment states the measurement that produced
+        it: under the varied-content flood the law says evades this
+        throttle, *"the only measurable output was hundreds of digests of
+        members' words written into the sequestered store for content that
+        will never repeat. Write nothing the decision cannot use."*
+        Deleting the leg left the module GREEN, because every burst
+        witness here runs with the window EMPTY, where `landed + queued <
+        cap` is true anyway.
+
+        WHAT IT COSTS: `intake_meta.content_keys` is a sequestered store
+        of digests OF MEMBERS' OWN WORDS. Past the cap the burst term
+        cannot change the outcome — `damped` is already true — so every
+        key written there is data kept for a decision that was already
+        made. This is §10 minimisation, and it is the one law in this file
+        whose breach leaves no operational symptom at all: nothing fails,
+        nothing is slow, and the store just fills.
+
+        RED-first (2026-08-14): with `and landed + queued < cap` removed
+        the count below is 1 rather than 0.
+        """
+        cap = ADMISSION["unverified_per_window"]
+        # POSITIVE CONTROL FIRST: below the cap the digest IS written, so
+        # the zero asserted afterwards is the leg and not a store nothing
+        # ever writes to.
+        self._submit("A first report, with the window wide open.")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM intake_meta.content_keys")[0][0], 1,
+            "no digest was written below the cap — this witness would read "
+            "zero for a reason that has nothing to do with the leg")
+        for i in range(cap):
+            self._submit(f"Filler report {i}.")
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM intake_meta.content_keys")
+        landed, queued = damper.window_counts(
+            self.conn, tenant_id=T, source_channel="member_web")
+        self.assertGreaterEqual(landed + queued, cap,
+                                "the window is not past the cap, so the leg "
+                                "under test is not the one deciding")
+        out = self._submit("A report nobody will ever send twice.")
+        self.assertEqual(out["disposition"], "overflowed",
+                         "the cap did not decide — the burst term may "
+                         "still have mattered")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM intake_meta.content_keys")[0][0], 0,
+            "a digest of a member's words was written into the sequestered "
+            "store for a decision the cap had already made")
+
+    def test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE(self):
+        """**`AND verification_tier = 'unverified'` in
+        `_ADMISSION_COUNT_SQL` had no witness.**
+        `test_verified_intake_is_not_damped_by_unverified_flood` is the
+        near neighbour and it points the other way: it floods with
+        UNVERIFIED and asks that an OPERATOR report still lands, which
+        the `damped` predicate's own tier leg holds. Nothing floods with
+        VERIFIED traffic and asks whether a member can still get in.
+        Deleting the tier predicate from the count left the module GREEN.
+
+        WHAT IT COSTS: §5.0's limit is named on `unverified` intake, and
+        the count is what makes it that limit. Without the predicate every
+        operator-entered, coordinator-relayed and email-verified report in
+        the window eats the members' structural budget — so a busy desk
+        silently closes the door on the unverified public, which is the
+        population the queue-order law (W5-P2) exists to protect.
+
+        RED-first (2026-08-14): with the predicate replaced by `AND true`
+        the member's arrival below returns `overflowed`.
+        """
+        cap = ADMISSION["unverified_per_window"]
+        for i in range(cap * 2):
+            self.assertEqual(
+                self._submit(f"An operator-entered report {i}.",
+                             ref="ops@example.edu",
+                             tier="operator")["disposition"],
+                "admitted",
+                "the operator flood did not land — the window this "
+                "witness needs was never built")
+        # THE PRECONDITION, MEASURED: the window holds 40 reports and the
+        # count must still read ZERO, because none of them are unverified.
+        landed, _q = damper.window_counts(self.conn, tenant_id=T,
+                                          source_channel="member_web")
+        self.assertEqual(
+            landed, 0,
+            f"the admission count reads {landed} with only verified "
+            "traffic in the window — the members' budget has already "
+            "been spent by reports the law does not limit")
+        out = self._submit("A member's first report of the day.")
+        self.assertEqual(out["disposition"], "admitted",
+                         "a member was damped by a flood of VERIFIED "
+                         "intake — the structural limit §5.0 names on "
+                         "`unverified` traffic was charged against them")
+
+    def test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF(self):
+        """**`"id" not in claimed` — the first leg of the drain's two-axis
+        catch — had no witness.** Every poison witness here fails
+        `intake_report` AFTER a row is claimed, so `claimed["id"]` exists
+        and the leg is never the one deciding. Dropping it left the module
+        GREEN.
+
+        WHAT IT COSTS: the leg answers "was there a row at all?". Without
+        it, a failure in the CLAIM statement itself — a schema skew, a
+        cancelled statement, anything that is not a `WORLD` class — falls
+        into the quarantine block, which immediately reads `claimed["id"]`
+        and dies with a `KeyError`. The arriving member's own submission
+        then fails with a message that names nothing about the cause, out
+        of the handler whose entire purpose is that a poisoned queue never
+        touches the person at the door.
+
+        RED-first (2026-08-14): with the leg dropped this raises
+        `KeyError` and `assertRaises(psycopg.ProgrammingError)` fails.
+        """
+        import json
+        from unittest import mock
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'normal')",
+                (T, json.dumps({"source_channel": "member_web",
+                                 "reporter_ref": "member-q@example.edu",
+                                 "verification_tier": "unverified",
+                                 "content_text": "A queued report.",
+                                 "provenance": {"source": "member_web",
+                                                "chain": "direct"}})))
+        # A failure in the CLAIM itself: not a WORLD class, and no row is
+        # claimed when it happens.
+        with mock.patch.object(damper, "_CLAIM_SQL",
+                               "SELECT no_such_column FROM "
+                               "spine.intake_overflow WHERE tenant_id = %s "
+                               "AND source_channel = %s"):
+            with self.assertRaises(psycopg.ProgrammingError):
+                drain_overflow(self.conn, tenant_id=T,
+                               source_channel="member_web")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0], 0,
+            "a failure that claimed NOTHING dead-lettered something — the "
+            "handler filed a row it never read as poison")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 1,
+            "the queued row did not survive a failure that was not about "
+            "it")
+        # POSITIVE CONTROL: with the real statement the same queue drains,
+        # so the refusal above is the leg and not a broken fixture.
+        drained = drain_overflow(self.conn, tenant_id=T,
+                                 source_channel="member_web")
+        self.assertEqual(len(drained), 1, "the control could not drain — "
+                                          "this witness measures nothing")
+
+    def test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain(self):
+        """**`arrived_at=queued_at` had no witness.** Its own comment says
+        *"the row is deleted moments later (door F4), so this is the last
+        chance to keep it anywhere at all"* — and `test_drain_preserves_
+        occurred_at_door_f5` guards the OTHER clock (the reporter's own
+        `occurred_at`), which is a different column entirely. Deleting the
+        argument left the module GREEN.
+
+        WHAT IT COSTS: §5.0 says *"when the channel gives none, the
+        RECEIVED MOMENT IS THE TIME"*, and for a queued submission the
+        received moment is the ENQUEUE. Without it the sealed provenance
+        records the moment a DRAINER got to the row — so a report that sat
+        in the queue through a flood is recorded as having arrived after
+        the flood, and the queue's own latency becomes invisible in the
+        one store that cannot be repaired.
+
+        RED-first (2026-08-14): with `arrived_at=queued_at` deleted the
+        sealed `provenance.time` is the drain moment and the assertion
+        below fails by the age of the row.
+        """
+        import json
+        from datetime import datetime
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority, enqueued_at) VALUES (%s, %s, 'normal', "
+                "now() - interval '90 minutes') RETURNING enqueued_at",
+                (T, json.dumps({"source_channel": "member_web",
+                                 "reporter_ref": "member-q@example.edu",
+                                 "verification_tier": "unverified",
+                                 "content_text": "A report that waited.",
+                                 "provenance": {"source": "member_web",
+                                                "chain": "direct"}})))
+            enqueued_at = cur.fetchone()[0]
+        drained = drain_overflow(self.conn, tenant_id=T,
+                                 source_channel="member_web")
+        self.assertEqual(len(drained), 1, "the row did not drain")
+        rows = self._q(
+            "SELECT payload->'provenance'->>'time' FROM spine.event_staging "
+            "WHERE tenant_id=%s AND literal='report.received'", T)
+        self.assertEqual(len(rows), 1, "the drain sealed no report.received")
+        sealed = datetime.fromisoformat(rows[0][0])
+        self.assertEqual(
+            sealed, enqueued_at,
+            "the sealed provenance records when a DRAINER reached the row, "
+            "not when the member submitted it — the queue row is deleted "
+            "moments later, so that moment now exists nowhere")
+
+    def test_a_SHORT_report_is_NOT_judged_by_its_STOPWORD_RATIO(self):
+        """**`if len(words) < 6: return False` had no witness.** Every LEP
+        witness in this module drives either script evidence (accents,
+        non-Latin) or long text; nothing drives a SHORT unaccented English
+        report, which is the only input the floor decides. Deleting it
+        left the module GREEN.
+
+        WHAT IT COSTS is named in the production comment beside it:
+        *"terse English ('Broken window third floor east wing') trips the
+        ratio and is drained EARLY — harmless to that reporter, but it
+        DILUTES THE LANE"*. The lane is W5-P2's, built so an unverified
+        LEP report cannot starve at the intake layer beneath the §5.1
+        floor made for it. Every terse English report in it is one more
+        row ahead of the person that lane exists for.
+
+        RED-first (2026-08-14): with `if len(words) < 6:` replaced by
+        `if False:` the five-word report below is queued as
+        `lep_low_confidence`.
+        """
+        terse = "Broken window third floor east"
+        self.assertEqual(len(terse.split()), 5,
+                         "the probe is not under the six-word floor, so it "
+                         "measures the ratio and not the floor")
+        self.assertEqual(damper._priority_of(terse), "normal",
+                         "a five-word English report was filed in the LEP "
+                         "lane on a stopword ratio the floor exists to "
+                         "refuse to read")
+        # POSITIVE CONTROL, and it is the same sentence one word longer:
+        # above the floor the ratio IS read, and this text has no common
+        # English function words at all.
+        at_floor = terse + " wing"
+        self.assertEqual(len(at_floor.split()), 6)
+        self.assertEqual(
+            damper._priority_of(at_floor), "lep_low_confidence",
+            "above the floor the ratio is not being read at all — the "
+            "control proves nothing about what the floor suppresses")
+
+    # ═══ F2 — THE CHANNEL VOCABULARY'S FOUR HOMES (2026-08-14) ════════════
+    # A live P1 found at tip with no mutation needed: `0078` ratified
+    # `member_sms` on `spine.reports` and left `0010`'s GENERATED
+    # expression at its original six words, so a lawful `member_sms`
+    # submission past the cap was queued with `source_channel = NULL`,
+    # was invisible to every channel-scoped claim, and was DESTROYED by
+    # `sweep_unchanneled` on the next `drain_tick` under a reason that
+    # was false about it. `0100` widens the expression; the two witnesses
+    # below are the instance and the class.
+
+    def _channel_words(self, definition):
+        """The channel literals inside a rendered `= ANY (ARRAY[...])`.
+        EXTRACTED from the catalog's own rendering, never restated here —
+        a test that retypes the law cannot referee it (the workorder
+        family's own lesson: 'one law stated twice is two laws that agree
+        by luck')."""
+        import re
+        inside = re.search(r"ARRAY\[(.*?)\]", definition, re.S)
+        self.assertIsNotNone(
+            inside, f"no readable ARRAY in {definition!r} — the catalog "
+                    "rendering changed and this witness would silently "
+                    "compare nothing")
+        return set(re.findall(r"'([^']+)'", inside.group(1)))
+
+    def test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_SAYS_THE_SAME_WORDS(self):
+        """**THE CLASS CURE.** The source-channel vocabulary is stated
+        FOUR times — `reports_source_channel_check`,
+        `spine.intake_overflow.source_channel`'s GENERATED expression,
+        `damper.ALLOWED_CHANNELS` and `intake._ALLOWED_CHANNELS`. Widening
+        one and not the others has now happened TWICE on this column:
+        0010's header records the first (a copied column vs its payload,
+        ten real member reports quarantined and deleted), and 0078 made
+        the second by ratifying `member_sms` in one SQL home only.
+
+        Nothing checked. The two SQL copies are read from the CATALOG and
+        the two Python copies from the MODULES, so a fifth channel
+        ratified anywhere lands here the day it diverges rather than in a
+        quarantine row.
+
+        RED-first (2026-08-14): against tip — before `0100` — the
+        overflow expression holds six words and the other three hold
+        seven, and this fails naming `member_sms`.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                        "WHERE conname = 'reports_source_channel_check'")
+            check = cur.fetchone()
+            cur.execute(
+                "SELECT pg_get_expr(adbin, adrelid) FROM pg_attrdef d "
+                "JOIN pg_attribute a "
+                "  ON a.attrelid = d.adrelid AND a.attnum = d.adnum "
+                "WHERE d.adrelid = 'spine.intake_overflow'::regclass "
+                "  AND a.attname = 'source_channel'")
+            generated = cur.fetchone()
+        # BOTH SQL HOMES MUST BE FOUND, said rather than assumed: a
+        # renamed constraint would otherwise make this witness compare
+        # two Python sets to each other and pass.
+        self.assertIsNotNone(check, "reports_source_channel_check is gone — "
+                                    "one home of the law is unrefereed")
+        self.assertIsNotNone(generated, "intake_overflow.source_channel is "
+                                        "no longer a generated column")
+        from packages.spine.intake.intake import _ALLOWED_CHANNELS
+        homes = {
+            "spine.reports CHECK": self._channel_words(check[0]),
+            "intake_overflow.source_channel GENERATED":
+                self._channel_words(generated[0]),
+            "damper.ALLOWED_CHANNELS": set(damper.ALLOWED_CHANNELS),
+            "intake._ALLOWED_CHANNELS": set(_ALLOWED_CHANNELS),
+        }
+        # the control: each home says SOMETHING, so "they agree" is not
+        # four empty sets agreeing.
+        for name, words in homes.items():
+            self.assertGreaterEqual(
+                len(words), 6, f"{name} holds {words!r} — too few words to "
+                               "be this vocabulary, so agreement here would "
+                               "be an artefact of the extraction")
+        # **NO HOME IS THE REFERENCE, AND THAT IS THE DOOR'S F4.** The
+        # first version compared every home against the FIRST one, so
+        # when the reference itself was the narrowed one the message
+        # named an innocent home as the disagreer — true in the likely
+        # drift direction and misdirecting in the other three. Every set
+        # is printed instead, so the reader sees which one is the
+        # outlier rather than being told.
+        distinct = {frozenset(w) for w in homes.values()}
+        self.assertEqual(
+            len(distinct), 1,
+            "the four homes of the source-channel law do not say the same "
+            "words:\n" + "\n".join(
+                f"  {name:44s} {sorted(words)}"
+                for name, words in homes.items()) +
+            "\nA channel ratified in one home and not the others makes a "
+            "lawful queued report invisible to every channel-scoped claim, "
+            "and the standing worker's unchanneled sweep then destroys it "
+            "under a reason that is false about it — measured at tip for "
+            "`member_sms`, on a report in the `tripwire_lexicon` lane.")
+        one = next(iter(homes.values()))
+        self.assertIn("member_sms", one,
+                      "the founder's own SMS pivot (Card 2, 0078) is not in "
+                      "the vocabulary at all")
+
+    def test_a_QUEUED_member_sms_report_LANDS_and_is_never_SWEPT(self):
+        """**THE INSTANCE, DRIVEN END TO END.** Before `0100` this is what
+        happened to a person texting a campus about smoke, measured at
+        tip: `submit_report` answers `overflowed` (so the surface tells
+        them it was received), the queue row's GENERATED column is NULL
+        while its payload says `member_sms`,
+        `drain_overflow(source_channel='member_sms')` returns nothing, and
+        `sweep_unchanneled` — which `intake/worker.py`'s `drain_tick` runs
+        BEFORE it drains — dead-letters the row under *"queue row names no
+        usable source_channel"*. Zero reports landed.
+
+        RED-first (2026-08-14): against tip — before `0100` — the column
+        assertion below reads `None`, the sweep destroys the row, and the
+        drain lands nothing.
+        """
+        self._past_the_throttle()
+        out = submit_report(
+            self.conn, tenant_id=T, source_channel="member_sms",
+            reporter_ref="+15550188", verification_tier="unverified",
+            content_text="There is smoke in the east stairwell.",
+            provenance={"source": "member_sms", "chain": "twilio"})
+        self.assertEqual(out["disposition"], "overflowed",
+                         "the SMS report was not queued, so this witness "
+                         "never reaches the column it is about")
+        rows = self._q("SELECT source_channel, payload->>'source_channel' "
+                       "FROM spine.intake_overflow WHERE "
+                       "payload->>'source_channel' = 'member_sms'")
+        self.assertEqual(len(rows), 1, "the queued SMS report is not there")
+        self.assertEqual(
+            rows[0], ("member_sms", "member_sms"),
+            "the queue row's DERIVED channel does not match its own "
+            "payload: no channel-scoped claim can ever see it")
+        # …and the sweep that would have destroyed it takes NOTHING.
+        self.assertEqual(
+            damper.sweep_unchanneled(self.conn, tenant_id=T), 0,
+            "a lawful member_sms report was dead-lettered as 'names no "
+            "usable source_channel' — the reason is false about it, and "
+            "0010's header already memorialises this harm once")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0], 0,
+            "the quarantine holds a report nothing was wrong with")
+        # …and it LANDS, which is the whole point of not destroying it.
+        drained = drain_overflow(self.conn, tenant_id=T,
+                                 source_channel="member_sms")
+        self.assertEqual(len(drained), 1,
+                         "the SMS report is still invisible to its own "
+                         "channel's claim")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.reports WHERE "
+                    "source_channel='member_sms'")[0][0], 1,
+            "the report never became a report")
+
+    # ── OWED, NOT CHASED (F5, 2026-08-14) ─────────────────────────────
+    # `_ADMISSION_COUNT_SQL`'s `AND source_channel = %s` has NO witness in
+    # this module: widening it tenant-wide leaves all of these green, and
+    # the sweep did not chase it into other families, so that is SILENCE
+    # and not a pass. Its neighbour on the same axis IS witnessed
+    # (`test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE`).
+    # Measured while curing F2, because the two meet in the same SQL:
+    # they do NOT interact. `_ADMISSION_COUNT_SQL` reads `spine.reports`,
+    # whose `source_channel` is NOT NULL and CHECK-constrained, so the
+    # NULL F2 produced could never reach it. What DID meet the NULL is
+    # `_BACKLOG_COUNT_SQL`, which counts `spine.intake_overflow`
+    # TENANT-WIDE with no channel predicate — so before 0100 a stranded
+    # SMS row pressed on EVERY channel's admission decision while being
+    # claimable by none, until the sweep destroyed it.
 
 
 if __name__ == "__main__":

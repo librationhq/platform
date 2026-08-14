@@ -24,7 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.console.queue import (  # noqa: E402
-    READER_ROLE, QueueRow, read_queue)
+    READER_ROLE, QueueRow, read_evidence, read_queue)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage.order import triage_order  # noqa: E402
 
@@ -2215,6 +2215,115 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertEqual(rows[0].intake_priority, "tripwire_lexicon")
         self.assertEqual(rows[0].intake_rank, 1,
                          "rank 1 is what the law calls tripwire-FIRST")
+
+    # ═══ THE SECOND VACUOUS-WITNESS SWEEP (2026-08-14) ════════════════════
+    # 29 hunts against this family — the view's tenant belt, every leg of
+    # W6-3's existence-scoping, the DEFINER flag, the shred flags, the
+    # assist-state ladder, the keyset cursor, the pre-limit total — and 28
+    # came back RED. This is the strongest family the sweep met. ONE claim
+    # had no witness, and it is the shared one.
+
+    def test_read_evidence_REFUSES_a_connection_already_in_a_transaction(
+            self):
+        """**`_refuse_a_busy_connection` had no witness — and it is the
+        SHARED copy of the precondition.** `read_queue` carries its own
+        INLINE `transaction_status != IDLE` check, and
+        `test_read_queue_REFUSES_a_connection_already_in_a_transaction`
+        above drives it. The helper whose docstring says *"the IDLE
+        precondition, shared by every console read"* has exactly ONE
+        caller — `read_evidence` — and nothing drove it: every evidence
+        witness in this file reads `console.card_evidence` through
+        `_evidence`, which is raw SQL under the reduced role, and
+        `test_api` reaches `read_evidence` only through the endpoint,
+        which hands it an autocommit connection. Replacing the check with
+        `if False:` left this module GREEN.
+
+        **WHAT IT COSTS — CORRECTED, BECAUSE THE FIRST VERSION OF THIS
+        PARAGRAPH BORROWED ITS TWIN'S CONSEQUENCE AND THE DOOR MEASURED
+        IT FALSE.** It claimed the leaked shape the helper's docstring
+        records for `read_queue`: reduced role and tenant context
+        surviving the call. That does not happen HERE. `read_evidence`
+        opens with `SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE
+        READ`, and Postgres REFUSES that inside a subtransaction — so
+        with the precondition deleted the call raises
+        `ActiveSqlTransaction` at `queue.py:431`, BEFORE `_assume_reader`
+        and before any `set_config`. The mechanism is real and the
+        leak is unreachable on this path.
+
+        The TRUE cost is the one this module keeps paying attention to:
+        an operator meets an opaque psycopg error about subtransactions,
+        raised three frames inside a console read, instead of the named
+        `RuntimeError` that says WHICH call needs an idle connection.
+        That is the module's own loud-and-NAMED ratio — the same reason
+        `read_queue` carries the identical sentence rather than letting
+        the isolation-level statement speak for it.
+
+        RED-first (2026-08-14): with `_refuse_a_busy_connection`'s
+        condition replaced by `if False:` the call raises
+        `psycopg.errors.ActiveSqlTransaction` and `assertRaises(
+        RuntimeError)` fails.
+        """
+        from packages.spine.understand.runs import report_ref
+        card = self._seed(T1, "A card whose evidence an operator opens.",
+                          priority="normal")
+        self._seal_run(T1, card, source_refs=[report_ref(self._report_of(
+            card))])
+        other = psycopg.connect(db_util.DSN, autocommit=True)
+        try:
+            with other.transaction():
+                with self.assertRaises(RuntimeError) as caught:
+                    read_evidence(other, tenant_id=self.T2, card_id=card)
+                self.assertIn("read_evidence", str(caught.exception),
+                              "the refusal does not name the read that "
+                              "made it — the shared helper's `who` is "
+                              "what tells an operator which call to fix")
+                # **THESE TWO ARE COVERAGE, NOT TEETH, AND THE DOOR IS
+                # WHY THEY SAY SO.** They were introduced as "the whole
+                # claim"; they are unreachable under any single-line
+                # mutation of this path, because the isolation-level
+                # statement above `_assume_reader` fails first and
+                # neither `SET LOCAL ROLE` nor `set_config` ever runs.
+                # Kept because they are the property an operator
+                # actually depends on and a future reordering of
+                # `read_evidence` could break it — but they cannot go
+                # red for THIS guard, and a reader must not mistake
+                # them for what holds it. The teeth are the
+                # `assertRaises` and the `"read_evidence"` naming above.
+                with other.cursor() as cur:
+                    cur.execute("SELECT current_user, current_setting("
+                                "'app.tenant_id', true)")
+                    who, ctx = cur.fetchone()
+                self.assertNotEqual(
+                    who, READER_ROLE,
+                    "the reduced role survived the call and replaced the "
+                    "caller's own — every later statement on this "
+                    "connection runs as the console reader")
+                self.assertNotEqual(
+                    ctx, self.T2,
+                    "the caller's connection inherited the tenant context "
+                    "the read was made under: a request working for one "
+                    "campus is now pointed at another")
+            # THE POSITIVE CONTROL, and it exercises the same guard's
+            # PASSING leg: on an IDLE connection the identical call
+            # succeeds, returns real evidence, and still leaves nothing
+            # behind — so the refusal above is the precondition and not a
+            # function that cannot work.
+            rows = read_evidence(other, tenant_id=T1, card_id=card)
+            self.assertTrue(rows, "the control read no evidence — this "
+                                  "witness would pass against a console "
+                                  "that cannot open a card at all")
+            with other.cursor() as cur:
+                cur.execute("SELECT current_user, current_setting("
+                            "'app.tenant_id', true)")
+                who, ctx = cur.fetchone()
+            self.assertNotEqual(who, READER_ROLE,
+                                "a SUCCESSFUL read left the connection "
+                                "reduced")
+            self.assertNotEqual(ctx, T1,
+                                "a SUCCESSFUL read left its tenant context "
+                                "on the caller's connection")
+        finally:
+            other.close()
 
 
 if __name__ == "__main__":

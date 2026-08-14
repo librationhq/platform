@@ -1597,6 +1597,23 @@ class Confession(unittest.TestCase):
         neither the record. The correction→confession relation was
         one-to-many with NO KEY.
 
+        **WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION SWEEP
+        (kept, annotated, never weakened):** it measures the ARMED leg of
+        `if armed or s != "approved"`. The STATE leg is subsumed here and
+        everywhere else in the repo — mutating it away
+        (`... if armed`) leaves this module and its wide neighbours
+        (`test_correction`, `test_restore_reach`, `test_cascade_wire`)
+        entirely GREEN, because every prior confession this suite can
+        build that has moved out of `approved` is ALSO armed: the rail
+        item is created in the same transaction as the notice and nothing
+        removes it. **No isolating witness is written for the state leg
+        rather than a forged one**, because the row shape it alone
+        refuses — a confession past `approved` with NO rail item — is one
+        no production path builds today. That is the condition to watch:
+        the day anything prunes, archives or partitions
+        `spine.outbox`, this leg stops being redundant and becomes the
+        only thing between the harmed person and a second apology.
+
         0087 gives it one: `notices.correction_event_id`. A second arming
         of a correction already confessed is REFUSED, and the refusal names
         the notice that already carries it."""
@@ -2716,7 +2733,33 @@ class Confession(unittest.TestCase):
         """Pointed at the harming notice — an ordinary notice with a real
         SIGNED audience behind it — the tally must REFUSE, not report.
         An ordinary notice has recipients; it has no HARMED, and a tally
-        that answered would invent a confession that never happened."""
+        that answered would invent a confession that never happened.
+
+        **WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION SWEEP
+        (kept, annotated, never weakened):** the `harm_correction` gate
+        alone. Two further claims inside `confession_reach` came back
+        GREEN under mutation and are annotated here rather than witnessed,
+        because in both cases a witness would have to assert something
+        that cannot fail today:
+
+          * **`elif "endpoint_suppressed" in states:`** — the C1c door's
+            P3c cure, which stopped `elif states:` reading a brand-new
+            unmapped state as a member's own STOP. Reverting it to
+            `elif states:` leaves the module GREEN, and the production
+            docstring already says why: all nine of `0070`'s ratified
+            states are mapped, so the branch it protects is unreachable
+            until a migration adds a tenth. It is forward-looking code
+            with an honest label, not a hole.
+          * **the `UNION ... spine.declared_dependencies` half of the
+            shield walk** — appending `AND false` to it leaves the module
+            GREEN. It cannot fire on this path at all: C1a builds a
+            confession's Recipients from `spine.memberships` alone, so
+            every `reason_ref` a confession seals is a `membership_id`
+            and never a `dep_id`. The half is `send.py`'s join carried
+            whole (deliberately, per the production comment); on THIS
+            read it is dead, and saying so is worth more than a witness
+            that would pass on the other half.
+        """
         card, notice, _snap, harmed = self._a_signed_notice()
         with self.assertRaises(ValueError) as caught:
             confession_reach(self.conn, tenant_id=T, notice_id=notice)
@@ -2725,6 +2768,478 @@ class Confession(unittest.TestCase):
             confession_reach(
                 self.conn, tenant_id=T,
                 notice_id="00000000-0000-4000-8000-000000000000")
+
+    # ═══ THE SECOND VACUOUS-WITNESS SWEEP (2026-08-14) ════════════════════
+    # Four claims this file made that NOTHING drove, found by deleting the
+    # exact production line each name rests on and running the module: GREEN
+    # means the guard is a lie. Each cure below is isolating — it fails for
+    # its own named line and stays green when a neighbouring leg is broken —
+    # and each carries a positive control that genuinely exercises the leg.
+
+    def test_C1a_REFUSES_an_audience_owed_to_NOBODY(self):
+        """**C1a's OWN no-harmed refusal, which nothing drove until the
+        2026-08-14 mutation sweep.** `mint_correction_audience` opens with
+        *"a confession that knows no one it is owed to is not a
+        confession"* — and the only witness for that sentence drove C1c
+        (`test_a_correction_naming_NOBODY_or_NO_GUIDANCE_is_REFUSED`),
+        whose own `if not harmed` fires one function EARLIER. C1a is a
+        public boundary — this module imports it directly, and
+        `_confession_snapshot` calls it — so the leg was subsumed at the
+        only place it was driven and unwitnessed at the place it guards.
+
+        WHAT IT COSTS: with `if not harmed:` replaced by `if False:` the
+        act runs to completion. `member_ref = ANY('{}')` matches nothing,
+        `unresolvable` is empty because `harmed` is empty, and
+        `seal_assessment` — which refuses an un-deduped audience and a
+        missing release but never an EMPTY one — writes an
+        `impact_snapshot` with `recipient_count = 0` into the INSERT-only,
+        ENABLE-ALWAYS-triggered table this module's header calls *"the only
+        irreversible one"*. A confession sealed against nobody, permanently,
+        on the card of a real incident.
+
+        RED-first (2026-08-14): with that line neutered every
+        `assertRaises` below fails and the seal count moves by three.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        before = self._mint_counts(card)[0]
+        for empty in ([], None, ["", "   "]):
+            with self.subTest(harmed=empty):
+                with self.assertRaises(ValueError) as caught:
+                    mint_correction_audience(
+                        self.conn, tenant_id=T, card_id=card,
+                        corrected_notice_id=notice, harmed_recipients=empty)
+                self.assertIn("no harmed member was named",
+                              str(caught.exception),
+                              "the refusal does not name what is missing")
+        self.assertEqual(
+            self._mint_counts(card)[0], before,
+            "a confession owed to NOBODY was sealed into the INSERT-only "
+            "impact_snapshots — the one write this system cannot take back")
+        # THE POSITIVE CONTROL, and it drives the same line: a real harmed
+        # member passes `if not harmed` and the seal happens, so the
+        # refusals above are the guard and not a broken fixture.
+        sid = mint_correction_audience(
+            self.conn, tenant_id=T, card_id=card, corrected_notice_id=notice,
+            harmed_recipients=[ref])
+        self.assertEqual(self._count(sid), 1,
+                         "the control did not seal — this witness proves "
+                         "nothing about the refusal above")
+        self.assertEqual(self._mint_counts(card)[0], before + 1,
+                         "the control's seal is not on this card")
+
+    def test_the_confession_seals_the_CURRENT_belief_never_a_SUPERSEDED_one(
+            self):
+        """**`AND superseded_at IS NULL` had no witness.** C1a's own
+        comment says the read is *"limited to the institution's current
+        belief"* — and every fixture in this file seeds exactly one live
+        membership per person, so the predicate could be deleted and the
+        suite could not tell.
+
+        WHAT IT COSTS: `superseded_at` is how this schema records that a
+        source RETRACTED what it said (0051: *"a correction is a NEW row
+        plus a supersession stamp"*). Without the predicate the confession's
+        Recipients are built from the retracted belief AS WELL as the live
+        one, and `inclusion_traces.reason_refs` — the shield-walk keys the
+        send worker and `confession_reach` resolve people through — is
+        sealed carrying a membership the institution no longer holds, in a
+        row that can never be corrected. The apology's own evidence would
+        cite a reason we have withdrawn.
+
+        RED-first (2026-08-14): with the predicate neutered to
+        `AND (superseded_at IS NULL OR true)` the sealed trace carries TWO
+        reason_refs and this fails on the set equality below.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        # THE RETRACTED BELIEF, made the way the schema prescribes: the
+        # fixture's own row is superseded and a fresh one mirrored beside
+        # it. `_seed_member` stamped `mirrored_at = NOW`, and 0051's CHECK
+        # has `superseded_at >= mirrored_at`.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.memberships SET superseded_at = %s "
+                        "WHERE tenant_id=%s AND member_ref=%s",
+                        (NOW + timedelta(hours=2), T, ref))
+            self.assertEqual(cur.rowcount, 1,
+                             "the fixture's membership was not superseded — "
+                             "this witness would measure a world with no "
+                             "retraction in it")
+            # …and the SOURCE mirrors its correction as a NEW row, which
+            # is the only shape 0050's
+            # `memberships_one_assertion_per_source_and_window` admits: a
+            # fresh assertion window, never a rewrite of the closed one.
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,'space-corr-1','residence',"
+                "%s,'sis.housing',%s,%s)",
+                (T, ref, NOW - timedelta(days=29), NOW - timedelta(hours=1),
+                 NOW))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT membership_id::text, superseded_at IS NULL "
+                        "FROM spine.memberships WHERE tenant_id=%s AND "
+                        "member_ref=%s", (T, ref))
+            rows = dict(cur.fetchall())
+        live = {m for m, is_live in rows.items() if is_live}
+        retracted = {m for m, is_live in rows.items() if not is_live}
+        # BOTH HALVES EXIST, said rather than assumed: a witness that
+        # cannot see the retracted row cannot claim the read excluded it.
+        self.assertEqual(len(live), 1, "the fixture holds no single live "
+                                       "belief for the harmed person")
+        self.assertEqual(len(retracted), 1, "nothing was retracted, so the "
+                                            "predicate has nothing to bite")
+        sid = mint_correction_audience(
+            self.conn, tenant_id=T, card_id=card, corrected_notice_id=notice,
+            harmed_recipients=[ref])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                        "WHERE snapshot_id=%s", (sid,))
+            traces = cur.fetchone()[0]
+        refs = {r for t in traces for r in t.get("reason_refs", ())}
+        self.assertEqual(
+            refs, live,
+            "the confession's permanent seal cites a membership the "
+            "institution RETRACTED — the apology's own evidence rests on a "
+            "belief we withdrew, in a row that can never be corrected")
+
+    def test_a_STALE_membership_is_SEALED_AS_STALE(self):
+        """**`stale=(now - as_of) > timedelta(seconds=freshness)` had no
+        witness.** C1a's comment calls it *"the same honest computation
+        `resolve_people` makes against the borrowed freshness threshold"* —
+        and no witness read `stale` out of a confession's sealed trace at
+        all, so `stale=False` (the constant) passed the whole module.
+
+        WHAT IT COSTS: §5.5 makes staleness its own DOUBT AXIS, and the
+        seal is the permanent record of how good the evidence was. A
+        confession whose every Recipient claims fresh evidence is a
+        confession that cannot be audited for the one thing that most often
+        makes an audience wrong.
+
+        BOTH DIRECTIONS FIRE HERE, which is the whole difference between a
+        witness and a constant: the fixture's membership is `as_of` four
+        days back (`NOW`) against a borrowed threshold, and a second
+        harmed person is mirrored `as_of` seconds ago. One seals `stale`
+        True, the other False, and this asserts the pair.
+
+        RED-first (2026-08-14): with the computation replaced by
+        `stale=False` the STALE half fails; with it replaced by
+        `stale=True` the FRESH half fails. Neither constant survives.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        fresh_ref = f"{ref}-fresh"
+        just_now = datetime.now(timezone.utc) - timedelta(seconds=5)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,'space-corr-1','residence',"
+                "%s,'sis.housing',%s,%s)",
+                (T, fresh_ref, NOW - timedelta(days=30), just_now, just_now))
+        # THE THRESHOLD IS THE HARM'S OWN, and it has to be able to tell
+        # the two apart or this witness measures nothing.
+        _rel, _ver, thresholds = self._borrowed(_snap)
+        freshness = int(thresholds.get("freshness_threshold_seconds", 0))
+        self.assertGreater(freshness, 5,
+                           "the borrowed freshness threshold cannot "
+                           "separate a 5-second-old belief from a "
+                           "four-day-old one — the control is blind")
+        sid = mint_correction_audience(
+            self.conn, tenant_id=T, card_id=card, corrected_notice_id=notice,
+            harmed_recipients=[ref, fresh_ref])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                        "WHERE snapshot_id=%s", (sid,))
+            traces = cur.fetchone()[0]
+            cur.execute("SELECT membership_id::text, member_ref FROM "
+                        "spine.memberships WHERE tenant_id=%s AND "
+                        "member_ref = ANY(%s)", (T, [ref, fresh_ref]))
+            who = dict(cur.fetchall())
+        by_member = {who[r]: t["stale"] for t in traces
+                     for r in t.get("reason_refs", ())}
+        self.assertIs(by_member.get(ref), True,
+                      "a belief four days stale was sealed as FRESH "
+                      "evidence — the confession's own doubt axis is a "
+                      "constant, and the seal is permanent")
+        self.assertIs(by_member.get(fresh_ref), False,
+                      "a belief mirrored seconds ago was sealed as STALE — "
+                      "the other constant, and it would make every "
+                      "confession's evidence read as doubtful")
+
+    def test_C1as_refusal_names_a_twice_named_ghost_ONCE(self):
+        """**`sorted({...})` — the SET — had no witness.** The dedupe claim
+        (*"one person named twice is one recipient"*) is held downstream by
+        `dedupe()` and by SQL's `= ANY`, so turning the set comprehension
+        into a list left `test_the_confession_names_exactly_the_harmed`
+        green: `recipient_count` was 1 either way.
+
+        The one thing the LINE itself decides is what the refusal SAYS.
+        This is the smallest claim in this block and it is stated as such —
+        the cost of it being false is a duplicated name in a sentence, not
+        a person — but a line nothing can fail is a comment, and this one
+        is code.
+
+        RED-first (2026-08-14): with `sorted({...})` changed to
+        `sorted([...])` the ghost is named twice and the count below is 2.
+
+        **AND IT IS COUPLED TO ITS NEIGHBOUR, SAID PLAINLY (the door's
+        F4).** This also reddens when `if unresolvable:` is neutered,
+        because the deduped set is only OBSERVABLE through that
+        refusal's message — there is no other reader of `harmed`'s
+        shape. Nothing is stolen: the sibling that owns that leg
+        (`test_a_harmed_member_with_no_membership_FAILS_LOUD`) fires
+        alongside this one, so a reader of the failure sees both and the
+        older witness keeps its proof. The isolation this cure does have
+        is against the other C1a legs — the superseded-belief read, the
+        staleness computation and the borrowed threshold context all
+        move without touching it.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        ghost = f"corr-twin-{self._n:03d}"
+        with self.assertRaises(ValueError) as caught:
+            mint_correction_audience(
+                self.conn, tenant_id=T, card_id=card,
+                corrected_notice_id=notice,
+                harmed_recipients=[ghost, ref, ghost])
+        said = str(caught.exception)
+        self.assertEqual(said.count(ghost), 1,
+                         "the refusal names one person twice — the harmed "
+                         "set reached the message un-deduped")
+        # POSITIVE CONTROL: the resolvable person is NOT in the refusal,
+        # so the assertion above is reading the unresolvable list and not
+        # a coincidence of the sentence.
+        self.assertNotIn(ref, said,
+                         "the refusal names a member who DOES resolve — it "
+                         "is not the unresolvable list being counted")
+
+    def test_the_below_floor_refusal_is_C1bs_OWN_and_not_the_constructors(
+            self):
+        """**C1b's own urgency-floor check was fully subsumed.** Deleting
+        `if urgency not in URGENCY_FLOOR` from
+        `compose_and_approve_confession` left the module GREEN: the sibling
+        floor in `compose_notice` (the C1b cure-3 door's F2, which made the
+        floor a law about the LINEAGE) refuses the same call one function
+        down, inside the same `conn.transaction()`, so
+        `test_the_urgency_FLOOR_admits_critical_and_refuses_below_it` saw
+        an identical rollback and an identical `"floor"` in the message.
+
+        That duplication is DELIBERATE — C1b's docstring calls it defense
+        in depth on one law — so the cure is not to delete either. It is to
+        make the witness able to tell them apart, which is the only thing
+        that keeps a defense-in-depth pair from silently becoming one
+        guard: each sentence says WHERE it refused, and only C1b's names
+        the delivery mechanic it is NOT arguing from.
+
+        RED-first (2026-08-14): with C1b's check neutered the refusal is
+        the constructor's and `assertIn` on C1b's own sentence fails; with
+        the CONSTRUCTOR's check neutered instead, this stays GREEN and the
+        constructor's own witness moves — which is what isolation means.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        with self.assertRaises(ValueError) as caught:
+            compose_and_approve_confession(
+                self.conn, tenant_id=T, card_id=card,
+                confession_snapshot_id=conf, approver_ref="dean-rivera",
+                reason="below the floor", urgency="routine")
+        said = str(caught.exception)
+        self.assertIn("a confession is never held, whatever its class",
+                      said,
+                      "the refusal is not C1b's own — the act's floor check "
+                      "was reached by the CONSTRUCTOR's, so C1b's guard is "
+                      "a line nothing drives")
+        self.assertNotIn("this constructor is where that class becomes",
+                         said,
+                         "the constructor answered first: C1b's own check "
+                         "no longer lands before its transaction opens")
+        # POSITIVE CONTROL: at the floor, C1b's check passes and the act
+        # completes — the sentence above is a refusal, not a fixture that
+        # cannot mint.
+        cnotice = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="at the floor")
+        self.assertIsNotNone(cnotice, "the control could not mint at the "
+                                      "floor — this witness proves nothing")
+
+    def test_the_ENTRY_freeze_read_refuses_BEFORE_anything_is_composed(self):
+        """**C1b's ENTRY freeze read was subsumed too**, and by a guard
+        that lands LATER. Deleting
+        `_refuse_under_freeze(cur, tenant_id, composed=False)` from the top
+        of C1b's transaction left the module GREEN, because
+        `record_approval` reads the same two switches whenever the notice
+        is a harm_correction — three statements further in, after the
+        audience slot is seated and the notice composed. Everything rolls
+        back either way, so
+        `test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED` could
+        not see the difference. C1b's own docstring already warns about
+        exactly this shape: *"a guard that lands earlier silently steals
+        the older guard's proof"* — here it was the reverse, a later guard
+        covering an earlier one.
+
+        The two refusals differ in the one place a human reads: `leaves`.
+        C1b's entry check says NOTHING HAS BEEN COMPOSED; `record_approval`
+        says no approval is recorded and the draft's fate is conditional.
+        An operator meeting the second sentence has been told a draft may
+        survive when none was ever made.
+
+        RED-first (2026-08-14): with the entry read deleted the refusal is
+        `record_approval`'s and the `assertIn` below fails.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        set_freeze(self.conn, actor_ref="dean-rivera",
+                   reason="a channel hijack is suspected", frozen=True,
+                   tenant_id=T)
+        try:
+            with self.assertRaises(ValueError) as caught:
+                compose_and_approve_confession(
+                    self.conn, tenant_id=T, card_id=card,
+                    confession_snapshot_id=conf, approver_ref="dean-rivera",
+                    reason="this must not fly on one signature")
+            said = str(caught.exception)
+            self.assertIn("nothing has been composed and nothing approved",
+                          said,
+                          "the refusal came from a guard that lands AFTER "
+                          "the notice is composed — C1b's entry read is a "
+                          "line nothing drives")
+            self.assertNotIn("no approval is recorded", said,
+                             "`record_approval`'s later read answered "
+                             "first: the entry read did not fire")
+        finally:
+            set_freeze(self.conn, actor_ref="dean-rivera",
+                       reason="the investigation closed", frozen=False,
+                       tenant_id=T)
+        # POSITIVE CONTROL: with the switch DOWN the same call mints, so
+        # the sentence above is the freeze speaking and not a broken act.
+        self.assertIsNotNone(
+            compose_and_approve_confession(
+                self.conn, tenant_id=T, card_id=card,
+                confession_snapshot_id=conf, approver_ref="dean-rivera",
+                reason="the freeze is lifted and the harmed are owed this"),
+            "the control could not mint with the freeze down")
+
+    def test_a_LEASE_THAT_WAS_NOT_HELD_AT_RELEASE_is_RAISED_AFTER_the_act(
+            self):
+        """**`if not released:` had no witness.** C1c's `finally` READS
+        `pg_advisory_unlock` rather than firing and forgetting, and the
+        `RuntimeError` under it carries the gravest sentence in this
+        module: the confession IS armed, and the mutual exclusion FAILED,
+        so a concurrent second confession of this correction may have run
+        unserialised and must be checked for. Deleting the check left the
+        whole module green — the one branch whose entire job is to tell a
+        human that the double-text guard may not have held.
+
+        Driven the way `test_the_LEASE_OUTLIVES_the_acts_own_TRANSACTIONS`
+        drives its probe: the lease is released ON THIS CONNECTION mid-act,
+        so the `finally`'s own unlock finds nothing held and answers
+        `false`. Nothing is faked — the production `SELECT
+        pg_advisory_unlock(...)` is what returns it.
+
+        RED-first (2026-08-14): with `if not released:` replaced by
+        `if False:` the act returns a notice id and `assertRaises` fails.
+        """
+        card, notice, _snap, harmed = self._a_signed_notice()
+        ev = self._sealed_correction(card, notice, [harmed])
+        key = f"confession:{T}:{ev}"
+        real_c1b = confession_mod.compose_and_approve_confession
+
+        def release_the_lease_under_the_act(*a, **kw):
+            out = real_c1b(*a, **kw)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock("
+                            "hashtextextended(%s,0))", (key,))
+                self.assertTrue(cur.fetchone()[0],
+                                "the act was not holding its lease at C1b — "
+                                "this witness would then be measuring its "
+                                "own setup, not the release check")
+            return out
+
+        with mock.patch.object(confession_mod,
+                               "compose_and_approve_confession",
+                               release_the_lease_under_the_act):
+            with self.assertRaises(RuntimeError) as caught:
+                authorize_confession_send(
+                    self.conn, tenant_id=T, card_id=card,
+                    correction_event_id=ev, expiry=EXPIRY)
+        said = str(caught.exception)
+        self.assertIn("was not held at release", said,
+                      "the release was fired and forgotten")
+        self.assertIn("unserialised", said,
+                      "the refusal does not tell the operator WHAT to go "
+                      "and check — a raise nobody can act on")
+        # AND IT RAISED **AFTER** THE ACT, NEVER INSTEAD OF IT — the
+        # sentence promises the confession is armed, so the rail is read.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.notice_id::text, n.expiry IS NOT NULL, EXISTS ("
+                "  SELECT 1 FROM spine.outbox o WHERE o.tenant_id=n.tenant_id"
+                "    AND o.side_effect_type='notice.dispatch'"
+                "    AND o.payload_ref->>'notice_id' = n.notice_id::text) "
+                "FROM spine.notices n WHERE n.tenant_id=%s AND n.card_id=%s "
+                "AND n.correction_event_id=%s", (T, card, ev))
+            rows = cur.fetchall()
+        self.assertEqual(len(rows), 1, "the act did not complete — the "
+                                       "raise landed INSTEAD of it")
+        nid, has_expiry, armed = rows[0]
+        self.assertTrue(has_expiry and armed,
+                        "the confession is not expiry-seated and armed, so "
+                        "the sentence this raise carries is false")
+        self.assertIn(nid, said,
+                      "the raise does not NAME the notice that IS armed, so "
+                      "nobody can find what to check")
+
+    def test_the_TALLY_REFUSES_a_confession_NO_HUMAN_HAS_SIGNED(self):
+        """**`if snapshot_id is None:` in `confession_reach` had no
+        witness.** Every tally witness here reads an APPROVED confession,
+        so `_bound_snapshot_id` always answers — and replacing the check
+        with `if snapshot_id is not None and False:` left the module
+        GREEN.
+
+        WHAT IT COSTS: the very next statement selects
+        `inclusion_traces ... WHERE snapshot_id = NULL`, which matches no
+        row, and `cur.fetchone()[0]` raises `TypeError: 'NoneType' object
+        is not subscriptable`. So D-034's own surface — the read that
+        exists to answer *"did we tell that person?"* — answers an
+        unsigned confession with a Python traceback three frames in
+        instead of the sentence that says there is no sealed harmed set
+        because no human has signed one. This module's own ratio, stated
+        one function over: a caller error is loud and NAMED.
+
+        RED-first (2026-08-14): with the check neutered this raises
+        `TypeError` and `assertRaises(ValueError)` fails.
+        """
+        card, notice, _snap, ref = self._a_signed_notice()
+        conf = self._confession_snapshot(card, notice, ref)
+        # A confession DRAFT that no human has approved — composed the
+        # direct way C1b's own seams bullet names, so nothing about this
+        # row is forged.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE(MAX(audience_idx), -1) + 1 FROM "
+                "spine.audiences WHERE tenant_id=%s AND card_id=%s",
+                (T, card))
+            idx = cur.fetchone()[0]
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,%s)", (T, card, idx))
+        unsigned = compose_notice(
+            self.conn, tenant_id=T, card_id=card, audience_idx=idx,
+            owner_ref="dean-rivera", urgency="urgent", safety_adjacent=True,
+            harm_correction=True)
+        self.assertIsNone(
+            self._bound_snapshot(unsigned),
+            "the draft carries an approval — this witness would be "
+            "measuring the signed path it exists to exclude")
+        with self.assertRaises(ValueError) as caught:
+            confession_reach(self.conn, tenant_id=T, notice_id=unsigned)
+        self.assertIn("carries no approval", str(caught.exception),
+                      "the tally answered an unsigned confession with "
+                      "something other than the reason it cannot answer")
+        # POSITIVE CONTROL: the SAME card's signed confession tallies, so
+        # the refusal above is the missing signature and not a tally that
+        # cannot read this card at all.
+        signed = compose_and_approve_confession(
+            self.conn, tenant_id=T, card_id=card, confession_snapshot_id=conf,
+            approver_ref="dean-rivera", reason="reaching the harmed now")
+        out = confession_reach(self.conn, tenant_id=T, notice_id=signed)
+        self.assertEqual(set(out["harmed"]), {ref},
+                         "the control could not tally a signed confession")
 
 
 if __name__ == "__main__":

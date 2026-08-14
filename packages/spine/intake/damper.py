@@ -768,9 +768,25 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 
     Such a row can never land — `intake_report` refuses an unknown
     channel — so it consumes no desk capacity and must never be charged
-    against any channel's headroom. That premise is TRUE BY
-    CONSTRUCTION only because the column is GENERATED from the payload
-    (0010): when it was merely COPIED, a lawful `member_web` payload
+    against any channel's headroom.
+
+    **THAT PREMISE USED TO SAY "TRUE BY CONSTRUCTION" AND IT WAS FALSE
+    FOR TWO MIGRATIONS.** It read: *"true by construction only because
+    the column is GENERATED from the payload (0010)"* — and being
+    GENERATED only guarantees the column cannot disagree with the
+    payload about a channel the EXPRESSION KNOWS. `0078` ratified
+    `member_sms` on `spine.reports` and left 0010's `CASE` at its
+    original six words, so a lawful `member_sms` submission past the cap
+    was queued with a NULL column and destroyed by THIS function on the
+    next tick — the identical harm the paragraph below memorialises,
+    reopened on the founder's own SMS pivot and measured at tip on
+    2026-08-14. `0100` widens the expression; `test_damper`'s totality
+    witness referees all four homes of that vocabulary so the third
+    recurrence fails a test instead of a person. The honest premise is
+    therefore: this predicate is safe only while every ratified channel
+    is in the expression, and something now checks that.
+
+    When the column was merely COPIED, a lawful `member_web` payload
     with a NULL column reached this function and was deleted as poison,
     under a recorded reason that was a lie about it — ten real member
     reports, measured, in the ordinary deploy window. Never let this

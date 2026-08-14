@@ -1936,6 +1936,132 @@ class WorkOrderTest(unittest.TestCase):
         self.assertNotIn(packet_sha256(p1), a,
                          "packet bytes leaked into the correlation key")
 
+    # ═══ THE SECOND VACUOUS-WITNESS SWEEP (2026-08-14) ════════════════════
+    # 32 hunts against this family, 30 RED. The two that came back GREEN are
+    # both LENGTH: the belt's `{1,64}` and the stamp law's `len(value) != 20
+    # or not value.endswith("Z")`. Every witness here drove the CHARACTER
+    # axis of both laws and neither drove the axis the number is on.
+
+    def test_the_TWO_HALVES_OF_THE_LAW_AGREE_ON_ITS_LENGTH_BOUND(self):
+        """**`{1,64}` had no witness.** `test_the_TWO_HALVES_OF_THE_LAW_
+        ADMIT_THE_SAME_CHARACTERS` refereed every copy of this law on the
+        CHARACTER axis — it even reads the patterns out of the catalog so
+        no copy is unrefereed — and its catalog query greps for the
+        literal `{1,64}`, so widening the PYTHON half to `{1,640}` left it
+        finding the same four SQL copies and comparing the same
+        three-character candidates. The sweep widened the bound and the
+        whole module stayed GREEN.
+
+        WHAT IT COSTS is the defect that sibling exists to prevent, on the
+        axis it does not cover: the Python belt would admit a 65-character
+        "identifier" that `spine.releases`, `spine.graph_nodes` and the
+        two other CHECKs REFUSE — so `compose_packet` builds a packet, the
+        port accepts it, and the act dies at the seal boundary on a
+        constraint violation instead of at the door with the law's own
+        sentence. A 640-character token in an identifier position is
+        prose, which is precisely what the belt is for.
+
+        RED-first (2026-08-14): with `{1,64}` widened to `{1,640}` the
+        65-character candidate below is admitted by Python and refused by
+        the registry, and this fails on the disagreement.
+        """
+        at_bound = "a" * 64
+        over_bound = "a" * 65
+        self.assertTrue(is_name_shaped(at_bound),
+                        "the belt refuses a name AT the bound — a floor "
+                        "that excludes its own boundary is not the law "
+                        "0045 states")
+        self.assertFalse(is_name_shaped(over_bound),
+                         "the belt admits a 65-character identifier: the "
+                         "Python half no longer states the same law as "
+                         "the four SQL CHECKs")
+        # AND THE REGISTRY'S OWN ANSWER, by attempting the act — the
+        # sibling's discipline, on the length axis. `spine.releases` is
+        # INSERT-only at rest, so what it admits it keeps.
+        for candidate, expected in ((at_bound, True), (over_bound, False)):
+            postgres_admits = True
+            try:
+                with self.conn.transaction():
+                    with self.conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO spine.releases (release_id, kind, "
+                            "ratified_by, ratified_at, note) VALUES "
+                            "(%s,'graph','probe','2026-08-04',"
+                            "'length-axis law witness')", (candidate,))
+                        raise _RollbackProbe
+            except _RollbackProbe:
+                pass
+            except psycopg.errors.CheckViolation:
+                postgres_admits = False
+            self.assertEqual(
+                postgres_admits, expected,
+                f"the registry disagrees with the law at length "
+                f"{len(candidate)} — the fixture, not the belt, is what "
+                "this witness would be measuring")
+            self.assertEqual(
+                is_name_shaped(candidate), postgres_admits,
+                f"the two halves disagree at length {len(candidate)}: "
+                f"python={is_name_shaped(candidate)}, "
+                f"registry={postgres_admits}. One law stated six times "
+                "must be stated identically six times — including its "
+                "number.")
+
+    def test_the_STAMP_LAW_refuses_a_LOWERCASE_z(self):
+        """**`len(value) != 20 or not value.endswith("Z")` had no
+        witness**, and the two legs are not equal: the sweep measured
+        which of them the parse below already covers.
+
+        `datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")` compiles its
+        literals CASE-INSENSITIVELY, so `2026-08-06T14:00:00z` parses
+        cleanly — measured, not assumed. It is refused by
+        `value.endswith("Z")` and by nothing else in this function. The
+        LENGTH half is a different matter and is stated honestly in the
+        annotation on `test_the_STAMP_LAW_refuses_what_a_NAME_LAW_would_
+        ADMIT` below: with that format string every value the parse
+        accepts is exactly twenty characters, so `len(value) != 20` is
+        subsumed by the parse and no input can distinguish them. It is
+        kept — it is the cheap reject in front of an exception — but it
+        is a comment about cost, not a law, and this witness does not
+        pretend otherwise.
+
+        WHAT THE `Z` LEG COSTS: `_is_stamp`'s own docstring says the shape
+        is *"the exact shape the composer emits"*. `store.compose_packet`
+        emits `to_char(... 'YYYY-MM-DD"T"HH24:MI:SS"Z"')` — an uppercase
+        Z, always. A packet crossing a vendor wire with a rendering the
+        composer cannot produce is a packet the contract does not
+        describe, on the one field a Phase-2 tracker parses as a clock.
+
+        RED-first (2026-08-14): with the line replaced by `if False:` the
+        lowercase-z assertion below fails while every other case in this
+        module stays green.
+        """
+        ok = dict(card_id="c", locations=("asset-opener-aspen-w",),
+                  priority="normal", received_at="2026-08-04T04:00:00Z",
+                  report_count=1, graph_release="g/v0", elevated=False)
+        # THE DISCRIMINATING CASE, in this module's own sense: the name
+        # law admits it AND the parse admits it, so only the `Z` leg can
+        # refuse it. Both halves are asserted rather than assumed.
+        lower_z = "2026-08-04T04:00:00z"
+        self.assertTrue(is_name_shaped(lower_z),
+                        "the name law already refuses it, so it "
+                        "discriminates nothing about the stamp law")
+        self.assertEqual(
+            datetime.strptime(lower_z, "%Y-%m-%dT%H:%M:%SZ"),
+            datetime(2026, 8, 4, 4, 0, 0),
+            "the parse refuses it too, so this witness would pass on the "
+            "parse and prove nothing about the `Z` leg")
+        with self.assertRaises(ValueError) as caught:
+            RedactedPacketView(**{**ok, "received_at": lower_z})
+        self.assertIn("received_at", str(caught.exception),
+                      "a rendering the composer cannot produce crossed "
+                      "the wire as a clock")
+        # POSITIVE CONTROL: the uppercase form — the one `compose_packet`
+        # emits — is admitted, so the refusal above is about the case and
+        # not a predicate that refuses everything.
+        self.assertEqual(RedactedPacketView(**ok).received_at,
+                         "2026-08-04T04:00:00Z",
+                         "the composer's own rendering is refused")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1061,6 +1061,33 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # test_drain_claim_is_indexed_at_flood_scale, which is the re-witness
     # this list asks for.
     "0010": ["DROP INDEX"],
+    # 0100 WIDENS `spine.intake_overflow.source_channel`'s GENERATED
+    # expression by the one word 0078 ratified (`member_sms`), finishing
+    # that migration's own ruling in the home it missed. It is a
+    # WIDENING wearing a flagged shape — the verb is flagged because it
+    # can equally NARROW, and nothing else in this corpus uses it yet.
+    #
+    # WHY IT IS AUTHORIZED: at tip the divergence DESTROYED lawful
+    # reports. Measured 2026-08-14 — an `unverified` `member_sms`
+    # submission past the cap queued with `source_channel = NULL`, was
+    # invisible to every channel-scoped claim, and `sweep_unchanneled`
+    # (which `intake/worker.py::drain_tick` runs BEFORE it drains)
+    # dead-lettered it under "queue row names no usable source_channel",
+    # a reason false about it. The report was at `tripwire_lexicon`
+    # priority — the emergency lane.
+    #
+    # RE-WITNESSED BY NAME, and the referee is the live one this list
+    # asks for: `test_damper.test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_
+    # SAYS_THE_SAME_WORDS` reads all four homes of the vocabulary from
+    # the catalog and the modules and requires them identical — so a
+    # future `SET EXPRESSION` that NARROWS this column back fails there
+    # as well as here. `test_damper.test_a_QUEUED_member_sms_report_
+    # LANDS_and_is_never_SWEPT` drives the instance end to end.
+    #
+    # RESIDUAL, NAMED: that witness referees THIS column only. Other
+    # generated columns (0031's) have no such referee, and for them this
+    # lint entry is the whole of the review.
+    "0100": ["SET EXPRESSION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,
@@ -1081,6 +1108,16 @@ _WEAKENING = re.compile(
     # class L6 exists for, one keyword over. Found by USING the lint, not
     # by reading it.
     r"|CREATE\s+OR\s+REPLACE\s+VIEW"
+    # `ALTER COLUMN … SET EXPRESSION` (PostgreSQL 17+) rewrites a
+    # GENERATED column's expression in place, and it NARROWS exactly as
+    # easily as it widens: narrowing `intake_overflow.source_channel`
+    # back to its original six words passed this lint unenumerated, with
+    # a door watching. A generated column IS a law — 0010 built this one
+    # precisely so "the column cannot disagree with the payload" — and
+    # the verb that edits it was invisible here. `CREATE OR REPLACE VIEW`
+    # joined this list for the identical reason when 0015 moved part of
+    # the reporter shield into a view. 0100 is the corpus's first use.
+    r"|SET\s+EXPRESSION"
     r"|ALTER\s+(?:COLUMN\s+)?\"?\w+\"?\s+(?:SET\s+DATA\s+)?TYPE",
     re.IGNORECASE)
 
