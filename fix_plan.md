@@ -76,6 +76,69 @@ sorted; checked items are pruned once their proof is in the record.*
 > disclosed it. **FILE-DISJOINTNESS IS NOT ENOUGH WHEN EITHER ARC VERIFIES
 > AGAINST THE WHOLE SUITE. Serialize verification.**
 >
+> **✅ C5-7 + C5-8 LANDED (this commit; door REFUSED once, on a proof that
+> could not fail). THE CHAIN NOW SHOWS THE HUMAN WHO REVERSED THE MACHINE,
+> AND THE DESTROYED-REPORT QUEUE HAS HIS DRAWN FACE.**
+> **C5-7 · `quarantine.readmitted` MINTED (0102)** into all THREE homes the
+> drift guards hold set-equal (migration · statespec mirror · ARCHITECTURE
+> §5.7) — and a FOURTH nobody had when 0101 was written: R8's lexicon map
+> is machine-held TOTAL, so minting FORCES an entry (as `null`, since only
+> he may sentence it). The seal is card-scoped, carries the WITNESSED
+> operator + their typed reason, and rides INSIDE the same transaction as
+> the CAS and the re-entry.
+> **⚑ THE DOOR REFUSED IT, AND WAS RIGHT — the witness that claimed to
+> prove that atomicity COULD NOT FAIL.** On a refused re-entry
+> `submit_report` RAISES, the exception leaves the `with`, and a hoisted
+> seal never executes at all — so the test measured the refusal, not the
+> boundary. Hoisting it left the module 24/24 green and the FULL ORACLE
+> green (1292 tests). The vacuous-witness class, fourth instance this
+> campaign, inside the arc built to make the record honest. CURED with a
+> witness that CAN fail: poison the seal's OWN serialization so the CAS,
+> the card, the report and `report.received` all run for real and only the
+> seal breaks — built form rolls back whole; hoisted form leaves the row
+> reconciled, the report on the desk, and **the chain permanently silent
+> about a reversal that happened** (permanent, because the committed CAS
+> answers 409 to the retry that would fix it). **THE FULL-FILE AUDIT I
+> ORDERED FOUND A SECOND FALSE PREDICTION** — a docstring naming a sabotage
+> that is not constructible at all; both candidates driven, and the
+> docstring now says which one does NOT exercise the claim. The audit's
+> result is recorded IN the module so the next hand doesn't assume it was
+> done.
+> **C5-8 · §11-A42: THE CARD IS IN HIS GRAMMAR** — it declares no STYLED
+> class of its own; every atom is `Escalations.tsx`'s, sharing one rule
+> set, so the amber-never-alarm guard and §7.5's ceremony are INHERITED
+> structurally, not asserted (door-proven: flipping `.esc.high` to an
+> `--alarm-` token reddens the new surface too). Mounted BELOW the last
+> inch: an unreached person outranks a destroyed record.
+> **THE MACHINE-COMPOSED REASON RENDERS VERBATIM IN THE MONO VOICE** —
+> and the door corrected the premises: a map over the 3 composition sites
+> IS buildable, so "no map can be total" cannot close it alone. What
+> closes it: the operator's whole job is judging whether the machine's
+> claim is TRUE about the payload, and a mapped sentence REPLACES THE
+> EVIDENCE that judgment rests on — while what a partial map would drop is
+> the exception class, the most diagnostic token on the row.
+> **⚑ A TIME BOMB WENT OFF MID-SESSION AND WAS CURED WITH ITS CLASS:**
+> `test_living_loop` carried a hardcoded expiry of 2026-08-14T14:00Z; the
+> clock read 14:07 when the maker looked. The expiry guard fired first, so
+> the witness stopped reaching the 404 branch it exists for — red for every
+> hand from that minute. Cured, plus the sibling literal with six days left,
+> plus a sweep proving the only three real-clock guards in non-test code now
+> take relative or DB-`now()` expiries (the 8 remaining future literals sit
+> on columns never compared to a clock — inert).
+> **STILL OWED TO HIM:** the OVERFLOW branch mints no card, and `card_scope`
+> refuses a card-free `quarantine.*` seal — staging anyway is refused AT THE
+> FOLD and quarantined (door-driven: *a dead-letter row about a dead-letter
+> row*). So an overflowed re-admission's human act stays on the row, as
+> before. Two lawful closes named, neither invented: widen 0002's card-free
+> namespaces (which C5-10's own new discipline would then demand a
+> justification for), or seal inside the drain's transaction that mints the
+> card. PINNED by a test that reddens the day it changes. Also: every HUMAN
+> sentence on the quarantine card is the build's, listed in §11-A42 for his
+> hand (the §11-A32 freeze-switch precedent); and `fold.py` defaults a
+> MISSING `_actor` to `system_job` rather than refusing — verified live
+> (the fold succeeds green and the chain reads `unattributed` for a named
+> human's act), docketed with its cure named, not built.
+>
 > **⚡⚡ THE FIFTH COUNCIL + THE RATIFICATION SITTING — HIS WHOLE QUEUE
 > DRAINED IN ONE SITTING (2026-08-14, AskUserQuestion ×5 rounds). THE
 > BOTTLENECK WAS THE MECHANISM, NOT THE CONTENT — he ruled every open

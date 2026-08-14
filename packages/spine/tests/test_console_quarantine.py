@@ -44,6 +44,31 @@ properties neither can hold for itself:
 These went RED against the tree before the modules existed (ImportError), and
 each sabotage named below was run against the finished code and restored.
 
+**EVERY SABOTAGE PREDICTION IN THIS FILE WAS RE-AUDITED AT C5-7, BECAUSE ONE
+OF THEM WAS FALSE.** The door drove
+`test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN`'s named mutation — stage
+the seal after `conn.transaction()` closes — and got 24/24 OK and a GREEN full
+oracle: on that path `submit_report` RAISES, so a hoisted seal never executes
+and the witness cannot tell inside from outside. **A prediction nobody drives
+is decoration, and a docstring that claims a property its assertions cannot
+reach is the vacuous-witness class wearing a proof.** The audit's result:
+
+  * TWO were defective and BOTH were mine (C5-7's), both now corrected against
+    driven output — the boundary claim above, and
+    `test_a_SECOND_readmit_SEALS_NOTHING`'s (a mutation that is not
+    constructible at all);
+  * the boundary got the witness it never had —
+    `test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK`, which makes the
+    SEAL'S OWN write fail so everything before it runs for real;
+  * the C4-3 predictions all hold. Three were re-driven rather than reasoned
+    (`readmittable` hardcoded true → `True is not false`; `provenance.
+    setdefault` dropped → `False is not true`; the CAS's `AND reconciled_at
+    IS NULL` dropped → `200 != 409` on two tests), and the rest name
+    mutations that provably execute on the path they are asserted against —
+    which is exactly what the broken one did not. Two of them go further and
+    name where they do NOT redden, naming the sibling that does; that is the
+    shape the rest of this file should be read for.
+
 **HOW A QUARANTINED ROW IS MINTED HERE, AND WHY IT IS THE HONEST SHAPE.** The
 P1's exact instance — a lawful `member_sms` payload whose GENERATED
 `source_channel` was NULL, destroyed by `sweep_unchanneled` — **cannot be
@@ -833,6 +858,383 @@ class Quarantine(unittest.TestCase):
                 ids.append(str(cur.fetchone()[0]))
         self.assertEqual([q.quarantine_id for q in self._read()], ids,
                          "the dead-letter is not newest-first")
+
+    # ── 11 · C5-7 · THE REVERSAL ENTERS THE SEALED CHAIN ─────────────────
+    #
+    # **FOUNDER RULING C5-7 (THE FIFTH COUNCIL, 2026-08-14), verbatim:** *"MINT
+    # `quarantine.readmitted` — a named human's reversal of the machine's
+    # destruction belongs in the sealed chain, not only on the row."*
+    #
+    # 0101 predicted this migration's exact shape and refused to write it
+    # ("minting it is his act, not this migration's"). He has said it, so
+    # these are the witnesses for the word: it exists with his ruling on it,
+    # a re-admission seals it ONCE, it FOLDS as a HUMAN's act on the card the
+    # re-entry minted, a refused re-entry seals NOTHING, and the one branch
+    # that still cannot seal is pinned as a declared limit rather than left
+    # to be discovered.
+
+    def _staged_readmit(self, quarantine_id):
+        return [r[0] for r in self._q(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND literal = 'quarantine.readmitted' AND "
+            "payload->>'quarantine_id' = %s", T1, str(quarantine_id))]
+
+    def _sealed_readmit(self, quarantine_id):
+        """The FOLDED record — the chain's own rows, never staging. Staging
+        proves the act wrote something; only this proves it became the
+        sealed record a verifier reads."""
+        return self._q(
+            "SELECT actor_type, actor_ref, payload, card_id FROM "
+            "spine.events WHERE tenant_id = %s AND "
+            "literal = 'quarantine.readmitted' AND "
+            "payload->>'quarantine_id' = %s", T1, str(quarantine_id))
+
+    def test_the_MINTED_WORD_exists_and_carries_HIS_RULING(self):
+        """The word is in the closed vocabulary, in its own namespace, and
+        its note names the sitting that authorised it — the 0084/0094/0095
+        precedent (`test_assignment_words.py`'s own first assertion).
+
+        A literal minted with no ruling recorded beside it is vocabulary a
+        build granted itself, and this table is INSERT-only: there is no
+        second chance to say who asked for the word.
+
+        RED-first: before 0102 the SELECT returned no row at all."""
+        rows = self._q(
+            "SELECT namespace, added_version, note FROM spine.event_literals "
+            "WHERE literal = 'quarantine.readmitted'")
+        self.assertEqual(len(rows), 1,
+                         "quarantine.readmitted is not in the closed literal "
+                         "table — the seal below can only be quarantined")
+        namespace, version, note = rows[0]
+        self.assertEqual(namespace, "quarantine",
+                         "the word is filed under another namespace, so "
+                         "0002's card_scope would judge it by the wrong name")
+        self.assertEqual(version, "v1-c5-7")
+        self.assertIn("C5-7 ratified 2026-08-14", note,
+                      "the minted word carries no record of the ruling that "
+                      "authorised it")
+        # THE NAMESPACE IS EXACTLY ONE WORD WIDE. A second quarantine literal
+        # arriving unnoticed would mean an act nobody ruled on got a seal.
+        self.assertEqual(
+            [r[0] for r in self._q(
+                "SELECT literal FROM spine.event_literals WHERE "
+                "namespace = 'quarantine' ORDER BY literal")],
+            ["quarantine.readmitted"])
+
+    def test_the_REVERSAL_SEALS_and_the_chain_shows_the_HUMAN_beside_the_REPORTER(
+            self):
+        """**THE WITNESS C5-7 EXISTS FOR.** A named human puts a destroyed
+        report back, and the permanent record says a HUMAN did it — beside
+        the `report.received` whose actor is the REPORTER, on the SAME card.
+
+        Before this arc the chain held only that second row, so a report the
+        machine destroyed and an operator rescued was indistinguishable from
+        an ordinary arrival, and the human's judgment lived only on
+        `reconciled_by` — a column on a mutable table that no verifier reads
+        and no export carries.
+
+        **AND IT FOLDS.** Staging proves the act wrote something; only
+        `fold_staging` proves it became the sealed record. It folds
+        `actor_type = 'human'` (never `system_job`, never the reporter) and
+        CARD-SCOPED against the card the re-entry minted — `quarantine` is
+        not one of 0002's four system-scoped namespaces, so a card-free seal
+        would be REFUSED by `card_scope` and quarantined instead of sealed.
+
+        The seal also carries THE MACHINE'S OWN RECORDED REASON unchanged,
+        which is the whole point of the pair: the chain holds what the
+        machine CLAIMED beside the human's overruling of it.
+
+        RED-first (before 0102 + the act's staging INSERT): no
+        `quarantine.readmitted` row exists in `spine.event_literals`, so the
+        staging INSERT is refused by `event_staging_literal_fkey`; with the
+        INSERT itself absent, `_sealed_readmit` returns [] and the chain is
+        SILENT about the reversal.
+
+        SABOTAGE (drop the staging INSERT): driven — `AssertionError: 0 !=
+        1 : the re-admission staged no seal … the chain says only that a
+        report arrived`. It stops at the FIRST assertion below the
+        disposition, which is what unittest does; the claim is not that
+        every later line is separately exercised."""
+        qid, machine_reason = self._destroyed_lawful_report()
+        self._sign_in()
+        r = self._readmit(qid, reason="the recorded reason was false about "
+                                      "this payload — it is an emergency")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        card_id = str(self._q(
+            "SELECT card_id FROM spine.reports WHERE content_text = %s",
+            SMOKE)[0][0])
+
+        # ONE seal, staged by the act itself.
+        staged = self._staged_readmit(qid)
+        self.assertEqual(len(staged), 1,
+                         "the re-admission staged no seal — a named human "
+                         "reversed the machine's destruction and the chain "
+                         "says only that a report arrived")
+
+        from packages.spine.store.fold import fold_staging
+        fold_staging(self.conn, tenant_id=T1)
+        sealed = self._sealed_readmit(qid)
+        self.assertEqual(len(sealed), 1,
+                         "the seal did not fold into the chain — it was "
+                         "refused and quarantined, or it never landed")
+        actor_type, actor_ref, payload, sealed_card = sealed[0]
+        # **⚑ AND THIS ASSERTION IS LOAD-BEARING BEYOND THIS TEST — the
+        # C5-7 door's finding, docketed at `store/fold.py`'s own line.** The
+        # fold DEFAULTS a missing `_actor` to `system_job`/`unattributed`
+        # rather than refusing it, so dropping the key at any producer of a
+        # HUMAN-act literal re-attributes that act to the machine and folds
+        # green. This catches it for one literal; nothing structural forces
+        # the class, and the cure is a production change with its own door.
+        self.assertEqual(actor_type, "human",
+                         "the reversal folded as something other than a "
+                         "human's act — the whole subject of the word is "
+                         "that a PERSON overruled the machine")
+        self.assertEqual(actor_ref, OPERATOR,
+                         "the seal names somebody other than the operator "
+                         "the session witnessed")
+        self.assertEqual(str(sealed_card), card_id,
+                         "the seal is not on the card the re-entry minted, "
+                         "so the reversal and the arrival it produced are "
+                         "on two different chains")
+        self.assertEqual(payload["readmitted_by"], OPERATOR)
+        self.assertIn("emergency", payload["readmitted_reason"],
+                      "the human's own words are not in the record, so the "
+                      "judgment cannot be reviewed from the chain")
+        self.assertEqual(payload["reason"], machine_reason,
+                         "the MACHINE's recorded reason is not carried "
+                         "through — the chain cannot show what was "
+                         "overruled")
+        self.assertEqual(payload["quarantine_id"], str(qid))
+
+        # THE HUMAN STANDS BESIDE THE REPORTER, ON ONE CARD. This is the
+        # ruling's own sentence as an assertion: before it, this card's chain
+        # named only the person who reported.
+        received = self._q(
+            "SELECT actor_type, actor_ref FROM spine.events WHERE "
+            "tenant_id = %s AND card_id = %s AND literal = 'report.received'",
+            T1, card_id)
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0], ("human", REPORTER),
+                         "report.received no longer names the reporter — the "
+                         "two acts would then be indistinguishable again, "
+                         "from the other direction")
+
+        # NO PERSON-DATA IN THE PERMANENT RECORD (§5.7's envelope law).
+        blob = json.dumps(payload)
+        self.assertNotIn(SMOKE, blob,
+                         "the reporter's WORDS are in the sealed payload — "
+                         "person-data by ref only, and this is the one "
+                         "record that cannot be unwritten")
+        self.assertNotIn(REPORTER, blob,
+                         "the reporter's CONTACT is in the sealed payload")
+
+    def test_a_SECOND_readmit_SEALS_NOTHING(self):
+        """The CAS refuses the second attempt, so the seal is written ONCE —
+        the `restore_reach.resolved` property ("a second resolve moves
+        nothing and seals nothing"), which matters more here: two seals would
+        record two reversals of one destruction, on a card that holds one
+        person's one report.
+
+        **TWO SABOTAGES, EACH NAMED WHERE IT ACTUALLY LANDS — corrected
+        after the C5-7 door.** The first draft said *"stage the seal outside
+        `if row is None`'s guard — i.e. before the CAS: two seals, and
+        RED"*, which is not constructible (the seal needs the card
+        `submit_report` returns, so nothing can put it before the CAS
+        decides) — the same unfalsifiable class the door caught one test
+        down. Both replacements below were DRIVEN in a clone, and they
+        redden DIFFERENT lines, which is the whole point of naming them
+        separately:
+
+          * drop `AND reconciled_at IS NULL` from the CAS → the second
+            attempt SUCCEEDS and this stops at its FIRST assertion:
+            `AssertionError: 200 != 409`. The seal count is never reached,
+            so that mutation does NOT exercise this test's seal claim —
+            said out loud rather than left to be assumed.
+          * stage the seal before `submit_report` (card-free, the shape a
+            builder covering the overflow branch would write) → the second
+            attempt still 409s, so the seal line IS reached, and the FIRST
+            re-admission has left two:
+            `AssertionError: 2 != 1 : a refused second re-admission still
+            sealed — the chain records a reversal that did not happen`.
+
+        (The sibling `test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_
+        HUMAN` owns the CAS mutation properly, on the row's half.)"""
+        qid, _ = self._destroyed_lawful_report()
+        self._sign_in()
+        self.assertEqual(self._readmit(qid, reason="put it back").status_code,
+                         200)
+        second = self._readmit(qid, reason="putting it back again")
+        self.assertEqual(second.status_code, 409, second.text)
+        self.assertEqual(len(self._staged_readmit(qid)), 1,
+                         "a refused second re-admission still sealed — the "
+                         "chain records a reversal that did not happen")
+
+    def test_a_REFUSED_re_entry_leaves_NO_SEAL_IN_THE_CHAIN(self):
+        """A payload the arrival path refuses reaches no seal at all: the
+        chain must carry no reversal for a report that never re-entered,
+        which would be the record asserting an act the world never saw.
+
+        **WHAT THIS DOES *NOT* PROVE, corrected after the C5-7 door caught
+        it claiming otherwise.** Its first draft said *"THE SEAL IS INSIDE
+        THE ACT'S TRANSACTION, and this is what proves it"* and predicted
+        *"SABOTAGE: stage the seal after `conn.transaction()` closes — the
+        seal survives the rollback and RED"*. **Both sentences were false,
+        and the door ran the sabotage to show it: 24/24 OK and the full
+        oracle GREEN.** On this path `submit_report` RAISES, the exception
+        leaves the `with` block, and a hoisted seal NEVER EXECUTES — so
+        this witness cannot tell inside from outside. It measures the
+        REFUSAL, not the boundary. That is the vacuous-witness class: a true
+        assertion sold as proof of a property it cannot reach.
+
+        The boundary has its own witness now —
+        `test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK` — which makes
+        the SEAL'S OWN write fail so everything before it runs for real.
+        This one keeps the narrower claim it can actually hold.
+
+        SABOTAGE, and it is one somebody would really reach for — stage the
+        seal BEFORE `submit_report` instead of after it (card-free, since no
+        card exists yet), which is the shape a builder trying to cover the
+        overflow branch would write: the seal then records the operator's
+        INTENT rather than the act's completion, a report that never landed
+        carries a reversal, and this goes RED. Driven, not predicted:
+        `AssertionError: Lists differ: [{'quarantine_id': …,
+        'readmitted_by': 'dean-rivera'}] != []`."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'normal')",
+                (T1, json.dumps({
+                    "source_channel": "carrier_pigeon",
+                    "reporter_ref": "m-d@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": "The second pigeon report.",
+                    "provenance": {"source": "pigeon", "chain": "direct"}})))
+        self.assertEqual(damper.sweep_unchanneled(self.conn, tenant_id=T1), 1)
+        qid = str(self._q("SELECT quarantine_id FROM "
+                          "spine.staging_quarantine")[0][0])
+        self._sign_in()
+        self.assertEqual(self._readmit(qid, reason="worth a try").status_code,
+                         409)
+        self.assertEqual(self._staged_readmit(qid), [],
+                         "a re-entry that never landed left a seal claiming "
+                         "a named human put a report back")
+
+    def test_a_FAILING_SEAL_ROLLS_THE_WHOLE_REVERSAL_BACK(self):
+        """**THE TRANSACTION BOUNDARY, WITNESSED WHERE IT CAN ACTUALLY BE
+        SEEN** — the C5-7 door's cure for the vacuous witness above.
+
+        To measure whether the seal shares the act's transaction, the seal
+        itself has to be the thing that FAILS. Every other failure on this
+        path aborts before the seal is reached, so no assertion about it can
+        tell inside from outside. Here `json.dumps` refuses THIS payload and
+        only this payload — matched on `readmitted_by`, a key no other dict
+        in the module carries — so the CAS, `submit_report`, the card, the
+        report and `report.received` all execute FOR REAL, and the only
+        thing that breaks is the writing of the seal.
+
+        Then the question is simply: what survived?
+
+          * **INSIDE the transaction** (the built form): everything rolls
+            back together. The row is still OPEN and still on the operator's
+            surface, no report reached the desk, no card was minted, and the
+            human can try again.
+          * **OUTSIDE it** (the seal hoisted past `conn.transaction()`): the
+            CAS and the re-entry are ALREADY COMMITTED. The row reads
+            RECONCILED, the report is on the desk, and the chain is
+            PERMANENTLY silent about the reversal — the human cannot even
+            retry, because the CAS now answers 409 naming them. That is the
+            torn state C5-7 exists to make impossible, and it is strictly
+            worse than never having sealed at all.
+
+        RED-first, driven in a clone: with the seal hoisted out of the
+        `with` block this fails on the first assertion —
+        `AssertionError: … != None : the CAS COMMITTED without its seal`.
+        """
+        qid, _ = self._destroyed_lawful_report()
+        real_dumps = damper.json.dumps
+
+        def refuse_the_seal(obj, *a, **k):
+            # ONLY the seal. `readmitted_by` appears in no other payload
+            # this module serialises, so nothing before the seal is touched
+            # and the act runs to its last statement.
+            if isinstance(obj, dict) and "readmitted_by" in obj:
+                raise RuntimeError("the seal could not be written")
+            return real_dumps(obj, *a, **k)
+
+        with mock.patch.object(damper.json, "dumps", refuse_the_seal):
+            with self.assertRaises(RuntimeError):
+                readmit_quarantined(
+                    self.conn, tenant_id=T1, quarantine_id=qid,
+                    operator_ref=OPERATOR,
+                    reason="the recorded reason was false about this payload")
+
+        self.assertIsNone(
+            self._q("SELECT reconciled_at FROM spine.staging_quarantine "
+                    "WHERE quarantine_id = %s", qid)[0][0],
+            "the CAS COMMITTED without its seal — the row says a named "
+            "human put this report back and the chain will never say so, "
+            "and the CAS now refuses the retry that would fix it")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.reports WHERE "
+                    "content_text = %s", SMOKE)[0][0], 0,
+            "the report reached the desk without the record of who put it "
+            "there — the reversal is torn in the direction that cannot be "
+            "undone")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.cards")[0][0], 0,
+            "a card was minted and kept by a re-admission that failed — the "
+            "re-entry did not roll back with the seal")
+        self.assertEqual(self._staged_readmit(qid), [])
+        # AND THE HUMAN CAN TRY AGAIN, which is the whole value of atomicity
+        # here: the row is open, on the surface, and the CAS will take it.
+        self.assertIn(qid, {q.quarantine_id for q in self._read()},
+                      "the destroyed report left the operator's surface "
+                      "without ever being re-admitted")
+
+    def test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED(
+            self):
+        """**THE ONE BRANCH C5-7 DOES NOT REACH, PINNED AS A LIMIT RATHER
+        THAN LEFT TO BE FOUND.**
+
+        C4-3 ruled that a re-admitted report does not jump the queue: a full
+        window answers `overflowed`, and that branch mints NO CARD — the card
+        is born later, in whichever drain lands the row. `quarantine` is not
+        one of 0002's four card-free namespaces, so `card_scope` refuses a
+        card-free `quarantine.*` seal, and staging one anyway would be worse
+        than silence: the fold would refuse it and QUARANTINE it — a
+        dead-letter row about a dead-letter row, the re-admission's own
+        record destroyed by the machinery it was recording.
+
+        So the human's act on this branch stays on the row (0101), exactly as
+        it did before 0102 — no worse than yesterday, and not yet what the
+        ruling asks for. **⚑ HIS:** either `quarantine` joins 0002's
+        card-free namespaces, or the seal rides the drain that mints the
+        card. 0102's header carries both; neither is invented here.
+
+        This test exists so that limit cannot be quietly closed OR quietly
+        forgotten: it goes RED the day the overflow branch starts sealing,
+        and whoever sees it should be reading a ruling."""
+        qid, _ = self._destroyed_lawful_report(
+            channel="member_web", text="The west stair light is out.",
+            reporter="m-e@example.edu")
+        self._fill_the_window("member_web")
+        self._sign_in()
+        r = self._readmit(qid, reason="the reason recorded was false")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "overflowed", r.text)
+        self.assertEqual(
+            self._staged_readmit(qid), [],
+            "the overflow branch sealed — which is either the ruling this "
+            "limit is waiting for (say so, and delete this test with it) or "
+            "a card-free quarantine.* seal the fold will destroy")
+        # THE ACT IS NOT LOST — it is on the row, which is the whole reason
+        # this limit is survivable rather than a hole.
+        reconciled_by, reconciled_reason = self._q(
+            "SELECT reconciled_by, reconciled_reason FROM "
+            "spine.staging_quarantine WHERE quarantine_id = %s", qid)[0]
+        self.assertEqual(reconciled_by, OPERATOR)
+        self.assertIn("false", reconciled_reason)
 
 
 if __name__ == "__main__":

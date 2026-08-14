@@ -902,11 +902,34 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     default it to `now()`, which would erase the whole dwell. Named as a
     bound rather than presented as the reporter's moment.
 
+    **AND SINCE C5-7 THE REVERSAL IS IN THE SEALED CHAIN, NOT ONLY ON THE
+    ROW** (the fifth council, 2026-08-14: *"a named human's reversal of the
+    machine's destruction belongs in the sealed chain, not only on the
+    row"*). Until this ruling the chain showed exactly one event for a
+    re-admission — `report.received`, whose actor is the REPORTER — so a
+    record the machine had destroyed and a human had overruled was
+    indistinguishable from an ordinary arrival, and the operator's judgment
+    lived only on `reconciled_by`, a column on a mutable table that no
+    verifier reads. 0102 mints `quarantine.readmitted` and this act stages
+    it in the SAME transaction as the CAS and the re-entry, card-scoped
+    against the card the re-entry mints, actor = the witnessed human.
+
+    **IT SEALS WHEN THE RE-ENTRY LANDS, AND THE LIMIT IS DECLARED RATHER
+    THAN HIDDEN.** An `overflowed` re-entry mints no card, `quarantine` is
+    not one of 0002's four card-free namespaces, and a card-free seal would
+    be refused at the fold and quarantined — the re-admission's own record
+    destroyed by the machinery it records. That branch keeps the row's
+    account (0101) and nothing more; 0102's header carries the two rulings
+    that could close it, neither of which this act invents.
+
     **THE PERSON IS UNTOUCHED.** Nothing here writes to them, tells them, or
     reads them for any purpose but the lane. What a person is told about a
     report that was destroyed and then restored — after the surface already
     told them it was received — is the T1 question the founder reserved, and
-    this act does not answer it in either direction.
+    this act does not answer it in either direction. **The seal is held to
+    the same line:** it carries the operator's handle, their reason, the
+    machine's reason and the ids — never the reporter's contact and never
+    their words (§5.7's envelope law: person-data by ref only).
 
     **THE CAS IS `reconciled_at IS NULL`** — 0002's own column, unwritten by
     anything until this act, and the same predicate `console/
@@ -972,7 +995,11 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 "reconciled_by = %s, reconciled_reason = %s "
                 "WHERE tenant_id = %s AND quarantine_id = %s "
                 "  AND reconciled_at IS NULL "
-                "RETURNING staging_row, created_at, reconciled_at",
+                # `reason` rides the SAME RETURNING as the CAS (C5-7): the
+                # machine's own recorded sentence goes into the seal, and
+                # reading it in a second statement would let the row it
+                # describes and the row the seal quotes drift apart.
+                "RETURNING staging_row, created_at, reconciled_at, reason",
                 (operator_ref.strip(), reason.strip(), tenant_id,
                  quarantine_id))
             row = cur.fetchone()
@@ -993,7 +1020,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                     "second re-admission would mint a DUPLICATE report from "
                     "one person's one report, which is the harm this queue "
                     "exists to end, doubled")
-            staging_row, quarantined_at, reconciled_at = row
+            (staging_row, quarantined_at, reconciled_at,
+             destroyed_reason) = row
         row_ = staging_row if isinstance(staging_row, dict) else {}
         if row_.get("source") != _INTAKE_SOURCE:
             # Refused INSIDE the transaction, so the CAS above rolls back and
@@ -1030,6 +1058,54 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             content_text=payload.get("content_text"),
             provenance=provenance,
             occurred_at=payload.get("occurred_at"))
+        # ── C5-7 · THE REVERSAL ENTERS THE CHAIN ─────────────────────────
+        # Staged INSIDE the same transaction as the CAS and the re-entry, so
+        # the row's reconciliation, the report's arrival and the record of
+        # WHO overruled the machine land together or not at all (§5.7's
+        # atomicity law; `resolve_restore_reach_task`'s own shape).
+        #
+        # THE CARD IS THE ONE THE RE-ENTRY MINTED, read from the act's own
+        # answer rather than looked up: `quarantine` is not one of 0002's
+        # four system-scoped namespaces, so `card_scope` requires a card,
+        # and this is the same card `report.received` sealed against one
+        # frame ago. The reversal and the arrival stand on one chain.
+        #
+        # **AND IT SEALS ONLY WHEN THE RE-ENTRY LANDED — declared, not
+        # discovered.** `submit_report` answers `overflowed` when the cap has
+        # no room (C4-3's law: a re-admitted report does not jump the queue),
+        # and that branch mints NO CARD — the card is born later, in whichever
+        # drain lands the row. Sealing card-free would be refused by
+        # `card_scope` at the fold and QUARANTINED: a dead-letter row about a
+        # dead-letter row, the re-admission's own record destroyed by the
+        # machinery it was recording. So that branch stays on the row (0101)
+        # exactly as before, and 0102's header flags the two rulings that
+        # could close it. Nothing here invents either.
+        card_id = out.get("card_id")
+        if card_id:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) "
+                    "VALUES (%s,%s,'quarantine.readmitted',%s)",
+                    (tenant_id, card_id, json.dumps({
+                        "quarantine_id": str(quarantine_id),
+                        "quarantined_at": quarantined_at.isoformat(),
+                        # THE MACHINE'S OWN RECORDED SENTENCE, carried
+                        # through unchanged (0095's move): the chain holds
+                        # what the machine CLAIMED beside the human's
+                        # overruling of it, and the P1's whole shape was a
+                        # reason FALSE about the payload it filed.
+                        "reason": destroyed_reason,
+                        "readmitted_by": operator_ref.strip(),
+                        "readmitted_reason": reason.strip(),
+                        "report_id": out.get("report_id"),
+                        # A HUMAN, and the handle the session witnessed —
+                        # never `system_job`, and never the REPORTER, who is
+                        # `report.received`'s actor one row over. That
+                        # difference is the whole point of the word.
+                        "_actor": {"type": "human",
+                                   "ref": operator_ref.strip()},
+                    })))
     return {"quarantine_id": str(quarantine_id),
             "readmitted_by": operator_ref.strip(),
             "readmitted_at": reconciled_at.isoformat(), **out}

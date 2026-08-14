@@ -94,6 +94,14 @@ function mockConsole({
     if (url.includes('/escalations')) {
       return Promise.resolve(jsonResponse({ escalations: [] }))
     }
+    // the quarantine read (C5-8) — the second SEAT-scoped read the shell
+    // makes unconditionally, routed for the same reason as the last inch:
+    // these tests are about the shell's strips/masthead/rail, not that
+    // surface (`Quarantine.test.tsx` owns it), so it answers the calm
+    // best-state — a clean empty, never a wrong-shape body.
+    if (url.includes('/quarantine')) {
+      return Promise.resolve(jsonResponse({ quarantined: [] }))
+    }
     // the send-posture read (the rail); login is driven directly in its own test
     return Promise.resolve(jsonResponse(posture))
   })
@@ -231,6 +239,9 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
       }
       if (url.includes('/escalations')) {
         return Promise.resolve(jsonResponse({ escalations: [] }))
+      }
+      if (url.includes('/quarantine')) {
+        return Promise.resolve(jsonResponse({ quarantined: [] }))
       }
       return Promise.resolve(
         jsonResponse({ sends_open: true, thrown_by: null, reason: null }),
@@ -559,6 +570,9 @@ async function withFreeze({
     }
     if (url.includes('/escalations')) {
       return Promise.resolve(jsonResponse({ escalations: [] }))
+    }
+    if (url.includes('/quarantine')) {
+      return Promise.resolve(jsonResponse({ quarantined: [] }))
     }
     if (url.includes('/send-posture/freeze')) {
       return Promise.resolve(jsonResponse(answer[0], answer[1]))

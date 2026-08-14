@@ -82,6 +82,27 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         # dict, so popping here would strip the actor
                         # from the quarantined copy of a row a human
                         # then has to reconcile.
+                        # **⚑ OWED, NOT BUILT — raised by the C5-7 door
+                        # (2026-08-14), recorded here because this line is
+                        # where the next reader meets it.** A staged row with
+                        # no `_actor` is DEFAULTED to `system_job` /
+                        # `unattributed` rather than refused. For a machine's
+                        # own act that is the right and honest answer. For a
+                        # literal that exists to record A NAMED HUMAN'S act —
+                        # `quarantine.readmitted` (0102), `restore_reach.
+                        # resolved` (0095), `claim.ratified` — it means the
+                        # MACHINE CAN INHERIT A HUMAN'S ACT BY OMISSION: drop
+                        # the `_actor` key at the producer and the chain still
+                        # folds, reading `system_job` where a person is
+                        # accountable, with nothing anywhere going red.
+                        # `test_console_quarantine.py::test_the_REVERSAL_
+                        # SEALS_…` catches it for ONE literal by asserting
+                        # `actor_type == 'human'`; nothing structural forces
+                        # the class. THE CURE IS A PRODUCTION CHANGE WITH ITS
+                        # OWN DOOR — a set of human-act literals that REFUSE
+                        # to fold without an `_actor`, quarantined like any
+                        # other poison rather than silently re-attributed —
+                        # and it is deliberately not smuggled in here.
                         actor = payload.get("_actor") or {
                             "type": "system_job", "ref": "unattributed"}
                         sealed = {k: v for k, v in payload.items()

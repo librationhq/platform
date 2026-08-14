@@ -764,5 +764,86 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
                               f"literal {delay} — an act's clock must be a "
                               f"named constant the drawn-clock guards hold")
 
+    def test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE(self):
+        """**C5-8's ONE REAL DECISION, MADE MACHINE-CHECKABLE** (the fifth
+        council, 2026-08-14: *"§11-A42: the quarantine gets a card in the
+        escalations grammar"*).
+
+        `spine.staging_quarantine.reason` is FREE TEXT THE MACHINE COMPOSES
+        at the moment of destruction. **THE ARGUMENT IS ABOUT EVIDENCE, and
+        the ordering matters — an earlier draft led with totality, which is
+        the weaker premise and cannot carry the claim alone.**
+
+        The operator's whole job on this card is judging whether the
+        machine's sentence is TRUE about the payload it filed. That is the
+        P1 itself: a lawful emergency dead-lettered under a reason false
+        about it, catchable only by reading what the machine actually
+        claimed. A mapped sentence REPLACES the evidence that judgment rests
+        on — `console/quarantine_read.py` refuses to re-word it for exactly
+        this reason, and a surface that re-worded it would undo that refusal
+        one layer up.
+
+        The totality premise is real but secondary, and it is MEASURED
+        rather than asserted: there are exactly THREE composition sites —
+        `damper.py`'s `undrainable intake_overflow row: <ExceptionType>` and
+        `store/fold.py`'s `unfoldable staging row: <Type>`, both with an
+        UNBOUNDED `type(exc).__name__` tail, plus `damper.py`'s fixed `queue
+        row names no usable source_channel`. A map over the two PREFIXES and
+        the one fixed string IS buildable, so "no lexicon can be total" does
+        not close this by itself. What it does establish is what such a map
+        would drop: the TAIL — the exception class, the most diagnostic
+        token on the row — while the mapped stem reads authoritative.
+        (`test_console_lexicon.py` cannot reach this string either way: its
+        claim is totality over a CLOSED set, and this is not one.)
+
+        So the law for it is §3.1's own: *"JetBrains Mono speaks only what
+        the machine produced."* It is rendered VERBATIM in `.escwho`, the
+        MONO atom the last inch gives the member ref, and it is never routed
+        through the lexicon. Both halves are held here:
+
+          1. the mono slot — because jsdom loads no CSS, the class name is
+             the only place the voice can be checked at all, and
+             `Quarantine.test.tsx` asserts the same pair from the DOM side;
+          2. NO LEXICON READ on this surface — a map here would be partial by
+             construction, and a partial map is worse than none: the misses
+             render bare anyway while the hits look authoritative.
+
+        **AND WHY IT MATTERS RATHER THAN BEING TIDY:** the P1 this whole arc
+        exists for was a reason that was FALSE about the report it filed. The
+        operator's entire job on this card is to judge that sentence, so a
+        surface that re-worded, mapped or glossed it would destroy the only
+        evidence the judgment rests on.
+
+        SABOTAGE (move the reason out of `.escwho`, or import `sentence`
+        into `Quarantine.tsx`): RED on the matching leg."""
+        surface = CONSOLE_DIR / "Quarantine.tsx"
+        # silence is never a pass: if the surface is gone or renamed, this
+        # fails loudly rather than green over nothing to check.
+        self.assertTrue(
+            surface.exists(),
+            "web/src/console/Quarantine.tsx is missing — C5-8's card was "
+            "removed or renamed, and this guard would pass over nothing")
+        src = surface.read_text(encoding="utf-8")
+        # `assertRegex` prints the whole HAYSTACK on failure, and this one is
+        # a 400-line component: the message that matters would arrive under a
+        # wall of source. Searched here, asserted on the boolean.
+        in_mono = re.search(r'className="escwho">\s*\{[a-z]+\.reason\}', src)
+        self.assertTrue(
+            in_mono,
+            "the machine-composed quarantine reason is not rendered in the "
+            "`.escwho` MONO slot — §3.1 gives the machine's own words the "
+            "machine's voice, and this is the one string on that card the "
+            "machine wrote itself")
+        # Same reason as above — `assertNotIn` prints the haystack too, and
+        # the door caught this one still doing it two lines under a comment
+        # claiming it had been avoided.
+        self.assertFalse(
+            "from './lexicon'" in src,
+            "Quarantine.tsx reads the lexicon. The reason it renders is free "
+            "text composed from an exception class name — outside all six of "
+            "R8's registries, so no map can be TOTAL over it. A partial map "
+            "here renders the misses bare while making the hits look "
+            "authoritative (§11-A42's own measurement)")
+
 if __name__ == "__main__":
     unittest.main()

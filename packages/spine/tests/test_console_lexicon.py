@@ -478,6 +478,69 @@ class TheRegisterAgreesWithTheMap(unittest.TestCase):
             f"the register is showing him a settled question: "
             f"{sorted(listed - unmapped)}")
 
+    def test_A20_carries_the_DERIVED_counts_and_not_last_months(self):
+        """**A20 QUOTES SIX NUMBERS ABOUT THE MAP AND NOTHING HELD ANY OF
+        THEM.** 0102 minted one literal; A35's list moved because a guard
+        forced it, §5.7's ledger prose moved because it was read — and A20
+        sat there reading *106 words · `event_literals` 81 · 111 in all · 81
+        event literals · 80 still wait*, every one of them false, in the
+        register where he rules. Silent rot in a ruling surface is the class
+        this file exists for; the C5-7 door caught it.
+
+        **THIS DERIVES, IT DOES NOT RESTATE.** Every number comes from the
+        MIGRATIONS through the same functions the totality test uses — the
+        registry sizes from their CHECKs, the literal count from the
+        `event_literals` INSERTs, the unmapped count from the map's own null
+        keys. Nothing here is a constant a hand can bring into agreement with
+        the prose; bring the prose into agreement with the schema or this
+        stays red.
+
+        THE COST, NAMED: the anchors are prose fragments, so re-wording that
+        sentence reddens this and the new wording must be re-seated. That is
+        the same bargain `test_A35_carries_exactly_the_unmapped_words`
+        already makes, and it is the cheaper half — a re-seat is a diff
+        somebody reads, and the alternative is what was there before, which
+        was nothing.
+        """
+        answers, _ = parse_lexicon()
+        sizes = {axis: len(registry_words(t, c)) for axis, t, c in REGISTRIES}
+        n_events = len(event_literals())
+        n_all = n_events + sum(sizes.values())
+        n_domain = len(the_domain())
+        n_unmapped = len([k for k, has in answers.items() if not has])
+
+        row = [ln for ln in DESIGN_MD.read_text().splitlines()
+               if ln.startswith("| **A20**")]
+        self.assertEqual(1, len(row), "DESIGN.md §11 must carry exactly one "
+                                      "A20 row — the lexicon's own flag")
+        row = row[0]
+        for anchor in (
+            f"TOTAL over {n_domain} words",
+            # ONE anchor, SIX derived numbers: the six registries in the
+            # order the row lists them, so a registry that grows and a row
+            # that does not are the same failure.
+            f"(`spine.event_literals` {n_events} · "
+            f"`notices.state` {sizes['notice_state']} · "
+            f"`notices.urgency` {sizes['urgency']} · "
+            f"`delivery_projections.state` {sizes['delivery']} · "
+            f"`.channel` {sizes['channel']} · "
+            f"`restore_reach_tasks.reason` {sizes['reason']}, "
+            f"**{n_all} in all**)",
+            f"it is {n_events} event literals and {n_all} words in all",
+            f"{n_unmapped} still wait",
+        ):
+            # `assertIn` would print the ENTIRE 2.5 KB row as the haystack and
+            # bury the sentence that matters — the same defect the C5-7 door
+            # caught in `test_console_design.py`. Searched here, asserted on
+            # the boolean.
+            self.assertTrue(
+                anchor in row,
+                "§11-A20's count has fallen behind the schema — the register "
+                "is telling him a number that was true last month. Derived "
+                f"now: {n_domain} in the map, {n_events} event literals, "
+                f"{n_all} words across the six registries, {n_unmapped} "
+                f"still unmapped. Missing anchor: {anchor!r}")
+
     def test_every_RATIFIED_sentence_is_recorded_in_the_register(self):
         """**WHAT MAKES THE NEW CITE SHAPE CHECKABLE.**
 

@@ -419,16 +419,23 @@ def console_readmit_quarantined(
     for every conflict, the `lifecycle.py` shape the withdraw and resolve
     routes already read.
 
-    **WHAT IS SEALED, AND WHAT IS NOT — flagged, not invented (§11-A42).**
-    The re-entry seals `report.received` through `intake_report`, exactly as
-    any arrival does, and that is a true and ratified word. Nothing in the
-    chain says a named OPERATOR chose to put it back: the human's act is
-    recorded on the quarantine row (0101's `reconciled_by`/`reconciled_reason`
-    and their together-CHECK) and nowhere else. A sealed word for the act
-    would need a literal in `spine.event_literals`, and minting one is a
-    founder act — the 0076/0079/0084/0094/0095 precedent, each one a ruling
-    that said the act was *sealed*. **C4-3 does not say it.** So none is
-    minted here; the gap is named for his eye instead.
+    **WHAT IS SEALED — AND HE RULED IT (C5-7, the fifth council
+    2026-08-14):** *"a named human's reversal of the machine's destruction
+    belongs in the sealed chain, not only on the row."* This docstring used
+    to say the opposite, because it was true: the re-entry sealed
+    `report.received` with the REPORTER as its actor and nothing anywhere
+    said an OPERATOR chose to put it back. 0102 mints
+    `quarantine.readmitted` and `readmit_quarantined` stages it in the same
+    transaction, card-scoped against the card the re-entry mints, actor =
+    the handle this route's guard witnessed. The reversal and the arrival
+    now sit on one card's chain.
+
+    **THE ONE BRANCH THAT STILL SEALS NOTHING, named on the route as well as
+    in the act:** an `overflowed` re-entry mints no card, and 0002's
+    `card_scope` refuses a card-free `quarantine.*` seal. That answer still
+    carries `readmitted_by` in this route's body and on the row, and 0102's
+    header carries the two rulings that could close it — flagged, not
+    designed around.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not body.reason.strip():

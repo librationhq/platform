@@ -705,8 +705,22 @@ class LivingLoop(unittest.TestCase):
             "chain does not carry")
         premature = self.client.post(
             f"/api/console/cards/{card}/confessions",
+            # **THE EXPIRY IS WALL-CLOCK RELATIVE, and it MUST be.** `NOW` is
+            # the rehearsal's own date IN THE PAST (0051's freshness trigger
+            # refuses a future `as_of`, which is why it is), and a confession
+            # expiry is the one value on this route that is a promise about
+            # the FUTURE: `console_confess`'s first guard is
+            # `body.expiry <= now()` → 422. `NOW + 2 days` was in the future
+            # when this was written and stopped being so at 2026-08-14T14:00Z,
+            # from which moment this witness measured the EXPIRY guard instead
+            # of the flat 404 it exists for. It did not go quiet: it went
+            # RED, which is how it was found — the fuse was silent, the
+            # detonation was not. Every other confession in
+            # this file already computes its expiry from `datetime.now`; this
+            # one did not, and the assertion below is what noticed.
             json={"correction_event_id": approved_event,
-                  "expiry": (NOW + timedelta(days=2)).isoformat()})
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
         self.assertEqual(premature.status_code, 404,
                          "the console confessed against a notice.approved "
                          "event as though it were a correction")
@@ -1188,8 +1202,13 @@ class LivingLoop(unittest.TestCase):
                 "entries"] if e["literal"] == "correction.issued"][-1]
         r = self.client.post(
             f"/api/console/cards/{card}/confessions",
+            # the same class of defect one instance over, cured in the same
+            # act: a LITERAL future date is a fuse, not a fixture. This one
+            # was still six days out; it would have failed exactly the way
+            # its sibling above did, on 2026-08-20.
             json={"correction_event_id": correction_event,
-                  "expiry": "2026-08-20T12:00:00+00:00"})
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=6)).isoformat()})
         self.assertEqual(r.status_code, 200, r.text)
         confession, _ = self._notice_of(card, harm=True)
         self.assertEqual(

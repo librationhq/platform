@@ -530,7 +530,26 @@ main.console {
    a rung; the design guard reads this file. Escalations.tsx carries the full
    note; §11-A26 the flag.
    ========================================================================= */
-.console .escalations { max-width: 760px; margin-bottom: 16px; }
+/* THE QUARANTINE CARD SHARES THIS SECTION RULE AND EVERY RULE BELOW IT, and
+   that sharing is the whole of founder ruling C5-8 (the fifth council,
+   2026-08-14): *"§11-A42: the quarantine gets A CARD IN THE ESCALATIONS
+   GRAMMAR"* — reusing the last-inch surface's exact shape, inventing no
+   visual language he did not draw. `Quarantine.tsx` therefore declares no
+   STYLED class of its own — it adds exactly one class, `.qqueued`, which has
+   no rule anywhere in this sheet and exists only so its witness can tell the
+   `overflowed` note from a failed read in the DOM; a class with no rule
+   cannot fork the grammar. Its rows are `.esc` / `.esc.high`, its kicker
+   `.esckick`,
+   its MONO headline `.escwho` (which carries the machine's own composed
+   reason there — §3.1's machine voice, the same slot and the same law as the
+   last inch's member ref), its meta `.escmeta`, its act `.escact`. One rule
+   per atom, and a second dialect of §7.5's ceremony is impossible by
+   construction rather than by review. The two things this buys beyond
+   tidiness: the amber-never-alarm guard reads every `.esc*` selector in this
+   sheet, so the new surface inherits it, and a change to the ceremony can
+   never move on one of the two surfaces only. */
+.console .escalations,
+.console .quarantine { max-width: 760px; margin-bottom: 16px; }
 
 /* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
    never a zero-state card. --ink-soft on --field is a proven pair. */

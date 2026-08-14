@@ -587,6 +587,14 @@ CLOSED_LITERALS = frozenset({
     # scoped; this one seals beside the notice's card.
     "restore_reach.opened",
     "restore_reach.resolved",
+    # C5-7 ratified 2026-08-14 (0102): a NAMED HUMAN reversed the machine's
+    # destruction — a dead-lettered report put back by an operator's hand.
+    # Its own namespace, and CARD-SCOPED: `quarantine` is not one of 0002's
+    # four card-free namespaces, so the seal carries the card the re-entry
+    # mints. No card-machine action reaches it — the act happens BEFORE the
+    # card this model starts from exists — so it is a closed-table member
+    # with no REFINEMENT row, exactly like `report.received`.
+    "quarantine.readmitted",
     "anchor.superseded",
     "access.member_view", "access.export_generated", "access.export_superseded",
     "access.audience_viewed", "access.door_answered", "access.holder_registered",

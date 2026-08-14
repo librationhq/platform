@@ -34,14 +34,17 @@
 // says the opposite of why that task exists.
 //
 // **`null` IS NOT A GAP IN THIS FILE — IT IS THE FLAG.** The map is TOTAL
-// over every word the six registries admit (106 keys), so a word he has given
+// over every word the six registries admit (107 keys), so a word he has given
 // no sentence is present and explicitly `null`: the surface renders the
 // literal raw — the safe direction, honest-ugly rather than fluent-false —
-// and the word is on §11-A35's list for his hand. **Eighty of the 106 are
+// and the word is on §11-A35's list for his hand. **Eighty-one of the 107 are
 // null.** He drew eight words and ratified eighteen more, and the eighteen are
 // the ones an operator meets first: every word the four built slots can
-// actually render now speaks in his voice. The eighty that remain have no
-// surface yet, and this build still refuses to invent one of them.
+// actually render now speaks in his voice. The eighty-one that remain have no
+// surface yet, and this build still refuses to invent one of them. **The
+// newest of them is C5-7's `quarantine.readmitted` (0102), and it is the map
+// working as designed: a migration minted a word this morning and the guard
+// made the entry mandatory before any surface could render it bare.**
 //
 // **WHAT IS NOT HERE, AND WHY.** Three words are DELIBERATELY RAW — the
 // drawings themselves write the machine's own term and gloss it rather than
@@ -89,9 +92,10 @@
  *  goes RED on a word that gained a sentence he never gave it, a word that
  *  lost one, and a word the schema added with no entry at all. */
 export const LEXICON: Record<string, string | null> = {
-  // ── EVENT LITERALS · `spine.event_literals` (81 words, 0002+0076+0079+
-  //    0084+0094+0095) → §5.7's ledger headline. HE DREW THREE AND RATIFIED
-  //    SIX — the six whose producers are routed or already observed there.
+  // ── EVENT LITERALS · `spine.event_literals` (82 words, 0002+0076+0079+
+  //    0084+0094+0095+0102) → §5.7's ledger headline. HE DREW THREE AND
+  //    RATIFIED SIX — the six whose producers are routed or already
+  //    observed there.
   'event:access.audience_viewed': null,
   'event:access.door_answered': null,
   'event:access.export_generated': null,
@@ -150,6 +154,13 @@ export const LEXICON: Record<string, string | null> = {
   'event:notice.updated': null,
   'event:notice.withdrawn': 'Notice withdrawn', // A35-RAT 2026-08-14
   'event:protect.obligation_discharged': null,
+  // C5-7's minted word (0102) — a named human reversed the machine's
+  // destruction. `null`, and deliberately: he ruled the SEAL, not a
+  // sentence for it, and the quarantine card renders no event literal at
+  // all (it reads the row, not the chain), so the only surface that can
+  // meet this word is the ledger headline — where raw is the safe
+  // direction until his hand. §11-A35 carries it onto the sheet.
+  'event:quarantine.readmitted': null,
   'event:redirect.contact_attempted': null,
   // NEVER-CLAIM-MORE, in a headline: the overlay was SHOWN. Nothing proves
   // the person read it or walked through the door.

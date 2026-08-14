@@ -5,6 +5,7 @@ import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
 import { Escalations } from './Escalations'
 import { Ledger } from './Ledger'
+import { Quarantine } from './Quarantine'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
 // surface on the seated law.
@@ -788,6 +789,28 @@ export function ConsoleShell() {
               browser meets the amber admission rather than a row; the prop
               still travels because the seat can go while the page is open.) */}
           <Escalations seat={seat.at === 'in' ? seat.who : null} />
+          {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
+              decision rather than a layout accident. Founder ruling C5-8 (the
+              fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
+              the quarantine gets a card in the escalations grammar"* — and
+              §11-A42's own second question was whether a machine-failure
+              queue beside a person queue could read as if a person were
+              waiting. It sits BELOW the last inch for that reason: an
+              unreached PERSON outranks a destroyed RECORD, even when the
+              record is an emergency, because the person is waiting now and
+              the record is waiting for a judgment. Like the last inch it is
+              a SEAT-scoped read that does not wait on a `?card=`, it stands
+              whether or not anyone is signed in (the guard gates acts, never
+              reads — though this read is itself gated, so a signed-out
+              browser meets the amber admission), and when it is empty it is
+              §7.1's near-dark calm.
+
+              **THE SEAT TRAVELS INTO IT** for the last inch's own reason:
+              each row carries the RE-ADMIT act, the act names the human who
+              overrules the machine, and a row offers no ceremony at all when
+              nobody is signed in (DON'T 11). It is only a LABEL — the
+              operator the server records comes from the signed cookie. */}
+          <Quarantine seat={seat.at === 'in' ? seat.who : null} />
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature
