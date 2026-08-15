@@ -791,7 +791,7 @@ def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
 
 
 def _an_identifier_must_be_on_the_list(step, output, on_the_list):
-    """F-3's one line at the U8 seam — the SECOND unverified echo.
+    """F-3's one line at the U8 AND U3 seams — the SECOND unverified echo.
 
     His ratified U8 text (A40-PROMPT-RAT 2026-08-15) is unambiguous:
     *"affected_entities — identifiers from the campus list given to you
@@ -801,49 +801,64 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     model could seal `bldg-phantom` into `spine.ai_runs` — a row that
     forbids repair — with every gate green.
 
-    **⚑ DOCKETED, HIS — U3 CARRIES THE SAME WOUND, UNBOUNDED, UNDER
-    WORDS EVEN PLAINER, AND THIS FUNCTION DELIBERATELY DOES NOT CLOSE
-    IT.** His U3 text, ratified in the same sitting: *"'entity_ref'
-    copied CHARACTER FOR CHARACTER from the list … **NEVER INVENT AN
-    IDENTIFIER.** If the report names something that is not on the list …
-    that thing does not exist for you … A wrong identifier here sends
-    real people the wrong instructions about the wrong place."*
-    `EntityCandidate.entity_ref` is a bare `str(min_length=1)`, and F-8
-    verified U3's RELEASE while leaving U3's ENTITIES unchecked one field
-    over. The asymmetry is the wrong way round: U8's radius is bounded
-    (nothing routes on it), but `walk.py` hands U3's TOP-RANKED
-    `entity_ref` straight to `route_card`, where —
-    `corpus_harness.phantom_entities` measured this and said it in these
-    words — a phantom "matches NO edge, finds NO people … a routing
-    exception or an empty audience". Silence, on the step that decides
-    who is told.
+    **U3 CARRIES THE SAME WOUND UNDER WORDS EVEN PLAINER, AND IT IS
+    GRAVER — SO IT IS THE SAME FUNCTION, NOT A SECOND ONE.** His U3 text,
+    ratified in the same sitting: *"'entity_ref' copied CHARACTER FOR
+    CHARACTER from the list … **NEVER INVENT AN IDENTIFIER.** If the
+    report names something that is not on the list … that thing does not
+    exist for you … A wrong identifier here sends real people the wrong
+    instructions about the wrong place."* `EntityCandidate.entity_ref` is
+    a bare `str(min_length=1)`, and F-8 verified U3's RELEASE while
+    leaving U3's ENTITIES unchecked one field over. **THE ASYMMETRY RUNS
+    THE WRONG WAY:** U8's radius is bounded (nothing routes on it), but
+    `walk.py` hands U3's TOP-RANKED `entity_ref` straight to
+    `route_card`, where — `corpus_harness.phantom_entities` measured this
+    and said it in these words — a phantom "matches NO edge, finds NO
+    people … a routing exception or an empty audience". Silence, on the
+    step that decides who is told. One law, one home: the two steps
+    differ only in WHICH FIELD holds the ids, and a second function would
+    be a second place for the law to drift from itself.
 
-    **IT WAS BUILT, DRIVEN, AND BACKED OUT ON E19.7, AND WHAT IT FOUND IS
-    WHY IT IS HIS CALL.** The U3 arm is four lines and it goes green on
-    its own witness — and it turns the full oracle RED in **17 existing
-    tests across `test_pipeline`, `test_taxonomy`, `test_provider` and
-    `test_walk_front`**, because their shared fixtures resolve U3 to
-    **three ids migration 0032 never seeded**: `asset-elev-aspen-2`,
-    `building:aspen-hall`, `building:aspen-annex` (the seeded pair is
-    `bldg-aspen` / `bldg-cedar`). `test_walk_front`'s own docstring calls
-    its fixture *"MATCHED to the seeded campus"*; it is not, and every
-    gate has been green over it. That is the corpus campaign's cured
+    **THE 17 WITNESSES THAT STOOD ON PLACES THAT DO NOT EXIST.** This arm
+    was built, driven and BACKED OUT once under E19.7, because it turns
+    **17 existing tests across `test_pipeline`, `test_taxonomy`,
+    `test_provider` and `test_walk_front`** red: their shared fixtures
+    resolved U3 to ids migration 0032 never seeded —
+    `asset-elev-aspen-2`, `building:aspen-hall`, `building:aspen-annex`,
+    and the bare placeholders `a` and `b` in two rank-ordering witnesses
+    (the seeded pair is `bldg-aspen` / `bldg-cedar`; the seeded lift is
+    `asset-elev-aspen-3`). `test_walk_front`'s own docstring called its
+    fixture *"MATCHED to the seeded campus"*; it was not, and every gate
+    was green over it for weeks. That is the corpus campaign's cured
     defect — *"the three phantom node ids → 0032's real nodes, and NOT
     hygiene"* — living on OUTSIDE `corpus/`, which is exactly where its
-    guards could not look. Repairing 17 witnesses is a test-surface diff
-    that is not additive, so E19.7 puts it behind maker≠checker review or
-    a founder amendment: an agent does not rewrite seventeen existing
-    checks in the same act that lands the check which broke them.
+    guards could not look. The dedicated pass that followed repaired the
+    fixtures to seeded ids and touched NO assertion: all 17 failures were
+    `route`/`degraded`/`causes` verdicts, and not one assertion had ever
+    pinned a phantom id — so nothing was loosened, deleted or skipped,
+    which is what E19.7 was holding the line for. Two of the repairs were
+    load-bearing in the other direction: `near_tie` and
+    `answers_but_declines` need U3 to ANSWER and decline to resolve, and
+    a phantom pair makes it ABSTAIN instead — green for the wrong reason,
+    witnessing nothing.
 
     **THE LIST IS THE ONE THE MODEL WAS SHOWN, NOT "THE DATABASE".** The
     comparison is against `prompts.campus_list` read for the same release
     `run_pipeline` already holds for F-8, which is the same module and the
-    same reader that pastes those ids into U8's prompt — so the ids the
-    model is given and the ids the seam demands back can never be two
-    different answers (F-8's own rule, applied one step over). It is also
-    the quarantine-filtered `graph.nodes` VIEW rather than the base table,
-    so a quarantined node the model was never shown cannot be smuggled
-    back in as lawful.
+    same reader that pastes those ids into U3's slot and U8's list — so
+    the ids the model is given and the ids the seam demands back can never
+    be two different answers (F-8's own rule, applied one step over). It is
+    also the quarantine-filtered `graph.nodes` VIEW rather than the base
+    table, so a quarantined node the model was never shown cannot be
+    smuggled back in as lawful.
+
+    **U3's RELEASE IS CHECKED FIRST, AND THE ORDER IS LOAD-BEARING.**
+    `_the_graph_release_must_be_the_one_in_force` runs one line above, so
+    a U3 that resolved against the WRONG release abstains under
+    `graph_release_mismatch` and never reaches this test. That is the
+    honest word for it: ids checked against a list built from a release
+    the model was not answering in would be a membership verdict on the
+    wrong campus.
 
     **AND THERE IS NO `is None` SKIP HERE, WHICH IS THE ONE PLACE THIS
     PARTS FROM F-8.** F-8 skips an unseeded campus because a missing
@@ -876,6 +891,9 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     that validator: its digit-and-hyphen clause exists because a GROUP
     must never read like an identifier, and here an identifier is the
     lawful content — `asset-elev-aspen-3` is the answer, not the offence.
+    On U3 the same word carries further: `entity_ref` is one step from
+    `route_card`, so an address there is a way to reach a person sitting
+    in the field that decides who is reached.
 
     **AND IT CANNOT LIVE IN THE CONTRACT, FOR TWO MEASURED REASONS.**
     `contracts.py` is db-blind — it never sees a campus list — so the
@@ -900,9 +918,11 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     operator actually needs: `0` says the campus was never seeded, and
     any other number says the model was shown a list and went outside it.
     """
-    if step != "u8" or isinstance(output, Abstained):
+    if step not in ("u3", "u8") or isinstance(output, Abstained):
         return output
-    unknown = [e for e in output.affected_entities if e not in on_the_list]
+    refs = ([c.entity_ref for c in output.candidates] if step == "u3"
+            else output.affected_entities)
+    unknown = [e for e in refs if e not in on_the_list]
     if not unknown:
         return output
     person = any("@" in e or PHONE.search(e.encode("utf-8", "surrogatepass"))
@@ -1294,9 +1314,9 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # the prompt — one reader, so the id the model is given and the id the
     # seam demands back can never be two different answers.
     graph_release = graph_release_in_force(conn)
-    # F-3: the ids U8 will be SHOWN, from the same reader, keyed to the same
-    # release id the line above holds — so the list pasted into the prompt
-    # and the list the seam demands back are one answer, not two.
+    # F-3: the ids U3 and U8 will be SHOWN, from the same reader, keyed to
+    # the same release id the line above holds — so the list pasted into the
+    # prompt and the list the seam demands back are one answer, not two.
     on_the_list = {n for n, _ in campus_list(conn, graph_release)}
 
     # BEFORE ANY MODEL CALL — THE SPEND CEILING. A pass that would push

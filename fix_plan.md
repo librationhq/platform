@@ -313,6 +313,39 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ THE U3 ARM LANDED (this commit) — A PHANTOM CAN NO LONGER REACH
+> ROUTING, AND SEVENTEEN GREEN WITNESSES STOPPED STANDING ON PLACES THAT
+> DO NOT EXIST.** The arm is 4 lines INTO the F3 seam (the maker had built
+> it generically); `entity_addresses_a_person` applies to U3 too, measured
+> — an address in `entity_ref` is a way to reach a person sitting in the
+> field that decides who gets reached. **THE THIRD RED IS THE HARM
+> ITSELF**, not a proxy: `'continue' != 'triage_review'` — the walk handed
+> `bldg-phantom` straight to `route_card` at tip.
+> **THE DOCKET SAID THREE PHANTOMS; THERE WERE FIVE.** Two placeholder
+> refs (`a`/`b`) hid in rank-ordering witnesses that would have stayed
+> GREEN FOR THE WRONG REASON — `near_tie` asserting `triage_review` via
+> abstention rather than the ambiguity it exists to witness. A silent
+> false green that never appeared in the 17 because it never went red.
+> **ZERO ASSERTIONS MOVED — measured, then checker-audited line by line**
+> (every flagged diff line is a comment or a NEW witness's own asserts).
+> The "MATCHED to the seeded campus" docstring now says what is true, and
+> says why nothing looked.
+> **THE CLASS-GUARD SCAN WAS MEASURED AND HONESTLY NOT BUILT:** 4 flags,
+> 0 true positives, structurally blind to 5 refs — every future refusal
+> witness must contain a phantom BY CONSTRUCTION, and an allow-list is
+> exactly the mechanism by which the original claim went unchecked for
+> weeks. THE SEAM IS THE CLASS GUARD (it reads the live view, sees through
+> constants and loop variables — proof: it found all 17 with no scanner).
+> Residual disclosed: a phantom fixture whose test asserts only
+> refusal-shaped outcomes stays green-for-the-wrong-reason; the scan would
+> not close that either.
+> **The oracle's green is SHA-PINNED to the exact tree** (the maker re-ran
+> clean after its last docstring edit and proved the diff-sha identical
+> before/during/after — the false-green class, internalized).
+> **⚑ STANDING, HIS:** `statespec_shards.py`'s sweep still leaks ~178MB
+> per green run (no `-v`) — drift-pinned to the constitution; the one-line
+> amendment is verbatim-ready and is HIS DOOR.
+>
 > **✅ F3 LANDED (this commit): U8'S ECHO IS VERIFIED — a phantom place or
 > a way to reach a person can no longer enter the unerasable row as a
 > claim.** Both halves at the SEAM, measured not chosen: contracts are

@@ -39,11 +39,20 @@ def _claim(step, **over):
         # of this fixture did neither, which is the "guessed entity"
         # §5.1 forbids, read from the other side. A clear winner keeps
         # these tests about what they name.
+        #
+        # **AND THE IDS ARE 0032's OWN** (F-3's U3 arm). They used to be
+        # `building:aspen-hall` / `building:aspen-annex` — a naming
+        # scheme this campus has never used, resolving to nodes the
+        # migration never seeded, under twelve green assertions in this
+        # module alone. `walk.py` hands U3's top-ranked ref to
+        # `route_card`, so a fixture resolving to a phantom was every
+        # `route == "continue"` assertion below standing on a place that
+        # does not exist.
         "u3": {**base, "graph_release_ref": "meridian-ridge-graph/v0",
                "candidates": [
-                   {"entity_ref": "building:aspen-hall", "rank": 1,
+                   {"entity_ref": "bldg-aspen", "rank": 1,
                     "score": 0.92},
-                   {"entity_ref": "building:aspen-annex", "rank": 2,
+                   {"entity_ref": "bldg-cedar", "rank": 2,
                     "score": 0.31}]},
         "u4": {**base, "urgency": "routine", "safety_adjacent": False,
                "person_implicating": False},
@@ -1043,11 +1052,15 @@ class PipelineTest(unittest.TestCase):
         # and `_ambiguous` sorted by rank for a reason — judging the
         # first two LIST entries compares the wrong pair whenever a
         # model returns its candidates out of order.
+        # The ids are 0032's (F-3): `a`/`b` were placeholders for a test
+        # about RANK, and a placeholder is an identifier this campus does
+        # not have — refused at the seam before the rank question is ever
+        # reached. Two real nodes ask the same question honestly.
         def lone(step, prompt, on_progress):
             on_progress()
             if step == "u3":
                 return _claim(step, candidates=[
-                    {"entity_ref": "a", "rank": 1, "score": 0.9}])
+                    {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.9}])
             return _claim(step)
         self.assertEqual(self._run(lone)["route"], "continue")
         self.setUp()
@@ -1055,8 +1068,8 @@ class PipelineTest(unittest.TestCase):
             on_progress()
             if step == "u3":
                 return _claim(step, candidates=[
-                    {"entity_ref": "b", "rank": 2, "score": 0.10},
-                    {"entity_ref": "a", "rank": 1, "score": 0.90}])
+                    {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.10},
+                    {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.90}])
             return _claim(step)
         self.assertEqual(self._run(misranked)["route"], "continue",
                          "0.90 against 0.10 is a clear winner whatever "
@@ -1097,12 +1110,17 @@ class PipelineTest(unittest.TestCase):
         # U3 gate — "ambiguity above threshold → operator disambiguation;
         # never a guessed entity" — which was not implemented at all.
         # The sweep over every claim did the opposite of both.
+        # 0032's ids (F-3), and here the repair is what KEEPS the first
+        # assertion honest: with placeholder refs the seam refuses U3
+        # outright, so `triage_review` would still have been green — for
+        # ABSTENTION, not for ambiguity. A test that passes for the wrong
+        # reason is the one that stops witnessing anything.
         def near_tie(step, prompt, on_progress):
             on_progress()
             if step == "u3":
                 return _claim(step, candidates=[
-                    {"entity_ref": "a", "rank": 1, "score": 0.51},
-                    {"entity_ref": "b", "rank": 2, "score": 0.50}])
+                    {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.51},
+                    {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.50}])
             return _claim(step)
         self.assertEqual(self._run(near_tie)["route"], "triage_review",
                          "0.51 against 0.50 is a guessed entity")
@@ -1735,10 +1753,15 @@ class DegradedLandingTest(unittest.TestCase):
         def answers_but_declines(step, prompt, on_progress):
             on_progress()
             if step == "u3":
+                # 0032's ids (F-3), and load-bearing HERE: this witness
+                # needs U3 to ANSWER and decline to resolve. A phantom
+                # pair makes it ABSTAIN instead, which degrades the
+                # re-run and puts `assertFalse(out["degraded"])` on the
+                # wrong pair entirely.
                 return _claim("u3", candidates=[
-                    {"entity_ref": "building:aspen-hall", "rank": 1,
+                    {"entity_ref": "bldg-aspen", "rank": 1,
                      "score": 0.51},
-                    {"entity_ref": "building:aspen-annex", "rank": 2,
+                    {"entity_ref": "bldg-cedar", "rank": 2,
                      "score": 0.50}])
             return _claim(step)
 

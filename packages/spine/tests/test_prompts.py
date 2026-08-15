@@ -374,10 +374,15 @@ class ThePromptsAreAssembled(unittest.TestCase):
         for step in STEPS:
             self.assertEqual(self._build(step), self._build(step), step)
 
-    def _pipeline(self, u3_release, u8_entities=()):
+    def _pipeline(self, u3_release, u8_entities=(), u3_candidates=None):
         """The REAL runner, answering U3 with `u3_release` echoed back and
-        U8 with `u8_entities` in `affected_entities`."""
+        `u3_candidates` resolved (default: two ids 0032 actually seeded),
+        and U8 with `u8_entities` in `affected_entities`."""
         from packages.spine.understand.pipeline import run_pipeline
+
+        cands = u3_candidates if u3_candidates is not None else [
+            {"entity_ref": "asset-elev-aspen-3", "rank": 1, "score": 0.93},
+            {"entity_ref": "bldg-aspen", "rank": 2, "score": 0.40}]
 
         def call(step, prompt, on_progress):
             on_progress()
@@ -390,11 +395,7 @@ class ThePromptsAreAssembled(unittest.TestCase):
                 return {**base, "leaf": "access.vertical_transport"}
             if step == "u3":
                 return {**base, "graph_release_ref": u3_release,
-                        "candidates": [{"entity_ref": "asset-elev-aspen-3",
-                                        "rank": 1, "score": 0.93},
-                                       {"entity_ref": "bldg-aspen",
-                                        "rank": 2, "score": 0.40}],
-                        "no_match": False}
+                        "candidates": cands, "no_match": False}
             if step == "u4":
                 return {**base, "urgency": "elevated",
                         "safety_adjacent": True, "person_implicating": False}
@@ -534,6 +535,78 @@ class ThePromptsAreAssembled(unittest.TestCase):
                          ["bldg-aspen", "floor-aspen-2"])
         self.assertIn("floor-aspen-2", self._sealed("u8"))
         self.assertEqual(out["route"], "continue")
+
+    def test_F3_a_PHANTOM_entity_in_U3_is_REFUSED_before_the_seal(self):
+        """**THE SAME WOUND ONE STEP OVER, AND THIS ONE ROUTES.** His U3
+        text, ratified in the same sitting as U8's: *"'entity_ref' copied
+        CHARACTER FOR CHARACTER from the list … **NEVER INVENT AN
+        IDENTIFIER.** … A wrong identifier here sends real people the wrong
+        instructions about the wrong place."* `EntityCandidate.entity_ref` is
+        a bare `str(min_length=1)`, and F-8 verified U3's RELEASE while
+        leaving U3's ENTITIES unchecked one field over.
+
+        **THE ASYMMETRY IS WHY THIS IS GRAVER THAN U8's.** Nothing routes on
+        `affected_entities`; `walk.py` hands U3's TOP-RANKED `entity_ref`
+        straight to `route_card`, where a phantom matches no `route_to`
+        edge and finds no people — a routing exception or an empty audience,
+        silently, on the step that decides who is told. So the phantom is
+        RANK 1 here, which is the one that would have been routed on.
+
+        `route == "triage_review"` is the routing bound itself, not a proxy:
+        `walk.py` returns before `route_card` on any route but `continue`.
+        """
+        out = self._pipeline(
+            "meridian-ridge-graph/v0",
+            u3_candidates=[{"entity_ref": "bldg-phantom", "rank": 1,
+                            "score": 0.93},
+                           {"entity_ref": "bldg-aspen", "rank": 2,
+                            "score": 0.40}])
+        self.assertNotIn("bldg-phantom", self._sealed("u3"),
+                         "a phantom id reached `spine.ai_runs` AS A CLAIM — "
+                         "an unerasable row resolving a report to a place "
+                         "this campus does not have")
+        u3 = out["claims"]["u3"]
+        self.assertIsInstance(u3, Abstained)
+        self.assertEqual(u3.cause, "invalid_output")
+        self.assertEqual(u3.failure_kind, "unknown_entity")
+        self.assertNotIn("bldg-phantom", u3.detail,
+                         "the model's own bytes must not be echoed into an "
+                         "unerasable row")
+        self.assertEqual(out["route"], "triage_review",
+                         "a resolution to a place this campus does not have "
+                         "must reach a person, never route a card")
+
+    def test_F3_an_ADDRESS_in_a_U3_CANDIDATE_is_named_a_PERSON_not_a_typo(
+            self):
+        """**THE SAME REFUSAL, THE HONEST WORD — and the U8 witness does not
+        cover it, because this is a different field on a different step.**
+        Membership alone already refuses these, so this is about WHICH word
+        the unerasable row carries: `unknown_entity` reads as a resolution
+        miss and an operator moves on; what actually happened is §5.1's
+        *"never a recipient list"* breached through a field with no
+        validator. On U3 that lands one step from routing.
+
+        The FICTIONAL register is refused here too, for the reason the U8
+        witness gives: `@example.edu` and `555-01xx` are the only
+        person-shapes this system may hold, so a check that exempted them
+        would be a check this repo can never fire.
+        """
+        for smuggle in ("j.okonkwo@example.edu", "+1-555-0142"):
+            with self.subTest(smuggle=smuggle):
+                self.card = self._new_card()
+                out = self._pipeline(
+                    "meridian-ridge-graph/v0",
+                    u3_candidates=[{"entity_ref": smuggle, "rank": 1,
+                                    "score": 0.93}])
+                self.assertNotIn(smuggle, self._sealed("u3"),
+                                 "a way to reach a person reached "
+                                 "`spine.ai_runs` AS A CLAIM")
+                u3 = out["claims"]["u3"]
+                self.assertIsInstance(u3, Abstained)
+                self.assertEqual(u3.cause, "invalid_output")
+                self.assertEqual(u3.failure_kind,
+                                 "entity_addresses_a_person")
+                self.assertNotIn(smuggle, u3.detail)
 
     def test_the_assembled_prompt_is_CLEAN_under_the_PII_guard(self):
         """The wall the pass puts in front of every prompt, run here so a

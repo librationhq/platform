@@ -44,11 +44,14 @@ def _claim(step, **over):
         # A CLEAR WINNER, gap 0.61 against `min_candidate_gap` 0.15.
         # Without it §5.1's U3 ambiguity gate routes every card to an
         # operator and every routing assertion below means nothing.
+        # The ids are 0032's (F-3): `building:aspen-*` resolved to nodes
+        # the migration never seeded, so the seam now refuses them and
+        # the same assertions would mean nothing for a second reason.
         "u3": {**base, "graph_release_ref": "meridian-ridge-graph/v0",
                "candidates": [
-                   {"entity_ref": "building:aspen-hall", "rank": 1,
+                   {"entity_ref": "bldg-aspen", "rank": 1,
                     "score": 0.92},
-                   {"entity_ref": "building:aspen-annex", "rank": 2,
+                   {"entity_ref": "bldg-cedar", "rank": 2,
                     "score": 0.31}]},
         "u4": {**base, "urgency": "routine", "safety_adjacent": False,
                "person_implicating": False},

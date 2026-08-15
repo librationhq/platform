@@ -46,15 +46,19 @@ _CLAIM = {"rationale": "clear", "confidence": 0.9, "campus_relevant": True,
           "emergency_like": False, "person_implicating": False}
 
 #: One LAWFUL answer per step — so a spend witness measures the SKIP and
-#: never a degraded round that happened to stop calling.
+#: never a degraded round that happened to stop calling. **LAWFUL now
+#: includes the campus list** (F-3): U3's refs were `building:aspen-hall`
+#: / `building:aspen-annex`, which 0032 never seeded, so "every step
+#: answers LAWFULLY so nothing degrades" was false of the fixture that
+#: sentence describes.
 _BASE = {"rationale": "because", "confidence": 0.8}
 _LAWFUL = {
     "u1": _CLAIM,
     "u2": {**_BASE, "leaf": "access.entrance"},
     "u3": {**_BASE, "graph_release_ref": "meridian-ridge-graph/v0",
-           "candidates": [{"entity_ref": "building:aspen-hall", "rank": 1,
+           "candidates": [{"entity_ref": "bldg-aspen", "rank": 1,
                            "score": 0.92},
-                          {"entity_ref": "building:aspen-annex", "rank": 2,
+                          {"entity_ref": "bldg-cedar", "rank": 2,
                            "score": 0.31}]},
     "u4": {**_BASE, "urgency": "routine", "safety_adjacent": False,
            "person_implicating": False},

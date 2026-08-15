@@ -41,11 +41,20 @@ TAXONOMY = "issue-taxonomy/v0"
 
 
 def _confident(step, **over):
-    """Canned confident U1-U8, MATCHED to the seeded campus: U2 routes
+    """Canned confident U1-U8, matched to the seeded campus: U2 routes
     (`access.vertical_transport`), U3 resolves a clear winner that
     `route_to`'s a seat (`asset-elev-aspen-3` → `seat-vertical-transport`,
     proven in test_route). `**over` mutates one step to force the
-    un-confident path."""
+    un-confident path.
+
+    **THE WORD "MATCHED" WAS A CLAIM THIS FIXTURE DID NOT MEET, AND IT
+    SAID SO IN CAPITALS.** The discarded rank-2 alternative was
+    `asset-elev-aspen-2` — a lift 0032 never seeded (the campus has
+    exactly one: `asset-elev-aspen-3`). Only rank 1 was ever real, and
+    the docstring asserting otherwise is precisely why nothing looked.
+    Rank 2 is now `bldg-aspen`, the building the lift is `located_in` by
+    a real 0032 edge — the golden case's own cure, which set its
+    discarded alternative to the same thing for the same reason."""
     base = {"rationale": "because", "confidence": 0.9}
     return {**{
         "u1": {**base, "campus_relevant": True, "emergency_like": False,
@@ -55,7 +64,7 @@ def _confident(step, **over):
                "candidates": [
                    {"entity_ref": "asset-elev-aspen-3", "rank": 1,
                     "score": 0.95},
-                   {"entity_ref": "asset-elev-aspen-2", "rank": 2,
+                   {"entity_ref": "bldg-aspen", "rank": 2,
                     "score": 0.20}]},
         "u4": {**base, "urgency": "urgent", "safety_adjacent": False,
                "person_implicating": False},
@@ -173,6 +182,28 @@ class FrontSeam(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], "triage_review",
                              "the pipeline parks the un-confident card for a "
                              "named human, and 1b leaves it there")
+
+    def test_a_PHANTOM_top_candidate_never_reaches_ROUTE_CARD(self):
+        """**THE ASYMMETRY THAT MAKES U3's PHANTOM GRAVER THAN U8's, WITNESSED
+        AT THE SEAM WHERE IT BITES.** `understand_and_route` hands
+        `route_card` U3's TOP-RANKED `entity_ref` and nothing else (the
+        lower ranks are the alternatives the model discarded). A phantom
+        there matches no `route_to` edge and finds no people: a routing
+        exception or an empty audience, on the step that decides who is
+        told. The pipeline's seam refuses the resolution first, so the walk
+        stops before `route_card` and the card is a named human's.
+        """
+        card = self._received_card()
+        out = self._run(card, over={"u3": {"candidates": [
+            {"entity_ref": "bldg-phantom", "rank": 1, "score": 0.95}]}})
+
+        self.assertEqual(out["route"], "triage_review")
+        self.assertIsNone(out["outcome"],
+                          "a phantom entity reached `route_card` — it matches "
+                          "no edge and finds no people, QUIETLY")
+        u3 = out["claims"]["u3"]
+        self.assertEqual(u3.cause, "invalid_output")
+        self.assertEqual(u3.failure_kind, "unknown_entity")
 
     # ── §5.1a(iii) END TO END: a real outage ELEVATES the 911 line ──
     def test_a_provider_OUTAGE_during_walks_FIRES_the_interstitial(self):
