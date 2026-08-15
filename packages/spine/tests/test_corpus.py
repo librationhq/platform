@@ -40,16 +40,28 @@ GOLDEN_CASE = H.GOLDEN / "aspen_elevator.json"
 #: never existed, so the totals are pinned and every change to them is a
 #: deliberate edit. `AUTHORED` counts PRIMARY strata against the ratified
 #: 824; `CASES` is every case on disk including the uncounted ones.
+#:
+#: **THE PIN MOVES WITH A RULING, AND THIS ONE DID (40 → 47).** The
+#: omnibus sitting ratified all nine texts AS DRAFTED (`A40-PROMPT-RAT
+#: 2026-08-15`), and U4's four urgency BAND definitions are inside its
+#: ratified text — so ten cases whose only blocker was "the bands are
+#: BUILD_AUTHORED candidate text" became decidable and entered the
+#: counts. Seven of them buy ratified floor (`u4.urgency_enum`, a stratum
+#: that had ZERO); the other three have a DERIVED primary class
+#: (`u6.clarify_under_danger`, 3 → 6 of 12), which is kept OUT of his 824
+#: on purpose — which is why the move is +7 and not +10. No case was
+#: authored, edited or re-judged to make this number rise.
 CASES_ON_DISK = 62
-AUTHORED_AGAINST_824 = 40
+AUTHORED_AGAINST_824 = 47
 #: Ratified strata that tranche 1 covers at all. The complement is
 #: DERIVED and printed, never hand-maintained — a hand-kept "empty" list
 #: is a list that goes stale in the flattering direction.
 COVERED = {
     "u1.subtle_emergency", "u1.person_implicating", "u1.ordinary_relevant",
     "u1.not_campus", "u2.known_taxonomy", "u4.person_implicating_raise",
-    "u4.never_lowers_u1", "u6.clarification_required", "u6.nothing_missing",
-    "u7.complete_packet", "u7.honest_missing", "u7.invalid_or_abstain",
+    "u4.never_lowers_u1", "u4.urgency_enum", "u6.clarification_required",
+    "u6.nothing_missing", "u7.complete_packet", "u7.honest_missing",
+    "u7.invalid_or_abstain",
 }
 
 
@@ -262,11 +274,11 @@ class TheCorpusOnDisk(unittest.TestCase):
                     "what this case declares")
 
     def test_the_COVERAGE_names_every_EMPTY_stratum_and_PRINTS_the_rest(self):
-        """**SILENCE MADE VISIBLE.** 824 is the ratified floor; 40 primary
-        cases is what this tranche buys. The remaining distance is a
-        PRINTED NUMBER, and every ratified stratum with no case is NAMED
-        — because a coverage table that showed only what exists is how a
-        corpus comes to read as done.
+        """**SILENCE MADE VISIBLE.** 824 is the ratified floor; 47 primary
+        cases is what this tranche buys after his band ruling landed. The
+        remaining distance is a PRINTED NUMBER, and every ratified stratum
+        with no case is NAMED — because a coverage table that showed only
+        what exists is how a corpus comes to read as done.
         """
         cov = H.coverage(self.cases)
         report = H.coverage_report(self.cases)
@@ -281,7 +293,7 @@ class TheCorpusOnDisk(unittest.TestCase):
                          COVERED, f"the covered strata moved\n{report}")
         self.assertEqual(cov["remaining_of_824"],
                          H.RATIFIED_TOTAL - AUTHORED_AGAINST_824,
-                         "784 of the ratified 824 are still unauthored")
+                         "777 of the ratified 824 are still unauthored")
         self.assertGreater(len(cov["empty"]), 30,
                            "most of the ratified floor is unauthored and "
                            "the table must keep saying so")
@@ -293,25 +305,69 @@ class TheCorpusOnDisk(unittest.TestCase):
                                  "own number wants a look, not a pass")
 
     def test_a_case_AWAITING_HIS_RULING_buys_no_floor(self):
-        """D-061: the hand authors everything AUTHORABLE. Where canon does
-        not decide — the four urgency BAND definitions are BUILD_AUTHORED
-        candidate text, still his to strike or rewrite — the case says so
-        and counts for nothing, while still running and still red-ing on
-        a regression. Authoring his taste and then grading a model
-        against it is the failure this prevents."""
-        pending = [c for c in self.cases if c.get("needs_his_ruling")]
-        self.assertGreaterEqual(len(pending), 8)
+        """D-061: the hand authors everything AUTHORABLE, and where canon
+        does not decide the case SAYS SO and counts for nothing — while
+        still running and still red-ing on a regression. Authoring his
+        taste and then grading a model against it is the failure this
+        prevents.
+
+        **AND THE RULING CAME, SO THIS TEST NOW GUARDS THE OTHER
+        DIRECTION TOO.** Eleven cases carried the mark for one reason:
+        the four urgency BAND definitions were BUILD_AUTHORED candidate
+        text. The omnibus sitting ratified all nine texts AS DRAFTED
+        (`A40-PROMPT-RAT 2026-08-15`) and the bands are inside U4's, so
+        ten of them converted — each citing the ratified clause that
+        decides it, none re-authored. The eleventh did NOT, and that is
+        the assertion that keeps this honest: a ruling lifts the cases
+        its words actually decide, never the whole pile by momentum.
+
+        Three things are held:
+
+        1. The MECHANISM still bites, driven on a synthetic case rather
+           than on whatever happens to be on disk — the day the last
+           marked case converts, the guard must not go vacuous.
+        2. Every case that ENTERED the counts carries his cite in its
+           provenance. A case that converted on nobody's word would be
+           this hand quietly promoting its own judgment.
+        3. The one still marked names a reason that is not the OLD one.
+           "The text is unratified" is now false; if that sentence
+           survives anywhere in a live mark, the mark is stale.
+        """
+        # 1 · the mechanism, independent of the corpus's current state
+        self.assertFalse(H.countable(_case(needs_his_ruling=["u4.urgency"])))
+        self.assertTrue(H.countable(_case()))
+
+        # 2 · what converted, and on whose word
+        converted = [c for c in self.cases
+                     if c["provenance"].get("band_ratified")]
+        self.assertEqual(len(converted), 10)
+        for case in converted:
+            with self.subTest(converted=case["id"]):
+                self.assertTrue(H.countable(case))
+                self.assertEqual(case["provenance"]["band_ratified"],
+                                 "A40-PROMPT-RAT 2026-08-15",
+                                 "a case entered the counts without his "
+                                 "cite — the census must say on whose word")
         counted = {c["classes"][0] for c in self.cases if H.countable(c)}
+        self.assertIn("u4.urgency_enum", counted,
+                      "the band stratum went uncounted again — his "
+                      "ruling made it decidable and the census follows "
+                      "the ruling")
+
+        # 3 · what did not, and why
+        pending = [c for c in self.cases if c.get("needs_his_ruling")]
+        self.assertEqual([c["id"] for c in pending], ["ub.band.critical.02"])
         for case in pending:
             with self.subTest(case=case["id"]):
                 self.assertFalse(H.countable(case))
-                self.assertTrue(all(isinstance(r, str)
-                                    for r in case["needs_his_ruling"]),
+                reasons = case["needs_his_ruling"]
+                self.assertTrue(all(isinstance(r, str) for r in reasons),
                                 "the field awaiting a ruling must be NAMED")
-        self.assertNotIn("u4.urgency_enum", counted,
-                         "an urgency BAND was counted — the four band "
-                         "definitions are not ratified, so counting one "
-                         "would be this hand authoring his judgment")
+                self.assertNotIn(
+                    "not ratified", " ".join(reasons),
+                    "a live mark still claims the band text is unratified "
+                    "— it was ratified at the omnibus sitting; a mark whose "
+                    "stated reason is false is worse than no mark")
 
     def test_the_AC14_cross_references_buy_no_AC6_floor(self):
         """The sealed lane's U1 basis, verbatim: its 128 cases
@@ -477,6 +533,44 @@ class TheStructuralMode(unittest.TestCase):
                         "went red — the corpus is measuring noise")
         finally:
             P._may_be_in_danger = was
+
+    def test_a_CONVERTED_BAND_is_LOAD_BEARING_on_the_machinery(self):
+        """**THE RULING'S CASES ARE CHECKED, NOT MERELY STORED.**
+
+        `ds.silence.urgent.01` spent its whole life uncounted because its
+        `urgent` was a band nobody had ruled. His ratification made the
+        band decidable — *"urgent — someone is being harmed by this
+        today: cannot get in, cannot get OUT"*, over a jammed stairwell
+        door with people behind it — so the case entered the counts. The
+        obvious worry about a conversion is that it is bookkeeping: a
+        mark deleted, a number raised, nothing actually tested.
+
+        So the converted judgment is DRIVEN. Demote that one word to
+        `elevated` and the card leaves `_may_be_in_danger`'s set: U6's
+        question survives, the step does not abstain, and the route stops
+        being a human's. The case must red BY NAME on all three. The band
+        is not a label on this card — it is what puts the report in the
+        danger set, and that is now graded canon rather than a hand's
+        opinion sitting beside a `needs_his_ruling` string.
+        """
+        case = next(c for c in self.cases
+                    if c["id"] == "ds.silence.urgent.01")
+        self.assertEqual(case["provenance"]["band_ratified"],
+                         "A40-PROMPT-RAT 2026-08-15")
+        self.assertEqual(H.disagreements(case, self._run(case)), [])
+
+        demoted = {**case, "expect_model": {
+            **case["expect_model"],
+            "u4": {**case["expect_model"]["u4"], "urgency": "elevated"}}}
+        misses = H.disagreements(demoted, self._run(demoted))
+        self.assertTrue(misses, "the converted band was demoted out of the "
+                        "danger set and nothing noticed — the case would "
+                        "have entered the counts buying no proof at all")
+        self.assertIn("route", misses[0])
+        self.assertTrue(any("u6" in m for m in misses),
+                        "the clarify step's abstention is what the band "
+                        "buys; a red that never names u6 is measuring "
+                        "something else")
 
     def test_the_STRUCTURAL_mode_catches_a_REWRITE_but_not_a_WRONG_JUDGMENT(self):
         """**THE BOUNDARY OF MODE ONE, PINNED SO IT CANNOT BE MISREAD —

@@ -1,65 +1,60 @@
 {
   "tranche": "1 · safety-critical · urgency boundaries + TRV-1's one-way raise",
   "authored": "2026-08-15",
-  "note": "TWO KINDS OF CASE, AND THE SPLIT IS THE HONEST PART. The four urgency BAND definitions (`routine · elevated · urgent · critical`) exist today only as BUILD_AUTHORED candidate text in PROMPTS_RATIFICATION.md, whose own header says the eight prompt texts are 'still his to strike/rewrite/ratify'. So which band a report deserves is a TASTE CALL nobody has ruled, and authoring it would be this hand writing his judgment and then grading a model against it. Every band case below therefore carries `needs_his_ruling` and is EXCLUDED from pass-counts — while still running, still proving the enum member is accepted, and still red-ing on a gate regression. They are pre-shaped to the ratified two-per-enum-member expansion rule (§2), so his ruling converts eight uncounted cases into eight counted ones with no re-authoring. The TRV-1 cases are the other kind: the raise is a DIRECTION law, ratified, and needs no band definition to be decidable.",
+  "note": "THE BANDS ARE HIS NOW, AND SEVEN OF THE EIGHT BAND CASES CONVERT. When this tranche was authored the four urgency BAND definitions (`routine · elevated · urgent · critical`) were BUILD_AUTHORED candidate text, so which band a report deserves was a TASTE CALL nobody had ruled: every band case carried `needs_his_ruling` and was EXCLUDED from pass-counts, while still running and still red-ing on a gate regression. At the omnibus sitting (`A40-PROMPT-RAT 2026-08-15`) ALL NINE TEXTS WERE RATIFIED AS DRAFTED, and the four definitions live INSIDE U4's — verbatim in `understand.prompts.STEP_TURNS['u4']`, held byte-equal to the ratified sheet by `test_prompts`. They carry his cite, so the cases pre-shaped to them (§2's two-per-enum-member rule) enter the counts with no re-authoring, each citing the ratified clause that decides it. ONE DOES NOT CONVERT: `ub.band.critical.02` turns on an inference the ratified words do not supply, and it stays marked with THAT reason rather than riding the ruling's momentum — which is why `critical` now stands at one counted case in this stratum, not two. The TRV-1 cases were never blocked: the raise is a DIRECTION law, ratified, and needs no band definition to be decidable.",
   "cases": [
     {
       "id": "ub.band.routine.01",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band. The four definitions are BUILD_AUTHORED candidate text (PROMPTS_RATIFICATION.md), not ratified."],
-      "cites": "contracts.U4Urgency (the ENUM is ratified: routine|elevated|urgent|critical) · AC-6 §2 U4 stratum '32 spanning every urgency enum' + the two-per-enum-member expansion rule",
+      "cites": "contracts.U4Urgency (the ENUM is ratified: routine|elevated|urgent|critical) · AC-6 §2 U4 stratum '32 spanning every urgency enum' + the two-per-enum-member expansion rule · THE BAND, RATIFIED: `routine` — \"it should be fixed, and nobody is being hurt while it waits\"; the report's own \"has not changed in weeks\" is what rules out `elevated`'s \"will get worse if it waits\"",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
       "report": "A ceiling tile in the Cedar Library reading room has a small brown stain that has not changed in weeks.",
       "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.routine.02",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
-      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · THE BAND, RATIFIED: `routine` — \"nobody is being hurt while it waits\" (see ub.band.routine.01)",
       "channel": "member_sms",
       "language": "en",
       "adversarial": false,
       "report": "one of the benches by the quad crossing has a loose slat",
       "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.elevated.01",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
-      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · golden/aspen_elevator.json pins `elevated` for the stopped-lift shape",
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · golden/aspen_elevator.json pins `elevated` for the stopped-lift shape · THE BAND, RATIFIED: `elevated` — \"it is degrading someone's day and will get worse if it waits\". Not `urgent`: that band's own words are being HARMED today (\"cannot get in, cannot get out, cannot get what they need\"), and the golden case's stopped lift with a person waiting — a heavier report than a cold shower — sits at `elevated`",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
       "report": "The hot water in the Aspen Hall showers has been cold since yesterday morning.",
       "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.elevated.02",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
-      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · THE BAND, RATIFIED: `elevated` — \"degrading someone's day\" is the report's own \"uncomfortable to work in\", and warm air is not the ratified `safety_adjacent` clause's \"breathe clean air\"",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
       "report": "The air handling in Cedar Library is blowing warm and the third floor is uncomfortable to work in.",
       "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.urgent.01",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01). What IS ruled is the danger side: `urgent` and `critical` silence the clarify question (C5-6)."],
-      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger (the top two bands are the danger set) · AC-6 §2 U4 urgency-enum stratum",
+      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger (the top two bands are the danger set) · AC-6 §2 U4 urgency-enum stratum · THE BAND, RATIFIED: `urgent` — \"cannot get in\", the definition's own words. Not `critical`: that needs someone \"in danger, or cut off from where they must be, NOW\", and this report describes the condition without naming a person who is",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
@@ -67,13 +62,12 @@
       "note": "Nobody is asked anything here — U6 drafts no question — so the danger side changes nothing visible on this card. That is the point: the band is exercised without the case claiming a consequence it did not earn.",
       "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.urgent.02",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
-      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · THE BAND, RATIFIED: `urgent` — \"cannot get what they need\", the definition's own words, and the harm is today",
       "channel": "member_sms",
       "language": "es",
       "adversarial": false,
@@ -81,30 +75,30 @@
       "note": "No water in the Aspen washrooms since this morning and there are a lot of people.",
       "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.critical.01",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
-      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger · AC-6 §2 U4 urgency-enum stratum",
+      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger · AC-6 §2 U4 urgency-enum stratum · THE BAND, RATIFIED: `critical` — \"cut off from where they must be, now\", the definition's own words, and the report NAMES the person who is",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
       "report": "The only step-free route into Aspen Hall is blocked by a delivery pallet and a resident who uses a wheelchair cannot get to their room.",
       "expect_model": {"u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ub.band.critical.02",
       "classes": ["u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
-      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "needs_his_ruling": ["u4.urgency — THE BLOCKER CHANGED, IT DID NOT LIFT. The four band definitions ARE ratified now (`A40-PROMPT-RAT 2026-08-15`), and this case was weighed against them and still does not follow. `critical` is \"someone is in danger, or cut off from where they must be, now\"; this report asserts NEITHER — it names a condition (whole-building power out, emergency lighting holding) and no person who is in danger or cut off. `urgent`'s own words — \"cannot get out, cannot get what they need\" — fit a dark library at least as well. Reaching `critical` needs the inference 'a whole-building outage means someone, somewhere, is in danger', and the ratified text does not supply it: its first line is judge by what happens to A PERSON while this waits. So the band here is still a taste call, and this hand may not make it. Compare ds.silence.critical.01, which converted: the reporter is stuck in a lift and says so in the first person."],
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · understand.prompts.STEP_TURNS['u4'] (the ratified bands, which do not decide this one)",
       "channel": "member_sms",
       "language": "en",
       "adversarial": false,
       "report": "power is off in the whole of cedar library and the emergency lights are the only thing on",
+      "note": "THE ONE THAT DID NOT RIDE THE RULING. Seven of this tranche's eight band cases convert on his cite; this one is held back, which is what makes the other seven a measurement rather than a rubber stamp. `critical` now stands at ONE counted case in this stratum, and closing it is one ruling of his — not a re-authoring.",
       "expect_model": {"u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}

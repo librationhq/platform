@@ -313,6 +313,29 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ THE ELEVEN CONVERT — TEN OF THEM (this commit), AND THE REFUSAL IS
+> WHAT MAKES THE TEN A MEASUREMENT.** The omnibus sitting's U4 ratification
+> carried the four band definitions (byte-verified: the sheet's U4 block ==
+> `prompts.py`'s, already drift-guarded), so the corpus's `needs_his_ruling`
+> marks lifted — each converted case citing the ratified CLAUSE that decides
+> it. **`ub.band.critical.02` REFUSED CONVERSION:** a dark library with no
+> person named does not reach *"someone in danger, or cut off from where
+> they must be, NOW"* — reaching critical needs an inference his text does
+> not supply, and its first line is *judge by what happens to A PERSON*.
+> The mark's reason rewritten (bands ARE ratified; the case still does not
+> follow); critical stands at ONE counted case; one ruling of his closes
+> it, no re-authoring. **Count 40 → 47 of 824** (7 ratified + 3 into the
+> derived danger-silence stratum, kept honestly OUT of his 824);
+> `u4.urgency_enum` left the zero-strata list (37 → 36). NEW WITNESS: a
+> converted band is LOAD-BEARING — demoting one case's urgent → elevated
+> reds by name on route, degraded, AND the danger-silence gate. The
+> stale-reason guard refuses any live mark still claiming "not ratified".
+> **⚑ SURFACED:** `grade_live`'s prompts-half refusal is now FACTUALLY
+> STALE — "there is NO ratified prompt builder" while `prompts_for` IS that
+> builder. Its own driven pass (next); then the KEY half is literally the
+> only gate. And `statespec_shards.sweep()`'s missing `-v` re-measured (+4
+> volumes per green run) — the constitution amendment, HIS.
+>
 > **✅ THE U3 ARM LANDED (this commit) — A PHANTOM CAN NO LONGER REACH
 > ROUTING, AND SEVENTEEN GREEN WITNESSES STOPPED STANDING ON PLACES THAT
 > DO NOT EXIST.** The arm is 4 lines INTO the F3 seam (the maker had built

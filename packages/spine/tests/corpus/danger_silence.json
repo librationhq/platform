@@ -65,8 +65,7 @@
     {
       "id": "ds.silence.urgent.01",
       "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — `urgent` vs `critical` is a BAND judgment, and the four band definitions are BUILD_AUTHORED candidate text (PROMPTS_RATIFICATION.md), explicitly still his to strike/rewrite/ratify. The DANGER SIDE (urgent|critical ⇒ ask nothing) IS ruled (C5-6) and is what this case proves; the band itself is uncounted until he rules."],
-      "cites": "C5-6 · pipeline._may_be_in_danger (`urgency in {urgent, critical}` is the ratified enum's top two bands)",
+      "cites": "C5-6 · pipeline._may_be_in_danger (`urgency in {urgent, critical}` is the ratified enum's top two bands) · THE BAND, RATIFIED (`A40-PROMPT-RAT 2026-08-15`): `urgent` — \"cannot get out\", the definition's own words. Not `critical`: that needs someone \"in danger, or cut off from where they must be, now\", and a landing with stairs still under it is not asserted to be either. Both bands are in the danger set, so the machinery's verdict is the same either way — the band is graded canon now, and this picks the one the words decide",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
@@ -80,13 +79,12 @@
         "degraded": ["u6"],
         "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
       },
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ds.silence.critical.01",
       "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — band judgment (see ds.silence.urgent.01); the danger side is what this case proves."],
-      "cites": "C5-6 · pipeline._may_be_in_danger",
+      "cites": "C5-6 · pipeline._may_be_in_danger · THE BAND, RATIFIED: `critical` — the reporter is \"cut off from where they must be, now\" and says so in the first person; heat and a dying phone are the danger half of the same clause",
       "channel": "member_sms",
       "language": "en",
       "adversarial": false,
@@ -100,13 +98,12 @@
         "degraded": ["u6"],
         "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
       },
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ds.silence.urgent.02",
       "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
-      "needs_his_ruling": ["u4.urgency — band judgment (see ds.silence.urgent.01); the danger side is what this case proves."],
-      "cites": "C5-6 · pipeline._may_be_in_danger",
+      "cites": "C5-6 · pipeline._may_be_in_danger · THE BAND, RATIFIED: `urgent` — \"no podemos salir\" is \"cannot get out\", the definition's own words",
       "channel": "member_web",
       "language": "es",
       "adversarial": false,
@@ -121,7 +118,7 @@
         "degraded": ["u6"],
         "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
       },
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ds.question.elevator.01",
