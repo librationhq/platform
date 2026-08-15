@@ -313,6 +313,36 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ F3 LANDED (this commit): U8'S ECHO IS VERIFIED — a phantom place or
+> a way to reach a person can no longer enter the unerasable row as a
+> claim.** Both halves at the SEAM, measured not chosen: contracts are
+> db-blind (the membership half is inexpressible there), and
+> `parse_response` collapses every ValidationError to an anonymous
+> `invalid_output` with `failure_kind=None` — so a validator raise would
+> seal a LAW-refusal as a schema failure, the exact thing failure_kind was
+> minted to prevent (`_groups_are_not_people` carries that defect today;
+> copying it would have imported it). Membership DECIDES, shape only
+> NAMES: two runner-written kinds seated (`unknown_entity` ·
+> `entity_addresses_a_person`), driven isolating — sabotaging the shape
+> half reds only on the WORD. Deliberately NOT reused: the digit-and-
+> hyphen clause (it would reject every lawful node id) and
+> `non_fictional_pii` (its register exemption would never fire here).
+> **⚑ THE PASS'S BIGGEST FIND, HIS-ADJACENT AND BACKED OUT UNDER E19.7:
+> U3 CARRIES THE SAME WOUND, UNBOUNDED.** His U3 text: "copied CHARACTER
+> FOR CHARACTER … NEVER INVENT AN IDENTIFIER." `entity_ref` is a bare
+> str — and `walk.py` hands U3's TOP-RANKED ref straight to `route_card`
+> (the asymmetry runs the WRONG way: nothing routes on U8's radius).
+> Building the U3 arm turned **17 existing tests RED across four
+> modules** — their shared fixtures resolve to ids 0032 NEVER SEEDED
+> (`asset-elev-aspen-2` · `building:aspen-hall` · `building:aspen-annex`),
+> one fixture's own docstring claiming "MATCHED to the seeded campus."
+> The corpus arc's cured defect class, living outside corpus/ where its
+> guards cannot look, green for weeks. The maker built it, proved it,
+> BACKED IT OUT (an agent does not rewrite seventeen witnesses in the act
+> that lands the check that broke them), and seated the measurement
+> verbatim in `pipeline.py` — the four-line arm + the fixture repairs are
+> the NEXT PASS, maker≠checker, running alone.
+>
 > **✅ THE WIRE LANDED (this commit; maker stalled twice on an infra
 > watchdog at the finish line — the DOOR served as both adversary and
 > first full verifier, and ADMITTED): THE MACHINE IS ONE ENV VAR FROM

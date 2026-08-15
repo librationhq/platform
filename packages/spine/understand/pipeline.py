@@ -60,8 +60,9 @@ from packages.spine.understand.client import (
 from packages.spine.understand.contracts import (
     Abstained, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
 )
-from packages.spine.pii import assert_no_person_data
-from packages.spine.understand.prompts import graph_release_in_force
+from packages.spine.pii import PHONE, assert_no_person_data
+from packages.spine.understand.prompts import (
+    campus_list, graph_release_in_force)
 from packages.spine.understand.runs import Prompt, parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
@@ -789,6 +790,133 @@ def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
                "against the release it was resolved in")
 
 
+def _an_identifier_must_be_on_the_list(step, output, on_the_list):
+    """F-3's one line at the U8 seam — the SECOND unverified echo.
+
+    His ratified U8 text (A40-PROMPT-RAT 2026-08-15) is unambiguous:
+    *"affected_entities — identifiers from the campus list given to you
+    above, copied exactly … **Never an identifier that is not on the
+    list.**"* `U8ImpactHypothesis.affected_entities` is a bare
+    `list[str]`, so until this seam existed the ruling was a WISH: a
+    model could seal `bldg-phantom` into `spine.ai_runs` — a row that
+    forbids repair — with every gate green.
+
+    **⚑ DOCKETED, HIS — U3 CARRIES THE SAME WOUND, UNBOUNDED, UNDER
+    WORDS EVEN PLAINER, AND THIS FUNCTION DELIBERATELY DOES NOT CLOSE
+    IT.** His U3 text, ratified in the same sitting: *"'entity_ref'
+    copied CHARACTER FOR CHARACTER from the list … **NEVER INVENT AN
+    IDENTIFIER.** If the report names something that is not on the list …
+    that thing does not exist for you … A wrong identifier here sends
+    real people the wrong instructions about the wrong place."*
+    `EntityCandidate.entity_ref` is a bare `str(min_length=1)`, and F-8
+    verified U3's RELEASE while leaving U3's ENTITIES unchecked one field
+    over. The asymmetry is the wrong way round: U8's radius is bounded
+    (nothing routes on it), but `walk.py` hands U3's TOP-RANKED
+    `entity_ref` straight to `route_card`, where —
+    `corpus_harness.phantom_entities` measured this and said it in these
+    words — a phantom "matches NO edge, finds NO people … a routing
+    exception or an empty audience". Silence, on the step that decides
+    who is told.
+
+    **IT WAS BUILT, DRIVEN, AND BACKED OUT ON E19.7, AND WHAT IT FOUND IS
+    WHY IT IS HIS CALL.** The U3 arm is four lines and it goes green on
+    its own witness — and it turns the full oracle RED in **17 existing
+    tests across `test_pipeline`, `test_taxonomy`, `test_provider` and
+    `test_walk_front`**, because their shared fixtures resolve U3 to
+    **three ids migration 0032 never seeded**: `asset-elev-aspen-2`,
+    `building:aspen-hall`, `building:aspen-annex` (the seeded pair is
+    `bldg-aspen` / `bldg-cedar`). `test_walk_front`'s own docstring calls
+    its fixture *"MATCHED to the seeded campus"*; it is not, and every
+    gate has been green over it. That is the corpus campaign's cured
+    defect — *"the three phantom node ids → 0032's real nodes, and NOT
+    hygiene"* — living on OUTSIDE `corpus/`, which is exactly where its
+    guards could not look. Repairing 17 witnesses is a test-surface diff
+    that is not additive, so E19.7 puts it behind maker≠checker review or
+    a founder amendment: an agent does not rewrite seventeen existing
+    checks in the same act that lands the check which broke them.
+
+    **THE LIST IS THE ONE THE MODEL WAS SHOWN, NOT "THE DATABASE".** The
+    comparison is against `prompts.campus_list` read for the same release
+    `run_pipeline` already holds for F-8, which is the same module and the
+    same reader that pastes those ids into U8's prompt — so the ids the
+    model is given and the ids the seam demands back can never be two
+    different answers (F-8's own rule, applied one step over). It is also
+    the quarantine-filtered `graph.nodes` VIEW rather than the base table,
+    so a quarantined node the model was never shown cannot be smuggled
+    back in as lawful.
+
+    **AND THERE IS NO `is None` SKIP HERE, WHICH IS THE ONE PLACE THIS
+    PARTS FROM F-8.** F-8 skips an unseeded campus because a missing
+    release gives it *nothing to compare against*. This has something: an
+    EMPTY list is a real answer, the model was shown it, and his text's
+    rule against it is exact — nothing is on an empty list, so the honest
+    reply is `[]`. Skipping would leave the phantom hole wide open on
+    precisely the campus least able to notice.
+
+    **MEMBERSHIP DECIDES; SHAPE ONLY NAMES.** An address or a telephone
+    number is refused by the membership test alone — neither is on any
+    campus list — so the shape test runs only over ids ALREADY refused,
+    and a lawful node id can never be mis-refused by it. What it changes
+    is the WORD the unerasable row carries. `unknown_entity` reads as a
+    resolution miss; a model that put a way to reach a person into a
+    claim breached §5.1's *"never a recipient list"* — the smuggle
+    `extra="forbid"` blocks at the front door, arriving through the side
+    one — and a record that files that under "typo" is how nobody learns
+    the door is open.
+
+    **THE FICTIONAL EXEMPTION IS DELIBERATELY NOT APPLIED**, and that is
+    why this reads `pii.PHONE` (the shape) rather than
+    `pii.non_fictional_pii` (the shape MINUS the register). `@example.edu`
+    and `555-01xx` are the only person-shapes this system may hold, so
+    they are the only ones its own corpus and its own model runs can
+    produce; a check that exempted them would be a check that can never
+    fire. `_groups_are_not_people` refuses the fictional register on the
+    sibling field for the same reason — its own witness is
+    `j.okonkwo@example.edu`. `affected_entities` cannot borrow the REST of
+    that validator: its digit-and-hyphen clause exists because a GROUP
+    must never read like an identifier, and here an identifier is the
+    lawful content — `asset-elev-aspen-3` is the answer, not the offence.
+
+    **AND IT CANNOT LIVE IN THE CONTRACT, FOR TWO MEASURED REASONS.**
+    `contracts.py` is db-blind — it never sees a campus list — so the
+    membership half is not expressible there at all (`_no_question_when_
+    they_may_be_in_danger` gives the same reason for the same seam). And
+    `parse_response` collapses EVERY `ValidationError` to
+    `Abstained(cause="invalid_output", detail="N field(s) off contract")`
+    with **`failure_kind=None`** — so a validator raise seals a law-
+    refusal as an anonymous schema failure, which is the exact thing
+    `failure_kind` was minted to prevent ("what keeps the unerasable row
+    from reading like an ordinary schema failure"). One home, two named
+    kinds, both written where a kind can be written at all.
+
+    The refusal shape is the neighbours': `invalid_output` +
+    `failure_kind`, a verdict ON THE ANSWER — excluded BY NAME from
+    §5.1a(iv)'s outage set, which is right here too: a model naming a
+    place that does not exist is not a provider outage and must not floor
+    an LEP card. **The offending ids are NOT echoed into `detail`** —
+    model-authored bytes, and this module has nowhere shreddable to keep
+    them (`parse_response`'s rule for an invented leaf). The SIZE of the
+    list we showed is ours and is named instead, which is the half an
+    operator actually needs: `0` says the campus was never seeded, and
+    any other number says the model was shown a list and went outside it.
+    """
+    if step != "u8" or isinstance(output, Abstained):
+        return output
+    unknown = [e for e in output.affected_entities if e not in on_the_list]
+    if not unknown:
+        return output
+    person = any("@" in e or PHONE.search(e.encode("utf-8", "surrogatepass"))
+                 for e in unknown)
+    return Abstained(
+        cause="invalid_output",
+        failure_kind="entity_addresses_a_person" if person
+        else "unknown_entity",
+        detail=f"{step.upper()} named {len(unknown)} identifier(s) that are "
+               f"not on the campus list it was shown ({len(on_the_list)} "
+               "places and things); an entity this campus does not have "
+               "resolves to no edge and no people")
+
+
 def _gated(claims: dict) -> bool:
     u1 = claims.get("u1")
     return not (u1 is not None and not isinstance(u1, Abstained)
@@ -1166,6 +1294,10 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # the prompt — one reader, so the id the model is given and the id the
     # seam demands back can never be two different answers.
     graph_release = graph_release_in_force(conn)
+    # F-3: the ids U8 will be SHOWN, from the same reader, keyed to the same
+    # release id the line above holds — so the list pasted into the prompt
+    # and the list the seam demands back are one answer, not two.
+    on_the_list = {n for n, _ in campus_list(conn, graph_release)}
 
     # BEFORE ANY MODEL CALL — THE SPEND CEILING. A pass that would push
     # this tenant's calendar-month model spend to or past the ratified
@@ -1280,6 +1412,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # repaired.
             output = _the_graph_release_must_be_the_one_in_force(
                 step, output, graph_release)
+            # F-3, the same seam and the same reason: the identifiers U3
+            # and U8 hand back are the other unverified echo, and this is
+            # the last point before a row that can never be repaired.
+            output = _an_identifier_must_be_on_the_list(
+                step, output, on_the_list)
             # The dispatched step's slot is still in `pending` and carries
             # the provider's token usage; a skipped/abstained step has no
             # slot and no tokens (NULL). This is what makes the spend

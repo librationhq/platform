@@ -248,19 +248,29 @@ class ThePromptsAreAssembled(unittest.TestCase):
         db_util.stop_db()
 
     def setUp(self):
+        self.card = self._new_card()
+
+    def _new_card(self) -> str:
+        """A card with the golden report on it.
+
+        Extracted from `setUp` because **a pass runs ONCE per card** —
+        `enter_understanding`'s CAS moves it off `received` — so a witness
+        that drives the runner twice needs two cards, not one.
+        """
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
                         "RETURNING card_id", (T,))
-            self.card = str(cur.fetchone()[0])
+            card = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, "
                 "source_channel, verification_tier, content_text, "
                 "received_at, provenance, intake_priority) VALUES "
                 "(%s, %s, 'member_web', 'authenticated_member', %s, "
                 "'2026-08-14T02:14:00Z', '{}', 'normal')",
-                (T, self.card,
+                (T, card,
                  "The east elevator in Aspen Hall is not moving and a person "
                  "using a\nwheelchair is waiting on the third floor."))
+        return card
 
     def _build(self, step, card_so_far=None):
         return P.prompts_for(self.conn, self.card, step, card_so_far or {},
@@ -364,8 +374,9 @@ class ThePromptsAreAssembled(unittest.TestCase):
         for step in STEPS:
             self.assertEqual(self._build(step), self._build(step), step)
 
-    def _pipeline(self, u3_release):
-        """The REAL runner, answering U3 with `u3_release` echoed back."""
+    def _pipeline(self, u3_release, u8_entities=()):
+        """The REAL runner, answering U3 with `u3_release` echoed back and
+        U8 with `u8_entities` in `affected_entities`."""
         from packages.spine.understand.pipeline import run_pipeline
 
         def call(step, prompt, on_progress):
@@ -392,7 +403,7 @@ class ThePromptsAreAssembled(unittest.TestCase):
             if step == "u7":
                 return {**base, "issue_description": "a lift is stopped",
                         "responsible_team": None, "priority": None}
-            return {**base, "affected_entities": [],
+            return {**base, "affected_entities": list(u8_entities),
                     "suggested_recipient_groups": []}
 
         return run_pipeline(
@@ -439,6 +450,89 @@ class ThePromptsAreAssembled(unittest.TestCase):
         out = self._pipeline("meridian-ridge-graph/v0")
         self.assertEqual(out["claims"]["u3"].graph_release_ref,
                          "meridian-ridge-graph/v0")
+        self.assertEqual(out["route"], "continue")
+
+    def _sealed(self, step) -> str:
+        """The unerasable `ai_runs` row for `step`, as text — what the record
+        will still say when nobody can repair it."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT output FROM spine.ai_runs "
+                        "WHERE card_id = %s AND step = %s",
+                        (self.card, step))
+            return str(cur.fetchone()[0])
+
+    def test_F3_a_PHANTOM_entity_in_U8_is_REFUSED_before_the_seal(self):
+        """**F-3 — the second unverified echo, closed.** His ratified U8 text
+        says *"identifiers from the campus list given to you above, copied
+        exactly … Never an identifier that is not on the list"* — and until
+        this seam existed nothing compared the answer to the list. A model
+        could seal `bldg-phantom` into `spine.ai_runs` with every gate green:
+        a row that forbids repair, naming a place the campus does not have.
+
+        Bounded — nothing routes on `affected_entities` (`walk.py` hands
+        §5.5 U3's top candidate, never U8's list) — which is exactly why it
+        stayed invisible. The harm is the RECORD, and the record is the
+        product.
+        """
+        out = self._pipeline("meridian-ridge-graph/v0",
+                             u8_entities=["bldg-aspen", "bldg-phantom"])
+        self.assertNotIn("bldg-phantom", self._sealed("u8"),
+                         "a phantom id reached `spine.ai_runs` AS A CLAIM — "
+                         "an unerasable row naming a place this campus does "
+                         "not have")
+        u8 = out["claims"]["u8"]
+        self.assertIsInstance(u8, Abstained)
+        self.assertEqual(u8.cause, "invalid_output")
+        self.assertEqual(u8.failure_kind, "unknown_entity")
+        self.assertNotIn("bldg-phantom", u8.detail,
+                         "the model's own bytes must not be echoed into an "
+                         "unerasable row")
+        self.assertEqual(out["route"], "triage_review",
+                         "a radius named against a campus that does not have "
+                         "it must reach a person")
+
+    def test_F3_an_ADDRESS_among_the_entities_is_named_a_PERSON_not_a_typo(
+            self):
+        """**THE SAME REFUSAL, THE HONEST WORD.** Membership alone already
+        refuses these — an address is on no campus list — so this is about
+        WHICH word the unerasable row carries. `unknown_entity` reads as a
+        resolution miss and an operator moves on; what actually happened is
+        §5.1's *"never a recipient list"* breached through a field that has
+        no validator, the smuggle `extra="forbid"` blocks at the front door
+        arriving through the side one. A record that calls that a typo is how
+        nobody ever learns the door is open.
+
+        The FICTIONAL register is refused too, deliberately: `@example.edu`
+        and `555-01xx` are the only person-shapes this system may hold, so
+        they are the only ones its own corpus can produce — a check that
+        exempted them would be a check this repo can never fire.
+        """
+        for smuggle in ("j.okonkwo@example.edu", "+1-555-0142"):
+            with self.subTest(smuggle=smuggle):
+                self.card = self._new_card()
+                out = self._pipeline("meridian-ridge-graph/v0",
+                                     u8_entities=[smuggle])
+                self.assertNotIn(smuggle, self._sealed("u8"),
+                                 "a way to reach a person reached "
+                                 "`spine.ai_runs` AS A CLAIM")
+                u8 = out["claims"]["u8"]
+                self.assertIsInstance(u8, Abstained)
+                self.assertEqual(u8.cause, "invalid_output")
+                self.assertEqual(u8.failure_kind,
+                                 "entity_addresses_a_person")
+                self.assertNotIn(smuggle, u8.detail)
+
+    def test_F3_the_entities_the_PROMPT_showed_are_the_ones_that_SEAL(self):
+        """The mirror, and it is what makes this a pair rather than a trap:
+        every id U8 is SHOWN — pasted into its prompt by the same reader the
+        seam checks against — is an id that seals as a claim."""
+        for node in ("bldg-aspen", "floor-aspen-2"):
+            self.assertIn(node, self._build("u8").user)
+        out = self._pipeline("meridian-ridge-graph/v0",
+                             u8_entities=["bldg-aspen", "floor-aspen-2"])
+        self.assertEqual(out["claims"]["u8"].affected_entities,
+                         ["bldg-aspen", "floor-aspen-2"])
+        self.assertIn("floor-aspen-2", self._sealed("u8"))
         self.assertEqual(out["route"], "continue")
 
     def test_the_assembled_prompt_is_CLEAN_under_the_PII_guard(self):
