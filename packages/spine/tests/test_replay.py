@@ -18,6 +18,8 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.pipeline import run_pipeline  # noqa: E402
+from packages.spine.understand.contracts import STEPS  # noqa: E402
+from packages.spine.understand.prompts import prompts_for  # noqa: E402
 from packages.spine.understand.replay import (  # noqa: E402
     RecordingMissing, RecordingStale, load_transcript,
     _replay_client, prompt_fingerprint, replay_pipeline,
@@ -117,6 +119,45 @@ class GoldenSetTest(unittest.TestCase):
             cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
                         "RETURNING card_id", (T,))
             self.card = str(cur.fetchone()[0])
+            # **THE GOLDEN CASE IS A REPORT, AND NOW IT IS ONE.** The prompts
+            # are no longer strings pasted into the fixture: they are built
+            # by the production builder from HIS ratified texts
+            # (`A40-PROMPT-RAT 2026-08-15`) around this row, so the four
+            # values below are exactly the four the ratified REPORT block
+            # names — the same ones his sheet's worked example carries.
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, content_text, "
+                "received_at, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'authenticated_member', %s, "
+                "'2026-08-14T02:14:00Z', '{}', 'normal')",
+                (T, self.card, self.case["report"]))
+
+    def _prompts(self) -> dict:
+        """The golden's prompts, BUILT — never quoted.
+
+        **F-12: the placeholder digests are gone.** They pinned strings a
+        machine wrote (*"U-step u1 · campus continuity · report: …"*), so
+        the golden set proved the replay harness worked and proved nothing
+        whatever about what a model would be asked. These are the founder's
+        nine texts, assembled by `prompts_for`, and the committed digests
+        below are the digests of THOSE — so a drift in his words, in the
+        builder, in the taxonomy release, or in the campus slice all red
+        this case rather than replaying an answer to a question nobody is
+        asking any more.
+
+        **THE CEILING, NAMED: this is the DICT source, so every prompt is
+        built at an EMPTY card so far.** `verify_transcript` iterates
+        `prompts.items()` — a preflight cannot know a card-so-far that does
+        not exist until its round runs — so the golden pins the standing
+        instruction, the eight step turns, both filled slots and the REPORT
+        block, and does NOT pin the card-so-far rendering. That rendering is
+        witnessed against the real callable seam in `test_prompts.py` and
+        driven end-to-end in `test_pii.py`.
+        """
+        return {step: prompts_for(self.conn, self.card, step, {},
+                                  taxonomy_release="issue-taxonomy/v0")
+                for step in STEPS}
 
     def _run(self, transcript=None, prompts=None):
         # `replay_pipeline` — the entry point that CANNOT skip the
@@ -125,7 +166,7 @@ class GoldenSetTest(unittest.TestCase):
         return replay_pipeline(
             self.conn,
             transcript=transcript or self.case["transcript"],
-            prompts=prompts or self.case["prompts"],
+            prompts=prompts or self._prompts(),
             tenant_id=T, card_id=self.card,
             input_refs=["report:golden"],
             taxonomy_release="issue-taxonomy/v0",
@@ -155,8 +196,9 @@ class GoldenSetTest(unittest.TestCase):
     def test_a_CHANGED_PROMPT_fails_the_golden_case_loudly(self):
         """The committed digests are the point: edit a prompt and the
         case fails rather than replaying yesterday's answer."""
-        prompts = dict(self.case["prompts"])
-        prompts["u2"] = prompts["u2"] + " (reworded)"
+        prompts = self._prompts()
+        prompts["u2"] = prompts["u2"]._replace(
+            user=prompts["u2"].user + " (reworded)")
         with self.assertRaises(RecordingStale):
             self._run(prompts=prompts)
 

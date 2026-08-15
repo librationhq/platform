@@ -173,7 +173,7 @@ class JoinSeam(unittest.TestCase):
                    "person_implicating": False},
             "u2": {**base, "leaf": "utility.electric_power"},
             "u3": {**base,
-                   "graph_release_ref": "synthetic-campus-ontology/v0",
+                   "graph_release_ref": RELEASE,
                    "candidates": [
                        {"entity_ref": "space-join-hall", "rank": 1,
                         "score": 0.95},

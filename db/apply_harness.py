@@ -199,7 +199,7 @@ def main() -> int:
             print(f"db-apply: ✗ could not pull {IMAGE}")
             return 1
 
-    run("docker", "rm", "-f", CONTAINER, check=False, timeout=30)
+    run("docker", "rm", "-f", "-v", CONTAINER, check=False, timeout=30)
     run("docker", "run", "-d", "--rm", "--name", CONTAINER,
         "-e", "POSTGRES_PASSWORD=scratch", "-e", "POSTGRES_DB=spine",
         IMAGE, timeout=60)
@@ -1946,7 +1946,7 @@ def main() -> int:
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:
-        run("docker", "rm", "-f", CONTAINER, check=False, timeout=30)
+        run("docker", "rm", "-f", "-v", CONTAINER, check=False, timeout=30)
 
 
 if __name__ == "__main__":

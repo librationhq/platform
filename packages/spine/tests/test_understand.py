@@ -492,7 +492,7 @@ class RunEnvelopeTest(unittest.TestCase):
                     source_refs=["report:1"],
                     response=C.U3Resolution(
                         rationale="matched", confidence=0.7,
-                        graph_release_ref="synthetic-campus-ontology/v0"))
+                        graph_release_ref="meridian-ridge-graph/v0"))
         row = self._q("SELECT step, model_id, model_version, input_refs, "
                       "source_refs FROM spine.ai_runs WHERE card_id = %s",
                       self.card)[0]

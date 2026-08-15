@@ -22,6 +22,39 @@ absence of a rule is not a rule that refuses everything.
 **The billing month is UTC.** The window is the UTC calendar month; a
 provider's spend is a provider-clock fact, distinct from the tenant-local
 timezone (0075) that governs a person-facing concern like quiet hours.
+
+**THE TWO PER-MTok RATES ARE MEASUREMENT WITH A SOURCE, NOT A
+RATIFICATION — founder ruling P-8, `A40-PROMPT-RAT 2026-08-15`.**
+`usd_per_mtok_in = 3.0` / `usd_per_mtok_out = 15.0`, seeded on the
+`ai_spend_ceiling` row (0080) and read at `_ceiling` below. **Their source
+is the vendor's published price list**, cross-checked by the router
+research (K3 lists $3.00/$15.00 — numerically identical). A price is not a
+values call the way the $200 appetite was: it is a number someone
+publishes, so it is seated with its source and moves when the vendor's
+does. The $200 ceiling and the `spend_ceiling` cause word ARE his (card 7,
+2026-08-08); these two are not, and the row's `ratified_by` says so in the
+same words.
+
+**AND A RATE CHANGE RIDES A POLICY-VERSION BUMP — his, in the same
+ruling:** *"the ledger prices historical tokens, and a silently re-priced
+month is a budget that rewrote its own past."* Read `_priced_spend` and
+see why it is not a bookkeeping preference: the sum is over the whole
+calendar month of `ai_runs`, so a rate edited on the 20th re-prices the
+first nineteen days **retroactively**, in a table that is immutable at
+rest, and the ceiling that stopped (or did not stop) a pass last week is
+recomputed against a number that did not exist then.
+
+**THE MECHANISM IS ALREADY IN THE SCHEMA, MEASURED RATHER THAN REBUILT.**
+`spine.send_policy_bump` (0068, `ENABLE ALWAYS`) sets
+`NEW.version := OLD.version + 1` on EVERY update of `spine.send_policy` —
+so an UPDATE cannot re-price without moving the version even if the writer
+forgets. His ruling is therefore a law the schema already keeps, and what
+was missing was that nothing said so and nothing held the pair. `test_spend`
+now pins the rates AND the version together and drives the bump. **The one
+escape, FLAGGED not built:** the trigger fires on UPDATE, so a DELETE +
+re-INSERT would reset the row to version 1 with new rates. `send_policy`
+has no insert-only covenant (unlike `spine.releases`), and adding one is a
+schema act with its own door.
 """
 
 from __future__ import annotations

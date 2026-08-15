@@ -83,6 +83,8 @@ from packages.spine.console.posture import read_send_posture  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
+from packages.spine.understand.prompts import (  # noqa: E402
+    prompts_for as ratified_prompts)
 from packages.spine.understand.health_store import (  # noqa: E402
     HEALTH_PROVIDER, DbProviderHealth)
 
@@ -169,6 +171,22 @@ KEY_ENV = "ANTHROPIC_API_KEY"
 #: is non-empty, and every witness below points at a LOCAL fake — the registry
 #: host is never reached, and `build_call` refuses a non-loopback override.
 FICTIONAL_KEY = "fictional-key-not-funded"
+
+
+def _scripted_prompt(conn, card_id, step, card_so_far, *,
+                     taxonomy_release=None):
+    """P-1's ruled seam — `prompts_for(card_id, step, card_so_far)`, with the
+    connection bound first — answering with a SCRIPTED string.
+
+    **DELIBERATELY NOT THE FOUNDER'S TEXT, and the reason is what these
+    witnesses are for.** Everything in this module drives a FAKE provider
+    that keys its answers to the step; a prompt is an input here, not the
+    subject. His nine ratified texts are driven against the real builder in
+    `test_prompts.py`, and the assembler's DEFAULT is that builder — which
+    is exactly why this override exists: it proves a caller may still supply
+    its own, so wiring the default broke no existing caller.
+    """
+    return f"prompt for {step}"
 
 
 @contextlib.contextmanager
@@ -423,7 +441,11 @@ class LivingLoop(unittest.TestCase):
 
         return worker.Understanding(
             call=call,
-            prompts_for=lambda card_id: {s: f"prompt for {s}" for s in STEPS},
+            # P-1's seam shape (`A40-PROMPT-RAT 2026-08-15`), with the
+            # connection bound first: a SCRIPTED prompt, because this
+            # witness keys a fake provider's answers to the step and not to
+            # the founder's text. `test_prompts` drives his real builder.
+            prompts_for=_scripted_prompt,
             model_for=lambda step: ("stub-model", "v0"),
             taxonomy_release="issue-taxonomy/v0",
             window_at=lambda now: "business_hours",
@@ -1421,8 +1443,7 @@ class LivingLoop(unittest.TestCase):
             return worker.assemble_understanding(
                 self.conn,
                 model=("fictional-sonnet", "alias"),
-                prompts_for=lambda card_id: {s: f"prompt for {s}"
-                                             for s in STEPS},
+                prompts_for=_scripted_prompt,
                 window_at=lambda now: "business_hours",
                 host="127.0.0.1", port=fake.port, **kw)
 
@@ -1466,7 +1487,13 @@ class LivingLoop(unittest.TestCase):
         """
         with _key(FICTIONAL_KEY):
             gaps = worker.understanding_gaps(self.conn)
-        self.assertEqual(gaps, ["prompts", "model", "calendar_window"], gaps)
+        # **`prompts` LEFT THIS LIST WHEN HIS TEXTS LANDED.** It stood here
+        # because no prompt text existed anywhere in `packages/` and a
+        # machine may not write one. `A40-PROMPT-RAT 2026-08-15` ratified
+        # nine, `understand/prompts.py` seats them, and the assembler
+        # defaults to the builder that assembles them — so naming it a gap
+        # now would report the one ingredient that IS configured as missing.
+        self.assertEqual(gaps, ["model", "calendar_window"], gaps)
         self.assertNotIn("taxonomy_release", gaps)
 
     def test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER(self):
@@ -1496,8 +1523,7 @@ class LivingLoop(unittest.TestCase):
         with _key(FICTIONAL_KEY):
             astray = worker.assemble_understanding(
                 self.conn, model=("fictional-sonnet", "alias"),
-                prompts_for=lambda card_id: {s: f"prompt for {s}"
-                                             for s in STEPS},
+                prompts_for=_scripted_prompt,
                 window_at=lambda now: "business_hours")
         self.assertIsNotNone(astray)
         with self.assertRaises(RuntimeError) as caught:
@@ -1516,8 +1542,7 @@ class LivingLoop(unittest.TestCase):
                 with self.assertRaises(ValueError) as caught:
                     worker.assemble_understanding(
                         self.conn, model=bad,
-                        prompts_for=lambda card_id: {s: f"prompt for {s}"
-                                                     for s in STEPS},
+                        prompts_for=_scripted_prompt,
                         window_at=lambda now: "business_hours",
                         host="127.0.0.1", port=fake.port)
                 self.assertIn("(model_id, model_version)",
@@ -1657,6 +1682,92 @@ class LivingLoop(unittest.TestCase):
             # An abstained run records NO tokens — it must add nothing to the
             # sum that gates the next pass.
             self.assertEqual((t_in, t_out), (None, None), step)
+
+
+    # ── THE WIRE · the end state, and it is the arc's whole claim ────────
+    def test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking(self):
+        """**THE CROWN. Both halves, and neither is worth anything alone.**
+
+        For the whole life of this repo the mind has been honest-idle for
+        FOUR reasons, and `understanding_gaps` named them: the funded key,
+        the prompts, the per-step model, the campus's window clock. Three
+        of those were rows and knobs. **One was his hand** — *"the prompt
+        is what the model is TOLD about a real person's report"*, and
+        `worker.py` said in so many words that writing eight *"is not a gap
+        a machine may fill"*.
+
+        He wrote nine (`A40-PROMPT-RAT 2026-08-15`, all ratified as
+        drafted). So this witness asserts the state that ruling produced:
+
+          **(a) THE GAP LIST NO LONGER NAMES `prompts`.** With a model and
+          a window supplied and no key in the environment, the ONE thing
+          missing is the funded key. Not "among the things missing" —
+          `assertEqual` on the whole list, because the claim is that the
+          machine is ONE environment variable from thinking, and a list
+          with a second item would make that sentence false.
+
+          **(b) AND IT IS PROVABLY NOT THINKING.** The assembler still
+          returns `None`, the organ still reports `unconfigured`, the beat
+          still drives nothing, and the card the reporter filed is STILL
+          SITTING ON `received` — untouched, not half-understood. C3-1a's
+          condition, kept: *"unconfigured honesty preserved until his
+          funded key lands in the environment."*
+
+          **(c) THE MIND IT WOULD ASSEMBLE CARRIES HIS TEXTS**, with no
+          override anywhere — `prompts_for` IS `understand/prompts.py`'s
+          builder, so the thing one variable away is the machine reading
+          the words he ratified and not a stub that happens to be wired.
+
+          **(d) AND IT STILL CANNOT REACH A MODEL FROM A TEST.** The
+          process-wide socket tripwire (`tests/__init__.py`) refuses any
+          connect that leaves this machine, so (c)'s bundle is inert here
+          by construction — asserted through the REAL assembled call, not
+          by reading the source.
+        """
+        model, window = ("fictional-sonnet", "alias"), (lambda now: "business_hours")
+        card = self._report("The Loop Hall door will not open.")
+
+        with _key(None):
+            self.assertEqual(
+                worker.understanding_gaps(self.conn, model=model,
+                                          window_at=window),
+                [KEY_ENV],
+                "THE MACHINE IS NOT ONE ENV VAR FROM THINKING. Every "
+                "ingredient but the founder's funded key is now lawful — "
+                "his nine texts closed the last one a machine could not")
+            self.assertIsNone(
+                worker.assemble_understanding(self.conn, model=model,
+                                              window_at=window),
+                "the assembler built a mind with no funded key")
+            out = worker.beat(self.conn, tenant_id=T1, understanding=None,
+                              now=NOW)
+
+        self.assertEqual(out["understanding"], {"unconfigured": (
+            "understanding (call · prompts · model · release · breaker)")})
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(
+            self._card_state(card)[0], "received",
+            "the card must be UNTOUCHED: an idle mind that had moved a "
+            "card would be a machine claiming work it did not do")
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        with _key(FICTIONAL_KEY):
+            mind = worker.assemble_understanding(
+                self.conn, model=model, window_at=window,
+                host="127.0.0.1", port=fake.port)
+        self.assertIsNotNone(mind)
+        self.assertIs(
+            mind.prompts_for, ratified_prompts,
+            "the assembled mind must carry HIS builder — a default that "
+            "quietly resolved to a stub would make (a) a lie")
+
+        with _key(FICTIONAL_KEY):
+            astray = worker.assemble_understanding(
+                self.conn, model=model, window_at=window)
+        with self.assertRaises(RuntimeError) as caught:
+            astray.call("u1", "prompt for u1", lambda: None)
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
 
 
 def _boom(*_args, **_kwargs):

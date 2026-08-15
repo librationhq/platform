@@ -313,6 +313,49 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ THE WIRE LANDED (this commit; maker stalled twice on an infra
+> watchdog at the finish line — the DOOR served as both adversary and
+> first full verifier, and ADMITTED): THE MACHINE IS ONE ENV VAR FROM
+> THINKING, PROVABLY NOT THINKING, AND PROVABLY CARRYING HIS WORDS.**
+> The nine ratified texts live in `understand/prompts.py` DRIFT-GUARDED
+> BOTH DIRECTIONS (module mutated → RED naming the text; the SHEET mutated
+> → RED — the sheet is authority, not a mirror; a block added → RED on
+> count). `prompts_for(card_id, step, card_so_far)` per step as ruled:
+> U2's 37 taxonomy words from the release AT RUNTIME, the campus slice
+> TOTAL over the ontology's 24 entity types (12 nameable, 0 phantoms, no
+> furniture/contacts in any prompt), the card-so-far rendered AS CLAIMS
+> through `runs._withhold_prose` ITSELF so the render and the seal cannot
+> disagree about what prose is. F-8 closed and driven both directions
+> (mismatch → triage_review naming the release IN FORCE, never echoing the
+> model's bytes; tenancy driven — no cross-tenant release leak). F-11's
+> stranding cured honestly: a dirty round-3 prompt never reaches the wire,
+> the card lands on triage_review, the seal carries the exception TYPE
+> only. All six ruling seats cited; P-8's version-bump law is NOT
+> decorative (re-pricing without a bump → 4 RED, and the schema trigger
+> bumps on its own under UPDATE). Golden digests RECOMPUTED INDEPENDENTLY
+> by the door — all eight match. E19.7 audited file-by-file across eleven
+> test files: zero weakenings, zero skips. The socket tripwire refused a
+> real assembled call by name: "THE TEST SUITE MAY NOT LEAVE THIS
+> MACHINE." **THE CROWN WITNESS: the worker's real beat runs the wired
+> seam end-to-end with no key — seven steps on the wire, U5 honestly
+> skipped, and the assembler refuses on exactly the KEY gate.**
+> **THE DOOR'S OWN DISCIPLINE HELD ON ITSELF:** its first sheet-mutation
+> drive read GREEN — its own .pyc artifact (same-byte-length mutation,
+> mtime+size cache); it caught it, purged, re-drove, and the guard is
+> sound. Predicting is not measuring, even for doors.
+> **⚑ HIS / DOCKETED, from the door:** F1 — the volume-leak cure is ~95%:
+> `statespec_shards.py`'s sweep still lacks `-v` (~178MB orphaned per
+> green run, measured) and that file is CONSTITUTION-EMBEDDED — the close
+> is a one-line 3_Engineering.md amendment, verbatim-ready, HIS HAND ·
+> F2 — the drift guard pins COHERENCE not AUTHORSHIP (editing sheet+module
+> in one act is green; adding the sheet to check_pins' CANONICAL list is
+> one line, his call since it makes the sheet ceremony-bound) · F3 — U8's
+> `affected_entities` is an unverified echo (his ratified text says "never
+> an identifier not on the list"; the contract doesn't enforce it — the
+> F-8 class one step over, bounded (nothing routes on it), and ONE LINE
+> now that the reader exists: the next small doored pass) · F4/F5 notes
+> recorded.
+>
 > **✅ D-084 TRANCHE 1 LANDED (this commit): THE CORPUS IS OPEN — 62 cases
 > authored, 40 counting against the ratified 824 (u1 21/128 · u2 3/80 · u4
 > 4/80 · u6 6/72 · u7 6/96; adversarial share 53% against the 25% floor;

@@ -51,7 +51,7 @@ def _confident(step, **over):
         "u1": {**base, "campus_relevant": True, "emergency_like": False,
                "person_implicating": False},
         "u2": {**base, "leaf": "access.vertical_transport"},
-        "u3": {**base, "graph_release_ref": "synthetic-campus-ontology/v0",
+        "u3": {**base, "graph_release_ref": "meridian-ridge-graph/v0",
                "candidates": [
                    {"entity_ref": "asset-elev-aspen-3", "rank": 1,
                     "score": 0.95},

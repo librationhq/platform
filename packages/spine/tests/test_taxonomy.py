@@ -44,7 +44,7 @@ def _claim(step, **over):
         # A CLEAR WINNER, gap 0.61 against `min_candidate_gap` 0.15.
         # Without it §5.1's U3 ambiguity gate routes every card to an
         # operator and every routing assertion below means nothing.
-        "u3": {**base, "graph_release_ref": "synthetic-campus-ontology/v0",
+        "u3": {**base, "graph_release_ref": "meridian-ridge-graph/v0",
                "candidates": [
                    {"entity_ref": "building:aspen-hall", "rank": 1,
                     "score": 0.92},

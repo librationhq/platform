@@ -51,7 +51,7 @@ _BASE = {"rationale": "because", "confidence": 0.8}
 _LAWFUL = {
     "u1": _CLAIM,
     "u2": {**_BASE, "leaf": "access.entrance"},
-    "u3": {**_BASE, "graph_release_ref": "synthetic-campus-ontology/v0",
+    "u3": {**_BASE, "graph_release_ref": "meridian-ridge-graph/v0",
            "candidates": [{"entity_ref": "building:aspen-hall", "rank": 1,
                            "score": 0.92},
                           {"entity_ref": "building:aspen-annex", "rank": 2,

@@ -9,6 +9,7 @@
 # impossible and a shared tenant would let one test's tokens gate the
 # next). The reader's month math is witnessed directly; the breaker's
 # refusal-to-call is witnessed through the real pipeline.
+import json
 import pathlib
 import sys
 import unittest
@@ -213,6 +214,88 @@ class SpendTest(unittest.TestCase):
         self.assertTrue(calls, "UNDER the ceiling the model IS called")
         self.assertNotIn("spend_ceiling", out["causes"],
                          "nothing here is a budget abstain")
+
+    # ── P-8 · the two per-MTok rates, and the version they ride ──────────
+    def _ceiling_row(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value, version FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            return cur.fetchone()
+
+    def test_the_RATES_and_their_VERSION_are_pinned_as_ONE_PAIR(self):
+        """**Founder ruling P-8** (`A40-PROMPT-RAT 2026-08-15`): the two
+        per-MTok rates seat as MEASUREMENT WITH A SOURCE — the vendor's
+        published price list, cross-checked by the router research — and
+        **a rate change RIDES A POLICY-VERSION BUMP**, because *"the ledger
+        prices historical tokens, and a silently re-priced month is a
+        budget that rewrote its own past"*.
+
+        **THE PAIR IS THE POINT.** `_priced_spend` sums the WHOLE calendar
+        month of `spine.ai_runs` — a table immutable at rest — and prices
+        it at whatever the row says today. A rate edited on the 20th
+        therefore re-prices the first nineteen days retroactively, and the
+        ceiling that stopped (or failed to stop) a pass last week is
+        recomputed against a number that did not exist then. Pinning the
+        rates ALONE would let a re-price land silently; pinning the
+        version alone would say nothing about the money. Change either and
+        this goes RED, and re-seating it is a diff a human reads — which
+        is the whole mechanism the ruling asks for.
+        """
+        value, version = self._ceiling_row()
+        self.assertEqual(
+            (value["usd_per_mtok_in"], value["usd_per_mtok_out"], version),
+            (3.0, 15.0, 2),
+            "THE PRICE BASIS OR ITS VERSION MOVED. A rate change is lawful "
+            "— it is a vendor's published number, not a values call — but "
+            "it rides a policy-version bump and a re-seat of this pin in "
+            "the SAME act (P-8, A40-PROMPT-RAT 2026-08-15)")
+        # AND THE $200 IS HIS, ratified separately (card 7, 2026-08-08).
+        self.assertEqual(value["usd_month"], 200)
+
+    def test_a_RE_PRICE_cannot_land_without_the_version_MOVING(self):
+        """The schema half, DRIVEN rather than asserted from the migration.
+
+        **THE MECHANISM ALREADY EXISTED AND NOTHING SAID SO.**
+        `spine.send_policy_bump` (0068, `ENABLE ALWAYS`) sets
+        `NEW.version := OLD.version + 1` on every UPDATE of this table —
+        for the kill switch's own reason, *"the bump is the SCHEMA'S, not
+        the writer's memory"*. So P-8's law is one the database keeps
+        whatever the writer intends, and this drives it on the row the
+        ruling is about rather than trusting that a trigger written for
+        another key still covers this one.
+
+        **THE ONE ESCAPE, FLAGGED NOT BUILT:** the trigger fires on UPDATE,
+        so a DELETE + re-INSERT would reset the row to version 1 carrying
+        new rates. `spine.send_policy` has no insert-only covenant (unlike
+        `spine.releases`), and adding one is a schema act with its own
+        door. The pin above is what would catch it.
+        """
+        before_value, before_version = self._ceiling_row()
+        # IN A ROLLED-BACK TRANSACTION, the pattern
+        # `test_an_unratified_ceiling_never_silently_gates` already uses in
+        # this file — and here it is load-bearing rather than tidy: the
+        # trigger's bump is a ONE-WAY ratchet, so a committed drive would
+        # leave the seeded version permanently moved and the pin above
+        # reading a number no migration wrote.
+        with psycopg.connect(db_util.DSN, autocommit=False) as c2:
+            with c2.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.send_policy SET value = %s "
+                    "WHERE policy_key = 'ai_spend_ceiling'",
+                    (json.dumps({**before_value, "usd_per_mtok_out": 30.0}),))
+                cur.execute("SELECT value, version FROM spine.send_policy "
+                            "WHERE policy_key = 'ai_spend_ceiling'")
+                after_value, after_version = cur.fetchone()
+                self.assertEqual(after_value["usd_per_mtok_out"], 30.0)
+                self.assertGreater(
+                    after_version, before_version,
+                    "A MONTH WAS RE-PRICED AND THE POLICY VERSION DID NOT "
+                    "MOVE. Every token already sealed this month is now "
+                    "valued at a rate that did not exist when it was spent, "
+                    "and nothing in the record says when the price changed "
+                    "(P-8)")
+            c2.rollback()
+        self.assertEqual(self._ceiling_row(), (before_value, before_version))
 
 
 if __name__ == "__main__":

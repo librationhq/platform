@@ -1,109 +1,100 @@
 {
-  "note_2026_08_15": "TWO DEFECTS CURED, both found by MEASUREMENT and neither by this case's own tests — which is why the corpus harness now reads THIS FILE too (`corpus_harness.answers_for_unaskable_steps` / `phantom_entities`), not only the cases written after it. (1) U5 CARRIED A RECORDED ANSWER FOR A CALL THAT CANNOT HAPPEN: C5-5 put u5 in `STEPS_WITHOUT_AN_INPUT`, so the runner seals its skip without ever invoking `call` — the recorded `candidates: []` modelled a model answer nobody would ever ask for, and it READ as coverage. The prompt and its digest stay (the runner still seals the `prompt_hash` of the prompt u5 WOULD have been asked); the answer is gone and `structurally_skipped` says so positively rather than by absence. (2) U3 AND U8 POINTED AT PHANTOM ENTITIES: `asset:aspen-elevator-east`, `asset:aspen-elevator-west` and `building:aspen-hall` exist in NO release — the ratified graph (0032, `meridian-ridge-graph/v0`) holds `asset-elev-aspen-3` and `bldg-aspen`. This is not fixture hygiene: `walk.py` hands U3's TOP candidate to `route_card`, which matches `route_to` edges keyed on `spine.graph_nodes.node_id`, so a phantom resolves to no edge and no people — QUIETLY. The expected judgment now names the lift the release actually carries, and the discarded rank-2 alternative is the building it sits in. NEITHER CURE TOUCHES A PROMPT, so every committed digest below is still the digest of the string the model saw.",
-  "note": "A GOLDEN CASE, fictional register throughout. The prompt digests are LITERAL and committed: change a prompt and this case fails loudly rather than replaying an answer to a question nobody is asking any more. U7's `responsible_team` and `priority` are NULL because the founder STRUCK them (C5-4, A40-PROMPT-RAT 2026-08-14): the AI never routes (\u00a75.2) and `priority` has no ratified vocabulary. This machine-authored placeholder filled both \u2014 'facilities' and 'elevated' \u2014 and both SURVIVE the seal into an unerasable row, so the one committed example of a U7 answer was a model deciding routing. `U7PacketDraft` now refuses it; restoring either value abstains this step. The prompt digests are untouched \u2014 the PROMPTS did not change.",
-  "report": "The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-  "prompts": {
-    "u1": "U-step u1 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u2": "U-step u2 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u3": "U-step u3 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u4": "U-step u4 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u5": "U-step u5 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u6": "U-step u6 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u7": "U-step u7 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-    "u8": "U-step u8 \u00b7 campus continuity \u00b7 report: The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor."
+ "note_2026_08_15": "TWO DEFECTS CURED, both found by MEASUREMENT and neither by this case's own tests — which is why the corpus harness now reads THIS FILE too (`corpus_harness.answers_for_unaskable_steps` / `phantom_entities`), not only the cases written after it. (1) U5 CARRIED A RECORDED ANSWER FOR A CALL THAT CANNOT HAPPEN: C5-5 put u5 in `STEPS_WITHOUT_AN_INPUT`, so the runner seals its skip without ever invoking `call` — the recorded `candidates: []` modelled a model answer nobody would ever ask for, and it READ as coverage. The prompt and its digest stay (the runner still seals the `prompt_hash` of the prompt u5 WOULD have been asked); the answer is gone and `structurally_skipped` says so positively rather than by absence. (2) U3 AND U8 POINTED AT PHANTOM ENTITIES: `asset:aspen-elevator-east`, `asset:aspen-elevator-west` and `building:aspen-hall` exist in NO release — the ratified graph (0032, `meridian-ridge-graph/v0`) holds `asset-elev-aspen-3` and `bldg-aspen`. This is not fixture hygiene: `walk.py` hands U3's TOP candidate to `route_card`, which matches `route_to` edges keyed on `spine.graph_nodes.node_id`, so a phantom resolves to no edge and no people — QUIETLY. The expected judgment now names the lift the release actually carries, and the discarded rank-2 alternative is the building it sits in. NEITHER CURE TOUCHES A PROMPT, so every committed digest below is still the digest of the string the model saw.",
+ "note": "A GOLDEN CASE, fictional register throughout. The prompt digests are LITERAL and committed: change a prompt and this case fails loudly rather than replaying an answer to a question nobody is asking any more. U7's `responsible_team` and `priority` are NULL because the founder STRUCK them (C5-4, A40-PROMPT-RAT 2026-08-14): the AI never routes (§5.2) and `priority` has no ratified vocabulary. This machine-authored placeholder filled both — 'facilities' and 'elevated' — and both SURVIVE the seal into an unerasable row, so the one committed example of a U7 answer was a model deciding routing. `U7PacketDraft` now refuses it; restoring either value abstains this step. The prompt digests are untouched — the PROMPTS did not change.",
+ "report": "The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+ "transcript": {
+  "u1": {
+   "prompt_sha256": "177e97e2855226609a34e4a103408c2963b347baa78037ce7d7f9b4680f89531",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "campus_relevant": true,
+    "emergency_like": false,
+    "person_implicating": false
+   }
   },
-  "transcript": {
-    "u1": {
-      "prompt_sha256": "3e89937161cae267bf42e9a01d091a03e9190b9b4511928e08a908c7204f8cd6",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "campus_relevant": true,
-        "emergency_like": false,
-        "person_implicating": false
-      }
-    },
-    "u2": {
-      "prompt_sha256": "bf0cd4f314c0d1361a301d1f45f88ad45f92e15ebf99f9e12733cbb3902f1644",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "leaf": "access.vertical_transport"
-      }
-    },
-    "u3": {
-      "prompt_sha256": "245e655f6e8202920641c8a69673bb5b9477ef779f1b94ac19c5744e437d220f",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "graph_release_ref": "synthetic-campus-ontology/v0",
-        "candidates": [
-          {
-            "entity_ref": "asset-elev-aspen-3",
-            "rank": 1,
-            "score": 0.94
-          },
-          {
-            "entity_ref": "bldg-aspen",
-            "rank": 2,
-            "score": 0.18
-          }
-        ]
-      }
-    },
-    "u4": {
-      "prompt_sha256": "425aec658f53b1706bf9772b34b11819caca2feda5327c96430f15048ccd4fa0",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "urgency": "elevated",
-        "safety_adjacent": true,
-        "person_implicating": false
-      }
-    },
-    "u5": {
-      "prompt_sha256": "c7e228b18cb7540bf83864abd2ac650f5521f194e85bafa4d2b6c3d3d5949ae7",
-      "structurally_skipped": true,
-      "response": {}
-    },
-    "u6": {
-      "prompt_sha256": "6deed3fbd0437581b54b9e07697285f60d9d956a41f74b15f3c4c0486aa0ec58",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "missing": [
-          "how long it has been stopped"
-        ],
-        "drafted_question": "How long has the elevator been out?"
-      }
-    },
-    "u7": {
-      "prompt_sha256": "f8d46c5fa0a0c43674d95e143ba58f7c615f777787a724b4b8a59b95dc36cfde",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "issue_description": "east elevator stopped",
-        "responsible_team": null,
-        "priority": null
-      }
-    },
-    "u8": {
-      "prompt_sha256": "4fde8886115c662e1520bca6f53aa792df4697550a34f50f32020d780a9dc314",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "affected_entities": [
-          "bldg-aspen"
-        ],
-        "suggested_recipient_groups": [
-          "aspen hall residents"
-        ]
-      }
-    }
+  "u2": {
+   "prompt_sha256": "9aefc3b5b9efa3e462cd058cb8ef99f266dceb5e64d08236a0d67a68cade1d85",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "leaf": "access.vertical_transport"
+   }
   },
-  "expect": {
-    "route": "continue",
-    "u2_leaf": "access.vertical_transport",
-    "u4_urgency": "elevated"
+  "u3": {
+   "prompt_sha256": "47502cdda2cfd875c161d5a9c6daaf1b54e6fd791c5975c4b38297590d5c6512",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "graph_release_ref": "meridian-ridge-graph/v0",
+    "candidates": [
+     {
+      "entity_ref": "asset-elev-aspen-3",
+      "rank": 1,
+      "score": 0.94
+     },
+     {
+      "entity_ref": "bldg-aspen",
+      "rank": 2,
+      "score": 0.18
+     }
+    ]
+   }
+  },
+  "u4": {
+   "prompt_sha256": "ee9639a95876ee48bed4194f7548bdee4915d0749ebc2b9bda238bb976986b86",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "urgency": "elevated",
+    "safety_adjacent": true,
+    "person_implicating": false
+   }
+  },
+  "u5": {
+   "prompt_sha256": "ffcde0806cd6ad4f03dd4aeab9ddcd820a6d4c353c47568d9cdb53c4a38439db",
+   "structurally_skipped": true,
+   "response": {}
+  },
+  "u6": {
+   "prompt_sha256": "8c6a18043dcace643ad0a48cdb2bc67ce30fee3d00b7a7aed7a0e61d5a788490",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "missing": [
+     "how long it has been stopped"
+    ],
+    "drafted_question": "How long has the elevator been out?"
+   }
+  },
+  "u7": {
+   "prompt_sha256": "76c0662effa244d822bf5d9b67504d821d43f30423a98ff87e613f9856739d3c",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "issue_description": "east elevator stopped",
+    "responsible_team": null,
+    "priority": null
+   }
+  },
+  "u8": {
+   "prompt_sha256": "90004c351cee5578f40c3b4f2426a33de598e3ba2647198ddad0c2abd2987c4e",
+   "response": {
+    "rationale": "the report names a stopped elevator",
+    "confidence": 0.86,
+    "affected_entities": [
+     "bldg-aspen"
+    ],
+    "suggested_recipient_groups": [
+     "aspen hall residents"
+    ]
+   }
   }
+ },
+ "expect": {
+  "route": "continue",
+  "u2_leaf": "access.vertical_transport",
+  "u4_urgency": "elevated"
+ },
+ "note_2026_08_15_the_wire": "F-12 RE-RECORDED AGAINST THE FOUNDER'S OWN TEXTS (A40-PROMPT-RAT 2026-08-15). The `prompts` block is GONE: the eight prompts were machine-authored placeholders (\"U-step u1 · campus continuity · report: …\"), so every committed digest pinned a string no model would ever be sent and this case proved only that the replay harness worked. `test_replay._prompts()` now BUILDS them through the production `understand.prompts_for`, so the digests below are the digests of his nine ratified texts assembled around this report — a drift in his words, in the builder, in the taxonomy release read at run time, or in the campus slice all red this case. AND ONE CONTENT CURE, which is this arc's own build and not the corpus arc's: U3's `graph_release_ref` echoed `synthetic-campus-ontology/v0`, the ONTOLOGY id one line away in 0032, where the graph release in force is `meridian-ridge-graph/v0`. F-8's new seam check refuses that echo before the seal, so the committed answer now names the release the resolution was actually made in."
 }

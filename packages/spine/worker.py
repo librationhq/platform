@@ -210,6 +210,7 @@ import signal
 import time
 from collections import namedtuple
 from datetime import datetime, timezone
+from functools import partial
 
 import psycopg
 
@@ -226,17 +227,22 @@ from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth)
 from packages.spine.understand.pipeline import BUDGETS
+from packages.spine.understand.prompts import prompts_for as ratified_prompts
 from packages.spine.understand.router import PROVIDERS, build_call
 from packages.spine.walk import understand_and_route
 
 log = logging.getLogger(__name__)
 
 #: The un-defaultable inputs `run_pipeline` demands, as ONE argument.
-#: `prompts_for(card_id) -> {step: prompt}` is a CALLABLE for the same
-#: reason `model_for` is: a single fixed dict would send one prompt for
-#: every report on the campus, which is a stub wearing the pipeline's
-#: clothes. No prompt text exists in `packages/` today (measured), so the
-#: builder that fills this is owed and this seam is where it lands.
+#: `prompts_for(conn, card_id, step, card_so_far)` is the seam founder
+#: ruling **P-1** named (`A40-PROMPT-RAT 2026-08-15`) — PER STEP, so
+#: `_round_prompts` can hand each step the card so far. It is a CALLABLE
+#: for the same reason `model_for` is: a single fixed dict would send one
+#: prompt for every report on the campus, which is a stub wearing the
+#: pipeline's clothes. **The text it assembles is HIS now**
+#: (`understand/prompts.py`, the nine ratified texts); the CONNECTION is
+#: the first argument because the builder reads the report, the release and
+#: the graph, and `main` assembles this bundle on a connection it closes.
 #: `window_at(now) -> str` is a CALLABLE for a sharper reason than either of
 #: its siblings, and a door named it: the mind is assembled ONCE, at boot, and
 #: a calendar window is definitionally time-varying. A frozen string would be
@@ -334,7 +340,17 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             walked = understand_and_route(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 call=understanding.call,
-                prompts=understanding.prompts_for(card_id),
+                # **THE SEAM, NAMED — founder ruling P-1** (`A40-PROMPT-RAT
+                # 2026-08-15`): `prompts_for(card_id, step, card_so_far)`,
+                # PER STEP. This line is the whole wiring: `_round_prompts`
+                # asks it at the top of every round with the claims the
+                # PRIOR rounds committed, so §5.1's "Card so far" column
+                # stops being a promise. The connection is bound here and
+                # not in the bundle because `main` assembles the mind on a
+                # connection it then CLOSES.
+                prompts=partial(understanding.prompts_for, conn, card_id,
+                                taxonomy_release=understanding
+                                .taxonomy_release),
                 input_refs=input_refs, model_for=understanding.model_for,
                 taxonomy_release=understanding.taxonomy_release,
                 calendar_window=understanding.window_at(now), now=now,
@@ -772,8 +788,7 @@ def _taxonomy_release_in_force(conn) -> str | None:
     return row[0] if row else None
 
 
-def understanding_gaps(conn, *, model=None, prompts_for=None,
-                       window_at=None) -> list[str]:
+def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
     """Which of the mind's lawful ingredients are missing, BY NAME.
 
     Public and named because §8.4's honest visibility is the whole shape of
@@ -791,14 +806,15 @@ def understanding_gaps(conn, *, model=None, prompts_for=None,
         committed file may hold it (`SPINE_SESSION_SECRET`'s law, applied
         identically: *"a shipped default secret is a signing key anyone can
         forge against"*).
-      * **`prompts`** — `prompts_for(card_id) -> {step: prompt}`. **There is
-        no prompt text anywhere in `packages/` and none in the database**
-        (measured at this tip: `spine.ai_runs` stores a `prompt_hash`, never
-        a prompt). Writing eight is not a gap a machine may fill: the prompt
-        is what the model is TOLD about a real person's report, it must carry
-        the report's own text (which is why the seam is a callable and not a
-        dict), and `pii.assert_no_person_data` fires on it before the card
-        moves. §11-A40, for his hand.
+      * **`prompts` — NO LONGER A GAP, AND THAT IS THE ONE ITEM ON THIS LIST
+        A MACHINE COULD NEVER HAVE CLOSED FOR ITSELF.** It stood here
+        because *"the prompt is what the model is TOLD about a real person's
+        report"* and no text existed anywhere in `packages/`. He wrote nine
+        (`A40-PROMPT-RAT 2026-08-15`, all ratified as drafted), they are
+        `understand/prompts.py`, and `assemble_understanding` now DEFAULTS to
+        the builder that assembles them. A caller may still pass its own —
+        every witness does — but `None` no longer means "missing"; it means
+        "use his".
       * **`model`** — `(model_id, model_version)`, sealed into immutable
         `ai_runs` rows. **`router.py` already ruled where this comes from:**
         *"per-step model choice and per-(provider,model) prices are
@@ -821,13 +837,17 @@ def understanding_gaps(conn, *, model=None, prompts_for=None,
         this tip: `issue-taxonomy/v0` IS ratified (0005, D-058), so the
         assembler READS it instead of asking for it.
 
-    The three arguments default to `None` and `None` is a GAP, never a
-    silent default — the direction that whole class of P1 gets wrong.
+    The two arguments default to `None` and `None` is a GAP, never a silent
+    default — the direction that whole class of P1 gets wrong. **They were
+    three**; `prompts_for` left this signature when his texts landed,
+    because a parameter this function would accept and never read teaches
+    every caller that it matters when it does not (`resolve.py`'s calendar
+    lesson). It lives on `assemble_understanding`, which uses it.
     """
-    return _ingredients(conn, model, prompts_for, window_at)[0]
+    return _ingredients(conn, model, window_at)[0]
 
 
-def _ingredients(conn, model, prompts_for, window_at):
+def _ingredients(conn, model, window_at):
     """`(gaps, release)` — the ratified release read ONCE.
 
     Both callers need the same answer, and asking twice is asking for the two
@@ -838,8 +858,17 @@ def _ingredients(conn, model, prompts_for, window_at):
     gaps = []
     if not os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, "").strip():
         gaps.append(PROVIDERS[HEALTH_PROVIDER].key_env)
-    if prompts_for is None:
-        gaps.append("prompts")
+    # **`prompts` IS GONE FROM THIS LIST — AND SO IS THE ARGUMENT THAT
+    # ANSWERED FOR IT.** The gap was never "somebody must pass a callable";
+    # it was "no prompt text exists anywhere and a machine may not write
+    # one". His nine texts closed it (`A40-PROMPT-RAT 2026-08-15`), so the
+    # assembler defaults to them. `prompts_for` therefore stopped being an
+    # INGREDIENT and became an OVERRIDE — it lives on
+    # `assemble_understanding`, which uses it, and is off this function,
+    # which would only have accepted it and ignored it. This module already
+    # names that shape a lie in a signature (`resolve.py`'s calendar
+    # argument: "a parameter a function takes and does not read teaches
+    # every caller that it matters when it does not").
     if model is None:
         gaps.append("model")
     if release is None:
@@ -897,7 +926,7 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     ratified rows will have) needs a dispatching call over one `build_call`
     per row. One line when the rows exist; not built while they do not.
     """
-    gaps, release = _ingredients(conn, model, prompts_for, window_at)
+    gaps, release = _ingredients(conn, model, window_at)
     if gaps:
         # NAMES, never values: every item here is the NAME of a missing
         # ingredient, and the one that is a secret is named by its variable.
@@ -919,7 +948,11 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
             hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
             max_tokens=MAX_TOKENS_PER_STEP,
             host=host, port=port, tls=host is None),
-        prompts_for=prompts_for,
+        # HIS TEXTS BY DEFAULT (P-1's builder). A witness may still hand in
+        # its own — a scripted provider needs a prompt it can key a
+        # transcript to — and that override is what keeps every existing
+        # caller working.
+        prompts_for=prompts_for or ratified_prompts,
         model_for=lambda step: model,
         taxonomy_release=release,
         window_at=window_at,

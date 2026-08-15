@@ -193,8 +193,24 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         actor = declared or {
                             "type": "system_job", "ref": "unattributed"}
                         # **WHAT IS REFUSED IS THIS FOLD'S OWN INVENTION,
-                        # NOT A PRODUCER'S DECLARATION** — and the line
-                        # between them was drawn by a witness, not by taste.
+                        # NOT A PRODUCER'S DECLARATION — AND THAT LINE IS
+                        # NOW THE LAW, not a pin awaiting a ruling.**
+                        #
+                        # Founder ruling **P-5**, `A40-PROMPT-RAT
+                        # 2026-08-15`, on whether a human-act literal may
+                        # EVER carry a machine actor: RATIFY TODAY'S LINE —
+                        # refuse invention, fold an explicit declaration.
+                        # The distinction is the one this whole system keeps
+                        # drawing: a machine that GUESSES a human into the
+                        # record is the lie; a machine that RECORDS what a
+                        # producer explicitly declared is the record
+                        # working, and §5.6's confession machinery
+                        # structurally needs a machine-actored correction to
+                        # fold so it can refuse it one layer down.
+                        #
+                        # The line was drawn by a witness before it was
+                        # ruled, and the witness is what the ruling
+                        # ratified.
                         # The first version of this guard also refused an
                         # explicitly `system_job`-typed actor on a human-act
                         # literal, and `test_confession.py`'s sabotage leg

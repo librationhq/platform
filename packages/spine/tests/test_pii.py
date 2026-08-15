@@ -179,12 +179,21 @@ class PiiPipelineTest(unittest.TestCase):
         the pass long after the precondition ran. The guard fires on the
         round that carries it, before that round is submitted.
 
-        **THE RESIDUE IS NAMED, NOT TRADED AWAY:** a card-so-far prompt
-        cannot be seen before the pass starts, so a late breach strands
-        the card in `understanding` instead of leaving it untouched on
-        `received` (the same shape as the unratified-release check, the
-        third door's P2-1). What is NOT given up is the thing the guard
-        exists for — the model is never asked with a dirty prompt.
+        **THE RESIDUE IS NOW CURED, AND THIS WITNESS IS WHAT CAUGHT THE
+        CURE LANDING.** It used to PIN the stranding — *"a late breach
+        strands the card off `received`"* — as a named residue. F-11 says
+        why that was never good enough: a card in `understanding` is off
+        its start state so nothing re-runs it, and absent from
+        `triage_review` so `spine.card_triage_signals` — the §5.1a floor's
+        queue — has never heard of it. The report reached us and left the
+        board, silently, which is a safety defect and not a bookkeeping
+        one.
+
+        `run_pipeline` now LANDS the card for a human before re-raising
+        (`_land_for_a_human`), using the shape the spend gate already used.
+        The three things that must all still be true are asserted below:
+        the model was never asked with a dirty prompt, the exception still
+        reaches the caller, and the value is still never echoed.
         """
         calls = []
 
@@ -218,8 +227,29 @@ class PiiPipelineTest(unittest.TestCase):
         self.assertEqual(
             self._scalar("SELECT base FROM spine.cards WHERE tenant_id = %s "
                          "AND card_id = %s", T, self.card),
-            "understanding", "the named residue, pinned so it cannot drift "
-            "silently: a late breach strands the card off `received`")
+            "triage_review",
+            "F-11: a card whose pass died mid-flight must reach a PERSON. "
+            "Left in `understanding` it is off its start state so nothing "
+            "re-runs it, and out of the §5.1a floor's queue so nobody ever "
+            "sees it — the report reached us and left the board")
+        # `triage_review` IS the queue's own predicate — `console.queue` and
+        # `order.py` both filter cards on that base, so landing there is
+        # what "an operator can see it" means. (`spine.card_triage_signals`
+        # is owned by `spine_console_owner` and reads EMPTY from this
+        # session whatever the card's state, so it is not a reader this
+        # witness can assert through — measured, not assumed.)
+        #
+        # AND IT IS EXPLAINED. §5.7: a card that moved with no event is an
+        # unexplained state change in an append-only system. The payload
+        # names the exception's TYPE — never its message, and never a
+        # `cause`, because none of the nine means "this pass could not be
+        # assembled" and minting the tenth is his (P-4's shape).
+        self.assertEqual(
+            self._scalar(
+                "SELECT payload->>'build_failed' FROM spine.event_staging "
+                "WHERE card_id = %s AND literal = "
+                "'understand.pipeline_degraded'", self.card),
+            "PersonalDataInPrompt")
 
     def test_clean_fictional_prompts_reach_the_model(self):
         """The mirror: a fictional-register prompt is not a breach, so the

@@ -467,7 +467,7 @@ _SCAFFOLD: dict[str, dict] = {
     "u1": {"campus_relevant": True, "emergency_like": False,
            "person_implicating": False},
     "u2": {"leaf": "access.entrance"},
-    "u3": {"graph_release_ref": "synthetic-campus-ontology/v0",
+    "u3": {"graph_release_ref": "meridian-ridge-graph/v0",
            "candidates": [{"entity_ref": "asset-opener-aspen-w", "rank": 1,
                            "score": 0.92},
                           {"entity_ref": "entr-aspen-west", "rank": 2,

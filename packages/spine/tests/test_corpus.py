@@ -347,12 +347,18 @@ class TheGoldenCaseIsUnderTheSameGuards(unittest.TestCase):
         """
         self.assertEqual(
             H.answers_for_unaskable_steps("golden", self.responses), [])
-        # The prompt and its DIGEST stay — the runner still seals the
-        # `prompt_hash` of the prompt u5 would have been asked, so a
-        # transcript that dropped the entry would break the preflight and
-        # lose a real pin.
+        # The DIGEST stays — the runner still seals the `prompt_hash` of the
+        # prompt u5 would have been asked, so a transcript that dropped the
+        # entry would break the preflight and lose a real pin.
+        #
+        # **THE `prompts` BLOCK IS GONE, AND THAT IS F-12'S LANDING.** It
+        # held eight machine-authored placeholders; the prompts are now
+        # BUILT by `understand.prompts_for` from the founder's nine ratified
+        # texts (`A40-PROMPT-RAT 2026-08-15`), so what is committed is the
+        # digest of what a model would really be asked rather than a string
+        # nobody would ever send.
         blob = json.loads(GOLDEN_CASE.read_text())
-        self.assertIn("u5", blob["prompts"])
+        self.assertNotIn("prompts", blob)
         self.assertIn("prompt_sha256", blob["transcript"]["u5"])
         self.assertTrue(blob["transcript"]["u5"]["structurally_skipped"],
                         "the skip must be said POSITIVELY — an empty "

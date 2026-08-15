@@ -91,11 +91,16 @@ class Prompt(NamedTuple):
 
     **A BARE `str` STAYS LAWFUL AND MEANS EXACTLY WHAT IT ALWAYS MEANT**
     — one user turn, no system turn. That is the honest state of every
-    caller that has not been given a standing instruction to send, and
-    the eight prompt texts are still the founder's to write
-    (`PROMPTS_RATIFICATION.md`). Nothing in this repo constructs a
-    `Prompt` in production yet; the shape is what `prompts_for` will
-    fill.
+    caller that has not been given a standing instruction to send.
+
+    **AND THE SHAPE IS FILLED NOW.** The eight prompt texts were *"still
+    the founder's to write"* when this was written; he wrote nine
+    (`A40-PROMPT-RAT 2026-08-15`, all ratified as drafted).
+    `understand/prompts.py::prompts_for` constructs this type in
+    production, with the standing instruction in `system` and the step
+    turn + the card so far + the report in `user` — so the injection
+    boundary this type exists to make structural is now a boundary with
+    real text on both sides of it.
     """
 
     system: str

@@ -39,7 +39,7 @@ def _claim(step, **over):
         # of this fixture did neither, which is the "guessed entity"
         # §5.1 forbids, read from the other side. A clear winner keeps
         # these tests about what they name.
-        "u3": {**base, "graph_release_ref": "synthetic-campus-ontology/v0",
+        "u3": {**base, "graph_release_ref": "meridian-ridge-graph/v0",
                "candidates": [
                    {"entity_ref": "building:aspen-hall", "rank": 1,
                     "score": 0.92},
@@ -2452,7 +2452,7 @@ class DegradedLandingTest(unittest.TestCase):
             "low confidence": lambda step: _claim(step, confidence=0.1)
                               if step == "u2" else _claim(step),
             "no_match": lambda step: (
-                _claim(step, candidates=[], graph_release_ref="no_match")
+                _claim(step, candidates=[])
                 if step == "u3" else _claim(step)),
             "u1 gated": lambda step: (
                 _claim(step, campus_relevant=False)

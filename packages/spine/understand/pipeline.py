@@ -61,6 +61,7 @@ from packages.spine.understand.contracts import (
     Abstained, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
 )
 from packages.spine.pii import assert_no_person_data
+from packages.spine.understand.prompts import graph_release_in_force
 from packages.spine.understand.runs import Prompt, parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
@@ -137,17 +138,31 @@ ROUNDS: tuple[tuple[str, ...], ...] = (
 STEPS_WITHOUT_AN_INPUT: frozenset[str] = frozenset({"u5"})
 
 #: The machine token the structural skip seals. **`failure_kind` AND NOT A
-#: NEW `cause`, deliberately.** None of the nine ratified causes means "we
-#: chose not to ask": `not_dispatched` is the nearest — it is the one that
-#: says the step never left this process, it never feeds the breaker, and
-#: it is honest that the failure is OURS and not the wire's — but its own
-#: docstring says the only way to reach it is the OS refusing a thread, so
-#: it carries the smell of a failure. Minting the word that would say this
-#: exactly is a ratified-vocabulary act and is HIS (flagged, not invented).
-#: Meanwhile `failure_kind` is by construction "a word this repo chose", a
-#: model may never write one (`parse_response` refuses that), and it
-#: SURVIVES the seal — so the unerasable row is unambiguous today about
-#: which of the two `not_dispatched` means.
+#: NEW `cause` — AND THAT PAIR IS NOW RULED SUFFICIENT, NOT RESIDUE.**
+#:
+#: Founder ruling **P-4**, `A40-PROMPT-RAT 2026-08-15`: the structural-skip
+#: pair (`not_dispatched` + `no_recall_producer`) is RULED SUFFICIENT and is
+#: pinned here as a RULING rather than as an owed word. No tenth `cause` is
+#: minted. The sheet framed both shapes and he took this one, so what stood
+#: here as *"flagged, not invented"* is now settled.
+#:
+#: The reasoning that earned it, kept because it is what the ruling ratified:
+#: none of the nine causes means "we chose not to ask". `not_dispatched` is
+#: the nearest — it says the step never left this process, it never feeds the
+#: breaker, and it is honest that the failure is OURS and not the wire's —
+#: but its own docstring says the only way to reach it is the OS refusing a
+#: thread, so it carries the smell of a failure. `failure_kind` is by
+#: construction "a word this repo chose", a model may never write one
+#: (`parse_response` refuses that), and it SURVIVES the seal — so the
+#: unerasable row is unambiguous today about which of the two
+#: `not_dispatched` means.
+#:
+#: **WHAT THE RULING KEEPS, STATED SO IT IS NOT DISCOVERED LATER:** the
+#: readers carry the discrimination. `_structurally_skipped` is consulted at
+#: three call sites in this file, and `card_triage_signals` matches
+#: `not_dispatched` inside §5.1a(iv)'s outage set — the exclusion the pair
+#: needs. A minted word would have collapsed those into the vocabulary; his
+#: ruling is that the exclusions are the acceptable price of not minting one.
 NO_INPUT_KIND = "no_recall_producer"
 #: His own sentence for the seal, from the ruling.
 NO_INPUT_DETAIL = "no candidate list was available"
@@ -663,19 +678,27 @@ def _may_be_in_danger(claims: dict) -> bool:
     clarify voice on most of the board is not the ruling; it is the
     ruling over-read. The line is danger, not proximity to safety.
 
-    **AN ABSTAINED U4 READS AS "NOT DANGER" HERE, AND THAT FORK IS
-    FLAGGED, NOT SETTLED.** `getattr` yields False for a step that never
-    answered, so a pass whose U4 failed still permits a question. The
-    house has a precedent pointing the other way —
-    `contracts.person_implicating` returns `None` for "no machine
-    determination exists" and says a caller "must treat `None` as 'ask a
-    human', never as 'no'" — and it is a REAL fork, not a detail. What
-    it costs is bounded and measured: U1 abstaining gates the pass
+    **AN ABSTAINED U4 READS AS "NOT DANGER", AND THAT IS A RULING NOW —
+    NOT A RESIDUE.** Founder ruling **P-3**, `A40-PROMPT-RAT 2026-08-15`:
+    the reading stays NARROW. `getattr` yields False for a step that
+    never answered, so a pass whose U4 failed still permits a drafted
+    question, and that is the settled behaviour rather than an unclosed
+    fork.
+
+    **WHY THE WIDE READING WAS REFUSED, in his own terms.** It would
+    silence the clarify question on EVERY degraded pass — a behaviour
+    nobody ruled, costing the reporter a useful question on exactly the
+    cards where the machine is already weakest. The exposure of the
+    narrow reading is bounded and measured: U1 abstaining gates the pass
     before U6 runs at all, so the only reachable case is U4 abstaining,
     which already marks the pass degraded and routes the card to a named
-    human. Choosing the wider reading would refuse a drafted question on
-    every degraded pass, which is a behaviour nobody ruled. The narrow
-    reading changes nothing that exists; the wide one is his to order.
+    human who sees the drafted question before it is ever approved.
+
+    **AND THE `person_implicating` PRECEDENT IS NOT THE SAME SHAPE**,
+    which is why it does not govern here. There, `None` decides a SHIELD
+    with no human in the loop, so it must fail safe on its own; here a
+    named human approves every clarify send, and the fail-safe is the
+    person, not the predicate.
     """
     u1, u4 = claims.get("u1"), claims.get("u4")
     return bool(getattr(u1, "emergency_like", False)
@@ -721,6 +744,49 @@ def _no_question_when_they_may_be_in_danger(step, output, claims):
         detail="a clarifying question is the wrong act when the report "
                "carries a danger signal (C5-6): this needs a person now, "
                "not a question later")
+
+
+def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
+    """F-8's one line at the U3 seam, and it closes an UNVERIFIED ECHO.
+
+    `U3Resolution.graph_release_ref` exists because §5.1 says *"resolution
+    records the graph version used"* — and until now nothing compared it to
+    anything. The committed golden case echoed
+    `synthetic-campus-ontology/v0` (the ONTOLOGY id) while the graph
+    release in force was `meridian-ridge-graph/v0`, and every gate was
+    green: an unerasable row recording which graph a resolution was made
+    against, recording the wrong one.
+
+    **THE REFUSAL SHAPE IS THE NEIGHBOURS', NOT A NEW ONE.**
+    `parse_response` already refuses a U2 leaf outside the ratified release
+    with `invalid_output`, and `_no_question_when_they_may_be_in_danger`
+    already refuses a U6 answer with `invalid_output` +
+    `failure_kind`. Both are verdicts ON THE ANSWER — not facts about the
+    wire, the runner or the budget — and both are excluded BY NAME from
+    §5.1a(iv)'s outage set, which is right here too: a model naming the
+    wrong release is not a provider outage and must not floor an LEP card.
+
+    **THE ECHOED VALUE IS NOT REPEATED INTO `detail`**, for the reason
+    `parse_response` gives when it refuses an invented leaf: those are
+    model-authored bytes and this module has nowhere shreddable to keep
+    them. The release IN FORCE is ours and is named instead, which is the
+    half an operator actually needs.
+
+    **`in_force is None` SKIPS, and that is not a hole.** An unseeded
+    campus has no graph to verify against; `spend.py`'s law for a missing
+    ceiling row is the same one — *"the absence of a rule is not a rule"*
+    — and the campus list U3 was shown was empty, so the pass reaches an
+    operator through §5.1's ambiguity gate anyway.
+    """
+    if step != "u3" or isinstance(output, Abstained) or in_force is None:
+        return output
+    if output.graph_release_ref == in_force:
+        return output
+    return Abstained(
+        cause="invalid_output", failure_kind="graph_release_mismatch",
+        detail="U3 named a graph release that is not the one in force "
+               f"({in_force!r}); a resolved entity is only meaningful "
+               "against the release it was resolved in")
 
 
 def _gated(claims: dict) -> bool:
@@ -958,10 +1024,74 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     them.
     """
     with _card_lease(conn, tenant_id, card_id):
-        return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
-                         call=call, prompts=prompts, input_refs=input_refs,
-                         model_for=model_for,
-                         taxonomy_release=taxonomy_release, health=health)
+        try:
+            return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
+                             call=call, prompts=prompts,
+                             input_refs=input_refs, model_for=model_for,
+                             taxonomy_release=taxonomy_release, health=health)
+        except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
+            _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
+            raise
+
+
+def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
+    """**A PASS THAT DIED MID-FLIGHT MUST NOT LEAVE THE CARD STRANDED.**
+
+    F-11, and the third door's P2-1 with it — ONE guard, because both are
+    the same defect reached by different doors. `enter_understanding`
+    commits the card to `understanding` (autocommit) before anything below
+    it can fail, and two things below it can:
+
+      * `load_release` on an unratified release — *"off its start state,
+        never in `triage_review`, absent from the §5.1a floor queue, with
+        no event and no signal"*, this module's own words, measured by a
+        door and open since;
+      * `_round_prompts` on a CARD-SO-FAR source — the PII precondition
+        cannot run up front when a prompt does not exist until its round,
+        so a dirty prompt raises mid-pass. `test_pii` pinned that stranding
+        as a named residue rather than a cure.
+
+    A stranded card is the worst state this pipeline can produce: it is not
+    on `received`, so nothing re-runs it; it is not in `triage_review`, so
+    `triage_order` — the §5.1a floor's queue — has never heard of it. The
+    report reached us and then left the board. **Silently**, which is the
+    part that makes it a safety defect rather than a bug.
+
+    **THE CURE IS THE SHAPE THE SPEND GATE ALREADY USES**, named in its own
+    comment fifty lines down (*"the seal below moves it on to
+    `triage_review` rather than stranding it in `understanding` — the very
+    trap the unratified-release line above still falls into"*): seal
+    `pipeline_degraded`, move the card, put it in front of a person. Not a
+    new mechanism — the one that was already right, applied where it was
+    missing.
+
+    **AND THE RAISE STILL HAPPENS.** This lands the CARD; the caller still
+    receives the exception, because a prompt carrying real person-data is
+    *"a bug to fix loudly"* and swallowing it here would trade a stranded
+    card for a silent breach. `worker._understand` already catches per card
+    and carries the reason out in the beat.
+
+    **BEST-EFFORT BY CONSTRUCTION, AND IT CANNOT LIE.** Suppressed because
+    the original exception is the one worth having, and because the landing
+    is a compare-and-swap on `understanding`: a card that never left
+    `received` (every DICT-source caller, whose precondition raises before
+    `enter_understanding`) matches no row, `_seal_pipeline` raises, and the
+    whole transaction — the staged event included — rolls back. Nothing is
+    recorded about a pass that never started.
+
+    **WHAT IS NOT MINTED HERE.** No `cause` word: all nine mean *the wire
+    failed*, *the runner failed* or *the budget stopped us*, and none of
+    them means *this pass could not be assembled*. That is P-4's shape
+    exactly, and minting the word is HIS act — so the payload names the
+    exception's TYPE under its own key and the `cause` list stays empty.
+    **FLAGGED, not guessed.** The type name only: an exception's MESSAGE
+    can carry row content, and `PersonalDataInPrompt` is value-free by
+    design precisely because the rest are not.
+    """
+    with contextlib.suppress(Exception):
+        _seal_pipeline(conn, tenant_id, card_id,
+                       "understand.pipeline_degraded", [], [],
+                       gated=False, route="triage_review", build_failed=why)
 
 
 def _run_pass(conn, *, tenant_id: str, card_id: str, call,
@@ -1031,6 +1161,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # docketed as the third door's P2-1. What this line buys is the
     # `ai_runs` rows, which is real and is all it buys.
     leaves = load_release(conn, taxonomy_release)
+    # F-8: the release U3 will be SHOWN, read ONCE, so the seam can hold its
+    # echo to it. Read from the same module that pastes the campus list into
+    # the prompt — one reader, so the id the model is given and the id the
+    # seam demands back can never be two different answers.
+    graph_release = graph_release_in_force(conn)
 
     # BEFORE ANY MODEL CALL — THE SPEND CEILING. A pass that would push
     # this tenant's calendar-month model spend to or past the ratified
@@ -1140,6 +1275,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # holds both U6's answer and the earlier rounds' claims.
             output = _no_question_when_they_may_be_in_danger(
                 step, output, claims)
+            # F-8, at the same seam and for the same reason: this is the
+            # last point before the row is sealed, and the row cannot be
+            # repaired.
+            output = _the_graph_release_must_be_the_one_in_force(
+                step, output, graph_release)
             # The dispatched step's slot is still in `pending` and carries
             # the provider's token usage; a skipped/abstained step has no
             # slot and no tokens (NULL). This is what makes the spend
@@ -1275,7 +1415,7 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
 
 
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
-                   gated, route):
+                   gated, route, build_failed: str | None = None):
     # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
     # the constant "abstention" — "the pipeline degraded because a step
     # abstained" — a tautology in the one slot that matters: §5.1a(iv)
@@ -1298,6 +1438,12 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                "_actor": {"type": "system_job", "ref": "understand.pipeline"}}
     if causes:
         payload["cause"] = causes
+    if build_failed:
+        # `_land_for_a_human`'s only word: the pass could not be assembled.
+        # An exception TYPE, never its message, and never a `cause` — the
+        # nine ratified causes all mean something ELSE went wrong, and
+        # minting a tenth is his (P-4's shape).
+        payload["build_failed"] = build_failed
     # §5.7 ATOMICITY: the domain mutation and its proof-event staging row
     # commit in ONE transaction. A card that moved with no event is an
     # unexplained state change in an append-only system; an event for a

@@ -1,0 +1,456 @@
+# THE WIRE · THE NINE RATIFIED TEXTS, AND THE BUILDER THAT ASSEMBLES THEM.
+#
+# **THE GUARD IS THE POINT, AND IT IS THE A35 LEXICON-GUARD PATTERN AIMED AT
+# THE GRAVEST PROSE IN THE REPO.** `PROMPTS_RATIFICATION.md` carries ten
+# fenced `text` blocks the founder ratified on 2026-08-15 — the standing
+# instruction, the REPORT block's shape, and the eight step turns. This
+# module re-extracts every one of them from the sheet and holds
+# `understand/prompts.py`'s strings BYTE-EQUAL to what he ruled.
+#
+# Without it a ratification means nothing one commit later, and it would fail
+# SILENTLY: the model would be asked a question he never approved, the answer
+# would route a real person's report, and `spine.ai_runs` would seal the
+# digest of the drifted string into a row that forbids repair. Nothing else
+# in this repo could notice — the pipeline validates the ANSWER's shape and
+# has no opinion whatever about the question.
+#
+# What each class asserts, and why each is a different failure:
+#
+#   1. THE TEXTS — every string byte-equal to its block, and the set TOTAL
+#      (exactly ten, in the sheet's own order). A word changed here goes RED
+#      naming the text; a block ADDED to the sheet with no seat in code goes
+#      RED too, because a ratified text nothing carries is a ruling that
+#      never landed.
+#   2. THE SLOTS — the two bracketed spans he ratified AS SLOTS are still
+#      literal substrings of their texts, and the assembled prompt carries
+#      NO bracket. A slot that silently stopped matching would ship the
+#      literal words "[the 37 words of issue-taxonomy/v0…]" to a model.
+#   3. THE SHAPE — `render_report` reproduces `REPORT_BLOCK_EXAMPLE` byte
+#      for byte from the golden case's own four values. A stored template
+#      nothing renders is a shape free to drift from the prompt it claims
+#      to describe.
+#   4. THE SLICE (F-7) — the campus list is the 12 place/asset nodes of the
+#      graph release in force, never routing's furniture, and the
+#      NAMEABLE/FURNITURE partition is TOTAL over the ratified ontology's
+#      entity types.
+#   5. THE ASSEMBLY (P-1) — per step, with the card so far rendered as
+#      CLAIMS and its prose withheld.
+import datetime
+import pathlib
+import re
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.understand import prompts as P  # noqa: E402
+from packages.spine.understand.contracts import (  # noqa: E402
+    Abstained, STEPS, U1Relevance, U3Resolution, U5Duplicates)
+from packages.spine.understand.runs import Prompt  # noqa: E402
+
+T = db_util.TENANT
+REPO = pathlib.Path(__file__).resolve().parents[3]
+SHEET = REPO / "PROMPTS_RATIFICATION.md"
+
+#: The sheet's ten `text` blocks, in document order, named. The ORDER is the
+#: pin: §2's standing instruction, the user-turn REPORT shape, then §3's
+#: eight in the DAG's own order.
+IN_ORDER = ("standing_instruction", "report_block") + STEPS
+
+#: The twelve ids the sheet names as *"the node ids a report could name"*,
+#: measured from migration 0032 rather than trusted from the prose.
+THE_TWELVE = (
+    "asset-elev-aspen-3", "asset-hvac-cedar", "asset-lighting-quad",
+    "asset-opener-aspen-w", "bldg-aspen", "bldg-cedar", "campus-meridian",
+    "entr-aspen-west", "floor-aspen-2", "route-quad-crossing",
+    "space-aspen-lobby", "zone-north")
+
+
+def ratified_blocks() -> list[str]:
+    """The sheet's fenced `text` blocks, verbatim, in document order."""
+    return re.findall(r"^```text\n(.*?)^```$", SHEET.read_text(),
+                      re.S | re.M)
+
+
+class TheRatifiedTextsMayNotDrift(unittest.TestCase):
+    """His words, held to his sheet. No container, no network."""
+
+    def test_every_text_is_BYTE_EQUAL_to_the_block_he_ratified(self):
+        blocks = ratified_blocks()
+        self.assertEqual(
+            len(blocks), len(IN_ORDER),
+            "PROMPTS_RATIFICATION.md carries a different number of ratified "
+            "texts than the code seats. A block ADDED to the sheet with no "
+            "seat is a ruling that never landed; one REMOVED is a text the "
+            "code still sends")
+        for name, block in zip(IN_ORDER, blocks):
+            with self.subTest(text=name):
+                self.assertEqual(
+                    P.RATIFIED_TEXTS[name], block,
+                    f"THE RATIFIED TEXT {name!r} HAS DRIFTED FROM THE SHEET. "
+                    "These words are the founder's (A40-PROMPT-RAT "
+                    "2026-08-15) and a machine may not edit them: the prompt "
+                    "is what a model is TOLD about a real person's report. "
+                    "Change PROMPTS_RATIFICATION.md by his hand and re-seat "
+                    "the module in the same act, or restore the text")
+
+    def test_the_module_carries_HIS_CITE_and_the_sheet_carries_it_too(self):
+        """An uncited prompt has no standing (the sheet's own law 3)."""
+        self.assertEqual(P.CITE, "A40-PROMPT-RAT 2026-08-15")
+        self.assertIn(P.CITE, SHEET.read_text())
+
+    def test_the_domain_is_TOTAL_no_text_is_carried_that_he_never_ruled(self):
+        self.assertEqual(sorted(P.RATIFIED_TEXTS), sorted(IN_ORDER))
+        self.assertEqual(sorted(P.STEP_TURNS), sorted(STEPS),
+                         "every U-step needs a text; the runner builds and "
+                         "HASHES all eight on the spend-ceiling path, and "
+                         "u5's is hashed on every card that passes")
+
+    def test_the_two_SLOTS_still_match_their_texts(self):
+        """A slot that stopped matching would ship its own brackets."""
+        self.assertIn(P.TAXONOMY_SLOT, P.STEP_TURNS["u2"])
+        self.assertIn(P.GRAPH_SLOT, P.STEP_TURNS["u3"])
+
+    def test_render_report_REPRODUCES_his_block_byte_for_byte(self):
+        """The shape is not a stored string — it is what the renderer emits.
+
+        Given the golden case's own four values, `render_report` must
+        produce `REPORT_BLOCK_EXAMPLE` exactly. This is what stops the
+        constant and the renderer drifting into two different shapes, one
+        of which nobody reads.
+        """
+        got = P.render_report(
+            received=datetime.datetime(2026, 8, 14, 2, 14, 0,
+                                       tzinfo=datetime.timezone.utc),
+            channel="member_web", verification="authenticated_member",
+            words="The east elevator in Aspen Hall is not moving and a "
+                  "person using a\nwheelchair is waiting on the third floor.")
+        self.assertEqual(got, P.REPORT_BLOCK_EXAMPLE)
+
+    def test_the_standing_instruction_is_the_SYSTEM_turn_and_not_the_users(self):
+        """C5-3/F-1's whole point: the injection boundary is structural.
+
+        A builder that folded the standing instruction into the user turn
+        would put Libration's rules in the same block as a report that may
+        be talking about them — and `prompt_hash` length-frames each half,
+        so the sealed pin would not even record which was which.
+        """
+        self.assertNotIn(P.STANDING_INSTRUCTION[:60],
+                         "".join(P.STEP_TURNS.values()))
+
+
+class TheGraphSliceReadsTheReleaseInForce(unittest.TestCase):
+    """F-7 — the reader nothing in `packages/` had."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def test_the_release_in_force_is_the_GRAPH_release_not_the_ontology(self):
+        """The committed golden echoed `synthetic-campus-ontology/v0` — the
+        ONTOLOGY id — where the graph release is `meridian-ridge-graph/v0`.
+        Two release ids one line apart in 0032, and nothing told them
+        apart."""
+        self.assertEqual(P.graph_release_in_force(self.conn),
+                         "meridian-ridge-graph/v0")
+
+    def test_the_slice_is_TWELVE_of_the_TWENTY_TWO_seeded_nodes(self):
+        """His sheet says twelve; 0032 seeds twenty-two. The other ten are
+        duty seats, escalation policies and calendar windows — routing's
+        furniture, never a thing a report names, and never a line in a
+        prompt that invites a model to name one."""
+        release = P.graph_release_in_force(self.conn)
+        nodes = P.campus_list(self.conn, release)
+        self.assertEqual([n for n, _ in nodes], list(THE_TWELVE))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM graph.nodes WHERE release_id=%s",
+                        (release,))
+            self.assertEqual(cur.fetchone()[0], 22)
+
+    def test_no_DUTY_SEAT_reaches_a_prompt(self):
+        """The sharpest half of the exclusion: every seat node carries a
+        `contact` and a `phone` in its attrs. A campus list that included
+        seats would paste a contact route into the one place §5.2 says a
+        model may never go — and `member_ref`, the ontology's PERSON type,
+        is excluded by the same allow-list."""
+        rendered = P.render_campus_list(
+            "meridian-ridge-graph/v0",
+            P.campus_list(self.conn, "meridian-ridge-graph/v0"))
+        for furniture in ("seat-", "policy-", "cal-"):
+            self.assertNotIn(furniture, rendered)
+
+    def test_the_partition_is_TOTAL_over_the_ratified_ontology(self):
+        """**AN EXCLUSION SHRINKS A DOMAIN, SO BOTH HALVES ARE PINNED.**
+        A release that mints an entity type goes RED here naming it, rather
+        than being silently absent from every U3 prompt on the campus (a
+        thing a report can name that the model is told does not exist) or
+        silently present in one (a person, if the type is people-shaped)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT name FROM spine.ontology_types "
+                        "WHERE release_id = 'synthetic-campus-ontology/v0' "
+                        "  AND kind = 'entity'")
+            types = {r[0] for r in cur.fetchall()}
+        self.assertEqual(
+            sorted(types - (P.NAMEABLE | P.FURNITURE)), [],
+            "the ratified ontology carries an entity type this module has "
+            "never classified — decide whether a report could name it "
+            "(NAMEABLE) or whether it is routing's furniture (FURNITURE); "
+            "leaving it unclassified silently drops it from every U3 prompt")
+        self.assertEqual(
+            sorted((P.NAMEABLE | P.FURNITURE) - types), [],
+            "this module classifies a type the ratified ontology does not "
+            "carry — a rule about a word that cannot arrive")
+
+    def test_an_UNSEEDED_campus_yields_an_EMPTY_list_and_never_raises(self):
+        """`resolve._release_in_force` raises for routing because routing
+        genuinely cannot proceed. A prompt can: U3 is shown nothing,
+        answers `no_match`, and §5.1's ambiguity gate reaches a person.
+        Raising here would strand the card mid-pass instead — F-11's harm,
+        inflicted on a campus whose only fault is being new."""
+        self.assertEqual(P.campus_list(self.conn, None), [])
+        self.assertEqual(P.render_campus_list(None, []), "")
+
+    def test_the_taxonomy_renders_the_37_words_GROUPED_BY_FAMILY(self):
+        from packages.spine.understand.taxonomy import load_release
+        leaves = load_release(self.conn, "issue-taxonomy/v0")
+        self.assertEqual(len(leaves), 37)
+        rendered = P.render_taxonomy(leaves)
+        for leaf in leaves:
+            self.assertIn(f"  {leaf}\n", rendered + "\n")
+        for family in ("access", "condition", "service", "unknown", "utility"):
+            self.assertRegex(rendered, rf"(?m)^{family}$")
+
+
+class ThePromptsAreAssembled(unittest.TestCase):
+    """P-1's seam, driven against a real card and a real release."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def setUp(self):
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (T,))
+            self.card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, content_text, "
+                "received_at, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'authenticated_member', %s, "
+                "'2026-08-14T02:14:00Z', '{}', 'normal')",
+                (T, self.card,
+                 "The east elevator in Aspen Hall is not moving and a person "
+                 "using a\nwheelchair is waiting on the third floor."))
+
+    def _build(self, step, card_so_far=None):
+        return P.prompts_for(self.conn, self.card, step, card_so_far or {},
+                             taxonomy_release="issue-taxonomy/v0")
+
+    def test_every_step_builds_a_TWO_TURN_prompt_carrying_the_report(self):
+        for step in STEPS:
+            with self.subTest(step=step):
+                built = self._build(step)
+                self.assertIsInstance(built, Prompt)
+                self.assertEqual(built.system, P.STANDING_INSTRUCTION)
+                self.assertIn(P.REPORT_BLOCK_EXAMPLE, built.user)
+                self.assertIn(P.STEP_TURNS[step].splitlines()[0], built.user)
+
+    def test_NO_SLOT_BRACKET_ever_reaches_a_model(self):
+        """The failure this catches is a prompt that asks a model to
+        classify against `[the 37 words of issue-taxonomy/v0…]`."""
+        for step in STEPS:
+            with self.subTest(step=step):
+                self.assertNotIn(P.TAXONOMY_SLOT, self._build(step).user)
+                self.assertNotIn(P.GRAPH_SLOT, self._build(step).user)
+
+    def test_U2_carries_the_RELEASE_never_a_list_frozen_into_the_file(self):
+        """`taxonomy.py`'s law, applied to the prompt: a second copy of the
+        vocabulary here is a second source of truth for the release the
+        answer is judged against."""
+        user = self._build("u2").user
+        self.assertIn("access.vertical_transport", user)
+        self.assertIn("unknown", user)
+        for other in ("u1", "u3", "u4", "u6", "u7", "u8"):
+            self.assertNotIn("access.vertical_transport",
+                             self._build(other).user,
+                             "the 37 words ride U2's turn and no other — "
+                             "every token is paid for on every step")
+
+    def test_U3_and_U8_carry_the_CAMPUS_LIST_and_U3_carries_the_release_id(self):
+        u3 = self._build("u3").user
+        self.assertIn("meridian-ridge-graph/v0", u3)
+        self.assertIn("asset-elev-aspen-3 · Aspen elevator 3", u3)
+        u8 = self._build("u8").user
+        self.assertIn("THE CAMPUS LIST", u8)
+        self.assertIn("asset-elev-aspen-3 · Aspen elevator 3", u8)
+
+    def test_the_CARD_SO_FAR_reaches_the_steps_whose_texts_ASK_for_it(self):
+        """**MEASURED AGAINST THE TEXTS, NOT GUESSED.** U6's ratified text
+        names two fields by name — *"if the card shown to you above says
+        emergency_like: true, or an urgency of 'urgent' or 'critical'"* —
+        and the runner ENFORCES exactly that predicate (N-7). If the render
+        did not carry them, his prompt would be teaching a rule against a
+        card the model cannot see, and the model would lose its whole
+        answer to a wall it was never shown."""
+        u1 = U1Relevance(rationale="a stopped lift", confidence=0.86,
+                         campus_relevant=True, emergency_like=True,
+                         person_implicating=False)
+        user = self._build("u6", {"u1": u1}).user
+        self.assertIn("CLAIMS FROM EARLIER STEPS, NOT FACTS", user)
+        self.assertIn('"emergency_like": true', user)
+        self.assertIn('"confidence": 0.86', user)
+
+    def test_the_card_so_far_WITHHOLDS_PROSE_through_the_seals_own_reader(self):
+        """A prior step's `rationale` is a MODEL'S PARAPHRASE of a person's
+        words (W5-1). The store refuses to seal it; there is no better
+        reason to send it back out to another model, and `_withhold_prose`
+        is the same function both sides use so they cannot disagree."""
+        u1 = U1Relevance(rationale="a wheelchair user is waiting upstairs",
+                         confidence=0.86, campus_relevant=True,
+                         emergency_like=False, person_implicating=False)
+        u5 = U5Duplicates(rationale="nothing like it", confidence=0.5,
+                          candidates=[])
+        user = self._build("u7", {"u1": u1, "u5": u5}).user
+        self.assertNotIn("wheelchair user is waiting upstairs", user)
+        self.assertIn("Prose", user)
+
+    def test_a_step_that_DECLINED_is_shown_declining_never_omitted(self):
+        """Absence reads as `false` to a model. U6 asked *"does the card say
+        emergency_like: true"* about a U1 that never answered would silently
+        be told no."""
+        user = self._build(
+            "u6", {"u1": Abstained(cause="transport_error")}).user
+        self.assertIn("u1: declined — transport_error", user)
+
+    def test_U8_is_shown_U3s_RESOLUTION_because_his_text_starts_from_it(self):
+        """*"If an earlier step's resolution is shown to you above, start
+        from it — and treat it as a claim, not a fact."*"""
+        u3 = U3Resolution(rationale="the lift", confidence=0.9,
+                          graph_release_ref="meridian-ridge-graph/v0",
+                          candidates=[{"entity_ref": "asset-elev-aspen-3",
+                                       "rank": 1, "score": 0.93}])
+        user = self._build("u8", {"u3": u3}).user
+        self.assertIn("asset-elev-aspen-3", user)
+        self.assertIn('"rank": 1', user)
+
+    def test_ROUND_ONE_gets_NO_card_so_far_and_says_nothing_about_one(self):
+        self.assertNotIn("THE CARD SO FAR", self._build("u1").user)
+
+    def test_the_prompt_is_STABLE_so_its_sealed_digest_means_something(self):
+        """`ai_runs.prompt_hash` is sealed into a row that forbids repair,
+        and `replay.py` keys every recorded transcript by that digest. A
+        builder whose bytes moved between two passes over one unchanged
+        card would make the golden set unreplayable for no reason at all."""
+        for step in STEPS:
+            self.assertEqual(self._build(step), self._build(step), step)
+
+    def _pipeline(self, u3_release):
+        """The REAL runner, answering U3 with `u3_release` echoed back."""
+        from packages.spine.understand.pipeline import run_pipeline
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            base = {"rationale": "the report names a stopped lift",
+                    "confidence": 0.86}
+            if step == "u1":
+                return {**base, "campus_relevant": True,
+                        "emergency_like": False, "person_implicating": False}
+            if step == "u2":
+                return {**base, "leaf": "access.vertical_transport"}
+            if step == "u3":
+                return {**base, "graph_release_ref": u3_release,
+                        "candidates": [{"entity_ref": "asset-elev-aspen-3",
+                                        "rank": 1, "score": 0.93},
+                                       {"entity_ref": "bldg-aspen",
+                                        "rank": 2, "score": 0.40}],
+                        "no_match": False}
+            if step == "u4":
+                return {**base, "urgency": "elevated",
+                        "safety_adjacent": True, "person_implicating": False}
+            if step == "u6":
+                return {**base, "missing": [], "drafted_question": None}
+            if step == "u7":
+                return {**base, "issue_description": "a lift is stopped",
+                        "responsible_team": None, "priority": None}
+            return {**base, "affected_entities": [],
+                    "suggested_recipient_groups": []}
+
+        return run_pipeline(
+            self.conn, tenant_id=T, card_id=self.card, call=call,
+            prompts=lambda step, so_far: self._build(step, so_far),
+            input_refs=["report:golden"],
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+
+    def test_F8_a_U3_echoing_the_WRONG_release_is_REFUSED_before_the_seal(self):
+        """**F-8 — an unverified echo, closed.** `graph_release_ref` exists
+        because §5.1 says *"resolution records the graph version used"*, and
+        until this seam existed nothing compared it to anything: the
+        committed golden echoed `synthetic-campus-ontology/v0` — the
+        ONTOLOGY id, one line away in 0032 — while the graph release in
+        force was `meridian-ridge-graph/v0`, and every gate stayed green. An
+        unerasable row recording which graph a resolution was made against,
+        recording the wrong one.
+
+        The refusal shape is the neighbours': `invalid_output` +
+        `failure_kind`, a verdict ON the answer, excluded by name from
+        §5.1a(iv)'s outage set — a model naming the wrong release is not a
+        provider outage and must not floor an LEP card. And the echoed
+        value is NOT repeated into `detail`, for the reason
+        `parse_response` gives when it refuses an invented leaf.
+        """
+        out = self._pipeline("synthetic-campus-ontology/v0")
+        u3 = out["claims"]["u3"]
+        self.assertEqual(u3.cause, "invalid_output")
+        self.assertEqual(u3.failure_kind, "graph_release_mismatch")
+        self.assertIn("meridian-ridge-graph/v0", u3.detail)
+        self.assertNotIn("synthetic-campus-ontology/v0", u3.detail,
+                         "the model's own bytes must not be echoed into an "
+                         "unerasable row")
+        self.assertEqual(out["route"], "triage_review",
+                         "a resolution against the wrong release must reach "
+                         "a person, never route a card")
+
+    def test_F8_the_release_the_PROMPT_showed_is_the_one_the_seam_accepts(self):
+        """The mirror, and it is what makes the guard a pair rather than a
+        trap: the id U3 is TOLD to echo (pasted into its slot by the same
+        reader) is the id the seam demands back."""
+        self.assertIn("meridian-ridge-graph/v0", self._build("u3").user)
+        out = self._pipeline("meridian-ridge-graph/v0")
+        self.assertEqual(out["claims"]["u3"].graph_release_ref,
+                         "meridian-ridge-graph/v0")
+        self.assertEqual(out["route"], "continue")
+
+    def test_the_assembled_prompt_is_CLEAN_under_the_PII_guard(self):
+        """The wall the pass puts in front of every prompt, run here so a
+        text that ever gained a real-looking contact fails in the module
+        that owns the text rather than mid-pass on a live card."""
+        from packages.spine.pii import assert_no_person_data
+        for step in STEPS:
+            built = self._build(step)
+            assert_no_person_data({f"{step}.system": built.system,
+                                   f"{step}.user": built.user}, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
