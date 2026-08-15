@@ -313,6 +313,40 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ A43 SEATED + THE LIVE SEAM'S LAST STALE REFUSAL LIFTED (this
+> commit): HIS SENTENCES HAVE THEIR GUARD, AND HIS KEY IS PROVABLY THE
+> ONLY GATE.**
+> **A43 (cite `A43-RAT 2026-08-15`):** Row 1 unified — his two drawn forms
+> untouched, the three he did not draw now `<past-participle> by {name}`
+> (*closed by · refused by · re-admitted by*), witnesses moving WITH the
+> ruling shown verbatim · Row 6's terms clause cut (terms carries
+> permanence; the weight-note keeps the consequence) · 40 sentences carry
+> the cite at the sentence, 9 carrying BOTH his drawn clause's L-cite and
+> the ruling's · §11-A42 brought LEVEL (the three under-enumerated strings
+> entered; "the amber read-failure" split into the four sentences it
+> always was) · new §11-A43 register row records the sitting, **F3 AS A
+> RULING (the mono voice speaks the machine's classification, whoever
+> worded it)**, and F2's second half LISTED BY NAME incl. the
+> Recipient/Reporter noun divergence · **THE GUARD, ALL FOUR TEETH as
+> ruled** (`test_console_panel_sentences.py`, 10 sabotages driven —
+> un-cite, re-word, forge-shape, forge-L, forge-RAT, register-drop,
+> unmarked-plant, and three deafness controls; the JSX scan's first draft
+> read `useState<T>` as prose and was caught by its own drive).
+> **PART 2:** `grade_live` wires `prompts_for` BY IDENTITY (the worker's
+> own wiring line for line, so §5.1's card-so-far is real in mode two);
+> the refusal names `ANTHROPIC_API_KEY` ALONE; the stale claim exists
+> nowhere in the tree (a count-controlled repo walk that caught ITSELF
+> first — the fix exempts two declaration lines by sentinel, never the
+> file); the invented-shape hazard pin stands; and the wired path was
+> DRIVEN to the socket with a key in the environment — refused at the
+> wire, scored NOTHING. **The witnesses prove the claim: the key is
+> literally the only gate between the corpus and a graded mind, and no
+> witness can spend it by accident.**
+> **Flags recorded:** the freeze line's authority is §11-A43 (§5.8 is
+> prose, not line-addressable) · three ternaries = 43 sentences under 40
+> keys, both arms quoted · tooth-4's boundary blind spot named in its own
+> docstring · REHEARSAL.md updated AS THE LIVE SCRIPT it is.
+>
 > **✅ THE ELEVEN CONVERT — TEN OF THEM (this commit), AND THE REFUSAL IS
 > WHAT MAKES THE TEN A MEASUREMENT.** The omnibus sitting's U4 ratification
 > carried the four band definitions (byte-verified: the sheet's U4 block ==

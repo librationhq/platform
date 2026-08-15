@@ -385,6 +385,7 @@ function FreezeSwitch(
   if (!seat) {
     return (
       <div className="freezebox">
+        {/* A43 noseat:freeze · L280 · A43-RAT 2026-08-15 */}
         <p className="unsigned">
           Asking is free; acting signs your name. Sign in to move this switch.
         </p>
@@ -418,6 +419,7 @@ function FreezeSwitch(
       )}
       {uncovered && (
         <div className="freezeface">
+          {/* A43 ask:freeze · A43-RAT 2026-08-15 */}
           <label className="reasonlabel" htmlFor="freeze-reason">
             {throwing
               ? 'Why this campus stops, in your words'
@@ -451,10 +453,14 @@ function FreezeSwitch(
               onKeyUp={(e) => { if (e.key === ' ') stop() }}
               onBlur={stop}
             >
+              {/* A43 hold:freeze · A43-RAT 2026-08-15 */}
               {throwing ? 'Hold to stop every send' : 'Hold to let sends resume'}
               {/* §5.8's DRAWN accountability line, verbatim — and it names
                   the human the SERVER will record, never a name this page
-                  could send. */}
+                  could send. HIS, AND ROUND 1 LEFT IT UNTOUCHED: the drawing
+                  is §5.8's prose rather than a line of the locked candidate,
+                  so its checkable authority is the sitting's own record.
+                  A43 act:freeze.small · A43-RAT 2026-08-15 */}
               <small>
                 signs {seat.display_name} · reason required · recorded as an
                 episode

@@ -291,7 +291,10 @@ describe('DON\'T 11 / §5.9 — asking is free; acting signs your name', () => {
   it('names the human who will close it, on the button itself', async () => {
     const { container } = await withAct()
     const small = container.querySelector('.signhold small')!.textContent!
-    expect(small).toContain('closes as Dean Rivera')
+    // THE PIN MOVED WITH THE RULING (`A43-RAT 2026-08-15`, Round 1): the
+    // three acts he did not draw unify on `<past-participle> by {name}`, so
+    // this read `closes as Dean Rivera` until the sitting settled the class.
+    expect(small).toContain('closed by Dean Rivera')
     expect(small).toContain('reason required')
   })
 

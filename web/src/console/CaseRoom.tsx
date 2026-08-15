@@ -396,6 +396,7 @@ function SignPanel(
 
       {people !== null && (seat ? (
         <>
+          {/* A43 ask:sign · A43-RAT 2026-08-15 */}
           <label className="reasonlabel" htmlFor={`why-${n.notice_id}`}>
             Why this notice, in your words
           </label>
@@ -426,9 +427,14 @@ function SignPanel(
               onKeyUp={(e) => { if (e.key === ' ') stop() }}
               onBlur={stop}
             >
+              {/* HIS, DRAWN — and the `& send` drop is deliberate: this
+                  panel signs and the worker sends.
+                  A43 hold:sign · L500 · A43-RAT 2026-08-15 */}
               Hold to sign
               {/* §5.1's `.fill small` — the accountability line, never
-                  optional, and it names the signer the SERVER will record. */}
+                  optional, and it names the signer the SERVER will record.
+                  HIS, DRAWN, AND ROUND 1 LEFT IT UNTOUCHED.
+                  A43 act:sign.small · L304 · A43-RAT 2026-08-15 */}
               <small>
                 signs {seat.display_name} · reason required · sealed
               </small>
@@ -457,6 +463,7 @@ function SignPanel(
       ) : (
         // DON'T 11 / §5.9 — no name, no act. The room's offer when nobody is
         // at the seat is the sign-in the shell already renders.
+        // A43 noseat:sign · L280 · A43-RAT 2026-08-15
         <p className="unsigned">
           Asking is free; acting signs your name. Sign in to approve this
           notice.
@@ -549,6 +556,9 @@ function RefusePanel(
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that the notice was signed while they
         // typed is the most useful thing this surface can say.
+        // The FALLBACK only — reached when a response carries no `detail`
+        // at all (a proxy page, a 502). Ruled as one class with its five
+        // siblings.  A43 refuse:fallback · A43-RAT 2026-08-15
         throw new Error(body?.detail || `the refusal was refused (${r.status})`)
       }
       onRefused()
@@ -567,18 +577,23 @@ function RefusePanel(
 
   return (
     <div className="theact refuseact">
+      {/* A43 refuse:title · A43-RAT 2026-08-15 */}
       <h4>Refuse this notice</h4>
-      {/* §5.3's TERMS on this exit. There is no consequence in PEOPLE to
-          state — nobody is reached by a no — so the terms row states the
-          consequence there IS, and it is stated for every notice: this panel
-          is never gated on `recipient_count`, because a notice the machine
-          cannot count is exactly one a human must still be able to refuse. */}
+      {/* §5.3's TERMS on this exit, carrying the one thing only it can
+          carry — PERMANENCE. **ROUND 2's CUT:** this row also read *Nobody
+          is reached* until the sitting struck the clause; the panel said it
+          twice, fifty pixels apart, and §5.2 puts the consequence in the
+          weight-note beside the button, which keeps it. Stated for every
+          notice regardless: this panel is never gated on `recipient_count`,
+          because a notice the machine cannot count is exactly one a human
+          must still be able to refuse.
+          A43 refuse:terms · A43-RAT 2026-08-15 */}
       <p className="terms">
-        A refusal ends this notice. <b>Nobody is reached</b>, and it can never
-        be signed or sent afterwards.
+        A refusal ends this notice. It can never be signed or sent afterwards.
       </p>
       {seat ? (
         <>
+          {/* A43 ask:refuse · A43-RAT 2026-08-15 */}
           <label className="reasonlabel" htmlFor={`no-${n.notice_id}`}>
             Why you are refusing, in your words
           </label>
@@ -610,11 +625,17 @@ function RefusePanel(
               onKeyUp={(e) => { if (e.key === ' ') stop() }}
               onBlur={stop}
             >
+              {/* A43 hold:refuse · A43-RAT 2026-08-15 */}
               Hold to refuse
               {/* §5.1's `.fill small` — the accountability line, never
-                  optional, naming the human the SERVER will record. */}
+                  optional, naming the human the SERVER will record. **ROUND
+                  1's UNIFICATION:** this read `refuses as {name}` until the
+                  sitting ruled the class — *"refuses Dean Rivera" reads as
+                  refusing the person*, which is why the build had reached for
+                  `as`; the ruled shape is `<past-participle> by {name}`.
+                  A43 act:refuse.small · A43-RAT 2026-08-15 */}
               <small>
-                refuses as {seat.display_name} · reason required · sealed
+                refused by {seat.display_name} · reason required · sealed
               </small>
               {/* THE INK RING, on the same §11-A10 hook: the reduced-motion
                   block does not reach it, so the 900ms deliberation stands on
@@ -623,9 +644,11 @@ function RefusePanel(
             </button>
             {/* §5.2's LAW in the weight-note's voice, and Voice 3 under it
                 admitting what the act does NOT do. */}
+            {/* A43 refuse:wnote · L306 · A43-RAT 2026-08-15 */}
             <p className="wnote" id={`weight-no-${n.notice_id}`}>
               <b>Nobody is reached, and this notice ends here.</b>{' '}
               The hold is the weight.
+              {/* A43 refuse:wmeta · A43-RAT 2026-08-15 */}
               <span className="wmeta">
                 your reason is sealed on the record under your name — nothing
                 carries it to the drafter
@@ -642,6 +665,7 @@ function RefusePanel(
       ) : (
         // DON'T 11 / §5.9 — no name, no act. Saying no is signing your name
         // too, which is the whole of D-078.
+        // A43 noseat:refuse · L280 · A43-RAT 2026-08-15
         <p className="unsigned">
           Asking is free; acting signs your name. Sign in to refuse this
           notice.

@@ -186,6 +186,9 @@ function ResolveAct(
   // disabled button that teases a walk nobody could be held to.
   if (!seat) {
     return (
+      // DON'T 11 / §5.9's atom, ruled as a CLASS in Round 1: his drawn
+      // lead clause, then one imperative naming the act being withheld.
+      // A43 noseat:close · L280 · A43-RAT 2026-08-15
       <p className="unsigned">
         Asking is free; acting signs your name. Sign in to close this last
         inch.
@@ -195,6 +198,9 @@ function ResolveAct(
 
   return (
     <div className="escact">
+      {/* THE REASON WELL'S QUESTION — the shape ruled as a class in Round
+          1: <the true question of this act>, in your words.
+          A43 ask:close · A43-RAT 2026-08-15 */}
       <label className="reasonlabel" htmlFor={`walk-${e.task_id}`}>
         How you reached them, in your words
       </label>
@@ -225,11 +231,17 @@ function ResolveAct(
           onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
           onBlur={stop}
         >
+          {/* A43 hold:close · A43-RAT 2026-08-15 */}
           Hold to close the last inch
           {/* §5.1's `.fill small` — the accountability line, never optional,
-              and it names the human the SERVER will record. */}
+              and it names the human the SERVER will record. **ROUND 1's
+              UNIFICATION:** this read `closes as {name}` until the sitting
+              ruled the class — his two drawn `signs` forms stand untouched,
+              and the three acts he did not draw take `<past-participle> by
+              {name}`.
+              A43 act:close.small · A43-RAT 2026-08-15 */}
           <small>
-            closes as {seat.display_name} · reason required · sealed
+            closed by {seat.display_name} · reason required · sealed
           </small>
           {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
               reduced-motion block does not reach it, so the 900ms stands for

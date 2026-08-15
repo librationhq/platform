@@ -460,7 +460,7 @@ person, and that and the export (C2-3) are the two console reads that are.
 — and **hold, 900ms**, the same ceremony as the approval. Read the button's
 own words first:
 
-> **Hold to close the last inch** · closes as Dean Rivera · reason required
+> **Hold to close the last inch** · closed by Dean Rivera · reason required
 > · sealed
 > **One person comes off the last inch. The hold is the weight.**
 > *your claim to have reached them — never a delivery the wire proved*

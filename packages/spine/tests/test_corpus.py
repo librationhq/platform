@@ -19,6 +19,7 @@
 # guards shaped like their author's blind spot. Both now read the golden
 # case too.
 import json
+import os
 import pathlib
 import sys
 import unittest
@@ -31,6 +32,15 @@ from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
 from packages.spine.tests import corpus_harness as H  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
+from packages.spine.understand.health_store import HEALTH_PROVIDER  # noqa: E402
+from packages.spine.understand.prompts import (  # noqa: E402
+    Prompt, prompts_for as ratified_prompts)
+from packages.spine.understand.router import build_call  # noqa: E402
+
+#: A key-shaped string that funds nothing. The wire is refused at the socket
+#: either way; this only gets `build_call` past the factories' no-key refusal
+#: so the REFUSAL UNDER TEST is the egress tripwire and not a missing secret.
+FICTIONAL_KEY = "fictional-key-not-funded"
 
 T = db_util.TENANT
 
@@ -625,6 +635,62 @@ class TheStructuralMode(unittest.TestCase):
             "That is good news and this assertion is now false: say so, "
             "and re-read every claim about what a structural pass proves.")
 
+    def test_the_LIVE_seam_WIRES_HIS_BUILDER_and_STILL_CANNOT_LEAVE_THIS_BOX(
+            self):
+        """**THE TWO CLAIMS THE LIFT RESTS ON, DRIVEN TOGETHER BECAUSE
+        THEY ARE THE SAME PATH.**
+
+        (a) The prompt mode two would grade against is the FOUNDER'S,
+        assembled by the production builder on a real connection and a
+        real card — not a string this harness synthesised. The wiring
+        asserted here is the wiring `grade_live` performs, built from
+        the harness's own constants so it cannot drift from it.
+
+        (b) With that prompt in hand and the production call factory
+        built against the REGISTRY endpoint — the lawful target, no
+        loopback override, a key in the environment — **the wire is
+        refused at the socket.** `packages/spine/tests/__init__.py` arms
+        that tripwire before any test module imports, and this is the
+        drive that proves it still stands on the path the lift opened:
+        the prompts half moved, the egress wall did not.
+
+        So the founder's key is the ONLY thing between this corpus and a
+        graded mind, and a witness still cannot spend it by accident.
+        """
+        card_id = self._card()
+        built = H.ratified_prompts(
+            self.conn, card_id, "u1", {},
+            taxonomy_release=H.TAXONOMY_RELEASE)
+        self.assertIsInstance(built, Prompt)
+        # HIS TEXT, not a shape this hand made up: the standing instruction
+        # is the ratified system turn, and the U1 question is his.
+        self.assertIn("REPORT", built.user)
+        self.assertNotIn("campus continuity", built.user)
+
+        old = os.environ.get("ANTHROPIC_API_KEY")
+        os.environ["ANTHROPIC_API_KEY"] = FICTIONAL_KEY
+        self.addCleanup(
+            lambda: os.environ.__setitem__("ANTHROPIC_API_KEY", old)
+            if old is not None else os.environ.pop("ANTHROPIC_API_KEY", None))
+        live = build_call(
+            provider=HEALTH_PROVIDER, model="fictional-sonnet",
+            first_progress_seconds=P.BUDGETS["first_progress_seconds"],
+            hard_timeout_seconds=P.BUDGETS["hard_timeout_seconds"],
+            max_tokens=256)
+        with self.assertRaises(RuntimeError) as caught:
+            live("u1", built, lambda: None)
+        self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
+
+        # AND THROUGH THE SEAM ITSELF: a graded run against that wire
+        # scores NOTHING. The pipeline records the transport failure as an
+        # abstention rather than crashing, so the shape that must be
+        # impossible is a `pass` — a corpus that "graded" a mind it never
+        # reached would be the worst artifact this repo could produce.
+        report = H.grade_live([self.cases[0]], self.conn, call=live,
+                              tenant_id=T, new_card=self._card)
+        self.assertFalse(report["results"][0]["passed"])
+        self.assertEqual(report["verdict"], "fail")
+
     def test_MUTATING_THE_U5_SKIP_REDS_every_ungated_case(self):
         """The other gate, and the one asserted on EVERY case. Empty the
         skip set and U5 is dispatched again — the scripted provider
@@ -727,31 +793,98 @@ class TheGradingLaw(unittest.TestCase):
 
 
 class TheLiveSeamRefusesHonestly(unittest.TestCase):
-    def test_LIVE_grading_REFUSES_and_names_BOTH_things_it_lacks(self):
+    def test_LIVE_grading_REFUSES_and_names_THE_ONE_THING_it_lacks(self):
         """**NOT A SKIP, AND THAT IS DELIBERATE.** A skipped test reports
         the same silence as a check that never existed while the suite
         exits 0 — which is why this repo forbids them outright. Mode two
         is unconfigured, so the honest shape is a check that RUNS and
         asserts the refusal.
 
-        And it names BOTH: the wire is the half everybody expects, and
-        the smaller half. There is NO ratified prompt builder in
-        `packages/` at this tip — the eight prompts are BUILD_AUTHORED
-        candidates, still the founder's to strike or rewrite — so grading
-        a live model against a prompt this hand invented would measure my
-        phrasing and report it as the mind's score.
+        **THIS WITNESS WAS `…_names_BOTH_things_it_lacks` AND IT MOVED
+        WITH A RULING, TIGHTER RATHER THAN LOOSER.** It used to assert
+        that the refusal named two gaps: the wire, and a prompt builder
+        that did not exist. `A40-PROMPT-RAT 2026-08-15` ratified nine
+        texts and `understand/prompts.py::prompts_for` seats them, so the
+        second gap CLOSED — and a refusal still naming it would be a
+        false statement about the tip in a careful voice. So the check
+        now asserts three things where it asserted two: the key IS
+        named, the retired second half is named NOWHERE, and — the new
+        tooth, which the old shape could not have had — **supplying the
+        wire alone no longer refuses**, because the prompts are already
+        the founder's.
         """
         with self.assertRaises(H.Unconfigured) as caught:
             H.grade_live([], None, tenant_id=T, new_card=lambda: None)
         message = str(caught.exception)
-        self.assertIn("'call'", message)
-        self.assertIn("'prompts'", message)
-        self.assertIn("ratified prompt builder", message)
-        # Supplying one half is still unconfigured — a half-wired live
-        # grade that scored against invented prompts is the pretense.
-        with self.assertRaises(H.Unconfigured):
-            H.grade_live([], None, call=lambda *a: None, tenant_id=T,
-                         new_card=lambda: None)
+        self.assertIn("ANTHROPIC_API_KEY", message)
+        # ONE gate named, and the retired half named nowhere in it.
+        self.assertNotIn("'prompts'", message)
+        self.assertNotIn("BUILD_AUTHORED", message)
+        # **THE HALF THAT LIFTED, DRIVEN.** With the wire supplied and no
+        # `prompts` argument at all, mode two RUNS: the default is the
+        # production builder, so there is nothing left to refuse. (Zero
+        # cases, so the loop never touches the `None` connection; what is
+        # under test is that the seam does not raise.)
+        report = H.grade_live([], None, call=lambda *a: None, tenant_id=T,
+                              new_card=lambda: None)
+        self.assertEqual(report["total"], 0)
+
+    def test_the_STALE_REFUSAL_IS_GONE_FROM_THE_WHOLE_TREE(self):
+        """**A SENTENCE RETIRED IN ONE FILE AND LEFT STANDING IN THREE IS
+        THE ROT THIS ARC IS ABOUT.** The stale half lived in the refusal
+        message, in `grade_live`'s docstring, in the harness module head
+        and in this class's own docstring — four voices saying the same
+        false thing, which is exactly how a reader comes to believe it.
+        So the check is over the TREE, not over the file that was fixed.
+
+        **TWO EXCLUSIONS, BOTH NAMED, AND NEITHER IS A FILE-SHAPED HOLE.**
+
+          * `fix_plan.md` — the restore point, and it RECORDS the
+            staleness as a finding. Deleting the sentence there would
+            destroy the record of the defect, which is the opposite of
+            the repair. A retired sentence belongs in the ledger and
+            nowhere else.
+          * **the two lines below that DECLARE the retired claims** — a
+            guard that forbids a string must be allowed to name it, and
+            the alternative (splitting the literal so it cannot be
+            grepped) hides it from the next reader, which is worse. The
+            exemption is two LINES carrying a sentinel, never this file:
+            every other line of `test_corpus.py` is bound by the rule,
+            and one of the four stale claims lived here.
+        """
+        root = pathlib.Path(__file__).resolve().parents[3]
+        skip_dirs = {".git", "node_modules", "dist", "__pycache__",
+                     ".pytest_cache", ".venv"}
+        stale = ("ratified prompt builder",       # A40-RETIRED-CLAIM
+                 "produces a U-step prompt")      # A40-RETIRED-CLAIM
+        offenders, read = [], 0
+        for path in root.rglob("*"):
+            rel = path.relative_to(root).as_posix()
+            if not path.is_file() or rel == "fix_plan.md":
+                continue
+            if skip_dirs & set(rel.split("/")):
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            read += 1
+            text = "\n".join(ln for ln in text.splitlines()
+                             if "A40-RETIRED-CLAIM" not in ln)
+            if any(claim in text for claim in stale):
+                offenders.append(rel)
+        self.assertEqual(
+            [], sorted(offenders),
+            "the RETIRED claim is still standing somewhere: "
+            f"{sorted(offenders)}. `prompts_for` IS the ratified builder "
+            "(`A40-PROMPT-RAT 2026-08-15`) and every sentence saying "
+            "otherwise is a false statement about this tip")
+        # A walk that read nothing passes exactly like one that read the
+        # tree. MEASURED, not estimated.
+        self.assertGreaterEqual(
+            read, 300, f"the tree walk read {read} text files — the repo "
+            "carries far more, so the walk has gone lame and this check is "
+            "passing over a tree it never opened")
 
     def test_the_STRUCTURAL_prompt_shape_can_never_become_the_LIVE_one(self):
         """**THE PIN THAT MAKES THE REFUSAL UN-ROTTABLE, AND MY FIRST
@@ -766,23 +899,38 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
         So this pins the HAZARD instead of hunting for a file. The harm
         is exact: mode two scoring the mind against a prompt THIS HAND
         invented. Two things make that impossible, and both are asserted
-        here — `grade_live` has no default prompt source (a default is
-        the only way an invented one arrives silently), and the
-        structural mode's made-up shape has not escaped into any
-        non-test module.
+        here — the default prompt source is the PRODUCTION builder by
+        IDENTITY, and the structural mode's made-up shape has not
+        escaped into any non-test module.
+
+        **THE FIRST HALF MOVED WITH THE RULING AND GOT STRICTER.** It
+        used to assert `prompts` had NO default, because at that tip a
+        default was the only way an invented prompt could arrive
+        silently. Now that P-1's builder exists, "no default" would mean
+        every caller wiring the prompt source by hand — and a hand that
+        can wire the right one can wire the wrong one. An identity check
+        on the production function is the stronger claim: it admits
+        exactly one answer instead of forbidding one wrong one. `call`
+        keeps its `None`, because a default WIRE is a real call nobody
+        asked for.
 
         SABOTAGE DRIVEN: `def grade_live(..., prompts=prompts_for)` —
-        the obvious convenience, and the whole harm — REDS the first
-        half.
+        the obvious convenience, and the whole harm: the corpus's own
+        invented shape as the default REDS the identity check.
         """
         import inspect
         params = inspect.signature(H.grade_live).parameters
-        for name in ("call", "prompts"):
-            with self.subTest(param=name):
-                self.assertIsNone(
-                    params[name].default,
-                    f"`{name}` acquired a default — mode two must refuse, "
-                    "not fall back to something this hand made up")
+        self.assertIsNone(
+            params["call"].default,
+            "`call` acquired a default — mode two must refuse, not build a "
+            "wire nobody asked for")
+        self.assertIs(
+            params["prompts"].default, ratified_prompts,
+            "mode two's default prompt source is not "
+            "`understand/prompts.py::prompts_for`. Grading a MIND against "
+            "anything else — above all this harness's own `prompts_for`, "
+            "which synthesises a shape for grading CASES — measures this "
+            "hand's phrasing and reports it as the model's score")
         root = pathlib.Path(__file__).resolve().parents[1]
         escaped = sorted(
             p.relative_to(root).as_posix()
@@ -793,8 +941,9 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
             escaped, [],
             "the STRUCTURAL harness's invented prompt shape has reached "
             f"production code {escaped!r}. It is scaffolding for grading "
-            "CASES, never a prompt for grading a MIND; the eight real ones "
-            "are BUILD_AUTHORED candidates and still the founder's.")
+            "CASES, never a prompt for grading a MIND; the real ones are "
+            "his, ratified at `A40-PROMPT-RAT 2026-08-15` and seated in "
+            "`understand/prompts.py`.")
 
 
 if __name__ == "__main__":

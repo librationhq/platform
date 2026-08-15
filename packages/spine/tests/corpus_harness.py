@@ -27,8 +27,17 @@ as done.
   about the CASE and the MACHINE, never about the mind.
 * **LIVE (when a key exists)** — `grade_live` asks the model and scores
   its answers against the same expected judgments under `grade()`. It is
-  a SEAM: it refuses with `Unconfigured` rather than pretending, and it
-  names BOTH things it lacks (see its docstring).
+  a SEAM, and **it now lacks exactly ONE thing**: it wires the REAL
+  prompt builder (`understand/prompts.py::prompts_for`, P-1's ruled
+  seam, `A40-PROMPT-RAT 2026-08-15`) and refuses with `Unconfigured`
+  naming `ANTHROPIC_API_KEY` alone. **This refusal used to have two
+  halves and the second one went STALE**: it denied that any such
+  builder existed in `packages/`, and went on denying it after the
+  omnibus sitting had ratified nine texts and `prompts_for` had seated
+  them. An honest refusal that has stopped being true is worse than a
+  loud one — it reports a door as locked that somebody already opened.
+  The claim is gone from the tree; `fix_plan.md` keeps the record of
+  what it said, which is where a retired sentence belongs.
 
 **A CASE IS ITSELF AN ARTIFACT THAT CAN LIE**, which is why `validate`
 and `disagreements` exist. A case whose expected U7 fills a struck field
@@ -58,12 +67,18 @@ import json
 import math
 import os
 import pathlib
+from functools import partial
 
 from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, person_implicating,
 )
 from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
+#: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
+#: grades a MIND, so the prompt it is graded against must be the one
+#: production sends — never this module's `prompts_for`, which is scaffolding
+#: for grading CASES.
+from packages.spine.understand.prompts import prompts_for as ratified_prompts
 
 CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 #: The RECORDED case — a different artifact with a different law (see the
@@ -71,6 +86,13 @@ CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 #: A guard that only ever looked at the corpus would have been blind to
 #: exactly the two defects the golden case was carrying.
 GOLDEN = pathlib.Path(__file__).resolve().parent / "golden"
+
+#: The ratified release both modes run against. ONE constant because two
+#: things must agree about it: `run_pipeline` validates U2's answer against
+#: the release it was handed, and mode two's prompt builder RENDERS that
+#: release's vocabulary into the prompt. Two literals could drift into a
+#: pass that asked about one taxonomy and graded against another.
+TAXONOMY_RELEASE = "issue-taxonomy/v0"
 
 #: The RATIFIED per-step allocation, transcribed verbatim from the sealed
 #: lane's §2 table (`exchange/sealed-lane/DIRECTED_FLOORS.md`), which
@@ -526,7 +548,7 @@ def run(conn, case: dict, *, tenant_id: str, card_id: str) -> dict:
     return run_pipeline(
         conn, tenant_id=tenant_id, card_id=card_id, call=scripted(case),
         prompts=prompts_for(case), input_refs=[f"report:{case['id']}"],
-        taxonomy_release="issue-taxonomy/v0",
+        taxonomy_release=TAXONOMY_RELEASE,
         model_for=lambda step: ("corpus-scripted", "structural"))
 
 
@@ -820,52 +842,68 @@ def grade(results: list[dict]) -> dict:
 
 # ── mode two: the live seam ──────────────────────────────────────────
 
-def grade_live(cases: list[dict], conn, *, call=None, prompts=None,
+def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
                tenant_id: str, new_card) -> dict:
     """Ask the MODEL for real, score it under `grade()`.
 
-    **IT REFUSES TWO THINGS, AND NAMING ONLY THE KEY WOULD BE THE
-    COMFORTABLE HALF.**
+    **IT REFUSED TWO THINGS. IT NOW REFUSES ONE, AND THE HALF THAT
+    LIFTED DID NOT LIFT BY BEING WEAKENED — IT LIFTED BECAUSE THE THING
+    IT WAS WAITING FOR ARRIVED.**
 
-    1. **The wire (`call`).** No key, no provider, no call. This is the
-       half everybody expects and it is the smaller half.
-    2. **The prompts (`prompts`).** MEASURED at this tip, not assumed:
-       nothing in `packages/` produces a U-step prompt. Every caller in
-       the repo — the golden transcript, every test, this harness —
-       passes prompt STRINGS it made up. The eight real prompts live in
-       `PROMPTS_RATIFICATION.md` as `BUILD_AUTHORED` candidates,
-       explicitly *"still his to strike/rewrite/ratify"*. Grading a live
-       model against a prompt THIS HAND invented would measure my
-       phrasing and report the number as the mind's score. So the
-       structural mode's `prompts_for` is deliberately NOT the default
-       here: mode one may use a made-up prompt (it grades the case and
-       the machine), mode two may not (it grades the mind).
+    1. **The wire (`call`) — THE ONE REFUSAL LEFT.** No key, no
+       provider, no call. `Unconfigured` names `ANTHROPIC_API_KEY` and
+       nothing else, because there is nothing else.
+    2. **The prompts (`prompts`) — LIFTED.** This half used to say that
+       nothing in `packages/` could build a U-step prompt, and that was
+       measured and true when it was written. It stopped being true at
+       `A40-PROMPT-RAT 2026-08-15`: the founder ratified nine texts,
+       `understand/prompts.py::prompts_for(conn, card_id, step,
+       card_so_far)` seats them as P-1's ruled per-step seam, and
+       `worker.main` wires that exact function into the beat. **A
+       refusal that has gone stale is not conservative — it is a false
+       statement about the tip wearing a careful voice**, and it hides
+       the fact that the founder's key is now the only gate.
+
+    **WHAT DID NOT CHANGE, AND IT IS THE WHOLE HAZARD THE OLD REFUSAL
+    EXISTED FOR:** the prompt this grades against is the PRODUCTION
+    builder, never this module's `prompts_for`. That one synthesises a
+    made-up shape over the case's report; it grades a CASE and a
+    MACHINE, and pointing it at a MIND would measure this hand's
+    phrasing and report the number as the model's score.
+    `test_corpus.py` holds the default to `ratified_prompts` by identity
+    and holds the invented shape out of production code, from both
+    sides.
 
     Everything else is real and runs: the card, the actual
-    `run_pipeline`, the sealed claims read back through
-    `disagreements`, and AC-6's whole scoring law. `grade()` is witnessed
-    against synthetic results today, so the day the wire and the prompts
-    exist, the law they land on has already been proven.
+    `run_pipeline`, the sealed claims read back through `disagreements`,
+    and AC-6's whole scoring law.
     """
-    missing = [n for n, v in (("call", call), ("prompts", prompts))
-               if v is None]
-    if missing:
+    if call is None:
         raise Unconfigured(
-            f"AC-6 mode two (LIVE grading) is unconfigured: {missing} not "
-            "supplied. The wire: ANTHROPIC_API_KEY is "
+            "AC-6 mode two (LIVE grading) is unconfigured: no `call` was "
+            "supplied, and ANTHROPIC_API_KEY is "
             f"{'set' if os.environ.get('ANTHROPIC_API_KEY') else 'ABSENT'}. "
-            "The prompts: there is NO ratified prompt builder in "
-            "`packages/` at this tip — the eight are BUILD_AUTHORED "
-            "candidates in PROMPTS_RATIFICATION.md, still the founder's to "
-            "strike, rewrite or ratify. This refuses rather than scoring "
-            "the mind against a prompt this hand made up.")
+            "That key is the ONE thing between this corpus and a graded "
+            "mind: the prompts are the founder's own, built by "
+            "`understand/prompts.py::prompts_for` (P-1's ruled seam, "
+            "`A40-PROMPT-RAT 2026-08-15`), and this seam wires it.")
     from packages.spine.understand.pipeline import run_pipeline
     results = []
     for case in cases:
+        # **THE WORKER'S OWN WIRING, LINE FOR LINE** (`worker.py`): the
+        # connection and the card are bound HERE and the seam `run_pipeline`
+        # sees is exactly `(step, card_so_far)`, so §5.1's "Card so far"
+        # column is real in mode two too. The release is the ONE constant —
+        # a builder rendering one taxonomy into the prompt while the runner
+        # judged the reply against another is a disagreement no score would
+        # ever show.
+        card_id = new_card()
         out = run_pipeline(
-            conn, tenant_id=tenant_id, card_id=new_card(), call=call,
-            prompts=prompts(case), input_refs=[f"report:{case['id']}"],
-            taxonomy_release="issue-taxonomy/v0",
+            conn, tenant_id=tenant_id, card_id=card_id, call=call,
+            prompts=partial(prompts, conn, card_id,
+                            taxonomy_release=TAXONOMY_RELEASE),
+            input_refs=[f"report:{case['id']}"],
+            taxonomy_release=TAXONOMY_RELEASE,
             model_for=lambda step: ("live", "unpinned"))
         misses = disagreements(case, out)
         results.append({"id": case["id"], "classes": case["classes"],

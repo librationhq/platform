@@ -191,6 +191,8 @@ function ReadmitAct(
         // A 409 telling this operator that a colleague already put this row
         // back, or that the arrival path refuses the payload, is the most
         // useful thing this surface can say.
+        // The FALLBACK only, ruled as one class with its five siblings.
+        // A43 readmit:fallback · A43-RAT 2026-08-15
         throw new Error(body?.detail || `the re-admission was refused (${r.status})`)
       }
       const body = await r.json().catch(() => null)
@@ -219,6 +221,7 @@ function ReadmitAct(
   // recovery nobody could be held to.
   if (!seat) {
     return (
+      // A43 noseat:readmit · L280 · A43-RAT 2026-08-15
       <p className="unsigned">
         Asking is free; acting signs your name. Sign in to put this back.
       </p>
@@ -227,6 +230,7 @@ function ReadmitAct(
 
   return (
     <div className="escact">
+      {/* A43 ask:readmit · A43-RAT 2026-08-15 */}
       <label className="reasonlabel" htmlFor={`put-${q.quarantine_id}`}>
         Why this should not have been destroyed, in your words
       </label>
@@ -257,9 +261,12 @@ function ReadmitAct(
           onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
           onBlur={stop}
         >
+          {/* A43 hold:readmit · A43-RAT 2026-08-15 */}
           Hold to put it back
           {/* §5.1's `.fill small` — the accountability line, never optional,
-              naming the human the SERVER will record. */}
+              naming the human the SERVER will record. Round 1 ruled this the
+              shape for all three acts he did not draw; it was already in it.
+              A43 act:readmit.small · A43-RAT 2026-08-15 */}
           <small>
             re-admitted by {seat.display_name} · reason required · sealed
           </small>
@@ -270,9 +277,11 @@ function ReadmitAct(
         </button>
         {/* §5.2's LAW in the weight-note's voice — the consequence beside the
             button, and what the record will and will not say. */}
+        {/* A43 readmit:wnote · L306 · A43-RAT 2026-08-15 */}
         <p className="wnote" id={`weight-q-${q.quarantine_id}`}>
           <b>It goes back through the real intake door.</b>{' '}
           The hold is the weight.
+          {/* A43 readmit:wmeta · A43-RAT 2026-08-15 */}
           <span className="wmeta">
             the cap and the lexicon decide again — it does not jump the queue
           </span>
@@ -302,7 +311,11 @@ function QRow(
   const loud = q.claimed_lane === 'tripwire_lexicon'
   return (
     <div className={`esc${loud ? ' high' : ''}`}>
-      {/* the machine's classification — amber when the lane earns it. */}
+      {/* the machine's classification — amber when the lane earns it. The
+          words are the build's and the mono face is the machine's: F3 ruled
+          THE MONO VOICE SPEAKS THE MACHINE'S CLASSIFICATION, WHOEVER WORDED
+          IT.
+          A43 quarantine:kick · A43-RAT 2026-08-15 */}
       <div className="esckick">
         {loud ? 'emergency lane · destroyed' : 'destroyed'}
       </div>
@@ -316,7 +329,10 @@ function QRow(
       {/* what the payload CLAIMS about itself — claims, never facts, and the
           word is chosen: the P1 happened precisely because a payload's
           claimed channel and the column derived from it disagreed. A missing
-          claim is SAID, never faked. */}
+          claim is SAID, never faked. And the age says *destroyed*, never
+          *reported*: the enqueue moment is not in the record.
+          A43 quarantine:nochannel · A43-RAT 2026-08-15
+          A43 quarantine:age · A43-RAT 2026-08-15 */}
       <div className="escmeta">
         {q.claimed_channel
           ? <span className="mono">{q.claimed_channel}</span>
@@ -340,6 +356,7 @@ function QRow(
       {q.readmittable
         ? <ReadmitAct q={q} seat={seat} onReadmitted={onReadmitted} />
         : (
+          // A43 readmit:noreport · A43-RAT 2026-08-15
           <p className="unsigned">
             Not a queued report — this is a staged event the record could not
             fold, so there is nothing here to put back through intake.
@@ -382,11 +399,13 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
         // sentence, because what a reader must know is what to DO. It rides
         // the amber admission branch below — NEVER the calm, which here would
         // report an unreadable dead-letter as "nothing was destroyed".
+        // A43 quarantine:401 · A43-RAT 2026-08-15
         if (r.status === 401) {
           throw new Error('no operator is signed in — what a campus '
             + 'destroyed answers only to a witnessed seat')
         }
         const body = await r.json().catch(() => null)
+        // A43 quarantine:readfail · A43-RAT 2026-08-15
         throw new Error(body?.detail || `the read failed (${r.status})`)
       })
       // A 200 must carry the contract's array. A body that parses but is NOT
@@ -400,6 +419,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
         if (d && Array.isArray((d as OpenQuarantine).quarantined)) {
           setData(d as OpenQuarantine)
         } else {
+          // A43 quarantine:norecord · A43-RAT 2026-08-15
           setRefused('the read answered with no record')
         }
       })
@@ -412,12 +432,16 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   if (!data && !refused) return null
 
   return (
+    // THE SURFACE'S NAME to a screen-reader user, and a sighted reader
+    // never meets it. Ratified in Round 3 — no register had ever carried it.
+    // A43 quarantine:aria · A43-RAT 2026-08-15
     <section className="quarantine" aria-label="Destroyed — what the machine could not process">
       {refused && (
         // §7.3 / DON'T 2 — an amber admission (Voice 3 limit), NEVER the calm
         // and NEVER alarm. A surface that showed calm because the read failed
         // would be saying "nothing was destroyed", the most dangerous
         // possible lie about a dead-letter.
+        // A43 quarantine:unreadable · A43-RAT 2026-08-15
         <p className="escrefused" role="status">
           <b>what the machine destroyed could not be read from this seat</b>
           {` — ${refused}`}
@@ -435,6 +459,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
         // no room: the report is visibly queued and will land when the queue
         // drains — it is NOT on the desk. Amber, because it is a limit
         // admitted (Voice 3) and not a failure.
+        // A43 quarantine:overflowed · A43-RAT 2026-08-15
         <p className="escrefused qqueued" role="status">
           <b>it went back into the queue, not onto the desk</b>
           {' — the window was full, so it waits its turn in the law’s own '
@@ -446,6 +471,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
         // §7.1 — THE BEST STATE. Near-dark calm, never a zero-state card, and
         // only ever shown on a read that ANSWERED (the branch above owns a
         // failed read), so a calm here is a true calm.
+        // A43 quarantine:calm · A43-RAT 2026-08-15
         <p className="esccalm">
           The machine has destroyed nothing that is still unreconciled.
         </p>
@@ -453,7 +479,8 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
 
       {data && data.quarantined.length > 0 && (
         <div className="card esccard">
-          {/* the count carries its basis (DON'T 5) — never a bare number. */}
+          {/* the count carries its basis (DON'T 5) — never a bare number.
+              A43 quarantine:count · A43-RAT 2026-08-15 */}
           <div className="escwhat">
             {`${data.quarantined.length} destroyed · never became a report`}
           </div>
