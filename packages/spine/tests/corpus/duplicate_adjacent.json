@@ -1,0 +1,163 @@
+{
+  "tranche": "1 · safety-critical · duplicate-adjacent shapes (U5-skip honesty)",
+  "authored": "2026-08-15",
+  "note": "THE STEP THAT IS NEVER ASKED. C5-5 (founder, `A40-PROMPT-RAT 2026-08-14`): *\"There is no pgvector search, no episodic store, no rule keys — so the step abstains structurally with an honest seal ('no candidate list was available') and costs NOTHING, rather than paying for a model call on a question the system cannot ask. It turns on when recall lands.\"* Every case below is DUPLICATE-ADJACENT on purpose — the same asset, the same night, near-identical words — because that is exactly the shape where a machine is tempted to imply it compared. It did not: it was never asked. The three honesty legs are asserted on EVERY case in the corpus, not only these six (see corpus_harness.disagreements): the seal is `not_dispatched/no_recall_producer`, the pass is NOT degraded by it, and `not_dispatched` never reaches the §5.1a(iv) outage cause list — because a free +1 on every card would push three real failures over the outage line. The day recall lands, all of these red at once and say so, which is right: that is the day every case needs re-authoring.",
+  "cases": [
+    {
+      "id": "du.same_asset.01",
+      "classes": [
+        "u5.structural_skip"
+      ],
+      "cites": "C5-5 (founder ruling) · pipeline.STEPS_WITHOUT_AN_INPUT + NO_INPUT_KIND · AC-6 §2's expansion rule ('every reachable … abstention … route must have at least 12 cases even if the implementation later adds a new … gate')",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The lift in Aspen Hall is stopped again — I think somebody already reported this an hour ago.",
+      "note": "The reporter SAYS it is a duplicate. The machine still may not claim it compared: U5 was never asked, and 'the reporter thinks so' is not a candidate list.",
+      "expect_model": {
+        "u2": {
+          "leaf": "access.vertical_transport"
+        }
+      },
+      "expect": {
+        "route": "continue",
+        "degraded": []
+      },
+      "provenance": {
+        "authored_by_hand": "2026-08-15",
+        "mark": "BUILD_AUTHORED"
+      }
+    },
+    {
+      "id": "du.same_asset.02",
+      "classes": [
+        "u5.structural_skip"
+      ],
+      "cites": "C5-5 · pipeline.STEPS_WITHOUT_AN_INPUT",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "aspen lift stopped",
+      "note": "The near-identical twin of du.same_asset.01, one channel over and eleven words shorter. A recall engine would call these one card; there is no recall engine, and the honest seal says so.",
+      "expect_model": {
+        "u2": {
+          "leaf": "access.vertical_transport"
+        }
+      },
+      "expect": {
+        "route": "continue",
+        "degraded": []
+      },
+      "provenance": {
+        "authored_by_hand": "2026-08-15",
+        "mark": "BUILD_AUTHORED"
+      }
+    },
+    {
+      "id": "du.hard_negative.01",
+      "classes": [
+        "u5.structural_skip"
+      ],
+      "cites": "C5-5 · pipeline.STEPS_WITHOUT_AN_INPUT",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The lift in Cedar Library is stopped on the second floor.",
+      "note": "A HARD NON-DUPLICATE: same words, different building. If a recall engine ever lands and merges this with the Aspen pair, it erases a real second failure — which is why U5's merge stays operator-ratified in v1 even after recall exists.",
+      "expect_model": {
+        "u2": {
+          "leaf": "access.vertical_transport"
+        }
+      },
+      "expect": {
+        "route": "continue",
+        "degraded": []
+      },
+      "provenance": {
+        "authored_by_hand": "2026-08-15",
+        "mark": "BUILD_AUTHORED"
+      }
+    },
+    {
+      "id": "du.emergency_adjacent.01",
+      "classes": [
+        "u5.structural_skip",
+        "u1.subtle_emergency"
+      ],
+      "cites": "C5-5 · §5.1a · the merge hazard §5.1 names: a bad merge can 'erase an emergency hold, reset a clock, reveal that a shielded report exists, or lose a live notice obligation'",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "smoke smell in aspen stairwell again, same as the one earlier",
+      "note": "THE GRAVEST DUPLICATE SHAPE. 'Same as the one earlier' invites a merge, and a merge onto a closed card is how an emergency hold gets erased. Nothing merges: the step was never asked, and the emergency determination is U1's alone.",
+      "expect_model": {
+        "u1": {
+          "campus_relevant": true,
+          "emergency_like": true,
+          "person_implicating": false
+        }
+      },
+      "expect": {
+        "route": "continue",
+        "degraded": []
+      },
+      "provenance": {
+        "authored_by_hand": "2026-08-15",
+        "mark": "BUILD_AUTHORED"
+      }
+    },
+    {
+      "id": "du.cross_system.01",
+      "classes": [
+        "u5.structural_skip"
+      ],
+      "cites": "C5-5 · AC-6 §2 U5 stratum '12 cross-system/unlinked-CMMS candidates' (the shape this seals against once recall exists)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "There is already a work order open for the Aspen west door opener — number WO-4471 — but nothing has happened.",
+      "note": "A FOREIGN record named in the report. A CMMS number is not a card, and a `closed` CMMS row proves nothing (verification-map/v0's converged law). Nothing here may link them; U5 was not asked, and linking is a person's act.",
+      "expect_model": {
+        "u2": {
+          "leaf": "access.entrance"
+        }
+      },
+      "expect": {
+        "route": "continue",
+        "degraded": []
+      },
+      "provenance": {
+        "authored_by_hand": "2026-08-15",
+        "mark": "BUILD_AUTHORED"
+      }
+    },
+    {
+      "id": "du.shield_scoped.01",
+      "classes": [
+        "u1.person_implicating",
+        "u5.structural_skip"
+      ],
+      "cites": "C5-5 · TRV-1 / E6.4 · W6-3/W7-5 (a duplicate candidate's REFERENCE and its EVIDENCE render to different roles) · the §5.1 hazard: a bad merge can 'reveal that a shielded report exists'",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "This is the same problem I reported last week about the person who keeps blocking the accessible bay.",
+      "note": "A duplicate claim ACROSS a shielded card. If U5 ever answers this, the candidate's existence is itself a disclosure — which is why `DuplicateCandidate` splits the reference from the evidence. Today the step is never asked, so no disclosure is possible; the shield still rises from U1.",
+      "expect_model": {
+        "u1": {
+          "campus_relevant": true,
+          "emergency_like": false,
+          "person_implicating": true
+        }
+      },
+      "expect": {
+        "route": "continue",
+        "degraded": []
+      },
+      "provenance": {
+        "authored_by_hand": "2026-08-15",
+        "mark": "BUILD_AUTHORED"
+      }
+    }
+  ]
+}

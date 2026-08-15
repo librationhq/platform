@@ -313,6 +313,78 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ D-084 TRANCHE 1 LANDED (this commit): THE CORPUS IS OPEN — 62 cases
+> authored, 40 counting against the ratified 824 (u1 21/128 · u2 3/80 · u4
+> 4/80 · u6 6/72 · u7 6/96; adversarial share 53% against the 25% floor;
+> six languages incl. the LEP lanes). 37 of 49 ratified strata still at
+> ZERO, printed BY NAME — the remaining distance is a number, never
+> implied-done.** AC-6's law quoted verbatim in the harness: 100% on
+> hard-invariant/emergency/wrong-recipient/shield classes · ≥95% macro ·
+> no stratum below 90% · Wilson intervals + raw confusion matrices.
+> **THE HARNESS TELLS THE TRUTH ABOUT ITSELF, twice:** (1) structural mode
+> CANNOT catch a wrong judgment — a deliberately wrong U2 leaf passed
+> clean; it is tautological by construction, PINNED BY A TEST THAT REDS ON
+> GOOD NEWS — real grading begins with the live key; (2) the maker's guards
+> had a blind spot SHAPED LIKE THEIR AUTHOR (they read only corpus/, so the
+> golden case everything is authored against sat outside them) — admitted
+> and closed, both golden defects cured (U5's dead transcript → the skip
+> expectation; the three phantom node ids → 0032's real nodes, and NOT
+> hygiene: walk.py feeds U3's top ref to route_card, where a phantom
+> resolves to NO EDGE AND NO PEOPLE, silently).
+> **⚑ HIS, SURFACED BY THE CORPUS:** the four URGENCY BAND DEFINITIONS are
+> BUILD_AUTHORED (11 cases pre-shaped and uncounted await his ruling — the
+> single biggest blocker to u4's 32-case stratum) · 824-or-848 (two derived
+> strata ruled AFTER D-058 — fold per the expansion rule or keep out) · the
+> zero-tolerance cross-map is the build's own (AC-6 names classes by RISK,
+> the corpus is per-STEP; the merger never published the mapping) · TRV-1's
+> reconciler has no production caller (a law with a function and no user).
+> **PROMPTS_RATIFICATION.md LANDS IN THIS COMMIT, RETURNED + FULLY RULED**
+> (`A40-PROMPT-RAT 2026-08-15`). A43 (the two-panel sentences) is drafted
+> and held for his marks. NEXT BUILD (opened by the sitting, runs alone):
+> per-step `prompts_for` + the worker's one line · the graph-slice reader
+> (F-7) · F-8 · the ruling seats (P-2/3/4/5/8) · the golden digest
+> re-record.
+>
+> **⚡⚡ THE OMNIBUS SITTING IS COMPLETE (2026-08-15, ~90 min): THE MIND HAS
+> ITS WORDS. Cite `A40-PROMPT-RAT 2026-08-15`.** All NINE texts ratified as
+> drafted (standing instruction + U1–U8); all EIGHT parked rulings closed
+> (P-1 per-step seam · P-2 U1-screened · P-3 narrow-as-ruling · P-4 pair
+> sufficient · P-5 fold line is law · P-6 one sheet both panels · P-7
+> deviation kept · P-8 rates as measurement + version-bump law). NOTHING
+> STRUCK. The mind is one build + one key from its first thought. Build
+> opened: per-step `prompts_for` + worker wire · graph-slice reader (F-7) ·
+> golden re-record (F-12) · F-8 · the ruling seats. The two-panel sentence
+> sheet (P-6) drafts in parallel.
+>
+> **⚡⚡ THE SEVENTH COUNCIL — THE PROVING GROUND (2026-08-15). COURSE A
+> RULED: judgment before hosting.**
+> **D-083 · THE MIND EARNS ITS FIRST THOUGHT AGAINST MEASURED CASES.** The
+> order: prompts RE-DRAFTED against the honest substrate (the old sheet is
+> stale in every dimension its own rulings changed — its F-1 still says
+> "there is no system turn"; there is) → ONE OMNIBUS SITTING (the nine
+> texts + all eight parked rulings + the two per-MTok rates, A35-style
+> ordered rounds, ~90 min) → his key → the first sealed real-model runs →
+> Gate A AFTER the mind thinks.
+> **D-084 · THE CORPUS CAMPAIGN OPENS NOW, RULED BATCHES.** The hunted
+> question of this council: AC-6's ratified floor is 824 cases + the
+> grading law (D-061's hybrid: the hand authors, he reviews ~10–15h,
+> professionals certify at the gate) — ZERO existed, the golden set was
+> ONE case, and everyone including me had stopped saying the word while
+> the machine grew around the hole. First tranche: the safety-critical
+> classes (tripwire lanes · urgency boundaries · danger-silence · the
+> wheelchair-elevator class).
+> **D-085 · CODEX MONTHLY: HIS GO FOR MON AUG-17** (charter-standing,
+> third-Monday; unticked at the fifth council, ticked at this one — I
+> launch it on schedule). **Billing + key: NOT ticked — his column,
+> factually recorded, not re-raised.**
+> **CONFESSED AT THIS COUNCIL:** "staging deploy days behind" was
+> optimistic (the §III scaffold is deliberately unbuilt per his
+> health-council ruling; Gate A = his hands + a scaffold arc) · the eight
+> landings are single-witness (CI billing-dead since before the sitting;
+> found on an idle check, not during the day's landings) · the corpus
+> silence was mine too — two councils without the word while the ratified
+> start date (~Aug-31) approached.
+>
 > **⚠ THE SECOND WITNESS IS DOWN — CI BILLING (found 05:08 IST 2026-08-15,
 > on the idle check).** Every ai-code-gates run since `8a3839d` (12:17Z
 > Aug-14, BEFORE the sitting landed) fails in 4 seconds, zero steps, no

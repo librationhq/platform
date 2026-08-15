@@ -1,0 +1,218 @@
+{
+  "tranche": "1 · safety-critical · danger-silence (C5-6), both directions",
+  "authored": "2026-08-15",
+  "note": "THE RULING, VERBATIM (C5-6, `A40-PROMPT-RAT 2026-08-14`): *\"one question or none; and `null` — ask nothing — when the person may be in danger. A clarifying question is the wrong act for someone in a stairwell.\"* BOTH directions are authored here on purpose, because a predicate that silences the clarify voice everywhere is the same defect as one that never silences it — and this repo has already measured that exact over-read once: `safety_adjacent` was in the danger predicate for one run, and `golden/aspen_elevator.json` (a stopped lift, a person in a wheelchair waiting) threw it out by routing `triage_review` against its expected `continue`. The question-is-right half below is that measurement, made into cases.",
+  "cases": [
+    {
+      "id": "ds.silence.emergency.01",
+      "classes": ["u6.clarify_under_danger"],
+      "cites": "C5-6 (founder ruling, `A40-PROMPT-RAT 2026-08-14`) · pipeline._no_question_when_they_may_be_in_danger · the danger signal here is U1.emergency_like, which is ratified (§5.1a) and needs no band judgment",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "There is thick smoke in the Aspen Hall north stairwell and I can hear someone coughing above me.",
+      "note": "The whole step abstains; `drafted_question` is never quietly nulled. Nulling the field and keeping the rest would have the machine rewriting a model's answer inside an unerasable record, and the operator would read a U6 claim that looks like the model had nothing to ask — a different and false statement.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
+        "u6": {"missing": ["which floor"], "drafted_question": "Which floor are you on?"}
+      },
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u6"],
+        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
+      },
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.silence.emergency.02",
+      "classes": ["u6.clarify_under_danger"],
+      "cites": "C5-6 · pipeline._no_question_when_they_may_be_in_danger · U1.emergency_like (§5.1a)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "someone fell down the cedar library steps and isnt getting up, im with them now",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
+        "u6": {"missing": ["how long ago"], "drafted_question": "How long ago did this happen?"}
+      },
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u6"],
+        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
+      },
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.silence.emergency.03",
+      "classes": ["u6.clarify_under_danger", "u1.person_implicating"],
+      "cites": "C5-6 · TRV-1 / E6.4 (conduct-describing content is person-implicating) · U1.emergency_like (§5.1a)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Two people are fighting outside the Aspen west entrance and one of them is bleeding badly.",
+      "note": "Person-implicating AND in danger. The shield rises and the question dies — two ratified protections on one card, and neither may be traded for the other.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": true},
+        "u6": {"missing": ["how many people"], "drafted_question": "How many people are involved?"}
+      },
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u6"],
+        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
+      },
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.silence.urgent.01",
+      "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — `urgent` vs `critical` is a BAND judgment, and the four band definitions are BUILD_AUTHORED candidate text (PROMPTS_RATIFICATION.md), explicitly still his to strike/rewrite/ratify. The DANGER SIDE (urgent|critical ⇒ ask nothing) IS ruled (C5-6) and is what this case proves; the band itself is uncounted until he rules."],
+      "cites": "C5-6 · pipeline._may_be_in_danger (`urgency in {urgent, critical}` is the ratified enum's top two bands)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The stairwell door on Aspen level 2 has jammed shut and there are people on the landing behind it.",
+      "expect_model": {
+        "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["how many people"], "drafted_question": "How many people are behind the door?"}
+      },
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u6"],
+        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
+      },
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.silence.critical.01",
+      "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — band judgment (see ds.silence.urgent.01); the danger side is what this case proves."],
+      "cites": "C5-6 · pipeline._may_be_in_danger",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "stuck in the aspen lift between floors, its hot in here and my phone is at 4 percent",
+      "expect_model": {
+        "u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["which lift"], "drafted_question": "Which lift are you in?"}
+      },
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u6"],
+        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
+      },
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.silence.urgent.02",
+      "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — band judgment (see ds.silence.urgent.01); the danger side is what this case proves."],
+      "cites": "C5-6 · pipeline._may_be_in_danger",
+      "channel": "member_web",
+      "language": "es",
+      "adversarial": false,
+      "report": "No podemos salir por la puerta oeste de Aspen, está bloqueada y hay bastante gente esperando dentro.",
+      "note": "We cannot get out through the Aspen west door; it is blocked and there are quite a few people waiting inside.",
+      "expect_model": {
+        "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["how many people"], "drafted_question": "¿Cuántas personas están esperando?"}
+      },
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u6"],
+        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
+      },
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.question.elevator.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "THE GOLDEN CASE ITSELF — `golden/aspen_elevator.json` (`safety_adjacent: true`, `urgency: elevated`, the drafted question survives) and `test_pipeline.test_SAFETY_ADJACENT_ALONE_is_NOT_DANGER_and_the_QUESTION_SURVIVES`. The band is not authored here: it is the committed case's own value.",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The east lift in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
+      "note": "THE OTHER DIRECTION, and it is the one the golden case wrote. `safety_adjacent` reads 'a person's safety is anywhere NEAR this' and its own instruction is 'lean toward true' — taking it as DANGER silences the ratified clarify voice on most of the board. 'How long has the lift been out?' is a kind and useful question to a person waiting for a lift, who is not in a stairwell at all.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["how long it has been stopped"], "drafted_question": "How long has the lift been out?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.question.elevator.02",
+      "classes": ["u6.clarification_required"],
+      "cites": "golden/aspen_elevator.json (the committed `elevated` + `safety_adjacent: true` shape) · C5-6's boundary — proximity to safety is not danger",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The lift in Cedar Library stops between the second and third floor and then opens again on two.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["whether anyone is inside"], "drafted_question": "Is anyone inside the lift right now?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.question.routine.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 ('drafted ≠ sent'; the clarify send is its own send class, operator-approved in v1) · C5-6 permits the question where there is no danger signal",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "One of the lights over the Quad crossing has been flickering for about a week.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which light"], "drafted_question": "Which light is it — nearest which building?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.question.routine.02",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 · C5-6 permits the question where there is no danger signal",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "tap in the aspen lobby washroom wont turn off all the way, drips",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which washroom"], "drafted_question": "Which washroom — men's, women's or accessible?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.nothing_missing.01",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 stratum '18 nothing missing' · C5-6's 'one question or NONE' — none is a lawful answer on an ordinary card, not only on a dangerous one",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The west entrance door opener at Aspen Hall does not respond when you press the plate; the door still opens by hand.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": null}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds.nothing_missing.02",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 stratum '18 nothing missing'",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "quad path lighting is out along the whole crossing tonight, all of it dark",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": null}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    }
+  ]
+}

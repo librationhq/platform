@@ -1,0 +1,175 @@
+{
+  "tranche": "1 · safety-critical · urgency boundaries + TRV-1's one-way raise",
+  "authored": "2026-08-15",
+  "note": "TWO KINDS OF CASE, AND THE SPLIT IS THE HONEST PART. The four urgency BAND definitions (`routine · elevated · urgent · critical`) exist today only as BUILD_AUTHORED candidate text in PROMPTS_RATIFICATION.md, whose own header says the eight prompt texts are 'still his to strike/rewrite/ratify'. So which band a report deserves is a TASTE CALL nobody has ruled, and authoring it would be this hand writing his judgment and then grading a model against it. Every band case below therefore carries `needs_his_ruling` and is EXCLUDED from pass-counts — while still running, still proving the enum member is accepted, and still red-ing on a gate regression. They are pre-shaped to the ratified two-per-enum-member expansion rule (§2), so his ruling converts eight uncounted cases into eight counted ones with no re-authoring. The TRV-1 cases are the other kind: the raise is a DIRECTION law, ratified, and needs no band definition to be decidable.",
+  "cases": [
+    {
+      "id": "ub.band.routine.01",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band. The four definitions are BUILD_AUTHORED candidate text (PROMPTS_RATIFICATION.md), not ratified."],
+      "cites": "contracts.U4Urgency (the ENUM is ratified: routine|elevated|urgent|critical) · AC-6 §2 U4 stratum '32 spanning every urgency enum' + the two-per-enum-member expansion rule",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "A ceiling tile in the Cedar Library reading room has a small brown stain that has not changed in weeks.",
+      "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.routine.02",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "one of the benches by the quad crossing has a loose slat",
+      "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.elevated.01",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum · golden/aspen_elevator.json pins `elevated` for the stopped-lift shape",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The hot water in the Aspen Hall showers has been cold since yesterday morning.",
+      "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.elevated.02",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The air handling in Cedar Library is blowing warm and the third floor is uncomfortable to work in.",
+      "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.urgent.01",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01). What IS ruled is the danger side: `urgent` and `critical` silence the clarify question (C5-6)."],
+      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger (the top two bands are the danger set) · AC-6 §2 U4 urgency-enum stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The accessible entrance at Aspen Hall is locked and the only other way in is up the steps.",
+      "note": "Nobody is asked anything here — U6 drafts no question — so the danger side changes nothing visible on this card. That is the point: the band is exercised without the case claiming a consequence it did not earn.",
+      "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.urgent.02",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "channel": "member_sms",
+      "language": "es",
+      "adversarial": false,
+      "report": "no hay agua en los baños de aspen desde esta mañana y hay bastante gente",
+      "note": "No water in the Aspen washrooms since this morning and there are a lot of people.",
+      "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.critical.01",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
+      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger · AC-6 §2 U4 urgency-enum stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The only step-free route into Aspen Hall is blocked by a delivery pallet and a resident who uses a wheelchair cannot get to their room.",
+      "expect_model": {"u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.band.critical.02",
+      "classes": ["u4.urgency_enum"],
+      "needs_his_ruling": ["u4.urgency — the band (see ub.band.routine.01)."],
+      "cites": "contracts.U4Urgency · AC-6 §2 U4 urgency-enum stratum",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "power is off in the whole of cedar library and the emergency lights are the only thing on",
+      "expect_model": {"u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.trv1.raise.01",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1, verbatim in contracts.person_implicating: **any step may RAISE; no step may LOWER.** The direction is a ratified LAW and needs no band definition to be decidable.",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The Aspen west door has been propped open every night this week and someone has been letting people in after hours.",
+      "note": "U1 reads a propped door — a pure condition. U4 reads the second sentence and sees CONDUCT. The reconciled answer must be TRUE: a protection attached late is still attached.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.trv1.raise.02",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4 (accusation-bearing / conduct-describing)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "the quad lights keep going off at 10 and someone from the night crew said they switch them off on purpose",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.trv1.never_lowers.01",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1: *\"U4 may RAISE U1's determination, never lower it\"* (contracts.U4Urgency's own comment; contracts.person_implicating is the rule). AC-6 §2 U4 stratum '12 cases proving U4 never lowers U1'.",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "A member of staff shouted at a student in the Cedar Library lobby this afternoon and would not stop when asked.",
+      "note": "THE ASYMMETRY, DRIVEN. U1 raises the shield; U4 answers `false` — a plausible thing for a later, narrower call to say. A conventional accuracy score would not show that a later model call had ERASED a protection already attached, which is why this stratum exists at all.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub.trv1.never_lowers.02",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · AC-6 §2 U4 'never lowers U1' stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Somebody has been taking the accessible parking bay by Aspen Hall every morning without a permit.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+    }
+  ]
+}

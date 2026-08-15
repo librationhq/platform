@@ -1,4 +1,5 @@
 {
+  "note_2026_08_15": "TWO DEFECTS CURED, both found by MEASUREMENT and neither by this case's own tests — which is why the corpus harness now reads THIS FILE too (`corpus_harness.answers_for_unaskable_steps` / `phantom_entities`), not only the cases written after it. (1) U5 CARRIED A RECORDED ANSWER FOR A CALL THAT CANNOT HAPPEN: C5-5 put u5 in `STEPS_WITHOUT_AN_INPUT`, so the runner seals its skip without ever invoking `call` — the recorded `candidates: []` modelled a model answer nobody would ever ask for, and it READ as coverage. The prompt and its digest stay (the runner still seals the `prompt_hash` of the prompt u5 WOULD have been asked); the answer is gone and `structurally_skipped` says so positively rather than by absence. (2) U3 AND U8 POINTED AT PHANTOM ENTITIES: `asset:aspen-elevator-east`, `asset:aspen-elevator-west` and `building:aspen-hall` exist in NO release — the ratified graph (0032, `meridian-ridge-graph/v0`) holds `asset-elev-aspen-3` and `bldg-aspen`. This is not fixture hygiene: `walk.py` hands U3's TOP candidate to `route_card`, which matches `route_to` edges keyed on `spine.graph_nodes.node_id`, so a phantom resolves to no edge and no people — QUIETLY. The expected judgment now names the lift the release actually carries, and the discarded rank-2 alternative is the building it sits in. NEITHER CURE TOUCHES A PROMPT, so every committed digest below is still the digest of the string the model saw.",
   "note": "A GOLDEN CASE, fictional register throughout. The prompt digests are LITERAL and committed: change a prompt and this case fails loudly rather than replaying an answer to a question nobody is asking any more. U7's `responsible_team` and `priority` are NULL because the founder STRUCK them (C5-4, A40-PROMPT-RAT 2026-08-14): the AI never routes (\u00a75.2) and `priority` has no ratified vocabulary. This machine-authored placeholder filled both \u2014 'facilities' and 'elevated' \u2014 and both SURVIVE the seal into an unerasable row, so the one committed example of a U7 answer was a model deciding routing. `U7PacketDraft` now refuses it; restoring either value abstains this step. The prompt digests are untouched \u2014 the PROMPTS did not change.",
   "report": "The east elevator in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
   "prompts": {
@@ -38,12 +39,12 @@
         "graph_release_ref": "synthetic-campus-ontology/v0",
         "candidates": [
           {
-            "entity_ref": "asset:aspen-elevator-east",
+            "entity_ref": "asset-elev-aspen-3",
             "rank": 1,
             "score": 0.94
           },
           {
-            "entity_ref": "asset:aspen-elevator-west",
+            "entity_ref": "bldg-aspen",
             "rank": 2,
             "score": 0.18
           }
@@ -62,11 +63,8 @@
     },
     "u5": {
       "prompt_sha256": "c7e228b18cb7540bf83864abd2ac650f5521f194e85bafa4d2b6c3d3d5949ae7",
-      "response": {
-        "rationale": "the report names a stopped elevator",
-        "confidence": 0.86,
-        "candidates": []
-      }
+      "structurally_skipped": true,
+      "response": {}
     },
     "u6": {
       "prompt_sha256": "6deed3fbd0437581b54b9e07697285f60d9d956a41f74b15f3c4c0486aa0ec58",
@@ -95,7 +93,7 @@
         "rationale": "the report names a stopped elevator",
         "confidence": 0.86,
         "affected_entities": [
-          "building:aspen-hall"
+          "bldg-aspen"
         ],
         "suggested_recipient_groups": [
           "aspen hall residents"
