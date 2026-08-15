@@ -313,6 +313,35 @@ sorted; checked items are pruned once their proof is in the record.*
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
 >
+> **✅ A44 SEATED (this commit) — EVERY HUMAN-FACING SENTENCE ON THE BUILT
+> CONSOLE NOW CARRIES HIS AUTHORITY.** 24 rows ruled in 3 rounds (cite
+> `A44-RAT 2026-08-16`), 46 sentences seated, 87 markers total across four
+> surfaces. **THE TWO REWRITES:** the act card's kicker asks THE ONE HOME
+> (declared: a draft's act-kicker now says *drafted, unsigned* — one state,
+> one sentence, witnessed by a new test that asserts the two kickers EQUAL)
+> · **Delivery honesty** restored (drawn L399 — §5.6 leans on that name
+> three times). **ROW 1's VERDICT SEATED:** the Recipient noun is RIGHT and
+> provably true of its own read; §5.6's register table brought level
+> carrying BOTH sentences (the drawn reporter pair kept as the words for
+> the UNBUILT evidence list). **§11-A31's wording half CLOSED after two
+> months** (layout half explicitly open). **THE GUARD:** seven ruled
+> widenings + an EIGHTH forced and named (tooth 1 reads COMMENT-STRUCK
+> source — a sentence a comment quotes is not a sentence the surface says)
+> + two forced scan-strikes (punctuation literals; lexicon calls) + the
+> _PROP arm measured as two patterns because one alternation could not
+> reach the ternary props — exactly the rows the arm exists for. Counts
+> RE-MEASURED: 29→79 scan strings, 41→87 fragments, 9→14 drawn pairs. 14
+> sabotages driven incl. both rewrite-reverts and three deafness controls.
+> **NINE tooth-4-invisible rows NAMED (three were invisible under A43
+> unnoticed)** — each held by tooth 1 by name.
+> **CARRIED OPEN, his:** F-C (the two accidental-face slots — a design-pass
+> question) · F-D verbatim (§5.3 names a DRAFT WELL that does not exist:
+> the operator signs a notice whose TEXT is not on the card — A BUILD, his
+> to order) · F-A (Entry.tsx's minted prefix, third file) · A44's own
+> docket (ConsoleShell's §11-A32 five + the seventh fallback) · whether
+> §11-A31 gets a pointer to its closure (it lives in the A44 row,
+> append-only).
+>
 > **✅ A43 SEATED + THE LIVE SEAM'S LAST STALE REFUSAL LIFTED (this
 > commit): HIS SENTENCES HAVE THEIR GUARD, AND HIS KEY IS PROVABLY THE
 > ONLY GATE.**

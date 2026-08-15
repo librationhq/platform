@@ -128,11 +128,18 @@ function Kicker({ n }: { n: CardNotice }) {
   )
 }
 
-/** §5.6's triad — the three locks, each from the wire. */
+/** §5.6's triad — the three locks, each from the wire.
+ *
+ *  **THE FIVE `.kv` LABELS WERE RULED AS ONE CLASS** (A44 row 9,
+ *  `A44-RAT 2026-08-16`): five nouns, each the plainest word for its lock.
+ *  None of them was in §11-A43's F2 docket — the docket under-enumerated and
+ *  the A44 sitting's §0.4 measured the gap — so they carry his cite now, one
+ *  marker per instance, under the one key the class was ruled by. */
 function Triad({ n }: { n: CardNotice }) {
   return (
     <>
       <div className="kv">
+        {/* A44 triad:owner · A44-RAT 2026-08-16 */}
         <span className="k">Owner</span>
         {/* a registry ref — the machine voice (§3.1) */}
         <span className="v mono">{n.owner_ref}</span>
@@ -140,6 +147,7 @@ function Triad({ n }: { n: CardNotice }) {
       {n.approval ? (
         <>
           <div className="kv">
+            {/* A44 triad:approver · A44-RAT 2026-08-16 */}
             <span className="k">Approved by</span>
             {/* a HUMAN's act — Switzer, not mono, the same call `Ledger.tsx`
                 makes for a human `actor_ref` (DON'T 11: the named human is on
@@ -147,10 +155,12 @@ function Triad({ n }: { n: CardNotice }) {
             <span className="v">{n.approval.approver_ref}</span>
           </div>
           <div className="kv">
+            {/* A44 triad:reason · A44-RAT 2026-08-16 */}
             <span className="k">Reason</span>
             <span className="v">{n.approval.reason}</span>
           </div>
           <div className="kv">
+            {/* A44 triad:approved · A44-RAT 2026-08-16 */}
             <span className="k">Approved</span>
             <span className="v mono">{clock(n.approval.approved_at)}</span>
           </div>
@@ -159,14 +169,18 @@ function Triad({ n }: { n: CardNotice }) {
         // DON'T 11 — a draft names no human, and the surface SAYS so. Amber,
         // because it is a limit the machine is admitting (Voice 3).
         <div className="kv">
+          {/* A44 triad:approver · A44-RAT 2026-08-16 */}
           <span className="k">Approved by</span>
+          {/* A44 triad:unsigned · A44-RAT 2026-08-16 */}
           <span className="v warn">not yet — no human has signed this notice</span>
         </div>
       )}
       <div className="kv">
+        {/* A44 triad:expiry · A44-RAT 2026-08-16 */}
         <span className="k">Expiry</span>
         {/* never "valid until None" — a notice may lawfully carry no expiry
-            (the `expiry_in_flight` CHECK only binds it at `notice_active`). */}
+            (the `expiry_in_flight` CHECK only binds it at `notice_active`).
+            A44 triad:noexpiry · A44-RAT 2026-08-16 */}
         <span className={n.expiry ? 'v mono' : 'v'}>
           {n.expiry ? clock(n.expiry) : 'none recorded'}
         </span>
@@ -189,9 +203,18 @@ function Delivery({ n }: { n: CardNotice }) {
   const fates = n.deliveries.filter((d) => d.honesty === 'did_not_go')
   return (
     <div className="deliverypanel">
-      <div className="kicker">Delivery</div>
+      {/* **THE DRAWN WORD IS BACK** (A44 row 12, `A44-RAT 2026-08-16`). This
+          read `Delivery` until the sitting; L399 draws `Delivery honesty` and
+          §5.6 leans on that name three times — *"the delivery-honesty panel …
+          a required fixture of any surface that sends"*, whose *"content is
+          law, not copy"*. The build had kept the panel's law and dropped the
+          half of the heading that says what the panel is FOR: not a list of
+          sends, a statement of what the wire did and did not prove.
+          A44 delivery:kicker · L399 · A44-RAT 2026-08-16 */}
+      <div className="kicker">Delivery honesty</div>
       {n.deliveries.length === 0 && (
         // §7.1 — nothing dispatched is a calm sentence, not a zero-state card.
+        // A44 delivery:none · A44-RAT 2026-08-16
         <p className="nodeliv">Nothing has been dispatched for this notice yet.</p>
       )}
       {rungs.map((d) => (
@@ -204,13 +227,25 @@ function Delivery({ n }: { n: CardNotice }) {
           variant={d.claims_read ? 'confirmed' : 'presumed'}
           // `.said` is the human voice, so the CHANNEL asks the lexicon: he
           // writes `SMS`, `email` and `voice` (L300/L393/L467) and never
-          // `in_app` or `push`, which stay raw and stand on §11-A35.
+          // `in_app` or `push`, which stay raw and stand on §11-A35. The join
+          // `on` and the fates' marks below are the two words and two marks
+          // doing structural work only — ruled as one row rather than left
+          // out, because the census is complete or it is not a census.
+          // A44 delivery:said · A44-RAT 2026-08-16
           said={`${d.count} on ${chan(d.channel)}`}
           // `.prov` IS the mono machine voice and his own drawing fills it
           // with machine words (L378: `confirmed · three agreeing reports ·
           // sealed e-99f2 ⛓`), so the STATE stays raw here by his rule, not
           // by omission. It cannot collide with the lexicon either: the one
           // delivery state he gave a sentence is a fate, filtered out below.
+          //
+          // **THE TWO RUNGS ARE ONE PAIR AND WERE RULED AS ONE** (A44 row 14):
+          // §5.6a's whole law is the two halves together — what the wire
+          // proved, and what it did NOT. Only the second half was in F2's
+          // docket; the `confirmed` tier was measured into the sitting by the
+          // A44 census.
+          // A44 delivery:confirmed · A44-RAT 2026-08-16
+          // A44 delivery:presumed · A44-RAT 2026-08-16
           tier={d.claims_read
             ? `${d.state} · a first-party receipt · the one rung that is a read`
             : `the wire proves ${d.state}, no more — never a read`}
@@ -236,7 +271,8 @@ function Delivery({ n }: { n: CardNotice }) {
                key={`${d.channel}-${d.state}`}>
             {/* DON'T 5 — never a bare mark: the reason travels with it. The
                 MARK stays gated on the raw wire word: the register is the
-                state's, and a sentence must never be able to move it. */}
+                state's, and a sentence must never be able to move it.
+                A44 delivery:fate · A44-RAT 2026-08-16 */}
             <b>{held ? '◦' : '✕'}</b>{' '}
             {`${d.count} ${chan(d.channel)} · `}
             {said ?? d.state}
@@ -244,10 +280,31 @@ function Delivery({ n }: { n: CardNotice }) {
         )
       })}
       {/* §5.6's WITHHELD variant, on the audience: the operator sees the
-          fates, never the people. */}
+          fates, never the people.
+          **THE NOUN IS RIGHT, AND THE REGISTER WAS THE THING BEHIND** (A44
+          row 1, `A44-RAT 2026-08-16`). His drawn pair at L383-384 says
+          *Reporter* — and it is drawn for the case-room's INCIDENT-EVIDENCE
+          column, whose siblings are reports. This entry sits at the foot of
+          the DELIVERY LADDER, whose rungs are `(channel, state) → count`, so
+          what is withheld here is the people the notice was SENT TO. The
+          build's sentence is provably true of its own read: `_DELIVERIES`
+          (`console/notice_read.py`) selects no `recipient_ref`, no
+          `endpoint`, no `page_token`, and GROUP BYs to a count. The drawn
+          sentence would be factually WRONG in this slot — no reporter
+          identity is anywhere near this panel. **What had quietly fallen
+          behind was DESIGN.md §5.6's own component table**, which quoted the
+          drawn pair as what renders; it is level again and carries both.
+          **His reporter sentence is not missing — its slot is not built.**
+          The evidence read (`spine.reports.verification_tier`) is outside
+          this card-scoped grant, and the day it lands this panel carries TWO
+          withholdings; whether L383 returns verbatim then is FLAGGED (F-A),
+          not guessed. The dropped drawn clause *· the sealed record binds for
+          everyone* stays OUT, by his ruling. */}
       <Entry
         variant="withheld"
+        // A44 withheld:said · A44-RAT 2026-08-16
         said="Recipient identities are withheld from this seat"
+        // A44 withheld:prov · A44-RAT 2026-08-16
         tier="you act on the audience, not the person"
       />
     </div>
@@ -258,10 +315,16 @@ function Delivery({ n }: { n: CardNotice }) {
 function ConfessionLine({ c }: { c: Confession }) {
   return (
     <div className="confession">
+      {/* A44 confession:lead · A44-RAT 2026-08-16 */}
       <b>corrects {c.correction_event_id}</b>{' '}
       {/* `.confession` is the human voice, so the CORRECTED WORD asks the
           lexicon like the ledger's own headline does — one answer for one
-          literal, wherever it is read. */}
+          literal, wherever it is read.
+          The first tail's LAST SENTENCE is his, drawn at L410 verbatim; the
+          second tail says the tie is real even when the body is unreadable,
+          rather than hiding the linkage.
+          A44 confession:sealed · L410 · A44-RAT 2026-08-16
+          A44 confession:unreadable · A44-RAT 2026-08-16 */}
       {c.corrected_literal
         ? `— ${sentence(`event:${c.corrected_literal}`) ?? c.corrected_literal}`
           + `, sealed ${clock(c.corrected_at)}. `
@@ -342,6 +405,10 @@ function SignPanel(
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         // The server's own sentence, never narrowed (§7.3: mark + reason).
+        // The FALLBACK only — reached when a response carries no `detail` at
+        // all. A43 §2.4 ruled the family as ONE CLASS; this instance owed
+        // only its cite, and the A44 seating pays it.
+        // A44 sign:fallback · A44-RAT 2026-08-16
         throw new Error(body?.detail || `the approval was refused (${r.status})`)
       }
       onSigned()
@@ -366,11 +433,34 @@ function SignPanel(
   return (
     <div className="theact">
       {/* §5.3 — the kicker names the state AND its cost. Amber: a signature
-          owed is a thing waiting on a human (Voice 2, attention not alarm). */}
+          owed is a thing waiting on a human (Voice 2, attention not alarm).
+
+          **ONE HOME, AND THIS ROW IS A ROUTING RATHER THAN A WORDING** (A44
+          row 2, `A44-RAT 2026-08-16`). This kicker hard-coded *Awaiting
+          signature* while its sibling ten lines up (`Kicker`) asked the
+          lexicon — and `APPROVABLE` renders this panel on BOTH `draft` and
+          `pending_approval`, so on a draft the room said two different things
+          about one state, ten pixels apart: the card's kicker read *drafted,
+          unsigned* and this one read *AWAITING SIGNATURE*. Both sentences are
+          his; neither is wrong; **a second home is how the two-voices drift
+          starts**, which is A43 row 2's own rationale, and it was live here.
+
+          **HIS WORDS DO NOT CHANGE — THE SLOT CHANGES WHERE IT GETS THEM.**
+          The state leg asks the one home like its sibling; the URGENCY leg
+          stays RAW (his A35 ruling on the whole axis); `harm correction`
+          is unchanged. **DECLARED BEFORE HE RULED, AND HE RULED IT:** on a
+          `pending_approval` notice nothing moves (the map answers *awaiting
+          signature*, L295/L339/L465, the same words) — on a `draft` notice
+          this kicker now renders *drafted, unsigned* (`A35-RAT 2026-08-14`).
+          That is the one rendered word this sitting moves, and it moves so
+          that one state has one sentence.
+          A44 sign:kicker · L295 · A44-RAT 2026-08-16 */}
       <div className="kicker notekick attn">
-        Awaiting signature{n.urgency ? ` · ${n.urgency}` : ''}
+        {sentence(`notice_state:${n.state}`) ?? n.state}
+        {n.urgency ? ` · ${n.urgency}` : ''}
         {n.harm_correction ? ' · harm correction' : ''}
       </div>
+      {/* A44 sign:title · A44-RAT 2026-08-16 */}
       <h4>Approve this notice</h4>
 
       {/* §5.3's TERMS — the send's truth before the button, and an explicit
@@ -378,11 +468,20 @@ function SignPanel(
           abbreviated row (§5.6's withheld law; flagged §11). */}
       <p className="terms">
         {people === null ? (
+          // The sentence that WITHHOLDS the button and says why, rather than
+          // offering a consequence-free signature.
+          // A44 sign:noassessment · A44-RAT 2026-08-16
           <b className="warn">
             no sealed assessment in this notice’s lineage — the consequence
             cannot be stated, so this notice cannot be signed here
           </b>
         ) : (
+          // The drawing says `residents` (L393) because it is drawn for one
+          // hall on one campus; this row renders for every notice, and *the
+          // bound audience* is the precise thing `recipient_count` counts —
+          // the snapshot the approval BINDS, never everyone who might be
+          // told. Ruled as built; §11-A28's cap question is untouched by it.
+          // A44 sign:terms · A44-RAT 2026-08-16
           <>
             <b>{people}</b>
             {people === 1 ? ' person' : ' people'} in the bound audience ·
@@ -390,6 +489,10 @@ function SignPanel(
           </>
         )}
       </p>
+      {/* The two legs this seat cannot serve, said out loud instead of
+          abbreviating the row in silence. The cap question itself stays
+          §11-A28's.
+          A44 sign:termsmeta · A44-RAT 2026-08-16 */}
       <p className="termsmeta">
         cap · channel order withheld from this read — not yet on the wire
       </p>
@@ -443,13 +546,20 @@ function SignPanel(
                   for the operator who most needs the deliberation. */}
               <span className="holdring" data-safety-motion aria-hidden="true" />
             </button>
-            {/* §5.2's LAW, in the weight-note's voice. */}
+            {/* §5.2's LAW, in the weight-note's voice. **HIS, DRAWN, BOTH
+                HALVES** — L306 verbatim, and the single most important
+                sentence on the calm screen. It needed no ruling at all; it
+                needed this cite, and it takes `L306` ALONE: a `RAT` cite over
+                a drawn sentence would be the build granting itself an
+                authority it does not need (the sheet's §5.1).
+                A44 sign:wnote · L306 */}
             <p className="wnote" id={`weight-${n.notice_id}`}>
               <b>{people} {people === 1 ? 'phone' : 'phones'} will ring.</b>{' '}
               The hold is the weight.
               {/* Voice 3 — what the number IS. A to-be-reached audience is not
                   a delivery: nothing here claims anyone was reached, let alone
-                  read (§5.6a, DON'T 4). */}
+                  read (§5.6a, DON'T 4).
+                  A44 sign:wmeta · A44-RAT 2026-08-16 */}
               <span className="wmeta">
                 a to-be-reached count — the audience this signature binds,
                 never a delivery
@@ -698,6 +808,7 @@ export function CaseRoom(
         // is deliberately FLAT (no enumeration oracle) — this surface must
         // not narrow it (§7.3: mark + reason, never a silent drop).
         const body = await r.json().catch(() => null)
+        // A44 case:readfail · A44-RAT 2026-08-16
         throw new Error(body?.detail || `the read failed (${r.status})`)
       })
       // A 200 that parses to a FALSY body answered nothing — the same case
@@ -705,6 +816,7 @@ export function CaseRoom(
       .then((d) => {
         if (!live) return
         if (d) setData(d as CardNotices)
+        // A44 case:norecord · A44-RAT 2026-08-16
         else setRefused('the read answered with no record')
       })
       .catch((e: Error) => { if (live) setRefused(e.message) })
@@ -720,6 +832,12 @@ export function CaseRoom(
       {refused && (
         // A QUIET MARK AND A REASON — never alarm (§7.3). A refused read is
         // the system behaving; the alarm register belongs to breakage alone.
+        // **ITS FACE IS FLAGGED, NOT RULED (F-C).** `.who` is the LEDGER's
+        // atom and the sheet scopes the rule `.console .lentry .who`, so
+        // inside `.caseroom` NO rule applies and this renders at full `--ink`
+        // body weight — louder than every sibling failure state on the
+        // console. The WORDS are ruled; the face goes to a design pass.
+        // A44 case:nocase · A44-RAT 2026-08-16
         <div className="who">
           <b>✕ no case</b>
           {` — ${refused}`}
@@ -730,12 +848,17 @@ export function CaseRoom(
         // §7.1 — a card with no notice is a calm sentence, not a zero-state
         // card. (The API flat-refuses this today; handled for a future
         // authenticated edge that may answer empty.)
+        // Face flagged with the one above (F-C): a bare `<p>` inherits
+        // `.console`'s body ink, so this is louder than its own twin
+        // `.esccalm` one surface over.
+        // A44 case:nonotice · A44-RAT 2026-08-16
         <p>No notice has been drafted on this card yet.</p>
       )}
 
       {data && data.notices.map((n) => (
         <article className="card casenote" key={n.notice_id}>
           <Kicker n={n} />
+          {/* A44 case:h3 · A44-RAT 2026-08-16 */}
           <h3>Notice</h3>
           <Triad n={n} />
           <Delivery n={n} />

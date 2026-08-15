@@ -254,6 +254,33 @@ describe('§5.3 — the kicker speaks his sentence for the state (R8)', () => {
     expect(k.textContent).toContain('urgent')
   })
 
+  it('the ACT card asks the SAME home — one state, one sentence', async () => {
+    // **A44 row 2, `A44-RAT 2026-08-16` — THE SITTING'S ONE DECLARED
+    // BEHAVIOUR CHANGE, WITNESSED.** The act card's kicker hard-coded
+    // *Awaiting signature* while this card's asked the lexicon, and
+    // `APPROVABLE` renders that panel on BOTH `draft` and `pending_approval`
+    // — so on a DRAFT the room said two different things about one state,
+    // ten pixels apart: *drafted, unsigned* here and *AWAITING SIGNATURE*
+    // ten pixels down. Both his sentences; neither wrong; a second home is
+    // how the two-voices drift starts. The words did not change — the SLOT
+    // changed where it gets them, and this is the assertion that the two
+    // kickers now answer from one home rather than from two.
+    const n = approved()
+    n.state = 'draft'
+    n.urgency = null
+    const { container } = await withNotices(notices([n]))
+    const act = await waitFor(() => {
+      const el = container.querySelector('.theact:not(.refuseact) .notekick')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(act.textContent).toBe('drafted, unsigned')
+    expect(act.textContent).not.toContain('Awaiting signature')
+    // THE RULING ITSELF: one state, one sentence, on both kickers.
+    expect(container.querySelector('.casenote > .notekick')!.textContent)
+      .toBe(act.textContent)
+  })
+
   // `A35-RAT 2026-08-14` — the other EIGHT notice states, ratified as
   // drafted. Every state this room can be handed now speaks his sentence, so
   // there is no longer a notice state that renders as the column's word: the

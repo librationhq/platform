@@ -1,4 +1,4 @@
-# A43 — THE TWO PANELS' SENTENCES ARE HIS, AND THE GUARD SAYS SO IN FOUR
+# A43 + A44 — THE PANELS' SENTENCES ARE HIS, AND THE GUARD SAYS SO IN FOUR
 # TEETH.
 #
 # **FOUNDER RULING `A43-RAT 2026-08-15`** (the sheet `A43_PANEL_SENTENCES.md`,
@@ -6,6 +6,20 @@
 # nothing struck. Rows 1–4 were ruled AS CLASSES over all five ceremonies —
 # the sign panel, the last inch's resolve act, the refusal, the re-admission
 # and the freeze switch — so this file reaches four surfaces, not two.
+#
+# **FOUNDER RULING `A44-RAT 2026-08-16`** (the sheet
+# `A44_PANEL_SENTENCES_2.md`, under A43's own F2 — *"the sign panel + last
+# inch get their own short sheet on the same law"*): 24 further rows ruled in
+# three rounds, nothing struck. Two moved a rendered thing and both were
+# declared before he ruled — **row 2**, the act card's kicker, which stopped
+# hard-coding a state and now asks the lexicon like its sibling (on a `draft`
+# notice that kicker changed from *AWAITING SIGNATURE* to *DRAFTED, UNSIGNED*,
+# closing a two-voices split that was live ten pixels apart), and **row 12**,
+# the delivery panel's heading, which got his drawn word back (*Delivery* →
+# **`Delivery honesty`**, L399). **THE BOUND MOVED WITH IT:** `CaseRoom.tsx`
+# was scanned at `RefusePanel` alone precisely so this sheet could come later;
+# both surfaces now enter the scan WHOLE, and `ConsoleShell.tsx` is the one
+# deliberate exception, named below.
 #
 # **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
 # That guard's power is a DERIVED domain: it reads the migrations, computes
@@ -22,16 +36,25 @@
 #
 #   1. PRESENCE — every ratified sentence is really in its file, and carries
 #      its marker there. A sentence silently reworded goes red naming itself.
-#   2. CITE SHAPE — every marker carries `L<n>` or `A43-RAT <date>` and
-#      NOTHING ELSE, so no hand invents an authority by typing one.
+#      **Read against the file with its COMMENTS STRUCK**, because that is
+#      what the surface says: a sentence a comment happens to quote is not a
+#      sentence the surface renders, and a marker comment landing between two
+#      halves of one JSX region must not be able to hide the region from its
+#      own row (it does, on the confession line, which is how this was
+#      measured rather than assumed).
+#   2. CITE SHAPE — every marker carries `L<n>`, `A43-RAT <date>` or
+#      `A44-RAT <date>` and NOTHING ELSE, so no hand invents an authority by
+#      typing one.
 #   3. AUTHORITY — the `L` cites are read against the DRAWN HTML (the words
-#      are really on that line); the `A43-RAT` cites are read against
-#      DESIGN.md §11-A43 (the sitting really settled that sentence). A cite
+#      are really on that line); the ratification cites are read against
+#      DESIGN.md's own register row FOR THAT SITTING — §11-A43 or §11-A44 —
+#      so a cite is checked against the sitting it actually names. A cite
 #      nobody can check is decoration whichever authority it names.
-#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over the two panels ONLY,
-#      failing on any human-readable string that is not part of a ratified
-#      sentence, with a count control so a regex gone deaf reds instead of
-#      passing over nothing.
+#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over THREE of the four
+#      ruled surfaces, whole, failing on any human-readable string that is
+#      not part of a ratified sentence, with a count control so a regex gone
+#      deaf reds instead of passing over nothing. (The fourth, the freeze
+#      switch's shell, is teeth 1–3 only; why is in the residual below.)
 #
 # **TOOTH 4 IS THE WHOLE POINT AND ITS CEILING IS DECLARED RATHER THAN
 # CLAIMED CLOSED.** Teeth 1–3 make a list that is CORRECT; only tooth 4 makes
@@ -40,17 +63,52 @@
 # survived R8's whole sweep and sat on a live surface, unmarked and
 # uncitable, until A35 row 12 retired it.
 #
-# **THE RESIDUAL, NAMED (what the scan CANNOT see):**
+# **THE RESIDUAL, NAMED (what the scan CANNOT see) — RE-MEASURED AT A44:**
 #
 #   * a sentence assembled from a VARIABLE, or concatenated across a BRANCH
-#     into a name this file never reads;
-#   * prose in an attribute other than `aria-label` (a `title`, a
-#     `placeholder`, an `alt`) — none exist on these two panels today, and
-#     one added tomorrow is invisible here;
-#   * anything on the THREE ceremonies F2 docketed as A43's second half. The
-#     bound is deliberate and it is his own line: a guard that demanded cites
-#     for sentences nobody has ruled on would be a red gate against his own
-#     queue. `CaseRoom.tsx` is therefore scanned at `RefusePanel` ONLY.
+#     into a name this file never reads. **AND IT HAS ITS FIRST LIVE
+#     INSTANCE**: `Escalations.tsx`'s 401 is two adjacent string literals,
+#     and `new Error\(\s*(['"`])(.+?)\1` captures the FIRST chunk only — *no
+#     operator is signed in — the last inch names* is scanned, *an unreached
+#     person, so it answers only to a witnessed seat* is not. The row
+#     `esc:401` carries BOTH chunks, so tooth 1 holds the half tooth 4 cannot
+#     see; the arm was left un-folded and the instance named instead, which
+#     is the sheet's own §5.2 choice.
+#   * the same shape, one level over: a `new Error(body?.detail || …)`
+#     FALLBACK is invisible to the Error arm, because what follows `Error(`
+#     is an identifier and not a quote. **This was already true on the A43
+#     bound and nobody had said so** — three of its own rows sat in it.
+#     **MEASURED at this tip: exactly NINE ratified rows on the scanned
+#     surfaces are invisible to tooth 4, and they are two shapes and no
+#     others.** Seven are that fallback (`refuse:fallback` · `sign:fallback`
+#     · `case:readfail` · `readmit:fallback` · `quarantine:readfail` ·
+#     `close:fallback` · `esc:readfail`); two carry no WORD at all and so
+#     fail the scan's own three-letter test — the delivery ladder's join
+#     `on` and the fates' `◦` / `✕`. **Every one of the nine is held by
+#     tooth 1 and its marker**, which is why a row invisible to the scan is
+#     a stated cost and not a hole: a hand re-wording any of them still goes
+#     red, by name.
+#   * prose in an attribute other than `aria-label`, `said` and `tier` (a
+#     `title`, a `placeholder`, an `alt`) — none exist on these surfaces
+#     today, and one added tomorrow is invisible here. `said`/`tier` were
+#     added at A44 because `<Entry>`'s props are where row 1's whole sentence
+#     lives, and without the arm the most careful row on that sheet would
+#     have ratified UNGUARDED.
+#   * `web/src/console/Entry.tsx`, a third file no bound opens. Two of its
+#     three minted strings are DRAWN L382 verbatim and minted by the
+#     component so no caller can drop a signal; the `withheld · ` prefix
+#     (`Entry.tsx:50`) is BUILD-AUTHORED and in no register at all. It is
+#     A44's flag F-A, docketed rather than smuggled into a row — stated here
+#     so the exception is a decision and not a discovery.
+#   * `ConsoleShell.tsx`'s own chrome. The four class atoms it carries were
+#     ruled in A43's Round 1 and are checked by teeth 1–3, but the file is
+#     deliberately NOT in tooth 4's bound: §11-A32's five sentences (*Lift
+#     the cover* · *Lift the cover to thaw* · the throw's and the lift's
+#     consequence lines) are flagged and never ruled, and a SEVENTH fallback
+#     — *the switch was refused ({status})* — was outside A43's six-member
+#     class. That is A44's own docket, and a guard demanding cites for
+#     sentences nobody has ruled on would be a red gate against his own
+#     queue. F2's line, still holding two ceremonies later.
 #
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
@@ -73,10 +131,15 @@ QUARANTINE = "Quarantine.tsx"
 ESCALATIONS = "Escalations.tsx"
 SHELL = "ConsoleShell.tsx"
 
-#: His cite for this sitting. Matched as a SHAPE below rather than pinned to
-#: one date, for the same reason `L\d{2,3}` is not pinned to one line: a
-#: second ratification is lawful, an uncited sentence never is.
-RATIFIED = "A43-RAT 2026-08-15"
+#: His cites, one per sitting, each answering to its OWN §11 register row.
+#: Matched as a SHAPE below rather than pinned to one date, for the same
+#: reason `L\d{2,3}` is not pinned to one line: a second ratification is
+#: lawful, an uncited sentence never is.
+SITTINGS: dict[str, str] = {
+    "A43": "A43-RAT 2026-08-15",
+    "A44": "A44-RAT 2026-08-16",
+}
+RATIFIED = " / ".join(SITTINGS.values())
 
 #: **THE RATIFIED TABLE.** `key -> (file, fragments, drawn)`.
 #:
@@ -211,6 +274,178 @@ TABLE: dict[str, tuple[str, tuple[str, ...], str | None]] = {
                      "{' — the window was full, so it waits its turn in the "
                      "law’s own ' + 'order. It is not lost and it did "
                      "not jump the queue.'}",), None),
+
+    # ══ A44 · THE SIGN PANEL AND THE LAST INCH — `A44-RAT 2026-08-16` ══
+    #
+    # ── ROW 1 · the withheld entry, and it is on the AUDIENCE ──────────
+    # His drawn pair (L383-384) says REPORTER and is drawn for an
+    # incident-evidence list this console does not render; this entry sits at
+    # the foot of the DELIVERY LADDER, so what it withholds is the people the
+    # notice was SENT TO. The noun is right, the register was behind, and
+    # DESIGN.md §5.6's component table was brought level in the same act.
+    # Both halves live in `<Entry>` PROPS, which is why `_LITERAL` grew its
+    # JSX-attribute arm: without it this row would have ratified unguarded.
+    "withheld:said": (
+        CASEROOM, ('said="Recipient identities are withheld from this seat"',),
+        None),
+    "withheld:prov": (
+        CASEROOM, ('tier="you act on the audience, not the person"',), None),
+    # ── ROW 2 · the act card's kicker — ONE HOME ──────────────────────
+    # The sitting's one declared behaviour change. The fragment is the ROUTED
+    # form: a hand putting the hard-coded state back reds here by name.
+    "sign:kicker": (
+        CASEROOM, ("{sentence(`notice_state:${n.state}`) ?? n.state} "
+                   "{n.urgency ? ` · ${n.urgency}` : ''} "
+                   "{n.harm_correction ? ' · harm correction' : ''}",),
+        "Awaiting signature"),
+    # ── ROWS 3–8 · THE SIGN PANEL'S REMAINDER ─────────────────────────
+    "sign:title": (CASEROOM, ("Approve this notice",), None),
+    "sign:noassessment": (
+        CASEROOM, ("no sealed assessment in this notice’s lineage — the "
+                   "consequence cannot be stated, so this notice cannot be "
+                   "signed here",), None),
+    "sign:terms": (
+        CASEROOM, ("{people === 1 ? ' person' : ' people'} in the bound "
+                   "audience · {n.expiry ? ` valid until ${clock(n.expiry)}` "
+                   ": ' no expiry set yet'}",), None),
+    "sign:termsmeta": (
+        CASEROOM, ("cap · channel order withheld from this read — not yet on "
+                   "the wire",), None),
+    # DRAWN L306, BOTH HALVES — the one row on the A44 sheet that needed no
+    # ruling at all. It carries `L306` ALONE: a `RAT` cite over a drawn
+    # sentence would be the build granting itself an authority it does not
+    # need (the sheet's §5.1).
+    "sign:wnote": (
+        CASEROOM, ("<b>{people} {people === 1 ? 'phone' : 'phones'} will "
+                   "ring.</b>{' '} The hold is the weight.",),
+        "phones will ring."),
+    "sign:wmeta": (
+        CASEROOM, ("a to-be-reached count — the audience this signature "
+                   "binds, never a delivery",), None),
+    "sign:fallback": (
+        CASEROOM, ("the approval was refused (${r.status})",), None),
+    # ── ROW 9 · the triad's five labels, ruled as ONE CLASS ───────────
+    # Per-instance markers under the class's own keys — none of the five was
+    # on §11-A43's F2 docket, which under-enumerated by nine (§0.4 of the
+    # A44 sheet, recorded in §11-A44).
+    "triad:owner": (CASEROOM, ('<span className="k">Owner</span>',), None),
+    "triad:approver": (
+        CASEROOM, ('<span className="k">Approved by</span>',), None),
+    "triad:reason": (CASEROOM, ('<span className="k">Reason</span>',), None),
+    "triad:approved": (
+        CASEROOM, ('<span className="k">Approved</span>',), None),
+    "triad:expiry": (CASEROOM, ('<span className="k">Expiry</span>',), None),
+    # ── ROWS 10–11 · what the triad says when it has no human, no clock ─
+    "triad:unsigned": (
+        CASEROOM, ("not yet — no human has signed this notice",), None),
+    "triad:noexpiry": (
+        CASEROOM, ("{n.expiry ? clock(n.expiry) : 'none recorded'}",), None),
+    # ── ROWS 12–15 · THE DELIVERY-HONESTY PANEL ───────────────────────
+    # Row 12 is the second thing this sitting moved: the build had dropped
+    # the drawn word that names what the panel is FOR.
+    "delivery:kicker": (
+        CASEROOM, ('<div className="kicker">Delivery honesty</div>',),
+        "Delivery honesty"),
+    "delivery:none": (
+        CASEROOM, ("Nothing has been dispatched for this notice yet.",), None),
+    # `${d.count} on ${chan(d.channel)}` — the join `on` survives the prop
+    # arm but not the WORD test (two letters), so this row is held by tooth 1
+    # and its marker, never by the scan. Stated, not assumed.
+    "delivery:said": (
+        CASEROOM, ("said={`${d.count} on ${chan(d.channel)}`}",), None),
+    "delivery:confirmed": (
+        CASEROOM, ("`${d.state} · a first-party receipt · the one rung that "
+                   "is a read`",), None),
+    "delivery:presumed": (
+        CASEROOM, ("`the wire proves ${d.state}, no more — never a read`",),
+        None),
+    # The two marks carry no WORD either — DON'T 5's reason travels beside
+    # them from the lexicon. Tooth 1 and the marker hold this one too.
+    "delivery:fate": (
+        CASEROOM, ("<b>{held ? '◦' : '✕'}</b>{' '} "
+                   "{`${d.count} ${chan(d.channel)} · `}",), None),
+    # ── ROW 16 · the confession linkage, lead + two tails ─────────────
+    # `confession:sealed` carries the WHOLE ternary because that is the one
+    # JSX text region the scan meets; `confession:unreadable` carries the
+    # second tail alone, so a re-wording of either goes red by its own name.
+    "confession:lead": (
+        CASEROOM, ("<b>corrects {c.correction_event_id}</b>",), None),
+    "confession:sealed": (
+        CASEROOM, ("{' '} {c.corrected_literal ? `— "
+                   "${sentence(`event:${c.corrected_literal}`) ?? "
+                   "c.corrected_literal}` + `, sealed "
+                   "${clock(c.corrected_at)}. ` + 'The correction reaches "
+                   "the same audience through the same ' + 'machinery.' : "
+                   "'— the corrected event is not readable from this seat. "
+                   "The tie is ' + 'recorded; the body waits on the "
+                   "event.'}",),
+        "The correction reaches the same audience through the same"),
+    "confession:unreadable": (
+        CASEROOM, ("'— the corrected event is not readable from this seat. "
+                   "The tie is ' + 'recorded; the body waits on the "
+                   "event.'",), None),
+    # ── ROWS 17–19 · the room's two read states and the card's name ───
+    # The FACE of the first two is FLAGGED (A44 F-C) and not ruled: neither
+    # slot has a CSS rule of its own, so both render louder than every
+    # sibling failure state on this console. The WORDS are his.
+    "case:nocase": (
+        CASEROOM, ("<b>✕ no case</b> {` — ${refused}`}",), None),
+    "case:nonotice": (
+        CASEROOM, ("<p>No notice has been drafted on this card yet.</p>",),
+        None),
+    "case:h3": (CASEROOM, ("<h3>Notice</h3>",), None),
+    "case:readfail": (CASEROOM, ("the read failed (${r.status})",), None),
+    "case:norecord": (
+        CASEROOM, ("the read answered with no record",), None),
+    # ── ROWS 20–21 · THE LAST INCH'S ACT — §11-A31's WORDING half ─────
+    # Its tail is DRAWN L306, exactly as the refusal's is. The LAYOUT half of
+    # A31 (does this act earn its own act card) stays open.
+    "close:wnote": (
+        ESCALATIONS, ("<b>One person comes off the last inch.</b>{' '} "
+                      "The hold is the weight.",),
+        "The hold is the weight."),
+    "close:wmeta": (
+        ESCALATIONS, ("your claim to have reached them — never a delivery "
+                      "the wire proved",), None),
+    "close:fallback": (
+        ESCALATIONS, ("the close was refused (${r.status})",), None),
+    # ── ROWS 22–23 · the card's five read states, and its NAME ────────
+    # Every one of these has a quarantine twin he ratified at A43; A42 built
+    # that card by taking these atoms byte for byte, so the copies carried
+    # his authority while the originals did not. This closes that.
+    "esc:kick": (
+        ESCALATIONS,
+        ("{loud ? 'high need · unreached' : 'unreached'}",), None),
+    "esc:calm": (
+        ESCALATIONS, ("No one is unreached — every notice’s audience has "
+                      "been reached, or its last inch is already worked.",),
+        None),
+    "esc:count": (
+        ESCALATIONS, ("{`${data.escalations.length} unreached · a named "
+                      "human is owed`}",), None),
+    "esc:unreadable": (
+        ESCALATIONS, ("<b>the last inch could not be read from this "
+                      "seat</b> {` — ${refused}`}",), None),
+    "esc:401": (
+        ESCALATIONS, ("'no operator is signed in — the last inch names ' + "
+                      "'an unreached person, so it answers only to a "
+                      "witnessed seat'",), None),
+    "esc:readfail": (ESCALATIONS, ("the read failed (${r.status})",), None),
+    "esc:norecord": (
+        ESCALATIONS, ("the read answered with no record",), None),
+    "esc:aria": (
+        ESCALATIONS, ('aria-label="Unreached — the last inch"',), None),
+    # ── ROW 24 · the `.escmeta`'s four fragments, docketed as one ─────
+    "escmeta:owner": (
+        ESCALATIONS, ('<>notice owned by <span className="mono">'
+                      '{e.notice_owner_ref}</span></>',), None),
+    "escmeta:nocontext": (
+        ESCALATIONS, ("<>this notice’s context is not readable from this "
+                      "seat</>",), None),
+    "escmeta:harm": (
+        ESCALATIONS, ("{e.notice_harm_correction && ' · a harm correction: "
+                      "this person is owed an apology'}",), None),
+    "escmeta:waiting": (ESCALATIONS, ("{' · waiting '}",), None),
 }
 
 #: The marker a ratified sentence carries in the surface file, in the place a
@@ -219,12 +454,13 @@ TABLE: dict[str, tuple[str, tuple[str, ...], str | None]] = {
 #: block) has nothing to anchor on in JSX, and a key cannot be mistaken for
 #: its neighbour. Everything after the key up to the comment terminator is
 #: the cite, and item 2 holds it to two shapes and no others.
-_MARK = re.compile(r"A43 (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>[^*\n]*)")
+_MARK = re.compile(
+    r"A4[34] (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>[^*\n]*)")
 
-#: The two shapes a cite may take, and no others: a line of the locked
-#: candidate, or the sitting that ratified the sentence.
-_CITE = re.compile(r"L\d{2,3}|A43-RAT \d{4}-\d{2}-\d{2}")
-_RAT_CITE = re.compile(r"A43-RAT \d{4}-\d{2}-\d{2}")
+#: The shapes a cite may take, and no others: a line of the locked candidate,
+#: or one of the sittings that ratified the sentence.
+_CITE = re.compile(r"L\d{2,3}|A4[34]-RAT \d{4}-\d{2}-\d{2}")
+_RAT_CITE = re.compile(r"A4[34]-RAT \d{4}-\d{2}-\d{2}")
 
 #: What may remain of a marker once its cites are struck out: separators and
 #: whitespace. Prose here would be a cite nobody checks riding beside one
@@ -242,8 +478,20 @@ def source(name: str) -> str:
     return (CONSOLE / name).read_text()
 
 
+def rendered_source(name: str) -> str:
+    """The file with its COMMENTS STRUCK — what the surface actually says.
+
+    Tooth 1 reads this and not the raw text, for two reasons measured on this
+    tree rather than imagined: a marker comment dropped between the two
+    halves of one JSX region would otherwise HIDE that region from its own
+    row (the confession line is exactly that shape), and a sentence a comment
+    happens to quote is not a sentence the surface renders.
+    """
+    return _COMMENTS.sub(" ", source(name))
+
+
 def markers(name: str) -> dict[str, str]:
-    """`key -> the cite text` for every A43 marker in one surface."""
+    """`key -> the cite text` for every A43/A44 marker in one surface."""
     return {m.group("key"): m.group("cites")
             for m in _MARK.finditer(source(name))}
 
@@ -255,28 +503,24 @@ def every_marker() -> dict[str, str]:
     return out
 
 
-def a43_row() -> str:
-    """DESIGN.md §11's A43 row — where he recorded what the sitting settled."""
+def design_row(tag: str) -> str:
+    """DESIGN.md §11's row for ONE sitting — where he recorded what it
+    settled. Each sitting answers to its own row, so a cite is checked
+    against the sitting it names and never against its neighbour's."""
     rows = [ln for ln in DESIGN_MD.read_text().splitlines()
-            if ln.startswith("| **A43**")]
-    assert len(rows) == 1, ("DESIGN.md §11 must carry exactly one A43 row — "
-                            f"the record of the sitting; found {len(rows)}")
+            if ln.startswith(f"| **{tag}**")]
+    assert len(rows) == 1, (f"DESIGN.md §11 must carry exactly one {tag} row "
+                            f"— the record of the sitting; found {len(rows)}")
     return rows[0]
 
 
-# ── the two panels, and NOTHING ELSE (tooth 4's declared bound) ───────
-
-def refuse_panel() -> str:
-    """`CaseRoom.tsx`'s `RefusePanel` alone.
-
-    The rest of that file is F2's docket — ~20 build-authored sentences the
-    sitting did not reach — and scanning them would demand cites for
-    sentences nobody has ruled on.
-    """
-    src = source(CASEROOM)
-    start = src.index("function RefusePanel(")
-    return src[start:src.index("\nexport function ", start)]
-
+# ── the THREE scanned surfaces, and NOTHING ELSE (tooth 4's bound) ───────
+#
+# **`refuse_panel()` RETIRED AT A44.** It existed for one reason, written in
+# its own docstring — *"the rest of that file is F2's docket"* — and the
+# moment he ruled that docket the reason stopped being true. `CaseRoom.tsx`
+# now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
+# the `ConsoleShell.tsx` exception named in the module docstring.
 
 _COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
 #: A JSX text region: everything between a `>` and the next `<`. Deliberately
@@ -288,14 +532,39 @@ _COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
 #: generic, and the scan reports `useState` calls as prose — a guard crying
 #: about the machinery is one whose next reader loosens it.
 _JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
-#: The literal forms the sheet named, plus the one attribute that carries
-#: prose on these panels.
+#: The literal forms the sheets named, plus `aria-label` — the first of the
+#: THREE attributes that carry prose on these surfaces (`said` and `tier`
+#: joined it at A44, through `_PROP` below).
 _LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
                       r"""|setRefused\(\s*(['"`])(.+?)\3"""
                       r"""|aria-label=(")(.+?)\5""", re.S)
+#: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
+#: `tier` props — a plain string on the withheld variant, template literals
+#: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
+#: A44 sheet lives entirely in these two props, so without this arm the most
+#: carefully measured row on that sheet would have ratified UNGUARDED, which
+#: is the exact failure tooth 4 exists to prevent. The value region tolerates
+#: one level of brace nesting, because `${…}` interpolations are exactly that.
+_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+                   re.S)
+#: Every string or template literal inside such a region.
+_PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
 #: An expression container with no string in it is machinery, never prose:
 #: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
 _MACHINERY = re.compile(r"\{[^{}'\"`]*\}")
+#: A literal with no WORD in it is punctuation the JSX is JOINING with, never
+#: prose — `{parts.join(' · ')}`, `{held ? '◦' : '✕'}`, `{' '}`. Struck before
+#: the machinery test so the container behind it can be seen for what it is.
+#: **Measured, not guessed:** widening the bound to `CaseRoom.tsx` whole put
+#: two such containers in front of the scan, and a guard that reds on
+#: `parts.join` is one the next reader loosens rather than obeys.
+_PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
+#: The LEXICON's one home, reached through `sentence(…)`. Those words are
+#: `lexicon.ts`'s, each carrying its own cite there under
+#: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
+#: would be this file claiming a sentence that does not live on its surface
+#: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
+_LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
 #: The two ends of a text region that are not text at all: the CLOSE of the
 #: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
 #: && (`). Both are quote-free by construction — a `{` that holds a string is
@@ -346,15 +615,23 @@ def human_strings(text: str) -> list[str]:
     # `setRefused(…)` live in the async handlers, never inside a render.
     found += [m.group(2) or m.group(4) or m.group(6)
               for m in _LITERAL.finditer(body)]
+    # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
+    found += [lit.group(2) for prop in _PROP.finditer(body)
+              for lit in _PROP_LITERAL.finditer(prop.group(0))]
     out = []
     for raw in found:
         said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
         if not said:
             continue
-        # Strip the machinery, then ask whether any WORD is left. `{' '}`
-        # survives the strip and answers no; `{loud ? 'emergency lane ·
-        # destroyed' : 'destroyed'}` survives it and answers yes.
-        if re.search(r"[A-Za-z]{3,}", _MACHINERY.sub("", said)):
+        # Strike the joining punctuation, then the lexicon's own words, then
+        # the machinery — and ask whether any WORD is left. `{' '}` answers
+        # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
+        # yes. The strikes are for the QUESTION only: what is stored is the
+        # string as the file writes it, so the row it is checked against is
+        # the row a reader would go and find.
+        bare = _MACHINERY.sub(
+            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+        if re.search(r"[A-Za-z]{3,}", bare):
             out.append(said)
     return out
 
@@ -365,7 +642,7 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
     def test_every_ratified_sentence_is_IN_ITS_FILE(self):
         checked = 0
         for key, (name, fragments, _) in TABLE.items():
-            body = flat(source(name))
+            body = flat(rendered_source(name))
             for fragment in fragments:
                 checked += 1
                 self.assertIn(
@@ -375,9 +652,11 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
                     "re-worded without going back to him, or this table has "
                     "drifted off the file — and a table that has drifted is "
                     "a guard checking last week's words")
+        # MEASURED at this tip, not estimated: 41 fragments over A43's 40
+        # sentences, 46 over A44's 46.
         self.assertGreaterEqual(
-            checked, 41, f"the presence check read {checked} fragments — the "
-            "table carries 41 across 40 sentences, so it has been thinned")
+            checked, 87, f"the presence check read {checked} fragments — the "
+            "table carries 87 across 86 sentences, so it has been thinned")
 
     def test_every_ratified_sentence_carries_ITS_MARKER_in_that_file(self):
         """The cite lives where the sentence lives, never only in a table
@@ -386,9 +665,10 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         for key, (name, _, _) in TABLE.items():
             self.assertIn(
                 key, markers(name),
-                f"{key} is ratified and {name} carries no `A43 {key}` marker "
-                "at the sentence. §5.1 of the sheet: the cite goes in the "
-                "SURFACE FILE, in the same place a lexicon entry carries its")
+                f"{key} is ratified and {name} carries no `A43 {key}` / "
+                f"`A44 {key}` marker at the sentence. §5.1 of the sheet: the "
+                "cite goes in the SURFACE FILE, in the same place a lexicon "
+                "entry carries its")
 
     def test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF(self):
         """The other direction, and it is the one that catches a forged
@@ -396,7 +676,7 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         stray = sorted(set(every_marker()) - set(TABLE))
         self.assertEqual(
             [], stray,
-            "a surface carries an A43 cite for a sentence that is in no "
+            "a surface carries an A43/A44 cite for a sentence that is in no "
             f"ratified row: {stray}. A cite is not a decoration a hand adds "
             "to keep a sentence — it is a claim that he ruled on it")
 
@@ -417,7 +697,7 @@ class TheCitesHaveAShapeAndNothingElse(unittest.TestCase):
                 self.assertRegex(
                     left, f"^{_RESIDUE.pattern}$",
                     f"{key}'s cite carries something that is neither an "
-                    f"`L<n>` nor an `A43-RAT <date>`: {left.strip()!r}. Two "
+                    f"`L<n>` nor an `A4x-RAT <date>`: {left.strip()!r}. Two "
                     "shapes and no others — a third is an authority nobody "
                     "can check, typed beside two that can")
 
@@ -447,38 +727,53 @@ class TheAuthoritiesAreREAD(unittest.TestCase):
                     f"{drawn!r}: {lines[n - 1][:90]!r}. The clause is not his")
                 checked += 1
         # A loop that checked nothing passes exactly like one that checked.
-        # MEASURED: 9 cites over 4 lines — L304 (the drawn accountability
-        # line), L500 (`Hold to sign`), L280 (the no-seat lead clause, five
-        # ceremonies) and L306 (the weight-note's tail, twice).
+        # MEASURED at this tip: 14 cites over 7 lines — A43's nine (L304 the
+        # drawn accountability line, L500 `Hold to sign`, L280 the no-seat
+        # lead clause over five ceremonies, L306 the weight-note's tail) plus
+        # A44's five: L295 (`Awaiting signature`, the words the act kicker
+        # now takes from the one home), L399 (`Delivery honesty`, the word
+        # this sitting put back), L410 (the confession's drawn last
+        # sentence), and L306 twice more — the sign panel's weight-note,
+        # which is drawn in BOTH halves and therefore carries no RAT cite at
+        # all, and the last inch's.
         self.assertGreaterEqual(
-            checked, 9, f"the drawn-cite verification checked {checked} "
-            "(line, fragment) pairs — the harvest is 9")
+            checked, 14, f"the drawn-cite verification checked {checked} "
+            "(line, fragment) pairs — the harvest is 14")
 
     def test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER(self):
         """**WHAT MAKES THE RATIFICATION CITE CHECKABLE.**
 
         A drawn cite is checked against the candidate's HTML. A ratified cite
         has no HTML — the authority is a sitting — so it is checked against
-        the surface where he rules: §11-A43 must name EXACTLY the sentences
-        the sitting settled. Without this, `A43-RAT 2026-08-15` is a string
-        any hand can type above any sentence it wants to keep.
+        the surface where he rules: §11-A43 and §11-A44 must each name
+        EXACTLY the sentences their own sitting settled. Without this,
+        `A44-RAT 2026-08-16` is a string any hand can type above any sentence
+        it wants to keep. **Read PER SITTING**, so a key ruled at one
+        ceremony cannot be covered by the other's row.
         """
-        row = a43_row()
-        self.assertIn(RATIFIED, row,
-                      "the A43 row does not name the cite the surfaces carry, "
-                      "so nothing ties those sentences to a sitting")
-        cited = {k for k, c in every_marker().items() if _RAT_CITE.search(c)}
-        listed = set(re.findall(r"`([a-z][a-z0-9.]*:[a-z0-9.]+)`", row))
-        self.assertEqual(
-            sorted(cited), sorted(listed),
-            "THE SURFACES AND HIS REGISTER DISAGREE ABOUT WHAT HE RATIFIED. "
-            "Either a sentence carries his cite and the register never "
-            "recorded that ruling — a build granting itself his authority one "
-            "sentence at a time — or the register claims a ruling no surface "
-            f"carries: {sorted(cited ^ listed)}")
+        for tag, cite in SITTINGS.items():
+            with self.subTest(sitting=tag):
+                row = design_row(tag)
+                self.assertIn(
+                    cite, row,
+                    f"the {tag} row does not name the cite the surfaces "
+                    "carry, so nothing ties those sentences to a sitting")
+                stamp = re.compile(rf"{tag}-RAT \d{{4}}-\d{{2}}-\d{{2}}")
+                cited = {k for k, c in every_marker().items()
+                         if stamp.search(c)}
+                listed = set(
+                    re.findall(r"`([a-z][a-z0-9.]*:[a-z0-9.]+)`", row))
+                self.assertEqual(
+                    sorted(cited), sorted(listed),
+                    f"THE SURFACES AND HIS {tag} REGISTER DISAGREE ABOUT "
+                    "WHAT HE RATIFIED. Either a sentence carries his cite "
+                    "and the register never recorded that ruling — a build "
+                    "granting itself his authority one sentence at a time — "
+                    "or the register claims a ruling no surface carries: "
+                    f"{sorted(cited ^ listed)}")
 
 
-class TheTwoPanelsHaveNoOTHERSentences(unittest.TestCase):
+class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
     """TOOTH 4 · TOTALITY, HONESTLY BOUNDED.
 
     Teeth 1–3 make a list that is CORRECT. Only this one makes it COMPLETE.
@@ -488,13 +783,15 @@ class TheTwoPanelsHaveNoOTHERSentences(unittest.TestCase):
     that is false.
     """
 
-    #: The bound: `Quarantine.tsx` whole, `CaseRoom.tsx`'s `RefusePanel`
-    #: alone. Its cost is stated in the docstring; F2 docketed the rest.
+    #: The bound after A44: three surfaces WHOLE. `ConsoleShell.tsx` is the
+    #: one deliberate exception and its cost is stated in the module
+    #: docstring — §11-A32's five sentences plus a seventh fallback, flagged
+    #: and never ruled, which is A44's own docket.
     def panels(self) -> list[tuple[str, str]]:
-        return [(QUARANTINE, source(QUARANTINE)),
-                (f"{CASEROOM}::RefusePanel", refuse_panel())]
+        return [(name, source(name))
+                for name in (QUARANTINE, CASEROOM, ESCALATIONS)]
 
-    def test_NO_UNRATIFIED_SENTENCE_renders_on_either_panel(self):
+    def test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE(self):
         allowed = " ".join(flat(f) for _, frags, _ in TABLE.values()
                            for f in frags)
         found = 0
@@ -510,11 +807,15 @@ class TheTwoPanelsHaveNoOTHERSentences(unittest.TestCase):
                     "uncitable. Put it on the next sheet, or cite the row it "
                     "belongs to")
         # A scan that matched nothing passes exactly like one that scanned.
-        # MEASURED at this tip, not estimated.
+        # **RE-MEASURED AT THIS TIP, NEVER ESTIMATED** — that is the whole
+        # point of a count control, and the A44 sheet's §5.2 says so in as
+        # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
+        # `CaseRoom.tsx`'s `RefusePanel`); it reads **79** on the widened one
+        # — Quarantine 20 · CaseRoom 41 · Escalations 18.
         self.assertGreaterEqual(
-            found, 29, f"the JSX-text scan found {found} human-readable "
-            "strings across the two panels — it reads 29, so the regex has "
-            "gone deaf or a panel has lost its words")
+            found, 79, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 79, so the regex "
+            "has gone deaf or a panel has lost its words")
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
@@ -526,6 +827,17 @@ class TheTwoPanelsHaveNoOTHERSentences(unittest.TestCase):
             '<p className="esccalm">Everything is fine, we think.</p>'
             '<p className="esccalm">', 1)
         self.assertIn("Everything is fine, we think.", human_strings(planted))
+
+    def test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE(self):
+        """**THE SECOND SABOTAGE, AND IT IS A44's OWN.** The whole reason
+        `_PROP` exists is that row 1's sentence never touches a text node.
+        A scan that reads text nodes only would pass over a `said=` prop that
+        had grown a new claim — so the claim is planted and the scan must
+        name it."""
+        planted = source(CASEROOM).replace(
+            'said="Recipient identities are withheld from this seat"',
+            'said="We think everyone got it."', 1)
+        self.assertIn("We think everyone got it.", human_strings(planted))
 
 
 if __name__ == "__main__":
