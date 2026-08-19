@@ -419,5 +419,337 @@ class TheRedGate(unittest.TestCase):
         self.assertIn("Nothing committed", r.stderr)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# APPENDED 2026-08-19 — **THE ENDING IS A PULL REQUEST NOW.**
+#
+# The founder seated branch protection on `main` this morning (required check
+# `success-condition (the oracle)`, `strict: true`, `enforce_admins: true`,
+# force-pushes off) and on its first real test it refused the accountable
+# hand's own push: `! [remote rejected] main -> main (protected branch hook
+# declined)`. `scripts/land.sh` used to end in `git push` onto `main`, which
+# that gate will now refuse forever, so the ending is gone and a branch + pull
+# request stands in its place. Everything above this line is UNTOUCHED and
+# must still pass — the binding, the order, the index pin, FOUNDER_HELD.
+#
+# **WHAT THESE WITNESSES CAN AND CANNOT REACH.** `LAND_VERIFY` disables every
+# remote act (that is its whole guard and it was not weakened for the
+# convenience of a test), so the GREEN ending — push, `gh pr create`, the
+# handed-back url — is NOT drivable here and is not claimed to be. It was
+# driven once, for real, against GitHub: this file's own landing. What IS
+# driven below, hermetically: every refusal the branch name can earn, the
+# post-condition that puts the commit on a branch and not on the trunk (with
+# its can-it-fail mutant), and the REAL non-overridden path as far as a
+# `file://` bare remote can carry it — where a red gate is shown to leave no
+# branch, no commit, and no `gh` invocation at all.
+# ─────────────────────────────────────────────────────────────────────────────
+
+#: The two lines the mutants below rewrite. Anchored the way BINDING_IF is:
+#: if either is reworded, the mutation witnesses go vacuous and say nothing.
+CHECKOUT_LINE = 'git checkout -q -b "$BRANCH"'
+HEAD_POSTCONDITION = '[ "$ON" = "$BRANCH" ] && [ "$ON" != "$BASE" ] || die \\'
+
+#: A `gh` that refuses to be a pull request and only records that it was
+#: reached. Nothing below expects a green ending, so it never needs to lie
+#: convincingly — it needs to prove the ending was NOT reached.
+GH_RECORDER = '''#!/bin/sh
+printf '%s\\n' "$*" >> "$GH_CALLS"
+exit 0
+'''
+
+
+def _land(b: _Bench, held: str = "", verify: str = "", msg=None,
+          script: str = "land.sh", path: str = None, gh_calls=None,
+          real_gate: bool = False) -> subprocess.CompletedProcess:
+    """`_Bench.land` with the two knobs the ending needs — PATH and a real
+    (un-overridden) gate. A sibling rather than an edit: everything above is
+    append-only, and a witness whose helper moved under it is not the witness
+    that was reviewed."""
+    env = dict(b.env)
+    env["FOUNDER_HELD"] = held
+    env["LAND_VERIFY"] = "" if real_gate else (verify or f"touch {b.ran}")
+    if path is not None:
+        env["PATH"] = path
+    if gh_calls is not None:
+        env["GH_CALLS"] = str(gh_calls)
+    return subprocess.run(
+        ["bash", str(b.repo / "scripts" / script), str(msg or b.msg)],
+        capture_output=True, text=True, cwd=str(b.repo), env=env)
+
+
+def _branches(b: _Bench) -> set:
+    return set(b.git("branch", "--format=%(refname:short)").split())
+
+
+def _origin(b: _Bench) -> pathlib.Path:
+    """A REAL remote with no network: a bare repo on disk, reached by
+    `file://`. It is what lets the un-overridden path be driven as far as the
+    gate — the fetch, the currency comparison, and the remote-collision
+    refusal are all real git against a real remote here."""
+    bare = b.root / "origin.git"
+    subprocess.run(["git", "-c", "init.defaultBranch=main", "init", "-q",
+                    "--bare", str(bare)], check=True, env=b.env)
+    b.git("remote", "add", "origin", f"file://{bare}")
+    b.git("push", "-q", "origin", "main")
+    return bare
+
+
+def _gh_path(b: _Bench) -> str:
+    """PATH with the recording `gh` in front of the real one. Its own
+    directory, never `b.bin` — that one holds the lying `git`, which needs
+    the decoy's env and would take these runs somewhere else entirely."""
+    d = b.root / "ghbin"
+    d.mkdir(exist_ok=True)
+    (d / "gh").write_text(GH_RECORDER)
+    (d / "gh").chmod(0o755)
+    return f"{d}{os.pathsep}{os.environ['PATH']}"
+
+
+def _path_without_gh(b: _Bench) -> str:
+    """PATH carrying exactly the tools the control reaches before it asks for
+    `gh`, and nothing else. Hermetic: no assumption about where anybody's
+    package manager put things."""
+    d = b.root / "minbin"
+    d.mkdir(exist_ok=True)
+    for name in ("bash", "git", "dirname", "basename",
+                 "head", "tr", "sed", "cut"):
+        (d / name).symlink_to(shutil.which(name, path=os.environ["PATH"]))
+    return str(d)
+
+
+class TheEndingIsAPullRequest(unittest.TestCase):
+    """The commit goes to a BRANCH; `main` is reached only through a pull
+    request a named human merges."""
+
+    def test_the_control_still_carries_the_lines_the_mutants_rewrite(self):
+        text = LAND_SH.read_text()
+        self.assertIn(CHECKOUT_LINE, text,
+                      "the branch creation has been reworded — the mutation "
+                      "witnesses below anchor on it and would go vacuous")
+        self.assertIn(HEAD_POSTCONDITION, text,
+                      "the HEAD post-condition has been reworded — re-anchor "
+                      "it in the same act")
+
+    def test_THERE_IS_NO_PUSH_TO_MAIN_LEFT_IN_THE_CONTROL(self):
+        """**THE OLD ENDING IS REMOVED, NOT FLAGGED OFF.** A script with a
+        working push-to-main is a script somebody will use on the day the
+        protection is lifted for five minutes — and a flag is a thing that
+        gets set. So there is exactly one push in the file and its target is
+        the derived branch, checked here because "we deleted it" is a claim
+        about a file that keeps being edited."""
+        pushes = [ln.strip() for ln in LAND_SH.read_text().splitlines()
+                  if ln.strip().startswith("git push")]
+        self.assertEqual(['git push -q -u origin "$BRANCH"'], pushes,
+                         "the landing control pushes somewhere other than the "
+                         "branch it derived")
+
+    def test_the_commit_lands_ON_A_BRANCH_and_main_never_moves(self):
+        """The whole point, stated as state rather than as intention: after a
+        green landing HEAD is on the derived branch, the commit is there, and
+        `main` is exactly where it was."""
+        b = _bench(self)
+        before = b.git("rev-parse", "main").strip()
+        r = _land(b, held="A45_SHEET.md")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual("c5-7-the-minted-word",
+                         b.git("rev-parse", "--abbrev-ref", "HEAD").strip())
+        self.assertEqual(before, b.git("rev-parse", "main").strip(),
+                         "the landing moved main")
+        self.assertIn("ARCHITECTURE.md", b.committed())
+        self.assertIn("PULL REQUEST SKIPPED", r.stdout)
+
+    def test_a_subject_that_derives_THE_TRUNKS_OWN_NAME_is_REFUSED(self):
+        """**THE SABOTAGE, DRIVEN WITH AN HONEST INPUT.** No mutation is
+        needed to point this control at `main`: any commit subject that
+        slugifies to the trunk's own name does it — `main`, `Main.`, `MAIN —`
+        — and a placeholder subject is exactly what a tired hand types.
+        Refused before the gate, with no branch and no commit.
+
+        The assertion below it is not decoration: the first draft of this
+        fixture used `MAIN — the trunk`, which derives `main-the-trunk`, and
+        the refusal it "proved" would have been about a name the guard never
+        looks at."""
+        b = _bench(self)
+        before = b.head()
+        msg = b.root / "trunk.txt"
+        msg.write_text("MAIN —\n")
+        self.assertEqual("main", _land(b, held="A45_SHEET.md", msg=msg).stdout
+                         .split("branch derived from the message: ")[1]
+                         .splitlines()[0],
+                         "the fixture no longer derives 'main' — the refusal "
+                         "below would be about something else")
+        r = _land(b, held="A45_SHEET.md", msg=msg)
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("the protected trunk", r.stderr)
+        self.assertEqual(before, b.head())
+        self.assertEqual({"main"}, _branches(b))
+        self.assertFalse(b.ran.exists(), "the gate ran for a branch name that "
+                                         "could never have been pushed")
+
+    def test_a_subject_with_NO_LETTER_OR_DIGIT_derives_nothing_and_is_REFUSED(self):
+        """`— · —` is a subject this repo could plausibly write. It slugifies
+        to the empty string, and an empty branch name is `git push origin ''`
+        — refused at the door instead."""
+        b = _bench(self)
+        msg = b.root / "punct.txt"
+        msg.write_text("— · —\n")
+        r = _land(b, held="A45_SHEET.md", msg=msg)
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no letter or digit", r.stderr)
+        self.assertEqual({"main"}, _branches(b))
+
+    def test_an_EXISTING_LOCAL_BRANCH_of_that_name_is_REFUSED(self):
+        """Two landings with the same subject is the one collision this
+        derivation can produce. It is loud: appending a second commit to a
+        branch whose pull request was reviewed as something else is the
+        2026-08-14 lesson wearing a different hat."""
+        b = _bench(self)
+        b.git("branch", "c5-7-the-minted-word")
+        r = _land(b, held="A45_SHEET.md")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("already exists", r.stderr)
+        self.assertFalse(b.ran.exists())
+
+    def test_REMOVING_the_branch_creation_REFUSES_before_the_commit(self):
+        """The post-condition is on HEAD, not on the checkout command — the
+        same independence the binding has. Delete the branch creation and the
+        control refuses with the commit still unmade."""
+        b = _bench(self)
+        before = b.head()
+        mutant = b.repo / "scripts" / "no_checkout.sh"
+        mutant.write_text(LAND_SH.read_text().replace(CHECKOUT_LINE, ":"))
+        r = _land(b, held="A45_SHEET.md", script="no_checkout.sh")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("HEAD is on 'main'", r.stderr)
+        self.assertEqual(before, b.head(), "the commit was created anyway")
+
+    def test_DELETING_the_postcondition_TOO_lets_the_commit_land_on_main(self):
+        """**CAN THAT WITNESS FAIL?** Neuter the post-condition as well and
+        the identical run puts the commit straight onto `main` — which is the
+        exact act the protection refused this morning. That is what pins the
+        refusal above to this guard rather than to git's own complaint."""
+        b = _bench(self)
+        before = b.head()
+        mutant = b.repo / "scripts" / "no_guard.sh"
+        mutant.write_text(LAND_SH.read_text()
+                          .replace(CHECKOUT_LINE, ":")
+                          .replace(HEAD_POSTCONDITION, "true || die \\"))
+        r = _land(b, held="A45_SHEET.md", script="no_guard.sh")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual({"main"}, _branches(b))
+        self.assertNotEqual(before, b.git("rev-parse", "main").strip(),
+                            "main did not move — the mutant proves nothing")
+
+    def test_EVERY_EARLIER_REFUSAL_ALSO_LEAVES_THE_BRANCH_UNCREATED(self):
+        """The refusals that existed before this change kept their property —
+        no commit — and now owe a second one: no branch either. A ref left
+        behind by a refused run is a landing that half happened, and the next
+        run's collision check would refuse for the wrong reason."""
+        for name, kwargs in (
+            ("the 2026-08-14 shape",
+             dict(decoy_drop="ARCHITECTURE.md:design/console/DESIGN.md")),
+            ("a stale held name", dict(held="A45_SHEET.md\nA44_SHEET.md")),
+            ("a pattern in the held list", dict(held="*.md")),
+            ("a red gate", dict(verify="exit 3")),
+            ("an index moved under the gate",
+             dict(verify="__INDEX_DRIFT__")),
+        ):
+            with self.subTest(refusal=name):
+                b = _bench(self)
+                drop = kwargs.pop("decoy_drop", "")
+                kwargs.setdefault("held", "A45_SHEET.md")
+                if kwargs.get("verify") == "__INDEX_DRIFT__":
+                    kwargs["verify"] = (f"printf 'late\\n' > {b.repo}/late.py"
+                                        f" && git -C {b.repo} add late.py")
+                r = (b.land(decoy=drop, **kwargs) if drop
+                     else _land(b, **kwargs))
+                self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+                self.assertEqual({"main"}, _branches(b),
+                                 "a refused run left a branch behind")
+
+
+class TheRemoteHalf(unittest.TestCase):
+    """The un-overridden path, driven as far as a `file://` bare remote can
+    carry it — which is all the way to the gate."""
+
+    def test_a_RED_GATE_leaves_NO_BRANCH_NO_COMMIT_AND_NO_PULL_REQUEST(self):
+        """**NO OVERRIDE AT ALL.** `LAND_VERIFY` is empty, so the real three
+        commands run and fail in this throwaway tree — a genuine red gate on
+        the genuine path. The remote is real (`file://`), `gh` is real enough
+        to record being reached, and afterwards: no branch, no commit, `main`
+        where it was, and the `gh` recorder empty. The pull request is not
+        "skipped" here; it is never approached."""
+        b = _bench(self)
+        _origin(b)
+        calls = b.root / "gh_calls"
+        before = b.head()
+        r = _land(b, held="A45_SHEET.md", real_gate=True,
+                  path=_gh_path(b), gh_calls=calls)
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("RED", r.stderr)
+        self.assertIn("Nothing committed", r.stderr)
+        self.assertEqual(before, b.head())
+        self.assertEqual({"main"}, _branches(b))
+        self.assertFalse(calls.exists(),
+                         f"`gh` was invoked on a red gate: "
+                         f"{calls.read_text() if calls.exists() else ''}")
+
+    def test_a_branch_of_that_name_ALREADY_ON_ORIGIN_is_REFUSED(self):
+        """The local check cannot see it: a name free here can be taken
+        there. Pushing onto it would append this commit to a branch whose
+        pull request was opened for something else."""
+        b = _bench(self)
+        _origin(b)
+        b.git("push", "-q", "origin", "main:refs/heads/c5-7-the-minted-word")
+        r = _land(b, held="A45_SHEET.md", real_gate=True,
+                  path=_gh_path(b), gh_calls=b.root / "gh_calls")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("origin already carries a branch", r.stderr)
+        self.assertEqual({"main"}, _branches(b))
+
+    def test_a_branch_NOT_CURRENT_with_origin_is_REPORTED_and_NEVER_REBASED(self):
+        """`strict: true` means the branch must contain `main`'s tip to
+        merge. Somebody else landed while this tree was being worked, so it
+        does not — and the control says so BEFORE it spends a gate, then
+        keeps going. It does not rebase: that would rewrite work no gate here
+        verified, and hand somebody else's commit a green it did not earn.
+        The proof it did not is that the other commit is still absent from
+        this tree afterwards."""
+        b = _bench(self)
+        bare = _origin(b)
+        other = b.root / "other"
+        subprocess.run(["git", "clone", "-q", f"file://{bare}", str(other)],
+                       check=True, env=b.env)
+        (other / "elsewhere.txt").write_text("someone else landed\n")
+        subprocess.run(["git", "-C", str(other), "add", "-A"],
+                       check=True, env=b.env)
+        subprocess.run(["git", "-C", str(other), "commit", "-qm", "elsewhere"],
+                       check=True, env=b.env)
+        subprocess.run(["git", "-C", str(other), "push", "-q", "origin", "main"],
+                       check=True, env=b.env)
+
+        r = _land(b, held="A45_SHEET.md", real_gate=True,
+                  path=_gh_path(b), gh_calls=b.root / "gh_calls")
+        self.assertIn("NOT CURRENT", r.stdout)
+        self.assertIn("does not rebase for you", r.stdout)
+        self.assertFalse((b.repo / "elsewhere.txt").exists(),
+                         "the control rebased somebody else's work in")
+
+    def test_a_MISSING_gh_is_REFUSED_BEFORE_the_gate_runs(self):
+        """The landing ends in a pull request, so the tool that opens one is
+        a precondition — and finding that out after a six-minute gate is the
+        same disrespect for the operator's clock the binding's ordering
+        refuses."""
+        b = _bench(self)
+        _origin(b)
+        path = _path_without_gh(b)
+        self.assertIsNone(shutil.which("gh", path=path),
+                          "the fixture still has gh on PATH")
+        r = _land(b, held="A45_SHEET.md", real_gate=True, path=path)
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("`gh` is not on PATH", r.stderr)
+        self.assertIn("after the gate", r.stderr)
+        self.assertEqual({"main"}, _branches(b))
+
+
 if __name__ == "__main__":
     unittest.main()
