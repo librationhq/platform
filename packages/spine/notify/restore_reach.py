@@ -186,6 +186,7 @@ from __future__ import annotations
 import json
 import logging
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -813,7 +814,7 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
         raise ValueError(
             "a last-inch task is closed by a NAMED human — a person dropped "
             "off this queue by nobody is a walk nobody is accountable for")
-    if not reason or not reason.strip():
+    if not has_visible_character(reason):
         raise ValueError(
             "closing the last inch carries its reason: how this person was "
             "reached, or why the obligation is closed. A task that closes "

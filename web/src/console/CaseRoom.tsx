@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
+import { hasVisibleCharacter } from './reason'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -381,7 +382,7 @@ function SignPanel(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = reason.trim().length > 0 && !sending
+  const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -640,7 +641,7 @@ function RefusePanel(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = reason.trim().length > 0 && !sending
+  const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null

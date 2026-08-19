@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.reasons import has_visible_character
+
 
 def issue_correction(conn, *, tenant_id: str, card_id: str,
                      corrects_event_id: str, reason: str, actor_ref: str,
@@ -50,7 +52,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     if not (actor_ref or "").strip():
         raise ValueError(
             "a correction is a named human's act — never anonymous")
-    if not (reason or "").strip():
+    if not has_visible_character(reason):
         raise ValueError(
             "a correction states why the record is being corrected")
     with conn.transaction(), conn.cursor() as cur:

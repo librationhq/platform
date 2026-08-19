@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Base, CardState, Protect, Resolve, REFINEMENT, actions)
@@ -245,7 +246,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     module seals `{"type": "system_job"}` because the graph decided;
     here a person did, and the record must be able to tell those apart.
     """
-    if not reason or not reason.strip():
+    if not has_visible_character(reason):
         raise ValueError(
             "an override needs a recorded reason: §5.2 says the override "
             "IS recorded with one, and a blank string is not a reason — it "

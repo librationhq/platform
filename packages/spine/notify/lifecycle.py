@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 # 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
@@ -103,7 +104,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
         raise ValueError(
             f"a notice is {act}d by a NAMED human — an ending signed by "
             "nobody is a false record of who was in the loop")
-    if not reason or not reason.strip():
+    if not has_visible_character(reason):
         raise ValueError(
             f"{act} carries its reason: an ending nobody can explain is "
             "an ending nobody can appeal")

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { sentence } from './lexicon'
+import { hasVisibleCharacter } from './reason'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -135,7 +136,7 @@ function ResolveAct(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = reason.trim().length > 0 && !sending
+  const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null

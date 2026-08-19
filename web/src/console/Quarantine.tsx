@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { hasVisibleCharacter } from './reason'
+
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
 // this campus, and the named human who can put one back. Read from
 // `GET /api/console/quarantine` (`console/quarantine_read.py`), acted on
@@ -161,7 +163,7 @@ function ReadmitAct(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = reason.trim().length > 0 && !sending
+  const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null

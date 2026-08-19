@@ -135,6 +135,7 @@ from packages.spine.notify.lifecycle import (
     reject_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.proof.export import export_card
+from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth)
 from packages.spine.understand.router import PROVIDERS
@@ -639,7 +640,7 @@ def console_readmit_quarantined(
     designed around.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not body.reason.strip():
+    if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
         # over. Refused before the connection opens — nothing is written, and
@@ -851,7 +852,7 @@ def console_withdraw_notice(
         oracle for which notice ids exist.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not body.reason.strip():
+    if not has_visible_character(body.reason):
         # `Field(min_length=1)` already refuses "" at the model; this refuses
         # a whitespace-only reason, which is the same false record one space
         # over. Refused before the connection opens — nothing is written.
@@ -941,7 +942,7 @@ def console_approve_notice(
     and honest when it is not, because the sentence says what happened.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not body.reason.strip():
+    if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
         # over. Refused before the connection opens — nothing is written.
@@ -1049,7 +1050,7 @@ def console_reject_notice(
     moved one state EARLIER, never one state later.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not body.reason.strip():
+    if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
         # over. Refused before the connection opens — nothing is written.
@@ -1162,7 +1163,7 @@ def console_resolve_escalation(
     wrong status code survivable.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not body.reason.strip():
+    if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace one space over. Refused before the connection opens —
         # nothing is written, and the act's own guard refuses it again for
@@ -1300,7 +1301,7 @@ def _move_switch(*, frozen: bool, reason: str,
     one row this call touched.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not reason.strip():
+    if not has_visible_character(reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
         # over. Refused before the connection opens — nothing is written, and
@@ -1522,7 +1523,7 @@ def console_issue_correction(
         it caught.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not body.reason.strip():
+    if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
             detail="a correction states why the record is being corrected — "

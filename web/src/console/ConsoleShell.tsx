@@ -6,6 +6,7 @@ import { CaseRoom } from './CaseRoom'
 import { Escalations } from './Escalations'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
+import { hasVisibleCharacter } from './reason'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
 // surface on the seated law.
@@ -323,7 +324,7 @@ function FreezeSwitch(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = reason.trim().length > 0 && !sending
+  const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null

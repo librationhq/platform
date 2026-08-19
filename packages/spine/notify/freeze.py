@@ -29,6 +29,8 @@ unfreezing is a new episode, never an erasure.
 from __future__ import annotations
 import json
 
+from packages.spine.reasons import has_visible_character
+
 
 def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                tenant_id: str | None = None) -> None:
@@ -55,7 +57,13 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     first row lands only on its first throw. The platform row cannot be
     absent at all any more (0083 refuses its DELETE, TRUNCATE and
     re-key), so `tenant_id=None` is always an UPDATE."""
-    if not actor_ref or not reason:
+    if not actor_ref or not has_visible_character(reason):
+        # The reason half was `not reason`, which passed a SINGLE SPACE —
+        # weaker even than the `.strip()` its siblings used, on the gravest
+        # switch in the product. `has_visible_character` closes both that and
+        # the zero-width class (`packages/spine/reasons.py`, which carries the
+        # driven table: this route answered **200** to `reason="​"` and
+        # really did stop the campus).
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
     with conn.transaction(), conn.cursor() as cur:

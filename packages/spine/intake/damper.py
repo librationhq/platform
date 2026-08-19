@@ -75,6 +75,7 @@ import psycopg
 
 from packages.spine.intake.intake import PRIORITY_ORDER, intake_report
 from packages.spine.intake.tripwire import tripwire_hit
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 # Registry seeds — founder-ratifiable values, named here so his number
@@ -977,7 +978,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             "re-enters intake on nobody's authority is the machine quietly "
             "undoing its own destruction with no one accountable for the "
             "judgment")
-    if not reason or not reason.strip():
+    if not has_visible_character(reason):
         raise ValueError(
             "re-admitting carries its reason: why the recorded reason was "
             "wrong about this payload, or why the defect behind it is cured. "
