@@ -69,7 +69,8 @@ _LAWFUL = {
 
 #: A STAND-IN, never the real one. The eight prompt texts and the
 #: standing instruction are the founder's to write
-#: (`PROMPTS_RATIFICATION.md` §2, still unratified) — what is witnessed
+#: (`PROMPTS_RATIFICATION.md` §2 — ratified `A40-PROMPT-RAT 2026-08-15`;
+#: the B2 stale-comment cure, 2026-08-20) — what is witnessed
 #: here is the BOUNDARY, which is structural and independent of the
 #: words that will eventually sit on either side of it.
 _STANDING = "STANDING INSTRUCTION: answer the one question, return JSON."

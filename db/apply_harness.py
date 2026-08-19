@@ -91,7 +91,14 @@ GLOBALS = {
            # per-campus word in every body is the `{campus}` slot, resolved
            # from spine.tenants.display_name at draft and written to the
            # tenant-scoped spine.notices.template_slots.
-           "spine.notice_templates"}
+           "spine.notice_templates",
+           # ai_model_routing + ai_model_prices (0105, founder ruling D-094
+           # 2026-08-20): per-step model choice and per-(provider, model)
+           # prices as FOUNDER-RATIFIED ROWS — platform configuration, the
+           # same class as send_policy and provider_health. No tenant rows,
+           # no person data, ever: a provider name, a vendor model id, a
+           # version label, a price and a cite.
+           "spine.ai_model_routing", "spine.ai_model_prices"}
 #: `spine.send_freeze_episodes` (0083) is NOT here, and the Q-25 door is why:
 #: the table carries a tenant_id, so exempting it from RLS to make the
 #: GLOBAL half readable would have unpoliced every campus's half too. It is

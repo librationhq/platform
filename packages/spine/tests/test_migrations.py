@@ -77,6 +77,14 @@ GLOBAL_TABLES = {
     # spine.notices.template_slots, which is tenant-scoped and RLS'd like
     # every other column on that row. Reviewed, not convenient.
     "spine.notice_templates",
+    # ai_model_routing + ai_model_prices added at 0105 (founder ruling
+    # D-094, 2026-08-20): per-step model choice and per-(provider, model)
+    # prices as FOUNDER-RATIFIED ROWS — platform configuration the founder
+    # ratifies, the same class as send_policy (0067) and provider_health
+    # (0066). No tenant rows (one route serves every campus until per-tenant
+    # pinning exists), and NO PERSON DATA, ever: a provider name, a vendor
+    # model id, a version label, a price, a cite. Reviewed, not convenient.
+    "spine.ai_model_routing", "spine.ai_model_prices",
 }
 
 _CREATE = re.compile(

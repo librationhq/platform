@@ -23,6 +23,15 @@ absence of a rule is not a rule that refuses everything.
 provider's spend is a provider-clock fact, distinct from the tenant-local
 timezone (0075) that governs a person-facing concern like quiet hours.
 
+**ROUTED RUNS ARE PRICED BY THEIR RATIFIED ROW (D-094, 0105).** Since the
+mind is routed by ratified rows, `ai_runs.provider` names the vendor a run
+was dispatched to, and `_priced_spend` prices such a run by the
+FOUNDER_RATIFIED `ai_model_prices` row for its `(provider, model_id)` when
+one exists — the 0080 global pair keeps pricing history (NULL provider) and
+any routed pair his number has not reached. His cached-input rate is seated
+on the row and applied NOWHERE until the wire reports cached tokens
+(`_priced_spend` carries the rule and the measurement).
+
 **THE TWO PER-MTok RATES ARE MEASUREMENT WITH A SOURCE, NOT A
 RATIFICATION — founder ruling P-8, `A40-PROMPT-RAT 2026-08-15`.**
 `usd_per_mtok_in = 3.0` / `usd_per_mtok_out = 15.0`, seeded on the
@@ -100,8 +109,26 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
 
 def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
                   rate_in: float, rate_out: float) -> float:
-    """`tenant_id`'s spend in `[start, nxt)`, priced by the per-MTok
-    rates. The tenant is filtered EXPLICITLY, not left to RLS alone: a
+    """`tenant_id`'s spend in `[start, nxt)`, priced PER ROW (D-094, 0105):
+    a run whose `provider` is set and whose `(provider, model_id)` carries a
+    FOUNDER_RATIFIED `ai_model_prices` row (latest `ratified_at` wins, id as
+    the tiebreak) is priced by THAT row; every other row — history's NULL
+    provider, a pre-router run, a routed pair the founder has not priced —
+    keeps the 0080 global pair this function is handed. Money is never
+    zeroed by the absence of his number.
+
+    **HIS PRICING RULE, BINDING (THE HANDOFF, 2026-08-20):** *"until the
+    wire reports cached tokens, price every input token at the uncached
+    rate — the breaker never undercounts."* So the SELECT below reads
+    `usd_per_mtok_in` and DELIBERATELY NOT `usd_per_mtok_cached_in` — the
+    cached rate is seated on the row and applied nowhere, because the wire
+    does not report cached tokens today (measured: `provider._assemble` /
+    `_assemble_openai` read `input_tokens`/`prompt_tokens` only, and
+    `ai_runs` carries no cached count column). The day the wire reports
+    them, the count gets its own sealed column FIRST; this sum changes only
+    after that.
+
+    The tenant is filtered EXPLICITLY, not left to RLS alone: a
     budget total must be right no matter who reads it, and a superuser or
     a BYPASSRLS role (a platform-admin console, a migration) silently
     reads EVERY tenant's rows through `ai_runs`' FORCE'd policy — a
@@ -111,14 +138,25 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     tokens) into `0`, never NULL."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT coalesce(sum(tokens_in), 0), "
-            "       coalesce(sum(tokens_out), 0) "
-            "FROM spine.ai_runs "
-            "WHERE tenant_id = %s "
-            "  AND created_at >= %s AND created_at < %s",
-            (tenant_id, start, nxt))
-        toks_in, toks_out = cur.fetchone()
-    return toks_in / 1_000_000 * rate_in + toks_out / 1_000_000 * rate_out
+            "SELECT coalesce(sum("
+            "         coalesce(a.tokens_in, 0) / 1e6"
+            "           * coalesce(p.usd_per_mtok_in, %s)"
+            "       + coalesce(a.tokens_out, 0) / 1e6"
+            "           * coalesce(p.usd_per_mtok_out, %s)), 0) "
+            "FROM spine.ai_runs a "
+            "LEFT JOIN LATERAL ("
+            "  SELECT usd_per_mtok_in, usd_per_mtok_out "
+            "  FROM spine.ai_model_prices "
+            "  WHERE authority = 'FOUNDER_RATIFIED' "
+            "    AND a.provider IS NOT NULL "
+            "    AND provider = a.provider AND model_id = a.model_id "
+            "  ORDER BY ratified_at DESC, price_id DESC LIMIT 1"
+            ") p ON true "
+            "WHERE a.tenant_id = %s "
+            "  AND a.created_at >= %s AND a.created_at < %s",
+            (rate_in, rate_out, tenant_id, start, nxt))
+        (usd,) = cur.fetchone()
+    return float(usd)
 
 
 def spend_this_month_usd(conn, *, tenant_id: str,

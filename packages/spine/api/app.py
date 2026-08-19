@@ -37,7 +37,7 @@ from packages.spine.notify.send import (record_dlr,
                                         record_endpoint_suppression)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
-    HEALTH_PROVIDER, DbProviderHealth)
+    DbProviderHealth, health_provider)
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -117,10 +117,15 @@ def _safety_line_elevated() -> bool:
     """
     try:
         # The key is stated, not defaulted: reader and writer share the ONE
-        # symbol (the piece-2 door's P1 — drift kills the signal silently).
-        return DbProviderHealth(
-            lambda: psycopg.connect(_dsn(), autocommit=True),
-            provider=HEALTH_PROVIDER).is_open
+        # symbol (the piece-2 door's P1 — drift kills the signal silently),
+        # and since D-094 the symbol is a CALL — `health_provider(conn)`,
+        # the ROUTED provider, the same key `worker.durable_health` writes
+        # under. The route read rides this one short connection; the breaker
+        # keeps its own factory (each op wants its own transaction).
+        with _conn() as conn:
+            return DbProviderHealth(
+                lambda: psycopg.connect(_dsn(), autocommit=True),
+                provider=health_provider(conn)).is_open
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 

@@ -27,7 +27,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.health_store import (  # noqa: E402
-    HEALTH_PROVIDER, DbProviderHealth)
+    DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BREAKER  # noqa: E402
 
 
@@ -51,8 +51,13 @@ class Interstitial(unittest.TestCase):
                 cur.execute("DELETE FROM spine.provider_health")
 
     def _open_the_breaker(self):
-        h = DbProviderHealth(
-            lambda: psycopg.connect(db_util.DSN, autocommit=True))
+        # under the ROUTED key (D-094): the reader elevates off
+        # `health_provider(conn)` — fireworks on every post-0105 campus —
+        # so the outage this writes must land under the same symbol.
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            h = DbProviderHealth(
+                lambda: psycopg.connect(db_util.DSN, autocommit=True),
+                provider=health_provider(conn))
         for _ in range(BREAKER["min_samples"]):
             h.record(False)
         self.assertTrue(h.is_open, "the breaker did not open under the outage")
@@ -89,23 +94,36 @@ class Interstitial(unittest.TestCase):
         `elevate_safety_line` False while the breaker was genuinely open.
         A silently dead life-safety signal is the worst shape of broken.
 
-        So the key is ONE shared symbol (`HEALTH_PROVIDER`), and this scan
-        — asked of the AST, per the repo's law that code-behavior laws
-        never read prose — refuses every PLAIN production
+        So the key is ONE shared symbol — and SINCE 2026-08-20 (D-094, the
+        mind routed by ratified rows) THE SYMBOL IS A FUNCTION:
+        `health_provider(conn)`, which returns the ROUTED provider and falls
+        back to the documented constant `HEALTH_PROVIDER` only when no route
+        is ratified. This scan — asked of the AST, per the repo's law that
+        code-behavior laws never read prose — refuses every PLAIN production
         `DbProviderHealth(...)` construction whose `provider` is anything
-        but that Name: keyword, positional, and attribute-call shapes
-        (absent = the default = the same symbol). **HONEST REACH (the
-        piece-3 door's F3):** it targets ACCIDENTAL drift — the class that
-        actually bit — and is blind to deliberate indirection (an aliased
-        import, `getattr`, `functools.partial`, a subclass with its own
-        default, post-construction `.provider` mutation, a `**{...}`
-        splat); those shapes require new machinery a diff reviewer sees,
-        and each enumerated caller's own live witness (the fires-test
-        pattern) is what proves the loop end to end."""
+        but a CALL to that function: keyword and positional shapes. **The
+        bare constant is now REFUSED** (and so is an absent `provider`,
+        which is the bare constant by default): a writer keyed to
+        `"anthropic"` while the route names `fireworks` is the door's live
+        outage-under-the-wrong-key finding, back — `test_model_routing`
+        drives the agreement itself, live. **HONEST REACH (the piece-3
+        door's F3):** it targets ACCIDENTAL drift — the class that actually
+        bit — and is blind to deliberate indirection (an aliased import,
+        `getattr`, `functools.partial`, a subclass with its own default,
+        post-construction `.provider` mutation, a `**{...}` splat); those
+        shapes require new machinery a diff reviewer sees, and each
+        enumerated caller's own live witness (the fires-test pattern) is
+        what proves the loop end to end."""
         import ast as _ast
         repo = pathlib.Path(__file__).resolve().parents[3]
         offenders = []
         subjects = 0
+
+        def _is_the_call(v) -> bool:
+            return (isinstance(v, _ast.Call)
+                    and isinstance(v.func, _ast.Name)
+                    and v.func.id == "health_provider")
+
         for f in sorted((repo / "packages" / "spine").rglob("*.py")):
             rel = str(f.relative_to(repo))
             if "/tests/" in rel:
@@ -120,15 +138,11 @@ class Interstitial(unittest.TestCase):
                 if name != "DbProviderHealth":
                     continue
                 subjects += 1
-                bad = [kw for kw in node.keywords if kw.arg == "provider"
-                       and not (isinstance(kw.value, _ast.Name)
-                                and kw.value.id == "HEALTH_PROVIDER")]
+                given = [kw.value for kw in node.keywords
+                         if kw.arg == "provider"]
                 if len(node.args) > 1:      # provider passed positionally
-                    a = node.args[1]
-                    if not (isinstance(a, _ast.Name)
-                            and a.id == "HEALTH_PROVIDER"):
-                        bad.append(a)
-                if bad:
+                    given.append(node.args[1])
+                if not given or not all(_is_the_call(v) for v in given):
                     offenders.append((rel, node.lineno))
         self.assertGreater(subjects, 0,
                            "the scan found no production DbProviderHealth "
@@ -136,8 +150,10 @@ class Interstitial(unittest.TestCase):
         self.assertEqual(
             [], offenders,
             f"{offenders} construct the breaker under a key that is not "
-            "HEALTH_PROVIDER — the reader and writer drift apart and the "
-            "§5.1a(iii) signal dies silently. Use the ONE shared symbol.")
+            "`health_provider(conn)` — a bare constant, or none at all. The "
+            "reader and writer drift apart the day a route is ratified and "
+            "the §5.1a(iii) signal dies silently. Use the ONE shared symbol, "
+            "and it is a call.")
 
     def test_an_UNREADABLE_breaker_ELEVATES_fail_toward_open(self):
         # the piece-1 door's rule: ANY error reading the breaker → elevate.

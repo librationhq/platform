@@ -64,14 +64,17 @@ class SpendTest(unittest.TestCase):
                         "RETURNING card_id", (tid,))
             return str(cur.fetchone()[0])
 
-    def _run_row(self, tid, card, *, tokens_in=0, tokens_out=0, created_at=None):
+    def _run_row(self, tid, card, *, tokens_in=0, tokens_out=0, created_at=None,
+                 provider=None, model_id="m"):
         """One `ai_runs` row with chosen token counts (and optionally a
         chosen month). INSERT is lawful on the immutable table; only
-        UPDATE/DELETE/TRUNCATE are not."""
+        UPDATE/DELETE/TRUNCATE are not. `provider` defaults to NULL — the
+        LEGACY shape every row written before 0105 carries."""
         cols = ("tenant_id, card_id, step, model_id, model_version, "
-                "prompt_hash, input_refs, output, tokens_in, tokens_out")
-        vals = [tid, card, "u1", "m", "v", b"\x00", "[]", "{}",
-                tokens_in, tokens_out]
+                "prompt_hash, input_refs, output, tokens_in, tokens_out, "
+                "provider")
+        vals = [tid, card, "u1", model_id, "v", b"\x00", "[]", "{}",
+                tokens_in, tokens_out, provider]
         if created_at is not None:
             cols += ", created_at"
             vals.append(created_at)
@@ -97,6 +100,82 @@ class SpendTest(unittest.TestCase):
         self._run_row(tid, card, tokens_in=1_000_000, tokens_out=2_000_000)
         self.assertAlmostEqual(S.spend_this_month_usd(self.conn, tenant_id=tid), 33.0,
                                places=6)
+
+    def test_a_ROUTED_run_is_priced_by_its_RATIFIED_price_at_the_UNCACHED_rate(self):
+        """D-094 + THE HANDOFF (2026-08-20): `ai_runs.provider` is NULL on
+        every row written before the router (history keeps the 0080 global
+        pair) and set on a routed run, which is priced by the
+        FOUNDER_RATIFIED `ai_model_prices` row for its `(provider,
+        model_id)` when one exists — else the global pair, honestly, never
+        a zero. **And HIS PRICING RULE binds every leg: input tokens price
+        at the UNCACHED rate** (*"until the wire reports cached tokens,
+        price every input token at the uncached rate — the breaker never
+        undercounts"*) — the cached rate is seated on the row and applied
+        nowhere.
+
+        Four runs, ONE tenant, ONE month, summed step by step:
+          1. legacy (provider NULL), 1 MTok in → $3.00 (0080's global rate);
+          2. fireworks/kimi-test, 1 MTok in → $0.60 — the TEST row's
+             uncached rate, NOT its $0.06 cached rate and NOT the global
+             $3.00 (this is the leg the cached-rate sabotage reddens:
+             $0.60 vs $0.06 is a tenfold difference no rounding absorbs);
+          3. fireworks/unpriced-model, 1 MTok in → $3.00 — an unpriced
+             routed pair keeps the global pair, never $0;
+          4. fireworks + HIS ratified route id, 1 MTok in + 1 MTok out →
+             $3.00 + $15.00 — his own row, input at his UNCACHED $3.00,
+             never his cached $0.30.
+
+        The TEST price row rides an ABANDONED transaction (`ai_model_prices`
+        is INSERT-only, so a rollback is the only undo, and this conn sees
+        its own uncommitted rows); run 4's price row is 0105's own seed."""
+        tid = self._fresh_tenant()
+        card = self._card(tid)
+        his_route = "accounts/fireworks/routers/kimi-k3-us"
+
+        class _Rolled(Exception):
+            pass
+        try:
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.ai_model_prices (provider, "
+                        "model_id, usd_per_mtok_in, usd_per_mtok_cached_in, "
+                        "usd_per_mtok_out, authority, cite, ratified_at, "
+                        "source) VALUES ('fireworks','kimi-test',0.6,0.06,"
+                        "2.5,'FOUNDER_RATIFIED','TEST 2026-08-20',"
+                        "'2026-08-20','test fixture')")
+                self._run_row(tid, card, tokens_in=1_000_000)     # 1 · legacy
+                self._run_row(tid, card, tokens_in=1_000_000,     # 2 · priced
+                              provider="fireworks", model_id="kimi-test")
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT provider FROM spine.ai_runs WHERE "
+                                "tenant_id = %s ORDER BY provider NULLS FIRST",
+                                (tid,))
+                    self.assertEqual(cur.fetchall(), [(None,), ("fireworks",)],
+                                     "the legacy row must stay NULL by law")
+                self.assertAlmostEqual(
+                    S.spend_this_month_usd(self.conn, tenant_id=tid), 3.6,
+                    places=6,
+                    msg="two runs must carry two prices — the legacy row at "
+                        "the global rate, the routed row at its ratified "
+                        "UNCACHED rate")
+                self._run_row(tid, card, tokens_in=1_000_000,     # 3 · unpriced
+                              provider="fireworks", model_id="unpriced-model")
+                self.assertAlmostEqual(
+                    S.spend_this_month_usd(self.conn, tenant_id=tid), 6.6,
+                    places=6)
+                self._run_row(tid, card, tokens_in=1_000_000,     # 4 · HIS row
+                              tokens_out=1_000_000,
+                              provider="fireworks", model_id=his_route)
+                self.assertAlmostEqual(
+                    S.spend_this_month_usd(self.conn, tenant_id=tid), 24.6,
+                    places=6,
+                    msg="his pair must price at $3.00 uncached in + $15.00 "
+                        "out — a $0.30-cached input read here is the breaker "
+                        "undercounting")
+                raise _Rolled
+        except _Rolled:
+            pass
 
     def test_last_months_spend_does_not_count_against_this_month(self):
         """The ceiling is a MONTHLY budget; a run priced last month is

@@ -61,7 +61,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.health_store import (  # noqa: E402
-    HEALTH_PROVIDER)
+    HEALTH_PROVIDER, health_provider)
 from packages.spine.understand.router import PROVIDERS  # noqa: E402
 
 T1 = db_util.TENANT
@@ -69,10 +69,15 @@ T1 = db_util.TENANT
 #: the open) — the same pair `test_console_freeze.py` signs in as.
 SEAT = "dean-rivera"
 PW = "meridian-sandbox"
-#: The env var the mind's configured/idle answer reads. Taken from the SAME
-#: two symbols the route and `worker._ingredients` read it from, never spelled
-#: again: if the route is changed to consult some other name, this file keeps
-#: setting the real one and the witness goes RED.
+#: TWO env vars now, since D-094 routed the mind. `KEY_ENV` is the FALLBACK
+#: constant's — the one the console's `mind` still reads in a DATABASE
+#: OUTAGE (the route being unreadable is treated like the route being
+#: unratified; the unreachable-db leg below drives exactly that). The
+#: ROUTED provider's env var — what `mind` reads whenever the database
+#: answers — is resolved in `setUpClass` through the SAME symbol production
+#: reads (`health_provider(conn)`), never spelled again: if the route is
+#: changed to consult some other name, this file keeps setting the real one
+#: and the witness goes RED.
 KEY_ENV = PROVIDERS[HEALTH_PROVIDER].key_env
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -119,6 +124,11 @@ class HealthSeam(unittest.TestCase):
 
         cls.client = TestClient(cls.app)
 
+        # The ROUTED provider's key env (D-094) — through the one shared
+        # symbol, on a throwaway connection against the fixture database.
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            cls.ROUTED_KEY_ENV = PROVIDERS[health_provider(conn)].key_env
+
     @classmethod
     def tearDownClass(cls):
         # VERBATIM restoration. These modules share a shard process; leaving a
@@ -133,11 +143,14 @@ class HealthSeam(unittest.TestCase):
         self.client.cookies.clear()
         # The mind is UNCONFIGURED unless a test says otherwise — the honest
         # default, and the state this platform is actually in until the
-        # founder's funded key lands.
+        # founder's funded key lands. Both env vars, so no test inherits a
+        # key another one set.
         os.environ.pop(KEY_ENV, None)
+        os.environ.pop(self.ROUTED_KEY_ENV, None)
 
     def tearDown(self):
         os.environ.pop(KEY_ENV, None)
+        os.environ.pop(self.ROUTED_KEY_ENV, None)
 
     # ── helpers ────────────────────────────────────────────────────────────
     def _sign_in(self):
@@ -332,25 +345,39 @@ class HealthSeam(unittest.TestCase):
     def test_the_mind_with_no_key_reads_UNCONFIGURED_and_does_not_raise(self):
         """C3-1a's *"unconfigured honesty preserved until his funded key
         lands"*. The whole route must still answer 200 — an absent key is
-        the platform's lawful posture today, not a fault."""
-        os.environ.pop(KEY_ENV, None)
+        the platform's lawful posture today, not a fault. (setUp popped
+        BOTH the fallback and the routed env vars.)"""
         self._sign_in()
         self.assertEqual(self._health()["mind"], "unconfigured")
 
     def test_the_mind_with_a_key_reads_CONFIGURED(self):
         """The other half, and the drift guard: this sets
-        `PROVIDERS[HEALTH_PROVIDER].key_env` — the symbol — so a route that
-        started reading some other env name fails here instead of reporting
-        a funded platform as idle forever."""
-        os.environ[KEY_ENV] = "sk-not-a-real-key"
+        `PROVIDERS[health_provider(conn)].key_env` — the ROUTED provider's
+        env var, through the symbols (D-094) — so a route that started
+        reading some other env name fails here instead of reporting a
+        funded platform as idle forever."""
+        os.environ[self.ROUTED_KEY_ENV] = "sk-not-a-real-key"
         self._sign_in()
         self.assertEqual(self._health()["mind"], "configured")
+
+    def test_the_mind_does_NOT_read_the_legacy_constants_key_on_a_routed_campus(self):
+        """The drift this arc closes, driven from the other side: on a
+        campus whose ratified route names fireworks, an anthropic key in
+        the environment is NOT the mind's key — reporting `configured` off
+        it would tell an operator a funded campus is funded for the wrong
+        vendor."""
+        # the precondition IS part of the witness: 0105's ratified route
+        # names fireworks, so the two env vars differ on this campus.
+        self.assertNotEqual(self.ROUTED_KEY_ENV, KEY_ENV)
+        os.environ[KEY_ENV] = "sk-not-a-real-key"
+        self._sign_in()
+        self.assertEqual(self._health()["mind"], "unconfigured")
 
     def test_a_BLANK_key_is_unconfigured_not_configured(self):
         """`_ingredients` strips before testing, and so must this: an env var
         seated as `""` by a deploy template is an absent key wearing a
         present one's clothes."""
-        os.environ[KEY_ENV] = "   "
+        os.environ[self.ROUTED_KEY_ENV] = "   "
         self._sign_in()
         self.assertEqual(self._health()["mind"], "unconfigured")
 
@@ -386,8 +413,11 @@ class HealthSeam(unittest.TestCase):
             os.environ["SPINE_DATABASE_URL"] = real
         self.assertFalse(out.db_reachable)
         self.assertEqual(out.mind, "configured",
-                         "the mind is an ENVIRONMENT fact, read outside the "
-                         "try — the one thing still knowable in an outage")
+                         "in an outage the ROUTE is unreadable, so the mind "
+                         "falls back to the CONSTANT's env fact — read "
+                         "outside the try, the one thing still knowable — "
+                         "the same rule health_provider applies to an "
+                         "unratified route")
         self.assertIsNone(out.last_beat_at,
                           "not read — and `db_reachable: false` is what says "
                           "so, rather than this None meaning 'never beat'")

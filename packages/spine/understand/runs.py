@@ -318,8 +318,15 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 source_refs: list[str] | None = None,
                 tokens_in: int | None = None, tokens_out: int | None = None,
                 latency_ms: int | None = None,
-                leaves: dict[str, bool] | None = None) -> tuple[str, Any]:
+                leaves: dict[str, bool] | None = None,
+                provider: str | None = None) -> tuple[str, Any]:
     """PARSE the raw model response, then seal it. Returns (run_id, output).
+
+    `provider` (0105, D-094) is the `router.PROVIDERS` key the pass's call
+    was BUILT for — sealed beside the model pair. `None` is lawful and
+    means exactly what a NULL in that column means: a caller that carried
+    no route (history, the replay harness, a witness's stub bundle); it is
+    never back-filled with a guess.
 
     **The parse lives HERE, and that is the whole point.** The first
     version took `output: Any` and its docstring asserted "it is never a
@@ -365,13 +372,14 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
             cur.execute(
                 "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
                 "model_id, model_version, prompt_hash, input_refs, output, "
-                "confidence, tokens_in, tokens_out, latency_ms, source_refs) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING run_id",
+                "confidence, tokens_in, tokens_out, latency_ms, source_refs, "
+                "provider) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+                "%s) RETURNING run_id",
                 (tenant_id, card_id, step, model_id, model_version,
                  prompt_hash(prompt), json.dumps(input_refs),
                  json.dumps(body), confidence, tokens_in, tokens_out,
-                 latency_ms, json.dumps(refs)))
+                 latency_ms, json.dumps(refs), provider))
             run_id = cur.fetchone()[0]
             payload = {"step": step, "ai_run_id": str(run_id),
                        "model": {"id": model_id, "version": model_version},

@@ -413,6 +413,81 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-099 · THE MIND IS ROUTED BY RATIFIED ROWS AND THE ROUTE IS LAWFUL
+> AGAIN (0105 — this landing's own commit; the PR it rides merges under THE
+> HANDOFF's delegation on CI green).** Fireworks RE-ENTERED the egress
+> allowlist by reviewed diff exactly as D-093 §THE DIFF declared — the
+> quarantine witness RE-POINTED (never deleted) to
+> `…constructible_ONLY_with_its_key_and_names_its_ceremony`; the registry pin
+> moved by this diff only. `ai_model_routing` + `ai_model_prices` (INSERT-only,
+> authority⇄cite CHECKs, 0103's pattern) seeded **FOUNDER_RATIFIED, cite
+> `HANDOFF 2026-08-20`**: route `accounts/fireworks/routers/kimi-k3-us` ·
+> $3.00 uncached-in / $0.30 cached-in / $15.00 out. **HIS PRICING RULE LIVE:
+> every input token at the UNCACHED rate until the wire reports cached tokens
+> — the breaker never undercounts** (driven: 1 MTok in+out = $18.00 never
+> $15.30; the cached-rate sabotage RED'd). Readers REFUSE a SEED (naming it) ·
+> an unpriced pair · an unknown provider (a row cannot widen the code
+> allowlist); the breaker key follows the routed provider via
+> `health_provider(conn)` (the scan refuses the bare constant); `ai_runs`
+> gains `provider`, sealed per pass, history NULL by law. Maker: fresh
+> (19 files, 4 sabotages RED, oracle GREEN own-RESULT). Door: fresh,
+> **CONFIRM, 0 blocking, 3 non-blocking** — two of the three cured in this
+> landing as COMMENT-ONLY lines (the same-symbol-not-same-instant honesty at
+> worker.py + test_living_loop; the `_bare` docstring's "every COMPLETED
+> use"), disclosed here because they landed after the door read; zero
+> executable bytes moved post-door. **THE MIND IS ONE ENV VAR FROM ITS FIRST
+> THOUGHT.**
+>
+> **⚡⚡⚡ D-098 · THE HANDOFF — HIS STANDING ORDER FOR THE UNATTENDED CAMPAIGN
+> (2026-08-20, his words verbatim at vault `1ffb943`).** Merge authority
+> DELEGATED (green + doored + CI; three held classes: a §22 re-seal · a Gate B
+> real-data crossing · a gravest-power act) — exercised the same hour:
+> **PR #4 MERGED** (the A45 seating) · **PR #5 MERGED** (the traveler at
+> v1.22). The mind's cures delegated within stated width (corpus expectations
+> + routing among ratified rows mine; a new provider/model is a FORK; his
+> WORDS proposed and batched, never shipped as his; every cure an event with
+> evidence; the two gating classes STOP and come to him). Ratification
+> hygiene: the explicit null AT the act. **The route and the price RATIFIED
+> on the same message.** Stop conditions: the platform whole · the mind has
+> thought (1 → safety → 62 → 824) · the tip by measurement → STOP and hand him
+> the crucible command; Codex is HIS to run. Reaches him only: a fork, a stop,
+> the tip. His 12-item plate delivered the same hour.
+>
+> **⚡⚡ D-097 · THE FIRST CLIFF-6 ROW — THE FIREWORKS KEY EXISTS (2026-08-20
+> 02:30 IST, his hand, under E9.3 v1.22's recorded act).** His line verbatim
+> in the trail (vault `a80f025` = the anchor): key
+> `libration-sandbox-kimi-k3-us` · id `key_6gYkM9Cvo` · last four `9CHG` ·
+> vendor ceiling $200/mo · custody `.env` (git-excluded at
+> `.git/info/exclude:7`, VERIFIED; contents never read). Classified T0/sandbox
+> under the reachability boundary; his own rotate-before-prod line is
+> principle 3 in his voice. Both offices noticed (+ the v1.22 F-1/F-5
+> supplement: the fired charter trigger disclosed with its in-arc cure; the
+> first office's "real trend" sentence quoted and answered by name).
+> **Next-business-day retrospective review DUE 2026-08-21** (carries the
+> cliff-6 row's own null + F-7's reading: "money to move" = a person's money,
+> never vendor spend).
+>
+> **⚡⚡ D-096 · v1.22 IS LAW AND ITS ARC IS CLOSED — THE SOLO-PHASE OUTSIDE
+> HUMAN RETIRES; THE REACHABILITY BOUNDARY ENTERS E9.3 (vault `33822c0`; arc
+> closed `ca44546`).** His ruling recorded FIRST, his words verbatim
+> (`03b503f`); SPEC (`b0780f5`) → fresh surgeon (two passes) → independent
+> door **REFUSED** (the founder's quotation stood in law while his
+> no-quotation instruction lived only in the hand's scratch — cured in the
+> door's required order: AMENDMENT 1 `22d7b3e`, **LAW CITES; RECORDS QUOTE**)
+> → **CONFIRM** → landed by the hand; `MACHINERY_SHA` d59c532e… → 677d83ce…
+> (driven RED on three stale constants; the reviewer later reconstructed the
+> whole chain from the pre-change bytes alone). Same-breath adversarial review
+> under PRE-change text: **WITHSTANDS-WITH-CURES, no P0** — F-1 (the explicit
+> null the ratification omitted; the v1.21 class recurring once) cured
+> VERBATIM in the arc-close act; F-3/F-4/F-5/F-8/F-9 cured with it (the §18
+> live-control row · the delegate artifacts archived byte-exact at
+> `audits/briefs/2026-08-20-v1.22/` · the offices answered by name);
+> F-2/F-6/F-10 + the §18 seal-row mirror DOCKETED into **SPEC v1.23**
+> (`9b3d30b`, pin precomputed `5d65833a…`) — awaits his one line. E16.7(3)
+> untouched: the standing outside human still vests at first production
+> deployment, which is his own "for later." **E9.3's ceremonial act, solo
+> phase = his hand + the dated line AT the act + both offices + the anchor.**
+>
 > **✅⚡⚡ D-095 · THE A45 SITTING IS HELD — THE WORDS A FRIGHTENED PERSON
 > READS ARE HIS (2026-08-20). PLUS THE THIRD COUNCIL OF THE DAY'S FOUR RULINGS.**
 > Record: `1_Truth/decisions/2026-08-20-A45-sitting-the-words-a-frightened-person-reads.md`.

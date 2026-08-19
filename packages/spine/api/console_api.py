@@ -137,7 +137,7 @@ from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
-    HEALTH_PROVIDER, DbProviderHealth)
+    HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
 from packages.spine.understand.spend import (spend_ceiling_reached,
                                              spend_this_month_usd)
@@ -362,17 +362,21 @@ class ConsoleHealth(BaseModel):
     #: *"unconfigured honesty preserved until his funded key lands"*), and a
     #: surface that renders it red, or as a failure, is lying about the plan.
     #:
-    #: **IT READS THIS PROCESS'S ENVIRONMENT, THROUGH THE SAME TWO SYMBOLS
-    #: `worker._ingredients` READS** (`PROVIDERS[HEALTH_PROVIDER].key_env`),
-    #: never a string spelled again here — the key-drift defect
-    #: `health_store.HEALTH_PROVIDER` exists to prevent, one env var over.
+    #: **IT READS THIS PROCESS'S ENVIRONMENT, THROUGH THE SAME SYMBOLS
+    #: `worker._ingredients` READS** — since D-094 that is the ROUTED
+    #: provider's key env, `PROVIDERS[health_provider(conn)].key_env`
+    #: (falling back to the documented constant's when the route cannot be
+    #: read — a database outage) — never a string spelled again here: the
+    #: key-drift defect `health_store.HEALTH_PROVIDER` exists to prevent,
+    #: one env var over. A route ratified to fireworks whose funded key IS
+    #: in the environment must read `configured`, not be reported idle
+    #: forever because a legacy constant's key is absent.
     #: **Only presence is read; the VALUE goes nowhere near this route.**
     #:
     #: **AND IT DELIBERATELY DOES NOT CALL `understanding_gaps`.** That
     #: function answers "which of the mind's ingredients are missing" for the
-    #: WORKER, whose `main` supplies the model, the prompts and the calendar
-    #: window; called from the API — which supplies none of them — it would
-    #: report those three as gaps every time and dress the API's own
+    #: WORKER, whose `main` supplies the calendar window; called from the API
+    #: — which supplies none of that — it would dress the API's own
     #: non-assembly as the worker's state. The founder asked for
     #: configured-or-idle. This answers exactly that, and no more.
     mind: Literal["configured", "unconfigured"]
@@ -403,15 +407,25 @@ def console_health(
     `db_reachable: false` would send a human to the wrong system at 2am. It
     raises, loudly, as it does on every other route in this file.
     """
-    # Read BEFORE the try and outside it — it is an environment fact, it is
-    # true whether or not the database answers, and a `KeyError` from the
-    # line below must not be swallowed as a database failure.
+    # THE MIND'S KEY ENV FOLLOWS THE ROUTED PROVIDER (D-094 — the same
+    # symbol `worker._ingredients` reads), and the route is a DATABASE fact.
+    # So the env read happens in two honest layers: the FALLBACK constant's
+    # key is read BEFORE the try (an environment fact, answerable in an
+    # outage — the same value `health_provider` falls back to when no route
+    # is ratified), and inside the try it is UPGRADED to the routed
+    # provider's key. In an outage the fallback answer stands, which is the
+    # narrow claim still makeable when the route cannot be read. A `KeyError`
+    # from the tenant line below must not be swallowed as a database failure.
     mind = ("configured"
             if os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, "").strip()
             else "unconfigured")
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
         with _conn() as conn:
+            mind = ("configured"
+                    if os.environ.get(
+                        PROVIDERS[health_provider(conn)].key_env, "").strip()
+                    else "unconfigured")
             # `read_send_posture` for the beat, rather than a second
             # `SELECT last_beat_at` written here: `posture.py` owns that
             # statement, and two hand-written reads of one column is how the
@@ -427,12 +441,14 @@ def console_health(
             # that keeps the ceiling's pricing in one place.
             over = spend_ceiling_reached(conn, tenant_id=tenant_id)
             spent = spend_this_month_usd(conn, tenant_id=tenant_id)
-        # The breaker takes a CONNECT FACTORY, not a connection (its ops each
-        # want their own short transaction) — `app._safety_line_elevated`
-        # constructs it the identical way, under the identical key symbol.
-        breaker = DbProviderHealth(
-            lambda: psycopg.connect(_dsn(), autocommit=True),
-            provider=HEALTH_PROVIDER).is_open
+            # The breaker takes a CONNECT FACTORY, not a connection (its ops
+            # each want their own short transaction) —
+            # `app._safety_line_elevated` constructs it the identical way,
+            # under the identical key symbol: `health_provider(conn)`, the
+            # ROUTED provider (D-094).
+            breaker = DbProviderHealth(
+                lambda: psycopg.connect(_dsn(), autocommit=True),
+                provider=health_provider(conn)).is_open
     except psycopg.Error:
         return ConsoleHealth(db_reachable=False, mind=mind)
     age = (None if beat is None

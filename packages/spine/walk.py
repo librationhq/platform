@@ -18,7 +18,7 @@ from packages.spine.understand.pipeline import run_pipeline
 def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
                          prompts: dict, input_refs: list, model_for,
                          taxonomy_release: str, calendar_window: str, now,
-                         health) -> dict:
+                         health, provider: str | None = None) -> dict:
     """Understand a `received` card, then route it IF the machine is
     confident. Returns `{route, ...}`.
 
@@ -31,6 +31,11 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     exactly the hole the old interstitial-debt tripwire named — so there is
     no default: every caller states its breaker, and the tripwire's
     successor (`test_pipeline`) pins this signature.
+
+    `provider` (0105, D-094) is the `router.PROVIDERS` key `call` was built
+    for, passed straight through to `run_pipeline`, which seals it into
+    `ai_runs.provider` on every step. `None` is the legacy shape and seals
+    NULL — a caller that carried no route is never back-filled with a guess.
 
     `run_pipeline` returns the sealed claims AND the route signal it
     already computed (`_needs_an_operator`/`_gated`, §5.1). For
@@ -51,7 +56,7 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     result = run_pipeline(
         conn, tenant_id=tenant_id, card_id=card_id, call=call,
         prompts=prompts, input_refs=input_refs, model_for=model_for,
-        taxonomy_release=taxonomy_release, health=health)
+        taxonomy_release=taxonomy_release, health=health, provider=provider)
     claims, route = result["claims"], result["route"]
 
     if route != "continue":
