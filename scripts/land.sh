@@ -45,9 +45,12 @@
 # 2026-08-14; §3 below refuses one structurally, because a pattern cannot
 # appear in the residue set and therefore can never satisfy the equality.
 #
-# THE ORDER IS THE LAW. Derive → stage → BIND → verify → BIND again → commit.
+# THE ORDER IS THE LAW. Derive → stage → BIND → NAME THE BRANCH → verify →
+# BIND again → commit → push → open the pull request → STOP.
 # The first binding runs BEFORE verification, so a run whose staging is
 # narrower than its tree spends zero seconds pretending to prove something.
+# The branch is NAMED there too, and every refusal its name can earn is spent
+# in the same zero seconds — a landing that cannot end must not run a gate.
 # And the binding is a POST-CONDITION ON THE INDEX, not a restatement of the
 # derivation: it holds no matter how staging was narrowed — by a hand list, a
 # bad parse, a decoy, a concurrent writer. That independence is the office's
@@ -82,6 +85,62 @@
 #     written in good faith, doing exactly what it was told, dropping two
 #     files nobody looked for.
 #
+# ─────────────────────────────────────────────────────────────────────────────
+# THE ENDING IS A PULL REQUEST, AND THIS CONTROL DOES NOT MERGE IT.
+#
+# 2026-08-19 the founder seated branch protection on `main` — required status
+# check `success-condition (the oracle)`, `strict: true`, `enforce_admins:
+# true`, force-pushes off — and on its first real test it refused the
+# accountable hand's own push:
+#
+#     ! [remote rejected] main -> main (protected branch hook declined)
+#
+# So the old ending — `git push` onto `main` — is not flagged off here, it is
+# GONE. A script with a working push-to-main is a script somebody will use on
+# the day the protection is lifted for five minutes.
+#
+# WHY IT HANDS BACK AND STOPS instead of waiting for CI and merging. Measured
+# against this repo on 2026-08-19, verbatim:
+#
+#     $ gh pr merge <n> --auto --squash
+#     GraphQL: Auto merge is not allowed for this repository
+#              (enablePullRequestAutoMerge)
+#
+#   GitHub's OWN auto-merge — the server-side kind, where no process is left
+#   holding a merge key — is off at the repository level (`autoMergeAllowed:
+#   false`, agreed by the REST and GraphQL APIs). Turning it on is a
+#   repository setting that would apply to every pull request forever, and it
+#   is the founder's switch, not this script's to flip on its way past.
+#
+#   That leaves exactly one way to make this control end-to-end: poll CI for
+#   the 9–32 minutes this repo's runs have actually measured, then call
+#   `gh pr merge`. That is an unattended shell process holding the merge key
+#   to the branch the founder protected THIS MORNING to keep unattended hands
+#   off it. The protection carries NO required review, so nothing whatsoever
+#   would stand between a green check and `main` except this file's own
+#   judgment — which is the arrangement that was just taken away.
+#
+#   And CI is a SECOND WITNESS OF THE SAME ORACLE the gate above already ran.
+#   It adds a machine, not a mind. The only thing a human return adds is the
+#   human, and that is the entire content of the control. So the run ends
+#   with a url and the command, and a named person types it.
+#
+#   What is handed back cannot merge a red pull request. Measured, on the
+#   probe PR opened for exactly this question:
+#
+#     $ gh pr merge <n> --squash        # required check still pending
+#     X Pull request librationhq/platform#2 is not mergeable: the base branch
+#       policy prohibits the merge.
+#
+#   (`--admin` is that message's third suggestion. It appears nowhere in this
+#   file and belongs nowhere in a successor.)
+#
+# `strict: true` MEANS A BRANCH MUST CONTAIN `main`'s TIP TO MERGE. This
+# control REPORTS that state before it spends a second on the gate, and never
+# repairs it: rebasing on your behalf rewrites work this run never verified,
+# and would hand somebody else's commits a green they did not earn. GitHub is
+# the authority on the merge and refuses a stale branch by itself.
+#
 # USAGE
 #   scripts/land.sh <message-file>
 #   FOUNDER_HELD='path/one
@@ -91,12 +150,21 @@
 #   untracked directory is `crucible/`, not its members. A refusal prints
 #   git's own spelling so it can be copied verbatim.
 #
+#   THE BRANCH NAME IS DERIVED FROM THE MESSAGE, never typed. Measured over
+#   this repo's last 40 subjects: 40 distinct slugs at a 60-character cap,
+#   zero collisions. A typed name is one more thing a hand can get wrong in
+#   the one way that matters — `scripts/land.sh msg main` — and deriving it
+#   makes that guard REACHABLE BY AN HONEST INPUT (a subject that slugifies
+#   to `main`) instead of only by mutating this file. Collisions are loud,
+#   never silent: a local branch of that name refuses, and so does a remote.
+#
 #   LAND_VERIFY — replaces the three real verification commands with one
 #   shell command. It exists so the witness can drive this script honestly
 #   without a container farm. It is DISCLOSED LOUDLY on every run that uses
-#   it and it DISABLES THE PUSH, so an overridden run can never reach shared
-#   history. That is its whole guard; a hand with a shell has other ways to
-#   lie, and this file does not pretend otherwise.
+#   it and it DISABLES EVERY REMOTE ACT — the fetch, the push, the pull
+#   request — so an overridden run can never reach shared history. That is
+#   its whole guard; a hand with a shell has other ways to lie, and this file
+#   does not pretend otherwise.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -232,6 +300,65 @@ bind() {
 }
 bind "3 · before verification"
 
+# ── 3b · NAME THE BRANCH, and earn every refusal it can earn, before the gate ─
+# BASE is the protected trunk: the pull request's base, and the one name a
+# landing may never become. A literal, because it is not a knob — an env
+# override here is a bypass with no logging, the same class loop.sh refused
+# for CANON.
+BASE=main
+# ponytail: `tr` is the whole slugifier. Lowercase, every non-alnum byte to a
+# dash (a multibyte character is simply several dashes), squeeze, trim, cap.
+# LC_ALL=C so the ranges mean bytes on every laptop and every runner.
+BRANCH="$(head -n 1 "$MSGFILE" \
+  | LC_ALL=C tr '[:upper:]' '[:lower:]' \
+  | LC_ALL=C tr -c 'a-z0-9' '-' \
+  | LC_ALL=C tr -s '-' \
+  | sed 's/^-*//; s/-*$//' \
+  | cut -c1-60 | sed 's/-*$//')"
+say ""
+say "-- 3b · branch derived from the message: $BRANCH"
+[ -n "$BRANCH" ] || die \
+"land: ✗ REFUSED — the message's first line carries no letter or digit, so it
+     derives no branch name. The branch is the message; give it a subject a
+     human can read back."
+[ "$BRANCH" != "$BASE" ] || die \
+"land: ✗ REFUSED — the derived branch name is '$BASE', the protected trunk.
+     A landing commits to a BRANCH and reaches '$BASE' only through a pull
+     request a named human merges. Rename the subject."
+if git show-ref --verify --quiet "refs/heads/$BRANCH"; then die \
+"land: ✗ REFUSED — a local branch '$BRANCH' already exists.
+     Two landings with the same subject is the one collision this derivation
+     can produce, and it refuses rather than appending this commit to work
+     that earned a different green. Rename the subject, or delete the branch."
+fi
+
+NOT_CURRENT=""
+if [ -z "${LAND_VERIFY:-}" ]; then
+  command -v gh >/dev/null 2>&1 || die \
+"land: ✗ REFUSED — \`gh\` is not on PATH, and the landing ends in a pull
+     request. Caught here rather than after the gate has run."
+  git fetch -q origin "$BASE"
+  if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then die \
+"land: ✗ REFUSED — origin already carries a branch '$BRANCH'.
+     Pushing onto it would add this commit to a branch whose pull request was
+     reviewed as something else. Rename the subject."
+  fi
+  # `strict: true`: the branch must contain origin/$BASE's tip to merge.
+  # REPORTED, never repaired — see the header. Measured now, before the gate,
+  # so a stale tree costs a rebase and not a rebase plus a gate.
+  if git merge-base --is-ancestor "origin/$BASE" HEAD; then
+    say "   current with origin/$BASE ($(git rev-parse --short "origin/$BASE"))"
+  else
+    NOT_CURRENT=1
+    say "   ⚠ NOT CURRENT with origin/$BASE ($(git rev-parse --short "origin/$BASE"))"
+    say "     The pull request will open and CI will run, but the protection's"
+    say "     \`strict: true\` refuses the merge until this branch contains that"
+    say "     tip. This control does not rebase for you: it would rewrite work"
+    say "     no gate here verified. Landing anyway; the report repeats at the"
+    say "     end."
+  fi
+fi
+
 # ── 4 · verify, with the index locked ────────────────────────────────────────
 TREE_BEFORE="$(git write-tree)"
 say "-- 4 · verifying · index tree $TREE_BEFORE"
@@ -239,7 +366,7 @@ if [ -n "${LAND_VERIFY:-}" ]; then
   printf '\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n'
   printf '!!! LAND_VERIFY OVERRIDE — THIS IS NOT THE REAL GATE.\n'
   printf '!!! running: %s\n' "$LAND_VERIFY"
-  printf '!!! the push is DISABLED for this run.\n'
+  printf '!!! the push AND the pull request are DISABLED for this run.\n'
   printf '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n'
   sh -c "$LAND_VERIFY" || die "land: ✗ RED — verification failed. Nothing committed."
 else
@@ -264,12 +391,57 @@ TREE_AFTER="$(git write-tree)"
 # loudly is the right outcome, not a thing to route around.
 bind "4b · after verification"
 
-# ── 5 · commit exactly the staged set, then push ─────────────────────────────
-say "-- 5 · GREEN · index tree unchanged; committing"
+# ── 5 · commit ON THE BRANCH — never on the base ─────────────────────────────
+say "-- 5 · GREEN · index tree unchanged; committing on $BRANCH"
+git checkout -q -b "$BRANCH"
+# A POST-CONDITION ON HEAD, not a restatement of the checkout — the same shape
+# as the binding, and reachable for the same reason: delete the line above and
+# this one fires, with the commit still unmade. It is what makes "the commit
+# is on a branch, and therefore the push cannot target the trunk" a checked
+# fact rather than a reading of the code.
+ON="$(git rev-parse --abbrev-ref HEAD)"
+[ "$ON" = "$BRANCH" ] && [ "$ON" != "$BASE" ] || die \
+"land: ✗ REFUSED — HEAD is on '$ON', not on the derived branch '$BRANCH'.
+     The commit was NOT created. A landing commits to a branch; anything else
+     is the direct write to the trunk this control exists to have stopped."
 git commit -F "$MSGFILE"
+SHA="$(git rev-parse --short HEAD)"
+
 if [ -n "${LAND_VERIFY:-}" ]; then
-  say "== land: COMMITTED $(git rev-parse --short HEAD) · PUSH SKIPPED (LAND_VERIFY override) =="
-else
-  git push
-  say "== land: COMMITTED AND PUSHED $(git rev-parse --short HEAD) =="
+  say "== land: COMMITTED $SHA ON BRANCH $BRANCH · PUSH AND PULL REQUEST SKIPPED (LAND_VERIFY override) =="
+  exit 0
 fi
+
+# ── 6 · push the branch, open the pull request, and STOP ─────────────────────
+# No refspec games and no force: HEAD was just asserted to be $BRANCH, and
+# $BRANCH was refused if it equalled $BASE, so this cannot address the trunk.
+git push -q -u origin "$BRANCH"
+say "-- 6 · pushed $BRANCH"
+# The pull request carries THE COMMIT'S OWN subject and body, read back out of
+# the commit that was just made rather than re-read from the message file, so
+# the PR says what the repository will record and not what was typed at it.
+PR_URL="$(git log -1 --format='%b' | gh pr create \
+  --base "$BASE" --head "$BRANCH" \
+  --title "$(git log -1 --format='%s')" --body-file -)" || die \
+"land: ✗ THE BRANCH IS PUSHED BUT THE PULL REQUEST DID NOT OPEN.
+     Nothing is lost and nothing reached '$BASE'. Open it by hand:
+       gh pr create --base $BASE --head $BRANCH --fill"
+
+say ""
+say "== land: PULL REQUEST OPENED — THE MERGE IS A NAMED HUMAN'S ACT =="
+say "   commit  $SHA  on  $BRANCH"
+say "   pr      $PR_URL"
+say ""
+say "   The gate above was the first witness; CI on the pull request is the"
+say "   second, and it is the same oracle. Neither is a person. This control"
+say "   does not merge, by decision — see this file's header."
+if [ -n "$NOT_CURRENT" ]; then
+  say ""
+  say "   ⚠ THIS BRANCH WAS NOT CURRENT WITH origin/$BASE when the gate began."
+  say "     The protection's \`strict: true\` will refuse the merge until it is."
+  say "     Update it deliberately, then re-run the gate on what you updated to."
+fi
+say ""
+say "   watch:  gh pr checks --watch"
+say "   merge:  gh pr merge --squash --delete-branch   # linear history required"
+say "   return: git checkout $BASE && git pull"
