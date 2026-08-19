@@ -483,6 +483,46 @@ class LivingLoop(unittest.TestCase):
                         "WHERE card_id = %s", (card_id,))
             return cur.fetchone()
 
+    def setUp(self):
+        """**EVERY TEST STARTS FROM A STATED BREAKER, NOT AN INHERITED ONE.**
+
+        `spine.provider_health` is ONE ROW keyed by provider — not by
+        tenant, not by card, not by test — and the durable breaker this
+        witness builds reads it. Two tests here deliberately drive the
+        provider into failure (`test_a_DEAD_WIRE…`, `test_a_MALFORMED…`),
+        and `_close_the_circuit` already existed for exactly that reason:
+        its docstring says *"the dead-wire witness's failures land in this
+        same row — across two tests, two bundles and two connections"*.
+
+        **BUT ONLY TWO OF THE FOURTEEN TESTS CALLED IT, EACH DEFENDING
+        ITSELF, AND `test_an_EXPIRED_APOLOGY…` SITS IN THE GAP** — position
+        5, immediately after both dirtying tests, defending nothing. On a
+        fast machine that gap is invisible: the window holds one bad
+        outcome against `min_samples: 4`, so the circuit never opens and
+        the test passes. MEASURED HERE 2026-08-19: `outcomes=1 bad=1`,
+        breaker closed, 0 admit refusals, green every time.
+
+        **CI FOUND IT ON FOREIGN HARDWARE THE SAME DAY.** On a slower
+        runner more failures land inside the rolling window of 10, the
+        circuit OPENS, and `open_seconds: 30` outlives the test that
+        opened it — so the next pass abstained `breaker_open`, drafted
+        nothing, and `_notice_of` returned None into an unpack:
+        `TypeError: cannot unpack non-iterable NoneType object`. A green
+        that depended on the machine being fast is a green about the
+        machine.
+
+        Closing it HERE rather than adding a third call site is the whole
+        point: a shared global that each test must remember to defend
+        against will be forgotten again by the next test somebody adds.
+        The two existing explicit calls stay — they are load-bearing
+        WITHIN their tests, after work that dirties the row again.
+
+        This weakens nothing. No test here asserts anything about
+        inheriting another test's circuit; the two that care about the
+        breaker state set it themselves, in the open.
+        """
+        self._close_the_circuit()
+
     def _notice_of(self, card_id, harm=False):
         with self.conn.cursor() as cur:
             cur.execute("SELECT notice_id, state FROM spine.notices WHERE "
