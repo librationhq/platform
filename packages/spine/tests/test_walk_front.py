@@ -27,7 +27,8 @@ import psycopg  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
-from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
+from packages.spine.understand.health_store import (  # noqa: E402
+    DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BREAKER  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -103,9 +104,11 @@ class FrontSeam(unittest.TestCase):
 
     def _health(self):
         # the DURABLE breaker (required by the walk), under the ONE key —
-        # the same state §5.1a(iii)'s surface reads.
+        # `health_provider(conn)`, the ROUTED provider since D-094 — the
+        # same state §5.1a(iii)'s surface reads.
         return DbProviderHealth(
-            lambda: psycopg.connect(db_util.DSN, autocommit=True))
+            lambda: psycopg.connect(db_util.DSN, autocommit=True),
+            provider=health_provider(self.conn))
 
     def _received_card(self):
         with self.conn.cursor() as cur:

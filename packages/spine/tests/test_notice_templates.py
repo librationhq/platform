@@ -1058,7 +1058,7 @@ class SelectionAndFill(_CardFixture):
         its own template id, so no test reads another's fixture."""
         urgency, harm = shape
         with self.conn.cursor() as cur:
-            # the probes' own RATIFIED release, later than his v1 (see the
+            # the probes' own RATIFIED release, dated EARLIER than his v1 (see the
             # constant). ON CONFLICT: `spine.releases` is INSERT-only, so the
             # first fixture creates it and every later one finds it.
             cur.execute(

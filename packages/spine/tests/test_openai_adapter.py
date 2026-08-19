@@ -186,6 +186,13 @@ class RouterRegistry(unittest.TestCase):
     """router.py — the egress allowlist is code, and these pin it."""
 
     def test_the_allowlist_is_exactly_the_three_locked_destinations(self):
+        """THE REAL GUARD: it reddens on ANY allowlist change and is
+        updated by a reviewed diff, nowhere else. fireworks was REMOVED
+        2026-08-19 (MX-04 quarantine) and RE-ENTERED 2026-08-20 by the
+        reviewed diff that re-pointed the test below — the founder's key
+        minted by his own hand under E9.3 v1.22's recorded act (D-093 as
+        superseded; council 5 ruling 2). Three destinations again, exactly
+        as the name of this test has said since the lock-in."""
         from packages.spine.understand.router import PROVIDERS
         self.assertEqual(
             {p: (s.host, s.path, s.wire, s.key_env)
@@ -193,12 +200,15 @@ class RouterRegistry(unittest.TestCase):
             {"anthropic": ("api.anthropic.com", "/v1/messages",
                            "anthropic", "ANTHROPIC_API_KEY"),
              "moonshot": ("api.moonshot.ai", "/v1/chat/completions",
-                          "openai_compat", "MOONSHOT_API_KEY")},
+                          "openai_compat", "MOONSHOT_API_KEY"),
+             "fireworks": ("api.fireworks.ai",
+                           "/inference/v1/chat/completions",
+                           "openai_compat", "FIREWORKS_API_KEY")},
             "the egress allowlist moved — adding or changing a "
             "destination is a reviewed act with a reason. fireworks "
-            "was REMOVED 2026-08-19 (MX-04 quarantine, the founder's "
-            "repair ruling): its re-appearance here without the "
-            "ceremonial re-mint is exactly what this pin refuses")
+            "re-entered 2026-08-20 by a reviewed diff carrying the "
+            "ceremonial re-mint's record (router.py's row comment names "
+            "it); any OTHER move lands here first, on purpose")
 
     def test_an_unknown_provider_is_refused_by_name(self):
         from packages.spine.understand.router import build_call
@@ -207,23 +217,68 @@ class RouterRegistry(unittest.TestCase):
                        first_progress_seconds=4.0,
                        hard_timeout_seconds=30.0, max_tokens=100)
 
-    def test_the_QUARANTINED_provider_is_not_constructible_AT_ALL(self):
-        # was test_a_missing_key_is_not_constructible: pre-quarantine,
-        # fireworks existed and refused only on the absent key. MX-04's
-        # quarantine (2026-08-19) removed the entry itself, so the refusal
-        # is now UNCONDITIONAL — key or no key, the provider is unknown.
-        # The witness moved WITH the ruling; it did not weaken (the old
-        # assertion is implied by this stronger one).
+    def test_the_RE_MINTED_provider_is_constructible_ONLY_with_its_key_and_names_its_ceremony(self):
+        """RE-POINTED, never deleted or weakened — the lineage, in order:
+        `test_a_missing_key_is_not_constructible` (pre-quarantine: the row
+        existed and refused only on the absent key) →
+        `test_the_QUARANTINED_provider_is_not_constructible_AT_ALL`
+        (MX-04, 2026-08-19: the row itself removed, so the refusal was
+        UNCONDITIONAL) → this (2026-08-20: the row re-entered by the
+        reviewed diff the quarantine's own comment required, on the
+        founder's ceremonial re-mint). The old assertion — refuses without
+        a key — SURVIVES as leg (a).
+
+        (a) key ABSENT → `build_call` refuses with the factories' no-key
+            refusal (a live call the founder has not funded is not
+            constructible);
+        (b) key PRESENT, a FAKE literal → a callable comes back, NEVER
+            invoked (no network; the package tripwire would refuse it
+            anyway);
+        (c) the row's comment in `router.py` NAMES the ceremony — `v1.22`
+            and the key id `key_6gYkM9Cvo` — read from SOURCE, because the
+            citation is a claim about current code and a comment that
+            outlives its fact is the class this campaign keeps finding.
+
+        Every environment value here is the test's OWN (`patch.dict`);
+        nothing reads the real shell, and `.env` is never opened."""
         import os
+        import pathlib
+        from unittest import mock
+        from packages.spine.understand import router
         from packages.spine.understand.router import build_call
-        os.environ["FIREWORKS_API_KEY"] = "fw-test-key-would-have-armed-it"
-        try:
-            with self.assertRaises(ValueError):
+        # (a) — the absence is ASSERTED, not assumed: patch.dict restores
+        # whatever the real environment carried when the block exits.
+        with mock.patch.dict(os.environ, {}):
+            os.environ.pop("FIREWORKS_API_KEY", None)
+            with self.assertRaises(ValueError) as ctx:
                 build_call(provider="fireworks", model="kimi-k3",
                            first_progress_seconds=4.0,
                            hard_timeout_seconds=30.0, max_tokens=100)
-        finally:
-            os.environ.pop("FIREWORKS_API_KEY", None)
+            self.assertNotIn(
+                "allowlist", str(ctx.exception),
+                "refused as UNKNOWN — the row is not in the allowlist; "
+                "the re-entry did not land")
+        # (b)
+        with mock.patch.dict(os.environ,
+                             {"FIREWORKS_API_KEY": "fw-test-fake-key-000000"}):
+            call = build_call(provider="fireworks", model="kimi-k3",
+                              first_progress_seconds=0.1,
+                              hard_timeout_seconds=0.2, max_tokens=10,
+                              host="127.0.0.1", port=1, tls=False)
+        self.assertTrue(callable(call), "a funded fireworks call must be "
+                        "constructible — and it is never invoked here")
+        # (c) — the comment that stands directly above the row.
+        src = pathlib.Path(router.__file__).read_text()
+        at = src.index('"fireworks": ProviderSpec(')
+        comment = src[src.rindex('"moonshot": ProviderSpec('):at]
+        row = src[at:]
+        for needle in ("v1.22", "key_6gYkM9Cvo", "9CHG", "2026-08-20"):
+            self.assertIn(needle, comment,
+                          f"router.py's fireworks row comment does not name "
+                          f"{needle!r} — the ceremony citation is stale or "
+                          "missing, and the row is then a bare credential")
+        self.assertIn("api.fireworks.ai", row)
+        self.assertIn("FIREWORKS_API_KEY", row)
 
 
 class RouterGuards(unittest.TestCase):

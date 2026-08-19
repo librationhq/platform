@@ -240,9 +240,20 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 71,
+            len(self.surfaces), 73,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (70→71 on 2026-08-17 is 0103's "
+            "view entered or left the system. (71→73 on 2026-08-20 is 0105's "
+            "spine.ai_model_routing + spine.ai_model_prices — the mind's "
+            "routes and prices as FOUNDER-RATIFIED ROWS (D-094; ratified on "
+            "THE HANDOFF). GLOBAL like send_policy and provider_health, and "
+            "BOTH GRANTED TO NO ROLE: `router.route_in_force`/"
+            "`price_in_force` read them as the connected identity exactly as "
+            "the fence reads send_policy, no application role holds anything "
+            "on them, proven by their absence from every GRANTED cell. They "
+            "hold a provider name, a vendor model id, a version label, a "
+            "price and a cite — no tenant rows, no person data, ever. 0105 "
+            "also adds ONE nullable COLUMN, spine.ai_runs.provider, which "
+            "moves no surface. Before: 70→71 on 2026-08-17 is 0103's "
             "spine.notice_templates — the member-facing SENTENCES as a "
             "ratified release, D-086 piece 1. GLOBAL like 0005's six release "
             "tables and GRANTED TO NO ROLE: the store holds template text and "

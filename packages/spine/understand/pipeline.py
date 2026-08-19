@@ -1154,7 +1154,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  input_refs: list[str],
                  model_for: Callable[[str], tuple[str, str]],
                  taxonomy_release: str,
-                 health: ProviderHealth | None = None) -> dict:
+                 health: ProviderHealth | None = None,
+                 provider: str | None = None) -> dict:
     """Run §5.1's three rounds under the card's LEASE. Returns what was
     gathered, as claims.
 
@@ -1170,13 +1171,22 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     str` asked at the top of each round — §5.1's "Card so far".
     `_round_prompts` carries both, and the PII precondition that binds
     them.
+
+    `provider` (0105, D-094) is the `router.PROVIDERS` key `call` was built
+    for, sealed into `ai_runs.provider` on every step of the pass. It
+    travels BESIDE `model_for` rather than inside it because it is a fact
+    about the CALL, not about a step: one `build_call` serves the whole
+    pass, and `model_for` keeps the `(model_id, model_version)` shape every
+    caller and `_seal`'s loud unpack rely on. `None` seals NULL — the
+    legacy/history shape — and is never back-filled.
     """
     with _card_lease(conn, tenant_id, card_id):
         try:
             return _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
                              call=call, prompts=prompts,
                              input_refs=input_refs, model_for=model_for,
-                             taxonomy_release=taxonomy_release, health=health)
+                             taxonomy_release=taxonomy_release, health=health,
+                             provider=provider)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
             _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
             raise
@@ -1247,7 +1257,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               input_refs: list[str],
               model_for: Callable[[str], tuple[str, str]],
               taxonomy_release: str,
-              health: ProviderHealth | None = None) -> dict:
+              health: ProviderHealth | None = None,
+              provider: str | None = None) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
@@ -1343,7 +1354,7 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             claims[step] = _seal(conn, tenant_id, card_id, step,
                                  Abstained(cause="spend_ceiling"),
                                  built, input_refs, model_for, None,
-                                 leaves, taxonomy_release)
+                                 leaves, taxonomy_release, provider=provider)
             degraded.append(step)
         _seal_pipeline(conn, tenant_id, card_id,
                        "understand.pipeline_degraded", degraded,
@@ -1447,7 +1458,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 conn, tenant_id, card_id, step, output, built, input_refs,
                 model_for, latency, leaves, taxonomy_release,
                 tokens_in=(slot.tokens_in if slot else None),
-                tokens_out=(slot.tokens_out if slot else None))
+                tokens_out=(slot.tokens_out if slot else None),
+                provider=provider)
             # A NEVER-ASKED STEP IS NOT A DEGRADED PASS (C5-5). Left in,
             # `degraded` would be non-empty on every card in the system:
             # the literal would read `understand.pipeline_degraded`
@@ -1490,11 +1502,13 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
 
 def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
           model_for, latency, leaves, taxonomy_release,
-          tokens_in=None, tokens_out=None):
+          tokens_in=None, tokens_out=None, provider=None):
     """`built` is the prompt this pass ACTUALLY sent (or would have) —
     never the caller's source, which may be a callable that has to be
     asked. The hash sealed into an unerasable row must be of the string
-    the model saw."""
+    the model saw. `provider` (0105) is the allowlist key the pass's call
+    was built for — sealed beside the model pair, NULL when the caller
+    carried none."""
     model_id, model_version = model_for(step)
     # THE RELEASE IS AN INPUT TO U2 — §5.1's U3 row calls the graph
     # release slice an input in exactly the same way — AND IT IS NOT AN
@@ -1510,7 +1524,8 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
         model_id=model_id, model_version=model_version,
         prompt=built[step], input_refs=step_inputs,
         source_refs=input_refs, response=response, latency_ms=latency,
-        tokens_in=tokens_in, tokens_out=tokens_out, leaves=leaves)
+        tokens_in=tokens_in, tokens_out=tokens_out, leaves=leaves,
+        provider=provider)
     return out
 
 

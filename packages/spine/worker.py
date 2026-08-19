@@ -88,8 +88,10 @@ already refused to default, and the refusals are not mine:
     REAL** (`assemble_understanding`, ARC-ζ / founder ruling C3-1a) — the
     call comes from `router.build_call` over the door-proven transport, the
     breaker from `durable_health`, the release from the founder's own
-    `spine.releases` row — and it still refuses to invent the ingredients
-    nothing ratifies: the funded key, the prompts, the per-step model and
+    `spine.releases` row, **the model and its price from his RATIFIED ROWS**
+    (`ai_model_routing` / `ai_model_prices`, 0105 — D-094, ratified on THE
+    HANDOFF 2026-08-20) — and it still refuses to invent the ingredients
+    nothing ratifies: the funded key, an unratified route or price, and
     the calendar window. `understanding_gaps` returns those BY NAME, so an
     unconfigured campus says what is owed rather than only that it is off.
   * `adapter` — the SMS seam. There is no provider, no credential and no
@@ -225,10 +227,12 @@ from packages.spine.store.anchor import checkpoint_card
 from packages.spine.store.fold import fold_staging
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
-    HEALTH_PROVIDER, DbProviderHealth)
+    HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BUDGETS
 from packages.spine.understand.prompts import prompts_for as ratified_prompts
-from packages.spine.understand.router import PROVIDERS, build_call
+from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
+                                              UnpricedPair, build_call,
+                                              price_in_force, route_in_force)
 from packages.spine.walk import understand_and_route
 
 log = logging.getLogger(__name__)
@@ -252,9 +256,13 @@ log = logging.getLogger(__name__)
 #: assigns a closed desk is a card nobody picks up until morning"*). It is the
 #: shape A40's eventual ruling needs anyway: business hours are a function of
 #: the campus's clock, never a constant.
+#: `provider` (0105, D-094) rides LAST with a `None` default: the allowlist
+#: key the bundle's `call` was built for, sealed into `ai_runs.provider` on
+#: every step the pass records. `None` is the legacy shape — a witness's
+#: stub bundle, or anything assembled before the router — and seals NULL.
 Understanding = namedtuple(
     "Understanding", "call prompts_for model_for taxonomy_release "
-                     "window_at health")
+                     "window_at health provider", defaults=(None,))
 
 #: **A COURTESY TO THE BEAT'S WALL CLOCK, NOT A RATE LIMIT** — the same
 #: distinction `intake/worker.py::MAX_ROWS_PER_CHANNEL` draws, and for a
@@ -354,7 +362,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 input_refs=input_refs, model_for=understanding.model_for,
                 taxonomy_release=understanding.taxonomy_release,
                 calendar_window=understanding.window_at(now), now=now,
-                health=understanding.health)
+                health=understanding.health,
+                provider=understanding.provider)
             understood += 1
             if walked["route"] != "continue":
                 # The pipeline parked the card for a named human (§5.9
@@ -722,12 +731,20 @@ def _sweep(conn, *, tenant_id: str) -> dict:
             "refused": sum(1 for t in tasks if t.get("refused"))}
 
 
-def durable_health(dsn: str):
+def durable_health(dsn: str, conn):
     """The breaker `Understanding` must carry — DURABLE, per Q-14, built the
     way `api/app.py` builds it (same provider key, same DSN) so an outage
     accumulates where §5.1a(iii)'s intake surface reads it. Takes the DSN
-    rather than a connection on purpose: `conn.info.dsn` omits the
-    password.
+    rather than a connection FOR ITS RECONNECTS on purpose (`conn.info.dsn`
+    omits the password); `conn` is for ONE read — the key.
+
+    **THE KEY IS THE ROUTED PROVIDER (D-094, 2026-08-20):**
+    `health_provider(conn)` — the wildcard route in force, falling back to
+    the documented constant only when no route is ratified — so the vendor
+    whose outage this breaker measures is the vendor the mind actually
+    calls. A writer keyed to the old constant while the route names another
+    vendor is the door's live outage-under-the-wrong-key finding, back; the
+    AST scan in `test_intake_interstitial` refuses the bare constant now.
 
     **AND THE OBLIGATION IS NOW DISCHARGED BY THE PRODUCTION PATH — the
     entry this docstring used to hold open is closed.** It used to say the
@@ -741,7 +758,7 @@ def durable_health(dsn: str):
     `test_pipeline.py::walk_known` still enumerates rather than type-checks,
     and that honest limit is why that witness exists."""
     return DbProviderHealth(lambda: psycopg.connect(dsn, autocommit=True),
-                            provider=HEALTH_PROVIDER)
+                            provider=health_provider(conn))
 
 
 # ── ARC-ζ: THE REAL MIND — the seam bundle, assembled ────────────────────
@@ -796,16 +813,21 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
     what is owed, and what is owed here is a short list with a named owner
     for every item.
 
-      * **`ANTHROPIC_API_KEY`** — the funded key, and the founder's own
-        condition on C3-1a (*"unconfigured honesty preserved until his funded
-        key lands in the environment"*). **This function reads only whether
-        the environment carries one; the VALUE goes nowhere near it.** The one
-        place the value is read at all is `build_call`, which takes it from
-        the provider's own env var at build time and hands it straight to the
-        factory as a header — nothing logs it, nothing stores it, and no
-        committed file may hold it (`SPINE_SESSION_SECRET`'s law, applied
-        identically: *"a shipped default secret is a signing key anyone can
-        forge against"*).
+      * **the funded key — THE ROUTED PROVIDER'S OWN ENV VAR** (the
+        founder's condition on C3-1a: *"unconfigured honesty preserved until
+        his funded key lands in the environment"*). Which variable that is
+        follows the route: `PROVIDERS[route.provider].key_env` when a
+        ratified route is in force (`FIREWORKS_API_KEY` under THE HANDOFF's
+        route), the fallback constant's (`ANTHROPIC_API_KEY`) when a caller
+        supplies an explicit `model` or nothing is ratified — the key
+        checked is always the key the call it would build actually reads.
+        **This function reads only whether the environment carries one; the
+        VALUE goes nowhere near it.** The one place the value is read at all
+        is `build_call`, which takes it from the provider's own env var at
+        build time and hands it straight to the factory as a header —
+        nothing logs it, nothing stores it, and no committed file may hold
+        it (`SPINE_SESSION_SECRET`'s law, applied identically: *"a shipped
+        default secret is a signing key anyone can forge against"*).
       * **`prompts` — NO LONGER A GAP, AND THAT IS THE ONE ITEM ON THIS LIST
         A MACHINE COULD NEVER HAVE CLOSED FOR ITSELF.** It stood here
         because *"the prompt is what the model is TOLD about a real person's
@@ -815,14 +837,17 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
         the builder that assembles them. A caller may still pass its own —
         every witness does — but `None` no longer means "missing"; it means
         "use his".
-      * **`model`** — `(model_id, model_version)`, sealed into immutable
-        `ai_runs` rows. **`router.py` already ruled where this comes from:**
-        *"per-step model choice and per-(provider,model) prices are
-        founder-RATIFIED ROWS (`ai_model_routing` / `ai_model_prices`, the
-        registry-rows slice)"*. That table does not exist, so there is no
-        ratified source, and a model id this module picked would be exactly
-        the P1 a door already found in `model_for`'s silent
-        `("fake-model","v0")` — one row further down.
+      * **the model — A RATIFIED ROW NOW (D-094, migration 0105).**
+        `router.py` ruled where this comes from and THE ROWS EXIST: with
+        `model=None` the wildcard `route_in_force` answers, and the founder
+        RATIFIED the route on THE HANDOFF (2026-08-20). What can still be
+        owed, BY NAME and never by value: **`model route (awaiting
+        ratification)`** when no FOUNDER_RATIFIED route covers the wildcard
+        (a SEED is named in the reader's refusal, not here), and **`model
+        price (awaiting his number)`** when the routed pair has no ratified
+        price. A ratified route naming a provider OUTSIDE the code allowlist
+        RAISES `UnknownProvider` — loud, never a gap. An explicit `model`
+        argument remains the witnesses' override and reads no route.
       * **`calendar_window`** (the seam is `window_at(now)` — the gap is the
         campus's window CLOCK, the argument is its shape) — the window whose
         seat answers now. The VOCABULARY is ratified (0032 seeds
@@ -837,9 +862,9 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
         this tip: `issue-taxonomy/v0` IS ratified (0005, D-058), so the
         assembler READS it instead of asking for it.
 
-    The two arguments default to `None` and `None` is a GAP, never a silent
-    default — the direction that whole class of P1 gets wrong. **They were
-    three**; `prompts_for` left this signature when his texts landed,
+    The two arguments default to `None`; a `None` window is a GAP, and a
+    `None` model is now A READ OF THE RATIFIED ROWS — never a silent
+    default. `prompts_for` left this signature when his texts landed,
     because a parameter this function would accept and never read teaches
     every caller that it matters when it does not (`resolve.py`'s calendar
     lesson). It lives on `assemble_understanding`, which uses it.
@@ -848,16 +873,37 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
 
 
 def _ingredients(conn, model, window_at):
-    """`(gaps, release)` — the ratified release read ONCE.
+    """`(gaps, release, route)` — the ratified release and route read ONCE.
 
     Both callers need the same answer, and asking twice is asking for the two
     to disagree: one of them is a boolean about whether to run at all, the
-    other is the id sealed into rows nothing can repair.
+    other is the id sealed into rows nothing can repair. `route` is the
+    `router.Route` in force for the wildcard, or `None` — when the caller
+    supplied an explicit `model` (no route consulted; the witnesses' path)
+    or when none is ratified (the gap names it).
     """
     release = _taxonomy_release_in_force(conn)
     gaps = []
-    if not os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, "").strip():
-        gaps.append(PROVIDERS[HEALTH_PROVIDER].key_env)
+    route = None
+    if model is None:
+        # THE RATIFIED ROWS (D-094, 0105). The gaps carry NAMES, never a
+        # value: the SEED awaiting ratification is named by the reader's
+        # own refusal, and an unknown provider RAISES rather than gapping —
+        # a ratified row pointing off the allowlist is a defect, not an
+        # unconfigured campus.
+        try:
+            route = route_in_force(conn, step=None)
+        except NoRatifiedRoute:
+            gaps.append("model route (awaiting ratification)")
+    key_env = PROVIDERS[route.provider].key_env if route is not None \
+        else PROVIDERS[HEALTH_PROVIDER].key_env
+    if not os.environ.get(key_env, "").strip():
+        gaps.insert(0, key_env)
+    if route is not None:
+        try:
+            price_in_force(conn, route.provider, route.model_id)
+        except UnpricedPair:
+            gaps.append("model price (awaiting his number)")
     # **`prompts` IS GONE FROM THIS LIST — AND SO IS THE ARGUMENT THAT
     # ANSWERED FOR IT.** The gap was never "somebody must pass a callable";
     # it was "no prompt text exists anywhere and a machine may not write
@@ -869,13 +915,11 @@ def _ingredients(conn, model, window_at):
     # names that shape a lie in a signature (`resolve.py`'s calendar
     # argument: "a parameter a function takes and does not read teaches
     # every caller that it matters when it does not").
-    if model is None:
-        gaps.append("model")
     if release is None:
         gaps.append("taxonomy_release")
     if window_at is None:
         gaps.append("calendar_window")
-    return gaps, release
+    return gaps, release, route
 
 
 def assemble_understanding(conn, *, model=None, prompts_for=None,
@@ -906,10 +950,20 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
       * **the release** — read from `spine.releases`, the founder's own
         ratification act, never a module-level default.
 
-    **THE PROVIDER IS ONE NAME, DELIBERATELY.** `HEALTH_PROVIDER` keys both
-    the registry row this call is built from and the breaker that measures its
-    outages — because §5.1's breaker is *provider* health, and a reader and a
-    writer under two different names is the P1 the piece-2 door already closed.
+    **THE PROVIDER IS ONE NAME, DELIBERATELY — AND SINCE D-094 THE NAME IS
+    THE ROUTE'S.** With `model=None` (production) the wildcard
+    `route_in_force` supplies provider, model id and version in one row, and
+    `health_provider(conn)` — the breaker's key — reads the SAME row by the
+    SAME rule, so the vendor the call reaches and the vendor whose outage the
+    breaker measures agree by construction at every boot (the P1 the piece-2
+    door closed, kept closed under routing). Stated at its true size (the
+    0105 door's note): the guarantee is same-SYMBOL, not same-INSTANT — the
+    two reads are separate statements on one conn, so a route ratified in the
+    millisecond between them could split the pair for one boot, and the next
+    boot heals it; a founder-cadence event, disclosed rather than rounded up
+    to "cannot". A witness's explicit `model` keeps the legacy pair: the call
+    is built for the fallback constant's provider, whose key its `_key`
+    fixture already sets and whose wire its local fake already speaks.
 
     **`host`/`port` ARE FOR WITNESSES AND `build_call` ENFORCES IT** — the
     override is loopback-only by construction, and TLS follows: the registry
@@ -920,18 +974,28 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     an incomplete campus gets `None` plus one honest log line rather than a
     mind assembled around a guess.
 
-    **THE CEILING, NAMED: ONE MODEL FOR THE WHOLE PASS.** `run_pipeline`'s
-    seam is `call(step, prompt, on_progress)` — the call carries the model, and
-    the step never reaches the factory — so per-step routing (the shape those
-    ratified rows will have) needs a dispatching call over one `build_call`
-    per row. One line when the rows exist; not built while they do not.
+    **THE CEILING, NAMED: ONE MODEL FOR THE WHOLE PASS — AND THE ROWS EXIST
+    NOW (0105, ratified on THE HANDOFF 2026-08-20).** `run_pipeline`'s seam
+    is `call(step, prompt, on_progress)` — the call carries the model, and
+    the step never reaches the factory — so the wildcard route serves every
+    step of the pass. Per-step dispatch over `rank > 0` fallback rows is a
+    later arc: a `dispatching_call(conn, step, …)` over one `build_call` per
+    row is deliberately NOT stubbed (router.py says so; one route today).
     """
-    gaps, release = _ingredients(conn, model, window_at)
+    gaps, release, route = _ingredients(conn, model, window_at)
     if gaps:
         # NAMES, never values: every item here is the NAME of a missing
         # ingredient, and the one that is a secret is named by its variable.
         log.info("understanding: unconfigured — missing %s", ", ".join(gaps))
         return None
+    if model is None:
+        # THE RATIFIED ROW IS THE MODEL (D-094). `_ingredients` returned no
+        # gaps, so the route is in force, its provider is on the allowlist,
+        # and its pair is priced.
+        provider, model = route.provider, (route.model_id,
+                                           route.model_version)
+    else:
+        provider = HEALTH_PROVIDER
     # A LOUD REFUSAL BEATS A SILENT UNPACK. `_seal` does
     # `model_id, model_version = model_for(step)`, so a bare two-character
     # string would unpack into two one-character columns of an immutable row.
@@ -943,7 +1007,7 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
             f"repaired, and {model!r} is not that")
     return Understanding(
         call=build_call(
-            provider=HEALTH_PROVIDER, model=model[0],
+            provider=provider, model=model[0],
             first_progress_seconds=BUDGETS["first_progress_seconds"],
             hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
             max_tokens=MAX_TOKENS_PER_STEP,
@@ -957,8 +1021,11 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
         taxonomy_release=release,
         window_at=window_at,
         # THE CREDENTIALED DSN, from the one variable this process already
-        # cannot run without (`main` reads it to connect at all).
-        health=durable_health(os.environ["SPINE_DATABASE_URL"]))
+        # cannot run without (`main` reads it to connect at all); the KEY is
+        # the routed provider's (`health_provider(conn)`, inside).
+        health=durable_health(os.environ["SPINE_DATABASE_URL"], conn),
+        # SEALED with every run this bundle produces (`ai_runs.provider`).
+        provider=provider)
 
 
 def _log_beat(out: dict) -> None:
@@ -1034,10 +1101,14 @@ def main(argv=None) -> int:  # pragma: no cover
     **IT ASSEMBLES WHAT IT MAY, AND NOTHING IT MAY NOT.** The env carries the
     two variables the API already reads (a worker that invented its own names
     meant copying the API's environment got a KeyError at boot) and, when the
-    founder's funded key lands beside them, `ANTHROPIC_API_KEY`. The mind is
-    assembled ONCE, at boot: a call, a breaker and a release are boot facts,
-    and re-deriving them every beat would ask `spine.releases` a question
-    whose answer is a ratification act. Whatever is missing is named in one
+    founder's funded key lands beside them, THE ROUTED PROVIDER'S key env
+    (`FIREWORKS_API_KEY` under THE HANDOFF's ratified route — the gap list
+    names the exact variable). The mind is assembled ONCE, at boot: a call, a
+    breaker, a route and a release are boot facts, and re-deriving them every
+    beat would ask `spine.releases` — and now `spine.ai_model_routing` — a
+    question whose answer is a ratification act. (The corollary is named: a
+    route the founder ratifies AFTER boot reaches the mind and the breaker
+    key at the next boot, exactly as a new taxonomy release does.) Whatever is missing is named in one
     log line and the beat reports `unconfigured` — which is still what an
     honest first run of this process looks like: it folds the chain, sweeps
     the last inch, and says which seams it does not have.

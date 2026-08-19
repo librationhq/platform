@@ -34,18 +34,42 @@ from __future__ import annotations
 from psycopg.types.json import Json
 
 from packages.spine.understand.pipeline import BREAKER
+from packages.spine.understand.router import NoRatifiedRoute, route_in_force
 
 #: THE ONE PROVIDER KEY (the piece-2 door's P1, closed). The api reader
 #: (`app._safety_line_elevated`) and every production writer (the pipeline's
 #: caller) must construct the breaker under the SAME key, or the reader reads
 #: a breaker nobody writes and the §5.1a(iii) signal dies silently — the door
 #: proved it live with an outage recorded under a model-name key. So the key
-#: is this one shared symbol, a scan refuses any production construction that
+#: is ONE shared symbol, a scan refuses any production construction that
 #: names another (test_intake_interstitial), and the value is the PROVIDER
 #: (the upstream vendor whose outage this measures) — never a per-model name:
 #: §5.1's breaker is "provider health", and one vendor's outage takes all its
 #: models with it.
+#:
+#: **SINCE 2026-08-20 (D-094) THE SHARED SYMBOL IS THE FUNCTION BELOW, and
+#: this constant is its DOCUMENTED FALLBACK.** The mind is routed by ratified
+#: rows (`router.route_in_force`), so the provider whose outage the breaker
+#: measures is the ROUTED one; production constructs the breaker as
+#: `DbProviderHealth(…, provider=health_provider(conn))` — the writer
+#: (`worker.durable_health`) and both readers (`api/app.py`,
+#: `api/console_api.py`) alike — and the scan now REFUSES the bare constant.
+#: The constant stays for exactly two jobs: the value `health_provider`
+#: returns while NO route is ratified (so legacy readers and the honestly
+#: unconfigured campus keep the breaker they always had), and the
+#: constructor default every witness that builds its own breaker relies on.
 HEALTH_PROVIDER = "anthropic"
+
+
+def health_provider(conn) -> str:
+    """The breaker key: the ROUTED provider (the wildcard route in force),
+    or `HEALTH_PROVIDER` ONLY when no route is ratified. `UnknownProvider`
+    propagates — a ratified row naming a provider outside the allowlist is
+    loud everywhere, never a quiet fallback to the wrong key."""
+    try:
+        return route_in_force(conn, step=None).provider
+    except NoRatifiedRoute:
+        return HEALTH_PROVIDER
 
 
 class DbProviderHealth:

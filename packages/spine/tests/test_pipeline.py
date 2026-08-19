@@ -2216,8 +2216,8 @@ class DegradedLandingTest(unittest.TestCase):
         (a) EVERY production caller of `run_pipeline` is enumerated WITH
             the reason its breaker posture is lawful. A new caller must
             hand the pipeline a DURABLE breaker (`DbProviderHealth` under
-            `HEALTH_PROVIDER`) or be added here with a reason that is
-            true.
+            `health_provider(conn)`, the routed key — D-094) or be added
+            here with a reason that is true.
         (b) The orchestrator cannot re-grow a silent default: `walk.py`'s
             `understand_and_route` REQUIRES `health` — the exact
             `health=None` → fresh-breaker-per-call hole the old tripwire
@@ -2254,9 +2254,9 @@ class DegradedLandingTest(unittest.TestCase):
             callers, [],
             f"{callers}: a NEW production caller of `run_pipeline`. It "
             "must hand the pipeline a DURABLE breaker (DbProviderHealth "
-            "under HEALTH_PROVIDER) so outages accumulate where the "
-            "§5.1a(iii) surface reads them — then add it to `known` with "
-            "its reason.")
+            "under health_provider(conn), the routed key) so outages "
+            "accumulate where the §5.1a(iii) surface reads them — then add "
+            "it to `known` with its reason.")
         # (b) — asked of the signature, not the prose.
         import inspect
         from packages.spine.walk import understand_and_route
@@ -2288,12 +2288,13 @@ class DegradedLandingTest(unittest.TestCase):
             # and cannot: the breaker rides `worker.Understanding`, the seam
             # bundle a caller assembles, exactly as `walk.py` takes `health`
             # from ITS caller. The module's ONLY breaker constructor is
-            # `worker.durable_health(dsn)` — `DbProviderHealth` under
-            # `HEALTH_PROVIDER`, which the AST key scan governs — and it
-            # takes a DSN rather than a live connection because
-            # `conn.info.dsn` omits the password, which would have made the
-            # "durable" breaker fail authentication and silently behave like
-            # the fresh per-call one this whole tripwire exists to abolish.
+            # `worker.durable_health(dsn, conn)` — `DbProviderHealth` under
+            # `health_provider(conn)`, the ROUTED key (D-094), which the AST
+            # key scan governs — and it takes a DSN for its reconnects
+            # rather than a live connection because `conn.info.dsn` omits
+            # the password, which would have made the "durable" breaker fail
+            # authentication and silently behave like the fresh per-call one
+            # this whole tripwire exists to abolish.
             # `test_living_loop.py` holds both halves: the module offers no
             # in-memory fallback, and the constructor's key is the shared
             # symbol.

@@ -72,6 +72,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -86,7 +87,8 @@ from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
     prompts_for as ratified_prompts)
 from packages.spine.understand.health_store import (  # noqa: E402
-    HEALTH_PROVIDER, DbProviderHealth)
+    HEALTH_PROVIDER, DbProviderHealth, health_provider)
+from packages.spine.understand.router import PROVIDERS  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "living-loop/v1"
@@ -1454,15 +1456,21 @@ class LivingLoop(unittest.TestCase):
 
         Two halves, because either alone is passable by a module that
         quietly falls back: the ONE constructor this module offers builds
-        `DbProviderHealth` under the SHARED key, and the module names no
-        in-memory `ProviderHealth` anywhere — so there is nothing for a
-        `health=None` to fall back TO, which is the exact hole the
-        interstitial-debt tripwire existed to catch.
+        `DbProviderHealth` under the SHARED key — `health_provider(conn)`,
+        the ROUTED provider, which on every post-0105 campus is `fireworks`
+        (THE HANDOFF's ratified wildcard; D-094, 2026-08-20) — and the
+        module names no in-memory `ProviderHealth` anywhere — so there is
+        nothing for a `health=None` to fall back TO, which is the exact
+        hole the interstitial-debt tripwire existed to catch.
         """
         import inspect
-        health = worker.durable_health(db_util.DSN)
+        health = worker.durable_health(db_util.DSN, self.conn)
         self.assertIsInstance(health, DbProviderHealth)
-        self.assertEqual(health.provider, HEALTH_PROVIDER)
+        self.assertEqual(health.provider, health_provider(self.conn))
+        self.assertEqual(health.provider, "fireworks",
+                         "the ratified route names fireworks, so the key "
+                         "must follow it — a writer keyed elsewhere is the "
+                         "outage-under-the-wrong-key finding, back")
         # It reconnects with a DSN that CARRIES ITS CREDENTIALS — a breaker
         # built from `conn.info.dsn` would drop the password and fail
         # authentication on every read, which is a durable breaker that
@@ -1487,9 +1495,15 @@ class LivingLoop(unittest.TestCase):
         busy the count stops growing while the CONTENT keeps changing. What
         this witness reads is therefore the newest OUTCOME.
         """
+        # UNDER THE ROUTED KEY (D-094): the assembler's breaker is keyed by
+        # `health_provider(conn)` — `fireworks` on every post-0105 campus —
+        # and this read follows the same symbol, so the two agree at every
+        # boot (same-symbol, not same-instant — the 0105 door's note; a
+        # mid-boot ratification could split one boot and the next heals it).
         with self.conn.cursor() as cur:
             cur.execute("SELECT outcomes FROM spine.provider_health "
-                        "WHERE provider = 'anthropic'")
+                        "WHERE provider = %s",
+                        (health_provider(self.conn),))
             row = cur.fetchone()
         return list(row[0]) if row else []
 
@@ -1505,7 +1519,7 @@ class LivingLoop(unittest.TestCase):
         """
         with self.conn.cursor() as cur:
             cur.execute("DELETE FROM spine.provider_health WHERE provider = %s",
-                        ("anthropic",))
+                        (health_provider(self.conn),))
 
     def _runs(self, card_id):
         with self.conn.cursor() as cur:
@@ -1515,13 +1529,58 @@ class LivingLoop(unittest.TestCase):
                         (T1, card_id))
             return cur.fetchall()
 
+    def _run_providers(self, card_id) -> list:
+        """`ai_runs.provider` per sealed step (0105), in step order."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT provider FROM spine.ai_runs "
+                        "WHERE tenant_id = %s AND card_id = %s ORDER BY step",
+                        (T1, card_id))
+            return [p for (p,) in cur.fetchall()]
+
+    def test_ai_runs_PROVIDER_is_SEALED_by_the_assembled_mind_and_NULL_on_a_legacy_bundle(self):
+        """D-094 (migration 0105): `ai_runs.provider` is the allowlist name
+        of the vendor the pass's call was BUILT for, written beside
+        `model_id`/`model_version` into the row that cannot be repaired. A
+        bundle that predates the router — the stubbed `Understanding` this
+        file drives its story with, `provider` left to its `None` default
+        — seals NULL: history stays NULL by law.
+
+        This file assembles on the EXPLICIT-model path (a witness override,
+        which reads no route), so the provider the call is built for is the
+        fallback constant's — `anthropic`, the very name `build_call` was
+        handed, whose wire the loopback fake speaks — and that is what every
+        one of the eight rows records. `test_model_routing` drives the
+        ROUTED (ratified-fireworks) shape of the same seam."""
+        self._close_the_circuit()
+        legacy = self._report("The annex door is jammed shut again tonight.")
+        self._beat()                                   # the stub bundle
+        self.assertEqual(len(self._run_providers(legacy)), len(STEPS))
+        self.assertEqual(set(self._run_providers(legacy)), {None},
+                         "a bundle carrying no provider must seal NULL — "
+                         "history is never back-filled with a guess")
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        routed = self._report("The hallway lights in Loop Hall are out.")
+        mind = self._assemble(fake)
+        self.assertEqual(mind.provider, "anthropic")
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        self.assertEqual(out["errors"], {})
+        providers = self._run_providers(routed)
+        self.assertEqual(len(providers), len(STEPS))
+        self.assertEqual(set(providers), {"anthropic"},
+                         "the assembled mind's runs must carry the provider "
+                         "the call was built for, on every sealed step")
+
     def _assemble(self, fake, **kw):
-        """The production assembler, with the THREE values no ratified row
-        carries yet supplied by the witness — a fictional model name, the
-        rehearsal's stub prompts, and a window. Everything else it derives
-        itself: the key from the environment, the release from
-        `spine.releases`, the call from `router.build_call`, the breaker from
-        `worker.durable_health`."""
+        """The production assembler, on the witnesses' EXPLICIT-model path:
+        a fictional model name (which keeps the call on the fallback
+        provider's anthropic wire — the wire this file's fake speaks — and
+        reads NO route), the rehearsal's stub prompts, and a window.
+        Everything else it derives itself: the key from the environment, the
+        release from `spine.releases`, the call from `router.build_call`,
+        the breaker from `worker.durable_health` (keyed to the ROUTED
+        provider — `test_model_routing` drives the routed path itself)."""
         with _key(FICTIONAL_KEY):
             return worker.assemble_understanding(
                 self.conn,
@@ -1540,10 +1599,17 @@ class LivingLoop(unittest.TestCase):
         the environment carries one — and `build_call` reads it straight from
         the environment at build time, so no committed file anywhere can hold
         it (`SPINE_SESSION_SECRET`'s law, applied identically).
+
+        **WHICH key is the ROUTE's since D-094:** with `model=None` the
+        wildcard route is in force (fireworks, THE HANDOFF), so the variable
+        the mind asks for is the ROUTED provider's — asserted through the
+        same symbols production reads, never a string spelled here.
         """
-        with _key(None):
+        routed_key = PROVIDERS[health_provider(self.conn)].key_env
+        with _key(None), mock.patch.dict(os.environ, {}):
+            os.environ.pop(routed_key, None)
             gaps = worker.understanding_gaps(self.conn)
-            self.assertEqual(gaps[0], KEY_ENV, gaps)
+            self.assertEqual(gaps[0], routed_key, gaps)
             self.assertIsNone(
                 worker.assemble_understanding(self.conn),
                 "the assembler built a mind with no funded key")
@@ -1555,29 +1621,44 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(out["errors"], {})
 
     def test_the_MIND_NAMES_the_ingredients_no_ratified_ROW_carries_yet(self):
-        """The measured truth this arc found, held as a guard so it cannot be
-        forgotten: with a key in the environment the mind STILL does not
-        assemble, because three of its ingredients have no ratified source in
-        this repo — the per-step model (`router.py`: *"per-step model choice
-        … are founder-RATIFIED ROWS (`ai_model_routing`)"* — no such table
-        exists), the prompt text (none anywhere in `packages/`), and the
-        calendar window (the vocabulary is seeded; the CLOCK that decides
-        which window it is now exists only as English in a node label).
+        """The measured truth this arc found, KEPT CURRENT as the rows
+        landed: the mind refuses to assemble while any lawful ingredient is
+        missing, and it names each one.
+
+        **THE MODEL IS A RATIFIED ROW NOW (D-094 + THE HANDOFF,
+        2026-08-20).** `router.py` said *"per-step model choice … are
+        founder-RATIFIED ROWS (`ai_model_routing`)"* and the table did not
+        exist; migration 0105 seats it WITH the founder's ratified wildcard
+        (fireworks) and his three-rate price. So `model` left this list the
+        way `prompts` did — closed by his act — and what remains on a fresh
+        campus is exactly: the ROUTED provider's funded key
+        (`FIREWORKS_API_KEY`; the fictional anthropic key this file sets is
+        no longer the one the routed mind asks for), and the calendar
+        window (the vocabulary is seeded; the CLOCK that decides which
+        window it is now exists only as English in a node label). The
+        awaiting-ratification and awaiting-price gap NAMES are driven in
+        `test_model_routing` on a staged-bare campus.
 
         The taxonomy release is NOT in that list, and that is the point of
         the distinction: `issue-taxonomy/v0` IS ratified (0005, D-058), so
         the assembler reads it rather than asking for it.
         """
-        with _key(FICTIONAL_KEY):
+        routed_key = PROVIDERS[health_provider(self.conn)].key_env
+        with _key(FICTIONAL_KEY), mock.patch.dict(os.environ, {}):
+            os.environ.pop(routed_key, None)
             gaps = worker.understanding_gaps(self.conn)
-        # **`prompts` LEFT THIS LIST WHEN HIS TEXTS LANDED.** It stood here
-        # because no prompt text existed anywhere in `packages/` and a
-        # machine may not write one. `A40-PROMPT-RAT 2026-08-15` ratified
-        # nine, `understand/prompts.py` seats them, and the assembler
-        # defaults to the builder that assembles them — so naming it a gap
-        # now would report the one ingredient that IS configured as missing.
-        self.assertEqual(gaps, ["model", "calendar_window"], gaps)
-        self.assertNotIn("taxonomy_release", gaps)
+            # **`prompts` LEFT THIS LIST WHEN HIS TEXTS LANDED; `model` LEFT
+            # IT WHEN HIS ROUTE DID.** Naming either a gap now would report
+            # an ingredient that IS configured as missing.
+            self.assertEqual(gaps, [routed_key, "calendar_window"], gaps)
+            self.assertNotIn("taxonomy_release", gaps)
+            self.assertNotIn("model", gaps)
+            # and with the routed key present (a fake), ONE gap remains: the
+            # campus's clock.
+            with mock.patch.dict(os.environ,
+                                 {routed_key: "fw-test-fake-key-000000"}):
+                self.assertEqual(worker.understanding_gaps(self.conn),
+                                 ["calendar_window"])
 
     def test_NO_WITNESS_CAN_EVER_REACH_THE_REAL_PROVIDER(self):
         """**THE PRECONDITION ARC-ζ LEFT STANDING, CLOSED.** Omit
