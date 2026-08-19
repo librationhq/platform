@@ -115,9 +115,48 @@ class Prompt(NamedTuple):
 #: could not tell them apart would let a prompt move text ACROSS the
 #: injection boundary without changing the pin sealed into
 #: `spine.ai_runs`. So each half is length-framed and the pair carries a
-#: tag: no two different (system, user) pairs can produce the same bytes,
-#: and a pair can never collide with a bare-string prompt that happens to
-#: look like a framing.
+#: tag: **no two different (system, user) pairs can produce the same
+#: bytes.** That clause is a proof — length-framing is injective, so the
+#: pair path is unambiguous within itself.
+#:
+#: **THE SECOND CLAUSE THIS COMMENT USED TO CARRY WAS FALSE, AND IT IS
+#: DELETED RATHER THAN SOFTENED.** It read *"and a pair can never collide
+#: with a bare-string prompt that happens to look like a framing"*. The
+#: tag is applied on the PAIR path only; the bare path below is
+#: `sha256(prompt.encode())` with no separator at all, so a bare string
+#: whose bytes ARE a pair's preimage hashes to that pair's digest.
+#: Driven, not reasoned (2026-08-19):
+#:
+#:     prompt_hash("libration/prompt/system+user/v1\n1:A2:BC")
+#:       == prompt_hash(Prompt("A", "BC"))
+#:       == cf23b858ce0c33ff160ee40f9da48fc1112df43046f95f792874cda4816e25a0
+#:
+#: **THE RESIDUAL, STATED EXACTLY.** Domain separation here is ONE-SIDED,
+#: not absent: the pair path cannot be forged from another pair, and a
+#: bare prompt collides with a pair only when its bytes equal that pair's
+#: whole preimage — tag, lengths and all. Exploitability today is nil,
+#: because nothing constructs a bare prompt: `prompts.py::build_prompt`
+#: returns a `Prompt` on every live `ai_runs` row, so the bare path is
+#: reached only by the suite's own literals. It is a FALSE PROOF in a
+#: comment rather than a live hole — which is why the cure is this
+#: sentence and not a hash change.
+#:
+#: **THE OPTION IS OPEN AND IS THE FOUNDER'S TO TAKE, WITH THE COST
+#: MEASURED RATHER THAN GUESSED.** Tagging the bare path
+#: (`b"libration/prompt/bare/v1\n" + …`) closes it in one line. The
+#: standing objection is that it would invalidate recorded transcripts —
+#: so that was MEASURED on a clone at `bc8f690` rather than assumed:
+#: with the bare path tagged, `test_replay` + `test_corpus` +
+#: `test_fictional_register` ran 49 tests **OK**. Nothing in this repo
+#: breaks, because `golden/aspen_elevator.json`'s eight literal
+#: `prompt_sha256` pins are over the PAIR path (their preimage is rebuilt
+#: by `build_prompt`), and the only bare-path pin in the suite
+#: (`test_replay.py:34`) is COMPUTED at run time and moves with the
+#: function. What this measurement CANNOT see is a production
+#: `spine.ai_runs` row already sealed on a real campus — a table that
+#: forbids repair — so the change stays HIS call, flagged, not taken.
+#: `test_runs_domain_separation.py` pins the collision so this comment
+#: can never again be read as a proof.
 _PAIR_TAG = b"libration/prompt/system+user/v1\n"
 
 

@@ -46,11 +46,12 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "moonshot": ProviderSpec(
         "api.moonshot.ai", 443, "/v1/chat/completions",
         "openai_compat", "MOONSHOT_API_KEY"),
-    # Fireworks US route: the campus-signable path (ZDR default, US-only
-    # residency) — card 6's ruled first wire for anything real.
-    "fireworks": ProviderSpec(
-        "api.fireworks.ai", 443, "/inference/v1/chat/completions",
-        "openai_compat", "FIREWORKS_API_KEY"),
+    # Fireworks: QUARANTINED 2026-08-19 (MX-04, the second office's P0 +
+    # the founder's repair-sitting ruling). The mint carried no E9.3
+    # ceremony, so the capability is removed from the egress allowlist
+    # entirely — "disarmed by an absent env var" is not quarantine. The
+    # route re-enters only with the ceremonial re-mint (named human
+    # witness at the act, both offices attesting, sealed).
 }
 
 

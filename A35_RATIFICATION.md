@@ -378,6 +378,34 @@ when it lands.*
 > as still true. **The 13 above are now words a live campus can put on the
 > ledger.***
 
+> **⚡ ONE MORE ROW WENT FALSE AFTER THE NOTE ABOVE WAS WRITTEN:
+> `notice.rejected` HAS A CALLER (measured 2026-08-19).** The ARC-δ note
+> above lists it among the words that "are UNCHANGED and still have no
+> caller", and the table row below reads *"`reject_notice` has no caller"*.
+> Both were true when they were written (`c9f0232b`, 2026-08-14) and both
+> stopped being true the next day: **D-078's refusal act landed at
+> `9154f5d` on 2026-08-15**, and `reject_notice` is now called in
+> production at `packages/spine/api/console_api.py:1067`, behind
+> `POST /api/console/notices/{notice_id}/reject` — a named human's NO, in a
+> live console seat. This appendix simply predates it.
+>
+> **NOTHING RATIFIED IS TOUCHED BY THIS NOTE, AND THAT IS DELIBERATE.** The
+> sentences above and the row below are left standing verbatim — the same
+> append-only discipline the ARC-δ note used, and the same discipline
+> `notice.rejected`'s own act obeys. What is corrected here is the
+> REACHABILITY COLUMN, which this appendix says of itself *"must not be read
+> as still true"*; no decision on this sheet moves, because a word having a
+> caller has never been what the sheet is about. `impact.reassessed` and the
+> seven `workorder.*` words are re-measured at this tip and **are still
+> without a caller** — `reassess_notice`'s only callers are witnesses
+> (`test_reassess.py`, `test_confession.py`), and the `workorder` package is
+> still imported by nothing under `api/`. That half of the sentence above
+> holds. **The word is CALLER and not PRODUCER, deliberately:** this appendix
+> is B, whose heading is *"staged by live organ code"* and whose second column
+> gives every row a real `file:line` — appendix **A** is the one for words with
+> *"no producer anywhere"*. Every word named here has always had a producer.
+> What `notice.rejected` gained on 2026-08-15 is the wire.
+
 | Literal | Producer | Why not today |
 |---|---|---|
 | `understand.step_completed` · `understand.abstained` | `understand/runs.py:236` | `walk.py::understand_and_route` is test-only |

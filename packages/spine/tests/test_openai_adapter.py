@@ -193,12 +193,12 @@ class RouterRegistry(unittest.TestCase):
             {"anthropic": ("api.anthropic.com", "/v1/messages",
                            "anthropic", "ANTHROPIC_API_KEY"),
              "moonshot": ("api.moonshot.ai", "/v1/chat/completions",
-                          "openai_compat", "MOONSHOT_API_KEY"),
-             "fireworks": ("api.fireworks.ai",
-                           "/inference/v1/chat/completions",
-                           "openai_compat", "FIREWORKS_API_KEY")},
+                          "openai_compat", "MOONSHOT_API_KEY")},
             "the egress allowlist moved — adding or changing a "
-            "destination is a reviewed act with a reason")
+            "destination is a reviewed act with a reason. fireworks "
+            "was REMOVED 2026-08-19 (MX-04 quarantine, the founder's "
+            "repair ruling): its re-appearance here without the "
+            "ceremonial re-mint is exactly what this pin refuses")
 
     def test_an_unknown_provider_is_refused_by_name(self):
         from packages.spine.understand.router import build_call
@@ -207,14 +207,23 @@ class RouterRegistry(unittest.TestCase):
                        first_progress_seconds=4.0,
                        hard_timeout_seconds=30.0, max_tokens=100)
 
-    def test_a_missing_key_is_not_constructible(self):
+    def test_the_QUARANTINED_provider_is_not_constructible_AT_ALL(self):
+        # was test_a_missing_key_is_not_constructible: pre-quarantine,
+        # fireworks existed and refused only on the absent key. MX-04's
+        # quarantine (2026-08-19) removed the entry itself, so the refusal
+        # is now UNCONDITIONAL — key or no key, the provider is unknown.
+        # The witness moved WITH the ruling; it did not weaken (the old
+        # assertion is implied by this stronger one).
         import os
         from packages.spine.understand.router import build_call
-        os.environ.pop("FIREWORKS_API_KEY", None)
-        with self.assertRaises(ValueError):
-            build_call(provider="fireworks", model="kimi-k3",
-                       first_progress_seconds=4.0,
-                       hard_timeout_seconds=30.0, max_tokens=100)
+        os.environ["FIREWORKS_API_KEY"] = "fw-test-key-would-have-armed-it"
+        try:
+            with self.assertRaises(ValueError):
+                build_call(provider="fireworks", model="kimi-k3",
+                           first_progress_seconds=4.0,
+                           hard_timeout_seconds=30.0, max_tokens=100)
+        finally:
+            os.environ.pop("FIREWORKS_API_KEY", None)
 
 
 class RouterGuards(unittest.TestCase):
