@@ -433,6 +433,21 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         notice_id = compose_notice(
             conn, tenant_id=tenant_id, card_id=card_id,
             audience_idx=audience_idx, owner_ref=approver_ref,
+            # **NO ENTITY, AND THAT IS A FACT ABOUT A CONFESSION RATHER
+            # THAN A GAP (D-086 piece 1).** This act mints its audience
+            # from a HUMAN NAMING THE HARMED — `harmed` above is member
+            # refs, not places — so there is no resolved entity anywhere
+            # in this transaction. The correction templates declare
+            # `{campus}` alone and no `{place}` for exactly that reason:
+            # a place slot here could only ever be filled by the machine
+            # inventing one, and `select_and_fill` refuses an empty list
+            # the moment a template asks for a place. Whether a
+            # correction SHOULD name the place its original named is the
+            # founder's, and it is A45's flag F-A45-3 rather than a
+            # guess —
+            # the honest source would be the harming notice's own frozen
+            # `template_slots`, which is a read this act does not make.
+            entities=[],
             urgency=urgency, safety_adjacent=True,
             # 0086: the notice DECLARES its lineage. This is what makes
             # `record_approval` below bind the confession's audience rather

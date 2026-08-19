@@ -346,9 +346,18 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 322,
+            len(triggers), 324,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(318 → 322 on 2026-08-12: 0092's spine.operators FK→tenants "
+            "(322 → 324 on 2026-08-17: 0103's notices_template_fkey — the "
+            "notice's (template_release, template_id) edge into the "
+            "INSERT-only template store, D-086 piece 1, so a sealed selection "
+            "stays resolvable forever. +2 and not +4 because only the "
+            "REFERENCING side carries a tenant_id: spine.notice_templates is "
+            "a GLOBAL release table with none, so its two RI triggers are "
+            "outside this census. The governed-edge pin held at 32 for the "
+            "same reason — an edge INTO a table with no tenant_id is not a "
+            "tenancy-carrying edge. Before: "
+            "318 → 322 on 2026-08-12: 0092's spine.operators FK→tenants "
             "added +4 — the seat's witnessed-name directory, one tenant FK, "
             "its RI ENABLE ALWAYS like all; the governed-edge pin held at 32 "
             "because a single-column FK to the tenants table is not a "

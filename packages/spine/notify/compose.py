@@ -27,6 +27,21 @@ correcting that in the ledger while the code still read the old way put
 the true version in another file, and **the code is where a reader
 meets it first.** Content needs its own piece.
 
+**⚑ HALF OF THAT PARAGRAPH IS NOW OUT OF DATE, AND THE HALF THAT
+MATTERS IS NOT.** As of 0103 and D-086 piece 1, `spine.notices` DOES
+carry content — as `(template_release, template_id, template_slots)`,
+which `notify/templates.py::render_body` renders to the exact bytes a
+member reads. `compose_notice` below refuses to draft a notice it
+cannot lawfully word. **What has NOT changed is this module's
+artifact:** `rendering_artifact` still binds count, criteria trace and
+sample and NOT the content, so §5.6's *"any change to CONTENT after
+approval invalidates it"* still cannot break `artifact_hash`. That is
+D-086 piece 2, and it is exactly two moves: `render_body`'s output (or
+the template-id + resolved slots) enters `artifact_hash` before the
+signature, and the three columns gain an immutability-after-approval
+rule, because `spine.notices` is UPDATE-able and today nothing stops a
+signed notice's slots from moving under its own signature.
+
 **AND ONE STRUCTURAL GAP, NAMED HERE BECAUSE NOTHING ELSE NAMES IT:**
 the artifact is CARD-scoped while a notice is per-`audience_idx`.
 `spine.impact_snapshots` has no audience dimension, so a card with two
@@ -53,6 +68,12 @@ import json
 from collections import Counter
 
 from packages.spine.notify.freeze import _refuse_under_freeze
+# **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
+# the selection rule is one UNIQUE and one WHERE, and a second spelling of
+# it here is how "which sentence serves this notice" starts to have two
+# answers. Extract, don't reconstruct — `draft.py`'s own note about
+# `_release_in_force`, one module over.
+from packages.spine.notify.templates import as_json, select_and_fill
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.tenancy import assert_session_tenant
 
@@ -281,10 +302,30 @@ URGENCY_FLOOR = ("urgent", "critical")
 
 
 def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
-                   owner_ref: str, urgency: str | None = None,
+                   owner_ref: str, entities: list[str],
+                   urgency: str | None = None,
                    safety_adjacent: bool = False,
                    harm_correction: bool = False) -> str:
     """Draft a notice against a §5.5 audience. **DRAFT, and no further.**
+
+    **THE NOTICE GETS ITS WORDS HERE, AND THAT IS WHY `entities` IS A
+    REQUIRED PARAMETER WITH NO DEFAULT (D-086 piece 1).** Until 0103 a
+    notice carried no text at all: a critical evacuation and a routine
+    notice were byte-identical on the wire, and so were a confession and
+    the notice it corrected. `select_and_fill` picks the founder's
+    sentence for this notice's `(urgency, harm_correction)` shape and
+    resolves its slots from the record. It is done HERE and not in
+    `assess_and_draft` for the reason the `owner_ref` check moved here:
+    **this is where a notice becomes a persisted row, so every caller
+    inherits the guard.** A default would have made the guard a property
+    of the callers that remembered it.
+
+    `entities` is the card's resolved seed — the SAME single entity
+    routing resolved against, so the place a member reads is the place
+    the card is about. A confession passes `[]` and needs nothing else:
+    its template declares `{campus}` alone, because
+    `notify/confession.py` mints it from a human naming the harmed and
+    holds no entity at all.
 
     **`harm_correction` DECLARES WHICH LINEAGE THIS NOTICE LIVES IN
     (0086), AND IT RIDES THE DRAFT FOR THE SAME REASON `urgency` DOES:**
@@ -395,13 +436,32 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
                 f"lineage: a notice drafted now could never lawfully be "
                 f"approved, because §5.6 binds the approval to a recipient "
                 f"SET and there is none of this notice's kind")
+        # **THE WORDS ARE CHOSEN BEFORE THE ROW EXISTS, INSIDE THE SAME
+        # TRANSACTION, so a notice the machine cannot lawfully word is a
+        # notice that never persisted.** A `NoLawfulTemplate` here rolls
+        # the draft back whole; there is no half-drafted notice for a
+        # later pass to find and dress in a generic line.
+        # **AND IT RIDES THE DRAFT FOR THE REASON `urgency` DOES**, stated
+        # four paragraphs up in this same function: it is a fact about the
+        # notice, decided when it is drafted, not re-derived at approval or
+        # send time where the audience is already sealed and no one is
+        # looking. The BODY is deliberately NOT stored — (release,
+        # template, slots) renders to one string deterministically and the
+        # release is immutable, so a stored body would be a second copy of
+        # the text to keep true.
+        selection = select_and_fill(
+            conn, tenant_id=tenant_id, entities=entities, urgency=urgency,
+            harm_correction=bool(harm_correction))
         cur.execute(
             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
-            "state, owner_ref, urgency, safety_adjacent, harm_correction) "
-            "VALUES (%s,%s,%s,'draft',%s,%s,%s,%s) "
+            "state, owner_ref, urgency, safety_adjacent, harm_correction, "
+            "template_release, template_id, template_slots) "
+            "VALUES (%s,%s,%s,'draft',%s,%s,%s,%s,%s,%s,%s) "
             "RETURNING notice_id",
             (tenant_id, card_id, audience_idx, owner_ref, urgency,
-             safety_adjacent, bool(harm_correction)))
+             safety_adjacent, bool(harm_correction),
+             selection.release_id, selection.template_id,
+             as_json(selection.slots)))
         notice_id = str(cur.fetchone()[0])
         # **§5.7 ATOMICITY: the draft and its proof event stage in ONE
         # transaction** (the `conn.transaction()` above). A notice that

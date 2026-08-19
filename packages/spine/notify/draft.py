@@ -117,9 +117,17 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
         cur.execute(
             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
+    # **`entities` NOW RIDES INTO THE COMPOSITION (D-086 piece 1), AND IT
+    # IS THE SAME LIST THIS FUNCTION ALREADY ASSESSED AGAINST.** The
+    # notice's `{place}` is the label of the card's resolved entity, so
+    # the place a member reads and the place the audience was computed
+    # over are the same fact by construction rather than by agreement.
+    # `compose_notice` raises `NoLawfulTemplate` if no ratified sentence
+    # covers this notice's shape — the draft is refused whole rather than
+    # sent in words nobody ruled.
     notice_id = compose_notice(
         conn, tenant_id=tenant_id, card_id=card_id, audience_idx=0,
-        owner_ref=owner_ref, urgency=urgency,
+        owner_ref=owner_ref, entities=entities, urgency=urgency,
         safety_adjacent=safety_adjacent)
 
     return {"snapshot_id": snapshot_id, "notice_id": notice_id,

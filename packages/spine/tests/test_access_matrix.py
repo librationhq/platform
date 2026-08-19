@@ -240,9 +240,17 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 70,
+            len(self.surfaces), 71,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (69→70 is 0092's "
+            "view entered or left the system. (70→71 on 2026-08-17 is 0103's "
+            "spine.notice_templates — the member-facing SENTENCES as a "
+            "ratified release, D-086 piece 1. GLOBAL like 0005's six release "
+            "tables and GRANTED TO NO ROLE: the store holds template text and "
+            "slot NAMES only, never a person, and the application reads it as "
+            "the connected role exactly as it reads spine.taxonomy_leaves. "
+            "0103 also adds three COLUMNS to spine.notices and one FK, which "
+            "move no surface but do move the internal-RI count in "
+            "test_tenant_coherence by +2. Before: 69→70 is 0092's "
             "spine.operators — the seat's witnessed-name directory (the "
             "ascent to the pilot, arc 1). It carries bcrypt PASSWORD HASHES "
             "and is GRANTED TO NO ROLE: the login path reads it as the "

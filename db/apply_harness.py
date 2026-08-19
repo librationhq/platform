@@ -82,7 +82,16 @@ GLOBALS = {
            # send_policy (0067, Q-22): platform policy rows (ratified cap,
            # global freeze) — no tenant rows, no person data; the tenant
            # kill switch is the RLS'd spine.tenant_send_freeze.
-           "spine.send_policy"}
+           "spine.send_policy",
+           # notice_templates (0103, founder ruling D-086 2026-08-17): the
+           # member-facing SENTENCES as a ratified release — the founder's
+           # words, platform vocabulary exactly as 0005's six release
+           # tables are. No tenant rows and no person data: the store holds
+           # template text and slot NAMES only, never a slot VALUE. The one
+           # per-campus word in every body is the `{campus}` slot, resolved
+           # from spine.tenants.display_name at draft and written to the
+           # tenant-scoped spine.notices.template_slots.
+           "spine.notice_templates"}
 #: `spine.send_freeze_episodes` (0083) is NOT here, and the Q-25 door is why:
 #: the table carries a tenant_id, so exempting it from RLS to make the
 #: GLOBAL half readable would have unpoliced every campus's half too. It is

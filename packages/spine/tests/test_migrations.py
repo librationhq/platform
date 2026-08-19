@@ -66,6 +66,17 @@ GLOBAL_TABLES = {
     # tenant_send_freeze, RLS'd like every tenant table. Reviewed, not
     # convenient.
     "spine.send_policy",
+    # notice_templates added at 0103 (founder ruling D-086, 2026-08-17):
+    # the member-facing SENTENCES, as a ratified release. Global for the
+    # same reason the six 0005 release tables are — these are the
+    # founder's words, PLATFORM VOCABULARY, not a campus's content — and
+    # the one per-campus word in every body, the institution's own name,
+    # is a SLOT (`{campus}` ← spine.tenants.display_name) rather than a
+    # column. NO PERSON DATA, ever: the store holds template text and
+    # slot NAMES, never a value; the resolved values live on
+    # spine.notices.template_slots, which is tenant-scoped and RLS'd like
+    # every other column on that row. Reviewed, not convenient.
+    "spine.notice_templates",
 }
 
 _CREATE = re.compile(
@@ -1088,6 +1099,38 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # generated columns (0031's) have no such referee, and for them this
     # lint entry is the whole of the review.
     "0100": ["SET EXPRESSION"],
+    # 0103 WIDENS `spine.releases.kind` by exactly one word —
+    # **`notice_templates`** — the fifth member of a domain 0031 already
+    # opened once (from three to four, for `graph`). Same shape, same
+    # reason, same direction: a DROP CONSTRAINT + ADD CONSTRAINT pair that
+    # only ever ADDS, and every existing value keeps its meaning.
+    #
+    # WHY IT IS AUTHORIZED (founder ruling D-086, 2026-08-17): *"the
+    # machine SELECTS a ratified template and FILLS it from the card; it
+    # never authors member-facing prose."* A body of member-facing
+    # sentences he ratifies is a RELEASE for exactly the reasons the
+    # taxonomy is one — an immutable version, read at runtime, with a
+    # value outside it refused BY NAME — and `spine.releases` is the
+    # registry of ratified artifact versions. Minting a parallel registry
+    # for sentences would have given the system two answers to "what did
+    # this campus run".
+    #
+    # RE-WITNESSED where the property lives rather than where the word is
+    # typed: `test_notice_templates.py` drives the store's own refusals
+    # (an undeclared slot, a stray brace, a ratified row with no cite, two
+    # rows for one shape, an UPDATE that would flip a candidate to
+    # ratified) against a live database, and drives the reader
+    # (`notify/templates.py`) to a refusal on every reachable shape it
+    # cannot lawfully word.
+    #
+    # RESIDUAL, NAMED: `kind` is checked only by this CHECK. A future
+    # migration seeding a `notice_templates` release with no rows would
+    # pass every lint here and be caught only at runtime, by
+    # `select_and_fill` raising `NoLawfulTemplate` — the same shape
+    # `taxonomy.load_release` already carries for an empty taxonomy
+    # release, and refused for the same reason it is: an empty release
+    # must not read as "no shape is lawful".
+    "0103": ["DROP CONSTRAINT"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

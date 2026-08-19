@@ -81,7 +81,10 @@ class AuthorizationEpoch(unittest.TestCase):
                 "magnitude_seeds": NO_MAGNITUDE_SEEDS,
                 "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                # 0032's Aspen Hall — the `{place}` an
+                                # ordinary template declares (0103).
+                                entities=["bldg-aspen"])
         approval = record_approval(self.conn, tenant_id=T1,
                                    notice_id=notice, approver_ref=APPROVER,
                                    reason="the floor below is affected")

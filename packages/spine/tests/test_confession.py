@@ -1079,6 +1079,10 @@ class Confession(unittest.TestCase):
         # the second door, composed exactly as a caller outside C1b would
         cdraft = compose_notice(self.conn, tenant_id=T, card_id=card,
                                 audience_idx=idx, owner_ref="dean-rivera",
+                                # the correction templates declare
+                                # `{campus}` alone — a confession holds
+                                # no entity at all (0103).
+                                entities=[],
                                 urgency="urgent", safety_adjacent=True,
                                 harm_correction=True)
         _osnap, odraft = self._ordinary_assessment(card)
@@ -3220,8 +3224,8 @@ class Confession(unittest.TestCase):
                         "audience_idx) VALUES (%s,%s,%s)", (T, card, idx))
         unsigned = compose_notice(
             self.conn, tenant_id=T, card_id=card, audience_idx=idx,
-            owner_ref="dean-rivera", urgency="urgent", safety_adjacent=True,
-            harm_correction=True)
+            owner_ref="dean-rivera", entities=[], urgency="urgent",
+            safety_adjacent=True, harm_correction=True)
         self.assertIsNone(
             self._bound_snapshot(unsigned),
             "the draft carries an approval — this witness would be "

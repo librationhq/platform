@@ -31,6 +31,13 @@ from packages.spine.tests import db_util  # noqa: E402
 T1 = db_util.TENANT
 RELEASE = "meridian-ridge-graph/v0"
 APPROVER = "dean-rivera"
+#: 0032's Aspen Hall — a NAMEABLE building of the graph release in
+#: force, so `compose_notice`'s template fill (0103, D-086 piece 1) can
+#: resolve the `{place}` slot the ordinary templates declare. The
+#: CONFESSION calls below pass `entities=[]` instead: their templates
+#: declare `{campus}` alone, because `notify/confession.py` mints its
+#: audience from a human naming the harmed and holds no entity at all.
+PLACE = "bldg-aspen"
 _NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
 
 
@@ -226,7 +233,8 @@ class Composition(unittest.TestCase):
                         "audience_idx) VALUES (%s,%s,0)", (T1, unassessed))
         with self.assertRaises(ValueError) as caught:
             compose_notice(self.conn, tenant_id=T1, card_id=unassessed,
-                           audience_idx=0, owner_ref="ops-lead")
+                           audience_idx=0, owner_ref="ops-lead",
+                           entities=[PLACE])
         self.assertIn("no sealed assessment", str(caught.exception))
         self.assertNotIn("snapshot_id",
                          inspect.signature(compose_notice).parameters,
@@ -251,7 +259,8 @@ class Composition(unittest.TestCase):
                                                harm_correction=True)
         with self.assertRaises(ValueError) as caught:
             compose_notice(self.conn, tenant_id=T1, card_id=card,
-                           audience_idx=0, owner_ref="ops-lead")
+                           audience_idx=0, owner_ref="ops-lead",
+                           entities=[PLACE])
         self.assertIn("ordinary", str(caught.exception),
                       "the refusal does not name the lineage that is "
                       "missing — a draft refused for the wrong reason "
@@ -268,7 +277,8 @@ class Composition(unittest.TestCase):
         # LINEAGE-scoped existence check, which is unchanged.)
         self.assertTrue(compose_notice(
             self.conn, tenant_id=T1, card_id=card, audience_idx=0,
-            owner_ref="dean-rivera", urgency="urgent", harm_correction=True))
+            owner_ref="dean-rivera", entities=[],
+            urgency="urgent", harm_correction=True))
 
     def test_THE_HARM_CORRECTION_SAFETY_FLOOR_RIDES_THE_CONSTRUCTOR(self):
         """**THE FLOOR LIVED ON ONE FUNCTION, SO THE LINEAGE HAD AN OPEN
@@ -295,7 +305,8 @@ class Composition(unittest.TestCase):
                 with self.assertRaises(ValueError) as caught:
                     compose_notice(self.conn, tenant_id=T1, card_id=card,
                                    audience_idx=0, owner_ref="dean-rivera",
-                                   urgency=below, harm_correction=True)
+                                   entities=[], urgency=below,
+                                   harm_correction=True)
                 self.assertIn("floor", str(caught.exception).lower(),
                               "the refusal does not name the floor it is "
                               "enforcing")
@@ -315,7 +326,8 @@ class Composition(unittest.TestCase):
                 self.assertTrue(
                     compose_notice(self.conn, tenant_id=T1, card_id=card,
                                    audience_idx=0, owner_ref="dean-rivera",
-                                   urgency=lawful, harm_correction=True),
+                                   entities=[], urgency=lawful,
+                                   harm_correction=True),
                     "the floor became a ceiling — a confession about "
                     "something worse than urgent could not be drafted as "
                     "what it is")
@@ -326,7 +338,8 @@ class Composition(unittest.TestCase):
         invariant exists to prevent."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         for empty in ("", "   ", None):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
@@ -340,7 +353,8 @@ class Composition(unittest.TestCase):
         notice, so which one the worker re-verifies becomes a race."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
                         approver_ref=APPROVER, reason="the first signature")
         with self.assertRaises(ValueError) as caught:
@@ -363,7 +377,8 @@ class Composition(unittest.TestCase):
         silent zero."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id','',false)")
         try:
@@ -372,7 +387,7 @@ class Composition(unittest.TestCase):
                                                snapshot_id=snapshot),
                     lambda: compose_notice(self.conn, tenant_id=T1,
                                            card_id=card, audience_idx=0,
-                                           owner_ref="o"),
+                                           owner_ref="o", entities=[PLACE]),
                     lambda: record_approval(self.conn, tenant_id=T1,
                                             notice_id=notice,
                                             approver_ref=APPROVER,
@@ -451,7 +466,8 @@ class Composition(unittest.TestCase):
         approval binds cannot diverge.**"""
         card, first = self._card_with_snapshot(people=8, prefix="early")
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         # the card is reassessed — a ratified expansion, a membership
         # delta, any re-run of the engine
         _, later = self._card_with_snapshot_on(card, people=12,
@@ -504,7 +520,8 @@ class Composition(unittest.TestCase):
         module already enforces this class."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         for nobody in ("", "   ", None):
             with self.assertRaises(ValueError) as caught:
                 record_approval(self.conn, tenant_id=T1, notice_id=notice,
@@ -526,7 +543,8 @@ class Composition(unittest.TestCase):
         state read and the write."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         other = psycopg.connect(db_util.DSN, autocommit=True)
         real = compose_mod.rendering_artifact
 
@@ -644,7 +662,8 @@ class Composition(unittest.TestCase):
         from packages.spine.notify.token import snapshot_commitment
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         approval = record_approval(
             self.conn, tenant_id=T1, notice_id=notice,
             approver_ref=APPROVER, reason="the floor below is affected")
@@ -668,7 +687,8 @@ class Composition(unittest.TestCase):
         approval may move it."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead")
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE])
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, approval_id FROM spine.notices "
                         "WHERE notice_id = %s", (notice,))

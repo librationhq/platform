@@ -3,8 +3,34 @@
 #
 # `exchange/MERGED_FLOORS_PROPOSAL.md` is the floor of record (D-058,
 # GROUNDWORK §6: "minima, never targets"). Its AC-7 ★ cell scopes the
-# **CDC Clear Communication Index ≥ 90** to "every outbound template" —
-# none exist yet. It does NOT so scope **FK ≤ 8** and **≥ 95% of
+# **CDC Clear Communication Index ≥ 90** to "every outbound template".
+#
+# **⚑ "NONE EXIST YET" WAS TRUE WHEN THIS WAS WRITTEN AND STOPPED BEING
+# TRUE ON 2026-08-17.** 0103 seats seven — `spine.notice_templates`, the
+# member-facing sentences as a ratified release (founder ruling D-086,
+# piece 1). They are BUILD_AUTHORED candidates,
+# `notify/templates.py::render_body` refuses to render one, and
+# `A45_NOTICE_TEMPLATES.md` carries them for the founder's sitting — so no
+# outbound template can reach a person today. But the corpus this file
+# measures is no longer all the member-facing prose in the system, and a
+# scan that quietly stopped being total is the very defect limit (1) below
+# is about.
+#
+# MEASURED, NOT ASSUMED (2026-08-17 — this module's own `_sentences` and
+# `_syllables` run over all seven RENDERED bodies): **FK 4.87** against the
+# ≤ 8 floor and **100% of 37 sentences ≤ 20 words** against the ≥ 95%
+# floor, worst single sentence 17 words. The templates CLEAR the two
+# automatable thirds today; what is owed is the GUARD, not a fix.
+#
+# **OWED, AND NAMED RATHER THAN QUIETLY DONE:** extending this scan to the
+# store means either regex-reading `db/migrations/*.sql` (the shape
+# `test_console_lexicon.py` already uses for the registry vocabularies) or
+# standing a database up inside a module that is deliberately a pure source
+# scan. Both are real choices, and neither belonged in the commit that
+# CREATED the corpus — that would be the author of the prose also writing
+# the only check on it. It is flagged on A45 (F-A45-6) instead.
+#
+# AC-7 does NOT so scope **FK ≤ 8** and **≥ 95% of
 # sentences ≤ 20 words**: those sit in AC-7, whose subject is
 # "Accessibility floor **on both surfaces**". The member surface is a
 # surface and it ships, so the floor binds it now.
