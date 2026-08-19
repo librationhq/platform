@@ -511,9 +511,10 @@ class SweepGuardTest(unittest.TestCase):
         self.assertEqual(
             log.read_text() if log.exists() else "", "",
             "A NESTED, SCRATCH-ROOT RUN REACHED FOR DOCKER. In the real "
-            "gate that call is `rm -f spine-intake-test-pg-1` and the shard "
+            "gate that call is `rm -f -v spine-intake-test-pg-1` and the shard "
             "hosting this very test is using it — the suite would go RED "
-            "with a connection error nobody could explain")
+            "with a connection error nobody could explain, and now it would "
+            "take the container's data directory with it")
 
         # The same code, the same command, ONE difference: this copy's own
         # repo IS its tests root, so it is the real gate and must sweep.
@@ -526,12 +527,21 @@ class SweepGuardTest(unittest.TestCase):
         self.assertEqual(ran.returncode, 0,
                          f"the real-shaped run did not pass:\n{ran.stdout}"
                          f"\n{ran.stderr}")
+        # `-v` PINNED HERE, NOT MERELY WRITTEN IN THE SOURCE (the founder's
+        # written amendment of 2026-08-19, v1.21). `docker rm -f` detaches a
+        # container's anonymous volume and leaves it, so the sweep removed the
+        # containers and left their PostgreSQL data directories — measured at
+        # ~4 per green run, and 27.1 GB of them reclaimed off this machine on
+        # the day the amendment landed. Asserting the exact argv makes the flag
+        # a DRIVEN property: drop the `-v` from the block and this witness goes
+        # red, instead of the leak going quietly back to being invisible.
         self.assertIn(
-            "rm -f spine-intake-test-pg-1",
+            "rm -f -v spine-intake-test-pg-1",
             log.read_text() if log.exists() else "",
-            "a run that owns its containers did NOT sweep them — the decoy "
-            "sees nothing, so the empty log above proves nothing either, and "
-            "N leaked containers per run is back")
+            "a run that owns its containers did NOT sweep them WITH THEIR "
+            "VOLUMES — the decoy sees nothing, so the empty log above proves "
+            "nothing either, and N leaked containers (and N leaked data "
+            "directories) per run is back")
 
 
 class GuardWitnessTest(unittest.TestCase):

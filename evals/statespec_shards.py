@@ -379,9 +379,19 @@ def sweep() -> None:
     run would delete `spine-intake-test-pg-1` while shard 1 was still using
     it: a green suite made red by its own witness. That witness now stands
     permanently, against a decoy `docker` on PATH.
+
+    **`-v` ADDED 2026-08-19** by the founder's written amendment (v1.21).
+    `docker rm -f` DETACHES a container's anonymous volume and leaves it, so
+    the same argument the docstring above makes about containers was true one
+    layer down and unswept: each shard's PostgreSQL data directory outlived
+    its container, ~4 per green run. `-v` removes only the anonymous volumes
+    of the containers being removed, and this call names only the workers THIS
+    run started — never worker 0 — so `-v` inherits both guards unchanged and
+    reaches nothing the sweep was not already removing. `db_util._RM` has
+    carried `-v` since it was written; this is the sibling that did not.
     """
     if REAL_SUITE and _STARTED:
-        subprocess.run(["docker", "rm", "-f",
+        subprocess.run(["docker", "rm", "-f", "-v",
                         *(f"spine-intake-test-pg-{w}" for w in sorted(_STARTED))],
                        capture_output=True)
 

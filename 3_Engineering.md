@@ -2,7 +2,7 @@
 
 *The main engineering document. Every engineer and every AI agent that builds software for Libration is **required** to study this and follow it closely.*
 
-**Status — v1.19, established 2026-06-09 as v1.0; declared in force 2026-06-10 by the founder — E17.1 governs covenant-derived text: founder hands effect-on-recording with same-breath review (Vision Amendment 2); agent hands review-gated (E16.2).** **Purpose:** this document exists to let autonomous agents and their sub-agents work for days, weeks, and months without human intervention — self-correcting, recalibrating, on the deliverables, at their A-game — producing work of the highest caliber for humanity's good. §19 is the machinery; E12.5 scales the ceremony to proven reliability; the inversion that makes it safe: we trust the cage for months, and the cage trusts the agent one verified day at a time.
+**Status — v1.21, established 2026-06-09 as v1.0; declared in force 2026-06-10 by the founder — E17.1 governs covenant-derived text: founder hands effect-on-recording with same-breath review (Vision Amendment 2); agent hands review-gated (E16.2).** **Purpose:** this document exists to let autonomous agents and their sub-agents work for days, weeks, and months without human intervention — self-correcting, recalibrating, on the deliverables, at their A-game — producing work of the highest caliber for humanity's good. §19 is the machinery; E12.5 scales the ceremony to proven reliability; the inversion that makes it safe: we trust the cage for months, and the cage trusts the agent one verified day at a time.
 
 Only the Vision is sovereign (its own amendment discipline governs it); this document is not — it changes freely and often, forever, quality gating every change (E17.1), its mirrors moving only with the Vision (E1.1). The Card and every Check bind from this line forward; the Witness audits against this text as baseline.
 
@@ -860,7 +860,17 @@ set -uo pipefail
 
 # --- config (override via env) ----------------------------------------------
 AGENT_CMD="${AGENT_CMD:?Set AGENT_CMD to your agent CLI headless command}"
-CANON_FILE="${CANON_FILE:-3_Engineering.md}"
+# THE CANON IS A FIXED PATH, NEVER AN ENV OVERRIDE. An environment variable that
+# repoints the reference document is a bypass with no logging. A plain assignment,
+# so an exported value cannot reach it. Removed here, at `evals/run_evals.py`'s
+# Card guard, and at its drift guard — all three sites, because the class is the
+# bypass, not any one line. THIS THIRD SITE IS RATIFIED ON THE RECORD at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`): FO-1 order 5 covered the two oracle sites and expressly
+# DEFERRED this one, and an earlier draft of this comment cited it anyway. A
+# citation that does not resolve to a committed record is the defect that door
+# caught; it is corrected here rather than quietly dropped.
+CANON="3_Engineering.md"
 PROMPT_FILE="${PROMPT_FILE:-}"          # optional override; default = extract from canon
 SUCCESS_CMD="${SUCCESS_CMD:-python evals/run_evals.py}"   # must exit 0 when "done"
 MAX_ITERS="${MAX_ITERS:-25}"            # hard iteration cap so you never run away
@@ -887,15 +897,15 @@ get_prompt() {
   if [[ -n "$PROMPT_FILE" ]]; then
     cat "$PROMPT_FILE"
   else
-    awk -v b="$MB" -v e="$ME" '$0==b{f=1;next} $0==e{f=0} f' "$CANON_FILE" \
+    awk -v b="$MB" -v e="$ME" '$0==b{f=1;next} $0==e{f=0} f' "$CANON" \
       | grep -v '^```'
   fi
 }
 PROMPT_TEXT="$(get_prompt)"
-[[ -n "$PROMPT_TEXT" ]] || { echo "✗ Could not resolve the per-loop instruction (markers missing in $CANON_FILE?)"; exit 1; }
+[[ -n "$PROMPT_TEXT" ]] || { echo "✗ Could not resolve the per-loop instruction (markers missing in $CANON?)"; exit 1; }
 
 rm -f "$DONE_FILE"
-echo "▶ loop.sh | agent: $AGENT_CMD | cap: $MAX_ITERS iters | canon: $CANON_FILE"
+echo "▶ loop.sh | agent: $AGENT_CMD | cap: $MAX_ITERS iters | canon: $CANON"
 
 for ((i=1; i<=MAX_ITERS; i++)); do
   echo ""
@@ -1021,16 +1031,92 @@ GATES: list[tuple[str, str]] = [
 ]
 
 # ── Layer 1.5: covenant gate checks (§E3.4) ─────────────────────
-# Wire each as the product repo gains the surface it guards. Placeholders warn
-# and never count as a pass — like GATES, an unwired check is not a green check.
+# Wire each as the product repo gains the surface it guards. A placeholder is
+# NOT a warning any more — since the 2026-08-19 amendment a command that does
+# not exist FAILS the run (E3.3), so a row here is a promise that something
+# real runs.
+#
+# WIRED AND WAIVED-IN-PLACE 2026-08-19, by the founder's ruling recorded at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`) — RECORDED BEFORE IT TOUCHED THESE BYTES.
+#
+# ALL SIX STAY DECLARED. Three had a real referent in this tree, MEASURED on
+# 2026-08-19, and are wired to it. Three had none; they keep their row and
+# carry a founder-dated waiver in GATE_CHECK_WAIVERS below. Nothing is deleted.
+#
+# WHY IN PLACE RATHER THAN DELETED, in the founder's terms:
+#   · it is what the door literally says — GROUNDWORK AC-8 permits "a
+#     founder-dated waiver PER UNWIRED CHECK": per check, in place;
+#   · it keeps every PINNED floor true with no amendment —
+#     `exchange/MERGED_FLOORS_PROPOSAL.md`'s AC-8 reads "24 oracle meta-tests
+#     (6 GATE_CHECKS × 4)" and is a START MANIFEST member under FLOORS_SHA256,
+#     so six declared keeps that arithmetic exact and the pin does NOT move;
+#   · it keeps CONTINUITY_CHARTER.md's definition of campaign-done — "the six
+#     GATE_CHECKS wired and proven to have executed" — REACHABLE, where
+#     deletion would have made it permanently unreachable;
+#   · it leaves E19.7 unstrained: nothing weakened, deleted, skipped, bypassed.
+#     The three waived checks stay visible as debts, in every run's output.
+#
+# A WAIVER IS NOT THE FAIL-OPEN WEARING A NEW HAT. The branch that excused any
+# missing command now FAILS (E3.3). A waiver excuses exactly one named row, is
+# dated, cites its record, prints on every single run, and is refused for any
+# row that is not in the dict. An unwired check with no waiver is RED.
+#
+# CEILING, NAMED: the three wired rows run modules `spine-statespec` already
+# runs, so their assertions execute twice per gate. That is the price of E3.4's
+# covenant layer being a NAMED, separately-verdicted surface instead of a line
+# item inside a 1,500-test suite — and of AC-8's "actually EXECUTED" being
+# observable. Collapse it only if the cost is measured, never to shorten output.
 GATE_CHECKS: list[tuple[str, str]] = [
-    ("notice-invariants",   "<schema test: every notice carries owner, approval, expiry>"),
+    # WIRED: asserts a notice's owner_ref, its approval (approver_ref + reason
+    # + approved_at) and its expiry — E3.4's "every notice carries owner,
+    # approval, expiry", with the DB's own `expiry_in_flight` constraint under it.
+    ("notice-invariants",   "python3 -m unittest packages.spine.tests.test_console_notices"),
     ("judgment-invariants", "<schema test: every adverse judgment carries authority citation + bounds-check + reason + appeal path>"),
-    ("action-plane-typed",  "<structural test: no action endpoint accepts unvalidated model output>"),
+    # WIRED: G-14 drives §5.1's typed edge — "no U-step output reaches the
+    # action plane except through the typed decision layer (E5.2 — the
+    # injection firewall, by architecture)" — including the ValidationError leg.
+    ("action-plane-typed",  "python3 -m unittest packages.spine.tests.test_understand"),
     ("policy-floors",       "<floors test: the 4 ratified floors fail closed (E5.3)>"),
-    ("pii-lint",            "<lint: no person-data in prompts, logs, or agent memory>"),
+    # WIRED: the static repo-wide person-data scan (no person-data LITERAL in
+    # the tree) plus its runtime companion (no person-data reaches the model in
+    # a prompt built from live data). Both read `packages/spine/pii.py`, so
+    # they cannot drift from each other.
+    ("pii-lint",            "python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii"),
     ("exit-drill",          "<Gate 4: export + rebuild drill fresh within the quarter>"),
 ]
+
+# The founder-dated waivers AC-8's door asks for — one per unwired check, each
+# naming what it is, why it is unwired, and that it is WAIVED, NOT REMOVED.
+# Only a label present here is excused; every other row must run a real command.
+# A waiver is lifted by wiring the row, never by deleting it.
+GATE_CHECK_WAIVERS: dict[str, str] = {
+    "judgment-invariants":
+        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
+        "No adverse-judgment surface exists in this repo yet: no authority-citation "
+        "field, no bounds-check, no appeal path, and §18 still records the "
+        "Judge-Agent charter as owed before the first feature that can judge a "
+        "person. The waiver lifts in the act that builds that surface — a judgment "
+        "the machine can make is what Gate 1 exists for, and may not ship unguarded.",
+    "policy-floors":
+        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
+        "E5.3's four floors — no silent suffering · reporter shield · no unbounded "
+        "verdicts · stale-silence escalation — have partial, scattered coverage "
+        "(the reporter shield lives in a migration view; the standing 911 line has "
+        "a deletion guard), but NO command asserts the four failing closed as a "
+        "set, which is what this row claims. Pointing it at a smaller test under a "
+        "bigger name would be worse than the debt. E5.3's own Check — 'the floors "
+        "have permanent tests' — is OWED, and is visibly owed on every run.",
+    "exit-drill":
+        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
+        "There is no deployment, no infrastructure to rebuild and no restore "
+        "target; DEPLOY_COUNCIL.md names IaC as what will make the drill's "
+        "'rebuild' a command, and it does not exist yet. test_proof_export.py "
+        "round-trips a sealed proof through a file — the verifier half, carrying no "
+        "freshness clock — so naming it here would report a quarterly operational "
+        "drill as done by running a unit test. Lifts at the first environment; "
+        "Gate 4 is 'built to be left', and an undrilled exit is a lock-in.",
+}
 
 # ── Layer 2: scored behavioral cases (optional; grow over time) ───────────────
 # Each case: (name, fn) where fn() returns True on pass. Keep them fast and hermetic.
@@ -1043,6 +1129,17 @@ CASES: list[tuple[str, "callable"]] = [
 ]
 PASS_THRESHOLD = 1.0  # fraction of CASES that must pass (1.0 = all)
 
+# ── The canon: a FIXED path, read by both guards below ───────────────────────
+# NOT an environment override. `CANON_FILE` used to sit here and at the Card
+# guard, and it let the reference document be repointed at run time with no
+# logging — a bypass of the two guards that read it. REMOVED at all three sites
+# by the founder's written amendment of 2026-08-19: the two oracle sites under
+# FO-1 order 5, and `loop.sh` — which FO-1 expressly DEFERRED — ratified at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`). A hand that wants a different canon edits this line in the
+# embedded block and re-materializes, which the §22 seal then sees.
+CANON = "3_Engineering.md"
+
 # ── Layer 0.5: the Card — covenant kernel, present and untampered ────────────
 # sha256 of the canon's Card block (between the CARD markers, exclusive).
 # Changes ONLY when 1_Truth/3_Engineering.md §0 changes via its amendment process.
@@ -1051,9 +1148,8 @@ _CB = "<!-- CARD:" + "BEGIN -->"
 _CE = "<!-- CARD:" + "END -->"
 
 def run_card_guard() -> bool:
-    canon = os.environ.get("CANON_FILE", "3_Engineering.md")
     try:
-        text = open(canon, encoding="utf-8").read()
+        text = open(CANON, encoding="utf-8").read()
         block = text.split(_CB)[1].split(_CE)[0]
     except (FileNotFoundError, IndexError):
         print("• card:  ✗ Card block missing from the canon"); return False
@@ -1065,13 +1161,12 @@ def run_card_guard() -> bool:
     return False
 
 # ── Layer 0: drift guard — materialized files must match this canon ──────────
-CANON = os.environ.get("CANON_FILE", "3_Engineering.md")
 _BEGIN = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
 _END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
 
 def run_drift_guard() -> bool:
     if not os.path.exists(CANON):
-        print(f"• drift: ✗ canon not found: {CANON} (set CANON_FILE)"); return False
+        print(f"• drift: ✗ canon not found: {CANON}"); return False
     blocks, path, buf = {}, None, []
     with open(CANON, encoding="utf-8") as fh:
         for raw in fh:
@@ -1106,7 +1201,15 @@ def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int
         try:
             r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
         except FileNotFoundError:
-            print(f"  ⚠ command not found — NOT counted as a pass (wire this up): {cmd}")
+            # AMENDED 2026-08-19 by the founder's written amendment (v1.21).
+            # This branch used to `continue` WITHOUT touching `ok`: a gate whose
+            # command did not exist reported as not-a-failure, and all six
+            # GATE_CHECKS did exactly that for the whole campaign (the first
+            # office measured it against itself, `audits/2026-08-03_monthly.md`).
+            # E3.3: "An unwired oracle fails red. Absence of verification is
+            # failure, not pass." A missing gate is now a FAILURE.
+            ok = False
+            print(f"  ✗ command not found — a missing gate is a FAILURE, not a skip: {cmd}")
             continue
         except subprocess.TimeoutExpired:
             print("  ✗ TIMEOUT"); ok = False; executed += 1; continue
@@ -1140,7 +1243,17 @@ def main() -> int:
     drift_ok = run_drift_guard()
     card_ok = run_card_guard()
     gates_ok, executed = run_command_list(GATES, "gate")
-    checks_ok, checks_executed = run_command_list(GATE_CHECKS, "gate-check")
+    # A WAIVED CHECK IS PRINTED, NEVER SKIPPED SILENTLY. The row stays declared
+    # (six, always), its waiver is dated and cites its record, and a reader of
+    # any run sees the debt. Only labels in GATE_CHECK_WAIVERS are held back;
+    # every other row goes to run_command_list, where a command that does not
+    # exist is a FAILURE (E3.3) rather than the old warning.
+    for label, _ in GATE_CHECKS:
+        if label in GATE_CHECK_WAIVERS:
+            print(f"• gate-check: {label:<22} ⊘ {GATE_CHECK_WAIVERS[label]}")
+    checks_ok, checks_executed = run_command_list(
+        [row for row in GATE_CHECKS if row[0] not in GATE_CHECK_WAIVERS],
+        "gate-check")
     cases_ok = run_cases()
     ok = drift_ok and card_ok and gates_ok and checks_ok and cases_ok
     if executed == 0 and not CASES:
@@ -1617,9 +1730,19 @@ def sweep() -> None:
     run would delete `spine-intake-test-pg-1` while shard 1 was still using
     it: a green suite made red by its own witness. That witness now stands
     permanently, against a decoy `docker` on PATH.
+
+    **`-v` ADDED 2026-08-19** by the founder's written amendment (v1.21).
+    `docker rm -f` DETACHES a container's anonymous volume and leaves it, so
+    the same argument the docstring above makes about containers was true one
+    layer down and unswept: each shard's PostgreSQL data directory outlived
+    its container, ~4 per green run. `-v` removes only the anonymous volumes
+    of the containers being removed, and this call names only the workers THIS
+    run started — never worker 0 — so `-v` inherits both guards unchanged and
+    reaches nothing the sweep was not already removing. `db_util._RM` has
+    carried `-v` since it was written; this is the sibling that did not.
     """
     if REAL_SUITE and _STARTED:
-        subprocess.run(["docker", "rm", "-f",
+        subprocess.run(["docker", "rm", "-f", "-v",
                         *(f"spine-intake-test-pg-{w}" for w in sorted(_STARTED))],
                        capture_output=True)
 
@@ -1762,6 +1885,7 @@ Why: the record is where the cadence becomes visible. (E4.4.)
 | 2026-07-30 | LAW (E9.3 · E16.2 · E17.1) + Registry (§18) + guard + new pinned file | **v1.18 — the threshold slate (the pre-lock pass's cures + the founder's hybrid witness ruling).** THE THRESHOLD (five new instruments — mechanical re-execution across all four repos · the instrument meta-lane · the silence hunt · the day-one simulation · the resume-blind test; platform D-073) returned three ratified instrument cures, seated here: arc-close briefs WIDENED (the live guard scripts + the latest witness report enter every brief; the reviewer states which unchanged anchors it checked — "untouched" is a drift claim, never a health certificate) · a change moving any §18 pin row or guard constant is SEMANTIC by definition · witness EXECUTION gains the sibling vesting tripwire. THE HYBRID WITNESS RULING (the founder re-rules D-046 item 14's solo-phase seat shape; E16.7(3) untouched — the standing human witness still vests at first production deployment): a second FOREIGN-LINEAGE witness office created and pinned (`1_Truth/6_Witness-Codex.md`; cross-attestation every run — no single lineage audits alone; inaugural mandate = the governance foreign exam) · the ceremonial acts of the E9.3 class gain a named human outside the company's keys (counsel; the continuity letter's named person as alternate) · the record's external anchors named as the no-rewind seal. The guard grows three constants — the first charter, the Initiation, and the second charter join `verify-pins.sh`: the pins the arc-close review could not verify are now machine-guarded. The founder P0 push channel is WIRED (ntfy; ⚠ pre-vested until his device confirms). Card + §22 + floors untouched. | The threshold pass (platform D-073, commit `6a4336b`) + the founder's seven rulings in session (letter-now · 35h build-weeks · three instrument cures · the hybrid · counsel-at-ceremony · ntfy · repairs-go); the same-breath review launches with this commit and files at `audits/2026-07-30-v1.18-adversarial-review.md` — the arc closes on it | Founder (ratified) + delegated hand |
 | 2026-07-30 | Front door + LAW (E8.4 · E14.1 · E17.2 · §10 · §21) + Registry (§17/§18 relocation) + new archive file | **v1.19 — THE SIGNAL PASS (the founder's pre-word lean).** The constitution stripped to load-bearing signal under his cut test — "would a fresh frontier mind behave differently without this sentence?" Two cuts (E8.4's generic-craft tail — the duty survives verbatim in the per-loop block; the locks-row history tail — the fact stands 3× elsewhere) · three meaning-identical compressions (front door · E14.1 location · E17.2 Why) · §21's delegation doctrine now TRAVELS (the standing order: strongest-class accountable mind, other tiers zero-ambiguity mechanical only, every delegation disclosed) · §21's worked example relocated to the wiki (mechanics normative in law) · E10.6 reclassified COVENANT-DERIVED (mirrors Vision Amendment 1; E1.1 regime — a tightening) with the §10 preamble cured · 24 founding-era record rows (~19.3 KB, 10.3% of the document) relocated VERBATIM to `1_Truth/3_Engineering.archive.md` (cliff-8-covered; pointer rows seated; the v1.10+ eras stay in place). ZERO pinned bytes moved — Card, machinery, §22, markers, pin rows byte-identical, checker-verified mechanically; no re-pin occurs. Behavioral-equivalence probes (five scenarios, old-vs-new briefs) gate the ceremony; results in the review filing. | The founder's six rulings in session (the slate + B-1..B-5) on the census + checker manifests; EXPLICIT NULL — no E16.2 loop ran (founder-ratified in-session); the same-breath review files at `audits/2026-07-30-v1.19-adversarial-review.md` — the arc closes on it | Founder (ratified) + delegated hand |
 | 2026-07-31 | LAW (E19.7) + the campaign contract (platform) | **v1.20 — the governed-test-growth amendment (the Codex office's CX-02, cured).** E19.7 re-titled "Anchors are unwritable; tests grow only under law": the anchors sharpen into THE START MANIFEST (the campaign contract's named, hash-listed immutable set — the contract itself · the covenant/Card pins · the acceptance-oracle core · the ratified AC floors — founder-written-amendment-only, pins re-seated in the same act), and the build's test corpus gains its ONE lawful door: APPEND-ONLY growth under maker≠checker review, every addition disclosed; weakening, deleting, skipping, or bypassing any existing check, or editing an anchor under color of growth, stays a campaign P0. The un-obeyable seam the foreign office proved (test-first commanded while all tests froze) resolves as a TIGHTENING — every wall keeps its teeth and gains a named door. In the same act on the platform: CAMPAIGN_CONTRACT.md Amendment 1 (the manifest table; CONTRACT_SHA256 + FLOORS_SHA256 re-seated; the two-file hash circularity resolved through the append-only D-078 carrying both post-act shas); G-1's `check_pins.py` addition ADJUDICATED — ratified retroactively as the first governed test-growth addition, effective at this landing. | The founder's written resolution in session, verbatim: "Q-3: rec 1. Q-4: rec 1. Go." (flags rows 2026-07-31; EXPLICIT NULL — no E16.2 loop ran, his direct written command); the same-breath adversarial review launches with the paired ceremony commits (vault + platform, both whole-commit hashes in its archived brief) — the arc closes on it | Founder (written resolution) + delegated hand |
+| 2026-08-11 (act) / 2026-08-19 (row) — **RECORDED LATE, NOT BACKDATED**: the act's date is 2026-08-11, this row's date is 2026-08-19, and both are in this cell on purpose | LAW (§21 pilot topology · E14.1) + §22 (repo-owned executables + the seal) + Registry (§18 pin row + changelog) + the campaign contract and enforcement root (platform) + the refresh proposer (guard) | **v1.21 — THE PACE COUNCIL, AND THE SEAL THAT SHOULD HAVE GUARDED IT.** *The act:* §21 gains the pilot's five clauses — one signing hand · spec-bound delegates · maker≠checker for concurrency · ≤2 disjoint arcs · the auto-revert tripwire; in the same act §22's embedded oracle moved its gate timeout 900→1800 (his ruling of 2026-08-08, platform `121dceb`), seated at `5ab8784`, applied to the traveler at `f97b54b`. **The pilot topology is RATIFIED EXPLICITLY, and that ratification also makes lawful the conduct of the repair that found this defect** — the delegated hand ran up to three parallel agents throughout it, under the very clauses whose seating was in dispute, and **disclosed that rather than being caught at it**. *What failed, stated without softening:* the act landed with **no §17 row, no declared arc, no review, no T3 trail row, no citation and no explicit null though the null was free, and under a version label already assigned** — found independently by both witness offices (Witness-Codex MX-01, 2026-08-18, sha256 `95336189…`; Witness-Agent Findings 1–2, 2026-08-19, sha256 `d249b00d…`). The ceremony failed; the authority did not; nothing is void. *The cures, riding this one arc:* **THE SEAL** — §22's executables are ruled repo-owned and pinned to the founder's sealed manifest hash (§18 row above); the master keeps its blocks as **TEMPLATES** plus the seal, and a refresh may never propose a template over a traveler's live gate — a property that used to come free and is now **built and driven** (`test-refresh-proposal.sh`, D1 and D2 folded onto one property, RED-first against the pre-cure proposer). **`CANON_FILE` REMOVED** at all three oracle sites; the third site is ratified on the record rather than misattributed to FO-1 order 5, which had expressly deferred it. **THE CI FAIL-OPEN CLOSED** — a gate command that does not exist now FAILS (E3.3); it had reported as not-a-failure for the whole campaign. **GATE_CHECKS: SIX STAY DECLARED** — three wired to measured referents (notice-invariants · action-plane-typed · pii-lint), three **WAIVED IN PLACE** with founder-dated waivers that print on every run (judgment-invariants · policy-floors · exit-drill). Waiving in place is what AC-8's door literally permits, keeps `FLOORS_SHA256`'s '6 GATE_CHECKS × 4' arithmetic exact **without moving the pin**, keeps `CONTINUITY_CHARTER.md`'s 'the six GATE_CHECKS wired' reachable, and leaves E19.7 unstrained — nothing weakened, deleted, skipped or bypassed. **THE SWEEP GAINS `-v`** (~4 orphaned volumes per green run; 27.1 GB reclaimed at the landing). **E14.1 GAINS THE LEDGER TENSE RULE AND THE ATTRIBUTION RULE.** Also on the platform: `CAMPAIGN_CONTRACT.md`'s oracle-core row moves from the relation to the constant, `CONTRACT_SHA256` and the enforcement root's post-act sha re-seated in the append-only D-078. **The five agent rewrites are RE-RATIFIED BY NAME** — `f97b54b`, `295718d`, `7a60d5f`, `82261fb`, `506c7fa` — by sealing their current bytes; the sharded gate and the raised cap survive, because nothing good is reverted to make a point. **THIS ACT WAS REFUSED ONCE, AND THE REFUSAL IS PART OF THE RECORD.** A first attempt was doored by a fresh independent hand and **REFUSED on four blocking findings** — chiefly a verbatim founder quotation authorizing the deletion of three declared checks that **resolved to no record anywhere**, sitting inside sealed §22 bytes every session loads first. It was the accountable hand's own option-label, genuinely selected by the founder, that travelled into law as a quotation. The founder confirmed his authorization was genuine, ordered the door over an instinct that the flag was over-cautious, read the verdict, and ruled on all four; **his rulings were COMMITTED BEFORE they touched a constitutional byte** (`f17bd89`). That ordering is the cure. **STILL OWED, NAMED SO IT IS NOT LOST:** FO-1's order 6 — the E1.4 / E4.2 / E19.7 amendment carrying this discipline into those three clauses' own text — is NOT in this act; §22 and this row carry the rule, their sentences do not yet. **THE ARC IS OPEN.** It closes when its adversarial review files, and not before — one attacker, one filing, closing the act, this record, both cures, and MX-10 occurrence 2 (the v1.18 rider `410d30d`, riding this brief whole). Four things close on one filing: **if that review is weak, four things pass on one weak filing.** A later office refusal of any of it re-pauses the campaign and comes to the founder immediately. | The founder's signed resolutions of 2026-08-19 — `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` and `…-MX-01-the-trail-and-the-ratifications.md`, his word recorded verbatim: **"Signed — all five."** — **as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md` (vault `f17bd89`), which is the authority for the GATE_CHECKS disposition, the master's bytes, the third site, and the seal's corrected claim.** **EXPLICIT NULL — no E16.2 convergence loop ran in this period**; `1_Truth/audits/convergence-loops.md` carries no row for it and no stale open row, verified from bytes 2026-08-19. The null was free at every one of these ratifications and was written at none; it is written once, for the class, and this row cites it. Seal computed at the platform traveler at tip `f4a7001`; re-sealed twice in the open, both prior values in the §18 row and in the append-only D-078 | Founder (rulings + signed resolutions + the four rulings after the door) + delegated hand (execution 2026-08-11; the record and the cures 2026-08-19) + a fresh hand for the application, **because the hand that failed the ceremony does not execute its own cure** + an independent door, **whose REFUSAL is why this row is true** |
 
 ---
 
@@ -1845,6 +1969,7 @@ Extend by precedent; ambiguous cases resolve as judgment (E2.4 — when unsure, 
 - Impact law: E16.5; the P-severity ladder values: P1 response ≤7 days · P2 ×3 consecutive → P1.
 - **Covenant file pin (2026-07-08 P0 resolution):** `1_Truth/1_Vision.md` — pinned sha256 `19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0` (whole file, post-Amendment-3 text; re-pinned 2026-07-30 at Vision Amendment 3 — prior pins `8bf3546d…` A2 2026-07-29 · `8dff0fc1…` A1 2026-07-08). Re-pinned here, dated, at each ratified amendment; any drift without a ratified re-pin is a witness P0.
 - **Machinery pin (v1.12; re-pinned v1.18 — prior pins `2f9462e3…` v1.13 · `9632e51b…` v1.14 · `9e7e64b7…` v1.15 · `712775bb…` v1.16 · `ed44c91b…` v1.17):** E9.2 · E9.3 · E16.2 · E16.5 · E17.1 (E9.2 joins the perimeter at v1.15 — it defines 'beyond caps', the irreversible classes' own predicate) — section-concatenation sha256 (concatenated in DOCUMENT order: E9.2 → E9.3 → E16.2 → E16.5 → E17.1) **`d59c532e97335f2e33fbed16d21a35eeec384c2e7d6897c5d131ca9b289924be`**, mirrored in `verify-pins.sh` (MACHINERY_SHA) and run at the vault's pre-commit hook; drift between this row, the guard, or the sections without a ratified re-pin = witness P0. The sections that judge the machine are guarded like the covenant that binds it.
+- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, repo-keyed (v1.21, 2026-08-19; `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` orders 1–3, as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`):** repo **`librationhq/platform`** — canonical-manifest sha256 **`e95023b32b8653628a8f170222ff97ed88b168375c348078fae2ba629d21b44c`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content* (fixed path, drift-guard extraction, per-block diff printed on mismatch, non-zero exit). **The seal's own history, whole, because a number that moved and shows one value is the record this act exists to refuse:** SEALED 2026-08-19 at `fc30223b…` (the set as it stood at tip `f4a7001`) → re-sealed in that act at `e89d9400…`, **which never became law — an independent door REFUSED the act on four findings** → **RE-SEALED at the value above** after the founder's four rulings. The blocks it seals, printed so any reader can recompute the number without asking us: `8c76ae88…  .github/workflows/ai-code-gates.yml` · `37934f7c…  .gitignore` · `7b8fb475…  evals/run_evals.py` · `5bbbb21c…  evals/statespec_shards.py` · `b80673ab…  loop.sh`. **What it buys, at its true size: the motion becomes VISIBLE and REVIEWABLE, not impossible** — a second file and a diffable hash change, semantic by definition under E17.1 v1.18, therefore a reviewed act with an arc. The door drove the stronger claim and returned green; the honest smaller one stands. **NOT mirrored in `verify-pins.sh`:** the vault master holds only templates, so there is nothing here for that guard to hash; what it guards instead is that a template is never proposed over a traveler's live gate (`test-refresh-proposal.sh`). **Three repos are UNSEALED** — Demo, Website, Design System each carry their own §22 and no row here; each is a repo where §22 is unpinned until its own seal lands.
 - **Execution mode (founder ruling 2026-07-08; tripwired v1.18; TRIPWIRE FIRED — STANDING RUNS SEATED 2026-07-31):** E16.2's execution tripwire fired at the first §19 campaign (THE BUILD — the founder's written charter in session 2026-07-31; transcribed whole to platform D-077 in this same act, which this row deliberately precedes so the seat lands at-or-before the campaign's opening; contract `CAMPAIGN_CONTRACT.md`, sha256 `bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9` at the D-077 seating — Amendment 1 (v1.20) re-seated it to `f508e55a…`, platform D-078; provenance annotated at the v1.20 arc close per its review's F-1): **standing scheduled runs for BOTH offices, effective 2026-07-31** — first office (Witness-Agent): the E16.5 cadence values above run STANDING (weekly consolidation · monthly deep, first Mon — next 2026-08-03, carrying C5's memorialization + witness P0-1's mechanical-rule half · triggers · campaign-milestone consolidations per E19.8); second office (Witness-Codex): inaugural = the governance foreign exam (≤2026-08-07), then monthly foreign audit (third Mon — first standing 2026-08-17), cross-attesting the first office's chain head every run per its charter. Runs are launched by the campaign's accountable hand, each office fresh on its own charter; the founder may still trigger any run at will; a missed cadence is reported by the witness and owned by the founder. The trigger did not pass unvested.
 
 ### The Initiation (every fresh context)
@@ -1928,7 +2053,8 @@ All three live in `1_Truth/audits/`, append-only, agent-writable (the E1.4 excep
 | 2026-07-30 | v1.17: **the covenant slate** — Card stop → harm-alone (re-pinned) · ARC-CLOSE law · cliff-8 + Vision · E16.4 de-contradicted · dispositions in disclosure · lock idiom swept · stall-runner tripwire · charter amended + truly pinned · Vision pin post-A3 |
 | 2026-07-30 | v1.18: **the threshold slate** — second witness office (Witness-Codex, foreign lineage) created + pinned; witness-execution vesting tripwire; arc-close briefs widened (guards + latest witness report); pin-row/guard-constant moves are semantic by definition; ceremonial second control named (counsel; letter's person as alternate); **P0 push channel WIRED** (ntfy, ⚠ pre-vested until the founder's device confirms); first-charter + Initiation + second-charter pins join `verify-pins.sh` |
 | 2026-07-30 | v1.19: **THE SIGNAL PASS** — 24 founding-era rows → `3_Engineering.archive.md` (pointers seated); two cuts + three compressions; §21 delegation doctrine travels; worked example → wiki; E10.6 covenant-derived; zero pinned bytes moved |
-| 2026-08-11 | v1.20: **THE PACE COUNCIL** — pilot-topology amendment seated in §21 (one signing hand · spec-bound delegates · maker≠checker for concurrency · ≤2 disjoint arcs · the auto-revert tripwire) + the ruled gate cap landed (timeout 900→1800, ruling 2026-08-08) — both on the founder's recorded card rulings, executed by the delegated hand |
+| 2026-08-11 | v1.21: **THE PACE COUNCIL** — pilot-topology amendment seated in §21 (one signing hand · spec-bound delegates · maker≠checker for concurrency · ≤2 disjoint arcs · the auto-revert tripwire) + the ruled gate cap landed (timeout 900→1800, ruling 2026-08-08) — both on the founder's recorded card rulings, executed by the delegated hand |
+| 2026-08-19 | v1.21 (same version, the act's own record): **THE SEAL** — §22's executables ruled repo-owned under a founder-sealed manifest hash (pin row above, `librationhq/platform`); the master's blocks named as TEMPLATES and a refresh forbidden from proposing one over a live gate (driven); `CANON_FILE` removed at all three oracle sites; the CI fail-open closed (a missing gate is a FAILURE, E3.3); GATE_CHECKS — six declared, three wired, three WAIVED IN PLACE with dated waivers; the shard sweep gains `-v`; E14.1 gains the ledger tense rule. **Refused once by an independent door and re-landed on the founder's four rulings** (`f17bd89`) |
 
 ---
 

@@ -4353,6 +4353,41 @@ one door honest work needed — and walls it.
 
 **Confidence.** High; adversarially reviewed in the same breath.
 
+**APPENDED 2026-08-19 — v1.21's post-act pins (the same circularity ledger,
+second entry).** The founder's written amendment of 2026-08-19 —
+`1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` (orders 1–5),
+**as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`
+(vault `f17bd89`)** — seals §22's executable manifest and moves the contract's
+oracle-core row from a relation to that constant. The lines above stand unedited;
+these are the new values, because corrections and additions are events, never
+edits:
+- `CAMPAIGN_CONTRACT.md` (amended — the oracle-core START MANIFEST row): sha256
+  `da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9`
+  (prior: `f508e55a…`, v1.20 above) — pinned as CONTRACT_SHA256.
+- `evals/check_pins.py` (the enforcement root, post-act): sha256
+  `33a4649b02305319aee3e9b60b8a69f9920b58164ff25400c60507dcaa97a906`
+  (prior: `e015de48…`, v1.20 above). It now verifies §22's CONTENT, not merely
+  the constitution's existence.
+- §22's canonical executable manifest, repo-keyed to `librationhq/platform` —
+  **the whole history, because a number that moved twice and shows one value is
+  the record this act exists to refuse:**
+  SEALED at `fc30223bc23d67f547d16313f2f46095900e4fa406c9374bcf3c5cff93d9566d`
+  (the set as it stood at tip `f4a7001`) → re-sealed in that act at
+  `e89d94008df721de67f8d65ff2db1cca1fb481378aacbed569d7f5eb0b18a386`, **which
+  never became law: an independent door REFUSED the act on four blocking
+  findings** → **RE-SEALED at
+  `e95023b32b8653628a8f170222ff97ed88b168375c348078fae2ba629d21b44c`** after the
+  founder ruled on all four (GATE_CHECKS waived in place rather than deleted, the
+  master's blocks kept as templates, the third site ratified on the record, and
+  the seal's own claim corrected). Seated by his hand in the vault's §18.
+The pair's rule is unchanged: either file changing alone breaks the loop;
+changing both coherently requires the founder's written amendment; both witness
+offices recompute every pin from bytes each run. **The §22 seal joins that rule
+at its true size:** it makes a move VISIBLE and REVIEWABLE — a second file, a
+diffable hash, a semantic act under E17.1 — not impossible. The door drove the
+stronger claim this ledger's first draft carried and returned GREEN; the honest
+smaller claim replaces it. No E8.12 envelope can ever carry the seal.
+
 ---
 
 ## D-079 · H-5 tool pick: a stdlib explicit-state model + bespoke bounded checker; TLA+-family named as the escalation path — 2026-07-31

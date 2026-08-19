@@ -16,7 +16,17 @@ set -uo pipefail
 
 # --- config (override via env) ----------------------------------------------
 AGENT_CMD="${AGENT_CMD:?Set AGENT_CMD to your agent CLI headless command}"
-CANON_FILE="${CANON_FILE:-3_Engineering.md}"
+# THE CANON IS A FIXED PATH, NEVER AN ENV OVERRIDE. An environment variable that
+# repoints the reference document is a bypass with no logging. A plain assignment,
+# so an exported value cannot reach it. Removed here, at `evals/run_evals.py`'s
+# Card guard, and at its drift guard — all three sites, because the class is the
+# bypass, not any one line. THIS THIRD SITE IS RATIFIED ON THE RECORD at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`): FO-1 order 5 covered the two oracle sites and expressly
+# DEFERRED this one, and an earlier draft of this comment cited it anyway. A
+# citation that does not resolve to a committed record is the defect that door
+# caught; it is corrected here rather than quietly dropped.
+CANON="3_Engineering.md"
 PROMPT_FILE="${PROMPT_FILE:-}"          # optional override; default = extract from canon
 SUCCESS_CMD="${SUCCESS_CMD:-python evals/run_evals.py}"   # must exit 0 when "done"
 MAX_ITERS="${MAX_ITERS:-25}"            # hard iteration cap so you never run away
@@ -43,15 +53,15 @@ get_prompt() {
   if [[ -n "$PROMPT_FILE" ]]; then
     cat "$PROMPT_FILE"
   else
-    awk -v b="$MB" -v e="$ME" '$0==b{f=1;next} $0==e{f=0} f' "$CANON_FILE" \
+    awk -v b="$MB" -v e="$ME" '$0==b{f=1;next} $0==e{f=0} f' "$CANON" \
       | grep -v '^```'
   fi
 }
 PROMPT_TEXT="$(get_prompt)"
-[[ -n "$PROMPT_TEXT" ]] || { echo "✗ Could not resolve the per-loop instruction (markers missing in $CANON_FILE?)"; exit 1; }
+[[ -n "$PROMPT_TEXT" ]] || { echo "✗ Could not resolve the per-loop instruction (markers missing in $CANON?)"; exit 1; }
 
 rm -f "$DONE_FILE"
-echo "▶ loop.sh | agent: $AGENT_CMD | cap: $MAX_ITERS iters | canon: $CANON_FILE"
+echo "▶ loop.sh | agent: $AGENT_CMD | cap: $MAX_ITERS iters | canon: $CANON"
 
 for ((i=1; i<=MAX_ITERS; i++)); do
   echo ""

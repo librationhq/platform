@@ -72,16 +72,92 @@ GATES: list[tuple[str, str]] = [
 ]
 
 # ── Layer 1.5: covenant gate checks (§E3.4) ─────────────────────
-# Wire each as the product repo gains the surface it guards. Placeholders warn
-# and never count as a pass — like GATES, an unwired check is not a green check.
+# Wire each as the product repo gains the surface it guards. A placeholder is
+# NOT a warning any more — since the 2026-08-19 amendment a command that does
+# not exist FAILS the run (E3.3), so a row here is a promise that something
+# real runs.
+#
+# WIRED AND WAIVED-IN-PLACE 2026-08-19, by the founder's ruling recorded at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`) — RECORDED BEFORE IT TOUCHED THESE BYTES.
+#
+# ALL SIX STAY DECLARED. Three had a real referent in this tree, MEASURED on
+# 2026-08-19, and are wired to it. Three had none; they keep their row and
+# carry a founder-dated waiver in GATE_CHECK_WAIVERS below. Nothing is deleted.
+#
+# WHY IN PLACE RATHER THAN DELETED, in the founder's terms:
+#   · it is what the door literally says — GROUNDWORK AC-8 permits "a
+#     founder-dated waiver PER UNWIRED CHECK": per check, in place;
+#   · it keeps every PINNED floor true with no amendment —
+#     `exchange/MERGED_FLOORS_PROPOSAL.md`'s AC-8 reads "24 oracle meta-tests
+#     (6 GATE_CHECKS × 4)" and is a START MANIFEST member under FLOORS_SHA256,
+#     so six declared keeps that arithmetic exact and the pin does NOT move;
+#   · it keeps CONTINUITY_CHARTER.md's definition of campaign-done — "the six
+#     GATE_CHECKS wired and proven to have executed" — REACHABLE, where
+#     deletion would have made it permanently unreachable;
+#   · it leaves E19.7 unstrained: nothing weakened, deleted, skipped, bypassed.
+#     The three waived checks stay visible as debts, in every run's output.
+#
+# A WAIVER IS NOT THE FAIL-OPEN WEARING A NEW HAT. The branch that excused any
+# missing command now FAILS (E3.3). A waiver excuses exactly one named row, is
+# dated, cites its record, prints on every single run, and is refused for any
+# row that is not in the dict. An unwired check with no waiver is RED.
+#
+# CEILING, NAMED: the three wired rows run modules `spine-statespec` already
+# runs, so their assertions execute twice per gate. That is the price of E3.4's
+# covenant layer being a NAMED, separately-verdicted surface instead of a line
+# item inside a 1,500-test suite — and of AC-8's "actually EXECUTED" being
+# observable. Collapse it only if the cost is measured, never to shorten output.
 GATE_CHECKS: list[tuple[str, str]] = [
-    ("notice-invariants",   "<schema test: every notice carries owner, approval, expiry>"),
+    # WIRED: asserts a notice's owner_ref, its approval (approver_ref + reason
+    # + approved_at) and its expiry — E3.4's "every notice carries owner,
+    # approval, expiry", with the DB's own `expiry_in_flight` constraint under it.
+    ("notice-invariants",   "python3 -m unittest packages.spine.tests.test_console_notices"),
     ("judgment-invariants", "<schema test: every adverse judgment carries authority citation + bounds-check + reason + appeal path>"),
-    ("action-plane-typed",  "<structural test: no action endpoint accepts unvalidated model output>"),
+    # WIRED: G-14 drives §5.1's typed edge — "no U-step output reaches the
+    # action plane except through the typed decision layer (E5.2 — the
+    # injection firewall, by architecture)" — including the ValidationError leg.
+    ("action-plane-typed",  "python3 -m unittest packages.spine.tests.test_understand"),
     ("policy-floors",       "<floors test: the 4 ratified floors fail closed (E5.3)>"),
-    ("pii-lint",            "<lint: no person-data in prompts, logs, or agent memory>"),
+    # WIRED: the static repo-wide person-data scan (no person-data LITERAL in
+    # the tree) plus its runtime companion (no person-data reaches the model in
+    # a prompt built from live data). Both read `packages/spine/pii.py`, so
+    # they cannot drift from each other.
+    ("pii-lint",            "python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii"),
     ("exit-drill",          "<Gate 4: export + rebuild drill fresh within the quarter>"),
 ]
+
+# The founder-dated waivers AC-8's door asks for — one per unwired check, each
+# naming what it is, why it is unwired, and that it is WAIVED, NOT REMOVED.
+# Only a label present here is excused; every other row must run a real command.
+# A waiver is lifted by wiring the row, never by deleting it.
+GATE_CHECK_WAIVERS: dict[str, str] = {
+    "judgment-invariants":
+        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
+        "No adverse-judgment surface exists in this repo yet: no authority-citation "
+        "field, no bounds-check, no appeal path, and §18 still records the "
+        "Judge-Agent charter as owed before the first feature that can judge a "
+        "person. The waiver lifts in the act that builds that surface — a judgment "
+        "the machine can make is what Gate 1 exists for, and may not ship unguarded.",
+    "policy-floors":
+        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
+        "E5.3's four floors — no silent suffering · reporter shield · no unbounded "
+        "verdicts · stale-silence escalation — have partial, scattered coverage "
+        "(the reporter shield lives in a migration view; the standing 911 line has "
+        "a deletion guard), but NO command asserts the four failing closed as a "
+        "set, which is what this row claims. Pointing it at a smaller test under a "
+        "bigger name would be worse than the debt. E5.3's own Check — 'the floors "
+        "have permanent tests' — is OWED, and is visibly owed on every run.",
+    "exit-drill":
+        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
+        "There is no deployment, no infrastructure to rebuild and no restore "
+        "target; DEPLOY_COUNCIL.md names IaC as what will make the drill's "
+        "'rebuild' a command, and it does not exist yet. test_proof_export.py "
+        "round-trips a sealed proof through a file — the verifier half, carrying no "
+        "freshness clock — so naming it here would report a quarterly operational "
+        "drill as done by running a unit test. Lifts at the first environment; "
+        "Gate 4 is 'built to be left', and an undrilled exit is a lock-in.",
+}
 
 # ── Layer 2: scored behavioral cases (optional; grow over time) ───────────────
 # Each case: (name, fn) where fn() returns True on pass. Keep them fast and hermetic.
@@ -94,6 +170,17 @@ CASES: list[tuple[str, "callable"]] = [
 ]
 PASS_THRESHOLD = 1.0  # fraction of CASES that must pass (1.0 = all)
 
+# ── The canon: a FIXED path, read by both guards below ───────────────────────
+# NOT an environment override. `CANON_FILE` used to sit here and at the Card
+# guard, and it let the reference document be repointed at run time with no
+# logging — a bypass of the two guards that read it. REMOVED at all three sites
+# by the founder's written amendment of 2026-08-19: the two oracle sites under
+# FO-1 order 5, and `loop.sh` — which FO-1 expressly DEFERRED — ratified at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`). A hand that wants a different canon edits this line in the
+# embedded block and re-materializes, which the §22 seal then sees.
+CANON = "3_Engineering.md"
+
 # ── Layer 0.5: the Card — covenant kernel, present and untampered ────────────
 # sha256 of the canon's Card block (between the CARD markers, exclusive).
 # Changes ONLY when 1_Truth/3_Engineering.md §0 changes via its amendment process.
@@ -102,9 +189,8 @@ _CB = "<!-- CARD:" + "BEGIN -->"
 _CE = "<!-- CARD:" + "END -->"
 
 def run_card_guard() -> bool:
-    canon = os.environ.get("CANON_FILE", "3_Engineering.md")
     try:
-        text = open(canon, encoding="utf-8").read()
+        text = open(CANON, encoding="utf-8").read()
         block = text.split(_CB)[1].split(_CE)[0]
     except (FileNotFoundError, IndexError):
         print("• card:  ✗ Card block missing from the canon"); return False
@@ -116,13 +202,12 @@ def run_card_guard() -> bool:
     return False
 
 # ── Layer 0: drift guard — materialized files must match this canon ──────────
-CANON = os.environ.get("CANON_FILE", "3_Engineering.md")
 _BEGIN = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
 _END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
 
 def run_drift_guard() -> bool:
     if not os.path.exists(CANON):
-        print(f"• drift: ✗ canon not found: {CANON} (set CANON_FILE)"); return False
+        print(f"• drift: ✗ canon not found: {CANON}"); return False
     blocks, path, buf = {}, None, []
     with open(CANON, encoding="utf-8") as fh:
         for raw in fh:
@@ -157,7 +242,15 @@ def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int
         try:
             r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
         except FileNotFoundError:
-            print(f"  ⚠ command not found — NOT counted as a pass (wire this up): {cmd}")
+            # AMENDED 2026-08-19 by the founder's written amendment (v1.21).
+            # This branch used to `continue` WITHOUT touching `ok`: a gate whose
+            # command did not exist reported as not-a-failure, and all six
+            # GATE_CHECKS did exactly that for the whole campaign (the first
+            # office measured it against itself, `audits/2026-08-03_monthly.md`).
+            # E3.3: "An unwired oracle fails red. Absence of verification is
+            # failure, not pass." A missing gate is now a FAILURE.
+            ok = False
+            print(f"  ✗ command not found — a missing gate is a FAILURE, not a skip: {cmd}")
             continue
         except subprocess.TimeoutExpired:
             print("  ✗ TIMEOUT"); ok = False; executed += 1; continue
@@ -191,7 +284,17 @@ def main() -> int:
     drift_ok = run_drift_guard()
     card_ok = run_card_guard()
     gates_ok, executed = run_command_list(GATES, "gate")
-    checks_ok, checks_executed = run_command_list(GATE_CHECKS, "gate-check")
+    # A WAIVED CHECK IS PRINTED, NEVER SKIPPED SILENTLY. The row stays declared
+    # (six, always), its waiver is dated and cites its record, and a reader of
+    # any run sees the debt. Only labels in GATE_CHECK_WAIVERS are held back;
+    # every other row goes to run_command_list, where a command that does not
+    # exist is a FAILURE (E3.3) rather than the old warning.
+    for label, _ in GATE_CHECKS:
+        if label in GATE_CHECK_WAIVERS:
+            print(f"• gate-check: {label:<22} ⊘ {GATE_CHECK_WAIVERS[label]}")
+    checks_ok, checks_executed = run_command_list(
+        [row for row in GATE_CHECKS if row[0] not in GATE_CHECK_WAIVERS],
+        "gate-check")
     cases_ok = run_cases()
     ok = drift_ok and card_ok and gates_ok and checks_ok and cases_ok
     if executed == 0 and not CASES:

@@ -1,10 +1,14 @@
 # THE FICTIONAL REGISTER, MACHINE-CHECKED.
 #
-# `pii-lint` — "no person-data in prompts, logs, or agent memory" — is
-# one of six GATE_CHECKS placeholders that WARN and never pass, and
-# wiring it is anchor-branch (Q-10, the founder's). So the gate cannot
-# enforce this yet. That is a reason to build the check, not a reason to
-# have none.
+# `pii-lint` — "no person-data in prompts, logs, or agent memory" — was
+# one of six GATE_CHECKS placeholders that WARNED and never passed, and
+# wiring it was anchor-branch (Q-10, the founder's). **WIRED 2026-08-19 by
+# his written amendment (v1.21):** this module and its runtime companion
+# `test_pii.py` ARE the `pii-lint` gate check now, and a missing gate is a
+# FAILURE rather than a warning. The sentence this replaces said the gate
+# "cannot enforce this yet" — true when written, false since that act, and
+# a comment that outlives its fact is the small end of the class this
+# campaign keeps finding at the large end.
 #
 # THE FIRST VERSION GAVE A FALSE REASON FOR ITS OWN EXISTENCE, and a
 # door caught it: it said the golden transcript was "the first file in

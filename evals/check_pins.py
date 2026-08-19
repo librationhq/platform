@@ -7,7 +7,7 @@ presence of the canonical file set. Workspace gates (tests, typecheck, lint,
 build) join GATES as D-009 items 2–4 create the surfaces they run against.
 """
 from __future__ import annotations
-import hashlib, os, sys
+import hashlib, os, re, sys
 
 # Changes ONLY when 1_Vision.md is amended through the covenant's own process;
 # re-seat here in the same act that re-seats the constitution's pin (E4.1).
@@ -16,8 +16,10 @@ VISION_SHA256 = "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac
 # The §19 campaign mission contract (CAMPAIGN_CONTRACT.md, seated 2026-07-31,
 # D-077; Amendment 1 = v1.20's START MANIFEST, D-078). Founder-amendment-only
 # (E19.7 v1.20); re-pinned here in the same act as each written amendment.
-# History: bb8b5149… (D-077 seating) → this value (v1.20, D-078).
-CONTRACT_SHA256 = "f508e55a2a06fe66c1e952d596c8b0b41b3c5f2bd1d38adbd2064887c0e2b1ba"
+# History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → this value
+# (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22
+# constant below, FO-1 order 4). Post-act shas recorded in the append-only D-078.
+CONTRACT_SHA256 = "da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9"
 
 # The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
 # — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
@@ -31,6 +33,176 @@ CANONICAL = [
     "1_Vision.md", "3_Engineering.md", "CAMPAIGN_CONTRACT.md",
     "fix_plan.md",
 ]
+
+# ── §22's CONTENT, not its existence (FO-1 resolution, 2026-08-19) ───────────
+#
+# `3_Engineering.md` sits in CANONICAL above, which only ever asked whether the
+# file EXISTS. Its §22 `EXECUTABLE` blocks — the acceptance-oracle core, the
+# sharded runner, the loop, the CI workflow, the ignore file — were pinned by a
+# RELATION instead: "drift-guarded byte-exact against the canon's §22 on every
+# run". The canon in that sentence was this repo's own traveling copy, so a hand
+# that edited an embedded block and re-materialized its file moved BOTH SIDES of
+# the comparison. The check was structurally incapable of objecting, and did not
+# object five times across two days and 535 lines. A mirror cannot refuse.
+#
+# WHAT THE SEAL ACTUALLY DOES — STATED SMALLER THAN THE FIRST DRAFT, BECAUSE THE
+# FIRST DRAFT WAS FALSE. That draft said "a number nobody inside the loop can
+# move". An independent door DROVE it and returned GREEN: edit a §22 block, move
+# both constants below in the same commit, and this check passes. The overclaim
+# was one commit away from being law. Corrected by the founder's ruling 4 at
+# `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+# (vault `f17bd89`).
+#
+# THE TRUE CLAIM: the seal makes the motion VISIBLE AND REVIEWABLE, not
+# impossible. Moving §22 now costs a SECOND FILE and a DIFFABLE HASH CHANGE that
+# no reviewer can miss, and under E17.1 as amended v1.18 a change moving a §18
+# pin row or a guard constant is SEMANTIC BY DEFINITION — so it is a reviewed
+# act with an arc. That is strictly more than the relation it replaced, which
+# moved both sides of its own comparison and printed green five times. It is not
+# an impossibility proof, and it must never be sold as one.
+#
+# (The stronger claim is available and was considered: seal `check_pins.py`
+# itself, so the constants cannot move unwatched either. The founder did not
+# take it here. It remains its own act, not a debt this one owes.)
+#
+# WHO MAY MOVE IT: the founder, in a written amendment, in the SAME ACT that
+# lands the block change — never this file alone, never a delegate, and never an
+# E8.12 envelope (writes to the constitution are E9.3 actions, envelope-
+# inadmissible forever). He seats it by his own hand in the vault's §18
+# Registry, repo-keyed to `librationhq/platform` — one seal per repo, because
+# each traveler's block set is genuinely its own — and it is mirrored here
+# because CI has no vault: the number must travel inside the enforcement root or
+# the gate cannot run at all. A traveling copy's §22 MAY now evolve; that
+# evolution is lawful only when he re-seals this manifest in the act that lands
+# it. Editing a block without re-sealing is the fork this pin exists to refuse.
+#
+# BOTH CONSTANTS ARE SEALED, and each guards the other. The manifest is the
+# printable evidence §18 carries beside the number so any reader can recompute
+# it; the sha256 is the number he signs. A hand that moves one and not the other
+# breaks the pair — which is the point: a pin that drifts from its subject is
+# exactly as bad as a subject that drifts from its pin.
+CANON_SECTION22_MANIFEST = (
+    "8c76ae88abfb495f2cc4c8bdefe0e5c68624eb98b37a494205e81ca535113cf4  .github/workflows/ai-code-gates.yml\n"
+    "37934f7c82672d4dadc730c5adf7227cdba8f160909149541c833861d6221897  .gitignore\n"
+    "7b8fb475c2295bdfb8d13668ff971a46b2decc6e1e5dce43d222481d5638a423  evals/run_evals.py\n"
+    "5bbbb21c7feec0263cb7826a01d589074bb439e2c307c424573bbb4ea73343af  evals/statespec_shards.py\n"
+    "b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8  loop.sh\n"
+)
+# THE SEAL'S OWN HISTORY, WHOLE, BECAUSE A NUMBER THAT MOVED TWICE AND SHOWS ONE
+# VALUE IS THE KIND OF RECORD THIS ACT EXISTS TO REFUSE:
+#   fc30223b…  SEALED 2026-08-19 — the set as it stood at tip f4a7001.
+#   e89d9400…  re-sealed in the same act — the amendments move three blocks.
+#              THAT ACT WAS REFUSED by an independent door (four findings), so
+#              this value never became law and is recorded as reached, not held.
+#   e95023b3…  RE-SEALED after the founder's four rulings (amendment 1, vault
+#              `f17bd89`): GATE_CHECKS waived in place rather than deleted, the
+#              unrecorded quotation removed, the third-site attribution
+#              corrected, and this file's own overclaim corrected. ← in force.
+# A §22 change re-seals by his hand, in the same act, or it is a fork.
+CANON_SECTION22_SHA256 = "e95023b32b8653628a8f170222ff97ed88b168375c348078fae2ba629d21b44c"
+
+# The canon is read from a FIXED path. No environment override exists anywhere
+# in the oracle any more — `CANON_FILE` removed at all three sites: the two
+# oracle sites under FO-1 order 5, and `loop.sh`, which FO-1 expressly DEFERRED
+# and which is ratified at `1_Truth/decisions/`
+# `2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md` (`f17bd89`).
+# A variable that repoints the reference document is a bypass with no logging.
+CANON_PATH = "3_Engineering.md"
+
+_BEGIN = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
+_END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
+
+
+def section22_manifest(path: str = CANON_PATH) -> str:
+    """The canonical §22 manifest: `<sha256>  <path>` per block, sorted by path.
+
+    THE CANONICAL FORM IS PART OF THE SEAL — the extraction rules, the sort
+    order, the two-space separator, the trailing newline. Change any of them and
+    the number means something else while still looking like a hash.
+
+    Extraction is the DRIFT GUARD'S OWN METHOD, deliberately: `run_evals.py`
+    materializes the files from these same regions, so a manifest built any other
+    way would seal something the machine does not actually run.
+
+    **WHY THIS FUNCTION IS COPIED HERE INSTEAD OF IMPORTED FROM THE ORACLE.**
+    `evals/run_evals.py` is itself one of the blocks this function hashes. A
+    verifier that imported its extractor from its own subject could be taught to
+    return the sealed answer by editing that subject — the mirror all over again,
+    one layer in. So the extractor lives in the enforcement root, whose own
+    post-act sha256 is recorded out-of-band in the append-only D-078, and
+    `packages/spine/tests/test_section22_seal.py` drives this function and the
+    oracle's drift-guard extraction against the same canon and asserts they agree
+    block-for-block — so the two copies cannot drift without a witness going red.
+
+    TOTAL, NEVER A SUBSET: every block the canon declares appears in the
+    manifest. A block added to §22 and not to the seal moves this number, which
+    is what makes an unsealed addition visible rather than merely uncovered.
+    """
+    blocks: dict[str, str] = {}
+    name: str | None = None
+    buf: list[str] = []
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.rstrip("\n")
+            if m := _BEGIN.match(line):
+                name, buf = m.group(1), []
+                continue
+            if name and _END.match(line):
+                blocks[name] = "\n".join(buf) + "\n"
+                name = None
+                continue
+            if name and not line.startswith("```"):
+                buf.append(line)
+    return "".join(
+        f"{hashlib.sha256(b.encode()).hexdigest()}  {n}\n"
+        for n, b in sorted(blocks.items())
+    )
+
+
+def _manifest_diff(want: str, got: str) -> list[str]:
+    """Which block moved — by path, saying appeared / removed / changed."""
+    w = {ln.split("  ", 1)[1]: ln.split("  ", 1)[0] for ln in want.splitlines() if ln}
+    g = {ln.split("  ", 1)[1]: ln.split("  ", 1)[0] for ln in got.splitlines() if ln}
+    out = []
+    for p in sorted(set(w) | set(g)):
+        if p not in w:
+            out.append(f"    + {p}  APPEARED (unsealed block: {g[p]})")
+        elif p not in g:
+            out.append(f"    - {p}  REMOVED (was sealed at {w[p]})")
+        elif w[p] != g[p]:
+            out.append(f"    ~ {p}  CHANGED  sealed {w[p]}  ->  now {g[p]}")
+    return out
+
+
+def check_section22() -> bool:
+    """§22's blocks match the founder's sealed manifest, and the pair is intact."""
+    label = "§22 seal"
+    seal = hashlib.sha256(CANON_SECTION22_MANIFEST.encode()).hexdigest()
+    if seal != CANON_SECTION22_SHA256:
+        print(f"• {label}: ✗ THE PIN AND ITS OWN MANIFEST DISAGREE")
+        print(f"  CANON_SECTION22_SHA256 = {CANON_SECTION22_SHA256}")
+        print(f"  sha256(CANON_SECTION22_MANIFEST) = {seal}")
+        print("  One constant was moved without the other. Both are sealed; they")
+        print("  move together in the founder's written amendment or not at all.")
+        return False
+    try:
+        got = section22_manifest()
+    except FileNotFoundError:
+        print(f"• {label}: ✗ {CANON_PATH} MISSING")
+        return False
+    if got == CANON_SECTION22_MANIFEST:
+        print(f"• {label}: ✓ intact ({len(got.splitlines())} blocks)")
+        return True
+    print(f"• {label}: ✗ §22 HAS MOVED AWAY FROM THE FOUNDER'S SEAL")
+    for line in _manifest_diff(CANON_SECTION22_MANIFEST, got):
+        print(line)
+    print(f"  sealed manifest sha256: {CANON_SECTION22_SHA256}")
+    print(f"  computed              : {hashlib.sha256(got.encode()).hexdigest()}")
+    print("  THE LAWFUL MOTION: the founder re-seals this manifest in the SAME ACT")
+    print("  that lands the block change. Editing the block without re-sealing is")
+    print("  the fork this pin exists to refuse — and moving the pin to match a")
+    print("  change he did not seal is that same fork wearing the pin's clothes.")
+    return False
 
 
 def _pin(path: str, want: str, label: str, hint: str) -> bool:
@@ -60,6 +232,7 @@ def main() -> int:
         "exchange/MERGED_FLOORS_PROPOSAL.md", FLOORS_SHA256, "floors pin",
         "the ratified AC floors are a START MANIFEST member (D-058/D-078); lowering a floor requires a founder-recorded amendment with evidence, re-pinned in the same act",
     ) and ok
+    ok = check_section22() and ok
     missing = [f for f in CANONICAL if not os.path.exists(f)]
     if missing:
         print(f"• canonical set: ✗ missing {missing}")
