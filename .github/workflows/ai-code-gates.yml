@@ -15,9 +15,35 @@ permissions:
   pull-requests: write   # only needed for the optional AI-review job
 
 jobs:
+  # THE SHARDS RUN IN PARALLEL, ONE JOB EACH — the founder's ruling
+  # 2026-08-19 (`1_Truth/decisions/2026-08-19-amendment-2-the-gate-runs-its-
+  # shards-in-parallel.md`). CI derives its shard count from CPU count, so a
+  # small runner collapsed the suite to ONE shard: 1544s against the ruled
+  # 1800s cap, and v1.21's added tests pushed it over — `spine-statespec: ✗
+  # TIMEOUT`. Raising the cap was weighed and REFUSED, with the reason
+  # recorded: it preserves the serial/parallel divergence between CI and every
+  # local run, which is exactly the condition that hid a partition-dependent
+  # defect for the length of the campaign.
+  #
+  # **EACH JOB RUNS THE WHOLE ORACLE, NOT A PIECE OF IT** — `run_evals.py`,
+  # the same command `loop.sh` runs, with only SPINE_SHARD_INDEX narrowing the
+  # SUITE. That is deliberate and it is the expensive choice: drift, the Card
+  # guard, canon-pins, db-apply and the gate-checks each run six times. The
+  # cheap alternative — one job for the suite, one for "the rest" — needs the
+  # oracle to learn how to omit a gate, and an oracle with an off-switch for
+  # one of its own rows is a fork of "done" waiting for the day someone sets
+  # it. Actions minutes are the thing the founder budgeted; the oracle's
+  # single meaning is not.
+  #
+  # `fail-fast: false` because six shards that all fail should report six
+  # failures, not the first one and five cancellations.
   gates:
-    name: success-condition (the oracle)
+    name: shard ${{ matrix.shard }} of 6
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -35,14 +61,72 @@ jobs:
             "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
             "httpx==0.28.1"
 
+      # THE MATRIX AND THE PARTITION WIDTH MUST BE THE SAME NUMBER, and one
+      # of the two ways they can disagree is SILENT. A matrix LARGER than
+      # SPINE_SHARDS already refuses loudly — the runner rejects an index
+      # outside 1..n with exit 1. A matrix SMALLER does not: shards 5 and 6
+      # would simply never run, every leg would be green, and the aggregate
+      # would be green over a suite missing a third of itself. That is the
+      # false green this whole amendment exists to stop, so it is checked
+      # rather than trusted to a comment. `strategy.job-total` is the leg
+      # count this job ACTUALLY belongs to, which is why it is read here
+      # instead of restating the literal in the matrix above.
+      - name: The matrix must be exactly the partition width
+        env:
+          SPINE_SHARDS: 6
+          JOB_TOTAL: ${{ strategy.job-total }}
+        run: |
+          if [ "$JOB_TOTAL" != "$SPINE_SHARDS" ]; then
+            echo "✗ the matrix has $JOB_TOTAL legs but SPINE_SHARDS=$SPINE_SHARDS."
+            echo "  A matrix narrower than the partition width drops shards"
+            echo "  silently and still reports green. Change both together."
+            exit 1
+          fi
+          echo "✓ matrix legs ($JOB_TOTAL) = partition width ($SPINE_SHARDS)"
+
       # The SAME command loop.sh uses. One source of truth for "done".
+      # SPINE_SHARDS is the partition WIDTH and must equal the matrix's own
+      # size; SPINE_SHARD_INDEX is this job's 1-based slice of it. The runner
+      # computes the whole partition and audits it whole before running one
+      # slice, so CI's partition IS the local one rather than a second scheme.
       - name: Run the oracle
+        env:
+          SPINE_SHARDS: 6
+          SPINE_SHARD_INDEX: ${{ matrix.shard }}
         run: python evals/run_evals.py
+
+  # THE ONE STABLE CONTEXT. Branch protection names THIS, not six matrix legs
+  # that renumber the moment the shard count changes. `needs.gates.result` is
+  # the aggregate of every leg — `success` only when all six were green — and
+  # `if: always()` is what makes this job run (and fail) when a leg failed
+  # instead of being skipped into a green-looking absence.
+  #
+  # **A SKIPPED REQUIRED CHECK CAN READ AS A PASS**, so every non-success
+  # result is named and refused explicitly rather than falling through.
+  success-condition:
+    name: success-condition (the oracle)
+    runs-on: ubuntu-latest
+    needs: gates
+    if: always()
+    steps:
+      - name: Every shard must be green
+        run: |
+          result='${{ needs.gates.result }}'
+          echo "aggregate of the six shard jobs: $result"
+          if [ "$result" != "success" ]; then
+            echo "✗ the sharded oracle did not come back green ($result)."
+            echo "  Open the 'shard N of 6' jobs above: the failing shard"
+            echo "  prints its own tail. This context is the aggregate and"
+            echo "  carries no verdict of its own."
+            exit 1
+          fi
+          echo "✓ all six shards green — the suite's verdict, which no single"
+          echo "  shard is entitled to print."
 
   ai-review:
     name: AI code review (advisory)
     runs-on: ubuntu-latest
-    needs: gates
+    needs: success-condition
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4

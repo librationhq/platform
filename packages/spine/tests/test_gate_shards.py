@@ -185,12 +185,36 @@ def _scratch(verdict: str = "self.assertTrue(True)", *,
     return root
 
 
+def _child_env(root: pathlib.Path, **extra) -> dict:
+    """The environment a NESTED gate may inherit — one place, three callers.
+
+    **`SPINE_SHARDS` AND `SPINE_SHARD_INDEX` ARE A PAIR, AND ONLY ONE OF
+    THEM WAS EVER ANSWERED HERE.** The width has always been pinned to 1 so
+    a witness's partition is its own; the INDEX has to be cleared for
+    exactly the same reason, because a spawned gate inherits the
+    environment and the parent's matrix slice is not the child's.
+
+    MEASURED 2026-08-19, on the CI matrix knob's very first outing: a real
+    slice run (`SPINE_SHARD_INDEX=3`) handed the index to these nested
+    gates, which refused — correctly — for asking shard 3 of a one-shard
+    partition. Three witnesses went red inside a green leg. Driven, not
+    foreseen.
+
+    **IT IS A FUNCTION BECAUSE THE THREE SPAWN SITES WERE THREE COPIES.**
+    Fixing the copies would have left the next spawn site to rediscover
+    this the same way; a per-run identity that must be answered has exactly
+    one place to be answered. Empty string rather than a `pop`, so the
+    clearing is VISIBLE in the child's environment instead of being a hole
+    where a variable used to be.
+    """
+    return dict(os.environ, SPINE_TESTS_ROOT=str(root),
+                SPINE_SHARDS="1", SPINE_SHARD_INDEX="") | extra
+
+
 def _run(root: pathlib.Path, runner: pathlib.Path = RUNNER, **env):
     return subprocess.run(
         [sys.executable, str(runner)], cwd=root, text=True,
-        capture_output=True, timeout=120,
-        env=dict(os.environ, SPINE_TESTS_ROOT=str(root),
-                 SPINE_SHARDS="1") | env)
+        capture_output=True, timeout=120, env=_child_env(root, **env))
 
 
 def _decoy_docker(root: pathlib.Path):
@@ -647,9 +671,9 @@ class GuardWitnessTest(unittest.TestCase):
             [sys.executable, str(RUNNER)], cwd=root, text=True,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             start_new_session=True,
-            env=dict(os.environ, SPINE_TESTS_ROOT=str(root), SPINE_SHARDS="1",
-                     SPINE_SHARD_LOCK=str(root / "lock"),
-                     CHILD_PID=str(child_pid_file), RELEASE=str(release)))
+            env=_child_env(root, SPINE_SHARD_LOCK=str(root / "lock"),
+                           CHILD_PID=str(child_pid_file),
+                           RELEASE=str(release)))
         self.addCleanup(lambda: release.write_text("x"))
         self.addCleanup(lambda: _killpg_quietly(proc.pid))
         try:
@@ -693,9 +717,10 @@ class ConcurrencyLockTest(unittest.TestCase):
             [sys.executable, str(root / "evals" / RUNNER.name)], cwd=root,
             text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True,
-            env=dict(os.environ, SPINE_TESTS_ROOT=str(root), SPINE_SHARDS="1",
-                     SPINE_SHARD_LOCK=str(lock), PATH=str(bin_dir),
-                     CHILD_PID=str(root / "childpid"), RELEASE=str(release)))
+            env=_child_env(root, SPINE_SHARD_LOCK=str(lock),
+                           PATH=str(bin_dir),
+                           CHILD_PID=str(root / "childpid"),
+                           RELEASE=str(release)))
         self.addCleanup(lambda: release.write_text("x"))
         self.addCleanup(holder.wait)
         self.addCleanup(lambda: _killpg_quietly(holder.pid))

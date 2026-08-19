@@ -89,6 +89,9 @@ Knobs:
                     clamped to min(modules, 16), with a note on stderr)
   SPINE_TESTS_ROOT  import root to run from (default: this repo)
   SPINE_SHARD_LOCK  the one-run-at-a-time lock (default /tmp/spine-shard-gate.lock)
+  SPINE_SHARD_INDEX run ONLY shard K (1-based) of the SPINE_SHARDS-wide
+                    partition, in this process. The knob the CI matrix
+                    drives; unset, every shard runs here as before.
 """
 from __future__ import annotations
 
@@ -453,11 +456,53 @@ def main() -> int:
             print(f"    {problem}")
         return 2
 
+    # **ONE SHARD PER PROCESS — the knob the CI matrix drives** (the founder's
+    # ruling 2026-08-19, `1_Truth/decisions/2026-08-19-amendment-2-the-gate-
+    # runs-its-shards-in-parallel.md`: *matrix the shards as parallel CI
+    # jobs*). The partition is computed WHOLE above and `check_complete`
+    # audits it WHOLE first, so a matrix job runs a slice of THIS runner's
+    # partition — not a second scheme that could quietly disagree with it.
+    # Worker numbering is the slice's own index, so container names and ports
+    # are exactly what an unsliced run would use.
+    #
+    # **A SLICE MUST NEVER PRINT THE SUITE'S VERDICT.** A job that ran 16 of
+    # 93 modules and printed `GREEN · 93 modules` would be this campaign's
+    # most-hunted defect — a proof quietly about something other than what it
+    # claims — reintroduced BY the cure for it. So the scope is named in the
+    # verdict below, and the SUITE's green is the aggregating job's, never any
+    # single shard's.
+    only = os.environ.get("SPINE_SHARD_INDEX")
+    if only:
+        try:
+            k = int(only)
+        except ValueError:
+            raise SystemExit(
+                f"statespec-shards: ✗ SPINE_SHARD_INDEX={only!r} is not an "
+                "integer. It is a 1-based shard NUMBER, not a count — the "
+                "count is SPINE_SHARDS.")
+        # An index outside the partition would run NOTHING and exit 0:
+        # silence that reads exactly like a pass, which is the one failure
+        # this runner refuses everywhere else too.
+        if not 1 <= k <= n:
+            raise SystemExit(
+                f"statespec-shards: ✗ SPINE_SHARD_INDEX={k} is outside "
+                f"1..{n}. A matrix job asking for a shard this partition does "
+                "not have would run no tests and report success. Set "
+                "SPINE_SHARDS to the matrix's own size.")
+        chosen = [(k, shards[k - 1])]
+    else:
+        chosen = list(enumerate(shards, 1))
+
     if REAL_SUITE:
         take_the_lock()
 
     print(f"statespec-shards: {len(modules)} modules across {n} workers "
           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
+    if only:
+        print(f"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY "
+              f"({len(chosen[0][1])} modules) — this process's verdict covers "
+              "its own slice and NOTHING ELSE; the suite's verdict is the "
+              "aggregating job's")
     wall = time.monotonic()
     results = []
     # **THE SWEEP MUST RUN ON THE WAY OUT, HOWEVER WE LEAVE.** `_die` covers
@@ -468,9 +513,9 @@ def main() -> int:
     # the raise, and the signal's SystemExit alike (the last makes it an
     # idempotent second `docker rm -f`, which is harmless).
     try:
-        with ThreadPoolExecutor(max_workers=n) as pool:
-            futures = [pool.submit(run_shard, i + 1, shard)
-                       for i, shard in enumerate(shards)]
+        with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
+            futures = [pool.submit(run_shard, worker, shard)
+                       for worker, shard in chosen]
             for future in as_completed(futures):
                 worker, mods, proc, seconds = future.result()
                 ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
@@ -488,8 +533,11 @@ def main() -> int:
         times = [r[2] for r in results]
         # A shard that ran NOTHING is a shard whose silence reads like a pass.
         ok = all(r[3] for r in results) and total_tests > 0
+        scope = (f"SHARD {chosen[0][0]}/{n} ONLY · "
+                 f"{len(chosen[0][1])} of {len(modules)} modules"
+                 if only else f"{len(modules)} modules")
         print(f"statespec-shards: {'GREEN ✅' if ok else 'RED ❌'} · "
-              f"{len(modules)} modules · {total_tests} tests · "
+              f"{scope} · {total_tests} tests · "
               f"{n} shards · wall {time.monotonic() - wall:.1f}s · "
               f"per-shard {'/'.join(f'{t:.1f}' for t in times)}s "
               f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")

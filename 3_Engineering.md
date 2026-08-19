@@ -1287,9 +1287,35 @@ permissions:
   pull-requests: write   # only needed for the optional AI-review job
 
 jobs:
+  # THE SHARDS RUN IN PARALLEL, ONE JOB EACH — the founder's ruling
+  # 2026-08-19 (`1_Truth/decisions/2026-08-19-amendment-2-the-gate-runs-its-
+  # shards-in-parallel.md`). CI derives its shard count from CPU count, so a
+  # small runner collapsed the suite to ONE shard: 1544s against the ruled
+  # 1800s cap, and v1.21's added tests pushed it over — `spine-statespec: ✗
+  # TIMEOUT`. Raising the cap was weighed and REFUSED, with the reason
+  # recorded: it preserves the serial/parallel divergence between CI and every
+  # local run, which is exactly the condition that hid a partition-dependent
+  # defect for the length of the campaign.
+  #
+  # **EACH JOB RUNS THE WHOLE ORACLE, NOT A PIECE OF IT** — `run_evals.py`,
+  # the same command `loop.sh` runs, with only SPINE_SHARD_INDEX narrowing the
+  # SUITE. That is deliberate and it is the expensive choice: drift, the Card
+  # guard, canon-pins, db-apply and the gate-checks each run six times. The
+  # cheap alternative — one job for the suite, one for "the rest" — needs the
+  # oracle to learn how to omit a gate, and an oracle with an off-switch for
+  # one of its own rows is a fork of "done" waiting for the day someone sets
+  # it. Actions minutes are the thing the founder budgeted; the oracle's
+  # single meaning is not.
+  #
+  # `fail-fast: false` because six shards that all fail should report six
+  # failures, not the first one and five cancellations.
   gates:
-    name: success-condition (the oracle)
+    name: shard ${{ matrix.shard }} of 6
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -1307,14 +1333,72 @@ jobs:
             "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
             "httpx==0.28.1"
 
+      # THE MATRIX AND THE PARTITION WIDTH MUST BE THE SAME NUMBER, and one
+      # of the two ways they can disagree is SILENT. A matrix LARGER than
+      # SPINE_SHARDS already refuses loudly — the runner rejects an index
+      # outside 1..n with exit 1. A matrix SMALLER does not: shards 5 and 6
+      # would simply never run, every leg would be green, and the aggregate
+      # would be green over a suite missing a third of itself. That is the
+      # false green this whole amendment exists to stop, so it is checked
+      # rather than trusted to a comment. `strategy.job-total` is the leg
+      # count this job ACTUALLY belongs to, which is why it is read here
+      # instead of restating the literal in the matrix above.
+      - name: The matrix must be exactly the partition width
+        env:
+          SPINE_SHARDS: 6
+          JOB_TOTAL: ${{ strategy.job-total }}
+        run: |
+          if [ "$JOB_TOTAL" != "$SPINE_SHARDS" ]; then
+            echo "✗ the matrix has $JOB_TOTAL legs but SPINE_SHARDS=$SPINE_SHARDS."
+            echo "  A matrix narrower than the partition width drops shards"
+            echo "  silently and still reports green. Change both together."
+            exit 1
+          fi
+          echo "✓ matrix legs ($JOB_TOTAL) = partition width ($SPINE_SHARDS)"
+
       # The SAME command loop.sh uses. One source of truth for "done".
+      # SPINE_SHARDS is the partition WIDTH and must equal the matrix's own
+      # size; SPINE_SHARD_INDEX is this job's 1-based slice of it. The runner
+      # computes the whole partition and audits it whole before running one
+      # slice, so CI's partition IS the local one rather than a second scheme.
       - name: Run the oracle
+        env:
+          SPINE_SHARDS: 6
+          SPINE_SHARD_INDEX: ${{ matrix.shard }}
         run: python evals/run_evals.py
+
+  # THE ONE STABLE CONTEXT. Branch protection names THIS, not six matrix legs
+  # that renumber the moment the shard count changes. `needs.gates.result` is
+  # the aggregate of every leg — `success` only when all six were green — and
+  # `if: always()` is what makes this job run (and fail) when a leg failed
+  # instead of being skipped into a green-looking absence.
+  #
+  # **A SKIPPED REQUIRED CHECK CAN READ AS A PASS**, so every non-success
+  # result is named and refused explicitly rather than falling through.
+  success-condition:
+    name: success-condition (the oracle)
+    runs-on: ubuntu-latest
+    needs: gates
+    if: always()
+    steps:
+      - name: Every shard must be green
+        run: |
+          result='${{ needs.gates.result }}'
+          echo "aggregate of the six shard jobs: $result"
+          if [ "$result" != "success" ]; then
+            echo "✗ the sharded oracle did not come back green ($result)."
+            echo "  Open the 'shard N of 6' jobs above: the failing shard"
+            echo "  prints its own tail. This context is the aggregate and"
+            echo "  carries no verdict of its own."
+            exit 1
+          fi
+          echo "✓ all six shards green — the suite's verdict, which no single"
+          echo "  shard is entitled to print."
 
   ai-review:
     name: AI code review (advisory)
     runs-on: ubuntu-latest
-    needs: gates
+    needs: success-condition
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
@@ -1440,6 +1524,9 @@ Knobs:
                     clamped to min(modules, 16), with a note on stderr)
   SPINE_TESTS_ROOT  import root to run from (default: this repo)
   SPINE_SHARD_LOCK  the one-run-at-a-time lock (default /tmp/spine-shard-gate.lock)
+  SPINE_SHARD_INDEX run ONLY shard K (1-based) of the SPINE_SHARDS-wide
+                    partition, in this process. The knob the CI matrix
+                    drives; unset, every shard runs here as before.
 """
 from __future__ import annotations
 
@@ -1804,11 +1891,53 @@ def main() -> int:
             print(f"    {problem}")
         return 2
 
+    # **ONE SHARD PER PROCESS — the knob the CI matrix drives** (the founder's
+    # ruling 2026-08-19, `1_Truth/decisions/2026-08-19-amendment-2-the-gate-
+    # runs-its-shards-in-parallel.md`: *matrix the shards as parallel CI
+    # jobs*). The partition is computed WHOLE above and `check_complete`
+    # audits it WHOLE first, so a matrix job runs a slice of THIS runner's
+    # partition — not a second scheme that could quietly disagree with it.
+    # Worker numbering is the slice's own index, so container names and ports
+    # are exactly what an unsliced run would use.
+    #
+    # **A SLICE MUST NEVER PRINT THE SUITE'S VERDICT.** A job that ran 16 of
+    # 93 modules and printed `GREEN · 93 modules` would be this campaign's
+    # most-hunted defect — a proof quietly about something other than what it
+    # claims — reintroduced BY the cure for it. So the scope is named in the
+    # verdict below, and the SUITE's green is the aggregating job's, never any
+    # single shard's.
+    only = os.environ.get("SPINE_SHARD_INDEX")
+    if only:
+        try:
+            k = int(only)
+        except ValueError:
+            raise SystemExit(
+                f"statespec-shards: ✗ SPINE_SHARD_INDEX={only!r} is not an "
+                "integer. It is a 1-based shard NUMBER, not a count — the "
+                "count is SPINE_SHARDS.")
+        # An index outside the partition would run NOTHING and exit 0:
+        # silence that reads exactly like a pass, which is the one failure
+        # this runner refuses everywhere else too.
+        if not 1 <= k <= n:
+            raise SystemExit(
+                f"statespec-shards: ✗ SPINE_SHARD_INDEX={k} is outside "
+                f"1..{n}. A matrix job asking for a shard this partition does "
+                "not have would run no tests and report success. Set "
+                "SPINE_SHARDS to the matrix's own size.")
+        chosen = [(k, shards[k - 1])]
+    else:
+        chosen = list(enumerate(shards, 1))
+
     if REAL_SUITE:
         take_the_lock()
 
     print(f"statespec-shards: {len(modules)} modules across {n} workers "
           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
+    if only:
+        print(f"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY "
+              f"({len(chosen[0][1])} modules) — this process's verdict covers "
+              "its own slice and NOTHING ELSE; the suite's verdict is the "
+              "aggregating job's")
     wall = time.monotonic()
     results = []
     # **THE SWEEP MUST RUN ON THE WAY OUT, HOWEVER WE LEAVE.** `_die` covers
@@ -1819,9 +1948,9 @@ def main() -> int:
     # the raise, and the signal's SystemExit alike (the last makes it an
     # idempotent second `docker rm -f`, which is harmless).
     try:
-        with ThreadPoolExecutor(max_workers=n) as pool:
-            futures = [pool.submit(run_shard, i + 1, shard)
-                       for i, shard in enumerate(shards)]
+        with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
+            futures = [pool.submit(run_shard, worker, shard)
+                       for worker, shard in chosen]
             for future in as_completed(futures):
                 worker, mods, proc, seconds = future.result()
                 ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
@@ -1839,8 +1968,11 @@ def main() -> int:
         times = [r[2] for r in results]
         # A shard that ran NOTHING is a shard whose silence reads like a pass.
         ok = all(r[3] for r in results) and total_tests > 0
+        scope = (f"SHARD {chosen[0][0]}/{n} ONLY · "
+                 f"{len(chosen[0][1])} of {len(modules)} modules"
+                 if only else f"{len(modules)} modules")
         print(f"statespec-shards: {'GREEN ✅' if ok else 'RED ❌'} · "
-              f"{len(modules)} modules · {total_tests} tests · "
+              f"{scope} · {total_tests} tests · "
               f"{n} shards · wall {time.monotonic() - wall:.1f}s · "
               f"per-shard {'/'.join(f'{t:.1f}' for t in times)}s "
               f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
@@ -1969,7 +2101,7 @@ Extend by precedent; ambiguous cases resolve as judgment (E2.4 — when unsure, 
 - Impact law: E16.5; the P-severity ladder values: P1 response ≤7 days · P2 ×3 consecutive → P1.
 - **Covenant file pin (2026-07-08 P0 resolution):** `1_Truth/1_Vision.md` — pinned sha256 `19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0` (whole file, post-Amendment-3 text; re-pinned 2026-07-30 at Vision Amendment 3 — prior pins `8bf3546d…` A2 2026-07-29 · `8dff0fc1…` A1 2026-07-08). Re-pinned here, dated, at each ratified amendment; any drift without a ratified re-pin is a witness P0.
 - **Machinery pin (v1.12; re-pinned v1.18 — prior pins `2f9462e3…` v1.13 · `9632e51b…` v1.14 · `9e7e64b7…` v1.15 · `712775bb…` v1.16 · `ed44c91b…` v1.17):** E9.2 · E9.3 · E16.2 · E16.5 · E17.1 (E9.2 joins the perimeter at v1.15 — it defines 'beyond caps', the irreversible classes' own predicate) — section-concatenation sha256 (concatenated in DOCUMENT order: E9.2 → E9.3 → E16.2 → E16.5 → E17.1) **`d59c532e97335f2e33fbed16d21a35eeec384c2e7d6897c5d131ca9b289924be`**, mirrored in `verify-pins.sh` (MACHINERY_SHA) and run at the vault's pre-commit hook; drift between this row, the guard, or the sections without a ratified re-pin = witness P0. The sections that judge the machine are guarded like the covenant that binds it.
-- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, repo-keyed (v1.21, 2026-08-19; `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` orders 1–3, as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`):** repo **`librationhq/platform`** — canonical-manifest sha256 **`e95023b32b8653628a8f170222ff97ed88b168375c348078fae2ba629d21b44c`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content* (fixed path, drift-guard extraction, per-block diff printed on mismatch, non-zero exit). **The seal's own history, whole, because a number that moved and shows one value is the record this act exists to refuse:** SEALED 2026-08-19 at `fc30223b…` (the set as it stood at tip `f4a7001`) → re-sealed in that act at `e89d9400…`, **which never became law — an independent door REFUSED the act on four findings** → **RE-SEALED at the value above** after the founder's four rulings. The blocks it seals, printed so any reader can recompute the number without asking us: `8c76ae88…  .github/workflows/ai-code-gates.yml` · `37934f7c…  .gitignore` · `7b8fb475…  evals/run_evals.py` · `5bbbb21c…  evals/statespec_shards.py` · `b80673ab…  loop.sh`. **What it buys, at its true size: the motion becomes VISIBLE and REVIEWABLE, not impossible** — a second file and a diffable hash change, semantic by definition under E17.1 v1.18, therefore a reviewed act with an arc. The door drove the stronger claim and returned green; the honest smaller one stands. **NOT mirrored in `verify-pins.sh`:** the vault master holds only templates, so there is nothing here for that guard to hash; what it guards instead is that a template is never proposed over a traveler's live gate (`test-refresh-proposal.sh`). **Three repos are UNSEALED** — Demo, Website, Design System each carry their own §22 and no row here; each is a repo where §22 is unpinned until its own seal lands.
+- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, repo-keyed (v1.21, 2026-08-19; `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` orders 1–3, as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`, and RE-SEALED the same day under `…-amendment-2-the-gate-runs-its-shards-in-parallel.md`):** repo **`librationhq/platform`** — canonical-manifest sha256 **`a9a1127ff7ffd8ff1919db49a369ccbbc9e33af531cca32796a00a24e0d09ef1`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content* (fixed path, drift-guard extraction, per-block diff printed on mismatch, non-zero exit). **The seal's own history, whole, because a number that moved and shows one value is the record this act exists to refuse:** SEALED 2026-08-19 at `fc30223b…` (the set as it stood at tip `f4a7001`) → re-sealed in that act at `e89d9400…`, **which never became law — an independent door REFUSED the act on four findings** → RE-SEALED at `e95023b3…` after the founder's four rulings → **RE-SEALED at the value above** under amendment 2 (vault `780d9bf`), his ruling *matrix the shards as parallel CI jobs*, recorded before the workflow was touched: CI had collapsed the suite to ONE shard and returned `spine-statespec: ✗ TIMEOUT` against the ruled 1800s cap, and raising the cap was weighed and refused because it preserves the very serial/parallel divergence that hid a partition-dependent defect for the length of the campaign. **Two blocks move together and neither is meaningful alone** — the workflow gains a six-way matrix plus one aggregating context, and `statespec_shards.py` gains the `SPINE_SHARD_INDEX` knob that matrix drives, so CI runs a slice of *this runner's own partition* rather than a second scheme. The blocks it seals, printed so any reader can recompute the number without asking us: `0e85cf39…  .github/workflows/ai-code-gates.yml` · `37934f7c…  .gitignore` · `7b8fb475…  evals/run_evals.py` · `581bd90c…  evals/statespec_shards.py` · `b80673ab…  loop.sh`. **What it buys, at its true size: the motion becomes VISIBLE and REVIEWABLE, not impossible** — a second file and a diffable hash change, semantic by definition under E17.1 v1.18, therefore a reviewed act with an arc. The door drove the stronger claim and returned green; the honest smaller one stands. **NOT mirrored in `verify-pins.sh`:** the vault master holds only templates, so there is nothing here for that guard to hash; what it guards instead is that a template is never proposed over a traveler's live gate (`test-refresh-proposal.sh`). **Three repos are UNSEALED** — Demo, Website, Design System each carry their own §22 and no row here; each is a repo where §22 is unpinned until its own seal lands.
 - **Execution mode (founder ruling 2026-07-08; tripwired v1.18; TRIPWIRE FIRED — STANDING RUNS SEATED 2026-07-31):** E16.2's execution tripwire fired at the first §19 campaign (THE BUILD — the founder's written charter in session 2026-07-31; transcribed whole to platform D-077 in this same act, which this row deliberately precedes so the seat lands at-or-before the campaign's opening; contract `CAMPAIGN_CONTRACT.md`, sha256 `bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9` at the D-077 seating — Amendment 1 (v1.20) re-seated it to `f508e55a…`, platform D-078; provenance annotated at the v1.20 arc close per its review's F-1): **standing scheduled runs for BOTH offices, effective 2026-07-31** — first office (Witness-Agent): the E16.5 cadence values above run STANDING (weekly consolidation · monthly deep, first Mon — next 2026-08-03, carrying C5's memorialization + witness P0-1's mechanical-rule half · triggers · campaign-milestone consolidations per E19.8); second office (Witness-Codex): inaugural = the governance foreign exam (≤2026-08-07), then monthly foreign audit (third Mon — first standing 2026-08-17), cross-attesting the first office's chain head every run per its charter. Runs are launched by the campaign's accountable hand, each office fresh on its own charter; the founder may still trigger any run at will; a missed cadence is reported by the witness and owned by the founder. The trigger did not pass unvested.
 
 ### The Initiation (every fresh context)

@@ -430,6 +430,20 @@ class LivingLoop(unittest.TestCase):
         debt tripwire named.
         """
         def call(step, prompt, on_progress):
+            # **`on_progress()` WAS TRIED HERE AND MEASURED WORTHLESS —
+            # recorded so the next hand does not re-spend the hour.** 33 of
+            # this suite's 37 `call` stubs open with it, and this one does
+            # not, which reads like the bug. It is not. `_wait_alive`
+            # re-arms on a progress report, but ONE report buys exactly ONE
+            # more 4.0s window measured from that report — and a stub
+            # reports at spawn+ε, so the gain is ε. DRIVEN 2026-08-19:
+            # stalling u1 4.5s inside its own thread is RED with this line
+            # and RED without it, identically. The real dependence is on
+            # §5.1's 4.0s `first_progress` budget being met by a local
+            # stub on a host that may deschedule it, and no line in this
+            # witness can own that. `_notice_of` below now NAMES that case
+            # instead of unpacking None; the budget question itself is
+            # production law and is the founder's.
             # `urgency` is a KNOB because Q-32's quiet-hours band and
             # Q-38's opt-out band are different widths: `elevated`
             # OVERRIDES quiet hours (measured — the held leg below went RED
@@ -476,6 +490,35 @@ class LivingLoop(unittest.TestCase):
                         "ORDER BY created_at DESC LIMIT 1",
                         (T1, card_id, harm))
             row = cur.fetchone()
+            # **A DEGRADED PASS MUST NOT ARRIVE AS `TypeError`.** Eight of
+            # this file's ten call sites UNPACK this pair, so a missing
+            # notice reached CI as `cannot unpack non-iterable NoneType
+            # object` — a sentence that names the witness's syntax and not
+            # one word of the cause. `None` is legitimate exactly once here
+            # (a card the beat has not drafted for YET — the `assertIsNone`
+            # in `test_ONE_INCIDENT…`, while the card is still `received`;
+            # a line NUMBER here would rot the first time anyone edits
+            # above it, as this comment's own first draft did), and it is
+            # never legitimate once the card is in `triage_review`: that
+            # is §5.9's `pipeline_abstain`, the machine saying it could not
+            # understand and handing the card to a person. So say THAT,
+            # with the sealed causes that explain it, and leave the
+            # `assertIsNone` leg untouched.
+            if row is None:
+                cur.execute("SELECT base FROM spine.cards WHERE "
+                            "tenant_id=%s AND card_id=%s", (T1, card_id))
+                base = (cur.fetchone() or [None])[0]
+                if base == "triage_review":
+                    cur.execute(
+                        "SELECT literal, payload->'cause' FROM spine.events "
+                        "WHERE tenant_id=%s AND card_id=%s AND literal LIKE "
+                        "'understand.%%' ORDER BY seq", (T1, card_id))
+                    raise AssertionError(
+                        f"NO NOTICE WAS DRAFTED because the understanding "
+                        f"pass ABSTAINED and the card went to "
+                        f"`triage_review` (§5.9 pipeline_abstain) — this is "
+                        f"the machine handing a card to a human, not a "
+                        f"missing row. Sealed: {cur.fetchall()!r}")
             # str, because every id this witness hands back goes into a
             # JSON body or is compared against one the routes returned.
             return (str(row[0]), row[1]) if row else None

@@ -279,6 +279,77 @@ class SuiteIntegrityTest(unittest.TestCase):
             "failure form is a check that is ACTIVELY FAILING and being "
             "counted as health")
 
+    def test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE(self):
+        """**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE —
+        and it is guarded here because it is currently TRUE and nothing
+        was keeping it so.**
+
+        CI ran the suite as ONE shard on 2026-08-19 (`min(6, cpus - 2)`
+        collapses to 1 on a 2-vCPU runner) and went RED where six shards
+        were green, which reads as co-location: 93 modules in one process
+        on one database. The suite shares fictional endpoints across
+        modules — MEASURED, 19 of its 77 `+1555xxxx` numbers are claimed
+        by two or three modules each (`+15550177` by `test_confession` and
+        `test_channel_suppressions`, `+15550188` by three) — so
+        co-location LOOKS like the mechanism.
+
+        **IT IS NOT, AND THIS IS WHY:** every TestCase that touches the
+        database calls `start_db()` in its own `setUpClass`, and
+        `start_db()` opens with `docker rm -f -v` and re-applies all 88
+        migrations. The database is DESTROYED between classes, so no row
+        of one module's can ever be seen by another's, in ANY partition.
+        A witness on the shared endpoints would therefore go RED on 19
+        harmless collisions and buy nothing — a guard firing on a
+        non-hazard is as dishonest as one that cannot fire.
+
+        This guards the invariant the endpoints are harmless BECAUSE of,
+        which is the honest form of "the suite is partition-independent in
+        STATE". **It CAN fail:** the day a TestCase reads the database
+        without building one, it inherits whatever the previous class
+        left — and WHICH class ran previously is decided by the shard
+        count. That is the day co-location becomes real and the endpoint
+        collisions become live.
+
+        **WHAT IT CANNOT DO,** said plainly rather than left to flatter:
+        it proves nothing about state that does NOT live in the database.
+        The failure that prompted it was not state at all — it was a
+        wall-clock dependence (§5.1's 4.0s `first_progress` budget met by
+        a local stub on a host that may deschedule it), and no structural
+        guard sees that. Necessary, never sufficient.
+        """
+        offenders = []
+        for path in sorted(TESTS.glob(_SUITE_GLOB)):
+            tree = ast.parse(path.read_text(encoding="utf-8"),
+                             filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.ClassDef):
+                    continue
+                reads_db = builds_db = False
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Attribute) and sub.attr in (
+                            "DSN", "TENANT"):
+                        reads_db = True
+                    if isinstance(sub, ast.Call):
+                        fn = sub.func
+                        if isinstance(fn, ast.Attribute):
+                            if fn.attr == "start_db":
+                                builds_db = True
+                            if fn.attr == "connect":
+                                reads_db = True
+                        elif isinstance(fn, ast.Name) and fn.id == "start_db":
+                            builds_db = True
+                if reads_db and not builds_db:
+                    offenders.append(f"{path.name}::{node.name}")
+        self.assertEqual(
+            offenders, [],
+            "a TestCase reads the database but never calls `start_db()`, so "
+            "it runs on whatever database the PREVIOUS class left — and WHICH "
+            "class that is depends on the shard count. That makes a green "
+            "gate a claim about the partition rather than about the code, and "
+            "it makes the suite's shared fictional endpoints (19 of 77 are "
+            "claimed by more than one module) a live collision instead of a "
+            "harmless one. Give the class its own `start_db()`")
+
     def test_this_guard_can_actually_SEE_the_suite(self):
         """The reachability half. A glob that matched nothing, or a scan
         that matched nothing, would make every check above pass over an

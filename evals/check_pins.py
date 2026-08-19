@@ -82,10 +82,10 @@ CANONICAL = [
 # breaks the pair — which is the point: a pin that drifts from its subject is
 # exactly as bad as a subject that drifts from its pin.
 CANON_SECTION22_MANIFEST = (
-    "8c76ae88abfb495f2cc4c8bdefe0e5c68624eb98b37a494205e81ca535113cf4  .github/workflows/ai-code-gates.yml\n"
+    "0e85cf3955515ae25e3dc65a5cfdfc8232c28a522e64b4e3fc81409d0d8a4369  .github/workflows/ai-code-gates.yml\n"
     "37934f7c82672d4dadc730c5adf7227cdba8f160909149541c833861d6221897  .gitignore\n"
     "7b8fb475c2295bdfb8d13668ff971a46b2decc6e1e5dce43d222481d5638a423  evals/run_evals.py\n"
-    "5bbbb21c7feec0263cb7826a01d589074bb439e2c307c424573bbb4ea73343af  evals/statespec_shards.py\n"
+    "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n"
     "b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8  loop.sh\n"
 )
 # THE SEAL'S OWN HISTORY, WHOLE, BECAUSE A NUMBER THAT MOVED TWICE AND SHOWS ONE
@@ -97,9 +97,25 @@ CANON_SECTION22_MANIFEST = (
 #   e95023b3…  RE-SEALED after the founder's four rulings (amendment 1, vault
 #              `f17bd89`): GATE_CHECKS waived in place rather than deleted, the
 #              unrecorded quotation removed, the third-site attribution
-#              corrected, and this file's own overclaim corrected. ← in force.
+#              corrected, and this file's own overclaim corrected.
+#   a9a1127f…  RE-SEALED under AMENDMENT 2 (vault `780d9bf`,
+#              `1_Truth/decisions/2026-08-19-amendment-2-the-gate-runs-its-
+#              shards-in-parallel.md`), his ruling *matrix the shards as
+#              parallel CI jobs*, recorded BEFORE the workflow was touched.
+#              TWO blocks move together and neither is meaningful alone: the
+#              workflow gains a six-way shard matrix plus one aggregating
+#              context, and `statespec_shards.py` gains the SPINE_SHARD_INDEX
+#              knob that matrix drives — so CI runs a SLICE OF THIS RUNNER'S
+#              OWN PARTITION rather than a second scheme. ← in force.
+#              **HOW THIS VALUE WAS PRODUCED, because that is the part a
+#              reader must be able to check:** it is `sha256` of the manifest
+#              printed above, and the manifest is `section22_manifest()` read
+#              off the canon — mechanically derived by the delegated hand,
+#              not chosen. What is HIS and is not done by writing it here is
+#              the SEATING in the vault's §18 Registry; this file is the
+#              mirror CI reads because CI has no vault.
 # A §22 change re-seals by his hand, in the same act, or it is a fork.
-CANON_SECTION22_SHA256 = "e95023b32b8653628a8f170222ff97ed88b168375c348078fae2ba629d21b44c"
+CANON_SECTION22_SHA256 = "a9a1127ff7ffd8ff1919db49a369ccbbc9e33af531cca32796a00a24e0d09ef1"
 
 # The canon is read from a FIXED path. No environment override exists anywhere
 # in the oracle any more — `CANON_FILE` removed at all three sites: the two

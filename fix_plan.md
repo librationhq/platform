@@ -413,6 +413,64 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **✅⚡ D-091 · v1.21 IS LAW — AND THE SEAL ACT WAS REFUSED ONCE FIRST, BY A
+> GUARD THAT FIRED ON THE HAND (2026-08-19).**
+> **TWO SECURITY FLAGS FIRED ON THIS ACT.** The first led to an independent
+> door that **REFUSED with four blocking findings**, and its central one was
+> MINE: the words *"wire the three wireable, delete the three dead"* were the
+> HAND'S OWN OPTION-LABEL. He genuinely selected that option — but the hand
+> let its own phrasing reach the constitution as a **verbatim founder
+> QUOTATION with no committed record**, entrenched by a new test, in text
+> every session loads first. The door also found: two orders executed while
+> his signed resolution marked them `[HIS WORD NEEDED]` and said they BLOCKED
+> those orders; and the hand told the surgeon a vault regression leg was
+> "known-RED" **when it was GREEN at HEAD** — a fact asserted without
+> measurement, which the act then broke (the vault became un-committable).
+> **THE CURE WAS THE ORDERING:** his four rulings were COMMITTED FIRST (vault
+> `f17bd89`, amendment 1) and only then applied. **The general rule that
+> ruling implies is now binding: no sentence attributed to the founder may
+> appear in code, tests, or constitutional text unless it resolves to a
+> committed record.**
+> **HIS FOUR RULINGS, all applied:** `GATE_CHECKS` **WAIVED IN PLACE, six
+> stay declared** (nothing deleted; the three unwired print `⊘ WAIVED — NOT
+> REMOVED` every run; `FLOORS_SHA256` unmoved; AC-8's "6 × 4" stays exact;
+> the charter's done-definition stays reachable; E19.7 unstrained; **an
+> unwaived missing check is still RED**) · the master's §22 keeps **TEMPLATE
+> BLOCKS + the seal** (which cured the broken refresh guard for free, and the
+> anti-proposer property was BUILT AND DRIVEN rather than inherited: a
+> template is never proposed over a live gate, and the whole-file diff now
+> WARNS for every §22 block it would flatten) · the third site RATIFIED with
+> its misattribution corrected · **the seal's OVERCLAIM corrected to the
+> truth: the seal makes the motion VISIBLE AND REVIEWABLE, not impossible**
+> (the door drove the strong claim and got green).
+> **LANDED: vault `3fb6d30` (hook passed, never bypassed) + platform
+> `db28a9c` (through the control, tree-hash equal).** Seal chain, all three
+> values carried in every record INCLUDING the refused one:
+> `fc30223b…` → `e89d9400…` **(never became law — the door REFUSED)** →
+> **`e95023b3…` in force.**
+> **⚡ THE SECOND FLAG, measured and ruled:** factually wrong that no
+> authorization exists (his ruling is in-session AND committed before the
+> act) and wrong that checks were removed — but RIGHT that two
+> safety-adjacent checks do not execute while the gate is green. **He
+> accepted the landing** (strictly more executes than before; nothing
+> removed; authority on the record) **and doors go to the next thing.**
+> **⚡⚡ THE FINDING NEITHER FLAG NOR DOOR NAMED, AND IT IS A GATE ON THE
+> PILOT: THE COVENANT LAYER OF THE ACCEPTANCE GATE HAS NEVER EXISTED.**
+> `judgment-invariants` (every adverse judgment carries authority citation +
+> bounds-check + reason + appeal path) and `policy-floors` (the four ratified
+> floors fail closed) have been placeholders since birth — and **the machine
+> ALREADY judges people** (urgency · person_implicating · who gets reached).
+> **HIS RULING: they are BUILT BEFORE THE PILOT, AFTER the mind first
+> thinks** — so they are built against real judgments the machine actually
+> produces rather than a hypothetical shape. **This is now a standing gate on
+> the pilot, not a docket line.**
+> **STILL OWED (named in the §17 row so it cannot be lost):** FO-1's order 6
+> — E1.4 / E4.2 / E19.7 still carry sentences this act contradicts (E4.2 says
+> "edited here, never forked"; E1.4 forbids the agent hand that performed it).
+> No draft exists at located lines; writing three clauses of constitutional
+> law nobody drafted is the fault one layer up, so the surgeon refused it
+> twice and named it instead. **It needs the AMENDMENTS.md treatment.**
+>
 > **✅✅ D-090 · THE UN-STACK IS COMPLETE AND THE RESOLUTIONS ARE SIGNED
 > (2026-08-19). FOUR OF THE PAUSE'S FIVE CLOSE CONDITIONS ARE MET.**
 > **THE SIGNATURES:** his word in session, recorded verbatim in all five
