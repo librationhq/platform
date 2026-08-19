@@ -64,7 +64,7 @@ GOLDEN_CASE = H.GOLDEN / "aspen_elevator.json"
 #: on purpose — which is why the move is +7 and not +10. No case was
 #: authored, edited or re-judged to make this number rise.
 CASES_ON_DISK = 62
-AUTHORED_AGAINST_824 = 47
+AUTHORED_AGAINST_824 = 48  # 47 → 48 on 2026-08-20: `ub.band.critical.02` became countable on his ruling (A45 sitting close)
 #: **WHAT A GRADING RUN ACTUALLY DISPATCHES, PINNED — because the naive
 #: number is wrong in the expensive direction.** 62 x 8 = 496 is what a
 #: reader assumes; the machine dispatches fewer, for two ruled reasons
@@ -492,10 +492,23 @@ class TheCorpusOnDisk(unittest.TestCase):
         self.assertFalse(H.countable(_case(needs_his_ruling=["u4.urgency"])))
         self.assertTrue(H.countable(_case()))
 
-        # 2 · what converted, and on whose word
+        # 2 · what converted, and on whose word. TEN converted on the
+        # omnibus sitting; the ELEVENTH — `ub.band.critical.02` — converted
+        # on 2026-08-20, at the A45 sitting's close, on a RULING of his
+        # (urgent, not critical) rather than by momentum. It carries BOTH
+        # cites: the band text's, and the case's own.
         converted = [c for c in self.cases
                      if c["provenance"].get("band_ratified")]
-        self.assertEqual(len(converted), 10)
+        self.assertEqual(len(converted), 11)
+        ruled = [c for c in self.cases if c["provenance"].get("case_ruled")]
+        self.assertEqual([c["id"] for c in ruled], ["ub.band.critical.02"],
+                         "exactly one band case was decided by a ruling on "
+                         "the CASE (not the text); the census must say so")
+        self.assertEqual(ruled[0]["provenance"]["case_ruled"],
+                         "A45-RAT 2026-08-20")
+        self.assertEqual(ruled[0]["expect_model"]["u4"]["urgency"], "urgent",
+                         "his ruling was URGENT; the case must follow the "
+                         "ruling, not the build's original guess")
         for case in converted:
             with self.subTest(converted=case["id"]):
                 self.assertTrue(H.countable(case))
@@ -509,20 +522,37 @@ class TheCorpusOnDisk(unittest.TestCase):
                       "ruling made it decidable and the census follows "
                       "the ruling")
 
-        # 3 · what did not, and why
+        # 3 · what did not — NOTHING, as of 2026-08-20. The last marked
+        # case converted on his ruling, and this is the day the docstring
+        # named: the guard must not go vacuous. Leg 1 above drives the
+        # mechanism on a synthetic case, so it does not. What is held here
+        # is the ABSENCE: a `needs_his_ruling` mark re-appearing in this
+        # tranche is a new unruled judgment entering the corpus and must be
+        # looked at, not averaged in.
         pending = [c for c in self.cases if c.get("needs_his_ruling")]
-        self.assertEqual([c["id"] for c in pending], ["ub.band.critical.02"])
-        for case in pending:
-            with self.subTest(case=case["id"]):
-                self.assertFalse(H.countable(case))
-                reasons = case["needs_his_ruling"]
-                self.assertTrue(all(isinstance(r, str) for r in reasons),
-                                "the field awaiting a ruling must be NAMED")
-                self.assertNotIn(
-                    "not ratified", " ".join(reasons),
-                    "a live mark still claims the band text is unratified "
-                    "— it was ratified at the omnibus sitting; a mark whose "
-                    "stated reason is false is worse than no mark")
+        self.assertEqual([c["id"] for c in pending], [],
+                         "a band case carries a live founder-ruling mark "
+                         "again — every band question in this tranche was "
+                         "ruled by 2026-08-20; a new mark is a new question")
+        # and the countable CRITICAL set is pinned BY ID at the ruling —
+        # his ruling did not inflate it by inference. MEASURED at seating,
+        # not recited from the sheet: the A45 sheet said "critical stands at
+        # ONE counted case in this stratum", and that sentence was already
+        # stale on disk — `ds.silence.critical.01` (the reporter stuck in a
+        # lift, first person) converted into the stratum after it was
+        # written. Two, then, by id; a third arriving without a record is
+        # the thing this leg catches. A count recited from a document is a
+        # claim; a set pinned from the tree is a measurement.
+        critical = sorted(c["id"] for c in self.cases
+                          if H.countable(c)
+                          and "u4.urgency_enum" in c.get("classes", [])
+                          and c.get("expect_model", {}).get("u4", {}).get(
+                              "urgency") == "critical")
+        self.assertEqual(critical,
+                         ["ds.silence.critical.01", "ub.band.critical.01"],
+                         "the countable critical set moved without a record "
+                         "— `ub.band.critical.02` was ruled URGENT, and no "
+                         "other case may enter critical by inference")
 
     def test_the_ABSENT_assertions_are_PINNED_and_carry_their_REASONS(self):
         """**WHICH CASES MEAN "ASSERT ABSENT", MEASURED RATHER THAN

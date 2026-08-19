@@ -413,6 +413,149 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **✅⚡⚡ D-095 · THE A45 SITTING IS HELD — THE WORDS A FRIGHTENED PERSON
+> READS ARE HIS (2026-08-20). PLUS THE THIRD COUNCIL OF THE DAY'S FOUR RULINGS.**
+> Record: `1_Truth/decisions/2026-08-20-A45-sitting-the-words-a-frightened-person-reads.md`.
+> **TEN RULINGS ON THE SHEET'S OWN ROUND PLAN:** Q1 **(a) operator-typed
+> instruction slot** (a NAMED HUMAN types it, signs for it — D-086 bans a
+> MODEL, never a human) · Q2 **911 on the five** (critical · urgent ·
+> unclassified · both corrections) · Q3 **seven rows** · Q4 **the key
+> `(urgency, harm_correction)` RATIFIED** · Q5–Q8 **ALL SEVEN BODIES ✓ AS
+> BUILT, VERBATIM** (*may be* stands · *nobody is being hurt while it waits*
+> stands · the unclassified admission stands · *someone is being harmed by
+> what we got wrong* stands unsoftened) · Q9 **institution alone** ·
+> **`ub.band.critical.02` → URGENT**. ⚠ THE SHEET'S "critical stays at ONE
+> counted case" WAS STALE ON DISK and I repeated it into the record before
+> measuring: `ds.silence.critical.01` had converted into the stratum after
+> the sheet was written. MEASURED at seating: the countable critical set is
+> TWO, pinned BY ID in `test_corpus` — `ds.silence.critical.01` ·
+> `ub.band.critical.01`. His ruling added none. The record carries an
+> append-only correction; a count recited from a document is a claim.
+> **THE HONEST CONSEQUENCE OF Q1(a):** the seven bodies ratify AS PRINTED —
+> WITHOUT `{instruction}` — because WHERE the slot sits, what an empty slot
+> renders, and the guard on a human's typed text are wordings he has not
+> seen (sheet law 6: flagged, not guessed). **TWO RELEASES:** `v1` seats the
+> seven now (cite `A45-RAT 2026-08-20`, migration 0104, machine-verified
+> byte-for-byte against the record — the A35 precedent) · `v2` = the
+> instruction slot, ONE follow-on page, lands WITH D-086 piece 2 (the typed
+> text enters `artifact_hash` before signature — it cannot land before the
+> binding exists). **F-A45-6 (readability guard) stays OWED; F-A45-8 stays
+> HIS fork.**
+> **THE OTHER THREE RULINGS OF THE COUNCIL (labels mine, choices his):**
+> **campus clock → AFTER HOMECOMING** (the pitch carries a foreign-hardened
+> machine) · **send rails → OPEN NOW, HIS HAND, NO KEYS** (sheet:
+> `SEND_RAIL_REGISTRATIONS.md` — accounts + SMS sender registration + SES
+> domain/production access, every act recorded past-tense AT the act; every
+> sending credential stays post-homecoming under the full ceremony by MX-04's
+> boundary sentence) · **the crucible letter → WRITTEN QUESTIONS, ASYNC**
+> (sheet: `crucible/BOOK_I_INTERVIEW.md`, 17 questions in five parts; answers
+> quoted verbatim, unanswered marked unanswered). **THE MX-04 PERMANENCE-GUARD
+> QUESTION CLOSES by D-093** — the row returns lawfully; a guard entrenching
+> its absence is overtaken.
+> **THE GRIND, in order, each a PR for his merge:** ledger+briefs · 0104 (A45
+> v1) + `ai_model_routing` · D-086 piece 2 (+ A45 v2 sheet) · piece 3 · cure
+> cargo · 12 re-doors · Books I–III + boot · FO-1 o6 + E9.3 amendment drafts ·
+> v1.21 arc-close review LAST.
+>
+> **⚡⚡⚡ D-094 · THE MIND'S MODEL IS KIMI K3 — HIS OWN CARD-6 RULING COMES
+> HOME (2026-08-20, HIS WORDS VERBATIM, TYPED).**
+> Record: `1_Truth/decisions/2026-08-20-ruling-the-minds-model-is-kimi-k3-us.md`
+> (`371f506`) — the first of the three council records whose quoted words are
+> actually his: *"…I decided that I would like to use Kimi K3 from Fireworks
+> AI… It is open source, and any risk that comes from it being a Chinese model
+> is de-risked by it being provided by a US provider. So that is my choice."*
+> **NOT A NEW DIRECTION:** A10 has read *"ruled (card 6, wire path =
+> Fireworks-US first) — unprovisioned"* since 2026-08-09; the Anthropic-first
+> framing of the first thought was MY framing under the quarantine, never his
+> ruling. **THE PRICE CONVERGENCE, MEASURED:** slate I seeded $3.00/$15.00 —
+> the synthesis's own words: *"numerically identical to the seeded
+> Claude-class rates"* — so <4¢/case · $2.27/62 · ≈$30/824 hold for K3
+> EXACTLY, unamended.
+> **THE CONSEQUENCE AT FULL WEIGHT: the first thought now waits on the D-093
+> ceremony** — the witness's calendar (the continuity person, confirmed in the
+> same council) is the campaign's critical path. **The Anthropic key line
+> requested of him is WITHDRAWN**; the named exception stands, is NOT the
+> mind's model, and the run-sooner fork is HIS to take, never mine.
+> **THE STRUCTURAL ORDER:** the tree's own docstrings cite `ai_model_routing`/
+> `ai_model_prices` as founder-RATIFIED ROWS and `test_living_loop.py:1562`
+> records NO SUCH TABLE — the code cites a law never built. Build it in the
+> cargo train: append-only, K3 row seeded `SEED AWAITING RATIFICATION
+> (D-094)`, router REFUSES any unruled (provider, model) pair. Q-40's
+> served-model seal already guards the wire truth.
+> **COMPANION SELECTIONS (labels mine, choices his):** the three mind-seam
+> rulings land AFTER the reading (as-built matches the ratified DAG) · next
+> sitting = A45 · witness = the continuity letter's person. **WITNESS PACKET
+> SHIPPED** (`1_Truth/audits/briefs/ceremony-fireworks/WITNESS_PACKET.md`):
+> one page, pointer-named, dated-line template, attestation signed AT the act.
+> The repair briefs (`repair-2026-08-19/`) entered the record in the same
+> commit — evidence cited by signed resolutions was untracked beside them.
+>
+> **⚡⚡ D-093 · THE FIREWORKS CEREMONIAL RE-MINT IS ORDERED (2026-08-19) —
+> THE FIRST TIME THIS COMPANY PERFORMS THE CEREMONY IT WROTE.**
+> Record: `1_Truth/decisions/2026-08-19-ruling-the-fireworks-ceremonial-re-mint.md`
+> (`edb768c`). Executes **MX-04 order 5's un-excepted branch**: every mint but
+> the named Anthropic exception takes the FULL E9.3 ceremony until the amendment
+> lands. **HIS PART:** secure the named human outside the company's keys
+> (counsel, or the continuity letter's vested alternate) to witness **the act
+> itself** — not attest after; mint scoped to `kimi-k3-us`; **write the dated
+> line AT the act** (credential · scope · custody · hand · witness) or the act
+> is defective; set a vendor-side ceiling; **never paste the key** (env only,
+> last four as evidence). **MINE:** the cliff-6 trail row · this record as the
+> E14.1 vendor record · both offices notified and attesting · the external
+> anchor · the next-business-day review · **the allowlist diff PREPARED BUT NOT
+> APPLIED until all ten are complete.**
+> **NAMED IN ADVANCE, NOT DISCOVERED BY A DOOR LATER:** restoring the row makes
+> `test_the_QUARANTINED_provider_is_not_constructible_AT_ALL`
+> (`test_openai_adapter.py:210`) false. Disposition fixed BEFORE the edit —
+> **re-pointed, never deleted or weakened**, carrying D-093's citation; the
+> **registry pin does not move** (it reddens on ANY allowlist addition, which is
+> the real guard). E19.7 honoured by pre-declaration, not by hindsight.
+> **THE HONEST HALF: his choice is the CONSERVATIVE one.** Under the boundary he
+> confirmed verbatim in MX-04 — *"the line is not the vendor… it is whether a
+> real person is reachable"* — a Fireworks key touching only fictional data
+> classifies T0/sandbox and would mint under the LIGHTER recorded act. He is
+> paying for the heavy ceremony because the generalizing amendment has not
+> landed. **Doubt defaults to production, working as designed.**
+> **WHY KIMI AT ALL:** the 2026-08-08 research named Fireworks' `kimi-k3-us` the
+> covenant-fit path (US-only · ZDR default · SOC 2 II · ISO 27001/27701/42001 ·
+> HIPAA · ~4× first-party speed at +10%); first-party Moonshot **trains on
+> inputs by default**, has no published ZDR terms, carries PRC-jurisdiction +
+> sanctions overhang, and its ToS names our exact domain. The quarantine took
+> out precisely the lawful road to K3. **Does NOT block the first thought; does
+> NOT route anything (the router refuses unpriced pairs); does NOT amend E9.3.**
+>
+> **⚡⚡ D-092 · ONE CASE BEFORE THE TIP — A NARROW, DATED EXCEPTION TO D-087
+> (2026-08-19).**
+> Record: `1_Truth/decisions/2026-08-19-ruling-one-case-before-the-tip.md`
+> (`edb768c`). **D-087 AS WRITTEN PUTS THE KEYS AFTER THE CRUCIBLE** (*"Claude
+> re-verifies… re-takes custody; THEN the keys go in"*), and that conflict was
+> **quoted to him before the recommendation was made**. He ruled with it in view.
+> **THE EXCEPTION IS EVIDENCE, NOT DEVELOPMENT — that distinction is the whole
+> of it.** ONE sealed case (`golden/aspen_elevator.json`, all eight steps, <4¢),
+> read together against the rubric written before anyone knew the answer; the
+> result enters **Books III and V** as a measured fact whether it flatters the
+> machine or not. **THE HAND FIXES NOTHING.** A non-gating disagreement is
+> WRITTEN DOWN, not repaired — which layer is at fault (prompts · model ·
+> corpus) is **his** ruling, because *"my corpus case was wrong"* is the
+> conclusion the hand is least able to reach about its own work.
+> **TWO CLASSES STOP EVERYTHING:** a missed emergency (`emergency_like`), or a
+> question drafted to someone who may be in danger (`drafted_question`). Either
+> halts the run and comes to him with the model's actual output. Not averaged,
+> not scored, not cured by me.
+> **WHY, IN ONE LINE:** the crucible's power is entirely a function of what it
+> is aimed at, and today Book V's largest entry would be *the mind has never
+> thought* — 62 hand-authored expectations that have never met a real model. If
+> the centre is wrong, learning it AFTER the foreign pass means the redesign
+> lands on ground Codex already certified, un-attacked, and a second round is
+> owed on the most important layer. **THE RISK HE ACCEPTED:** a bad grade moves
+> the tip out by days, and the temptation to "just fix it quickly" arrives
+> exactly when development is meant to stop. Order 5 is the restraint, and it
+> binds ME, not him.
+> **STILL BLOCKED ON (superseded by D-094 before this banner ever landed):**
+> the engine is `kimi-k3-us`, so the block is the D-093 ceremony — the
+> witness's calendar. The Anthropic key line is WITHDRAWN. Homecoming clause
+> **unamended** for the corpus, the safety tranche, and the ratified 824.
+>
 > **✅⚡ D-091 · v1.21 IS LAW — AND THE SEAL ACT WAS REFUSED ONCE FIRST, BY A
 > GUARD THAT FIRED ON THE HAND (2026-08-19).**
 > **TWO SECURITY FLAGS FIRED ON THIS ACT.** The first led to an independent

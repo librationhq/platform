@@ -149,9 +149,73 @@ from packages.spine.tests.test_pii import _asm  # noqa: E402
 T = db_util.TENANT
 RELEASE = "meridian-ridge-graph/v0"
 STORE = "notice-templates/v0"
+#: THE FOUNDER'S RELEASE — the A45 sitting, 2026-08-20. Seated by 0104.
+RATIFIED_STORE = "notice-templates/v1"
+RATIFIED_CITE = "A45-RAT 2026-08-20"
+#: The vault record that ratified the seven, by commit: a byte the
+#: database carries that is not in this record is the defect the campaign
+#: refuses — presumed shown as confirmed — one layer in. The record lives
+#: OUTSIDE this repo (the vault, `1_Truth/decisions/2026-08-20-A45-sitting-
+#: the-words-a-frightened-person-reads.md`, commit 0fdd352), so a test that
+#: read it would go vacuous on any machine without the vault — the exact
+#: class this suite forbids. So the seven ratified bodies are PINNED HERE,
+#: copied from the record's fenced blocks, and the pin was verified against
+#: the vault's bytes at seating (printed in the landing transcript). CI
+#: proves database == pin; the seating proved pin == record.
+RATIFIED_RECORD_COMMIT = "0fdd352"
+RATIFIED_BODIES = {
+    "ordinary.critical": (
+        "Safety notice about {place}. Someone may be in danger there right "
+        "now, or cut off from where they must be. Open the link in this "
+        "message for what is known. If this is an emergency, call 911. "
+        "— {campus}"),
+    "ordinary.urgent": (
+        "Campus notice about {place}. Someone is being harmed by this "
+        "today. They cannot get in, get out, or get what they need. Open "
+        "the link in this message for what is known. If this is an "
+        "emergency, call 911. — {campus}"),
+    "ordinary.elevated": (
+        "Campus notice about {place}. This is degrading someone's day, "
+        "and it will get worse if it waits. Open the link in this message "
+        "for what is known. — {campus}"),
+    "ordinary.routine": (
+        "Campus notice about {place}. Something there should be fixed. "
+        "Nobody is being hurt while it waits. Open the link in this message "
+        "for what is known. — {campus}"),
+    "ordinary.unclassified": (
+        "Campus notice about {place}. We have not classed how urgent this "
+        "is, so we are telling you now rather than waiting. Open the link "
+        "in this message for what is known. If this is an emergency, call "
+        "911. — {campus}"),
+    "correction.critical": (
+        "We told you something wrong, and this corrects it. Read this now. "
+        "Someone may be in danger, or cut off from where they must be. Open "
+        "the link in this message for what changed. If this is an "
+        "emergency, call 911. — {campus}"),
+    "correction.urgent": (
+        "We told you something wrong, and this corrects it. Read this "
+        "today. Someone is being harmed by what we got wrong. Open the link "
+        "in this message for what changed. If this is an emergency, call "
+        "911. — {campus}"),
+}
 #: Where the schema-teeth probes live, so a control that LANDS never enters
 #: the shipped store. Dated 2020 so it can never win `release_in_force`.
 PROBE_STORE = "notice-templates/v-probe"
+#: The release the render-path fixtures seat their RATIFIED probes in. It
+#: exists because A45 RETURNED: until 2026-08-20 `_ratify` could drop a
+#: ratified probe straight into the candidate store `v0` — one ratified row
+#: made v0 the release in force, and the probes were selected. With his real
+#: `v1` seated by 0104 and in force, a probe in v0 is never selected again.
+#: So the probes get a release of their own, RATIFIED but dated BEFORE his
+#: v1 — so it is NEVER the release in force (authority-first, then recency:
+#: his v1 wins) and can never shadow a real draft. The render-path witnesses
+#: reach their probe rows through the notice row's explicit
+#: `(template_release, template_id)` pointer, which `_notice_on` sets. The
+#: one witness that needs a probe IN FORCE (the unresolvable-slot refusal,
+#: which goes through `select_and_fill` and cannot name a release) owns its
+#: own database — `AnUnresolvableSlotRefuses` — on the same pattern as
+#: `NoLawfulWords`. Dated 2020; never a production id.
+RATIFIED_PROBE_STORE = "notice-templates/v-probe-ratified"
 _NOW = datetime(2026, 8, 17, 4, 0, tzinfo=timezone.utc)
 
 #: The tenant's own name, seeded by 0001 — what `{campus}` resolves to and
@@ -388,21 +452,62 @@ class Store(unittest.TestCase):
 
     def test_the_SEVEN_shipped_rows_are_ALL_candidates(self):
         """**NOTHING SHIPS UNRATIFIED, PROVEN OVER THE STORE AND NOT OVER
-        THE ONE ROW A WITNESS HAPPENED TO LOOK AT.** The day A45 returns,
-        this test is the one that must be edited BY HAND to name the new
-        release — which is the point: a ratified release entering the tree
-        cannot be a quiet migration."""
+        THE ONE ROW A WITNESS HAPPENED TO LOOK AT.** A45 RETURNED on
+        2026-08-20 and this test was edited BY HAND, as its own docstring
+        required: the candidate store `v0` stays exactly as seeded — seven
+        BUILD_AUTHORED rows, NULL cite, forever — and the ratified store
+        `v1` is asserted beside it by `test_the_SEVEN_ratified_rows_are_HIS
+        _byte_for_byte`. A ratified release entering the tree was not a
+        quiet migration."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT template_id, authority, cite FROM "
                         "spine.notice_templates WHERE release_id = %s "
                         "ORDER BY template_id", (STORE,))
             rows = cur.fetchall()
         self.assertEqual(len(rows), 7,
-                         "the store no longer carries exactly the seven "
-                         "reachable shapes")
+                         "the candidate store no longer carries exactly "
+                         "the seven reachable shapes")
         for template_id, authority, cite in rows:
             self.assertEqual(authority, "BUILD_AUTHORED", template_id)
             self.assertIsNone(cite, template_id)
+
+    def test_the_SEVEN_ratified_rows_are_HIS_byte_for_byte(self):
+        """**THE SEATING IS A CLAIM UNTIL IT IS VERIFIED AGAINST THE
+        RECORD.** 0104 says these are the founder's words. This test holds
+        the database to the record's bytes (pinned above from the vault
+        record's fenced blocks, commit `RATIFIED_RECORD_COMMIT`): every
+        shape, the body, the slots, the authority and the cite — seven of
+        seven, or the migration carried a byte he did not ratify. The A35
+        precedent (18/18 exact) applied to the sentences a member reads."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT template_id, urgency_key, harm_correction, "
+                        "slots, body, authority, cite FROM "
+                        "spine.notice_templates WHERE release_id = %s "
+                        "ORDER BY template_id", (RATIFIED_STORE,))
+            rows = cur.fetchall()
+        self.assertEqual(sorted(r[0] for r in rows),
+                         sorted(RATIFIED_BODIES),
+                         "the ratified store does not carry exactly the "
+                         "seven shapes he ruled")
+        for template_id, urgency_key, harm, slots, body, authority, cite in rows:
+            with self.subTest(shape=template_id):
+                self.assertEqual(body, RATIFIED_BODIES[template_id],
+                                 "a byte in the database is not in his record")
+                self.assertEqual(authority, "FOUNDER_RATIFIED")
+                self.assertEqual(cite, RATIFIED_CITE)
+                lineage, band = template_id.split(".")
+                self.assertEqual(harm, lineage == "correction")
+                self.assertEqual(urgency_key, band)
+                self.assertEqual(sorted(slots),
+                                 ["campus"] if harm else ["campus", "place"],
+                                 "the correction rows declare {campus} alone "
+                                 "(F-A45-3, measured); the ordinary rows "
+                                 "declare both")
+        # And the ratified store is the one IN FORCE — authority-first
+        # ordering (0103's door-driven cure) made it so with no code change.
+        self.assertEqual(T_.release_in_force(self.conn), RATIFIED_STORE,
+                         "his release is seated but not in force — the "
+                         "authority-first order regressed")
 
     def test_every_REACHABLE_shape_has_exactly_one_row_and_no_other(self):
         """Totality, both ways: the seven reachable shapes are covered, and
@@ -594,7 +699,10 @@ class SelectionAndFill(_CardFixture):
                     self.conn, tenant_id=T,
                     entities=[] if harm else [PLACE_NODE],
                     urgency=urgency, harm_correction=harm)
-                self.assertEqual(sel.release_id, STORE)
+                # HIS release is the one in force since 0104 (A45-RAT
+                # 2026-08-20); a draft that selected from the candidate
+                # store would be a draft nothing can render.
+                self.assertEqual(sel.release_id, RATIFIED_STORE)
                 self.assertEqual(sel.slots["campus"], CAMPUS)
                 if not harm:
                     self.assertEqual(sel.slots["place"], PLACE_LABEL)
@@ -617,16 +725,10 @@ class SelectionAndFill(_CardFixture):
             self.assertEqual(T_.as_json(first.slots), T_.as_json(again.slots))
 
     # ── the refusals ─────────────────────────────────────────────────
-    def test_a_template_declaring_an_UNRESOLVABLE_slot_refuses(self):
-        """The resolver set is CLOSED. A future release that mints a slot
-        this build has no fact for must refuse the draft by name — not
-        render a brace, and not quietly drop the slot."""
-        self._ratify("probe.unknown-slot", "hi {weather} — {campus}",
-                     ["campus", "weather"], shape=("routine", True))
-        with self.assertRaises(NoLawfulTemplate) as caught:
-            select_and_fill(self.conn, tenant_id=T, entities=[],
-                            urgency="routine", harm_correction=True)
-        self.assertIn("weather", str(caught.exception))
+    # (the UNRESOLVABLE-slot refusal moved to `AnUnresolvableSlotRefuses`
+    #  on 2026-08-20: it must put a probe release IN FORCE to drive
+    #  `select_and_fill`, and since A45 returned that would shadow his v1
+    #  for every later witness in this class — so it owns its database.)
 
     def test_a_PLACE_slot_with_no_entity_or_TWO_entities_refuses(self):
         """§5.1's U3 gate resolves a confident card to exactly one entity.
@@ -715,10 +817,12 @@ class SelectionAndFill(_CardFixture):
     def test_the_CANDIDATE_cannot_reach_the_wire(self):
         """**`render_body` IS THE ONLY FUNCTION THAT TURNS A STORED
         SELECTION INTO MEMBER-FACING BYTES, AND IT REFUSES THE BUILD'S
-        WORDS.** Every one of the seven shipped rows is BUILD_AUTHORED, so a
-        notice drafted today has a body nothing can render. That is the
-        state D-086 asks for: *"the words themselves never ship unratified,
-        exactly as the mind's did not."*
+        WORDS.** The seven rows of the candidate store `v0` are
+        BUILD_AUTHORED forever (INSERT-only); since A45 returned the seven
+        rows of HIS `v1` are FOUNDER_RATIFIED and render. That is the state
+        D-086 asks for: *"the words themselves never ship unratified,
+        exactly as the mind's did not."* — and now, the words that ship are
+        his.
 
         Written as a claim about the FUNCTION rather than about what
         happens to be wired: `send.py` sends no body today either, and a
@@ -727,12 +831,32 @@ class SelectionAndFill(_CardFixture):
             self.conn, tenant_id=T, card_id=self._card(prefix="cand"),
             audience_idx=0, owner_ref="ops-lead", entities=[PLACE_NODE],
             urgency="critical")
+        # A45 RETURNED (2026-08-20): a real draft now selects HIS ratified
+        # v1, so this witness RE-POINTS rather than dies (E19.7) — the row is
+        # moved onto the CANDIDATE store's row for the same shape, which is
+        # exactly what a stale pointer, a mis-seated release, or a forged
+        # selection would produce. The claim under test is unchanged: the
+        # BUILD's words cannot become member-facing bytes, by the function.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET template_release = %s "
+                        "WHERE notice_id = %s", (STORE, notice))
         with self.assertRaises(UnratifiedTemplate) as caught:
             render_body(self.conn, tenant_id=T, notice_id=notice)
         self.assertIn("BUILD_AUTHORED", str(caught.exception))
         self.assertIn("A45", str(caught.exception),
                       "the refusal does not name the sitting that would "
                       "lift it, so a reader cannot tell what is owed")
+        # and the CONTROL, in the same method so the pair cannot drift: the
+        # same shape from HIS release renders — the refusal is about the
+        # authority of the words, never about the shape or the card.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET template_release = %s "
+                        "WHERE notice_id = %s", (RATIFIED_STORE, notice))
+        body = render_body(self.conn, tenant_id=T, notice_id=notice)
+        self.assertEqual(body, render(RATIFIED_BODIES["ordinary.critical"],
+                                      {"campus": CAMPUS, "place": PLACE_LABEL}),
+                         "his ratified critical body did not render byte-"
+                         "for-byte from a real draft")
 
     def test_a_RATIFIED_template_DOES_render(self):
         """The control. Without it the refusal above would be satisfied by a
@@ -897,15 +1021,21 @@ class SelectionAndFill(_CardFixture):
     def _notice_on(self, card, template_id, slots):
         """Draft, then point the row at a fixture template. The DRAFT is
         real (`compose_notice`, its own selection, its own guards); only the
-        row's template pointer is moved, because a FOUNDER_RATIFIED row can
-        only be a fixture until A45 returns."""
+        row's template pointer is moved — to the fixture's own ratified
+        release (see `RATIFIED_PROBE_STORE`), because since A45 returned the
+        in-force release is HIS and the probes must not shadow it."""
         notice = compose_notice(
             self.conn, tenant_id=T, card_id=card, audience_idx=0,
             owner_ref="ops-lead", entities=[PLACE_NODE], urgency="routine")
         with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.notices SET template_id = %s, "
-                        "template_slots = %s WHERE notice_id = %s",
-                        (template_id, T_.as_json(slots), notice))
+            # the pointer is (release, template_id) — `render_body` joins on
+            # `template_release`, so a probe seated in RATIFIED_PROBE_STORE is
+            # only reachable if the row names that release too.
+            cur.execute("UPDATE spine.notices SET template_release = %s, "
+                        "template_id = %s, template_slots = %s "
+                        "WHERE notice_id = %s",
+                        (RATIFIED_PROBE_STORE, template_id, T_.as_json(slots),
+                         notice))
         return notice
 
     def _ratify(self, template_id, body, slots, *, shape):
@@ -928,12 +1058,69 @@ class SelectionAndFill(_CardFixture):
         its own template id, so no test reads another's fixture."""
         urgency, harm = shape
         with self.conn.cursor() as cur:
+            # the probes' own RATIFIED release, later than his v1 (see the
+            # constant). ON CONFLICT: `spine.releases` is INSERT-only, so the
+            # first fixture creates it and every later one finds it.
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'notice_templates',"
+                "'a witness (test fixture — ratified probes)','2020-01-01',"
+                "'ratified probe rows only, reached by pointer; dated before "
+                "his v1 so it is never in force') "
+                "ON CONFLICT DO NOTHING", (RATIFIED_PROBE_STORE,))
             cur.execute(
                 "INSERT INTO spine.notice_templates (release_id, template_id,"
                 " urgency_key, harm_correction, slots, body, authority, cite)"
                 " VALUES (%s,%s,%s,%s,%s,%s,'FOUNDER_RATIFIED',"
                 "'A45-RAT 2026-08-18') ON CONFLICT DO NOTHING",
-                (STORE, template_id, urgency, harm, slots, body))
+                (RATIFIED_PROBE_STORE, template_id, urgency, harm, slots,
+                 body))
+
+
+class AnUnresolvableSlotRefuses(_CardFixture):
+    """**THE RESOLVER SET IS CLOSED.** A future release that mints a slot this
+    build has no fact for must refuse the draft BY NAME — not render a brace,
+    and not quietly drop the slot.
+
+    **ITS OWN DATABASE, AND A45 IS WHY.** This witness drives
+    `select_and_fill`, which reads the release IN FORCE and cannot be told
+    another (a caller may not name the template — that is the function's
+    law). To be selected, the probe release must outrank his `v1`, which
+    means a LATER ratified release; and `spine.releases` is INSERT-only with
+    `ENABLE ALWAYS`, so once seated it would be in force for every later
+    witness in the class — every real draft would select a release with no
+    `ordinary.*` rows. It lived inside `SelectionAndFill` until 2026-08-20,
+    when his real v1 landed and the shadowing became real. Same pattern as
+    `NoLawfulWords`.
+    """
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES ('notice-templates/v-unknown-slot',"
+                "'notice_templates','a witness (test fixture)','2099-01-01',"
+                "'one row declaring a slot no resolver fills')")
+            cur.execute(
+                "INSERT INTO spine.notice_templates (release_id, template_id,"
+                " urgency_key, harm_correction, slots, body, authority, cite)"
+                " VALUES ('notice-templates/v-unknown-slot','probe.unknown-slot',"
+                "'routine',true,ARRAY['campus','weather'],"
+                "'hi {weather} — {campus}','FOUNDER_RATIFIED',"
+                "'A45-RAT 2026-08-18')")
+
+    def test_the_probe_release_is_the_one_in_force(self):
+        """The control: without it the refusal below could be the reader
+        never having found the fixture release."""
+        self.assertEqual(T_.release_in_force(self.conn),
+                         "notice-templates/v-unknown-slot")
+
+    def test_a_template_declaring_an_UNRESOLVABLE_slot_refuses(self):
+        with self.assertRaises(NoLawfulTemplate) as caught:
+            select_and_fill(self.conn, tenant_id=T, entities=[],
+                            urgency="routine", harm_correction=True)
+        self.assertIn("weather", str(caught.exception))
 
 
 class NoLawfulWords(_CardFixture):
@@ -1123,7 +1310,8 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
     """**A CANDIDATE RELEASE MAY NOT UN-SEAT RATIFIED WORDS.**
 
     The door's HIGH finding, and the shape of the defect matters: this is not
-    a corner case, it is **the next thing that happens after A45 returns.**
+    a corner case, it is **the next thing that happens after A45 returns —
+    and A45 RETURNED on 2026-08-20, so ① below is his REAL release.**
     He rules, `notice-templates/v1` lands FOUNDER_RATIFIED and goes in force.
     Then the second sitting is drafted — a `v2` of candidates, exactly as v0
     is today — and under a date-only order `v2` WON. Every sentence he had
@@ -1141,21 +1329,18 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
     def setUpClass(cls):
         super().setUpClass()
         with cls.conn.cursor() as cur:
-            # ① HIS release — ratified, and the LATEST at this point.
-            cur.execute(
-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
-                "ratified_at, note) VALUES ('notice-templates/v1',"
-                "'notice_templates','founder (A45)','2026-08-19','his')")
-            for urgency, harm in REACHABLE:
-                key = urgency or T_.UNCLASSIFIED
-                cur.execute(
-                    "INSERT INTO spine.notice_templates (release_id, "
-                    "template_id, urgency_key, harm_correction, slots, body, "
-                    "authority, cite) VALUES ('notice-templates/v1',%s,%s,%s,"
-                    "ARRAY['campus'],%s,'FOUNDER_RATIFIED',"
-                    "'A45-RAT 2026-08-19')",
-                    (f"his.{key}.{harm}", key, harm,
-                     f"his {key} sentence from {{campus}}"))
+            # ① HIS release — REAL since 2026-08-20. This class used to seat
+            #    a rehearsal `notice-templates/v1` here with invented bodies;
+            #    0104 now seats the real one (A45-RAT 2026-08-20) and the
+            #    rehearsal's name collided with it on the PK. The rehearsal
+            #    became the witness: nothing is seated for ①, and the
+            #    precondition is ASSERTED rather than manufactured.
+            cur.execute("SELECT count(*) FROM spine.notice_templates WHERE "
+                        "release_id = %s AND authority = 'FOUNDER_RATIFIED'",
+                        (RATIFIED_STORE,))
+            assert cur.fetchone()[0] == 7, (
+                "his v1 is not seated — 0104 did not apply, and this class "
+                "would be measuring a rehearsal")
             # ② THE NEXT CANDIDATE SITTING — later, and nobody has ruled it.
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
@@ -1214,7 +1399,9 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
         """End to end, because `release_in_force` returning the right string
         proves nothing on its own: the draft must select from his release and
         `render_body` must hand back his sentence — which it can only do if
-        the row it reached is FOUNDER_RATIFIED."""
+        the row it reached is FOUNDER_RATIFIED. Since 2026-08-20 "his
+        sentence" is the REAL one (0104, A45-RAT 2026-08-20), pinned in
+        `RATIFIED_BODIES`, not a rehearsal string."""
         # STATED, not inherited: the method above seats a v3 that would
         # legitimately displace v1, and it sorts after this one. If that ever
         # changes, this fails loudly here rather than somewhere downstream.
@@ -1230,11 +1417,13 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
             cur.execute("SELECT template_release, template_id FROM "
                         "spine.notices WHERE notice_id = %s", (notice,))
             release, template_id = cur.fetchone()
-        self.assertEqual(release, "notice-templates/v1")
-        self.assertEqual(template_id, "his.critical.False")
+        self.assertEqual(release, RATIFIED_STORE)
+        self.assertEqual(template_id, "ordinary.critical")
         self.assertEqual(
             render_body(self.conn, tenant_id=T, notice_id=notice),
-            f"his critical sentence from {CAMPUS}")
+            render(RATIFIED_BODIES["ordinary.critical"],
+                   {"campus": CAMPUS, "place": PLACE_LABEL}),
+            "a critical draft did not get HIS ratified sentence, rendered")
 
 class OnlyReader(unittest.TestCase):
     """**THE "ONLY MODULE THAT READS THE STORE" CLAIM, HELD BY A SCAN.**
