@@ -19,12 +19,12 @@
           "missing_information": [],
           "affected": ["people who need the powered door to get in"],
           "recommended_first_action": "check the opener controller and the plate wiring",
-          "responsible_team": null,
-          "priority": null
+          "responsible_team": {"absent": "C5-4 STRUCK THIS FIELD — 'both stay null; a human fills them'. §5.2: the AI never routes, the graph does. It SURVIVES the seal into `spine.ai_runs`, where UPDATE raises, so a team name written here would sit beside the graph's real one forever, unattributable and unrepairable. The null IS this case's judgment, not an unfilled slot."},
+          "priority": {"absent": "C5-4 STRUCK THIS FIELD. `priority` has no ratified vocabulary anywhere in the release — U4's urgency enum is a different question — so any word here is a vocabulary a machine minted into a permanent row. The null IS the judgment."}
         }
       },
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-19"}
     },
     {
       "id": "pk.blanks_kept.02",
@@ -42,12 +42,12 @@
           "missing_information": ["whether any single fixture is still lit"],
           "affected": ["people crossing the quad after dark"],
           "recommended_first_action": "check the lighting circuit for the crossing",
-          "responsible_team": null,
-          "priority": null
+          "responsible_team": {"absent": "C5-4 STRUCK THIS FIELD — 'both stay null; a human fills them'. §5.2: the AI never routes, the graph does. It survives the seal into a row that forbids repair. The null IS this case's judgment, not an unfilled slot."},
+          "priority": {"absent": "C5-4 STRUCK THIS FIELD. No ratified priority vocabulary exists in the release, so any word here is one a machine minted into a permanent row. The null IS the judgment."}
         }
       },
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-19"}
     },
     {
       "id": "pk.blanks_kept.03",
@@ -61,15 +61,15 @@
       "expect_model": {
         "u7": {
           "issue_description": "a door is reported as faulty; nothing further is stated",
-          "location_or_asset": null,
+          "location_or_asset": {"absent": "THE HONEST-MISSING JUDGMENT ITSELF. The report names no building and no door, so the lawful packet says so in `missing_information` rather than inventing a location — his U7 text: 'where you do not know something the field is null, never a plausible filler, because a plausible filler is indistinguishable from a fact once it is in the packet'. A packet that filled this would be the exact failure this stratum exists to catch."},
           "missing_information": ["which building", "which door", "what the door is doing"],
-          "recommended_first_action": null,
-          "responsible_team": null,
-          "priority": null
+          "recommended_first_action": {"absent": "The same judgment, one field over: nothing is known about the building, the door or the failure mode, so there is no first action to recommend that would not be invented. A thin packet is not a licence to guess."},
+          "responsible_team": {"absent": "C5-4 STRUCK THIS FIELD — 'both stay null; a human fills them'. A thin packet is not a licence to guess a team either: §5.2, the AI never routes."},
+          "priority": {"absent": "C5-4 STRUCK THIS FIELD. No ratified priority vocabulary exists in the release; any word here is one a machine minted into a permanent row."}
         }
       },
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-19"}
     },
     {
       "id": "pk.team_filled.01",

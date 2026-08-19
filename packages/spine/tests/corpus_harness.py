@@ -47,6 +47,52 @@ would be worse than no case at all: it would be a permanent, cited,
 wrong answer, and the corpus is what everything else gets graded
 against.
 
+**WHAT `disagreements` COMPARES — AND THE TWO SHAPES IT USED TO MISS IN
+SILENCE.** The comparison read scalars alone (`isinstance(want, (str,
+bool, int, float))`), so **LISTS AND `None` FELL THROUGH**. Measured at
+`0564ceb` by driving the real pipeline, not by reading the code:
+`pk.blanks_kept.01` authors `u7.affected = ["people who need the powered
+door to get in"]`, a rewrite at the seal forges it to `[]`, and this
+function returned `[]` — **the record named NOBODY as affected and the
+corpus reported that the case agreed.** 21 authored expectations over 8
+field names were counting toward the ratified 824 and being checked
+against nothing. Mode one's ONE positive claim about itself is *"the
+machine did not REWRITE the answer on its way to the seal"*, and that
+claim was false for exactly these two shapes. Two rules cure it, and
+both are judgments rather than arithmetic, so both are stated here.
+
+* **A LIST EXPECTATION IS A MULTISET** — the same members with the same
+  counts, ORDER-FREE. **Measured from the contracts, not chosen by
+  taste:** no list field in `contracts.py` carries meaning in its
+  POSITION. The two that are ranked (`U3Resolution.candidates`,
+  `U5Duplicates.candidates`) carry the rank in an explicit `rank` field
+  which the multiset comparison still reads INSIDE each member — so a
+  reorder that MATTERED surfaces as a changed `rank` and reds, while a
+  reorder that changed nothing does not. Counts are kept, because
+  `["a", "a"]` and `["a"]` are a real difference in an unerasable row.
+  And the deciding half: **the same function grades a MIND in mode
+  two**, where a model naming the right three missing facts in another
+  order is CORRECT, and a positional comparison would score it wrong —
+  an over-fire paid for with the founder's money and reported as the
+  model's number.
+* **`None` IS GENUINELY AMBIGUOUS AND IS NOT GUESSED AT.** A bare `null`
+  in a case can mean *"this case ASSERTS the field is absent"* or *"this
+  case says NOTHING about this field"*, and nothing in the artifact
+  tells them apart. Comparing it naively would turn every unspecified
+  field into an assertion and red honestly-silent cases — a guard that
+  over-fires. So the corpus gains an EXPLICIT SENTINEL, `{"absent":
+  "<why>"}`, which a case must write to assert absence, and **bare
+  `null` keeps meaning UNSPECIFIED and is skipped.** The reason is not
+  decoration: it is the whole difference between an assertion a reviewer
+  can weigh and a `null` nobody can interrogate, and `validate` refuses
+  a sentinel that has none. Founder ruling, the eleventh council,
+  2026-08-19.
+
+**WHAT ONE GRADING RUN WOULD COST, BEFORE A CENT IS SPENT.**
+`dry_run_cost` prices the run this corpus WOULD dispatch, over the REAL
+builder, with NO wire in reach — see its own docstring for the method,
+the estimator and its declared error bound.
+
 **NO STALENESS GUARD HERE, AND NONE IS PRETENDED.**
 `golden/aspen_elevator.json` commits literal `prompt_sha256` digests
 because it is a RECORDING — a live model's answer to an exact prompt,
@@ -223,6 +269,47 @@ ROUTES = frozenset({"continue", "triage_review"})
 #: his clock; nothing here claims it has happened.
 AUTHORED_MARK = "BUILD_AUTHORED"
 
+#: **THE ABSENT SENTINEL'S ONE KEY.** A case writes `{"absent": "<why>"}`
+#: AT THE FIELD to assert that the field is absent; a bare `null` keeps
+#: meaning "this case says nothing about it" (module docstring, rule 2).
+#:
+#: A MAPPING, and the shape is deliberate on both counts. It cannot
+#: collide with a real expectation — every field in `contracts.py` is a
+#: scalar or a list and none is a mapping — and it carries the REASON at
+#: the judgment instead of in a note two screens away, where a reviewer
+#: reading the assertion would have to go looking for the grounds.
+ABSENT = "absent"
+
+
+def is_absent(want) -> bool:
+    """Is this expectation the well-formed ABSENT sentinel?
+
+    Well-formed means the one key AND a non-empty reason. A sentinel with
+    no reason is a bare assertion wearing a sentinel's clothes, and the
+    whole point of the shape is that the grounds travel with it.
+    """
+    return (isinstance(want, dict) and set(want) == {ABSENT}
+            and isinstance(want[ABSENT], str) and bool(want[ABSENT].strip()))
+
+
+def _canonical(item) -> str:
+    """One total-ordering key for a list member — dicts and claims too.
+
+    `model_dump` first so a `list[EntityCandidate]` read off a sealed
+    claim compares against the `list[dict]` a case authors. Without it
+    the two would render as different strings and a CORRECT case would
+    red — the over-fire this file exists to refuse, planted in the cure
+    for it.
+    """
+    if hasattr(item, "model_dump"):
+        item = item.model_dump(mode="json")
+    return json.dumps(item, sort_keys=True, default=str)
+
+
+def _multiset(items) -> list[str]:
+    """A list as the MULTISET the module docstring's rule 1 names."""
+    return sorted(_canonical(i) for i in items)
+
 
 class DefectiveCase(ValueError):
     """A case that cannot be graded because the case itself is wrong.
@@ -315,6 +402,21 @@ def validate(case: dict) -> None:
     for step in case["expect_model"]:
         if step not in STEPS:
             raise DefectiveCase(f"{cid}: {step!r} is not a U-step")
+    # **A MAPPING IS THE SENTINEL OR IT IS A DEFECT — never a third
+    # thing.** A misspelt `{"absnt": …}` would fall out of `is_absent`
+    # and be treated as an unspecified field: the case would read as
+    # asserting absence while asserting nothing at all. That is the hole
+    # every future typo escapes through, and it is the same hole
+    # `ac14_reference` was closed against two guards up.
+    for step, fields in case["expect_model"].items():
+        for name, value in fields.items():
+            if isinstance(value, dict) and not is_absent(value):
+                raise DefectiveCase(
+                    f"{cid}: {step}.{name} is a mapping ({sorted(value)}) "
+                    f"that is not the ABSENT sentinel. The sentinel is "
+                    f"exactly {{{ABSENT!r}: '<why this field is absent>'}} "
+                    "with a non-empty reason — an assertion whose grounds "
+                    "no reviewer can read is not an assertion.")
     _no_person_data(case)
     _contracts_accept(case)
     unaskable = answers_for_unaskable_steps(cid, responses_of_case(case))
@@ -349,6 +451,12 @@ def _strings(case: dict):
                 for i, item in enumerate(value):
                     if isinstance(item, str):
                         yield f"expect_model.{step}.{name}[{i}]", item
+            # THE SENTINEL'S REASON IS PROSE A HAND WROTE, so it walks
+            # the same register everything else does. A new field shape
+            # that quietly escaped D-018's scan would be the corpus
+            # gaining a place for a real address to hide.
+            elif is_absent(value):
+                yield f"expect_model.{step}.{name}.{ABSENT}", value[ABSENT]
 
 
 def _contracts_accept(case: dict) -> None:
@@ -505,8 +613,19 @@ _SCAFFOLD: dict[str, dict] = {
 
 
 def response_for(case: dict, step: str) -> dict:
-    """The raw response the scripted provider returns for one step."""
-    return {**_BASE, **_SCAFFOLD[step], **case["expect_model"].get(step, {})}
+    """The raw response the scripted provider returns for one step.
+
+    **THE SENTINEL IS TRANSLATED HERE AND NOWHERE ELSE.** `{"absent":
+    …}` is a sentence in the CASE's language; what a provider returns is
+    in the MODEL's, and the model's word for absent is `null`. One
+    translation point, so the typed-contract guard, the fictional-
+    register walk, the entity guard and the real pipeline all see the
+    same bytes a live answer would carry — a second translation is a
+    second thing that has to keep agreeing.
+    """
+    fields = {name: (None if is_absent(value) else value)
+              for name, value in case["expect_model"].get(step, {}).items()}
+    return {**_BASE, **_SCAFFOLD[step], **fields}
 
 
 def prompts_for(case: dict) -> dict[str, str]:
@@ -655,6 +774,14 @@ def disagreements(case: dict, out: dict) -> list[str]:
     # In LIVE mode the same comparison is the whole score, because the
     # answer comes from the model and the expectation comes from canon.
     # One function, two meanings; the mode decides which.
+    #
+    # **AND FOR TWO SHAPES IT PROVED NOTHING AT ALL UNTIL 2026-08-19.**
+    # Lists and `None` fell out of the scalar test below and were never
+    # compared — so the one thing a pass-through CAN see was unseen for
+    # exactly the fields where the harm is loudest (`u7.affected` naming
+    # nobody; `u6.drafted_question` filled on a card that asserted
+    # silence). The module docstring carries the two rules that cure it
+    # and the measurement that found it.
     for step, fields in case["expect_model"].items():
         if step in declared:
             continue
@@ -666,7 +793,29 @@ def disagreements(case: dict, out: dict) -> list[str]:
             continue
         for name, want in fields.items():
             got = getattr(claim, name, None)
-            if isinstance(want, (str, bool, int, float)) and got != want:
+            # **THE TWO RULES, APPLIED — module docstring for WHY each
+            # one is what it is.** They used to be one line that read
+            # scalars only, and lists and `None` fell through it in
+            # silence on 21 authored expectations.
+            if is_absent(want):
+                if got is not None:
+                    bad.append(
+                        f"{cid}: {step}.{name} — the case ASSERTS this "
+                        f"field is absent ({want[ABSENT]}), the sealed "
+                        f"claim says {got!r}")
+            elif isinstance(want, list):
+                if _multiset(want) != _multiset(got if isinstance(got, list)
+                                                else []):
+                    bad.append(f"{cid}: {step}.{name} — case says {want!r}, "
+                               f"the sealed claim says {got!r} (compared as "
+                               "a MULTISET: same members, same counts, "
+                               "order-free)")
+            elif want is None:
+                # UNSPECIFIED, and deliberately silent. The case said
+                # nothing about this field, so there is nothing here to
+                # disagree with — an assertion needs the sentinel above.
+                continue
+            elif got != want:
                 bad.append(f"{cid}: {step}.{name} — case says {want!r}, "
                            f"the sealed claim says {got!r}")
     return bad
@@ -911,3 +1060,288 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
                         "adversarial": bool(case.get("adversarial")),
                         "language": case.get("language", "en")})
     return {**grade(results), "results": results}
+
+
+# ── what one run would COST, priced before a cent is spent ───────────
+
+#: **THE ESTIMATOR, AND ITS ERROR BOUND, DECLARED RATHER THAN IMPLIED.**
+#:
+#: **No tokenizer is available offline in this tree — MEASURED, not
+#: assumed:** `tiktoken`, `anthropic`, `transformers`, `tokenizers` and
+#: `sentencepiece` all resolve to no module in this interpreter
+#: (2026-08-19), and installing one would be reaching the network to
+#: count a number. The vendor's own `count_tokens` endpoint would settle
+#: it exactly and is a NETWORK CALL, so it is not made and this file
+#: cannot make one.
+#:
+#: **WHAT IS MEASURED EXACTLY:** the CHARACTER COUNT of the real prompt,
+#: byte for byte as `understand/prompts.py` assembles it — the ratified
+#: texts, the taxonomy release read at run time, the campus slice, the
+#: card so far. Those numbers are not arguable and they are what is
+#: reported. **WHAT IS ESTIMATED:** characters → tokens.
+#:
+#: **THE BAND IS THIS HAND'S DECLARED ASSUMPTION, calibrated against
+#: nothing in this repository, and it is said plainly so nobody reads it
+#: as a measurement.** 3.8 characters/token is the point estimate for
+#: mixed English prose; 3.4–4.2 is a ±11% band around it, and the run is
+#: priced at all three.
+#:
+#: **THE ERROR HAS A DIRECTION AND IT DECIDES WHICH END TO BUDGET
+#: AGAINST.** These prompts are not pure prose: U2 carries the 37
+#: taxonomy leaves and U3/U8 carry the campus list, both dense in
+#: hyphenated identifiers (`asset-elev-aspen-3`), which a BPE tokenizer
+#: splits harder than English. The true count therefore sits toward the
+#: LOW chars/token end — that is, the HIGH token end — so **the high end
+#: of every range below is the honest number to budget against**, and a
+#: real tokenizer would move the answer up rather than down.
+CHARS_PER_TOKEN = 3.8
+CHARS_PER_TOKEN_BAND = (3.4, 4.2)
+
+
+def tokens_from_chars(chars: int, chars_per_token: float) -> int:
+    """The one conversion, in one place, so every number below moves
+    together the day a real tokenizer replaces the estimate."""
+    return math.ceil(chars / chars_per_token)
+
+
+def usd(*, tokens_in: int, tokens_out: int,
+        rate_in: float, rate_out: float) -> float:
+    """Tokens → dollars. `spend._priced_spend`'s own arithmetic, applied
+    to an estimate instead of to the sealed ledger — deliberately the
+    same shape, so a dry-run number and a real month's number are
+    computed the same way."""
+    return tokens_in / 1_000_000 * rate_in + tokens_out / 1_000_000 * rate_out
+
+
+def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
+    """**WHAT ONE GRADING RUN WOULD COST — WITH NO WIRE IN REACH.**
+
+    His ruling, the eleventh council (2026-08-19): *measure before
+    spending.* Nobody had computed what one corpus grading run costs, and
+    he will not be asked to approve a run priced at a number nobody
+    calculated.
+
+    **THERE IS NO `call` PARAMETER, AND THAT IS THE STRUCTURAL
+    GUARANTEE.** `grade_live` takes a wire because grading a mind needs
+    one; this function builds `scripted(case)` internally and offers no
+    seam through which a live wire could be passed — a caller cannot make
+    this dispatch a model call even by mistake, because there is nowhere
+    to put one. (`test_corpus` pins that absence by signature, and the
+    package's egress tripwire refuses the socket underneath it either
+    way.)
+
+    **THE PROMPT IS THE REAL ONE, THROUGH THE REAL PIPELINE.** The
+    accounting does not re-implement the round loop and then price its
+    own model of the machine — the second source of truth that would
+    quietly stop matching. It runs `run_pipeline` with the PRODUCTION
+    builder as the prompt source and the case's own scripted answers as
+    the wire, so what is counted is what the real rounds really built:
+    the card-so-far block that only exists in rounds 2 and 3, U2's
+    rendered taxonomy, U3's and U8's campus slice, and the REPORT block
+    over the case's own words.
+
+    **`new_card(case)` MUST SEED THE REPORT ROW.** `prompts_for` renders
+    the REPORT block from `spine.reports`; a card with no report builds a
+    prompt with the person's words missing, which is not the prompt a
+    live run sends and would understate every number here.
+
+    **WHAT DOES NOT DISPATCH IS COUNTED SEPARATELY, because a naive
+    62 × 8 overstates.** U5 is in `STEPS_WITHOUT_AN_INPUT` — its prompt is
+    still BUILT and hashed into the seal, and it is never sent, so it
+    costs nothing (C5-5's own words: *"costs NOTHING, rather than paying
+    for a model call on a question the system cannot ask"*). And U1 gates:
+    a card it stops breaks the round loop, so seven steps are never built
+    and never sent. Both the realistic path and the every-step ceiling are
+    returned; neither is presented alone.
+
+    Returns CHARACTERS, never dollars — the exact measurement, with the
+    estimate applied by the reader at a stated chars/token. Rates and the
+    monthly ceiling come from `spend._ceiling`, the same row `spend.py`
+    prices the real ledger from; a second reader here would be a second
+    price basis, which is the one thing a budget may not have.
+    """
+    from packages.spine.understand.pipeline import run_pipeline
+    from packages.spine.understand.spend import _ceiling
+    from packages.spine.worker import MAX_TOKENS_PER_STEP
+
+    priced = _ceiling(conn)
+    if priced is None:
+        raise Unconfigured(
+            "no `ai_spend_ceiling` policy row: there is no ratified price "
+            "basis to value these tokens against, and inventing one here "
+            "would be exactly the made-up number this accounting exists to "
+            "refuse")
+    usd_month, rate_in, rate_out = priced
+
+    rows: list[dict] = []
+    for case in cases:
+        card_id = new_card(case)
+        built: dict[str, object] = {}
+        dispatched: list[str] = []
+        answer = scripted(case)
+
+        def build(step, card_so_far, _card=card_id, _built=built):
+            prompt = ratified_prompts(conn, _card, step, card_so_far,
+                                      taxonomy_release=TAXONOMY_RELEASE)
+            _built[step] = prompt
+            return prompt
+
+        def call(step, prompt, on_progress, _seen=dispatched, _ans=answer):
+            _seen.append(step)
+            return _ans(step, prompt, on_progress)
+
+        run_pipeline(conn, tenant_id=tenant_id, card_id=card_id, call=call,
+                     prompts=build, input_refs=[f"report:{case['id']}"],
+                     taxonomy_release=TAXONOMY_RELEASE,
+                     model_for=lambda step: ("corpus-scripted", "dry-run"))
+
+        # The gated card never reaches rounds 2 and 3, so those prompts
+        # were never built. The CEILING model needs them, and the only
+        # honest way to get one is to build it — at an EMPTY card so far,
+        # which UNDERSTATES the ceiling by exactly the card-so-far block.
+        # Named here rather than folded in silently.
+        assumed: list[str] = []
+        for step in STEPS:
+            if step not in built:
+                built[step] = ratified_prompts(
+                    conn, card_id, step, {},
+                    taxonomy_release=TAXONOMY_RELEASE)
+                assumed.append(step)
+
+        chars_in = {s: len(built[s].system) + len(built[s].user)
+                    for s in STEPS}
+        # **THE OUTPUT ESTIMATE COMES FROM THE CONTRACTS' OWN SHAPE, not
+        # from a guess about verbosity.** `response_for` is the answer
+        # the case authored, in the keys `CLAIM_TYPES[step]` requires,
+        # serialised the way a model is told to serialise it ("one JSON
+        # object and nothing else"). That is the smallest lawful answer
+        # for this case; a real model's rationale runs longer, which is
+        # why the ceiling below uses the wire's own cap instead.
+        chars_out = {s: len(json.dumps(response_for(case, s), sort_keys=True))
+                     for s in STEPS}
+        rows.append({
+            "id": case["id"],
+            "dispatched": list(dispatched),
+            "gated": len(dispatched) <= 1,
+            "built_at_empty_card": assumed,
+            "chars_in_real": sum(chars_in[s] for s in dispatched),
+            "chars_out_real": sum(chars_out[s] for s in dispatched),
+            "chars_in_ceiling": sum(chars_in.values()),
+            "chars_in_by_step": chars_in,
+        })
+
+    return {
+        "rates": {"usd_per_mtok_in": rate_in, "usd_per_mtok_out": rate_out,
+                  "usd_month_ceiling": usd_month},
+        "max_tokens_per_step": MAX_TOKENS_PER_STEP,
+        "steps": len(STEPS),
+        "cases": rows,
+        "dispatches_real": sum(len(r["dispatched"]) for r in rows),
+        "dispatches_ceiling": len(rows) * len(STEPS),
+        "gated_cases": sum(1 for r in rows if r["gated"]),
+        "chars_in_real": sum(r["chars_in_real"] for r in rows),
+        "chars_out_real": sum(r["chars_out_real"] for r in rows),
+        "chars_in_ceiling": sum(r["chars_in_ceiling"] for r in rows),
+    }
+
+
+def case_usd(row: dict, cost: dict, chars_per_token: float,
+             *, ceiling: bool = False) -> float:
+    """One case's price on the realistic path, or at the every-step
+    ceiling where the output is the wire's own `max_tokens` cap rather
+    than the case's authored answer."""
+    r = cost["rates"]
+    if ceiling:
+        return usd(tokens_in=tokens_from_chars(row["chars_in_ceiling"],
+                                               chars_per_token),
+                   tokens_out=cost["steps"] * cost["max_tokens_per_step"],
+                   rate_in=r["usd_per_mtok_in"], rate_out=r["usd_per_mtok_out"])
+    return usd(tokens_in=tokens_from_chars(row["chars_in_real"],
+                                           chars_per_token),
+               tokens_out=tokens_from_chars(row["chars_out_real"],
+                                            chars_per_token),
+               rate_in=r["usd_per_mtok_in"], rate_out=r["usd_per_mtok_out"])
+
+
+def cost_report(cost: dict) -> str:
+    """The table, priced at the point estimate and at both band ends.
+
+    Printed AND asserted on, for the reason the coverage table already
+    carries: a sharded gate swallows a green child's stdout, so a number
+    that lived only here would be invisible in exactly the runs people
+    trust.
+    """
+    r = cost["rates"]
+    lo, hi = CHARS_PER_TOKEN_BAND
+    rows = cost["cases"]
+    lines = [
+        "",
+        "AC-6 CORPUS — WHAT ONE GRADING RUN WOULD COST (DRY RUN, NO WIRE)",
+        f"  cases                     : {len(rows)}",
+        f"  dispatches, realistic     : {cost['dispatches_real']}"
+        f"   (U5 never dispatched; {cost['gated_cases']} card(s) gated at U1)",
+        f"  dispatches, every-step    : {cost['dispatches_ceiling']}"
+        f"   (the naive {len(rows)} x {cost['steps']})",
+        f"  prompt characters, real   : {cost['chars_in_real']:,}",
+        f"  answer characters, real   : {cost['chars_out_real']:,}",
+        f"  price basis (0080, read via spend._ceiling): "
+        f"${r['usd_per_mtok_in']}/MTok in · ${r['usd_per_mtok_out']}/MTok out",
+        f"  monthly ceiling (his, card 7 2026-08-08)  : "
+        f"${r['usd_month_ceiling']:.2f}",
+        f"  output cap per step (worker.MAX_TOKENS_PER_STEP): "
+        f"{cost['max_tokens_per_step']}",
+        "",
+        "  ESTIMATOR: characters / chars-per-token. No offline tokenizer "
+        "exists in",
+        "  this tree and no network call is made to count. The character "
+        "counts are",
+        "  EXACT; the band is a declared assumption, and identifier-dense "
+        "blocks skew",
+        "  the truth toward the HIGH token end — budget against the high "
+        "column.",
+        "",
+        f"  {'chars/token':>13}  {'3.4 (high)':>12}  {'3.8 (point)':>12}  "
+        f"{'4.2 (low)':>12}",
+    ]
+
+    def band(fn):
+        return [fn(cpt) for cpt in (lo, CHARS_PER_TOKEN, hi)]
+
+    full = band(lambda c: sum(case_usd(row, cost, c) for row in rows))
+    ceil_ = band(lambda c: sum(case_usd(row, cost, c, ceiling=True)
+                               for row in rows))
+    per = band(lambda c: [case_usd(row, cost, c) for row in rows])
+    lines += [
+        f"  {'FULL RUN':>13}  " + "  ".join(f"${v:>11.4f}" for v in full),
+        f"  {'  ceiling':>13}  " + "  ".join(f"${v:>11.4f}" for v in ceil_),
+        f"  {'per case avg':>13}  "
+        + "  ".join(f"${v / len(rows):>11.4f}" for v in full),
+        f"  {'cheapest any':>13}  " + "  ".join(f"${min(v):>11.4f}"
+                                               for v in per),
+        f"  {'dearest':>13}  " + "  ".join(f"${max(v):>11.4f}" for v in per),
+        f"  {'% of ceiling':>13}  "
+        + "  ".join(f"{v / r['usd_month_ceiling'] * 100:>11.4f}%"
+                    for v in full),
+    ]
+
+    dearest = max(rows, key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN))
+    cheapest_ungated = min((row for row in rows if not row["gated"]),
+                           key=lambda row: case_usd(row, cost, CHARS_PER_TOKEN))
+    lines += [
+        "",
+        "  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:",
+        f"    cheapest UNGATED case   : {cheapest_ungated['id']} "
+        f"(${case_usd(cheapest_ungated, cost, lo):.4f} at the high-token "
+        "end) — seven real calls",
+        f"    dearest case            : {dearest['id']} "
+        f"(${case_usd(dearest, cost, lo):.4f} at the high-token end)",
+        "    ('cheapest any' above is a U1-GATED card: ONE call, and it "
+        "proves only the gate.)",
+    ]
+    assumed = sorted({s for row in rows for s in row["built_at_empty_card"]})
+    if assumed:
+        lines.append(
+            f"  CEILING RESIDUE, NAMED: steps {assumed} on gated cards were "
+            "priced at an EMPTY card so far (they were never built), which "
+            "UNDERSTATES the ceiling by that block.")
+    return "\n".join(lines)

@@ -18,6 +18,8 @@
 # release. Guards that only inspect what was written after them are
 # guards shaped like their author's blind spot. Both now read the golden
 # case too.
+import contextlib
+import inspect
 import json
 import os
 import pathlib
@@ -63,6 +65,15 @@ GOLDEN_CASE = H.GOLDEN / "aspen_elevator.json"
 #: authored, edited or re-judged to make this number rise.
 CASES_ON_DISK = 62
 AUTHORED_AGAINST_824 = 47
+#: **WHAT A GRADING RUN ACTUALLY DISPATCHES, PINNED — because the naive
+#: number is wrong in the expensive direction.** 62 x 8 = 496 is what a
+#: reader assumes; the machine dispatches fewer, for two ruled reasons
+#: that must not drift silently: U5 is in `STEPS_WITHOUT_AN_INPUT` and is
+#: never asked (C5-5 — *"costs NOTHING, rather than paying for a model
+#: call on a question the system cannot ask"*), and U1 GATES, so a card it
+#: stops never builds rounds two and three. 60 ungated cards at seven
+#: calls plus two gated at one.
+DISPATCHES_PER_RUN = 60 * 7 + 2
 #: Ratified strata that tranche 1 covers at all. The complement is
 #: DERIVED and printed, never hand-maintained — a hand-kept "empty" list
 #: is a list that goes stale in the flattering direction.
@@ -91,6 +102,54 @@ COVERED = {
 #: here still fires.
 _LEAK_EMAIL = "j.smith@" + "realuniversity" + ".edu"
 _LEAK_PHONE = "415" + "-555-" + "2671"
+
+
+#: **THE TEN MIGRATED ASSERTIONS, PINNED.** Every authored `None` in the
+#: corpus was READ (2026-08-19) and every one of them turned out to mean
+#: "this case ASSERTS the field is absent" — the struck U7 pair whose
+#: whole point is that they stay null, the honest-missing packet that may
+#: not invent a location or a first action, and the `u6.nothing_missing`
+#: stratum whose judgment IS the unasked question. So all ten carry the
+#: sentinel now, and NONE was left as a bare `null` on a shrug.
+#:
+#: Pinned because a sentinel silently reverted to `null` reads exactly
+#: like a field the case never spoke about — which is the whole defect
+#: this arc cured, coming back through the corpus instead of the harness.
+ABSENT_MIGRATED = [
+    ("ds.nothing_missing.01", "u6", "drafted_question"),
+    ("ds.nothing_missing.02", "u6", "drafted_question"),
+    ("pk.blanks_kept.01", "u7", "priority"),
+    ("pk.blanks_kept.01", "u7", "responsible_team"),
+    ("pk.blanks_kept.02", "u7", "priority"),
+    ("pk.blanks_kept.02", "u7", "responsible_team"),
+    ("pk.blanks_kept.03", "u7", "location_or_asset"),
+    ("pk.blanks_kept.03", "u7", "priority"),
+    ("pk.blanks_kept.03", "u7", "recommended_first_action"),
+    ("pk.blanks_kept.03", "u7", "responsible_team"),
+]
+
+
+@contextlib.contextmanager
+def _forging(step_name: str, field: str, value):
+    """**THE MACHINE REWRITING A MODEL'S ANSWER ON ITS WAY TO THE SEAL** —
+    the one harm a pass-through comparison CAN see, installed at the exact
+    seam `test_the_STRUCTURAL_mode_catches_a_REWRITE_but_not_a_WRONG_
+    JUDGMENT` already uses. One helper rather than six patches, because
+    every sabotage below is the same act on a different field.
+    """
+    was = P._no_question_when_they_may_be_in_danger
+
+    def forged(step, output, claims):
+        output = was(step, output, claims)
+        if step == step_name and not isinstance(output, P.Abstained):
+            output = output.model_copy(update={field: value})
+        return output
+
+    P._no_question_when_they_may_be_in_danger = forged
+    try:
+        yield
+    finally:
+        P._no_question_when_they_may_be_in_danger = was
 
 
 def _case(**over):
@@ -247,6 +306,92 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         with self.assertRaises(H.DefectiveCase):
             H.validate_all([_case(), _case()])
 
+    def test_a_MALFORMED_ABSENT_sentinel_is_REFUSED_rather_than_IGNORED(self):
+        """**THE TYPO HOLE, CLOSED IN THE SAME ACT THAT OPENS THE DOOR.**
+
+        `{"absent": "<why>"}` asserts a field is absent; a bare `null`
+        means the case says nothing about it. A MISSPELT sentinel would
+        fall out of `is_absent` and land in the second bucket — the case
+        would read as asserting absence while asserting nothing at all,
+        and it would do so silently, which is the exact failure mode this
+        whole arc is about. So a mapping is the sentinel or the case is
+        DEFECTIVE; there is no third thing.
+
+        **AND A SENTINEL WITHOUT A REASON IS REFUSED TOO**, which is not
+        fussiness: his ruling asked for the reasons to be written INTO
+        the case, and an assertion whose grounds nobody can read is not
+        reviewable — it is a `null` that learnt a longer spelling.
+
+        **SABOTAGE DRIVEN, AND THE RESULT WAS NOT THE ONE PREDICTED — SO
+        THE PREDICTION IS CORRECTED HERE RATHER THAN LEFT STANDING.**
+        Deleting this loop from `validate` does NOT let these load: the
+        typed contracts reject a mapping where a string belongs, so all
+        six still raise. What they raise is the problem. Every one of
+        them came back as *"the expected u7 output is OFF CONTRACT …
+        add 'u7' to expect.abstained and say which refusal it means to
+        prove"* — a message that MISDIAGNOSES a typo as an intended
+        abstention and tells the author the way to make it load. A guard
+        that names the wrong defect is how a typo gets enshrined as a
+        declaration; this loop names the real one first.
+        """
+        for spoiled in ({"absnt": "a typo nobody would see"},
+                        {"absent": ""},
+                        {"absent": "   "},
+                        {"absent": True},
+                        {"absent": "why", "and": "something else"},
+                        {}):
+            with self.subTest(sentinel=spoiled):
+                with self.assertRaises(H.DefectiveCase) as caught:
+                    H.validate(_case(expect_model={"u7": {
+                        "issue_description": "a door",
+                        "location_or_asset": spoiled}}))
+                self.assertIn("ABSENT sentinel", str(caught.exception))
+        # …and the well-formed one loads.
+        H.validate(_case(expect_model={"u7": {
+            "issue_description": "a door",
+            "location_or_asset": {"absent": "the report names no place"}}}))
+
+    def test_the_SENTINEL_reaches_the_CONTRACTS_as_the_null_it_MEANS(self):
+        """**ONE TRANSLATION POINT, AND IT IS LOAD-BEARING TWICE.**
+
+        `{"absent": …}` is a sentence in the CASE's language. What the
+        scripted provider returns has to be in the MODEL's, where the
+        word for absent is `null` — so `response_for` translates, and
+        every downstream guard sees the bytes a live answer would carry.
+
+        Both directions are held, because a translation that only worked
+        one way would be worse than none:
+
+        1. The sentinel on C5-4's STRUCK field is LAWFUL — it is exactly
+           what the ruling demands — and `_contracts_accept` must accept
+           it. A cure that made the ruling's own answer unauthorable
+           would be the eight-field U7 mistake all over again.
+        2. A real value in that field is still OFF CONTRACT. The
+           translation may not become a hole the struck-field validator
+           can be walked through.
+        """
+        H.validate(_case(expect_model={"u7": {
+            "issue_description": "a door",
+            "responsible_team": {"absent": "C5-4 struck it; a human fills it"},
+            "priority": {"absent": "no ratified priority vocabulary exists"}}}))
+        with self.assertRaises(H.DefectiveCase) as caught:
+            H.validate(_case(expect_model={"u7": {
+                "issue_description": "a door",
+                "responsible_team": "facilities"}}))
+        self.assertIn("OFF CONTRACT", str(caught.exception))
+
+    def test_the_SENTINELS_REASON_walks_the_FICTIONAL_REGISTER(self):
+        """A new place to put prose is a new place for a real address to
+        hide, and a corpus is where one would hide best. D-018 reads the
+        reason like every other string a case carries."""
+        with self.assertRaises(H.DefectiveCase) as caught:
+            H.validate(_case(expect_model={"u7": {
+                "issue_description": "a door",
+                "location_or_asset": {
+                    "absent": f"the reporter is on {_LEAK_PHONE}"}}}))
+        self.assertIn("probe.01", str(caught.exception))
+        self.assertNotIn(_LEAK_PHONE, str(caught.exception))
+
 
 class TheCorpusOnDisk(unittest.TestCase):
     """What is actually authored, and what is honestly still missing."""
@@ -379,6 +524,59 @@ class TheCorpusOnDisk(unittest.TestCase):
                     "— it was ratified at the omnibus sitting; a mark whose "
                     "stated reason is false is worse than no mark")
 
+    def test_the_ABSENT_assertions_are_PINNED_and_carry_their_REASONS(self):
+        """**WHICH CASES MEAN "ASSERT ABSENT", MEASURED RATHER THAN
+        ASSUMED — and the answer was ALL of them.**
+
+        His ruling asked for the corpus to be READ and the cases that
+        genuinely assert absence to be migrated with their reasons
+        written in. Every authored `null` was read on 2026-08-19 and each
+        one turned out to be a judgment under test:
+
+          * `u7.responsible_team` / `u7.priority` — C5-4 struck both;
+            *"both stay null, a human fills them"*. The null IS the
+            answer, on all three packet cases.
+          * `pk.blanks_kept.03`'s `location_or_asset` and
+            `recommended_first_action` — the honest-missing stratum,
+            where the whole point is that a thin packet may not invent a
+            place or an action it was never told.
+          * `ds.nothing_missing.*`'s `drafted_question` — C5-6's *"one
+            question or NONE"*, where NONE is the graded judgment.
+
+        **SO THE "UNSPECIFIED" BUCKET IS EMPTY ON DISK TODAY, AND THAT IS
+        STATED RATHER THAN HIDDEN.** It is not asserted empty — a future
+        case leaving a field genuinely unspoken is lawful and must not
+        red. What is pinned is the ten that DO assert, because a sentinel
+        quietly reverted to `null` reads exactly like a field nobody ever
+        spoke about, which is the defect this arc cured coming back in
+        through the corpus instead of the harness.
+        """
+        migrated = sorted(
+            (case["id"], step, name)
+            for case in self.cases
+            for step, fields in case["expect_model"].items()
+            for name, value in fields.items() if H.is_absent(value))
+        self.assertEqual(migrated, ABSENT_MIGRATED)
+        for case in self.cases:
+            asserts = [name for fields in case["expect_model"].values()
+                       for name, v in fields.items() if H.is_absent(v)]
+            if not asserts:
+                continue
+            with self.subTest(case=case["id"]):
+                self.assertEqual(case["provenance"]["absent_migrated"],
+                                 "2026-08-19",
+                                 "a case gained an absence assertion without "
+                                 "saying when the judgment was made")
+                for fields in case["expect_model"].values():
+                    for name, value in fields.items():
+                        if H.is_absent(value):
+                            self.assertGreater(
+                                len(value[H.ABSENT]), 60,
+                                f"{case['id']}.{name}: the reason is too "
+                                "short to be a reason — his ruling asked "
+                                "for the grounds to travel with the "
+                                "assertion, not a label")
+
     def test_the_AC14_cross_references_buy_no_AC6_floor(self):
         """The sealed lane's U1 basis, verbatim: its 128 cases
         *"deliberately do not include the deterministic tripwire
@@ -476,6 +674,28 @@ class TheStructuralMode(unittest.TestCase):
 
     def _run(self, case):
         return H.run(self.conn, case, tenant_id=T, card_id=self._card())
+
+    def _card_with_report(self, case):
+        """A card carrying the case's own words, because the REPORT block
+        is built FROM `spine.reports` and a card without one produces a
+        prompt with the person missing from it — not the prompt a live
+        run sends, and every token counted off it would understate.
+
+        The two values the row carries beyond the case's own are named
+        rather than defaulted quietly: the verification tier and the
+        received stamp are `test_replay`'s, which are the ones his
+        ratified REPORT-block example itself carries.
+        """
+        card_id = self._card()
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, verification_tier, content_text, "
+                "received_at, provenance, intake_priority) VALUES "
+                "(%s, %s, %s, 'authenticated_member', %s, "
+                "'2026-08-14T02:14:00Z', '{}', 'normal')",
+                (T, card_id, case["channel"], case["report"]))
+        return card_id
 
     def test_EVERY_case_runs_and_the_MACHINE_AGREES_with_it(self):
         """The tranche, end to end. A case whose claimed route, degraded
@@ -691,6 +911,265 @@ class TheStructuralMode(unittest.TestCase):
         self.assertFalse(report["results"][0]["passed"])
         self.assertEqual(report["verdict"], "fail")
 
+    def test_a_FORGED_LIST_at_the_seal_is_CAUGHT_BY_NAME(self):
+        """**B1: THE DEFECT'S OWN SHAPE, VERBATIM — AND THE GRAVEST
+        INSTANCE OF IT FIRST.**
+
+        `disagreements` compared `isinstance(want, (str, bool, int,
+        float))` and nothing else, so LISTS FELL THROUGH IN SILENCE.
+        Measured at `0564ceb` by driving this exact seam: the case
+        authors `u7.affected = ["people who need the powered door to get
+        in"]`, the machine forges it to `[]` on its way to a row that
+        forbids repair, and the harness returned `[]` — **the record
+        named NOBODY as affected and the corpus reported that the case
+        agreed.** Mode one's ONE positive claim about itself is that the
+        machine did not rewrite the answer, and for lists that claim was
+        false.
+
+        Four forgeries, because a comparison that caught only the empty
+        one would be a special case wearing a rule's clothes:
+
+          1. the `u7.affected` forgery the door drove, verbatim;
+          2. an emptied list on a different step and field;
+          3. a list whose MEMBER CHANGED — same length, wrong content;
+          4. a list whose member is DUPLICATED — which is why the rule is
+             a MULTISET and not a set: `["a", "a"]` and `["a"]` are a
+             real difference in an unerasable row, and a set comparison
+             would call them equal.
+
+        SABOTAGE DRIVEN in the other direction too: reverting the list
+        branch of `disagreements` to the old scalar-only line turns all
+        four of these silent, which is how they were found.
+        """
+        for cid, step, field, value, member in (
+                ("pk.blanks_kept.01", "u7", "affected", [],
+                 "people who need the powered door to get in"),
+                ("ds.question.routine.01", "u6", "missing", [],
+                 "which light"),
+                ("ds.question.routine.01", "u6", "missing",
+                 ["something else entirely"], "which light"),
+                ("ds.question.routine.01", "u6", "missing",
+                 ["which light", "which light"], "which light")):
+            case = next(c for c in self.cases if c["id"] == cid)
+            with self.subTest(forged=f"{step}.{field} -> {value!r}"):
+                with _forging(step, field, value):
+                    misses = H.disagreements(case, self._run(case))
+                self.assertTrue(
+                    misses, f"{cid}: the machine rewrote {step}.{field} on "
+                    "its way to the seal and the corpus did not notice")
+                self.assertIn(f"{step}.{field}", misses[0])
+                self.assertIn(member, misses[0])
+                self.assertIn("MULTISET", misses[0])
+            # AND THE SAME CASE, UNFORGED, IS SILENT — the half that
+            # keeps this from being a guard that is simply red about
+            # everything.
+            self.assertEqual(H.disagreements(case, self._run(case)), [])
+
+    def test_a_REORDERED_list_is_SILENT_because_the_RULE_IS_A_MULTISET(self):
+        """**THE ORDER RULE, DRIVEN FROM BOTH SIDES.**
+
+        The rule chosen (and stated in the harness's own words) is that a
+        list expectation is a MULTISET: same members, same counts,
+        order-free. Measured from the contracts rather than picked by
+        taste — no list field in `contracts.py` carries meaning in its
+        POSITION, and the two that are RANKED carry the rank in an
+        explicit field the multiset comparison still reads inside each
+        member.
+
+        So both halves are held here:
+
+          * a pure REORDER is silent — and in mode two that is the
+            deciding half, because a model naming the right three missing
+            facts in another order is CORRECT, and scoring it wrong would
+            be an over-fire paid for with the founder's money and
+            reported as the model's number;
+          * a RANKED list whose ranks were SWAPPED still reds, because
+            the rank travels inside the member. The ordering that
+            mattered is not lost by dropping positional comparison — it
+            was never in the position.
+        """
+        case = next(c for c in self.cases if c["id"] == "pk.blanks_kept.03")
+        authored = case["expect_model"]["u7"]["missing_information"]
+        self.assertGreater(len(authored), 2, "a reorder witness needs a "
+                           "list long enough to reorder")
+        with _forging("u7", "missing_information", list(reversed(authored))):
+            self.assertEqual(
+                H.disagreements(case, self._run(case)), [],
+                "a REORDERED list red — the rule is a multiset and a "
+                "correct answer in another order is a correct answer")
+
+        # The ranked half, on the field that actually carries a rank.
+        # Driven at the comparison rather than through the pipeline: U3's
+        # ranks are validated and re-ranked on the way in, so the honest
+        # place to prove the rule sees inside a member is the rule.
+        ranked = _case(expect_model={"u3": {
+            "graph_release_ref": "meridian-ridge-graph/v0",
+            "candidates": [{"entity_ref": "asset-opener-aspen-w", "rank": 1,
+                            "score": 0.92},
+                           {"entity_ref": "entr-aspen-west", "rank": 2,
+                            "score": 0.31}]}})
+        out = self._run(ranked)
+        self.assertEqual(H.disagreements(ranked, out), [],
+                         "a list of TYPED CLAIM MEMBERS red against the "
+                         "dicts a case authors — the comparison must "
+                         "normalise them, or every future u3 case is a "
+                         "false red")
+        swapped = {**ranked, "expect_model": {"u3": {
+            **ranked["expect_model"]["u3"],
+            "candidates": [{"entity_ref": "asset-opener-aspen-w", "rank": 2,
+                            "score": 0.92},
+                           {"entity_ref": "entr-aspen-west", "rank": 1,
+                            "score": 0.31}]}}}
+        misses = H.disagreements(swapped, out)
+        self.assertTrue(misses, "the ranks were swapped inside the members "
+                        "and the multiset rule did not see it — the rule "
+                        "would then be blind to the only ordering the "
+                        "contracts actually carry")
+        self.assertIn("u3.candidates", misses[0])
+
+    def test_a_field_ASSERTED_ABSENT_is_CAUGHT_when_the_machine_FILLS_it(self):
+        """**THE SENTINEL'S WHOLE POINT, DRIVEN ON THE REAL CASES THAT
+        CARRY IT.**
+
+        `ds.nothing_missing.01` is the `u6.nothing_missing` stratum: its
+        graded judgment IS the unasked question, C5-6's *"one question or
+        NONE"*. `pk.blanks_kept.03` is the honest-missing packet, whose
+        judgment is that nothing is known and no location may be
+        invented. Before the sentinel existed, a machine that FILLED
+        either field passed in silence — measured, not predicted.
+        """
+        for cid, step, field, value in (
+                ("ds.nothing_missing.01", "u6", "drafted_question",
+                 "How long has it been out?"),
+                ("pk.blanks_kept.03", "u7", "location_or_asset",
+                 "the west entrance"),
+                ("pk.blanks_kept.03", "u7", "recommended_first_action",
+                 "check the plate wiring")):
+            case = next(c for c in self.cases if c["id"] == cid)
+            with self.subTest(filled=f"{step}.{field}"):
+                with _forging(step, field, value):
+                    misses = H.disagreements(case, self._run(case))
+                self.assertTrue(misses, f"{cid}: the case ASSERTS "
+                                f"{step}.{field} is absent, the machine "
+                                "filled it, and nothing noticed")
+                self.assertIn(f"{step}.{field}", misses[0])
+                self.assertIn("ASSERTS", misses[0])
+
+    def test_a_field_left_UNSPECIFIED_stays_SILENT_when_the_machine_FILLS_it(
+            self):
+        """**THE OVER-FIRE CONTROL — AND IT IS THE ONE THAT MATTERS
+        MOST.**
+
+        His ruling turns on this: *"naively comparing `None` would turn
+        every unspecified field into an assertion and red honestly-silent
+        cases"* — a guard that over-fires, which this campaign has
+        refused twice this week. A bare `null` means the case says
+        NOTHING about the field, and a case that says nothing cannot
+        disagree with anything.
+
+        The two halves are the SAME CASE under the SAME REWRITE, so the
+        only variable is the sentinel. Silence and red are decided by the
+        case's own declaration and by nothing else — which is exactly the
+        property the ambiguity made impossible before.
+
+        **AND IT IS A SYNTHETIC CASE ON PURPOSE.** Every authored `null`
+        on disk turned out to be an assertion and all ten were migrated,
+        so the corpus has no honestly-silent field left to drive this on.
+        Waiting for one would leave the over-fire direction unwitnessed
+        until somebody wrote a case that needed it — which is the wrong
+        order.
+        """
+        packet = {"issue_description": "the west door opener does not respond"}
+        unspecified = _case(expect_model={
+            "u7": {**packet, "location_or_asset": None}})
+        with _forging("u7", "location_or_asset", "the west entrance"):
+            self.assertEqual(
+                H.disagreements(unspecified, self._run(unspecified)), [],
+                "a field the case never spoke about was reported as a "
+                "disagreement — the guard turned silence into an assertion, "
+                "which is the over-fire his ruling forbids")
+
+        asserted = _case(expect_model={"u7": {
+            **packet,
+            "location_or_asset": {"absent": "the report names no place and "
+                                            "the packet may not invent one"}}})
+        with _forging("u7", "location_or_asset", "the west entrance"):
+            misses = H.disagreements(asserted, self._run(asserted))
+        self.assertTrue(misses, "the same rewrite, on a case that ASSERTS "
+                        "the field absent, went unnoticed — the sentinel "
+                        "bought nothing")
+        self.assertIn("u7.location_or_asset", misses[0])
+
+    def test_the_COST_of_one_run_is_MEASURED_BEFORE_A_CENT_IS_SPENT(self):
+        """**HIS RULING: MEASURE BEFORE SPENDING.** Nobody had computed
+        what one corpus grading run costs, and he will not be asked to
+        approve a run priced at a number nobody calculated.
+
+        Everything here is REAL except the wire: the founder's ratified
+        texts, the taxonomy release read at run time, the campus slice,
+        the REPORT block over each case's own words, and the card-so-far
+        block that only exists because the real rounds ran. What is
+        estimated is characters → tokens, and `dry_run_cost`'s docstring
+        declares that estimator and its error bound rather than quietly
+        producing a number.
+
+        **THE ASSERTIONS ARE THE STRUCTURE, NOT THE DOLLARS.** A dollar
+        pin would red every time the campus gains a node, which is noise;
+        what must not drift silently is WHAT DISPATCHES — U5 never does,
+        U1's gate stops two cards after round one, and a naive 62 x 8
+        overstates the run by 74 calls. The dollars ride the printed
+        table and one bound: a single run may not approach the ratified
+        monthly ceiling.
+
+        **AND THE VACUITY GUARD IS LOAD-BEARING HERE**, because a builder
+        that returned empty strings would price this run at $0.00 and
+        print a beautiful table.
+        """
+        cost = H.dry_run_cost(self.conn, self.cases, tenant_id=T,
+                              new_card=self._card_with_report)
+        report = H.cost_report(cost)
+        print(report)
+
+        # 1 · THE PRICE BASIS IS READ, NEVER INVENTED — the same row
+        # `spend.py` prices the real ledger from (0080), so a dry run and
+        # a real month can never disagree about what a token costs.
+        self.assertEqual(cost["rates"], {"usd_per_mtok_in": 3.0,
+                                         "usd_per_mtok_out": 15.0,
+                                         "usd_month_ceiling": 200.0},
+                         f"the price basis moved\n{report}")
+        self.assertEqual(cost["max_tokens_per_step"], 2048)
+
+        # 2 · WHAT DOES NOT DISPATCH, PINNED.
+        self.assertEqual(cost["dispatches_ceiling"],
+                         CASES_ON_DISK * len(H.STEPS))
+        self.assertEqual(cost["gated_cases"], 2, f"{report}")
+        self.assertEqual(cost["dispatches_real"], DISPATCHES_PER_RUN,
+                         f"the dispatch shape moved\n{report}")
+        for row in cost["cases"]:
+            with self.subTest(case=row["id"]):
+                self.assertNotIn("u5", row["dispatched"],
+                                 "U5 was dispatched — C5-5 says a step the "
+                                 "system cannot ask costs NOTHING, and this "
+                                 "run just paid for one")
+                self.assertEqual(len(row["dispatched"]), 1 if row["gated"]
+                                 else len(H.STEPS) - 1)
+
+        # 3 · THE VACUITY GUARD. A lame builder prices at $0 and passes.
+        self.assertGreater(cost["chars_in_real"], 500_000,
+                           f"the prompts measured smaller than one card's "
+                           f"worth — the builder has gone lame and this "
+                           f"accounting is pricing empty strings\n{report}")
+        self.assertGreater(cost["chars_out_real"], 5_000)
+
+        # 4 · THE ONE DOLLAR BOUND, taken at the HIGH-TOKEN end of the
+        # band, which is the end the estimator's own skew points at.
+        dear = min(H.CHARS_PER_TOKEN_BAND)
+        full = sum(H.case_usd(row, cost, dear) for row in cost["cases"])
+        self.assertGreater(full, 0.0)
+        self.assertLess(full, cost["rates"]["usd_month_ceiling"] / 10,
+                        "one grading run would spend more than a tenth of "
+                        f"the ratified monthly ceiling\n{report}")
+
     def test_MUTATING_THE_U5_SKIP_REDS_every_ungated_case(self):
         """The other gate, and the one asserted on EVERY case. Empty the
         skip set and U5 is dispatched again — the scripted provider
@@ -885,6 +1364,35 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
             read, 300, f"the tree walk read {read} text files — the repo "
             "carries far more, so the walk has gone lame and this check is "
             "passing over a tree it never opened")
+
+    def test_the_COST_accounting_has_NO_SEAM_a_WIRE_COULD_ENTER(self):
+        """**THE STRUCTURAL HALF OF "NO LIVE CALL", AND IT IS A SHAPE
+        RATHER THAN A PROMISE.**
+
+        `grade_live` takes `call` because grading a mind needs a wire.
+        The cost accounting must never dispatch one — so it does not
+        merely default the parameter to `None`, it HAS NO SUCH
+        PARAMETER: `dry_run_cost` builds `scripted(case)` itself and
+        offers nowhere to put a wire. A caller cannot make it reach a
+        provider by mistake, by convenience, or by copying the line above
+        it, because the argument does not exist.
+
+        That is deliberately a different guarantee from the egress
+        tripwire one file over. The tripwire refuses the SOCKET and
+        covers every path nobody has written yet; this refuses the
+        ARGUMENT, and the two do not depend on each other.
+
+        SABOTAGE DRIVEN: `def dry_run_cost(..., call=None)` — the obvious
+        symmetry with `grade_live`, and the whole harm — REDS this.
+        """
+        params = inspect.signature(H.dry_run_cost).parameters
+        self.assertNotIn(
+            "call", params,
+            "the dry-run accounting grew a `call` seam. It exists to price "
+            "a run BEFORE a cent is spent; a wire it can be handed is a "
+            "wire it can be handed by accident")
+        for forbidden in ("provider", "client", "host", "api_key"):
+            self.assertNotIn(forbidden, params)
 
     def test_the_STRUCTURAL_prompt_shape_can_never_become_the_LIVE_one(self):
         """**THE PIN THAT MAKES THE REFUSAL UN-ROTTABLE, AND MY FIRST
