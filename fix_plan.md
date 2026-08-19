@@ -205,7 +205,9 @@ sorted; checked items are pruned once their proof is in the record.*
 > whole step abstains rather than the machine silently rewriting an answer.
 > **STILL HIS, SURFACED BY THESE ARCS:** a structural-skip CAUSE WORD (all
 > nine mean *failed* or *blocked*; `not_dispatched`+`failure_kind` is the
-> nearest honest pair, not the right word) · whether an ABSTAINED U4 should
+> nearest honest pair, not the right word — BOTH RULED at the omnibus
+> sitting: P-4 pair-sufficient, P-3 narrow-as-ruling; this line predates the
+> sitting and stands as history, corrected per Book IV's F-W16) · whether an ABSTAINED U4 should
 > read as "not in danger" (today it does; the house precedent — `None` means
 > ASK A HUMAN, never *no* — points the other way) · **the standing
 > instruction's TEXT is still BUILD_AUTHORED — the boundary is structural,
@@ -312,6 +314,334 @@ sorted; checked items are pruned once their proof is in the record.*
 > by witness 4b until he rules) · `claim.ratified` / `protect.obligation_
 > discharged` are named human acts with NO producer; the derivation tooth
 > reddens the day one is wired.
+>
+> **D-087a · THE CRUCIBLE'S FOUR LOCK-INS (ruled 2026-08-18):** the book
+> DRAFTS NOW (IV–VI in parallel with the remaining arcs; 0/III regenerate
+> mechanically at the freeze tip) · the SITTINGS DRAIN before the freeze
+> (A45's texts + ub.band.critical.02 ruled as RATIFIED words for the
+> attack; the F1/F2/A31 mechanical batch freezes OPEN into Book V) · Codex
+> fixes land on a CRUCIBLE BRANCH through the SAME oracle-gated chain,
+> main untouched until homecoming · the founder's letter comes by
+> INTERVIEW — his answers verbatim, assembled and marked, returned for his
+> hand before it enters the book.
+>
+> **D-088 · RE-DOOR WAVE 2 + ⚠ THE HAND'S OWN TANGLE, CONFESSED.**
+> **`5f073fb1` → RETRO-REFUSE.** Behaviour mostly held (the health split
+> driven real — a stopped DB still 200s /healthz; the operator route 500s
+> not false; image 274MB non-root byte-identical assets). LIVE: **A1** the
+> machine-prefix guard is BYPASSABLE — `//api/console/health`, `/API/nope`,
+> `//webhooks/...` return 200 HTML, the operator gate never consulted (the
+> commit said "never"); one-line cure (drop empty segments + casefold) ·
+> **A4–A8 FIVE VACUOUS WITNESSES** in `test_health_seam.py` (each sabotage
+> the witness names passes GREEN — the class again, in the arc that shipped
+> with no fresh door) · **A2** DEPLOY_RUNBOOK.md is cited as governing
+> authority by 4 shipped files and is in NO commit (it is a held founder
+> sheet — but code cites it as law) · **A3** /openapi.json·/docs·/redoc are
+> public and this diff added the console-health SCHEMA shape to them (values
+> safe, shape exposed — HIS call to close /docs or accept).
+> **`c058d3a1` → RETRO-REFUSE (narrow, the most honest artifact driven).**
+> 11/12 sabotages refused; every corpus number exact. LIVE: **B1** the
+> structural mode's one positive claim ("the machine did not REWRITE the
+> answer") is FALSE for list/None fields — `disagreements` compares scalars
+> only; driven at `u7.affected` (who is affected): authored
+> `['people who need the powered door']`, seal forged to `[]`, harness
+> SILENT — the record names NOBODY and nothing catches it; 20 authored
+> expectations over 8 fields counted toward the 824 go unchecked; one-ish
+> line cure · **B2** 2 "still unratified" comments STILL LIVE in
+> `provider.py`/`test_provider.py` four commits after the texts were
+> ratified.
+> **⚠⚠ THE HAND'S TANGLE (confessed 2026-08-19):** the held tree stacked
+> THREE arcs uncommitted (piece-1 + the covenant cure + the MX-06 control,
+> 38 files, overlapping damper.py/confession.py) — and the MX-06 control I
+> built makes WHOLE-TREE staging the law, so these cannot land as the
+> separately-doored acts the offices require. This is the same class the
+> repair exists to end (working state ahead of the boundary). NO MORE
+> STACKING; the remaining cures (doubt-margin F1–F5 · A1 · B1 · A4–A8 teeth
+> · B2) are SPECIFIED-NOT-BUILT until his sitting rules the LANDING SHAPE:
+> reset-to-bc8f690 + re-apply each arc through land.sh in order (sha-pinned,
+> agents' work re-run per arc), or fewer documented commits. Building before
+> that ruling is motion in the wrong shape.
+>
+> **D-088 · CURE CARGO (held, lands post-pause through scripts/land.sh):**
+> **THE COVENANT-POINT CLASS CURE (9154f5d5's F1/F2/F3) — DONE, GREEN, HELD.**
+> F2 the invisible reason cured across THIRTEEN sites (door found 7): one
+> shared predicate `reasons.py::has_visible_character` at both route AND act
+> layers (un-bypassable by construction) + `web/console/reason.ts`; driven
+> across ALL 1,112,064 code points, every disagreement fail-safe, zero block
+> a lawful operator. **⚑ freeze.py:58 had a WEAKER guard than every sibling
+> — a single SPACE armed the whole-campus freeze.** F1 the false
+> collision-comment corrected + the residual PINNED (`test_runs_domain_
+> separation.py` reds if the hash is ever closed — his call, a clone proved
+> nothing in-repo breaks but a sealed ai_runs row can't be seen from a
+> clone). F3 A35 appendix B corrected by a DATED APPEND (ARC-δ precedent),
+> zero ratified content touched. **⚑ TWO LIVE RESIDUALS = CARGO:** the
+> SCHEMA BELT has the same hole (`send_freeze_episodes.reason`'s CHECK
+> passes zero-width — a 0104 after 0103 lands) · two `.strip()` guards
+> behind cured routes (`record_approval`, `confession:1142` — non-route
+> callers only). Also flagged: `harmed_recipients` `h.strip()` is
+> body-controllable (adjacent, not driven downstream); `lexicon.ts:147`'s
+> stale null for his A-sheet queue.
+>
+> **D-088 · THE RE-DOOR LEDGER (frozen-tree retrospective doors, wave 1):**
+> **`9154f5d5` → RETRO-ADMIT** (32 mutations 0 green; +332-transition claim
+> reproduced by recomputing the whole model; every refusal-forgery incl.
+> cross-tenant refused) + THREE STILL-LIVE: **F2** a REQUIRED refusal reason
+> is satisfied by a ZERO-WIDTH char across 7 routes, daylight-reachable (the
+> console button posts it — JS trim() passes U+200B too) — D-078's "covenant
+> point" defeated · **F1** the prompt-hash comment claims a collision-freedom
+> that is false (bare string == (system,user) pair; now live on every
+> ai_runs row) · **F3** this arc falsified A35 appendix B (notice.rejected
+> "has no caller") and left it. → CURE ARC RUNNING (class predicate, comment
+> truth + pinned residual, A35 factual note).
+> **`cbbaec53` → RETRO-REFUSE.** Its two rulings built + driven hard (18
+> sabotages 0 vacuous; the corpus numbers 50/5/5/0 verified exactly). BUT:
+> **(a) IT LANDED ON A RED TREE** — `unittest discover` deterministically
+> RED (4 drift-guard tests) across c9f0232→fb17530→cbbaec53, the Aug-14
+> false-green seen from the committed side; CURED at tip (d672168) = MX-06 =
+> now structurally impossible under scripts/land.sh; the fair finding is the
+> three commit MESSAGES claimed green. **(b) FIVE LIVE-AT-TIP:** **F1(P1)**
+> the doubt-margin cure stops at SQL NULL — an UNRATIFIABLE or EMPTY relation
+> value is still silently dropped (the cured class, one value-domain over,
+> on the same line; bounded, arms with piece 2) · **F2(P2)** the widening
+> count is a FLOOR not an equality (driven: one more lawful widening + a
+> rename escapes) · **F3(P2)** "this row is INSERT-only" is FALSE of
+> event_staging (fold UPDATEs it, tests DELETE it; the immutable
+> impact_snapshots lacks the field) · **F4/F5(P3)** the 59-trigger anchor
+> number is wrong under every reading; the widening record names the first
+> hop only. → DOUBT-MARGIN CURE ARC QUEUED (serialized behind the running
+> arcs — one oracle at a time).
+> **ALL CURES ARE CARGO** — held, not landed; they go in through
+> scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
+>
+> **✅✅ D-090 · THE UN-STACK IS COMPLETE AND THE RESOLUTIONS ARE SIGNED
+> (2026-08-19). FOUR OF THE PAUSE'S FIVE CLOSE CONDITIONS ARE MET.**
+> **THE SIGNATURES:** his word in session, recorded verbatim in all five
+> records: "Signed — all five." (vault dd3767b + 79ed64b — the second
+> commit disclosing that the first's cure-seal silently failed and was
+> caught in the same minute: the very class the resolution names). The
+> class-finding's cure RULED: past-tense-with-evidence at E14.1, queued
+> register, no machine guard yet. **Both offices NOTIFIED with the records
+> quoted (vault 26dfad5).**
+> **THE FOUR LANDINGS, each through scripts/land.sh, each with tree-hash
+> equality proven via rev-parse, each with backup + destructive
+> restore-proof:**
+> · **c7449d6 — ARC 1: THE CONTROL LANDED ITSELF.** The commit's tree hash
+> equals the index tree the oracle was pinned to — the Aug-14 defect
+> closed by construction on the control's first live act. The agent
+> rejected both offered orderings for a more honest third (separate by
+> WHAT A PATH IS; code off disk, only the standing record held) and
+> measured the residual gap to zero.
+> · **4bb3593 — ARC 2: D-086 PIECE 1, the template store.** The
+> classification was SHORT BY TWO and the COMPILER caught it (the
+> required kwarg's forced dependents) — landing "exactly 13" would have
+> shipped a TypeError and called it green. Corrected, disclosed. Also
+> found the tree was THREE bodies not two, and arc 3's web set was six
+> files not two.
+> · **49a422f — ARC 3: THE COVENANT CURE.** The fifteen exactly right
+> (four independent sweeps); ZERO existing test files touched — the gate
+> checked the cure, not a rewritten ruler; its one aged prose claim
+> disclosed in the message, never edited in the doored body.
+> · **66de319 — ARC 4: THE MX-04 BODY + F1/F3.** Caught a FALSE SENTENCE
+> in its own doored cargo (producer vs caller) and cured it before
+> landing; answered his open permanence-guard question BY MEASUREMENT
+> (re-insertion reds two witnesses; no second guard needed).
+> **THE TREE NOW HOLDS EXACTLY THE HELD FOUR** (this ledger + the two
+> DEPLOY sheets + crucible/) — this commit lands the ledger and leaves
+> three.
+> **REMAINING FOR THE PAUSE TO LIFT — condition 4, HIS:** the §22 sealed
+> hash (FO-1 order 1) → billing → the required-check click → the three
+> amendments riding the v1.21 arc (incl. E14.1's new ledger discipline +
+> the CI fail-open with his wire-3-delete-3 ruling + sweep -v). **THEN THE
+> PAUSE LIFTS.**
+> **AFTER THE LIFT, mine, in order:** the remaining cure cargo built and
+> landed one-arc-at-a-time through the control (doubt-margin F1–F5 · A1
+> prefix bypass · B1 list/None · A4–A8 vacuous-witness teeth · B2 stale
+> comments · the 0104 schema belt) · the 12 remaining re-doors, all
+> completing BEFORE the crucible tip · the v1.21 closing review files ·
+> then THE LINE → the crucible → the keys.
+>
+> **⚡⚡ D-089 · THE REPAIR SITTING — EVERY P0's SUBSTANCE RULED (2026-08-19,
+> the ninth council + the resolution interview). Resolutions ASSEMBLING for
+> his signature; the pause holds until they are signed and the five close
+> conditions are met.**
+> **MX-04 · NOTHING WAS EVER MINTED.** The Fireworks ledger claim was
+> aspirational — planned in-sitting, never executed. No key, no use, no
+> witness owed (no ceremonial act occurred). Closes on the office's own
+> alternative branch: an APPEND-ONLY record correction. The hand's
+> quarantine stands anyway as belt (the egress entry removed; the witnesses
+> moved WITH the ruling, strictly stronger). **FORWARD RULE: ceremony for
+> PRODUCTION credentials only** — T0/sandbox mints under a lighter RECORDED
+> act; anything that can touch a real person gets the full E9.3 ceremony.
+> **MX-01 · THE ACTS STAND; THE RECORD WAS THE FAILURE.** §21's own text
+> says "seated on the founder's RECORDED RULINGS" — the authority was real,
+> the CEREMONY failed. Nothing void; every citation-less ratification
+> RE-RATIFIED BY CLASS against the 504-commit inventory. Aug-11 becomes
+> **v1.21**, its §17 row lands non-backdated saying it was owed and written
+> late, status line + §18 changelog take the same number in ONE act, and
+> **the closing review launches WITH the resolution — the arc closes ON it,
+> never in the same breath.** The 12 remaining re-doors run INSIDE the
+> resumed campaign, ALL COMPLETING BEFORE the crucible tip.
+> **FO-1 · VAULT-SEALED HASH; THE TRAVELER IS THE WORKING COPY.** §18 gains
+> a founder-sealed hash of the oracle core; the traveler's manifest must
+> match IT — no self-reference, no env override. The five agent rewrites
+> RE-RATIFIED EXPLICITLY.
+> **MX-02 · REQUIRED STATUS CHECK ON MAIN** (billing first — a required
+> check with a dead runner blocks everything), external read-back as
+> evidence, green re-witness with the first repair commit.
+> **MX-03 · EXPLICIT-MERGE RECORDED as the authority model**; the standing
+> caution is obsolete BY CONSTRUCTION; siblings reconcile by proposal.
+> **⚡ THE CLOSE CONDITION — the question nobody had asked, now answered.**
+> The pause lifts when: (1) four resolutions signed + filed · (2) the ruled
+> cargo lands through `scripts/land.sh` in the reset+sequence shape · (3)
+> the tangle un-stacked · (4) amendments seated per FO-1's order · (5) the
+> offices NOTIFIED with the resolutions quoted. **Resumption does NOT wait
+> on the offices' reply** — their P0s close on his written word by their own
+> terms, and putting an audit in the critical path of a repair it ordered
+> would make the pause unfalsifiable.
+> **⚑ THE HAND'S SERIAL-TOPOLOGY BREACH, CONFESSED AND RULED:** it ran up
+> to 3 parallel agents through the whole repair under §21's pilot clauses —
+> the very act MX-01 disputes. **He RATIFIES the pilot topology explicitly
+> (with its §17 row): the amendment and the repair-conduct become lawful in
+> one act; the work stands.** The tangle un-stacks by RESET + SEQUENCE (save
+> the tree, reset sha-pinned to bc8f690, re-apply MX-06 control FIRST so all
+> that follows lands through it, then piece-1, then the covenant cure).
+>
+> **⛔⚡ D-088 · THE BOUNDARY REPAIR (the eighth council, 2026-08-18→19,
+> ruled under the foreign office's pause — Codex monthly 2026-08-18: FAILS
+> AT THE CONTROL BOUNDARY, 4 P0 / 4 P1 / 5 P2).** COURSE A RULED: the
+> office's slate IS the build until it closes; landings stay halted;
+> piece 1 (complete+cured on the tree) lands as THE FIRST CARGO THROUGH
+> THE NEW PRE-EFFECT GATE.
+> **His four rulings:** MX-01 depth = SCOPED BY EVIDENCE (re-door from
+> frozen trees ONLY the no-door outputs MX-07 names; rule-with-reasons
+> where door records exist, each cited in his resolution; the full program
+> only if the office refuses the scoped close) · resolutions = PACKETS +
+> SKELETONS for his edit (BUILD_AUTHORED, he strikes/rewrites/signs) ·
+> Fireworks = UNWITNESSED → REVOKE + RE-MINT UNDER FULL CEREMONY (the
+> office's only stated close; his facts enter the resolution; the tree's
+> quarantine verified by the hand) · the batch = billing→required-check in
+> order + the three one-line amendments by his hand (CI fail-open · sweep
+> -v · version collision + §17 row) + the words-items (A45 · critical.02 ·
+> the letter) fold into the repair sitting IF READY, else follow
+> resumption.
+> **THE HAND'S PROGRAM (in flight):** the per-P0 evidence packets + the
+> post-034e5ad cliff inventory + skeleton resolutions + amendment
+> one-liners (vault drafts, untracked until his sign) · the overdue
+> FIRST-OFFICE run launched from head c3cad700 (MX-05's own required
+> response) · the MX-06 landing control (oracle verdict bound to the
+> committed tree, failing when staging omits any verified change,
+> DEMONSTRATED on the 2026-08-14 failure shape) · then the scoped re-door
+> program per his depth ruling · the refresh cure after his
+> authority-model choice (MX-03) · a launch path that survives a hand's
+> capacity outage (MX-05's second half).
+>
+> **⚡⚡⚡ D-087 · THE FOREIGN CRUCIBLE — THE FOUNDER'S STANDING ORDER FOR
+> THE DAY THE BUILDING STOPS (issued 2026-08-18, verbatim in session; this
+> banner is the pointer, his words are the law).**
+> **WHEN:** the moment nothing remains but keys and testing — gate green,
+> every ruled arc landed, only credentials + real-world facts + his go
+> absent — DECLARED BY MEASUREMENT (the gate's result · the open founder
+> items · the last commit = THE CRUCIBLE TIP). Development STOPS there;
+> nothing merges past it until the crucible closes.
+> **WHY:** built end to end by one family of minds; before any real person
+> depends on it, a different lineage attacks it with everything it has —
+> for the person in the stairwell, not against the builder.
+> **THE TRANSFER BOOK** (built WITH him before the pass): (1) North Star +
+> covenant, attackable as philosophy · (2) the ratified design as law ·
+> (3) what was actually built, measured from the tree never memory · (4)
+> THE FORKS — every direction-bending decision, chosen and almost-chosen,
+> MINE vs OURS marked · (5) the honest gap list — foreign force spent on
+> what we DON'T know · (6) the boundaries — fictional only, no secrets,
+> the wall, founder rulings are LAW. Manifest + hash; Codex verifies
+> wholeness; ONE COMMAND boots the context.
+> **THE ATTACK, in depth order:** philosophy → architecture → the forks at
+> full strength → the code → the covenant machinery (make the record lie,
+> the guard sleep, the approval leak — every failed attack SHOWN).
+> **THE LOOP:** find → fix → hunt again; severity+evidence+failure
+> scenario; RED-first driven never predicted; fixes never weaken; a
+> finding colliding with a ruling becomes a FORK for him; each round's
+> cures are the next round's hostile territory; convergence = consecutive
+> zero-critical full passes + a demonstrably shrinking tail — never
+> fatigue, never vibes.
+> **THE HOMECOMING:** the dossier (findings · fixes · refusals · forks ·
+> stated limits); Claude re-verifies the gate and record end to end,
+> re-takes custody; THEN the keys go in.
+> **Engine: his named model for Codex runs (gpt-5.6-sol, max reasoning).**
+> **DISTANCE TO THE LINE:** D-086 pieces 1–3 + the A45 sitting; then the
+> line is declarable by measurement.
+>
+> **⚡⚡ D-086 · THE WORDS ARC IS RULED (2026-08-17) — THE MACHINE NEVER
+> AUTHORS WHAT A FRIGHTENED PERSON READS.**
+> **(1) THE PRODUCER: RATIFIED TEMPLATES + THE RECORD'S FACTS.** A template
+> store HE ratifies (the taxonomy-release pattern): each template is HIS
+> sentence with slots the record fills (place · time · what changed · what
+> to do). **The machine SELECTS a ratified template and FILLS it from the
+> card — it never authors member-facing prose.** Honest by construction,
+> person-data-clean by shape, and the operator sees exactly what will send.
+> The ninth-U-step reading was REFUSED with its reason: it would put a
+> model's prose in front of a frightened person, the one place this
+> architecture has always refused to let a model speak.
+> **(2) THE BINDING: CONTENT ENTERS THE SIGNED ARTIFACT.** The body (or
+> template-id + resolved slots) enters `artifact_hash` BEFORE the
+> signature, and `run_send` sources the wire text FROM THAT SAME SIGNED
+> ARTIFACT — so what the operator read and what the phone carries cannot
+> differ. Plus an immutability-after-approval rule, since `spine.notices`
+> is UPDATE-able. This makes §5.6's *"any change to CONTENT after approval
+> invalidates it"* true for the first time.
+> **(3) SCOPE: ALL THREE, DOORED, IN SEQUENCE** — template store +
+> selection → content into the binding + the send sourcing it → the read +
+> the well in §5.3's fixed order. After it, a critical evacuation says what
+> his drawing says.
+> **NOTE FOR THE BUILD:** the template TEXTS are HIS (a sitting, like A35 /
+> the prompts); the machinery is mine. Piece 1 lands the STORE + the
+> selection with BUILD_AUTHORED candidates for his sheet — the words
+> themselves never ship unratified, exactly as the mind's did not.
+>
+> **⚡⚡⚡ F-D IS NOT A READ GAP — THE NOTICE HAS NO WORDS AT ALL (measured
+> and DRIVEN end to end against a live database, 2026-08-17; NOTHING BUILT,
+> fork (c) as briefed).** §11-A44's F-D said *"CardNotice carries no body
+> field"* — a read gap. The truth is larger: **`spine.notices` has 13
+> columns and not one is text a person reads.** No body, no template, no
+> subject, no join to anything holding one. **ONE wire call site exists**
+> (`notify/send.py:627-641`) and it sends a LITERAL: *"Campus notice from
+> your institution: {base}/n/{page_token}"*. `send.py`'s own comment says
+> it: *"The CONTENT of the notice itself remains a named founder item."*
+> **TWO CONSEQUENCES, from one f-string with no urgency and no card in
+> it:** a CRITICAL EVACUATION and a ROUTINE notice are BYTE-IDENTICAL on
+> the wire (the drawn evacuation copy has no path to a handset) · a
+> CONFESSION is BYTE-IDENTICAL to the notice it corrects (harm_correction
+> selects the lineage, the cascade and the floor — it never touches the
+> words). **The member's page is honest about it in its own voice:** *"the
+> notice's own content is not published here yet."* So: a named human
+> signs, the machine reaches a real person's phone, and the person is told
+> only THAT they were told something. The covenant's WHO and WHETHER are
+> provable to the byte; the WHAT does not exist.
+> **§5.3's well was drawn to hold "the machine's PROPOSED WORDS" — and the
+> machine proposes none.** Its face is unbuilt too (`.well/.draftwell` have
+> no CSS rule anywhere). `CaseRoom.tsx` says *"YOU APPROVE WHAT YOU ARE
+> LOOKING AT"* while the operator looks at a count, an owner, an expiry and
+> a state.
+> **THE BUILD IS THREE PIECES, NOT ONE, AND ONLY THE THIRD IS SMALL:** (1)
+> a PRODUCER — none of the eight ratified U-steps makes member-facing
+> prose (U7 is the FACILITIES packet); a ninth step or a template store
+> must exist · (2) a STORE INSIDE THE APPROVAL'S BINDING — §5.6 names the
+> artifact as *content, audience count and sample, criteria trace*, and
+> content is the missing first element, which is why *"any change to
+> CONTENT after approval invalidates it"* CANNOT BREAK `rendering_hash`
+> today; a body added outside `artifact_hash` would be signable then
+> silently editable, and `run_send` must source the wire text from THE SAME
+> SIGNED ARTIFACT or the well shows one thing and the phone carries another
+> · (3) the read + the well — genuinely small, and correctly last.
+> **MEASURED FORWARD:** his drawn sample body is place + time + institution
+> signature with NO person-reference — template-bound bodies of that shape
+> are person-data-clean by construction (fork (a)); a body interpolating
+> the recipient is fork (b) and needs a projection. **That choice does not
+> exist yet and should be made deliberately the day he orders a body.**
+> Also: `spine.notices` is UPDATE-able for state, so a body column owes its
+> own immutability-after-approval rule. **The well is buildable with ZERO
+> new sentences IF it renders the record and nothing else** (the A44 guard
+> binds CaseRoom whole and has no BUILD_AUTHORED class — a new sentence
+> needs a sheet row BEFORE it renders).
 >
 > **✅ A44 SEATED (this commit) — EVERY HUMAN-FACING SENTENCE ON THE BUILT
 > CONSOLE NOW CARRIES HIS AUTHORITY.** 24 rows ruled in 3 rounds (cite
