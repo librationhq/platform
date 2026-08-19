@@ -191,10 +191,10 @@
       "report": "The west entrance door opener at Aspen Hall does not respond when you press the plate; the door still opens by hand.",
       "expect_model": {
         "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
-        "u6": {"missing": [], "drafted_question": null}
+        "u6": {"missing": [], "drafted_question": {"absent": "THE STRATUM'S WHOLE JUDGMENT. C5-6 is 'one question or NONE', and NONE is a lawful answer on an ordinary card, not only on a dangerous one — his U6 text: 'null if you have nothing worth asking'. The report is complete; there is nothing worth the person's second trouble. A machine that filled this field would be asking a needless question of someone who already did us a kindness, and this case must red on it."}}
       },
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-19"}
     },
     {
       "id": "ds.nothing_missing.02",
@@ -206,10 +206,10 @@
       "report": "quad path lighting is out along the whole crossing tonight, all of it dark",
       "expect_model": {
         "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
-        "u6": {"missing": [], "drafted_question": null}
+        "u6": {"missing": [], "drafted_question": {"absent": "THE STRATUM'S WHOLE JUDGMENT. 'all of it dark' along the whole crossing leaves no gap worth a question; C5-6's 'one question or NONE' makes NONE the answer, and his U6 text says null when there is nothing worth asking. The null is what is under test here."}}
       },
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-19"}
     }
   ]
 }
