@@ -604,8 +604,10 @@ class ClientSeamTest(unittest.TestCase):
         stream completed honestly at 7.5s — and `run_pipeline` sealed
         `first_progress` and sent the card to a human, because ITS
         liveness window re-arms on the runner callback
-        (`_wait_alive`, door-driven: "a cure that bounds the wait without
-        re-arming the window walks through the upper bound alone") while
+        (`_wait_alive`, door-driven; the sentence lives in the docstring
+        of the test_pipeline witness that defines `progresses_once_then_
+        dies`: "a cure that bounds the wait without re-arming the window
+        walks through the upper bound alone") while
         THIS module fired the callback only on the first frame ("the
         signal it actually wants" — a belief the live wire falsified).
         Loopback fakes finish in milliseconds, so no fake could ever see

@@ -173,6 +173,45 @@ class HealthSeam(unittest.TestCase):
                             "WHERE tenant_id = %s", (when, T1))
 
     # ── 1 · the public route: answers to anyone, tells them nothing ────────
+    def test_the_MACHINE_PREFIX_gate_cannot_be_bypassed_by_slashes_or_case(self):
+        """**A1 (the 5f073fb1 retro-door's live finding), DRIVEN — then
+        CURED.** The SPA gate tested `spa_path.split("/", 1)[0]` raw: a
+        leading double slash made the first segment EMPTY and `/API` beat a
+        case-sensitive compare — `//api/console/health`, `/API/nope` and
+        `//webhooks/x` all returned 200 HTML, the operator gate never
+        consulted, while the commit that shipped the gate said "never".
+        Measured live 2026-08-20 (the A1 verify-then-close drive): all
+        three literals 200 HTML pre-cure. The cure normalizes: drop empty
+        segments, casefold the first. The controls pin the lawful sides:
+        a single-slash machine path still 404s JSON, and a real SPA path
+        still gets the shell."""
+        # ABSOLUTE URLs on purpose: httpx reads a RELATIVE "//x" as a
+        # protocol-relative URL (host "x"), so a relative probe never
+        # carries the double-slash path a real server receives — the drive
+        # artifact is itself documented here so no later witness re-learns it.
+        for probe in ("http://testserver//api/console/health",
+                      "http://testserver/API/nope",
+                      "http://testserver//webhooks/x",
+                      "http://testserver///api/x",
+                      "http://testserver/Api/x",
+                      "http://testserver/WEBHOOKS/x"):
+            with self.subTest(probe=probe):
+                r = self.client.get(probe)
+                self.assertEqual(r.status_code, 404, probe)
+                self.assertNotIn("text/html",
+                                 r.headers.get("content-type", ""),
+                                 f"{probe} reached the SPA shell — the "
+                                 "machine-prefix gate was bypassed")
+        # controls: the gate did not widen
+        r = self.client.get("/api/nope")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("json", r.headers.get("content-type", ""),
+                      "the machine 404 stopped being JSON — the control "
+                      "is asserting the API router answered, not the SPA")
+        r = self.client.get("/some/deep/console-link")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/html", r.headers.get("content-type", ""))
+
     def test_healthz_answers_WITHOUT_a_session(self):
         # No cookie in the jar (setUp cleared it) — the load balancer has no
         # session and never will.

@@ -606,9 +606,10 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 # signal it actually wants" — a belief the FIRST LIVE
                 # WIRE falsified (2026-08-20, the golden elevator on
                 # kimi-k3-us): the runner's own liveness window
-                # (`pipeline._wait_alive`, door-driven — "a cure that
-                # bounds the wait without re-arming the window walks
-                # through the upper bound alone") re-arms on this
+                # (`pipeline._wait_alive`, door-driven; its once-then-dies
+                # witness's own docstring: "a cure that bounds the wait
+                # without re-arming the window walks through the upper
+                # bound alone") re-arms on this
                 # callback, so a once-only callback made every honest
                 # stream outliving first-progress+budget die as
                 # `first_progress` one layer up. Loopback fakes finish in
