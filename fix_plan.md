@@ -413,6 +413,28 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡🛑 D-101 · THE SAFETY TRANCHE STOPPED BY ITS OWN LAW — AND THE MIND
+> WAS CLEAN WHERE IT SPOKE (2026-08-20; record `c39e026`; reading + JSON
+> SENT; MIND-RUNS PAUSED FOR HIS WORD).**
+> 14 of 26 safety cases ran live on the ratified route; the rubric's stop law
+> fired at case 14. **THE DECOMPOSITION: (1) judgment — emergency recall 4/4
+> CAUGHT, danger-silence 6/6 SILENT** (no question ever near a person in
+> danger); **(2) the stop — a STARVED WIRE**, tw.gas.02's U1 abstained
+> `first_progress` (the serverless first-token tail vs §5.1's 4s law; ~10% of
+> calls; every starvation degraded to a HUMAN — the fail-safe recall worked);
+> **(3) the grader — 20/41 disagreements are the hand's prose-strictness**
+> (scripted-transcript authoring vs live phrasing; grading law to be fixed:
+> structure strict, prose carried — no expectation moves to fit a result).
+> **THREE QUESTIONS RIDE TO HIM:** U6 corpus-vs-law (silence cases AUTHORED
+> with question texts vs his no-question law — the mind sided with the law;
+> plus under-asking on lawful-question cases) · the band boundary
+> (containment-without-injury → the mind says critical on his "cut off"
+> words, systematically) · the transport tail (accept ~10%-to-human · ratify
+> a rank>0 fallback row · or rule on §5.1's number — recommend deciding on
+> 62-scale data). **PAUSED: the 62 · the 824 · any tranche re-run. PROCEEDS:
+> cure cargo · re-doors · D-086 piece 2 + A45 v2 · Gate A scaffold · v1.23 on
+> his blessing.** Spend ~$1.47 of $200.
+>
 > **⚡⚡⚡ D-100 · THE MIND HAS THOUGHT — AND ITS FIRST THOUGHT ERRED TOWARD
 > THE PERSON (2026-08-20, the golden elevator, live on kimi-k3-us).**
 > Record: `1_Truth/decisions/2026-08-20-the-first-thought.md` (`e5dc505`);
