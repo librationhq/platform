@@ -413,6 +413,43 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-106 · TEETH AND TRUTH — SIX WITNESSES THAT COULD NOT BITE NOW
+> BITE, A FLOOR BECOMES A SET, AND THREE NUMBERS THE RECORD CARRIED ARE
+> MEASURED AGAIN (2026-08-21; this landing's own commit; merges under THE
+> HANDOFF on CI green).** The MEASURED cure cargo's two docketed items, on
+> landed code. **THE TEETH (A4–A8):** all 31 of `test_health_seam.py`'s
+> witnesses were driven against the sabotage their own docstring names;
+> SIX were vacuous — the missing-tenant KeyError that never came from the
+> route · the mount-registered-once witness green under a double mount ·
+> the nothing-below-the-mount witness blind to `@app.api_route` · the
+> test-only-dep ban blind to an unquoted `httpx` · **the non-root witness
+> green with `USER root` appended after `USER spine`** · the one-image
+> witness green with `CMD` replaced wholesale. Each re-toothed RED-first;
+> no cure cost a catch (the door caught one that nearly did — B1 — and it
+> was restored). Two claims re-worded to what the test proves. **THE TRUTH
+> (doubt-margin F2–F5):** F2 the widening count was a FLOOR (`>= 5`) that a
+> rename escaped and that had been silently wrong since 0103 landed a
+> SIXTH widening — now an equality against the named set of six · F3 "the
+> staged event is INSERT-only" was false (no trigger; the fold UPDATEs it;
+> six test modules DELETE from it; permanence begins at the FOLD) · F4 the
+> "59 ENABLE ALWAYS TRIGGER" anchor was wrong under every reading — 60
+> stripped / 66 raw / 55 live, reconciled exactly, and two legs now TAKE
+> the measurement · F5 `releases.kind`'s two widenings (0031, 0103) both
+> recorded. **THE DOOR:** REFUSE (B1 a lost catch; B2 "five" modules
+> measured six) → cure → **CONFIRM** (the witness a strict superset of
+> HEAD's). E19.7: zero tests removed; +12/−3 assertions, every removal
+> subsumed. Oracle GREEN own-line ×3. **FOR HIS SITTING (found, not
+> acted):** `spine.impact_snapshots` has NO `included_without_named_relation`
+> column — the record leaned on that table's immutability to protect a
+> field it never held; a decision, not a cure. **ALSO ON THE BOARD:** Book
+> II written (crucible/, 2,319 lines, 676 citations, 0 uncited) — its §8.4
+> found six places the record outran the tree (Q-40's served-model seal
+> unimplemented; the stop-law runner uncommitted; `def dispatch` absent; the
+> approval_id claim overstated; test_corpus 777≠776; **the Platform
+> traveler is v1.22 against a v1.23 master**) → TRUTH ARC 2 + the fourth
+> traveler refresh are next. Book V corrected (V-U01/V-U02 closed as
+> events; V-U02a the card-scope gap opened; V-D04 48/824).
+>
 > **⚡⚡ D-105 · A STATED LINE MUST BE VISIBLE — ONE LAW, BOTH LAYERS, THE
 > WHOLE CLASS (2026-08-21; this landing's own commit; merges under THE
 > HANDOFF on CI green).** The defect class: `btrim(x) <> ''` and

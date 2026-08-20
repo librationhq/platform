@@ -469,7 +469,7 @@ class Expansion(unittest.TestCase):
         off = self._expand(["space-aspen-3f"], depth=1)
         self.assertNotIn("space-unnamed-adjacency", set(off.nodes))
         self.assertEqual((), off.included_without_named_relation)
-        # ── AND THE PERSON, THROUGH STEP 3 AND INTO THE IMMUTABLE ROW ──
+        # ── AND THE PERSON, THROUGH STEP 3 AND INTO THE STAGED ROW ──
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) "
                         "VALUES (%s,'triaged') RETURNING card_id", (T1,))
@@ -502,9 +502,25 @@ class Expansion(unittest.TestCase):
         self.assertEqual(
             ["space-unnamed-adjacency"],
             payload["included_without_named_relation"],
-            "the sealed row cannot say the margin's default was what "
-            "reached this person — and `spine.impact_snapshots` and "
-            "the staged event are INSERT-only, so it never will")
+            "the staged row cannot say the margin's default was what "
+            "reached this person. **CORRECTED 2026-08-21 (the "
+            "doubt-margin pass, F3): the old wording said `spine."
+            "impact_snapshots` and the staged event are INSERT-only, "
+            "so it never will — and neither half held.** Measured: "
+            "`spine.event_staging` carries NO insert-only trigger "
+            "(0002 creates the table; the 23 `*_insert_only` triggers "
+            "in the corpus do not include it), `store/fold.py:283,308` "
+            "UPDATEs it (`SET folded = true`), and six test modules "
+            "DELETE from it (four by a literal `DELETE FROM "
+            "spine.event_staging`; `test_api.py` and `test_drain_worker.py` "
+            "inside an f-string loop over a table tuple — the door's B2: "
+            "the first draft said five). And `spine.impact_snapshots` — which IS "
+            "insert-only (0006, ENABLE ALWAYS) — has no "
+            "`included_without_named_relation` column at all, so its "
+            "immutability was never what protected this field. What "
+            "does: the payload folds into `spine.events`, which is "
+            "insert-only under 0002's ENABLE ALWAYS trigger. Permanence "
+            "begins at the FOLD, not at the staging INSERT.")
 
     def test_A_DOUBT_EDGE_IS_TRAVERSED_BOTH_WAYS(self):
         """Stated, not guessed: an adjacency relates two spaces whichever
