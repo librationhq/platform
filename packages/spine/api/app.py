@@ -1210,9 +1210,16 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         generated-TS seam reads that document.
         """
         # `{spa_path:path}` arrives WITHOUT its leading slash, so the first
-        # segment is the whole test — and it is `==`-then-prefix rather than
-        # `startswith("api/")` so bare `/api` is refused too.
-        if spa_path.split("/", 1)[0] in _MACHINE_PREFIXES:
+        # NON-EMPTY segment is the whole test — and it is `==`-then-prefix
+        # rather than `startswith("api/")` so bare `/api` is refused too.
+        # NORMALIZED, because the raw split was bypassable and the bypass
+        # was DRIVEN live (A1, the 5f073fb1 retro-door; measured 2026-08-20):
+        # `//api/...` made the first segment EMPTY and `/API/...` beat a
+        # case-sensitive compare — three literals reached the SPA shell with
+        # the operator gate never consulted. Empty segments drop; the first
+        # real segment casefolds. The witness drives all six shapes.
+        segments = [seg for seg in spa_path.split("/") if seg]
+        if segments and segments[0].casefold() in _MACHINE_PREFIXES:
             raise HTTPException(status_code=404)
         index = dist / "index.html"
         if not index.is_file():
