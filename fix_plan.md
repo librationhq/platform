@@ -413,6 +413,43 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-107 · THE RECORD STOPS OUTRUNNING THE TREE — Q-40's SERVED-MODEL
+> SEAL IS REAL, THE STOP LAW LIVES IN COMMITTED CODE, TWO RATIFIED SENTENCES
+> GAIN THEIR AS-BUILT TRUTH (2026-08-21; this landing's own commit; merges
+> under THE HANDOFF on CI green).** Book II §8.4 found five places the record
+> claimed more than the tree carried; this arc makes the tree true where a
+> ruling was owed and the record true where it overclaimed — never the
+> reverse. **D-1:** 0108 adds `ai_runs.model_served` (nullable; NULL = the
+> provider did not say, never back-filled); the pipeline carries the wire's
+> echo into the seal; the step event carries `model_requested` AND
+> `model_served`; a mismatch is a SEALED FACT (`model_served_mismatch`,
+> written only when non-empty) and NOT a refusal — whether it must degrade
+> the card is HIS fork, named in three places. RED-first (column did not
+> exist; the door re-drove it at both layers). D-094's banner stands
+> untouched — its false sentence included — with a dated CORRECTION appended
+> beneath: the record never quietly repairs its own claim. **D-2:**
+> `evals/tranche/` — the runner (production imports; nothing at import;
+> `stop_reason()` pure, three witnesses incl. the retired class → None),
+> `run62.sh` (key via the shell's env sourcing only; pinned image; no secret
+> — the door's 40-char scan found only test names), README naming the HELD
+> state. **D-3/D-4:** ARCHITECTURE.md §5.6 locks 1–2 untouched; AS-BUILT
+> annotations follow each (no `def dispatch` — the lock binds at the
+> ApprovalToken constructor, stronger; approval_id nullable + composite
+> tenant-coherent FK + state-conditional NOT NULL, stronger on both axes);
+> reconciling the words is his. **D-5:** the 777 computes itself now.
+> **THE DOOR: CONFIRM first read.** Gates: 14 modules singly OK; harness
+> GREEN w/ 0108; oracle GREEN own-line. E19.7: +5/−0. **DOCKETED (the
+> door's non-blocking):** N-1 — the as-built insertions shift **55
+> line-number citations across 28 files** (10 inside shipped migrations,
+> structurally uncurable) — HIS CALL: drop line numbers from citations as a
+> convention; never edit a shipped migration to chase one · N-2 —
+> `run_tranche.compare()` is looser than `corpus_harness.disagreements` in
+> four places (str-compare scalars; ABSENT satisfied by ''/[]; malformed
+> sentinel accepted; no expected-claim-but-abstained disagreement) — four
+> one-line tightenings before the 62 re-fires · N-3 — one cite off by one
+> (`client.py:498-503`), the book's. **FOR HIS SITTING:** the served-model
+> mismatch rule (degrade or record?).
+>
 > **⚡⚡ D-106 · TEETH AND TRUTH — SIX WITNESSES THAT COULD NOT BITE NOW
 > BITE, A FLOOR BECOMES A SET, AND THREE NUMBERS THE RECORD CARRIED ARE
 > MEASURED AGAIN (2026-08-21; this landing's own commit; merges under THE
@@ -779,6 +816,38 @@ sorted; checked items are pruned once their proof is in the record.*
 > one page, pointer-named, dated-line template, attestation signed AT the act.
 > The repair briefs (`repair-2026-08-19/`) entered the record in the same
 > commit — evidence cited by signed resolutions was untracked beside them.
+>
+> > **CORRECTION 2026-08-21 (Book II §8.4 D-1):** the banner above ends
+> > *"Q-40's served-model seal already guards the wire truth."* **IT DID
+> > NOT, and it had not since this banner was written.** The crucible
+> > measured it at `2f492a5`: `understand/provider.py:99` lifted
+> > `message_start`'s echo into `CallResult.model_served`, `client.py:499-501`
+> > named it "Q-40's enforcement input" — and it had **ZERO CONSUMERS**.
+> > `understand/pipeline.py` unpacked only output and tokens off the
+> > `CallResult`; `understand/runs.py` sealed the **caller's route**
+> > (`model_id`/`model_version`, and since 0105 `provider`); there was no
+> > `ai_runs` column and no `.sql` mention of one in the chain 0001-0107. So
+> > for the whole of that stretch the record asserted a guard the tree did
+> > not carry — in a repository whose entire discipline is that this must not
+> > happen, which is why Book II rates the finding above the gaps the build
+> > disclosed itself.
+> > **WHAT SEALS IT NOW (2026-08-21):** migration **0108** adds nullable
+> > `spine.ai_runs.model_served` (its COMMENT carries Q-40 and D-094);
+> > `pipeline.py` carries the echo from the slot to the seal and `runs.py`
+> > writes it beside the route it asked for; the sealed run event names
+> > **both** `model_requested` and `model_served`. **NULL means the provider
+> > did not say** — never the request copied across as agreement. A MISMATCH
+> > is sealed as a FACT and surfaced in the pass's own seal
+> > (`model_served_mismatch`); **it refuses nothing** — whether a mismatch
+> > must degrade the card is the founder's, and the refusal that exists is
+> > the router's, at build time, on an unruled (provider, model) pair.
+> > Witnessed in `test_living_loop.py` on a real loopback wire: a provider
+> > answering under a different name seals that name verbatim; a provider
+> > that echoes nothing seals NULL.
+> > **THIS IS AN APPEND, NOT AN EDIT.** The D-094 banner above stands exactly
+> > as it was written, false sentence and all. A record that quietly repaired
+> > its own claim would destroy the evidence that the claim ran ahead of the
+> > tree — which is the finding.
 >
 > **⚡⚡ D-093 · THE FIREWORKS CEREMONIAL RE-MINT IS ORDERED (2026-08-19) —
 > THE FIRST TIME THIS COMPANY PERFORMS THE CEREMONY IT WROTE.**

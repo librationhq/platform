@@ -443,6 +443,15 @@ class TheCorpusOnDisk(unittest.TestCase):
         remaining distance is a PRINTED NUMBER, and every ratified stratum
         with no case is NAMED — because a coverage table that showed only
         what exists is how a corpus comes to read as done.
+
+        **THE MESSAGE COMPUTES ITS OWN NUMBER, and it does so because it
+        did not.** Book II §8.4 D-5: this message read a hardcoded "777"
+        while the assertion beside it computed 776 (`824 − 48`) — stale by
+        one from the moment `AUTHORED_AGAINST_824` moved 47 → 48 on the
+        A45 sitting's close. A number recited beside the constants that
+        produce it is a claim that rots the next time they move, so it is
+        now derived from the same two constants the assertion uses and
+        cannot disagree with them again.
         """
         cov = H.coverage(self.cases)
         report = H.coverage_report(self.cases)
@@ -457,7 +466,8 @@ class TheCorpusOnDisk(unittest.TestCase):
                          COVERED, f"the covered strata moved\n{report}")
         self.assertEqual(cov["remaining_of_824"],
                          H.RATIFIED_TOTAL - AUTHORED_AGAINST_824,
-                         "777 of the ratified 824 are still unauthored")
+                         f"{H.RATIFIED_TOTAL - AUTHORED_AGAINST_824} of the "
+                         f"ratified {H.RATIFIED_TOTAL} are still unauthored")
         self.assertGreater(len(cov["empty"]), 30,
                            "most of the ratified floor is unauthored and "
                            "the table must keep saying so")

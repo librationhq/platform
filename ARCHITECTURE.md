@@ -534,6 +534,22 @@ screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
 **The named-human approval invariant — three locks, one truth.**
 1. *Type lock:* `dispatch()` accepts only an `ApprovalToken` constructible
    solely from a persisted approval row — unreachable states over discipline.
+   > **AS BUILT (2026-08-21, Book II §8.4 D-3):** there is **no `def dispatch`
+   > in this repository**. The lock binds one step EARLIER — at the
+   > `ApprovalToken` constructor itself (`packages/spine/notify/token.py:62`),
+   > whose only lawful producer is `load_token` (`token.py:333`), which joins
+   > the persisted `spine.approvals` row. **That half is the stronger shape:**
+   > this sentence guards ONE function's signature, while the tree guards the
+   > TYPE, so no path — written or unwritten — can mint a token no approval
+   > backs (the module states its own honest ceiling: a deliberate bypass such
+   > as `object.__new__` remains possible, `token.py:11-17`). **The other half
+   > is a real difference and is named, not smoothed:** the dispatch-plane
+   > entrypoints `claim_for_send` (`packages/spine/notify/dispatch.py:682`)
+   > and `proceed_to_wire` (`dispatch.py:716`) **take no token parameter**;
+   > they pin and re-verify §5.7's authorization epoch instead, and that
+   > module declares in its own header that lock 3 is not complete
+   > (`dispatch.py:14-19`). Reconciling this sentence's words with the symbols
+   > the tree carries is the founder's; the ratified words are untouched.
 2. *Schema lock:* `notices.approval_id NOT NULL REFERENCES approvals(id)`;
    the approval row carries the approver's identity ref (a named human in the
    tenant registry), the recorded reason, the timestamp, and the **hash of the
@@ -566,6 +582,23 @@ screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
    notice people have already seen. Membership-delta recomputation under
    unchanged criteria rides the standing approval within the §5.6 cap band
    (B-5); removals are operator-gated (§5.5, B-2).
+   > **AS BUILT (2026-08-21, Book II §8.4 D-4):** the column is **nullable**
+   > (`db/migrations/0003_cards_and_tuple.sql:121`), the foreign key is
+   > **composite and tenant-coherent** — `FOREIGN KEY (tenant_id,
+   > approval_id) REFERENCES spine.approvals (tenant_id, approval_id)`
+   > (`db/migrations/0006_approvals_and_projections.sql:42-44`) — and
+   > NOT-NULL-ness is **state-conditional**, carried by the row-local CHECK
+   > `approval_before_flight`: `state NOT IN
+   > ('approved','dispatching','notice_active') OR approval_id IS NOT NULL`
+   > (`db/migrations/0004_intake_and_cures.sql:59-61`). **The deviation is
+   > deliberate and is the stronger, state-aware shape on both axes:** a
+   > `draft` legitimately has no approver yet, so a bare NOT NULL would have
+   > to be satisfied by a placeholder — a false record of a named human —
+   > while the CHECK refuses the NULL exactly where flight begins; and the
+   > composite key additionally forbids a notice pointing at ANOTHER
+   > tenant's approval, which the single-column reference this sentence names
+   > would permit. Reconciling this sentence's words with the constraints the
+   > tree carries is the founder's; the ratified words are untouched.
 3. *Action-plane lock:* the send worker independently re-verifies approval,
    policy floors, **blast-radius caps** (recipient count vs cap → over-cap
    requires distinct re-approval, E9.2), and the **kill switch** (tenant +

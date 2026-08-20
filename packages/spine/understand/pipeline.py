@@ -227,6 +227,11 @@ class _Slot:
     #: seals as NULL tokens, exactly as every call did before piece 3.
     tokens_in: int | None = None
     tokens_out: int | None = None
+    #: Q-40 (D-094, 0108): the model id the PROVIDER said served the call,
+    #: read off the wire by `provider._assemble`. `None` for a bare-output
+    #: fake and for a provider that echoed nothing — which seals NULL, never
+    #: the requested id copied across.
+    model_served: str | None = None
     exc: BaseException | None = None
 
 
@@ -261,6 +266,11 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
             slot.result = result.output
             slot.tokens_in = result.tokens_in
             slot.tokens_out = result.tokens_out
+            # Q-40 (D-094): the provider's own echo rides the slot to the
+            # seal exactly as the tokens do. It was READ at the wire and
+            # DROPPED here until 0108, so the record claimed a guard on the
+            # served model while `ai_runs` carried only the caller's route.
+            slot.model_served = result.model_served
         else:
             slot.result = result
     except BaseException as exc:            # noqa: BLE001 — recorded, not swallowed
@@ -1291,6 +1301,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     health = health or ProviderHealth()
     claims: dict[str, Any] = {}
     degraded: list[str] = []
+    #: Q-40 (D-094, 0108): steps whose provider answered under a DIFFERENT
+    #: model id than the route asked for. A FACT, kept apart from `degraded`
+    #: on purpose — whether a mismatch must degrade the card is the
+    #: founder's fork, and folding it in here would decide it silently.
+    served_mismatch: list[str] = []
     #: Every prompt this pass actually built, by step — what `_seal`
     #: hashes into the unerasable row. A dict source fills it up front; a
     #: card-so-far source fills it one round at a time.
@@ -1480,12 +1495,21 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # breaker (piece 1) see real money — the usage the real call
             # read out reaches `ai_runs` here.
             slot = pending.get(step)
+            served = slot.model_served if slot else None
             claims[step] = _seal(
                 conn, tenant_id, card_id, step, output, built, input_refs,
                 model_for, latency, leaves, taxonomy_release,
                 tokens_in=(slot.tokens_in if slot else None),
                 tokens_out=(slot.tokens_out if slot else None),
-                provider=provider)
+                provider=provider, model_served=served)
+            # Q-40's mismatch, MEASURED HERE against the very id `_seal`
+            # sealed — `model_for(step)` is what the call was built with
+            # (`worker.assemble_understanding` hands `build_call` the same
+            # `model[0]`), so this compares the request to the answer and
+            # nothing in between. A provider that echoed nothing (`None`)
+            # disagrees with nobody.
+            if served is not None and served != model_for(step)[0]:
+                served_mismatch.append(step)
             # A NEVER-ASKED STEP IS NOT A DEGRADED PASS (C5-5). Left in,
             # `degraded` would be non-empty on every card in the system:
             # the literal would read `understand.pipeline_degraded`
@@ -1523,20 +1547,25 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                    gated=_gated(claims), route=route,
                    clarify_responder_only=(
-                       _no_question_when_they_may_be_in_danger(claims)))
+                       _no_question_when_they_may_be_in_danger(claims)),
+                   served_mismatch=served_mismatch)
     return {"claims": claims, "route": route,
             "degraded": degraded, "causes": causes}
 
 
 def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
           model_for, latency, leaves, taxonomy_release,
-          tokens_in=None, tokens_out=None, provider=None):
+          tokens_in=None, tokens_out=None, provider=None,
+          model_served=None):
     """`built` is the prompt this pass ACTUALLY sent (or would have) —
     never the caller's source, which may be a callable that has to be
     asked. The hash sealed into an unerasable row must be of the string
     the model saw. `provider` (0105) is the allowlist key the pass's call
     was built for — sealed beside the model pair, NULL when the caller
-    carried none."""
+    carried none. `model_served` (0108, Q-40 under D-094) is the model id
+    the PROVIDER echoed back, sealed VERBATIM beside the one this pass
+    asked for; NULL means the provider did not say, never the request
+    copied across as agreement."""
     model_id, model_version = model_for(step)
     # THE RELEASE IS AN INPUT TO U2 — §5.1's U3 row calls the graph
     # release slice an input in exactly the same way — AND IT IS NOT AN
@@ -1553,7 +1582,7 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
         prompt=built[step], input_refs=step_inputs,
         source_refs=input_refs, response=response, latency_ms=latency,
         tokens_in=tokens_in, tokens_out=tokens_out, leaves=leaves,
-        provider=provider)
+        provider=provider, model_served=model_served)
     return out
 
 
@@ -1616,7 +1645,8 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
 
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                    gated, route, build_failed: str | None = None,
-                   clarify_responder_only: bool = False):
+                   clarify_responder_only: bool = False,
+                   served_mismatch: list[str] | None = None):
     # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
     # the constant "abstention" — "the pipeline degraded because a step
     # abstained" — a tautology in the one slot that matters: §5.1a(iv)
@@ -1651,6 +1681,21 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
         # `drafted_question` today, and the day something does, this row
         # is what the send layer must read before it addresses anyone.
         payload["clarify_responder_only"] = True
+    if served_mismatch:
+        # **Q-40's MISMATCH, SURFACED IN THE PASS'S OWN SEAL** (D-094,
+        # migration 0108). One or more steps came back from a provider
+        # answering under a DIFFERENT model id than the route asked for.
+        # Written on `clarify_responder_only`'s precedent — only when TRUE,
+        # because a key on every pass would say nothing and a `false` on the
+        # ordinary majority would read as a determination nobody made.
+        # **IT IS A FACT, NOT A REFUSAL AND NOT A DEGRADATION.** It is
+        # deliberately NOT in `steps_degraded`: whether a served/requested
+        # mismatch must degrade a card is the founder's, and the refusal
+        # that exists today is the router's, at build time, on an unruled
+        # (provider, model) pair. The per-step row carries both ids
+        # (`ai_runs.model_served` beside `model_id`); this names the steps
+        # so the chain says it without a join.
+        payload["model_served_mismatch"] = sorted(set(served_mismatch))
     if build_failed:
         # `_land_for_a_human`'s only word: the pass could not be assembled.
         # An exception TYPE, never its message, and never a `cause` — the
