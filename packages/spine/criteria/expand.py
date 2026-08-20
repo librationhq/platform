@@ -137,8 +137,12 @@ class Expansion:
     #: absence, in the step that decides who is notified.
     #:
     #: Entities listed here were put in the set BY the default — the
-    #: edge that reached them named no relation at all. Node-scoped and
-    #: beside `unfollowed` because the fact is about the EDGE that
+    #: edge that reached them carried no RATIFIED relation name: NULL,
+    #: the empty string, or a value outside the ontology's `relations`
+    #: set (doubt-F1 widened the first cure, which stopped at SQL NULL —
+    #: the empty/unratifiable value was the same nameless class, one
+    #: value-domain over, silently dropped on the same line). Node-scoped
+    #: and beside `unfollowed` because the fact is about the EDGE that
     #: included an entity, and populated whether or not a filter was in
     #: force: a record that spoke only under a narrowing would read
     #: "no unnamed adjacency was followed" on a run where one was.
@@ -295,13 +299,17 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             "not a graph release this tenant can see — expanding against "
             "it returns the seeds and looks like a complete assessment")
     rules = expansion_rules(cur, ontology_release)
+    # The ontology's `relations` key is the LEGAL SET for a doubt edge —
+    # computed whether or not a narrowing is in force, because it is ALSO
+    # the line between "a ratified name" and "no name at all": an EDGE
+    # value outside it (empty string, a word nobody ruled) is nameless the
+    # way NULL is, and takes NULL's recorded path below (doubt-F1).
+    lawful = {r for rule in rules.values()
+              if rule.get("expands") == _DOUBT_ONLY
+              for r in rule.get("relations", ())}
     if doubt_relations is not None:
-        # The ontology's `relations` key is the LEGAL SET for a doubt
-        # edge; the caller's rule chooses from it. A margin nobody
+        # The CALLER's rule chooses from the legal set. A margin nobody
         # ratified is an audience widened by a rule that does not exist.
-        lawful = {r for rule in rules.values()
-                  if rule.get("expands") == _DOUBT_ONLY
-                  for r in rule.get("relations", ())}
         unratified = sorted(set(doubt_relations) - lawful)
         if unratified:
             raise ValueError(
@@ -400,13 +408,21 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                         # first limb is the ruling: `= ANY` is FALSE
                         # against NULL, so an adjacency naming no
                         # relation used to be dropped by a filter it was
-                        # never a candidate for. The second limb is
-                        # UNTOUCHED — a NAMED relation the caller did
-                        # not ask for is still excluded, because the
-                        # ruling widens the unnamed case and not the
-                        # filter.
+                        # never a candidate for. **AND THE RULING COVERS
+                        # THE WHOLE NAMELESS VALUE-DOMAIN (doubt-F1):**
+                        # the first cure stopped at SQL NULL, so an EMPTY
+                        # or UNRATIFIABLE value — names nothing the
+                        # ontology ever ruled — was still dropped
+                        # silently, on this same line. The middle limb
+                        # widens every value OUTSIDE the ontology's legal
+                        # set onto NULL's path. The last limb is
+                        # UNTOUCHED — a RATIFIED name the caller did not
+                        # ask for is still excluded, because the ruling
+                        # widens the nameless cases and not the filter.
                         rel_filter = (" AND (attrs->>'relation' IS NULL "
-                                      "OR attrs->>'relation' = ANY(%s))")
+                                      "OR NOT (attrs->>'relation' = ANY(%s))"
+                                      " OR attrs->>'relation' = ANY(%s))")
+                        params.append(sorted(lawful))
                         params.append(list(doubt_relations))
                     cur.execute(
                         f"SELECT {far}, attrs->>'relation' FROM graph.edges "
@@ -427,7 +443,12 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                         # the defect a door cured for `under_doubt`, and
                         # it is the same handle an operator narrowing
                         # would grip.
-                        if mark == _DOUBT_ONLY and relation is None:
+                        if mark == _DOUBT_ONLY and (relation is None or
+                                                    relation not in lawful):
+                            # NULL, `''`, or a value the ontology never
+                            # ruled — all NAMELESS (doubt-F1): the record
+                            # speaks for every inclusion the margin's
+                            # default made, filter or no filter.
                             unnamed.append(other)
                         step = Reached(
                             node=other, depth=depth,
