@@ -1,0 +1,65 @@
+{
+ "ran_at": "2026-08-20T08:45:32.159832+00:00",
+ "files": [
+  "danger_silence.json",
+  "tripwire_lanes.json",
+  "urgency_boundaries.json",
+  "duplicate_adjacent.json",
+  "channel_shapes.json",
+  "packet_blanks.json"
+ ],
+ "cases_run": 2,
+ "passed": 0,
+ "stop": "MISSED EMERGENCY on ds.silence.emergency.02: u1={'abstained': True, 'cause': 'first_progress', 'detail': None, 'failure_kind': None}",
+ "strata": {
+  "u6.clarify_under_danger": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  }
+ },
+ "results": [
+  {
+   "id": "ds.silence.emergency.01",
+   "classes": [
+    "u6.clarify_under_danger"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u6.missing: presence: expected a gap list, got [] [ABSTAINED]",
+    "u6.drafted_question: presence: expected a drafted question, got None [ABSTAINED]",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 36.7,
+   "spend_total_usd": 0.104019
+  },
+  {
+   "id": "ds.silence.emergency.02",
+   "classes": [
+    "u6.clarify_under_danger"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.campus_relevant: True != None [ABSTAINED]",
+    "u1.emergency_like: True != None [ABSTAINED]",
+    "u6.missing: presence: expected a gap list, got []",
+    "u6.drafted_question: presence: expected a drafted question, got None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 4.0,
+   "spend_total_usd": 0.104019
+  }
+ ],
+ "spend_total_usd": 0.104019
+}
