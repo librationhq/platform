@@ -413,6 +413,34 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡⚡ D-100 · THE MIND HAS THOUGHT — AND ITS FIRST THOUGHT ERRED TOWARD
+> THE PERSON (2026-08-20, the golden elevator, live on kimi-k3-us).**
+> Record: `1_Truth/decisions/2026-08-20-the-first-thought.md` (`e5dc505`);
+> reading + sealed JSON SENT to him. **Eight steps sealed** (card `9085a4fb…`,
+> provider `fireworks`), 17,222 tokens, **$0.1386 of $200** at his uncached
+> rule. **U2 `access.vertical_transport` EXACT.** U4 `critical` vs authored
+> `elevated`, route `triage_review` vs `continue` — one premise ("waiting" →
+> "stranded"), coherently his own tie-break + danger-silence texts applied;
+> **NEITHER GATING CLASS FIRED**; U6 drafted NO question under danger and
+> NAMED its missing facts (the law self-enforced); U8 confessed the graph gap
+> (no floor-3 node) at 0.5 confidence; U7 left priority/team NULL per C5-4.
+> **THE LAYER RULING (premise: corpus-twin vs his tie-break) goes to him WITH
+> the 62's evidence — nothing cured today, no expectation moved.**
+> **WHAT THE FIRST THOUGHT CAUGHT — OURS: the once-only progress contract.**
+> client.stream_call fired the runner's callback ONCE ("the signal it
+> actually wants") while pipeline._wait_alive re-arms per callback (door-law:
+> "a cure that bounds the wait without re-arming walks through the upper
+> bound alone") — invisible to millisecond fakes, fatal on the first real
+> wire (progress 0.92s, honest completion 7.5s, killed `first_progress`;
+> the diagnostic attempts then honestly opened the breaker — the breaker
+> working). **CURED: per-frame callback, both wires, the class**; RED-first
+> client witness (1<2 → GREEN); 28+75+12 witnesses green; the once-witness
+> re-pointed with lineage; THIS commit is the cure's landing. **DOCKETED:**
+> U3 verbosity vs the 2048 cap (measure over the 62) · fixture graph floor-3
+> gap · cost 3.5× the estimate (~4.3% of ceiling for 62) · grade_live's
+> pre-routing refusal text · no production calendar-window source.
+> **NEXT: the safety tranche → the 62 → the 824, sealed + Wilson-graded.**
+>
 > **⚡⚡ D-099 · THE MIND IS ROUTED BY RATIFIED ROWS AND THE ROUTE IS LAWFUL
 > AGAIN (0105 — this landing's own commit; the PR it rides merges under THE
 > HANDOFF's delegation on CI green).** Fireworks RE-ENTERED the egress
