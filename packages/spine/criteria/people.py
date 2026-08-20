@@ -40,6 +40,7 @@ from datetime import datetime, timedelta, timezone as _tz
 
 _UTC = _tz.utc
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.criteria.expand import expansion_rules
 from packages.spine.workorder.contract import is_name_shaped
 from packages.spine.tenancy import assert_session_tenant
@@ -236,7 +237,7 @@ def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
     callers the same day.
     """
     from packages.spine.statespec.model import TERMINALS
-    if not card_id or not card_id.strip():
+    if not has_visible_character(card_id):
         raise ValueError(
             "§5.5: person-membership reads happen inside an ACTIVE CARD "
             "CONTEXT. This one has none")
@@ -357,7 +358,7 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
             "a freshness threshold of zero or less makes every "
             "membership stale, which is inclusion-bias by accident "
             "rather than by a rule somebody chose")
-    if not card_id or not card_id.strip():
+    if not has_visible_character(card_id):
         raise ValueError(
             "§5.5: person-membership reads happen inside an ACTIVE CARD "
             "CONTEXT. This one has none")
@@ -889,7 +890,8 @@ def _assert_lawful_threshold(name: str, value) -> None:
         # why="")` — an absence citing nothing, which is the exact
         # falsehood that made the first door refuse this piece.
         if (value["consumed"] is False
-                and all(isinstance(value[k], str) and value[k].strip()
+                and all(isinstance(value[k], str)
+                        and has_visible_character(value[k])
                         and len(value[k]) <= 500
                         for k in ("ratified_value", "why"))):
             return

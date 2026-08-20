@@ -1321,17 +1321,31 @@ def main() -> int:
         # as postgres — a superuser bypasses RLS and privilege but never a
         # CHECK, and the role that will actually write this is the one
         # worth measuring.
-        for bad in ("resolved_at = now()",                      # no human
-                    "resolved_at = now(), resolved_by = 'ops-lead'",
-                    "resolved_at = now(), resolved_by = '   ',"
-                    " resolved_reason = 'walked it'",           # blank human
-                    "resolved_by = 'ops-lead',"
-                    " resolved_reason = 'walked it'"):          # no moment
+        # THE BLANK-HUMAN CASE MOVED CONSTRAINTS, 2026-08-20 (0107), and it
+        # is named here rather than left to whichever CHECK Postgres happens
+        # to evaluate first: `restore_reach_resolved_together` spelled the
+        # blank test as `btrim(resolved_by) <> ''`, which strips ASCII space
+        # and nothing else. `restore_reach_resolved_by_is_visible` refuses
+        # the same three spaces AND the invisibles btrim never saw, so it is
+        # now the constraint that answers this write. The together-law is
+        # untouched and still owns the other three shapes — the ones about
+        # the three columns MOVING TOGETHER, which is what it is for.
+        for bad, constraint in (
+                ("resolved_at = now()",                          # no human
+                 "restore_reach_resolved_together"),
+                ("resolved_at = now(), resolved_by = 'ops-lead'",
+                 "restore_reach_resolved_together"),
+                ("resolved_at = now(), resolved_by = '   ',"
+                 " resolved_reason = 'walked it'",               # blank human
+                 "restore_reach_resolved_by_is_visible"),
+                ("resolved_by = 'ops-lead',"
+                 " resolved_reason = 'walked it'",               # no moment
+                 "restore_reach_resolved_together")):
             psql(f"UPDATE spine.restore_reach_tasks SET {bad}"
                  f" WHERE tenant_id = '{TENANT}'"
                  " AND member_ref = 'member-fictional-rr';",
                  tenant=TENANT, user="spine_app", expect_fail=True,
-                 named="restore_reach_resolved_together")
+                 named=constraint)
         psql("UPDATE spine.restore_reach_tasks SET resolved_at = now(),"
              " resolved_by = 'ops-lead',"
              " resolved_reason = 'reached by hand — coordinator relay'"
@@ -1898,6 +1912,134 @@ def main() -> int:
               "index PROVEN GONE · REPORTS "
               "isolation proven on real rows: 2 exist, each tenant sees 1, "
               "no-context sees 0")
+
+        # 11b · 0107 — A STATED LINE MUST BE VISIBLE, driven on ROWS.
+        #
+        # The store said this law as `btrim(x) <> ''`, and `btrim` with no
+        # second argument strips exactly ONE character: ASCII space. Every
+        # other invisible walked through. Measured on the shipped chain
+        # 0001-0106 before 0107 existed, each of these INSERTs SUCCEEDED —
+        # including a real `send_freeze_episodes` row, in the append-only
+        # record of the gravest switch in the product, carrying a reason
+        # that renders as nothing at all.
+        #
+        # Every probe below is `named`: a refusal that came from something
+        # other than the constraint it claims is an empty witness (the F-1
+        # lesson). The characters are spread across the class on purpose —
+        # a zero-width SPACE, a byte-order mark, a SOFT HYPHEN and an
+        # IDEOGRAPHIC SPACE — because `.strip()`/`btrim` miss different
+        # ones and a witness that only ever drove U+200B would prove one
+        # code point rather than the class.
+        visible_class = [
+            ("spine.tenant_send_freeze", "tenant_send_freeze_reason_is_visible",
+             # `false`, not `true`: each psql() is its own docker exec and
+             # its own session, but NOT its own transaction — a LOCAL
+             # setting would die between these two statements and the
+             # 0083 trigger, not the CHECK, would be what refused.
+             "SELECT set_config('app.freeze_actor','dean-rivera',false),"
+             " set_config('app.freeze_reason', U&'\\200b', false);"
+             " INSERT INTO spine.tenant_send_freeze"
+             " (tenant_id, frozen, reason, thrown_by) VALUES"
+             f" ('{TENANT}', true, U&'\\200b', 'dean-rivera');"),
+            ("spine.send_freeze_episodes",
+             "send_freeze_episodes_reason_is_visible",
+             "INSERT INTO spine.send_freeze_episodes"
+             " (scope, tenant_id, action, actor_ref, reason) VALUES"
+             f" ('tenant', '{TENANT}', 'frozen', 'dean-rivera', U&'\\200b');"),
+            ("spine.operators", "operators_display_name_is_visible",
+             "INSERT INTO spine.operators"
+             " (tenant_id, handle, display_name, password_hash) VALUES"
+             f" ('{TENANT}', 'ghost-seat', U&'\\3000',"
+             " '$2b$12$aaaaaaaaaaaaaaaaaaaaaa');"),
+            ("spine.restore_reach_tasks", "restore_reach_resolved_by_is_visible",
+             "INSERT INTO spine.restore_reach_tasks (tenant_id, member_ref,"
+             " notice_id, reason, high_need, resolved_at, resolved_by,"
+             f" resolved_reason) SELECT '{TENANT}', 'member-ghost', notice_id,"
+             " 'endpoint_suppressed', false, now(), U&'\\FEFF', U&'\\FEFF'"
+             f" FROM spine.notices WHERE tenant_id = '{TENANT}'"
+             " ORDER BY notice_id LIMIT 1;"),
+            ("spine.staging_quarantine",
+             "staging_quarantine_reconciled_by_is_visible",
+             "INSERT INTO spine.staging_quarantine (tenant_id, staging_row,"
+             " reason, reconciled_at, reconciled_by, reconciled_reason)"
+             f" VALUES ('{TENANT}',"
+             " '{\"source\": \"spine.intake_overflow\"}'::jsonb,"
+             " 'undrainable', now(), U&'\\00AD', U&'\\00AD');"),
+            ("spine.notices", "notices_instruction_is_visible",
+             # An INSERT minting its OWN draft row on purpose, twice
+             # measured on the shipped chain: an UPDATE against approved
+             # rows is refused FIRST by 0106's immutability trigger (the
+             # signed content), and by the time this leg runs no
+             # draft-state notice survives, so a draft-scoped UPDATE
+             # matches zero rows and "succeeds". A fresh draft INSERT
+             # from a REAL audiences row (the belt door's own cure — a
+             # minimal-difference probe; CHECKs fire in name order before
+             # the FK triggers, so this CHECK is the deciding law) meets
+             # exactly one refusal: this one.
+             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx,"
+             " owner_ref, instruction) SELECT"
+             f" tenant_id, card_id, audience_idx, 'op-1', U&'\\200b'"
+             f" FROM spine.audiences WHERE tenant_id = '{TENANT}'"
+             " ORDER BY card_id, audience_idx LIMIT 1;"),
+            ("spine.approvals", "approvals_approver_ref_is_visible",
+             # BLOCKING-2's first row: the SIGNATURE column's brand-new
+             # law, driven alone — the reason stays visible so only the
+             # approver_ref constraint can refuse.
+             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref,"
+             " reason, rendering_hash, artifact) SELECT"
+             f" '{TENANT}', card_id, U&'\\200b', 'a visible reason', '\\x01',"
+             f" '{{}}'::jsonb FROM spine.cards WHERE tenant_id = '{TENANT}'"
+             " ORDER BY card_id LIMIT 1;"),
+            ("spine.restore_reach_tasks",
+             "restore_reach_resolved_reason_is_visible",
+             # BLOCKING-2's second row: visible _by, invisible _reason —
+             # the _by twin cannot be the refuser here.
+             "INSERT INTO spine.restore_reach_tasks (tenant_id, member_ref,"
+             " notice_id, reason, high_need, resolved_at, resolved_by,"
+             f" resolved_reason) SELECT '{TENANT}', 'member-ghost', notice_id,"
+             " 'endpoint_suppressed', false, now(), 'dean-rivera', U&'\\FEFF'"
+             f" FROM spine.notices WHERE tenant_id = '{TENANT}'"
+             " ORDER BY notice_id LIMIT 1;"),
+            ("spine.staging_quarantine",
+             "staging_quarantine_reconciled_reason_is_visible",
+             # BLOCKING-2's third row: same isolation for the quarantine
+             # pair.
+             "INSERT INTO spine.staging_quarantine (tenant_id, staging_row,"
+             " reason, reconciled_at, reconciled_by, reconciled_reason)"
+             f" VALUES ('{TENANT}',"
+             " '{\"source\": \"spine.intake_overflow\"}'::jsonb,"
+             " 'undrainable', now(), 'dean-rivera', U&'\\00AD');"),
+            ("spine.approvals", "approvals_reason_is_visible",
+             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref,"
+             " reason, rendering_hash, artifact) SELECT"
+             f" '{TENANT}', card_id, 'dean-rivera', U&'\\200b', '\\x01',"
+             f" '{{}}'::jsonb FROM spine.cards WHERE tenant_id = '{TENANT}'"
+             " ORDER BY card_id LIMIT 1;"),
+        ]
+        for _rel, constraint, stmt in visible_class:
+            psql(stmt, tenant=TENANT, expect_fail=True, named=constraint)
+        # AND THE LAWFUL DOOR IS STILL OPEN — including the one the founder
+        # already ruled on. A real sentence CARRYING an invisible character
+        # is ACCEPTED and stored byte for byte: refuse or accept, never
+        # silently mutate (`packages/spine/reasons.py`, and its driven
+        # witness `test_the_operators_words_are_sealed_exactly_as_typed`).
+        psql("INSERT INTO spine.send_freeze_episodes"
+             " (scope, tenant_id, action, actor_ref, reason) VALUES"
+             f" ('tenant', '{TENANT}', 'unfrozen', 'dean-rivera',"
+             " 'the pump repair is confirmed' || U&'\\200b');", tenant=TENANT)
+        kept = psql("SELECT (reason = 'the pump repair is confirmed'"
+                    " || U&'\\200b') FROM spine.send_freeze_episodes"
+                    " WHERE action = 'unfrozen' AND reason LIKE"
+                    " 'the pump repair is confirmed%';", tenant=TENANT)
+        assert kept.strip() == "t", \
+            ("the operator's words were EDITED on the way to the seal: "
+             f"byte-equality returned {kept!r} (expected exactly the typed "
+             "sentence + the U+200B, sealed as typed)")
+        print(f"• 0107: a stated line must be VISIBLE — "
+              f"{len(visible_class)} probes — every column of the class refused an "
+              f"all-invisible value BY ITS OWN CONSTRAINT NAME (U+200B, "
+              f"U+3000, U+FEFF, U+00AD), and a real sentence carrying a "
+              f"zero-width character is still sealed byte for byte")
 
         # 12 · THE ANTI-WITNESS — what a tenant CANNOT see, read from
         # ROWS, over EVERY relation in EVERY non-system schema.

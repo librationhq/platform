@@ -80,6 +80,7 @@ from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.templates import (
     as_json, render_body, select_and_fill)
 from packages.spine.notify.token import commit_fields, snapshot_commitment
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
@@ -463,7 +464,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             f"`URGENCY_FLOOR` states the READING — canon names a floor and "
             f"never names the class that sits on it — and a floor is not a "
             f"ceiling: `critical` passes")
-    if not owner_ref or not owner_ref.strip():
+    if not has_visible_character(owner_ref):
         # §5.6's triad is *owner · approval · expiry*. `record_approval`
         # strips-and-refuses a blank approver and a blank reason; the
         # OWNER leg is the accountable name the notice hangs on, and a
@@ -570,7 +571,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     called that out, the claim "the debt is paid" was struck, and this
     is where it is actually discharged.
     """
-    if not approver_ref or not approver_ref.strip():
+    if not has_visible_character(approver_ref):
         # §5.6 names *"the approver's identity ref (a named human in the
         # tenant registry)"* FIRST. No tenant-registry table exists yet
         # (checked across `0001`–`0065`), so membership cannot be
@@ -581,7 +582,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             "§5.6 has the approval carry the approver's IDENTITY: an "
             "approval signed by nobody is a false record of who was in "
             "the loop")
-    if not reason or not reason.strip():
+    if not has_visible_character(reason):
         raise ValueError(
             "§5.6 has the approval carry a RECORDED REASON; an approval "
             "with no reason is a signature with nothing above it")

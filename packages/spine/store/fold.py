@@ -18,6 +18,7 @@
 import hashlib
 import json
 
+from packages.spine.reasons import has_visible_character
 #: **LITERALS THAT EXIST TO RECORD A NAMED HUMAN'S ACT.** They REFUSE to fold
 #: without one — quarantined like any other poison rather than silently
 #: re-attributed to the machine (the F5 cure; the defect it closes, and the
@@ -228,8 +229,8 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         if literal in HUMAN_ACT_LITERALS and (
                                 not declared
                                 or (actor.get("type") == "human"
-                                    and not str(
-                                        actor.get("ref") or "").strip())):
+                                    and not has_visible_character(
+                                        str(actor.get("ref") or "")))):
                             # THE BLANK REF IS REFUSED, and deliberately:
                             # `record_approval`'s own words — "an approval
                             # signed by nobody is a false record of who was

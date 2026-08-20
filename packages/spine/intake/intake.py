@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
+from packages.spine.reasons import has_visible_character
 from packages.spine.store.envelope import content_commitment, ensure_envelope
 
 _ALLOWED_CHANNELS = {
@@ -74,7 +75,9 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
     # This is the upstream guard the other seven human-act literals already
     # have, and it is what makes `store/fold.py`'s claim about this literal
     # true.
-    reporter_ref = (reporter_ref or "").strip() or None
+    reporter_ref = (reporter_ref or "").strip()
+    if not has_visible_character(reporter_ref):
+        reporter_ref = None
     # §5.0's Report schema names provenance{source, chain, time}. The
     # shape is enforced HERE, at the seal boundary, because every caller
     # is a channel adapter and the sealed record must carry the law's

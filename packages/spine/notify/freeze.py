@@ -57,7 +57,8 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     first row lands only on its first throw. The platform row cannot be
     absent at all any more (0083 refuses its DELETE, TRUNCATE and
     re-key), so `tenant_id=None` is always an UPDATE."""
-    if not actor_ref or not has_visible_character(reason):
+    if not (has_visible_character(actor_ref)
+            and has_visible_character(reason)):
         # The reason half was `not reason`, which passed a SINGLE SPACE —
         # weaker even than the `.strip()` its siblings used, on the gravest
         # switch in the product. `has_visible_character` closes both that and

@@ -49,7 +49,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
     """
-    if not (actor_ref or "").strip():
+    if not has_visible_character(actor_ref):
         raise ValueError(
             "a correction is a named human's act — never anonymous")
     if not has_visible_character(reason):
@@ -74,7 +74,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
         given = harmed_recipients or []
-        harmed = [h for h in given if (h or "").strip()]
+        harmed = [h for h in given if has_visible_character(h)]
         if given and not harmed:
             # A caller who NAMED harmed people but handed only empty refs
             # is a bug, and this is the safety floor — it must fail loud,

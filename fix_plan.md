@@ -413,6 +413,42 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-105 · A STATED LINE MUST BE VISIBLE — ONE LAW, BOTH LAYERS, THE
+> WHOLE CLASS (2026-08-21; this landing's own commit; merges under THE
+> HANDOFF on CI green).** The defect class: `btrim(x) <> ''` and
+> `.strip()` both pass zero-width characters — a "reason" of pure U+200B
+> read as stated while showing a person nothing. **THE CURE (§21
+> CLASS-EDIT):** 0107 seats ONE `spine.is_visible_text` and ADDs a
+> constraint beside every stated-line column of the class — **10 columns**
+> (0083 freeze reason + episodes · 0092 display_name · 0095 resolved_by/
+> reason · 0101 reconciled_by/reason · 0106 instruction · approvals
+> approver_ref/reason), NOT VALID + VALIDATE; **24 Python gates across 14
+> modules** route through the PRE-EXISTING `reasons.py::has_visible_
+> character` (the law file unchanged — the arc extended its reach, never
+> minted a rival); the send-path witness widened to rglob (the A46 door's
+> docket); the stale cites clause retired-marked. **THE SEMANTICS, adjudicated
+> by the door against standing law:** refuse ALL-invisible; accept-and-seal
+> a visible line carrying an invisible, byte for byte (the founder-ruled
+> sealed-exactly-as-typed witness + 0095) — *"not a deviation: the standing
+> law's own shape"*; the stricter reading PARKED for the founder in 0107's
+> own text. **THE DOOR, THREE ROUNDS:** REFUSE (the wall's clause (2) made
+> the store stricter than the guard on 7 columns while a SEALED COMMENT
+> claimed it could not; 3 of 10 constraints never driven by name) → cure
+> (the `_CONTROL` edge made the class's on six reason models + both
+> sentences corrected + three probes → 10/10 by name) → REFUSE (the edge
+> two code points narrower than the wall: U+2028/U+2029; a witness leg
+> empty on CorrectionIn) → cure → **CONFIRM with EXACT SET EQUALITY
+> measured across 1,111,997 code points**; the witness discriminates on
+> all 42 legs. **THE BUILD'S STORY, honest:** the maker died THREE times —
+> the machine slept between wakes (the same cause as every "network death"
+> of 08-20) — and the accountable hand finished the last limb personally,
+> its own two harness edits flagged for the door's extra scrutiny and
+> adjudicated (one not-minimal, cured; one sound). Harness GREEN (10
+> probes by name + sealed byte-for-byte); oracle GREEN own-line ×3.
+> E19.7: 8 tests added, 0 removed. **DOCKETED:** `web/src/console/reason.ts`
+> mirrors the visibility half, not the one-plain-line half — mirror
+> `_a_reason_is_one_plain_line` and pin it (ConsoleGateIsShared's doctrine).
+>
 > **⚡⚡🛑 D-104 · THE 62 STOPPED BY ITS OWN LAW AT CASE 2 — THE MIND CLEAN,
 > THE WIRE ALIVE, AND THE COLLISION MEASURED (2026-08-20; mind-runs HELD on
 > his fork).** The stop law (missed emergency, the ONE gating class) fired on

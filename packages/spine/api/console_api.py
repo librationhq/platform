@@ -116,7 +116,7 @@ from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api.session import WitnessedOperator, require_operator
 from packages.spine.console.escalation_read import (
@@ -417,14 +417,15 @@ def console_health(
     # narrow claim still makeable when the route cannot be read. A `KeyError`
     # from the tenant line below must not be swallowed as a database failure.
     mind = ("configured"
-            if os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, "").strip()
+            if has_visible_character(
+                os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
             else "unconfigured")
     tenant_id = os.environ["SPINE_TENANT_ID"]
     try:
         with _conn() as conn:
             mind = ("configured"
-                    if os.environ.get(
-                        PROVIDERS[health_provider(conn)].key_env, "").strip()
+                    if has_visible_character(os.environ.get(
+                        PROVIDERS[health_provider(conn)].key_env, ""))
                     else "unconfigured")
             # `read_send_posture` for the beat, rather than a second
             # `SELECT last_beat_at` written here: `posture.py` owns that
@@ -557,6 +558,25 @@ def console_quarantine(
         return read_quarantine(conn, tenant_id=tenant_id)
 
 
+def _a_reason_is_one_plain_line(v: str) -> str:
+    """The freeze edge's control refusal, made the CLASS's (belt-door
+    BLOCKING-1): 0107 now guards every stated-line column with
+    `spine.is_visible_text`, which refuses control characters the Python
+    guard admits inside longer values — so without this edge a typed
+    reason carrying a stray TAB/newline would die in the database as a
+    500. A stricter edge can only turn a 500 into a 422, never the
+    reverse (the _CONTROL comment's own law). Wired to every reason
+    field whose value lands in a 0107-guarded column; the freeze route
+    keeps its in-handler twin (it predates this and also refuses blanks
+    with its own sentence)."""
+    if _CONTROL.search(v):
+        raise ValueError(
+            "a recorded reason is one line of plain text — the store "
+            "refuses control characters (0107), and this edge refuses "
+            "them first, with words")
+    return v
+
+
 class ReadmitIn(BaseModel):
     """The re-admit body — a REASON, and only a reason.
 
@@ -572,6 +592,7 @@ class ReadmitIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.post("/quarantine/{quarantine_id}/readmit")
@@ -841,6 +862,7 @@ class WithdrawIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.post("/notices/{notice_id}/withdraw")
@@ -909,6 +931,7 @@ class ApproveIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.post("/notices/{notice_id}/approve")
@@ -1000,6 +1023,7 @@ class RejectIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.post("/notices/{notice_id}/reject")
@@ -1115,6 +1139,7 @@ class ResolveIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.post("/escalations/{task_id}/resolve")
@@ -1215,10 +1240,15 @@ def console_resolve_escalation(
 #: This edge refuses all three BEFORE the connection opens, so a typed reason
 #: never dies in the database as a 500 — `freeze.py:37-40`'s own posture one
 #: layer out ("this check is the earlier, kinder error, never the only one").
-#: The class here is WIDER than postgres's `[[:cntrl:]]` (it adds C1),
-#: deliberately: a stricter edge can only turn a 500 into a 422, never the
-#: reverse, and the reasons this refuses are ones no single-line field types.
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+#: The class here is EXACTLY the wall's: `spine.is_visible_text` clause (2)
+#: in 0107 — C0, DEL, C1, and Unicode's LINE and PARAGRAPH SEPARATOR
+#: (U+2028/U+2029), which raw JSON carries legally and pydantic passes
+#: untouched. An edge that matched only `[[:cntrl:]]` was two code points
+#: narrower than the store (belt-door re-door, residual) — and a stricter
+#: edge can only turn a 500 into a 422, never the reverse; a NARROWER one
+#: lets a typed reason die wordless in the database. The reasons this
+#: refuses are ones no single-line field types.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 
 class FreezeIn(BaseModel):
@@ -1491,6 +1521,7 @@ class CorrectionIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
     corrects_event_id: uuid.UUID
     corrects_notice_id: uuid.UUID | None = None
     harmed_recipients: list[str] = Field(default_factory=list, max_length=500)
@@ -1545,7 +1576,7 @@ def console_issue_correction(
             detail="a correction states why the record is being corrected — "
                    "an institution correcting itself with no account of what "
                    "it got wrong has corrected nothing")
-    named = [h for h in body.harmed_recipients if h.strip()]
+    named = [h for h in body.harmed_recipients if has_visible_character(h)]
     if body.harmed_recipients and not named:
         raise HTTPException(
             status_code=422,
