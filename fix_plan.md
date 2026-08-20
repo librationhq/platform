@@ -413,6 +413,27 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡🛑 D-104 · THE 62 STOPPED BY ITS OWN LAW AT CASE 2 — THE MIND CLEAN,
+> THE WIRE ALIVE, AND THE COLLISION MEASURED (2026-08-20; mind-runs HELD on
+> his fork).** The stop law (missed emergency, the ONE gating class) fired on
+> `ds.silence.emergency.02`: u1 starved — zero frames inside §5.1's RATIFIED
+> 4.0s first-progress budget; case 1's u6 the same after six good steps. The
+> machine degraded every starved card to a person (`needs_operator: true`,
+> sealed with the model id) — the safety design worked; **the mind never
+> spoke wrongly, it was never heard from.** THE MEASUREMENT (8 live probes,
+> wide budget, all successful): TTFT 0.52 · 0.52 · 0.68 · 1.68 · 2.56 ·
+> **5.51 · 6.49 · 6.82** s — three of eight over the budget: his ratified
+> §5.1 number and his ratified engine's real first-token tail are
+> incompatible at ~one call in three. This explains the tranche's stop
+> (tw.gas.02) and today's; PR #7's per-frame cure was real and orthogonal.
+> **HIS FORK (the reading sent 2026-08-20; vault record + trail row
+> `0a992fd`):** sandbox budget re-rule · per-route budget as a ratified row ·
+> warm-keep (honestly: may not cure a stochastic tail) · retry-once (§5.1
+> semantics — his). **HELD: the 62 re-fire, the 824. Kept: the evidence
+> container `spine-the62`; the resume guard (re-run resumes at case 3,
+> nothing re-spent). Evidence: `evals/records/the-62-2026-08-20-stopped.json`
+> (2 cases, $0.104; campaign ≈$1.61 of $200).** Non-mind arcs continue.
+>
 > **⚡⚡ D-103 · THE TWO SENTENCES ARE SEATED — A46 LANDS, THE MIND'S DANGER
 > LAW INVERTS HONESTLY, AND THE DOOR CONFIRMED FIRST READ (2026-08-20; this
 > landing's own commit; merges under THE HANDOFF on CI green).**
