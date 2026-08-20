@@ -1161,9 +1161,10 @@ _WEAKENING = re.compile(
     # witness; it closed the behaviour and left the SPELLING to him,
     # because a spelling is paid for in false positives. There are none
     # to pay here — the corpus carries this shape ZERO times, against
-    # 59 `ENABLE ALWAYS TRIGGER` and 53 `ENABLE ROW LEVEL SECURITY`
+    # 60 `ENABLE ALWAYS TRIGGER` and 53 `ENABLE ROW LEVEL SECURITY`
     # that a looser pattern would have reddened. Both are anchored in
-    # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`.
+    # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
+    # the measurement that produces both numbers is written down.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
     # TRIGGER` also downgrades an ALWAYS trigger to origin-only and is
     # the same harm; he ruled REPLICA, the corpus carries the bare form
@@ -1219,6 +1220,37 @@ _DERIVED_VOCABULARY = re.compile(
 _TABLE_OF = re.compile(
     r"\b(?:CREATE|ALTER)\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
     r"([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)", re.IGNORECASE)
+
+#: **THE WIDENING SET, PINNED BY NAME AND SHAPE — NOT COUNTED (the
+#: doubt-margin pass, F2, 2026-08-21).** Each entry is
+#: `(migration, tested expression, the migration that last stated it,
+#: the words it added)` — the walk's own output, so a widening cannot be
+#: recorded here in words that differ from what the corpus does.
+#:
+#: **WHY A SET AND NOT A NUMBER.** The old shape was
+#: `assertGreaterEqual(len(widenings), 5)`, and a FLOOR is blind in the one
+#: direction that matters: a re-statement that RENAMES the tested
+#: expression drops out of the walk entirely, and one more lawful widening
+#: puts the count straight back. DRIVEN, both halves, 2026-08-21 — quoting
+#: `0094`'s `reason` hides its widening and leaves the floor GREEN, because
+#: `0103` (`releases.kind` += `notice_templates`) had already landed and
+#: raised the true count to six. The floor could not see a widening
+#: disappear; this set says which one.
+#:
+#: **UPDATING IT IS THE POINT, NOT THE COST.** A lawful new widening adds a
+#: line here in the same commit that lands it, next to its
+#: `ALLOWED_WEAKENINGS` entry naming the added word — which is the whole
+#: ceremony the founder's C5-10 ruling asked for.
+KNOWN_WIDENINGS = {
+    ("0031", "spine.releases.kind", "0005", ("graph",)),
+    ("0070", "spine.delivery_projections.state", "0006",
+     ("carrier_delivered", "queued", "sending")),
+    ("0078", "spine.reports.source_channel", "0004", ("member_sms",)),
+    ("0094", "spine.restore_reach_tasks.reason", "0091", ("channel_failed",)),
+    ("0100", "spine.intake_overflow.payload->>'source_channel'", "0010",
+     ("member_sms",)),
+    ("0103", "spine.releases.kind", "0031", ("notice_templates",)),
+}
 
 
 def _authorization_comments() -> dict[str, str]:
@@ -1383,13 +1415,63 @@ class TestMigrationCorpus(unittest.TestCase):
         cost of a spelling is false positives.
 
         **THE TWO ANCHORS ARE THE WHOLE DIFFICULTY.** `ENABLE ALWAYS
-        TRIGGER` is the STRENGTHENING this corpus uses 59 times — it is
+        TRIGGER` is the STRENGTHENING this corpus uses 60 times — it is
         what makes a guard survive `replica` — and `ENABLE ROW LEVEL
         SECURITY` is what L2 REQUIRES on every non-global table, 53
         times. A pattern loose enough to catch the weakening and sloppy
         enough to catch either of those would redden the entire corpus
         and be "cured" by deleting the law.
+
+        **THE ANCHOR NUMBER WAS 59 AND WAS WRONG UNDER EVERY READING —
+        RE-MEASURED (the doubt-margin pass, F4, 2026-08-21).** A bare
+        number in prose rots the day a migration lands, and nothing here
+        recomputed it, so the METHOD is now stated with it and the two
+        legs below TAKE the measurement instead of trusting the
+        sentence. **The reading that governs is L6's own:** comments
+        stripped by `sqltext.strip_comments` — the scanner
+        `test_no_silent_weakening_after_migration_zero` runs before
+        `_WEAKENING` ever sees a file — then matched over all 107
+        migrations: **60**. The other two readings, so the next reader
+        knows which one they are holding: RAW TEXT, comments included,
+        is **66** (the six extra are prose inside the migrations' own
+        comment headers, describing the shape rather than performing
+        it); and the LIVE CATALOG after a scratch apply of the whole
+        corpus —
+        `SELECT count(*) FROM pg_trigger t JOIN pg_class c ON
+        c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE NOT t.tgisinternal AND n.nspname = 'spine' AND
+        t.tgenabled = 'A'` — is **55**.
+
+        **THE THREE RECONCILE EXACTLY, which is how you know none of
+        them is a guess.** Of the 60, **56** are literal
+        `ALTER TABLE … ENABLE ALWAYS TRIGGER <name>` statements naming
+        **55 distinct (table, trigger) pairs** —
+        `spine.delivery_projections.delivery_moves_are_lawful` is stated
+        twice — and the remaining **4** sit inside
+        `EXECUTE format('ALTER TABLE … ENABLE ALWAYS TRIGGER %I', …)`
+        loops (0034, 0035, 0046, 0047) that re-enable whatever the
+        catalog query in front of them returns. 55 distinct pairs, 55
+        ALWAYS triggers live, and no spine trigger in any other state.
+        53 for `ENABLE ROW LEVEL SECURITY` was correct and is the same
+        under both text readings (49 spine tables carry RLS live, of 63).
         """
+        # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
+        # the docstring above recomputable: it REDs the day either anchor
+        # moves, which is the day the sentence would otherwise start
+        # lying, and the cure is to re-read the number here.
+        stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
+        self.assertEqual(
+            sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
+                for s in stripped), 60,
+            "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
+            "in the docstring above (and in `_WEAKENING`'s note) — a count "
+            "that lives only in prose is one nobody recomputes")
+        self.assertEqual(
+            sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
+                               re.IGNORECASE)) for s in stripped), 53,
+            "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
+            "two places")
+
         weakening = ("ALTER TABLE spine.events "
                      "ENABLE REPLICA TRIGGER events_insert_only;")
         self.assertTrue(
@@ -1430,21 +1512,34 @@ class TestMigrationCorpus(unittest.TestCase):
         about the code; prose with no referee is where every one of
         those lived.
 
-        Measured over the corpus at the time of writing: FIVE
-        re-statements, every one a pure widening, none a narrowing —
-        `0031` (`releases.kind` += graph), `0070`
-        (`delivery_projections.state` += queued/sending/
+        **THE RECORD IS `KNOWN_WIDENINGS` ABOVE, AND IT IS RE-MEASURED
+        HERE RATHER THAN COUNTED (the doubt-margin pass, F2/F5,
+        2026-08-21).** The corpus carries SIX re-statements, every one a
+        pure widening, none a narrowing — `0031` (`releases.kind` +=
+        graph), `0070` (`delivery_projections.state` += queued/sending/
         carrier_delivered), `0078` (`reports.source_channel` +=
         member_sms), `0094` (`restore_reach_tasks.reason` +=
         channel_failed), `0100` (`intake_overflow`'s GENERATED
-        expression += member_sms). **Every one of the five already
-        names its added words in its own entry**, so this rule ratifies
-        the practice the authors were already keeping and needs no
+        expression += member_sms), `0103` (`releases.kind` +=
+        notice_templates). **Every one of the six already names its
+        added words in its own entry**, so this rule ratifies the
+        practice the authors were already keeping and needs no
         retroactive entry and papers over nothing. `0100` is worth
         naming precisely: it is NOT a CHECK — it is a generated
         column's expression — and it is a vocabulary widening all the
         same, so the walk keys on the tested EXPRESSION rather than on
         the shape that carries it.
+
+        **THE OLD EXPECTATION SAID "FIVE" AND NAMED THE FIRST HOP ONLY
+        (F5).** `spine.releases.kind` has been widened TWICE, and the
+        record stopped at the first: `0005` states it
+        (taxonomy/ontology/verification — `a16f441`, "G-5 slice 5: the
+        release tables"), `0031` adds `graph` (`9834141`, "G-16 piece 1 ·
+        the graph release"), `0103` adds `notice_templates` (`4bb3593`,
+        "THE MACHINE PICKS HIS SENTENCE AND FILLS IT FROM THE RECORD",
+        D-086 piece 1). Both hops are now in `KNOWN_WIDENINGS`, keyed by
+        the migration that made them, which is why a set cannot go stale
+        the way a sentence with a number in it did.
 
         **THE RESIDUAL, NAMED.** The declaration is checked by
         whole-word presence, so a comment that happens to contain the
@@ -1458,11 +1553,22 @@ class TestMigrationCorpus(unittest.TestCase):
         A re-statement that RENAMES the tested expression — quoting the
         column, say — leaves the walk's key entirely. **Measured rather
         than assumed:** quoting `0094`'s `reason` really does make its
-        widening vanish from the walk, AND the count control below
-        catches exactly that, because the corpus's five known widenings
-        drop to four. So the hole is narrower than it first looks: it
-        can swallow a FUTURE widening that arrives already-renamed, and
-        it cannot quietly swallow one of the five already standing.
+        widening vanish from the walk.
+
+        **AND THE OLD CONTROL DID NOT CATCH IT — RE-GRADED (F2,
+        2026-08-21).** That control was `assertGreaterEqual(
+        len(widenings), 5)`, and the paragraph here claimed it caught the
+        rename "because the corpus's five known widenings drop to four".
+        That was true the day it was written and false the day `0103`
+        landed: with six standing, a rename drops the count to five and
+        the floor stays GREEN. DRIVEN both ways on a scratch copy of the
+        corpus — the rename alone passes the old floor and REDs the set;
+        a fake sixth widening REDs the set and the floor never moved. A
+        count cannot say WHICH widening it is looking at, so the walk's
+        output is now compared against `KNOWN_WIDENINGS` whole. The hole
+        in the WALK is unchanged and still bounded — an already-renamed
+        future widening is invisible to both — but a standing one can no
+        longer be made to disappear quietly.
         """
         history, widenings = {}, []
         for p in MIGRATIONS:
@@ -1489,11 +1595,16 @@ class TestMigrationCorpus(unittest.TestCase):
                            "no column vocabulary was extracted from the "
                            "migrations, so this law is passing over an "
                            "empty room")
-        self.assertGreaterEqual(
-            len(widenings), 5,
-            "the five widenings this corpus is known to carry were not "
-            "found — the walk stopped seeing re-statements, and a rule "
-            "that finds nothing to check always passes")
+        self.assertEqual(
+            {(v, ".".join(k), was, tuple(added))
+             for v, k, was, added in widenings},
+            KNOWN_WIDENINGS,
+            "the widening SET moved. Add the new widening to "
+            "KNOWN_WIDENINGS with the words it adds — in the same commit "
+            "that lands it, beside its ALLOWED_WEAKENINGS entry — or find "
+            "the one that VANISHED: a re-statement that renames the tested "
+            "expression (quoting the column, say) leaves this walk's key "
+            "entirely and takes its widening with it.")
         blocks = _authorization_comments()
         for version, key, before, added in widenings:
             entry = blocks.get(version, "")

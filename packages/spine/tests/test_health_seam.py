@@ -286,6 +286,18 @@ class HealthSeam(unittest.TestCase):
                       "a real campus")
 
     def test_the_honest_picture_CARRIES_the_four_facts_with_a_session(self):
+        """**"THE FOUR FACTS" IS THE RULING'S FOUR, AND THE ROUTE NOW CARRIES
+        SEVEN FIELDS — measured, and said here rather than left as a name that
+        reads like a count.** The founder's 2026-08-14 ruling names four
+        (*"last beat age, DB reachable, breaker state, mind
+        configured-or-idle"*); `last_beat_at` (the stamp the age derives
+        from) and the D5 spend pair were added after it. The assertion is a
+        WHOLE-SET equality for the same reason `/healthz`'s body is asserted
+        whole: a field-by-field check stays green through every field a later
+        hand adds, and every field here is an inference about a real campus.
+        DRIVEN (the A-pass, 2026-08-21): adding `worker_healthy` to
+        `ConsoleHealth` turns this RED.
+        """
         self._sign_in()
         body = self._health()
         self.assertEqual(
@@ -473,7 +485,17 @@ class HealthSeam(unittest.TestCase):
         cannot resolve the session, so this route RAISES — it does not answer
         200 with `db_reachable: false`. The blunt operational signal for a
         dead database is this route failing, and the runbook should say so
-        rather than let someone wait for a `false` that cannot arrive."""
+        rather than let someone wait for a `false` that cannot arrive.
+
+        **THE 500 IN THE NAME IS NOW MEASURED RATHER THAN INFERRED (the
+        A-pass, 2026-08-21).** `TestClient` re-raises server exceptions by
+        default, so the leg below sees the `OperationalError` and never
+        reads a status code — the name promised a number no assertion here
+        had ever taken. The second leg makes the same request on a client
+        that does NOT re-raise, which is what a real caller (uvicorn, the
+        checker, the operator's browser) receives: **500**.
+        """
+        from fastapi.testclient import TestClient
         self._sign_in()          # a real cookie, minted while the world works
         real = os.environ["SPINE_DATABASE_URL"]
         os.environ["SPINE_DATABASE_URL"] = (
@@ -481,19 +503,52 @@ class HealthSeam(unittest.TestCase):
         try:
             with self.assertRaises(psycopg.OperationalError):
                 self.client.get("/api/console/health")
+            quiet = TestClient(self.app, raise_server_exceptions=False)
+            quiet.cookies = self.client.cookies
+            self.assertEqual(quiet.get("/api/console/health").status_code, 500,
+                             "the name says LOUD 500 — this is the leg that "
+                             "reads the number a real caller gets")
         finally:
             os.environ["SPINE_DATABASE_URL"] = real
 
     def test_a_missing_TENANT_env_is_LOUD_and_not_a_database_outage(self):
         """The narrow catch, driven. A deploy that forgot `SPINE_TENANT_ID`
         must not be reported as `db_reachable: false` — that sends a human to
-        the wrong system in the middle of the night."""
+        the wrong system in the middle of the night.
+
+        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THE
+        HTTP LEG ALONE — `assertRaises(KeyError)` on
+        `client.get("/api/console/health")` — AND IT WAS VACUOUS.** The
+        raise it catches never comes from this route: `require_operator`
+        resolves the cookie through `session._resolve_operator`, which reads
+        `os.environ["SPINE_TENANT_ID"]` itself (`session.py:438`, before it
+        opens a connection), so the gate raises one layer above the handler
+        and the handler's own catch is never reached. DRIVEN: with
+        the route's tenant read moved inside the `try` and `KeyError` added
+        to the caught tuple — the exact defect this witness names — the HTTP
+        leg returned **OK**, while the handler called directly returned
+        `db_reachable=False`: the false report this test exists to forbid,
+        shipped green.
+
+        So the handler is driven WHERE IT CAN BE REACHED — called directly,
+        on the identical ceiling and for the identical reason
+        `test_an_UNREACHABLE_database_reports_itself_and_does_not_guess`
+        states in the open. The HTTP leg is kept for what it really proves:
+        the gate is loud about this too.
+        """
+        from packages.spine.api.console_api import console_health
+        from packages.spine.api.session import WitnessedOperator
         self._sign_in()
         real = os.environ["SPINE_TENANT_ID"]
         del os.environ["SPINE_TENANT_ID"]
         try:
             with self.assertRaises(KeyError):
                 self.client.get("/api/console/health")
+            with self.assertRaises(KeyError):
+                console_health(operator=WitnessedOperator(
+                    operator_id="00000000-0000-4000-8000-0000000000ff",
+                    handle=SEAT, display_name="Dean Rivera", tenant_id=T1,
+                    campus="Meridian Ridge"))
         finally:
             os.environ["SPINE_TENANT_ID"] = real
 
@@ -633,8 +688,30 @@ class HealthSeam(unittest.TestCase):
             self.client.get("/api/intake/safety-posture").status_code, 200)
 
     def test_the_mount_is_registered_exactly_once(self):
+        """**RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THE
+        RUNTIME COUNT ALONE** — `paths.count("/{spa_path:path}") == 1` — and
+        it could only ever re-measure THIS FILE'S OWN `setUpClass`, which
+        strips every fallback the import made and mounts exactly one. DRIVEN
+        with `app.py` calling `mount_console(app, CONSOLE_DIST)` TWICE (two
+        fallbacks live in the imported app — the exact defect this name
+        claims to catch): it returned **OK**. That is the same vacuum
+        `test_NOTHING_registers_a_route_below_the_mount_call` names two
+        tests down, in the same file, unnoticed.
+
+        So the count is taken where it lives — in the SOURCE, which is also
+        the only shape that works on CI, where `web/dist` is git-ignored and
+        no import-time mount happens at all. The runtime leg is kept for the
+        half it does prove: ONE call registers ONE fallback.
+        """
         paths = [getattr(r, "path", None) for r in self.app.router.routes]
         self.assertEqual(paths.count("/{spa_path:path}"), 1)
+        src = (REPO / "packages" / "spine" / "api" / "app.py").read_text(
+            encoding="utf-8")
+        self.assertEqual(
+            len(re.findall(r"(?m)^\s*mount_console\(app,", src)), 1,
+            "app.py registers the SPA fallback more than once (or not at "
+            "all). Two mounts means two catch-alls, and the second is dead "
+            "code that the next reader will move, re-order, or 'fix'.")
 
     def test_NOTHING_registers_a_route_below_the_mount_call(self):
         """`app.py`'s ordering, read out of `app.py` — and the second draft of
@@ -654,6 +731,19 @@ class HealthSeam(unittest.TestCase):
         This also works identically on CI, where `web/dist` is git-ignored,
         no import-time mount happens, and every runtime shape of this
         question is vacuous by construction.
+
+        **RE-GRADED A SECOND TIME (the A-pass, 2026-08-21) — THE SOURCE READ
+        WAS RIGHT AND ITS PATTERN WAS TOO NARROW.** The old expectation
+        enumerated five decorator verbs (`get|post|put|patch|delete`) plus
+        `mount`/`include_router`, so THE SAME DEFECT IN ANOTHER SHAPE walked
+        straight past it. DRIVEN: `@app.api_route("/api/late-arrival",
+        methods=["GET"])` appended below the mount call returned **OK** —
+        a genuinely unreachable route, shipped green. `@app.head`,
+        `@app.options`, `@app.websocket` and `app.add_api_route(...)` all
+        escaped identically. The pattern now matches ANY `@app.<verb>`
+        decorator and ANY `app.<call>(` below the anchor: nothing but the
+        `else`-branch's log line lives down there, so a broad match costs
+        nothing and an enumerated one costs the whole guarantee.
         """
         src = (REPO / "packages" / "spine" / "api" / "app.py").read_text(
             encoding="utf-8")
@@ -665,9 +755,7 @@ class HealthSeam(unittest.TestCase):
         # `@target.get` / `target.mount` inside `mount_console` are the
         # fallback's OWN registration and are bound to the parameter, not to
         # `app`; only `app`-bound registrations are the defect.
-        stragglers = re.findall(
-            r"(?m)^\s*(@app\.(?:get|post|put|patch|delete)|"
-            r"app\.(?:mount|include_router)\()", below)
+        stragglers = re.findall(r"(?m)^\s*(@app\.\w+|app\.\w+\()", below)
         self.assertEqual(
             stragglers, [],
             "a route is registered BELOW the SPA fallback in app.py. "
@@ -735,32 +823,92 @@ class DockerfileDeclaration(unittest.TestCase):
         """Asserted on the INSTALLED PINS, not on the file's text: the
         Dockerfile's comment names `httpx` in order to explain why it is
         absent, and a witness that read raw text would fail on the sentence
-        that documents the very thing it is checking."""
-        installed = self._pins(
-            (REPO / "Dockerfile").read_text(encoding="utf-8"))
+        that documents the very thing it is checking.
+
+        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THE
+        PIN SET ALONE, AND IT WAS VACUOUS FOR THE SAME DEP IN ANOTHER
+        SHAPE.** `_pins` only matches a DOUBLE-QUOTED `name==version`, so
+        `pip install ... httpx==0.28.1` written unquoted — which pip
+        installs exactly the same — left the set unchanged. DRIVEN: the
+        unquoted install returned **OK**, with httpx really in the image.
+        The scope was the fix, not the regex: the ban is now read off the
+        `RUN pip install` BLOCK, where the comment above it cannot reach and
+        no quoting convention can hide a dep.
+        """
+        image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        installed = self._pins(image)
         self.assertFalse(
             [p for p in installed if p.startswith("httpx")],
             "`httpx` is `[project.optional-dependencies].test`; nothing in "
             "packages/ imports it at runtime, and a production image carrying "
             "its test tooling is attack surface wearing convenience's clothes")
+        # The install block: everything from the RUN to the blank line that
+        # ends its backslash continuations. The explanatory comment sits
+        # ABOVE the RUN, so it is outside this slice by construction.
+        block = image.split("RUN pip install", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn(
+            "httpx", block,
+            "`httpx` is installed by the runtime image's pip line — quoted "
+            "or not, pinned or not, it is in the deployed image")
 
     def test_the_image_runs_as_NON_ROOT(self):
         """§III.1, verbatim: *"runs as non-root"*. Asserted on the file
         because the alternative is discovering it on a live App Runner
-        service."""
+        service.
+
+        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION —
+        `assertRegex(image, "^USER spine$")` plus `rindex("USER spine") >
+        rindex("COPY --from=console")` — WAS VACUOUS AGAINST THE ONE DEFECT
+        THAT MATTERS.** Docker takes the LAST `USER` in the stage, and
+        neither half read it: appending `USER root` before the `CMD` leaves
+        `USER spine` present and still after the last COPY. DRIVEN: the
+        appended `USER root` returned **OK** — an image running as root,
+        green. The witness now reads the USER instructions IN ORDER and
+        holds the effective one, which is the only one the runtime obeys.
+        """
         image = (REPO / "Dockerfile").read_text(encoding="utf-8")
-        self.assertRegex(image, r"(?m)^USER\s+spine\s*$")
-        # And the USER must come after the last install/copy, or the process
-        # runs as root anyway.
-        self.assertGreater(image.rindex("USER spine"),
+        users = list(re.finditer(r"(?m)^USER\s+(\S+)\s*$", image))
+        self.assertTrue(users, "the image declares no USER at all, so every "
+                               "process in it runs as root")
+        self.assertEqual(
+            users[-1].group(1), "spine",
+            "the EFFECTIVE user — Docker obeys the last USER in the stage — "
+            f"is `{users[-1].group(1)}`, not `spine`")
+        # And that effective USER must come after the last install/copy, or
+        # the build steps run as root anyway.
+        self.assertGreater(users[-1].start(),
                            image.rindex("COPY --from=console"))
 
     def test_the_THREE_commands_ride_ONE_image(self):
         """The runbook's whole reason for one image: *"what the API runs is
         byte-identical to what the workers run"*. That is a property of this
         file having no role switch in it — one CMD, and two documented
-        overrides."""
+        overrides.
+
+        **RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THREE
+        `assertIn(command, image)` CALLS, AND ALL THREE WERE SATISFIED BY
+        THE HEADER COMMENT.** The CMD is exec-form (`["uvicorn",
+        "packages.spine.api.app:app", …]`), so the space-separated string
+        `uvicorn packages.spine.api.app:app` never appears in the directive
+        at all — only in the prose at the top of the file. DRIVEN: replacing
+        the CMD wholesale with `["python3", "-m", "http.server"]` returned
+        **OK**. The default command is now read off the CMD LINE. The two
+        worker commands stay comment assertions because a comment is all
+        they are — they are documented overrides, not directives — and this
+        docstring says so rather than letting three identical-looking
+        assertions imply three identical-strength checks.
+        """
         image = (REPO / "Dockerfile").read_text(encoding="utf-8")
+        cmd = re.search(r"(?m)^CMD .*$", image)
+        self.assertIsNotNone(cmd, "the image declares no CMD")
+        self.assertIn(
+            '"uvicorn", "packages.spine.api.app:app"', cmd.group(0),
+            "the DEFAULT command is not the API — the three services no "
+            "longer differ by argv alone")
+        # Documented overrides, and only documented: `docker run … <cmd>`.
+        # The door's B1: the CMD-line read above is the teeth; the header's
+        # documented commands stay asserted too, ALL THREE — the re-grade
+        # had dropped the API's prose line and lost that catch.
         for command in ("uvicorn packages.spine.api.app:app",
                         "python3 -m packages.spine.worker",
                         "python3 -m packages.spine.intake.worker"):
