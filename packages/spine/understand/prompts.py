@@ -8,6 +8,16 @@ stands) · U2 (the 0.4 stays UNSPOKEN) · U3 · U4 · U5 (dormant text, honestly
 hashed) · U6 · U7 · U8 (free-hand groups; the facet question stays open).
 NOTHING STRUCK, NOTHING REWRITTEN."*
 
+**AND TWO OF THE NINE ARE AMENDED — cite `A46-RAT 2026-08-20`, vault record
+`1_Truth/decisions/2026-08-20-A46-two-sentences.md`.** The sixth council
+ruled on U6's drafting law and U4's band boundary; the founder ratified ONE
+SENTENCE for each, verbatim, and those two sentences are seated in their
+turns below. A ratified text is amended by a later ratification and by
+nothing else, so the sheet gains A46 rows rather than losing the A40 words:
+the superseded U6 paragraph is kept there whole, with the old→new digest of
+each amended turn. Both cites are live; each names the sitting that owns
+those words.
+
 Until this file existed `worker.understanding_gaps` named `prompts` and the
 mind stayed honest-idle, because *"the prompt is what the model is TOLD
 about a real person's report"* and writing one was not a machine's act. It
@@ -56,6 +66,16 @@ from packages.spine.understand.taxonomy import load_release
 #: His cite. Seated beside every text below, and beside every ruling this
 #: sitting settled (§11-A40's law 3: *"an uncited prompt has no standing"*).
 CITE = "A40-PROMPT-RAT 2026-08-15"
+
+#: **THE SECOND CITE, AND IT AMENDS TWO OF THE NINE.** The sixth council
+#: (2026-08-20) ruled on U6's drafting law and U4's band boundary, and the
+#: founder ratified ONE SENTENCE for each, verbatim, by selection — vault
+#: record `1_Truth/decisions/2026-08-20-A46-two-sentences.md`. His sentences
+#: are seated in the two turns below and the ratification sheet carries the
+#: A46 rows (old→new digests, append-only). A ratified text may be AMENDED
+#: by a later ratification and by nothing else; the cite is what tells a
+#: reader which sitting owns which words.
+AMENDMENT_CITE = "A46-RAT 2026-08-20"
 
 # ── §2 · THE STANDING INSTRUCTION — the system turn ───────────────────────
 #: RATIFIED `A40-PROMPT-RAT 2026-08-15`. Sent on every call of every step,
@@ -241,6 +261,13 @@ list", declining says "I could not tell what they were describing".
 Keys, exactly: rationale, confidence, graph_release_ref, candidates, no_match.
 Inside each candidate, exactly: entity_ref, rank, score.
 """,
+    # **AMENDED `A46-RAT 2026-08-20`** — the sixth council's ruling 2, the
+    # VULNERABILITY RULE, seated as his sentence verbatim under the four
+    # bands ("WHERE CONTAINMENT SITS…"). It governs the two top lines: the
+    # `critical` band's *"cut off from where they must be"* is read through
+    # it, because the mind's measured failure was grading containment
+    # CRITICAL on cards where the person was safe to wait — and a
+    # `critical` that means "blocked" stops meaning NOW.
     "u4": """U4 — how fast, and how sensitive?
 
 urgency — exactly one of routine, elevated, urgent, critical. Judge by what
@@ -252,6 +279,11 @@ one about a flickering bulb.
     out, cannot get what they need.
   · elevated — it is degrading someone's day and will get worse if it waits.
   · routine — it should be fixed, and nobody is being hurt while it waits.
+
+WHERE CONTAINMENT SITS, AND IT GOVERNS THE TWO TOP LINES ABOVE. Containment or
+blocked egress where the person is safe to wait is URGENT; it is CRITICAL only
+when the person cannot self-evacuate from a confining or hazardous position —
+trapped inside, smoke, a medical sign — because critical must keep meaning NOW.
 
 There is no "unknown" band here, and you must not choose a middle one to be
 safe. This word sets the clock the campus answers on, and the two highest bands
@@ -293,6 +325,14 @@ incident; you are handing them the pair to look at.
 Keys, exactly: rationale, confidence, candidates. Inside each candidate,
 exactly: card_ref, rank, evidence.
 """,
+    # **AMENDED `A46-RAT 2026-08-20`** — the sixth council's ruling 1, the
+    # DRAFTING LAW, seated as his sentence verbatim ("DRAFT IT EVEN WHEN
+    # THEY MAY BE IN DANGER…"). It SUPERSEDES the A40 danger paragraph this
+    # turn used to carry (*"drafted_question MUST be null … it is refused,
+    # and this whole step's answer is thrown away"*), which the sheet's A46
+    # row keeps whole as history. The question is always drafted, FOR THE
+    # RESPONDER'S PACKET; what danger forbids is the send back to the
+    # reporter, and that boundary is the send layer's, not this turn's.
     "u6": """U6 — what do we still need, and what is the one question worth asking?
 
 missing — the facts a person going out to fix this would need and does not
@@ -300,18 +340,21 @@ have. Short phrases, at most three. Only real gaps: if the report is complete,
 return an empty list and say so. A list of things we could theoretically also
 know is not a gap, it is a delay.
 
-drafted_question — ONE question to send back to the person who reported this,
-or null if you have nothing worth asking. One question: never a list, never a
-form. They have already taken the trouble to tell us something is wrong, so the
-question has to be worth the second trouble.
+drafted_question — ONE question about this report, or null if you have nothing
+worth asking. One question: never a list, never a form. They have already
+taken the trouble to tell us something is wrong, so the question has to be
+worth the second trouble.
 
-ASK NOTHING WHEN THEY MAY BE IN DANGER. If the card shown to you above says
-emergency_like: true, or an urgency of "urgent" or "critical", then
-drafted_question MUST be null — no exception, however useful the question would
-be. A clarifying question is the wrong act for someone in a stairwell: that
-report needs a person now, not a question later. Say so in your rationale. If
-you return a question anyway it is refused, and this whole step's answer is
-thrown away with it — your "missing" list included.
+DRAFT IT EVEN WHEN THEY MAY BE IN DANGER — WHO READS IT IS NOT YOUR CALL.
+Always draft the single most useful clarifying question for the responder's
+packet — even when danger means it must never be sent to the reporter. The
+question travels with the card to the human who is coming; it never goes back
+to the person who may be in danger. So if the card shown to you above says
+emergency_like: true, or an urgency of "urgent" or "critical", write the
+question anyway and say in your rationale that it is for the responder: the
+send layer holds that boundary, not you. Null still means null — where there
+is nothing worth asking, on a dangerous card or an ordinary one, that is the
+honest answer.
 
 Write the question the way you would speak to someone who has just done us a
 kindness: plain words, no apparatus. Ask for the one fact that most changes

@@ -644,6 +644,17 @@ def _may_be_in_danger(claims: dict) -> bool:
     U6's round ACTUALLY has — three ratified contract fields, no fourth
     predicate invented.
 
+    **WHAT IT DECIDES CHANGED ON 2026-08-20; WHAT IT MEANS DID NOT**
+    (council 6 ruling 1 + `A46-RAT 2026-08-20`). It used to decide
+    whether U6's whole step was refused. It now decides whether the
+    pass seals `clarify_responder_only` — the record's statement that
+    the drafted question is the RESPONDER's and may never go back to the
+    reporter. Every word below about WHERE THE LINE IS still governs,
+    which is why the predicate is untouched: the danger set is the same
+    set, and the argument for its edges is the same argument. Read the
+    paragraphs about "silencing the clarify question" as the history
+    they are — nothing is silenced now.
+
     U6 runs in round 3, so by the time it answers the card carries U1
     (round 1, or the pass would have gated) and U2·U3·U4·U5 (round 2).
     Exactly three of those fields are about danger, and each is quoted
@@ -706,45 +717,58 @@ def _may_be_in_danger(claims: dict) -> bool:
                 or getattr(u4, "urgency", None) in ("urgent", "critical"))
 
 
-def _no_question_when_they_may_be_in_danger(step, output, claims):
-    """C5-6's ENFORCEMENT half. Founder ruling, verbatim: *"one question
-    or none; and `null` — ask nothing — when the person may be in
-    danger. A clarifying question is the wrong act for someone in a
-    stairwell."*
+def _no_question_when_they_may_be_in_danger(claims: dict) -> bool:
+    """**THE SUCCESSION, AND THE OLD RULING IS KEPT WHOLE AS HISTORY.**
 
-    The prompt half of that ruling can only ASK. This refuses: a
-    `drafted_question` returned on a card carrying a danger signal never
-    becomes a claim, so it can never reach the operator's screen as a
-    question to approve, and `notice.clarify_sent` can never be built
-    from it.
+    *THE RULING THIS SEAM WAS BUILT FOR (C5-6, `A40-PROMPT-RAT
+    2026-08-14`), verbatim:* **"one question or none; and `null` — ask
+    nothing — when the person may be in danger. A clarifying question is
+    the wrong act for someone in a stairwell."** Under it this function
+    ABSTAINED THE WHOLE U6 STEP — `invalid_output`,
+    `failure_kind="clarify_under_danger"` — whenever a `drafted_question`
+    came back on a card carrying a danger signal.
 
-    **THE WHOLE STEP ABSTAINS; THE FIELD IS NEVER QUIETLY NULLED.**
-    Nulling `drafted_question` and keeping the rest would be the machine
-    rewriting a model's answer inside the record — and the operator
-    would read a U6 claim that looks like the model had nothing to ask,
-    which is a different and false statement. `invalid_output` is the
-    verdict for the same reason it is C5-4's: this is a verdict ON the
-    answer, not a fact about the wire or the budget, and §5.1a(iv)
-    excludes it from the outage set, which is right — a refused question
-    is not a provider outage and must not floor an LEP card. The
-    `failure_kind` is what keeps the unerasable row from reading like an
-    ordinary schema failure.
+    **SUPERSEDED by THE SIXTH COUNCIL's ruling 1 + `A46-RAT 2026-08-20`**
+    (vault records `1_Truth/decisions/2026-08-20-council-6-the-stop-
+    resolved.md` and `.../2026-08-20-A46-two-sentences.md`). His ratified
+    sentence, now seated in U6's prompt text: *"Always draft the single
+    most useful clarifying question for the responder's packet — even
+    when danger means it must never be sent to the reporter. The question
+    travels with the card to the human who is coming; it never goes back
+    to the person who may be in danger."*
 
-    **IT CANNOT LIVE IN `parse_response`, WHICH IS WHERE C5-4's TWIN
-    LIVES.** That function sees one step's response and the taxonomy
-    release — never the card so far — so a cross-step predicate is not
-    expressible there. This is the first U-step law that reads another
-    step's claim, and the runner is the only layer that holds both.
+    **SO THE REFUSAL INVERTS.** A drafted question on a danger-carrying
+    card is now LAWFUL AND REQUIRED: the human walking toward a stairwell
+    should arrive knowing what to ask. Refusing the step would throw away
+    the very thing the ruling exists to produce — and it threw the
+    `missing` list away with it. What danger forbids is one specific act,
+    and it is not this layer's: **the SEND back to the reporter.**
+
+    **WHAT THIS FUNCTION DOES NOW, AND WHY IT IS A FACT AND NOT A
+    REFUSAL.** It answers one question about a finished pass — *does this
+    card carry a question that may never go back to the person who
+    reported it?* — and `_seal_pipeline` writes the answer into the
+    pass's own unerasable event as `clarify_responder_only`. The claim is
+    untouched: the machine never rewrites the mind's answer, which was
+    always this seam's own law (nulling the field would have the operator
+    reading a U6 claim that looks like the model had nothing to ask — a
+    different and false statement).
+
+    **THE NAME IS KEPT ON PURPOSE.** Four corpus cases and the
+    ratification sheet cite this function BY NAME, and under the new law
+    it still reads true — no question goes to them when they may be in
+    danger. Only the layer that enforces it moved.
+
+    **AND THE BOUNDARY IS WITNESSED WHERE IT CAN ACTUALLY BE CROSSED.**
+    No send, notify or compose path consumes `drafted_question` today —
+    measured, not assumed — and
+    `test_pipeline.test_NO_SEND_PATH_MAY_CONSUME_the_drafted_question`
+    holds that true. The day a clarify send is built, that witness reds
+    and its builder meets this law before the wire does.
     """
-    if step != "u6" or isinstance(output, Abstained):
-        return output
-    if output.drafted_question is None or not _may_be_in_danger(claims):
-        return output
-    return Abstained(
-        cause="invalid_output", failure_kind="clarify_under_danger",
-        detail="a clarifying question is the wrong act when the report "
-               "carries a danger signal (C5-6): this needs a person now, "
-               "not a question later")
+    u6 = claims.get("u6")
+    return bool(getattr(u6, "drafted_question", None)
+                and _may_be_in_danger(claims))
 
 
 def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
@@ -761,11 +785,12 @@ def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
     **THE REFUSAL SHAPE IS THE NEIGHBOURS', NOT A NEW ONE.**
     `parse_response` already refuses a U2 leaf outside the ratified release
     with `invalid_output`, and `_no_question_when_they_may_be_in_danger`
-    already refuses a U6 answer with `invalid_output` +
-    `failure_kind`. Both are verdicts ON THE ANSWER — not facts about the
-    wire, the runner or the budget — and both are excluded BY NAME from
-    §5.1a(iv)'s outage set, which is right here too: a model naming the
-    wrong release is not a provider outage and must not floor an LEP card.
+    refused a U6 answer the same way until council 6 ruling 1 inverted it
+    (`A46-RAT 2026-08-20` — the sibling now records a fact instead). Both
+    were verdicts ON THE ANSWER — not facts about the wire, the runner or
+    the budget — and both are excluded BY NAME from §5.1a(iv)'s outage
+    set, which is right here too: a model naming the wrong release is not
+    a provider outage and must not floor an LEP card.
 
     **THE ECHOED VALUE IS NOT REPEATED INTO `detail`**, for the reason
     `parse_response` gives when it refuses an invented leaf: those are
@@ -1434,10 +1459,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # latency — recording 0 made an outage look like an
             # improvement in §8.1's time-to-understand.
             output, latency = results.get(step) or (skipped[step], None)
-            # C5-6, and it sits HERE because this is the first point that
-            # holds both U6's answer and the earlier rounds' claims.
-            output = _no_question_when_they_may_be_in_danger(
-                step, output, claims)
+            # C5-6's REFUSAL STOOD HERE until 2026-08-20 and it refuses
+            # nothing now: council 6 ruling 1 + A46-RAT make the drafted
+            # question lawful on a danger-carrying card, so U6's answer
+            # passes through this loop WHOLE and the law is recorded at
+            # the seal instead (`clarify_responder_only`, below).
             # F-8, at the same seam and for the same reason: this is the
             # last point before the row is sealed, and the row cannot be
             # repaired.
@@ -1495,7 +1521,9 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
              if _needs_an_operator(claims, leaves) or _gated(claims)
              else "continue")
     _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
-                   gated=_gated(claims), route=route)
+                   gated=_gated(claims), route=route,
+                   clarify_responder_only=(
+                       _no_question_when_they_may_be_in_danger(claims)))
     return {"claims": claims, "route": route,
             "degraded": degraded, "causes": causes}
 
@@ -1587,7 +1615,8 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
 
 
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
-                   gated, route, build_failed: str | None = None):
+                   gated, route, build_failed: str | None = None,
+                   clarify_responder_only: bool = False):
     # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
     # the constant "abstention" — "the pipeline degraded because a step
     # abstained" — a tautology in the one slot that matters: §5.1a(iv)
@@ -1610,6 +1639,18 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                "_actor": {"type": "system_job", "ref": "understand.pipeline"}}
     if causes:
         payload["cause"] = causes
+    if clarify_responder_only:
+        # **THE MACHINE-FACT COUNCIL 6's RULING 1 LEAVES BEHIND** (cite
+        # `A46-RAT 2026-08-20`). This pass drafted a clarifying question
+        # AND carries a danger signal, so the question is the responder's
+        # — it travels with the card to the human who is coming and never
+        # goes back to the person who reported it. Written only when it
+        # is TRUE: a key present on every pass would say nothing, and a
+        # `false` on the ordinary majority would read as a determination
+        # nobody made. It is a FACT, not a permission: nothing consumes
+        # `drafted_question` today, and the day something does, this row
+        # is what the send layer must read before it addresses anyone.
+        payload["clarify_responder_only"] = True
     if build_failed:
         # `_land_for_a_human`'s only word: the pass could not be assembled.
         # An exception TYPE, never its message, and never a `cause` — the

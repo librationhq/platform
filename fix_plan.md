@@ -413,6 +413,46 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-103 · THE TWO SENTENCES ARE SEATED — A46 LANDS, THE MIND'S DANGER
+> LAW INVERTS HONESTLY, AND THE DOOR CONFIRMED FIRST READ (2026-08-20; this
+> landing's own commit; merges under THE HANDOFF on CI green).**
+> **ORDER 1:** his U6 sentence (draft for the responder's packet, even under
+> danger — who reads it is not the mind's call) and his U4 sentence (the
+> vulnerability rule: containment/blocked egress safe-to-wait = URGENT;
+> CRITICAL only when the person cannot self-evacuate) enter the ratified
+> turns BYTE-EXACT (cite `A46-RAT 2026-08-20`); the sheet gains §6 rows with
+> REAL recomputed old→new digests and the superseded turns kept whole;
+> both-direction witnesses + the A35 record-witness moved in the same act.
+> **THE SEAM:** `_no_question_when_they_may_be_in_danger` is a predicate now
+> — the pass's unerasable event gains `clarify_responder_only` (written only
+> when true, never a permission; the field is never nulled — the machine
+> never rewrites the mind's answer); a structural witness reds in the face
+> of whoever builds a send path that consumes `drafted_question`.
+> **ORDER 2 + WIDTH:** `ds.question.elevator.01` elevated→urgent as an event
+> (the one ordered re-grade); the six `ds.silence.*` retire the superseded
+> abstention as events, `expect_model` byte-untouched — and the route flip
+> triage_review→continue is MEASURED, not chosen: `_needs_an_operator` never
+> read a danger signal; the old route came solely from the retired
+> abstention. **MEASURED CONSEQUENCE, disclosed at full weight:**
+> `emergency_like` now has NO routing consumer; the path to a person for an
+> emergency is the §5.1a intake floor (pre-model tripwire + `triage_rank`),
+> which "cannot be talked out of firing". **REPLAY HONESTY:** the golden's
+> recorded hashes untouched; amended steps rebuild from the superseded
+> fences, one byte of drift = loud `RecordingStale`. **THE DOOR: CONFIRM
+> FIRST READ** — byte-exactness word-by-word, digests recomputed, RED-first
+> reproduced in-memory, oracle GREEN own-line twice (maker + door). E19.7:
+> zero deletions, net +6 tests.
+> **FOR HIS SITTING (found, not acted — order 2 names ONE case):** the
+> golden's `elevated` twin · **`ub.band.critical.01` now incoherent under
+> his own sentence** (blocked INGRESS pinned critical while blocked EGRESS
+> re-graded urgent — the milder confinement outranks the stricter; his
+> options: third re-grade, or an ingress amendment; it counts toward the
+> 824) · the `u6.clarify_under_danger` stratum name · DOCKETED one-limb
+> cures: the send-path witness widens to rglob; the stale cites clause gains
+> its retired-marker; order 3's produce→SEND re-seat closes the
+> ZERO_TOLERANCE expect gap; the absence-semantics note for the future
+> send-builder. **NEXT: THE 62 (D-104).**
+>
 > **⚡⚡ D-102 · THE SIGNED WORDS CANNOT MOVE — D-086 PIECE 2 LANDS, AND
 > §5.6'S SENTENCE IS TRUE FOR THE FIRST TIME (2026-08-20; this landing's own
 > commit; merges under THE HANDOFF on CI green).**
