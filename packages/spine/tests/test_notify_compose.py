@@ -145,15 +145,36 @@ class Composition(unittest.TestCase):
                         "LIMIT 1", (card,))
             return card, str(cur.fetchone()[0])
 
+    def _notice_for_artifact(self, card, *, seat_audience=False):
+        """A drafted notice on `card` — since D-086 piece 2 an artifact is
+        evidence FOR a signature over WORDS, so building one requires the
+        notice whose words it binds (`rendering_artifact` takes the
+        notice_id and refuses without it)."""
+        if seat_audience:
+            with self.conn.cursor() as cur:
+                cur.execute("INSERT INTO spine.audiences (tenant_id, "
+                            "card_id, audience_idx) VALUES (%s,%s,0)",
+                            (T1, card))
+        return compose_notice(self.conn, tenant_id=T1, card_id=card,
+                              audience_idx=0, owner_ref="ops-lead",
+                              entities=[PLACE])
+
     # ── the artifact §5.6 names ──────────────────────────────────────
     def test_THE_ARTIFACT_HOLDS_NO_PERSON_INLINE_BEYOND_THE_SAMPLE(self):
         """B-11: *"never inline names in one hash-bound blob"* — the
         artifact is a COUNT, a criteria TRACE, and a k-thresholded
         sample BY PERSON-REFERENCE. §5.5's anti-locating guard extends
-        here: no person may appear beside a place."""
+        here: no person may appear beside a RECIPIENT'S place. (Since
+        D-086 piece 2 the artifact deliberately carries ONE place — the
+        notice's own subject, inside the signed body and its `place`
+        slot: the label the message tells the whole audience about. The
+        map §5.5 forbids is a PERSON paired with THEIR place; persons
+        here stay by-reference and the recipients' entity refs still may
+        not appear.)"""
         card, snapshot = self._card_with_snapshot()
         art = rendering_artifact(self.conn, tenant_id=T1,
-                                 snapshot_id=snapshot)
+                                 snapshot_id=snapshot,
+                                 notice_id=self._notice_for_artifact(card))
         self.assertEqual(art["recipient_count"], 8)
         self.assertIn("criteria_trace", art)
         import json
@@ -163,9 +184,12 @@ class Composition(unittest.TestCase):
         # blacklisted three key names the artifact never emits — so a
         # doctored artifact carrying a person BESIDE A PLACE passed it
         # verbatim, under a docstring claiming that cannot happen.
-        # **The property is over VALUES, not key names**: no place
-        # identifier may appear anywhere in the artifact, because a
-        # person reference already does (the sample).
+        # **The property is over VALUES, not key names**: no RECIPIENT'S
+        # place identifier may appear anywhere in the artifact, because a
+        # person reference already does (the sample), and ref-beside-
+        # their-place is the map. The notice's own subject place rides in
+        # the signed content by D-086 (2) — it is what the message says,
+        # to everyone — and is not a recipient location.
         for place in ("space-0", "space-1", "space-2"):
             self.assertNotIn(place, blob,
                              f"the artifact names the place {place!r}, and "
@@ -183,7 +207,8 @@ class Composition(unittest.TestCase):
         because `rendering_hash` binds it."""
         self.assertEqual(K_THRESHOLD, 5, "k is ratified at 5 (§7d row 21)")
         card, big = self._card_with_snapshot(people=8)
-        art = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=big)
+        art = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=big,
+                                 notice_id=self._notice_for_artifact(card))
         self.assertEqual(len(art["sample"]), K_THRESHOLD)
         # **ASSERT THE PROPERTY, NOT A PROXY.** The first version called
         # `rendering_artifact` twice and compared — and a sabotage
@@ -208,7 +233,8 @@ class Composition(unittest.TestCase):
                              "the sample carries a PERSON reference into "
                              "a row that can never be redacted")
         card2, small = self._card_with_snapshot(people=K_THRESHOLD - 1)
-        thin = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=small)
+        thin = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=small,
+                                  notice_id=self._notice_for_artifact(card2))
         self.assertEqual(thin["sample"], [],
                          "an audience below k got a sample — which IS "
                          "the audience, not a k-thresholded view of it")
@@ -384,7 +410,8 @@ class Composition(unittest.TestCase):
         try:
             for call in (
                     lambda: rendering_artifact(self.conn, tenant_id=T1,
-                                               snapshot_id=snapshot),
+                                               snapshot_id=snapshot,
+                                               notice_id=notice),
                     lambda: compose_notice(self.conn, tenant_id=T1,
                                            card_id=card, audience_idx=0,
                                            owner_ref="o", entities=[PLACE]),
@@ -441,8 +468,9 @@ class Composition(unittest.TestCase):
             cur.execute("SELECT snapshot_id FROM spine.impact_snapshots "
                         "WHERE card_id = %s", (card,))
             snapshot = str(cur.fetchone()[0])
-        art = rendering_artifact(self.conn, tenant_id=T1,
-                                 snapshot_id=snapshot)
+        art = rendering_artifact(
+            self.conn, tenant_id=T1, snapshot_id=snapshot,
+            notice_id=self._notice_for_artifact(card, seat_audience=True))
         self.assertEqual(art["recipient_count"], 2)
         self.assertEqual(
             art["sample"], [],
@@ -585,7 +613,8 @@ class Composition(unittest.TestCase):
         card, snapshot = self._card_with_snapshot(people=K_THRESHOLD,
                                                   prefix="exactly")
         art = rendering_artifact(self.conn, tenant_id=T1,
-                                 snapshot_id=snapshot)
+                                 snapshot_id=snapshot,
+                                 notice_id=self._notice_for_artifact(card))
         self.assertEqual(art["recipient_count"], K_THRESHOLD)
         self.assertEqual(
             art["sample"], [],
@@ -593,11 +622,12 @@ class Composition(unittest.TestCase):
             "— which is the audience, not a sample of it")
         self.assertEqual(art["sample_suppressed"], "below_k")
         # …and one MORE than k does sample, so the floor is not simply off.
-        _, bigger = self._card_with_snapshot(people=K_THRESHOLD + 1,
-                                             prefix="oneover")
+        card2, bigger = self._card_with_snapshot(people=K_THRESHOLD + 1,
+                                                 prefix="oneover")
         self.assertEqual(
-            len(rendering_artifact(self.conn, tenant_id=T1,
-                                   snapshot_id=bigger)["sample"]),
+            len(rendering_artifact(
+                self.conn, tenant_id=T1, snapshot_id=bigger,
+                notice_id=self._notice_for_artifact(card2))["sample"]),
             K_THRESHOLD)
 
     def test_THE_SAMPLE_IS_BY_PERSON_NOT_BY_REASON(self):
@@ -639,8 +669,9 @@ class Composition(unittest.TestCase):
             cur.execute("SELECT snapshot_id, inclusion_traces FROM "
                         "spine.impact_snapshots WHERE card_id = %s", (card,))
             snapshot, traces = cur.fetchone()
-        art = rendering_artifact(self.conn, tenant_id=T1,
-                                 snapshot_id=str(snapshot))
+        art = rendering_artifact(
+            self.conn, tenant_id=T1, snapshot_id=str(snapshot),
+            notice_id=self._notice_for_artifact(card, seat_audience=True))
         self.assertEqual(art["recipient_count"], 8)
         # Map every sampled ref back to the person who owns it.
         owner = {r: t["reason_refs"][0] for t in traces
@@ -707,6 +738,248 @@ class Composition(unittest.TestCase):
             state, approval_id = cur.fetchone()
         self.assertEqual(state, "approved")
         self.assertIsNotNone(approval_id)
+
+
+class TheSignedContent(unittest.TestCase):
+    """D-086 clause (2), the binding half, in his words: *"The body (or
+    template-id + resolved slots) enters `artifact_hash` BEFORE the
+    signature"* — so the artifact now carries the selection, the operator's
+    typed line, and the RENDERED BODY (rendered by the one guarded reader,
+    `render_body`, at approval time: the operator signs WHAT THEY READ),
+    and `rendering_hash` covers all of it by construction. Fork F-A45-7 (a)
+    holds: the signed body is PERSON-FREE and the artifact records the
+    per-recipient link RULE (`{base}/n/{page_token}`, appended at send,
+    outside the signed bytes) — never a person's token.
+
+    And the SEAL half: 0106's trigger makes §5.6's *"any change to CONTENT
+    after approval invalidates it"* true at rest — a post-approval UPDATE
+    to any of the four content columns REFUSES; state transitions,
+    bookkeeping, and the reassess path's invalidation-first re-edit stay
+    lawful.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    _card_with_snapshot = Composition._card_with_snapshot
+
+    LINE = "Use the north stair."
+
+    def _approved(self, *, instruction=None, prefix="signed"):
+        """A drafted, optionally instructed, APPROVED notice — via the
+        production constructors only."""
+        card, _ = self._card_with_snapshot(prefix=prefix)
+        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                audience_idx=0, owner_ref="ops-lead",
+                                entities=[PLACE], urgency="critical")
+        if instruction is not None:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET instruction = %s "
+                            "WHERE notice_id = %s", (instruction, notice))
+        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref=APPROVER, reason="the words are his")
+        return card, notice
+
+    def _sealed(self, notice):
+        """(artifact, rendering_hash) as the DATABASE holds them — the
+        json round-trip is part of the property, because the send
+        recomputes the hash from this same stored row."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT a.artifact, a.rendering_hash FROM spine.notices n "
+                "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+                "WHERE n.notice_id = %s", (notice,))
+            artifact, sealed = cur.fetchone()
+        return artifact, bytes(sealed)
+
+    def test_the_APPROVAL_binds_selection_line_and_RENDERED_body(self):
+        """The content is IN the artifact and the stored hash covers it —
+        recomputed from the stored row, so the round-trip the send relies
+        on is the property proven."""
+        from packages.spine.notify.templates import render_body
+        card, notice = self._approved(instruction=self.LINE, prefix="bind")
+        artifact, sealed = self._sealed(notice)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT template_release, template_id, "
+                        "template_slots FROM spine.notices "
+                        "WHERE notice_id = %s", (notice,))
+            release, template_id, slots = cur.fetchone()
+        self.assertEqual(artifact["template_release"], release)
+        self.assertEqual(artifact["template_id"], template_id)
+        self.assertEqual(artifact["template_slots"], slots)
+        self.assertEqual(artifact["instruction"], self.LINE)
+        self.assertEqual(
+            artifact["rendered_body"],
+            render_body(self.conn, tenant_id=T1, notice_id=notice),
+            "the artifact's body is not what the guarded reader renders "
+            "— the operator signed words the phone will not carry")
+        self.assertTrue(artifact["rendered_body"].startswith(
+            f"{self.LINE} "),
+            "the typed line is not in the signed bytes")
+        # Fork (a): the RULE is recorded; no person's token is.
+        self.assertIn("{base}/n/{page_token}", artifact["link_rule"])
+        self.assertEqual(
+            compose_mod.artifact_hash(artifact), sealed,
+            "the stored rendering_hash does not cover the stored artifact "
+            "— the binding is ornamental")
+
+    def test_EVERY_content_field_moves_the_hash(self):
+        """§5.6's sentence needs the hash to be SENSITIVE to each piece of
+        content — a field the hash ignores is a field that can move under
+        the signature."""
+        _, notice = self._approved(instruction=self.LINE, prefix="hash")
+        artifact, sealed = self._sealed(notice)
+        tampered_variants = {
+            "template_release": "notice-templates/v1",
+            "template_id": "ordinary.routine",
+            "template_slots": {**artifact["template_slots"],
+                               "place": "Another Hall"},
+            "instruction": "Stay where you are.",
+            "rendered_body": artifact["rendered_body"].replace(
+                "north", "south"),
+            "link_rule": "{base}/x/{page_token}",
+        }
+        for field, dirty in tampered_variants.items():
+            with self.subTest(field=field):
+                self.assertNotEqual(
+                    compose_mod.artifact_hash({**artifact, field: dirty}),
+                    sealed,
+                    f"artifact_hash is blind to {field!r} — that content "
+                    "can change after approval without invalidating it")
+
+    def test_a_notice_with_NO_selection_cannot_be_APPROVED(self):
+        """Since the artifact must carry the rendered words, a notice that
+        has none (a pre-0103 hand row) REFUSES at the signature — the same
+        refusal the render has always made, now standing where the named
+        human signs."""
+        from packages.spine.notify.templates import NoLawfulTemplate
+        card, _ = self._card_with_snapshot(prefix="wordless")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, "
+                "audience_idx, state, owner_ref) "
+                "VALUES (%s,%s,0,'draft','ops-lead') RETURNING notice_id",
+                (T1, card))
+            bare = str(cur.fetchone()[0])
+        with self.assertRaises(NoLawfulTemplate):
+            record_approval(self.conn, tenant_id=T1, notice_id=bare,
+                            approver_ref=APPROVER, reason="r")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "card_id = %s", (card,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the refusal sealed an approval anyway")
+
+    def test_CONTENT_is_SEALED_after_approval_column_by_column(self):
+        """0106's trigger, driven on every content column — and the
+        controls that keep it a SEAL and not a wall: state transitions,
+        expiry bookkeeping, and the reassess path (invalidate FIRST, then
+        edit in `pending_approval`) all stay lawful."""
+        _, notice = self._approved(instruction=self.LINE, prefix="seal")
+        for column, value in (
+                ("template_release", "'notice-templates/v1'"),
+                ("template_id", "'ordinary.routine'"),
+                ("template_slots", "'{}'::jsonb"),
+                ("instruction", "'Different words.'")):
+            with self.subTest(column=column):
+                with self.assertRaises(psycopg.errors.RaiseException) as c:
+                    with self.conn.cursor() as cur:
+                        cur.execute(
+                            f"UPDATE spine.notices SET {column} = {value} "
+                            "WHERE notice_id = %s", (notice,))
+                self.assertIn(
+                    "any change to CONTENT after approval invalidates it",
+                    str(c.exception),
+                    "the refusal does not carry §5.6's own sentence")
+        with self.conn.cursor() as cur:
+            # the controls — each a lawful post-approval move:
+            cur.execute("UPDATE spine.notices SET expiry = now() + "
+                        "interval '1 day' WHERE notice_id = %s", (notice,))
+            # the reassess shape (Q-19): invalidation FIRST — a state
+            # transition with the approval cleared is bookkeeping the
+            # trigger must not block…
+            cur.execute("UPDATE spine.notices SET state = "
+                        "'pending_approval', approval_id = NULL "
+                        "WHERE notice_id = %s", (notice,))
+            # …and THEN the words may move, because nothing signed stands.
+            cur.execute("UPDATE spine.notices SET instruction = "
+                        "'Rewritten before the fresh gate.' "
+                        "WHERE notice_id = %s", (notice,))
+            cur.execute("SELECT instruction FROM spine.notices WHERE "
+                        "notice_id = %s", (notice,))
+            self.assertEqual(cur.fetchone()[0],
+                             "Rewritten before the fresh gate.")
+
+    def test_the_APPROVAL_POINTER_is_sealed_too(self):
+        """**THE DOOR'S BLOCKING FINDING, CURED AND DRIVEN.** The four
+        content columns were frozen and `approval_id` was left as
+        bookkeeping — so ONE UPDATE re-pointing an approved notice at any
+        OTHER approval swapped words AND audience under the original
+        notice's identity: the other artifact matches its OWN
+        rendering_hash, so the wire's seal check passed. The trigger now
+        refuses a post-approval pointer SWAP (NULL stays lawful — clearing
+        IS the invalidation, reassess's and lifecycle's own write), and the
+        controls drive every lawful writer: clear-to-NULL passes, and
+        `record_approval` re-signs from `pending_approval` exactly as
+        Q-19's fresh gate rules."""
+        _, a = self._approved(instruction=self.LINE, prefix="ptr-a")
+        _, b = self._approved(prefix="ptr-b")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (b,))
+            b_approval = cur.fetchone()[0]
+        with self.assertRaises(psycopg.errors.RaiseException) as c:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET approval_id = %s "
+                            "WHERE notice_id = %s", (b_approval, a))
+        self.assertIn("another approval", str(c.exception),
+                      "the refusal does not name the forgery class")
+        # control 1: the pointer did not move
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (a,))
+            self.assertNotEqual(cur.fetchone()[0], b_approval)
+            # control 2: clearing to NULL is the INVALIDATION and stays
+            # lawful (reassess.py's own write, driven bare)…
+            cur.execute("UPDATE spine.notices SET state = "
+                        "'pending_approval', approval_id = NULL "
+                        "WHERE notice_id = %s", (a,))
+        # …control 3: and the fresh gate re-signs from pending_approval —
+        # record_approval's own write path meets the trigger and passes.
+        record_approval(self.conn, tenant_id=T1, notice_id=a,
+                        approver_ref=APPROVER, reason="re-signed after "
+                        "the lawful invalidation")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (a,))
+            state, fresh = cur.fetchone()
+        self.assertEqual(state, "approved")
+        self.assertIsNotNone(fresh)
+        self.assertNotEqual(fresh, b_approval)
+
+    def test_the_trigger_says_WHY_in_the_catalog(self):
+        """Witness leg of D-086 (2)'s "say so": the trigger function's
+        catalog comment carries §5.6's sentence and the ruling's name, so
+        the next reader of the schema meets the law where it bites."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT obj_description("
+                "'spine.forbid_notice_content_change_after_approval()'"
+                "::regprocedure, 'pg_proc')")
+            comment = cur.fetchone()[0]
+        self.assertIsNotNone(comment)
+        self.assertIn("any change to CONTENT after approval invalidates it",
+                      comment)
+        self.assertIn("D-086", comment)
 
 
 if __name__ == "__main__":

@@ -62,10 +62,19 @@ the adapter's slowest possible call**, or the sweeper steals a row whose
 provider may still answer — the threshold is the operator's promise, and
 the docstring says so because a comment is a specification.
 
-NOT DONE (named): the landing-page URL in the body (D2); the email
-fallback cascade (D3); consent webhooks (D4); late carrier contradiction
-after `carrier_delivered` (refused loudly today — recordability is D4's
-question).
+**THE BODY IS THE SIGNED ONE (D-086 clause (2), piece 2).** `_drive_queued`
+sources subject+body from the approval's signed artifact — recomputing
+`artifact_hash` against `approvals.rendering_hash`, refusing a legacy or
+tampered seal by name, and holding the artifact's content fields to the
+notice's own frozen columns (the belt against a re-pointed approval) —
+and appends each recipient's own
+capability link (`{base}/n/{page_token}`) outside the signed bytes
+(F-A45-7 fork (a)). The old literal is gone from this module, and a
+witness greps for it.
+
+NOT DONE (named): the email fallback cascade (D3); consent webhooks (D4);
+late carrier contradiction after `carrier_delivered` (refused loudly
+today — recordability is D4's question).
 
 **NO OPERATOR EVER LEARNS OF A SUPPRESSION OR A STRANDING FROM THIS
 MODULE.** Every one is sealed and rowed, and `spine.delivery_projections`
@@ -103,6 +112,11 @@ import os
 from datetime import datetime, timezone
 
 from packages.spine.notify.cascade import plan_channels
+# **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
+# recomputes `artifact_hash` over the stored artifact and holds it to
+# `approvals.rendering_hash` — a second spelling of the hash here would be
+# a second thing that can drift from what the approver actually signed.
+from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -592,11 +606,73 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     of `_move` and leaves the remainder honestly queued for
     `resume_send`.
 
+    **THE WORDS COME FROM THE SIGNED ARTIFACT — D-086 clause (2), his
+    ruling verbatim: "run_send sources the wire text FROM THAT SAME
+    SIGNED ARTIFACT — so what the operator read and what the phone
+    carries cannot differ."** Before any row moves, this loop loads the
+    approval's artifact through `notices.approval_id`, RECOMPUTES
+    `artifact_hash(artifact)` against the sealed `rendering_hash`
+    (nothing else re-checks it at the wire — this is what makes the seal
+    a SEAL), and takes `rendered_body` as the one lawful text. Four
+    refusals, each by name, none with a fallback: no approved artifact
+    at all; an artifact without signed words (a pre-piece-2 legacy
+    seal); a hash mismatch; and the BELT — an artifact whose content
+    fields are not THIS notice's own frozen columns (a re-pointed
+    `approval_id` carries a VALID hash for the wrong words, so the hash
+    alone cannot see it). There is no generic line to fall back to —
+    that literal was F-D's byte-identity, and it is gone from this
+    module.
+
     `adapters` maps channel → seam (None = no seam on this pass). A due
     row whose channel has no adapter is SKIPPED AND COUNTED
     (`unroutable`) — visible, still queued, driven by the next properly
     equipped pass. Skipping silently would be a strand; raising would let
     one misconfigured pass kill every other channel's sends."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT a.artifact, a.rendering_hash, n.template_release, "
+            "n.template_id, n.template_slots, n.instruction "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            (tenant_id, notice_id))
+        sealed = cur.fetchone()
+    if sealed is None:
+        raise ValueError(
+            f"notice {notice_id!r} has no approved rendering artifact to "
+            "source the wire text from — the wire carries only words a "
+            "named human signed (D-086 (2)), and there is no generic "
+            "line to fall back to")
+    artifact, rendering_hash, *own_content = sealed
+    if not isinstance(artifact, dict) or "rendered_body" not in artifact:
+        raise ValueError(
+            f"notice {notice_id!r}'s approval carries no signed rendered "
+            "body (a seal from before D-086 piece 2): its words were "
+            "never signed, so it does not send — re-approval through the "
+            "fresh gate is the lawful path, never a generic line")
+    if artifact_hash(artifact) != bytes(rendering_hash):
+        raise ValueError(
+            f"notice {notice_id!r}'s stored artifact does not match its "
+            "sealed rendering_hash: the content moved after approval, "
+            "and §5.6 makes that an INVALID approval — nothing sends "
+            "under a broken seal")
+    # **THE BELT (a door's blocking finding): the hash check alone is
+    # beatable by RE-POINTING `approval_id` at another approval, whose
+    # artifact matches its OWN rendering_hash.** So the wire ALSO holds
+    # the artifact's four content fields to THIS notice's own frozen
+    # columns — the independent layer that stands even where the trigger
+    # sealing the pointer could be bypassed. Nothing here trusts the
+    # pointer; the artifact must be FOR these columns.
+    if [artifact.get(k) for k in ("template_release", "template_id",
+                                  "template_slots", "instruction")] \
+            != own_content:
+        raise ValueError(
+            f"notice {notice_id!r}'s approval carries another notice's "
+            "signed content: the artifact's selection and instruction do "
+            "not match this notice's own frozen columns — a re-pointed "
+            "approval is a forged seal made of two real ones, and "
+            "nothing sends under it")
+    rendered = artifact["rendered_body"]
     with conn.cursor() as cur:
         # **THE CLOCK IS PART OF "QUEUED", AND THIS LINE IS WHERE QUIET
         # HOURS BECOME REAL.** `plan_channels` can be perfect and 0075's
@@ -613,24 +689,28 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     (tenant_id, notice_id))
         queued = cur.fetchall()
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0}
-    # D2's landing page: each recipient's body carries THEIR OWN
-    # capability URL. The base is SUPPLIED VISIBLY (a pilot seed — the
-    # branded short domain canon names is a founder/config choice at the
-    # wire gate, not something to invent here). The CONTENT of the notice
-    # itself remains a named founder item; this line is the honest
-    # minimum plus the one link that leads to the record.
+    # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
+    # person-free and one-per-notice; the capability link is PER PERSON
+    # (each row's own `page_token`) and is appended HERE, at the wire,
+    # OUTSIDE the signed bytes — the artifact records the rule
+    # (`compose.LINK_RULE`), never a person's token. The base is SUPPLIED
+    # VISIBLY (a pilot seed — the branded short domain canon names is a
+    # founder/config choice at the wire gate, not something to invent
+    # here).
     base = os.environ.get("SPINE_PAGE_BASE_URL", "https://notice.example.edu")
-    # The email SUBJECT is the same supplied-visibly minimum as the SMS
-    # body line — the notice's CONTENT remains a named founder item; a
-    # subjectless email is junk-foldered and the fallback channel becomes
-    # a fallback in name only.
-    subject = "Campus notice from your institution"
+    # The email SUBJECT is the signed bytes too: the one text a named
+    # human signed is the one text any channel may carry, and a
+    # subjectless email is junk-foldered — the fallback channel would be
+    # a fallback in name only. (No ratified subject exists; composing a
+    # shorter one HERE would be the machine authoring member-facing
+    # prose, the one thing this architecture refuses.)
+    subject = rendered
     for delivery_id, recipient_ref, endpoint, page_token, channel in queued:
         seam = adapters.get(channel)
         if seam is None:
             counts["unroutable"] += 1
             continue
-        body = (f"Campus notice from your institution: {base}/n/{page_token}")
+        body = f"{rendered}\n{base}/n/{page_token}"
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending")
         try:

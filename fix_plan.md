@@ -413,6 +413,37 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-102 · THE SIGNED WORDS CANNOT MOVE — D-086 PIECE 2 LANDS, AND
+> §5.6'S SENTENCE IS TRUE FOR THE FIRST TIME (2026-08-20; this landing's own
+> commit; merges under THE HANDOFF on CI green).**
+> **THE BINDING:** the approval's artifact now carries the CONTENT —
+> selection (release/id/slots) + the operator's typed `instruction` + the
+> RENDERED BODY — inside `artifact_hash`, so the operator signs what they
+> read. **THE SEND:** `_drive_queued` sources subject+body FROM THE SIGNED
+> ARTIFACT, recomputes the hash at the wire or refuses, appends the
+> per-person link OUTSIDE the signed bytes; **the founder-item literal is
+> DEAD** (grep-witnessed). **THE IMMUTABILITY:** 0106's trigger (ENABLE
+> ALWAYS) freezes the four content columns after approval — AND the approval
+> POINTER: re-pointing a signed notice at another approval is refused as "a
+> forged seal made of two real ones" (clear-to-NULL = the lawful
+> invalidation; Q-19's fresh gate driven). **THE BELT:** a fourth wire
+> refusal pins the artifact's content to the notice's OWN frozen columns —
+> nothing trusts the pointer. **A45 v2 SEATED** (the instruction slot,
+> band-aware, cite `A45-RAT 2026-08-20`; strip-identity 7/7 re-proven from
+> the DB on every gate run; empty slot = v1 bytes exactly). **doubt-F1
+> CURED** (expand.py: the whole nameless value-domain — NULL/''/unratified —
+> takes the included-and-recorded path). **THE DOOR'S STORY, in-body:**
+> REFUSE (the approval_id re-point — the maker's own confessed hardest item,
+> adjudicated BLOCKING with the cure shape verified against all three lawful
+> writers) → cure round (both layers born RED on the real forgery; sabotage
+> isolated each) → **CONFIRM**, with the ONE residual adjudicated ACCEPTABLE
+> and named verbatim in the PR body (a trigger-bypassing actor with
+> byte-identical content can swap the sealed AUDIENCE pre-dispatch; the wire
+> bytes stay the signed bytes by construction; the close belongs to the
+> named card-scope gap — `approvals.notice_id` — docketed, not this arc's
+> wire limb). Oracle GREEN own-line, twice (build + cure round). **NEXT: the
+> A46 seating arc → THE 62.**
+>
 > **⚡⚡🛑 D-101 · THE SAFETY TRANCHE STOPPED BY ITS OWN LAW — AND THE MIND
 > WAS CLEAN WHERE IT SPOKE (2026-08-20; record `c39e026`; reading + JSON
 > SENT; MIND-RUNS PAUSED FOR HIS WORD).**

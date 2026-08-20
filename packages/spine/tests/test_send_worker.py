@@ -23,13 +23,21 @@ and the local fake HTTP server that will witness IT the understand-client
 way — land at the wire gate with the founder's credentials. NOTHING here
 can reach a real phone: there is no provider, no credential, no network.
 
-NOT DONE (named): the landing-page URL in the body (D2 — the body carries
-a placeholder line; the content piece is a founder item); the fallback
-cascade (D3); consent/STOP webhook machinery (D4 — `opted_out` is honored
-here, its webhook lands there); resend-on-ambiguity (the ratified
-`delivery.resent_on_ambiguity` awaits the reconcile worker).
+**THE WORDS ON THE WIRE ARE THE SIGNED ONES (D-086 clause (2), piece 2).**
+`_drive_queued` sources subject+body from the approval's SIGNED artifact —
+recomputing `artifact_hash` against `approvals.rendering_hash` first, so a
+mismatch REFUSES at the wire — and appends each recipient's own capability
+link OUTSIDE the signed bytes (F-A45-7 fork (a)). The old literal is GONE,
+and the "the wire carries the SIGNED words" witnesses below hold all of
+that (`test_the_WIRE_carries_the_SIGNED_body…` and its refusal legs).
+
+NOT DONE (named): the fallback cascade (D3); consent/STOP webhook
+machinery (D4 — `opted_out` is honored here, its webhook lands there);
+resend-on-ambiguity (the ratified `delivery.resent_on_ambiguity` awaits
+the reconcile worker).
 """
 import json
+import os
 import pathlib
 import uuid
 import sys
@@ -41,9 +49,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
-from packages.spine.notify.compose import record_approval  # noqa: E402
-from packages.spine.notify.send import (
-    mark_ambiguous, record_dlr, resume_send, run_send)  # noqa: E402
+from packages.spine.notify.compose import (  # noqa: E402
+    artifact_hash, record_approval)
+from packages.spine.notify import send as send_mod  # noqa: E402
+from packages.spine.notify.send import (  # noqa: E402
+    _drive_queued, mark_ambiguous, record_dlr, resume_send, run_send)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -111,7 +121,8 @@ class SendWorker(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
             for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
-                        "mfrz", "ceil", "rev", "tup", "byp", "mail"):
+                        "mfrz", "ceil", "rev", "tup", "byp", "mail",
+                        "byt", "leg", "tmp", "bla", "blb"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -137,9 +148,12 @@ class SendWorker(unittest.TestCase):
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = false "
                         "WHERE tenant_id = %s AND frozen", (T1,))
 
-    def _authorized(self, sfx, people=3, contacts=True):
+    def _authorized(self, sfx, people=3, contacts=True, instruction=None):
         """A real walk to an authorized outbox item: members (+ sms
-        contacts), assess, approve, outbox row. Returns ids."""
+        contacts), assess, (optionally) the operator's typed line, approve,
+        outbox row. Returns ids. The line is typed BETWEEN draft and
+        signature — the only lawful window (0106 seals content after
+        approval) — by SQL, the way the piece-3 well will write it."""
         space = f"space-d1-{sfx}"
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
@@ -165,6 +179,11 @@ class SendWorker(unittest.TestCase):
         drafted = assess_and_draft(
             self.conn, tenant_id=T1, card_id=card, entities=[space],
             owner_ref="ops-lead", now=NOW)
+        if instruction is not None:
+            with self.conn.cursor() as cur:
+                cur.execute("UPDATE spine.notices SET instruction = %s "
+                            "WHERE notice_id = %s",
+                            (instruction, drafted["notice_id"]))
         record_approval(self.conn, tenant_id=T1,
                         notice_id=drafted["notice_id"], approver_ref=APPROVER,
                         reason="the outage affects Send Hall")
@@ -595,6 +614,256 @@ class SendWorker(unittest.TestCase):
                 cur.execute("UPDATE spine.delivery_projections SET "
                             "receipt_ref='SM-forged' WHERE notice_id=%s",
                             (notice,))
+
+    # ── D-086 clause (2): the wire carries the SIGNED words ──────────
+    #
+    # His ruling, verbatim: "run_send sources the wire text FROM THAT SAME
+    # SIGNED ARTIFACT — so what the operator read and what the phone
+    # carries cannot differ." The refusal legs below drive `_drive_queued`
+    # DIRECTLY — it is the one chokepoint BOTH production doors
+    # (`run_send` ④b and `resume_send`) route through, and the legacy
+    # shapes they refuse cannot be minted through the production
+    # constructors precisely because piece 2 closed them.
+
+    def test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link(self):
+        """The happy path, byte-exact: every SMS body is the artifact's
+        `rendered_body` (the typed line inside it, because the operator
+        signed it) + THAT recipient's own capability link appended outside
+        the signed bytes; the email subject is the signed bytes; and no
+        person's token appears in the artifact (F-A45-7 fork (a))."""
+        line = "Use the north stair."
+        card, notice, outbox = self._authorized("byt", people=2,
+                                                instruction=line)
+        with self.conn.cursor() as cur:
+            # one member also carries an email endpoint, so the email
+            # leg's SUBJECT is witnessed on the same send; urgent, so the
+            # cascade fires both legs in parallel (the email-accept
+            # witness's own pattern) — urgency is DELIVERY class, not a
+            # content column, so the post-approval flip is lawful and the
+            # SIGNED bytes stay the unclassified sentence they were
+            # signed as.
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,'d1-byt-00','email','byt-00@example.edu',"
+                "'sis.contacts',%s,%s)",
+                (T1, NOW - timedelta(hours=1), NOW))
+            cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
+                        "WHERE notice_id = %s", (notice,))
+        adapter, email = FakeAdapter(), FakeEmailAdapter()
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-signed", adapter=adapter, email_adapter=email)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT a.artifact FROM spine.notices n "
+                        "JOIN spine.approvals a "
+                        "  ON a.approval_id = n.approval_id "
+                        "WHERE n.notice_id = %s", (notice,))
+            artifact = cur.fetchone()[0]
+        rendered = artifact["rendered_body"]
+        # `_authorized` drafts unclassified, so the ruled placement is
+        # after the band clause, before the link line (council 5 ruling
+        # 4); the LEADING placement is `test_notice_templates`' witness.
+        self.assertIn(f"waiting. {line} Open the link", rendered,
+                      "the operator's typed line is not in the signed "
+                      "bytes the wire sources, at the ruled position")
+        base = os.environ.get("SPINE_PAGE_BASE_URL",
+                              "https://notice.example.edu")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT endpoint, page_token FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "AND channel = 'sms'", (notice,))
+            token_of = {e: str(t) for e, t in cur.fetchall()}
+        self.assertEqual(len(adapter.sent), 2, "both phones must ring")
+        links = set()
+        for endpoint, body, _ref in adapter.sent:
+            self.assertEqual(
+                body, f"{rendered}\n{base}/n/{token_of[endpoint]}",
+                "an SMS body is not the SIGNED bytes plus this "
+                "recipient's own link — what the operator read and what "
+                "the phone carries differ (D-086 (2))")
+            links.add(body.rsplit("\n", 1)[1])
+        self.assertEqual(len(links), 2,
+                         "two people got the same capability link")
+        self.assertEqual([s for _, s, _ in email.sent], [rendered],
+                         "the email subject is not the signed bytes — a "
+                         "literal survived on the fallback channel")
+        blob = json.dumps(artifact)
+        for token in token_of.values():
+            self.assertNotIn(token, blob,
+                             "a person's capability token is inside the "
+                             "SIGNED artifact — fork (a) records the rule, "
+                             "never a person's token")
+        self.assertIn("{base}/n/{page_token}", artifact["link_rule"],
+                      "the artifact does not record the link rule")
+
+    def test_the_LITERAL_is_GONE_from_the_send_module(self):
+        """The grep-witness the spec names: the literal string exists
+        nowhere in `send.py`. A surviving copy is a back door for F-D's
+        byte-identity — one code path away from a critical evacuation
+        reading like nothing at all."""
+        src = pathlib.Path(send_mod.__file__).read_text()
+        self.assertNotIn(
+            "Campus notice from your institution", src,
+            "the literal is still in the send module — the wire can "
+            "still say machine words nobody signed")
+
+    def _dispatching_with_hand_minted_approval(self, sfx, artifact,
+                                               rendering_hash):
+        """A `dispatching` notice whose approval was HAND-MINTED (the
+        approvals store is INSERT-only, so a tampered or legacy seal can
+        only exist as an inserted row — which RLS and the trigger allow;
+        `record_approval` can no longer produce these shapes, which is the
+        point of piece 2). Returns (card, notice). Each caller's OWN space,
+        because a membership seeded on a shared space would widen every
+        sibling assessment of it."""
+        space = f"space-d1-{sfx}"
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                "'sis.housing',%s,%s)",
+                (T1, f"d1-{sfx}-00", space, NOW - timedelta(days=30),
+                 NOW - timedelta(hours=1), NOW))
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card, entities=[space],
+            owner_ref="ops-lead", now=NOW)
+        notice = drafted["notice_id"]
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s,%s,%s,'hand-minted seal (witness)',%s,%s) "
+                "RETURNING approval_id",
+                (T1, card, APPROVER, rendering_hash,
+                 json.dumps(artifact)))
+            approval = str(cur.fetchone()[0])
+            cur.execute("UPDATE spine.notices SET state='approved', "
+                        "approval_id=%s WHERE notice_id=%s",
+                        (approval, notice))
+            cur.execute("UPDATE spine.notices SET state='dispatching' "
+                        "WHERE notice_id=%s", (notice,))
+        return card, notice
+
+    def test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line(
+            self):
+        """A LEGACY seal — sealed before piece 2, artifact without the
+        content keys — REFUSES to send, by name. Falling back to any
+        generic line would be F-D's byte-identity returning through the
+        back door, so there is nothing to fall back TO."""
+        legacy = {"snapshot_id": str(uuid.uuid4()), "recipient_count": 1,
+                  "criteria_version": "criteria/v1", "criteria_trace": [],
+                  "sample": [], "sample_suppressed": "below_k",
+                  "k_threshold": 5}
+        card, notice = self._dispatching_with_hand_minted_approval(
+            "leg", legacy, b"\x00" * 32)
+        adapter = FakeAdapter()
+        with self.assertRaises(ValueError) as caught:
+            _drive_queued(self.conn, tenant_id=T1, card_id=card,
+                          notice_id=notice, adapters={"sms": adapter})
+        self.assertIn("no signed rendered body", str(caught.exception))
+        self.assertEqual(adapter.sent, [],
+                         "bytes moved for a notice with no signed words")
+
+    def test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE(self):
+        """What makes the seal a SEAL at the wire: `_drive_queued`
+        recomputes `artifact_hash(artifact)` against the sealed
+        `rendering_hash` and refuses a mismatch. The mismatch is minted at
+        INSERT (a compromised writer's shape — the store being INSERT-only
+        means a tamper can only ever exist as a row whose seal does not
+        match its bytes)."""
+        smooth = {"snapshot_id": str(uuid.uuid4()), "recipient_count": 1,
+                  "criteria_version": "criteria/v1", "criteria_trace": [],
+                  "sample": [], "sample_suppressed": "below_k",
+                  "k_threshold": 5,
+                  "template_release": "notice-templates/v2",
+                  "template_id": "ordinary.unclassified",
+                  "template_slots": {"campus": "Meridian Ridge University "
+                                               "(synthetic)",
+                                     "place": "Send Hall ok"},
+                  "instruction": None,
+                  "rendered_body": "Campus notice about Send Hall ok. "
+                                   "Not the words anyone signed.",
+                  "link_rule": "{base}/n/{page_token}"}
+        sealed_over_other_bytes = artifact_hash(
+            {**smooth, "rendered_body": "the words that WERE signed"})
+        card, notice = self._dispatching_with_hand_minted_approval(
+            "tmp", smooth, sealed_over_other_bytes)
+        adapter = FakeAdapter()
+        with self.assertRaises(ValueError) as caught:
+            _drive_queued(self.conn, tenant_id=T1, card_id=card,
+                          notice_id=notice, adapters={"sms": adapter})
+        self.assertIn("does not match", str(caught.exception))
+        self.assertEqual(adapter.sent, [],
+                         "bytes moved under a broken seal")
+
+    def test_a_RE_POINTED_approval_is_refused_by_the_WIRE_BELT(self):
+        """**THE DOOR'S BLOCKING FINDING, THE WIRE'S OWN LAYER.** A
+        re-pointed `approval_id` defeats the hash check by construction —
+        the other approval's artifact matches its OWN rendering_hash — so
+        the wire ALSO holds the artifact's four content fields to the
+        notice's frozen columns (the belt). Driven with the trigger
+        DISABLED inside one ABANDONED transaction (`test_model_routing`'s
+        schema-sabotage pattern: a rollback is the only undo that cannot
+        be forgotten): the tamper is real when the drive runs, the refusal
+        rolls everything back, and the end-state controls re-prove the
+        world — then the SAME notice, un-tampered, flies."""
+        line = "Use the west door."
+        card_a, notice_a, outbox_a = self._authorized(
+            "bla", people=1, instruction=line)
+        _, notice_b, _ = self._authorized("blb", people=1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (notice_a,))
+            a_approval = cur.fetchone()[0]
+            cur.execute("SELECT approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (notice_b,))
+            b_approval = cur.fetchone()[0]
+        adapter = FakeAdapter()
+        with self.assertRaises(ValueError) as caught:
+            with self.conn.transaction():
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "ALTER TABLE spine.notices DISABLE TRIGGER "
+                        "notices_content_sealed_after_approval")
+                    cur.execute("UPDATE spine.notices SET approval_id = %s "
+                                "WHERE notice_id = %s",
+                                (b_approval, notice_a))
+                    # the positive control: the forgery really stands when
+                    # the drive runs
+                    cur.execute("SELECT approval_id FROM spine.notices "
+                                "WHERE notice_id = %s", (notice_a,))
+                    self.assertEqual(cur.fetchone()[0], b_approval)
+                _drive_queued(self.conn, tenant_id=T1, card_id=card_a,
+                              notice_id=notice_a, adapters={"sms": adapter})
+        self.assertIn("another notice's signed content",
+                      str(caught.exception),
+                      "the refusal is not the belt's — a re-pointed "
+                      "approval reached the wire on its own valid hash")
+        self.assertEqual(adapter.sent, [],
+                         "bytes moved under a forged pointer")
+        # end-state controls: the rollback restored the pointer AND the
+        # trigger (ENABLE ALWAYS), byte-for-byte world
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT approval_id FROM spine.notices "
+                        "WHERE notice_id = %s", (notice_a,))
+            self.assertEqual(cur.fetchone()[0], a_approval)
+            cur.execute("SELECT tgenabled FROM pg_trigger WHERE tgname = "
+                        "'notices_content_sealed_after_approval'")
+            self.assertEqual(cur.fetchone()[0], "A",
+                             "the abandoned transaction did not restore "
+                             "ENABLE ALWAYS")
+        # …and the un-tampered send flies: same notice, real outbox, full
+        # fence — the belt refuses forgeries, never the lawful wire.
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox_a,
+                       claimant="w-belt", adapter=adapter)
+        self.assertEqual(out["accepted"], 1, out)
+        self.assertTrue(adapter.sent[0][1].startswith(
+            f"Campus notice about Send Hall bla. "),
+            "the lawful send does not carry the signed words")
 
 
 if __name__ == "__main__":

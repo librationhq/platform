@@ -96,19 +96,25 @@ scan makes true is the load-bearing half: **no production module other than
 this one can read a template `body` at all**, so every production path to
 member-facing bytes goes through `render_body` and meets the refusal.
 
-── WHAT PIECE 2 STILL OWES, NAMED SO IT IS NOT MISTAKEN FOR DONE ───────
-Nothing here reaches the wire. `notify/send.py::_drive_queued` still sends
-its literal; `notify/compose.py::rendering_artifact` still builds an artifact
-with no content in it. D-086 piece 2 is: the body (or template-id + resolved
-slots) enters `artifact_hash` BEFORE the signature, `run_send` sources the
-wire text from that same signed artifact, and `spine.notices`' three template
-columns gain an immutability-after-approval rule. `render_body` below is the
-function piece 2 calls; it takes a connection and a notice id and returns the
-bytes, so wiring it is a read, not a rewrite. **One thing piece 2 must
-DECIDE and cannot inherit:** the per-recipient capability URL cannot live in
-a one-per-notice signed body — every `delivery_projections` row carries its
-own `page_token` — so how the signed body and the personal link compose is a
-choice, and F-D already named it as the fork (a)/(b) question.
+── PIECE 2 IS BUILT, AND THIS IS WHERE IT MEETS THIS MODULE ────────────
+D-086 clause (2) landed with 0106: `notify/compose.py::rendering_artifact`
+calls `render_body` below at approval time and binds the rendered bytes —
+with the selection and the operator's `instruction` — into `artifact_hash`
+BEFORE the signature; `notify/send.py::_drive_queued` sources the wire text
+FROM THAT SAME SIGNED ARTIFACT (recomputing the hash, or refusing) and its
+literal is gone; and `spine.notices`' four content columns
+(`template_release/template_id/template_slots/instruction`) are sealed
+after approval by 0106's trigger. The fork F-D named is decided as
+F-A45-7's (a): the signed body is PERSON-FREE and the per-recipient
+capability link (`{base}/n/{page_token}`) is appended at send time OUTSIDE
+the signed bytes — the artifact records that rule, never a person's token.
+The `{instruction}` slot (A45 Q1(a), `notice-templates/v2`) fills at
+RENDER from the notice's own column: typed text plus one trailing space
+when non-empty, nothing at all when NULL — so an empty slot renders his v1
+bytes exactly. What is still NOT here: the console field where the typing
+happens (piece 3), and with it the draft-side person-data lint over the
+typed line — until then the finished-body scan in `render_body` is the one
+gate over it, at approval and again wherever the body is re-rendered.
 """
 from __future__ import annotations
 
@@ -370,6 +376,16 @@ def select_and_fill(conn, *, tenant_id: str, entities: list[str],
 
     slots: dict[str, str] = {}
     for name in declared:
+        if name == "instruction":
+            # **NOT A FILL-TIME SLOT, AND NOT AN OMISSION.** The
+            # operator's typed line (A45 Q1(a)) lives on the notice row
+            # itself — `spine.notices.instruction`, 0106 — and fills at
+            # RENDER (`render_body` below), because at draft time the
+            # named human has not typed yet and a `Selection` freezing an
+            # empty line would make later typing a CONTENT change to a
+            # stored fill. The closed-resolver refusal below still guards
+            # every other slot a release could mint.
+            continue
         resolver = RESOLVERS.get(name)
         if resolver is None:
             raise NoLawfulTemplate(
@@ -493,7 +509,7 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT n.template_release, n.template_id, n.template_slots, "
-            "       t.body, t.authority "
+            "       n.instruction, t.body, t.authority "
             "FROM spine.notices n "
             "LEFT JOIN spine.notice_templates t "
             "  ON t.release_id = n.template_release "
@@ -503,7 +519,7 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no notice {notice_id!r} in this tenant")
-    release, template_id, slots, body, authority = row
+    release, template_id, slots, instruction, body, authority = row
     if release is None:
         raise NoLawfulTemplate(
             f"notice {notice_id!r} carries no template selection, so it has "
@@ -517,12 +533,24 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
             "the member-facing texts HIS — they ship when A45 returns and a "
             "new release seats them with his cite, never because a machine "
             "found them adequate")
+    # **THE RULED FILL FOR THE OPERATOR'S LINE (A45 Q1(a) + council 5
+    # ruling 4, seated by 0106):** `{instruction}` resolves from the
+    # notice's OWN column — the typed text plus ONE trailing space when
+    # non-empty, the empty string when NULL — so an empty slot leaves the
+    # v1 bytes untouched (no double space, no blank line). The merge sits
+    # AFTER the stored map so the column is always the source; a v1 body
+    # simply never names the slot, and `render`'s one-pass law extends to
+    # the typed text unchanged: a brace in it is never substituted and
+    # refuses after the pass, and the finished-body scan below covers it
+    # for person-data.
+    filled = dict(_slot_map(notice_id, slots))
+    filled["instruction"] = f"{instruction} " if instruction else ""
     # **THE SECOND CHECK, AND IT IS NOT THE FIRST ONE AGAIN.** `select_and_
     # fill` scanned the slot VALUES; this scans the finished body, which is
     # the only place a dirty TEMPLATE TEXT is ever visible. A migration
     # seeding a body with a real phone number passes every fill check ever
     # written.
-    out = render(body, _slot_map(notice_id, slots))
+    out = render(body, filled)
     dirty = non_fictional_pii(out)
     if dirty:
         raise PersonDataInNotice(where=f"the body of template {template_id!r}",

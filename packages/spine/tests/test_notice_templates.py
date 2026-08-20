@@ -110,12 +110,14 @@ GREEN. Each check sees a class of dirt the other structurally cannot: the
 fill check sees slot VALUES read from the graph, the render check sees the
 TEMPLATE BODY a migration seeded. Dropping either opens a real path.
 
-**WHAT THIS MODULE DOES NOT CLAIM.** Nothing here reaches a wire, because
-piece 1 does not wire one: `send.py` still sends its literal and
-`rendering_artifact` still binds no content. The claim `test_the_candidate_
-cannot_reach_the_wire` makes is exactly its name — the ONE function that
-turns a stored selection into member-facing bytes refuses a candidate — and
-it is written that way rather than as a vacuous "nothing sends today".
+**WHAT THIS MODULE DOES NOT CLAIM.** The WIRE's own witnesses live with the
+wire: since D-086 piece 2 the send sources the signed artifact
+(`test_send_worker`) and the approval binds the rendered bytes
+(`test_notify_compose`) — this module holds the STORE and the RENDER. The
+claim `test_the_candidate_cannot_reach_the_wire` makes is exactly its name —
+the ONE function that turns a stored selection into member-facing bytes
+refuses a candidate — and since piece 2 that function is also the approval's
+own renderer, so the refusal now stands at the signature too.
 """
 import hashlib
 import pathlib
@@ -198,6 +200,52 @@ RATIFIED_BODIES = {
         "in this message for what changed. If this is an emergency, call "
         "911. — {campus}"),
 }
+#: THE INSTRUCTION SLOT'S RELEASE — D-086 piece 2, seated by 0106. The
+#: sitting is the SAME (A45 Q1(a), 0fdd352) extended by the fifth council's
+#: ruling 4 (937dbb7: band-aware placement, empty=omit), so the cite is the
+#: same; the byte source is the RULED build spec `A45_NOTICE_TEMPLATES_v2.md`
+#: (founder-held, repo root). Pinned HERE for the same reason the v1 bodies
+#: are: CI proves database == pin; the seating proved pin == record.
+V2_STORE = "notice-templates/v2"
+RATIFIED_BODIES_V2 = {
+    "ordinary.critical": (
+        "{instruction}Safety notice about {place}. Someone may be in danger "
+        "there right now, or cut off from where they must be. Open the link "
+        "in this message for what is known. If this is an emergency, call "
+        "911. — {campus}"),
+    "ordinary.urgent": (
+        "Campus notice about {place}. Someone is being harmed by this today. "
+        "They cannot get in, get out, or get what they need. "
+        "{instruction}Open the link in this message for what is known. If "
+        "this is an emergency, call 911. — {campus}"),
+    "ordinary.elevated": (
+        "Campus notice about {place}. This is degrading someone's day, and it "
+        "will get worse if it waits. {instruction}Open the link in this "
+        "message for what is known. — {campus}"),
+    "ordinary.routine": (
+        "Campus notice about {place}. Something there should be fixed. Nobody "
+        "is being hurt while it waits. {instruction}Open the link in this "
+        "message for what is known. — {campus}"),
+    "ordinary.unclassified": (
+        "Campus notice about {place}. We have not classed how urgent this is, "
+        "so we are telling you now rather than waiting. {instruction}Open the "
+        "link in this message for what is known. If this is an emergency, "
+        "call 911. — {campus}"),
+    "correction.critical": (
+        "{instruction}We told you something wrong, and this corrects it. Read "
+        "this now. Someone may be in danger, or cut off from where they must "
+        "be. Open the link in this message for what changed. If this is an "
+        "emergency, call 911. — {campus}"),
+    "correction.urgent": (
+        "We told you something wrong, and this corrects it. Read this today. "
+        "Someone is being harmed by what we got wrong. {instruction}Open the "
+        "link in this message for what changed. If this is an emergency, call "
+        "911. — {campus}"),
+}
+#: The two rows whose bodies LEAD with the slot (the council's band-aware
+#: placement: the critical bands carry the operator's line FIRST; every
+#: other row carries it after the band clause, before the link line).
+V2_LEADS = ("ordinary.critical", "correction.critical")
 #: Where the schema-teeth probes live, so a control that LANDS never enters
 #: the shipped store. Dated 2020 so it can never win `release_in_force`.
 PROBE_STORE = "notice-templates/v-probe"
@@ -503,11 +551,123 @@ class Store(unittest.TestCase):
                                  "the correction rows declare {campus} alone "
                                  "(F-A45-3, measured); the ordinary rows "
                                  "declare both")
-        # And the ratified store is the one IN FORCE — authority-first
-        # ordering (0103's door-driven cure) made it so with no code change.
-        self.assertEqual(T_.release_in_force(self.conn), RATIFIED_STORE,
-                         "his release is seated but not in force — the "
-                         "authority-first order regressed")
+        # v1 stays seated FOREVER beside what came after it (the store is
+        # INSERT-only); since 0106 the release IN FORCE is v2 — same
+        # authority, same sitting, the id tiebreak within the same-day
+        # class — and that fact has its own witness below.
+
+    def test_the_SEVEN_v2_rows_are_HIS_byte_for_byte_and_v2_is_IN_FORCE(self):
+        """D-086 piece 2's seating (0106), held to the ruled spec's bytes.
+
+        `A45_NOTICE_TEMPLATES_v2.md` is a RULED build spec — the A45
+        sitting's Q1(a) extended by the fifth council's ruling 4 — and its
+        seven fenced blocks are the byte source. The pin above was copied
+        from those blocks; this holds the DATABASE to the pin: body, slots
+        (each row declares `instruction`), authority, cite — seven of
+        seven. And v2 is the release in force: same authority class as v1,
+        same ratification date (one sitting + its council, 2026-08-20), so
+        the documented `release_id DESC` tiebreak seats it — with no code
+        change, which is `release_in_force`'s own design."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT template_id, urgency_key, harm_correction, "
+                        "slots, body, authority, cite FROM "
+                        "spine.notice_templates WHERE release_id = %s "
+                        "ORDER BY template_id", (V2_STORE,))
+            rows = cur.fetchall()
+        self.assertEqual(sorted(r[0] for r in rows),
+                         sorted(RATIFIED_BODIES_V2),
+                         "the v2 store does not carry exactly the seven "
+                         "shapes the council placed the slot into")
+        for template_id, urgency_key, harm, slots, body, authority, cite in rows:
+            with self.subTest(shape=template_id):
+                self.assertEqual(body, RATIFIED_BODIES_V2[template_id],
+                                 "a byte in the database is not in the "
+                                 "ruled v2 spec")
+                self.assertEqual(authority, "FOUNDER_RATIFIED")
+                self.assertEqual(cite, RATIFIED_CITE)
+                lineage, band = template_id.split(".")
+                self.assertEqual(harm, lineage == "correction")
+                self.assertEqual(urgency_key, band)
+                self.assertEqual(
+                    sorted(slots),
+                    ["campus", "instruction"] if harm
+                    else ["campus", "instruction", "place"],
+                    "every v2 row declares the instruction slot beside "
+                    "what its v1 row declared")
+        self.assertEqual(T_.release_in_force(self.conn), V2_STORE,
+                         "v2 is seated but not in force — the words with "
+                         "the instruction slot are not the words drafts "
+                         "select")
+
+    def test_STRIP_IDENTITY_v2_minus_the_slot_is_v1_byte_for_byte(self):
+        """**THE RULING'S OWN CLAUSE — "the v1 words are byte-identical;
+        only the slot is added at the ruled position" — RE-PROVED FROM THE
+        DATABASE ROWS.** The spec proved it 7/7 over its fenced blocks at
+        spec time; this proves it over what the migration actually seated,
+        pairing each v2 row with its v1 row and asserting that removing
+        `{instruction}` (the fill's empty rendering, per the trailing-space
+        rule an empty slot never gets) leaves his ratified v1 body exactly.
+        A byte of drift here is a word he did not rule, shipped under his
+        cite."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT v2.template_id, v2.body, v1.body "
+                "FROM spine.notice_templates v2 "
+                "JOIN spine.notice_templates v1 "
+                "  ON v1.template_id = v2.template_id "
+                " AND v1.release_id = %s "
+                "WHERE v2.release_id = %s ORDER BY v2.template_id",
+                (RATIFIED_STORE, V2_STORE))
+            pairs = cur.fetchall()
+        self.assertEqual(len(pairs), 7,
+                         "the strip-identity re-proof did not pair all "
+                         "seven shapes — a missing row would make this "
+                         "witness vacuous on the absent one")
+        exact = 0
+        for template_id, v2_body, v1_body in pairs:
+            with self.subTest(shape=template_id):
+                self.assertIn("{instruction}", v2_body,
+                              "a v2 row never names the slot it declares")
+                self.assertEqual(v2_body.replace("{instruction}", ""),
+                                 v1_body,
+                                 "stripping the slot did not leave the v1 "
+                                 "body byte-for-byte — the migration "
+                                 "touched his words")
+                exact += 1
+        self.assertEqual(exact, 7)
+
+    def test_BAND_AWARE_placement_critical_LEADS_the_rest_follow_the_band(
+            self):
+        """The fifth council's ruling 4, held structurally on the seated
+        rows: the two critical bands LEAD with `{instruction}`; every other
+        row carries it AFTER the band clause and BEFORE the link line
+        ("Open the link…")."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT template_id, body FROM "
+                        "spine.notice_templates WHERE release_id = %s",
+                        (V2_STORE,))
+            rows = dict(cur.fetchall())
+        # THE EMPTY-EXTRACTION CONTROL (the file's own pattern): a loop
+        # over zero rows would hold the ruled placement over nothing and
+        # print GREEN.
+        self.assertEqual(len(rows), 7,
+                         "the v2 store does not carry seven rows, so the "
+                         "placement law below would be vacuously held")
+        for template_id, body in rows.items():
+            with self.subTest(shape=template_id):
+                if template_id in V2_LEADS:
+                    self.assertTrue(
+                        body.startswith("{instruction}"),
+                        "a critical row does not lead with the operator's "
+                        "line — the ruled placement moved")
+                else:
+                    idx = body.index("{instruction}")
+                    self.assertGreater(
+                        idx, 0, "a non-critical row leads with the slot")
+                    self.assertTrue(
+                        body[idx:].startswith("{instruction}Open the link"),
+                        "the slot is not immediately before the link line "
+                        "— the ruled placement moved")
 
     def test_every_REACHABLE_shape_has_exactly_one_row_and_no_other(self):
         """Totality, both ways: the seven reachable shapes are covered, and
@@ -699,11 +859,17 @@ class SelectionAndFill(_CardFixture):
                     self.conn, tenant_id=T,
                     entities=[] if harm else [PLACE_NODE],
                     urgency=urgency, harm_correction=harm)
-                # HIS release is the one in force since 0104 (A45-RAT
-                # 2026-08-20); a draft that selected from the candidate
-                # store would be a draft nothing can render.
-                self.assertEqual(sel.release_id, RATIFIED_STORE)
+                # HIS release is the one in force — v2 since 0106 (same
+                # sitting's authority, the instruction slot placed); a
+                # draft that selected from the candidate store would be a
+                # draft nothing can render.
+                self.assertEqual(sel.release_id, V2_STORE)
                 self.assertEqual(sel.slots["campus"], CAMPUS)
+                # The instruction is NEVER a fill-time slot: it lives on
+                # the notice row itself (the operator's typed line) and
+                # fills at render. A `Selection` that carried it would be
+                # a draft freezing a line nobody typed yet.
+                self.assertNotIn("instruction", sel.slots)
                 if not harm:
                     self.assertEqual(sel.slots["place"], PLACE_LABEL)
                 else:
@@ -1077,6 +1243,137 @@ class SelectionAndFill(_CardFixture):
                  body))
 
 
+class TheInstructionSlot(_CardFixture):
+    """A45 Q1(a) + the fifth council's ruling 4, driven on real drafts.
+
+    The operator's typed line lives on `spine.notices.instruction` — a
+    COLUMN, because the console field is piece 3 — and fills `{instruction}`
+    at RENDER, per the ruled fill: the typed text plus ONE trailing space if
+    non-empty, the empty string if NULL, so an empty slot leaves his v1
+    bytes untouched (no double space, no blank line). The schema's CHECK is
+    0083's covenant-point class one column over: a line a human can be held
+    to — visible, bounded, no control characters, spaces lawful.
+    """
+
+    #: A lawful typed line (fictional register; sentences, spaces lawful).
+    LINE = "Use the north stair."
+
+    def _drafted(self, *, urgency, harm=False, prefix="ins"):
+        """A real draft of the shape, its notice_id — via the production
+        constructor, so the selection is v2 (the release in force)."""
+        card = self._card(prefix=f"{prefix}-{urgency or 'un'}-{int(harm)}",
+                          harm_correction=harm)
+        return compose_notice(
+            self.conn, tenant_id=T, card_id=card, audience_idx=0,
+            owner_ref="ops-lead", entities=[] if harm else [PLACE_NODE],
+            urgency=urgency, harm_correction=harm)
+
+    def _type(self, notice_id, line):
+        """The operator types a line into a DRAFT (pre-approval — lawful;
+        the console write path is piece 3, so tests write the column the
+        way the well will)."""
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET instruction = %s "
+                        "WHERE notice_id = %s", (line, notice_id))
+
+    def _row(self, notice_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT template_id, template_slots FROM "
+                        "spine.notices WHERE notice_id = %s", (notice_id,))
+            return cur.fetchone()
+
+    def test_a_TYPED_line_LEADS_a_critical_and_FOLLOWS_the_band_elsewhere(
+            self):
+        """The ruled placement, on rendered bytes: row 1 leads with the
+        line; row 2 carries it after the band clause and before the link
+        line. Byte-exact against the v1 rendering with the line inserted at
+        exactly the ruled position — nothing else may move."""
+        crit = self._drafted(urgency="critical", prefix="lead")
+        self._type(crit, self.LINE)
+        template_id, slots = self._row(crit)
+        self.assertEqual(template_id, "ordinary.critical")
+        v1 = render(RATIFIED_BODIES[template_id], slots)
+        self.assertEqual(
+            render_body(self.conn, tenant_id=T, notice_id=crit),
+            f"{self.LINE} {v1}",
+            "a critical's typed line does not LEAD the body with one "
+            "trailing space — the ruled fill or placement moved")
+
+        urg = self._drafted(urgency="urgent", prefix="band")
+        self._type(urg, self.LINE)
+        template_id, slots = self._row(urg)
+        self.assertEqual(template_id, "ordinary.urgent")
+        v1 = render(RATIFIED_BODIES[template_id], slots)
+        self.assertEqual(
+            render_body(self.conn, tenant_id=T, notice_id=urg),
+            v1.replace("they need. Open the link",
+                       f"they need. {self.LINE} Open the link"),
+            "an urgent's typed line is not after the band clause and "
+            "before the link line — the ruled placement moved")
+
+    def test_an_EMPTY_slot_renders_his_v1_bytes_for_all_SEVEN(self):
+        """The council's empty=omit clause, total: a NULL instruction
+        renders every reachable shape BYTE-IDENTICAL to its v1 rendering —
+        never a blank, never a double space. This is the fill's half of the
+        strip-identity the store witness proves at rest."""
+        exact = 0
+        for urgency, harm in REACHABLE:
+            with self.subTest(urgency=urgency, harm_correction=harm):
+                notice = self._drafted(urgency=urgency, harm=harm,
+                                       prefix="empty")
+                template_id, slots = self._row(notice)
+                self.assertEqual(
+                    render_body(self.conn, tenant_id=T, notice_id=notice),
+                    render(RATIFIED_BODIES[template_id], slots),
+                    "an empty instruction did not leave the v1 bytes — "
+                    "the omission rule broke on this shape")
+                exact += 1
+        self.assertEqual(exact, 7)
+
+    def test_the_CHECK_refuses_a_line_nobody_could_be_held_to(self):
+        """0083's covenant-point class, one column over, at the SCHEMA:
+        blank (zero-width) lines, control characters, the empty string and
+        an unbounded paste are refused where they would otherwise persist;
+        a real sentence LANDS (the control), and clearing back to NULL is
+        lawful — the column is nullable because the line is optional."""
+        notice = self._drafted(urgency="critical", prefix="check")
+        for bad, why in (("   ", "zero-width: spaces only"),
+                         ("", "empty string"),
+                         ("evacuate\x07now", "a control character"),
+                         ("x" * 513, "unbounded")):
+            with self.subTest(refused=why):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    self._type(notice, bad)
+        self._type(notice, self.LINE)  # the control: a sentence lands
+        self._type(notice, None)      # and NULL clears it
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT instruction FROM spine.notices "
+                        "WHERE notice_id = %s", (notice,))
+            self.assertIsNone(cur.fetchone()[0])
+
+    def test_a_BRACE_in_the_typed_line_is_refused_at_the_fill(self):
+        """`a slot VALUE can never BECOME a slot marker` — the one-pass
+        render's law, extending to the operator's line unchanged: a typed
+        `{place}` is never substituted (one pass, never re-scanned) and the
+        leftover brace REFUSES rather than sends."""
+        notice = self._drafted(urgency="critical", prefix="brace")
+        self._type(notice, "go to {place} now.")
+        with self.assertRaises(NoLawfulTemplate):
+            render_body(self.conn, tenant_id=T, notice_id=notice)
+
+    def test_a_DIRTY_typed_line_is_refused_at_RENDER(self):
+        """The outbound person-data lint covers the typed text where it
+        becomes member-facing bytes: `render_body`'s finished-body scan —
+        the same check that catches a dirty template — catches a dirty
+        instruction. (The draft-side lint over the typed text rides the
+        console's write path, which is piece 3's; until then the render
+        check is the one non-vacuous gate, and it is driven here.)"""
+        notice = self._drafted(urgency="critical", prefix="dirty")
+        self._type(notice, _asm("call me on 617", "-", "555", "-", "8842"))
+        with self.assertRaises(PersonDataInNotice):
+            render_body(self.conn, tenant_id=T, notice_id=notice)
+
+
 class AnUnresolvableSlotRefuses(_CardFixture):
     """**THE RESOLVER SET IS CLOSED.** A future release that mints a slot this
     build has no fact for must refuse the draft BY NAME — not render a brace,
@@ -1313,11 +1610,14 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
     a corner case, it is **the next thing that happens after A45 returns —
     and A45 RETURNED on 2026-08-20, so ① below is his REAL release.**
     He rules, `notice-templates/v1` lands FOUNDER_RATIFIED and goes in force.
-    Then the second sitting is drafted — a `v2` of candidates, exactly as v0
-    is today — and under a date-only order `v2` WON. Every sentence he had
-    ratified would have been demoted by a sheet nobody had ruled: a critical
-    draft would select v2's candidate row and die at `render_body`, and any
-    shape v2 did not yet cover would refuse outright.
+    Then the second sitting is drafted — a sheet of candidates, exactly as v0
+    is today — and under a date-only order that sheet WON. Every sentence he
+    had ratified would have been demoted by a sheet nobody had ruled: a
+    critical draft would select the candidate row and die at `render_body`,
+    and any shape the sheet did not yet cover would refuse outright.
+    (Since 0106 his REAL `v2` — the instruction slot, D-086 piece 2 — is the
+    newest ratified release, so the candidate sheet this class seats is the
+    sitting after THAT: a `v3` nobody has ruled.)
 
     Its own database, because `spine.releases` is INSERT-only with
     `ENABLE ALWAYS` — a release seated to drive this can never be taken back
@@ -1341,10 +1641,19 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
             assert cur.fetchone()[0] == 7, (
                 "his v1 is not seated — 0104 did not apply, and this class "
                 "would be measuring a rehearsal")
+            # …and his REAL v2 (0106) — asserted for the same reason: the
+            # rehearsal that used to be seated HERE under that name became
+            # real, exactly as v1's did, and the collision is the witness.
+            cur.execute("SELECT count(*) FROM spine.notice_templates WHERE "
+                        "release_id = %s AND authority = 'FOUNDER_RATIFIED'",
+                        (V2_STORE,))
+            assert cur.fetchone()[0] == 7, (
+                "his v2 is not seated — 0106 did not apply, and this class "
+                "would be measuring the wrong newest-ratified release")
             # ② THE NEXT CANDIDATE SITTING — later, and nobody has ruled it.
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
-                "ratified_at, note) VALUES ('notice-templates/v2',"
+                "ratified_at, note) VALUES ('notice-templates/v3',"
                 "'notice_templates','BUILD (unratified — the A46 candidates "
                 "await the founder)','2026-09-01','the next sheet')")
             for urgency, harm in REACHABLE:
@@ -1352,7 +1661,7 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
                 cur.execute(
                     "INSERT INTO spine.notice_templates (release_id, "
                     "template_id, urgency_key, harm_correction, slots, body, "
-                    "authority, cite) VALUES ('notice-templates/v2',%s,%s,%s,"
+                    "authority, cite) VALUES ('notice-templates/v3',%s,%s,%s,"
                     "ARRAY['campus'],%s,'BUILD_AUTHORED',NULL)",
                     (f"cand.{key}.{harm}", key, harm,
                      f"a NEWER candidate {key} sentence from {{campus}}"))
@@ -1369,29 +1678,30 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
         witness whose meaning depends on the alphabet is not a witness. The
         sequence that matters is written down instead of implied.
         """
-        # ① the cure: his ratified v1 outranks the LATER candidate v2
+        # ① the cure: his newest ratified (v2 since 0106) outranks the
+        #    LATER candidate v3
         self.assertEqual(T_.release_in_force(self.conn),
-                         "notice-templates/v1",
+                         V2_STORE,
                          "a candidate release dated later than his RATIFIED "
-                         "one is in force — every sentence he ruled has been "
-                         "demoted by a sheet nobody has ruled")
-        # ② the control, and it is what keeps ① from being a pin to v1:
+                         "ones is in force — every sentence he ruled has "
+                         "been demoted by a sheet nobody has ruled")
+        # ② the control, and it is what keeps ① from being a pin to v2:
         #    authority is the FIRST key, not the only one. Among releases
         #    carrying his words, recency still decides — so his NEXT sitting
         #    takes over with no code change, which is 0103's own promise.
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
-                "ratified_at, note) VALUES ('notice-templates/v3',"
-                "'notice_templates','founder (A46)','2026-10-01','his next')")
+                "ratified_at, note) VALUES ('notice-templates/v4',"
+                "'notice_templates','founder (A47)','2026-10-01','his next')")
             cur.execute(
                 "INSERT INTO spine.notice_templates (release_id, template_id,"
                 " urgency_key, harm_correction, slots, body, authority, cite)"
-                " VALUES ('notice-templates/v3','his2.critical','critical',"
+                " VALUES ('notice-templates/v4','his2.critical','critical',"
                 "false,ARRAY['campus'],'his SECOND critical from {campus}',"
-                "'FOUNDER_RATIFIED','A46-RAT 2026-10-01')")
+                "'FOUNDER_RATIFIED','A47-RAT 2026-10-01')")
         self.assertEqual(T_.release_in_force(self.conn),
-                         "notice-templates/v3",
+                         "notice-templates/v4",
                          "authority became a PIN rather than the first sort "
                          "key — his next ratified sitting cannot take over")
 
@@ -1399,14 +1709,15 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
         """End to end, because `release_in_force` returning the right string
         proves nothing on its own: the draft must select from his release and
         `render_body` must hand back his sentence — which it can only do if
-        the row it reached is FOUNDER_RATIFIED. Since 2026-08-20 "his
-        sentence" is the REAL one (0104, A45-RAT 2026-08-20), pinned in
-        `RATIFIED_BODIES`, not a rehearsal string."""
-        # STATED, not inherited: the method above seats a v3 that would
-        # legitimately displace v1, and it sorts after this one. If that ever
+        the row it reached is FOUNDER_RATIFIED. Since 0106 "his sentence" is
+        v2's (the instruction slot placed, A45-RAT 2026-08-20), pinned in
+        `RATIFIED_BODIES_V2`, and with no line typed it renders his v1
+        bytes exactly — the council's empty=omit clause."""
+        # STATED, not inherited: the method above seats a v4 that would
+        # legitimately displace v2, and it sorts after this one. If that ever
         # changes, this fails loudly here rather than somewhere downstream.
         self.assertEqual(T_.release_in_force(self.conn),
-                         "notice-templates/v1",
+                         V2_STORE,
                          "this witness's precondition is gone — some other "
                          "method in this class seated a release first")
         notice = compose_notice(
@@ -1417,13 +1728,21 @@ class TheRatifiedReleaseIsNeverDemoted(_CardFixture):
             cur.execute("SELECT template_release, template_id FROM "
                         "spine.notices WHERE notice_id = %s", (notice,))
             release, template_id = cur.fetchone()
-        self.assertEqual(release, RATIFIED_STORE)
+        self.assertEqual(release, V2_STORE)
         self.assertEqual(template_id, "ordinary.critical")
+        rendered = render_body(self.conn, tenant_id=T, notice_id=notice)
         self.assertEqual(
-            render_body(self.conn, tenant_id=T, notice_id=notice),
+            rendered,
+            render(RATIFIED_BODIES_V2["ordinary.critical"],
+                   {"campus": CAMPUS, "place": PLACE_LABEL,
+                    "instruction": ""}),
+            "a critical draft did not get HIS ratified sentence, rendered")
+        self.assertEqual(
+            rendered,
             render(RATIFIED_BODIES["ordinary.critical"],
                    {"campus": CAMPUS, "place": PLACE_LABEL}),
-            "a critical draft did not get HIS ratified sentence, rendered")
+            "the empty slot did not leave his v1 bytes — the omission "
+            "rule broke on the shape a frightened person reads first")
 
 class OnlyReader(unittest.TestCase):
     """**THE "ONLY MODULE THAT READS THE STORE" CLAIM, HELD BY A SCAN.**

@@ -30,6 +30,10 @@ from packages.spine.tests import db_util  # noqa: E402
 _NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
 T1 = db_util.TENANT
 RELEASE = "meridian-ridge-graph/v1"
+#: doubt-F1's own release (`TheMarginsWholeValueDomain` below) — separate
+#: because `spine.graph_edges` is INSERT-only and its edges must not widen
+#: this file's other reach sets.
+F1_RELEASE = "meridian-ridge-graph/v1-f1-margin"
 SOURCE = pathlib.Path(expand_mod.__file__).read_text()
 
 
@@ -930,6 +934,134 @@ class Expansion(unittest.TestCase):
                     "a ratified terminal edge this module does not name "
                     "ANYWHERE — the engine defers all five out of step 1 "
                     "and its record does not know this one exists")
+
+
+class TheMarginsWholeValueDomain(unittest.TestCase):
+    """doubt-F1, the cured class ONE VALUE-DOMAIN OVER, on the same line.
+
+    C5-9's cure widened the relations filter for SQL NULL — *"an unnamed
+    adjacency is FOLLOWED and the trace records that it was included
+    WITHOUT a named relation"* — and STOPPED THERE: an edge whose
+    `attrs->>'relation'` is the EMPTY STRING (names nothing, exactly as
+    NULL does) or an UNRATIFIABLE value (a word the ontology's `relations`
+    key never ruled) still compared FALSE against `= ANY(...)` and was
+    dropped with nothing said. Same line, same silent narrowing of WHO IS
+    NOTIFIED, decided by a jsonb value's spelling instead of its absence.
+
+    The cure is the ruling's own: every value that carries NO RATIFIED
+    NAME takes the SAME path NULL takes — FOLLOWED, and RECORDED in
+    `included_without_named_relation`, filter or no filter. The one case
+    that stays excluded under a narrowing is the one C5-9 deliberately
+    left: a RATIFIED name the caller did not ask for.
+
+    Its own database and release, because `spine.graph_edges` is
+    INSERT-only (0031, ENABLE ALWAYS) — edges seeded for this class would
+    permanently widen every sibling witness's reach sets.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind = 'edge' LIMIT 1")
+            cls.ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s, 'graph', 'founder (doubt-"
+                "F1)', '2026-08-20', 'the margin value-domain fixture')",
+                (F1_RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, F1_RELEASE, cls.ontology,
+                 '{"source": "synthetic fixture", "ingestion_run": "f1"}'))
+            prov = ('{"source_document": "campus-plan.pdf", "page": 9,'
+                    ' "ingestion_run": "f1"}')
+            for node in ("f1-seed", "f1-empty", "f1-unruled", "f1-below",
+                         "f1-sharewall"):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s)",
+                    (T1, F1_RELEASE, cls.ontology, node, node, prov))
+            for dst, attrs in (
+                    # the CURED case, for the control: no key at all
+                    # …deliberately NOT seeded here; C5-9's own witness
+                    # holds it. These are F1's two:
+                    ("f1-empty", '{"relation": ""}'),
+                    ("f1-unruled", '{"relation": "sideways-ish"}'),
+                    # …and the two RATIFIED names, one asked-for and one
+                    # not, so the filter's lawful narrowing stays proven:
+                    ("f1-below", '{"relation": "below"}'),
+                    ("f1-sharewall", '{"relation": "shares_wall"}')):
+                cur.execute(
+                    "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                    "ontology_release, edge_type, src_node, dst_node, "
+                    "epistemic_class, provenance, attrs) VALUES "
+                    "(%s,%s,%s,'adjacent_to','f1-seed',%s,"
+                    "'asserted_fact',%s,%s)",
+                    (T1, F1_RELEASE, cls.ontology, dst, prov, attrs))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def _expand(self, doubt_relations=None):
+        with self.conn.cursor() as cur:
+            return expand(cur, tenant_id=T1, release_id=F1_RELEASE,
+                          ontology_release=self.ontology, seeds=["f1-seed"],
+                          max_depth=1, doubt=True,
+                          doubt_relations=doubt_relations)
+
+    def test_an_EMPTY_or_UNRULED_relation_takes_NULLs_path_under_a_filter(
+            self):
+        """The filter narrows to `below`. The `''` edge and the
+        `sideways-ish` edge carry no RATIFIED name, so the margin's
+        default wins for them exactly as it does for NULL: FOLLOWED, and
+        RECORDED. The ratified-but-unasked `shares_wall` stays excluded —
+        C5-9's second limb, untouched, is the control that this cure
+        widened the NAMELESS cases and not the filter."""
+        got = self._expand(doubt_relations=("below",))
+        reached = set(got.nodes)
+        self.assertIn("f1-empty", reached,
+                      "an EMPTY relation value was DROPPED at the margin "
+                      "— the cured class, one value-domain over (doubt-F1)")
+        self.assertIn("f1-unruled", reached,
+                      "an UNRATIFIABLE relation value was DROPPED at the "
+                      "margin — a jsonb spelling decided who is notified")
+        self.assertIn("f1-below", reached)
+        self.assertNotIn(
+            "f1-sharewall", reached,
+            "a RATIFIED name the caller did not ask for was included — "
+            "the cure widened the filter instead of the nameless cases")
+        self.assertEqual(
+            got.included_without_named_relation,
+            ("f1-empty", "f1-unruled"),
+            "the nameless inclusions are not RECORDED — an operator "
+            "narrowing cannot tell them from a ratified `below`")
+
+    def test_the_RECORD_speaks_with_NO_filter_too(self):
+        """C5-9's own witness already holds this for NULL: the record is
+        populated whether or not a narrowing was in force. The same must
+        hold for F1's two — with no filter nothing is dropped, but `''`
+        and `sideways-ish` still carry no ratified name, and a record
+        that spoke only under a filter would read 'nothing came in
+        nameless' on a run where two did."""
+        got = self._expand(doubt_relations=None)
+        reached = set(got.nodes)
+        for node in ("f1-empty", "f1-unruled", "f1-below", "f1-sharewall"):
+            self.assertIn(node, reached)
+        self.assertEqual(
+            got.included_without_named_relation,
+            ("f1-empty", "f1-unruled"),
+            "the unfiltered margin does not record the nameless "
+            "inclusions — the absence lies")
 
 
 if __name__ == "__main__":

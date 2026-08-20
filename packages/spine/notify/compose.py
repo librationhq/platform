@@ -27,20 +27,20 @@ correcting that in the ledger while the code still read the old way put
 the true version in another file, and **the code is where a reader
 meets it first.** Content needs its own piece.
 
-**⚑ HALF OF THAT PARAGRAPH IS NOW OUT OF DATE, AND THE HALF THAT
-MATTERS IS NOT.** As of 0103 and D-086 piece 1, `spine.notices` DOES
-carry content — as `(template_release, template_id, template_slots)`,
-which `notify/templates.py::render_body` renders to the exact bytes a
-member reads. `compose_notice` below refuses to draft a notice it
-cannot lawfully word. **What has NOT changed is this module's
-artifact:** `rendering_artifact` still binds count, criteria trace and
-sample and NOT the content, so §5.6's *"any change to CONTENT after
-approval invalidates it"* still cannot break `artifact_hash`. That is
-D-086 piece 2, and it is exactly two moves: `render_body`'s output (or
-the template-id + resolved slots) enters `artifact_hash` before the
-signature, and the three columns gain an immutability-after-approval
-rule, because `spine.notices` is UPDATE-able and today nothing stops a
-signed notice's slots from moving under its own signature.
+**⚑ THAT PARAGRAPH'S DEBT IS PAID — D-086 PIECE 2 (clause (2), his
+ruling of 2026-08-17).** As of 0103 and piece 1, `spine.notices`
+carries content as `(template_release, template_id, template_slots)`
+— and since 0106, the operator's `instruction` beside them. This
+module's artifact now BINDS it: `rendering_artifact` reads the
+notice's selection and typed line and renders the body through
+`render_body` (the one guarded reader) at approval time, so
+`artifact_hash` covers the exact wire text before the signature and
+§5.6's *"any change to CONTENT after approval invalidates it"* is
+true by two guards together — 0106's row trigger refuses a
+post-approval content UPDATE at rest, and `notify/send.py` recomputes
+this hash against `approvals.rendering_hash` at the wire and refuses
+a mismatch. The send sources its bytes FROM the signed artifact and
+its old literal is gone.
 
 **AND ONE STRUCTURAL GAP, NAMED HERE BECAUSE NOTHING ELSE NAMES IT:**
 the artifact is CARD-scoped while a notice is per-`audience_idx`.
@@ -72,8 +72,13 @@ from packages.spine.notify.freeze import _refuse_under_freeze
 # the selection rule is one UNIQUE and one WHERE, and a second spelling of
 # it here is how "which sentence serves this notice" starts to have two
 # answers. Extract, don't reconstruct — `draft.py`'s own note about
-# `_release_in_force`, one module over.
-from packages.spine.notify.templates import as_json, select_and_fill
+# `_release_in_force`, one module over. `render_body` is the same law at
+# render: the ONE guarded door from a stored selection to member-facing
+# bytes — the approval binds ITS output, so what the operator signs is what
+# the guarded reader renders, refusals included (a candidate, a wordless
+# notice, a dirty body all refuse AT THE SIGNATURE).
+from packages.spine.notify.templates import (
+    as_json, render_body, select_and_fill)
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.tenancy import assert_session_tenant
 
@@ -105,8 +110,24 @@ NEWEST_SNAPSHOT = (
     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1")
 
 
-def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
-    """The restrained view §5.6 lets exist outside a live approval.
+#: F-A45-7 FORK (a), AS THE ARTIFACT RECORDS IT: the signed body is
+#: PERSON-FREE; each recipient's capability link is appended AT SEND TIME,
+#: OUTSIDE the signed bytes. The artifact carries the base-URL FORM and the
+#: rule — never a person's token, because the artifact is one-per-notice
+#: and a token is one-per-person (the fork's own forcing fact).
+LINK_RULE = ("{base}/n/{page_token} — the per-recipient capability link, "
+             "appended at send time outside the signed body (F-A45-7 fork "
+             "(a)); this artifact never carries a person's token")
+
+
+def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
+                       notice_id: str) -> dict:
+    """The restrained view §5.6 lets exist outside a live approval — and,
+    since D-086 clause (2), THE CONTENT: the selection, the operator's
+    typed line, and the rendered body, so `artifact_hash` covers the exact
+    wire text by construction. `notice_id` is required for that reason: an
+    artifact is evidence FOR a signature over words, and there are no words
+    without a notice.
 
     §5.6's audience-view restraint: *"aggregate counts + k-thresholded
     samples outside an active approval context; full recipient lists
@@ -228,6 +249,34 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
     else:
         sample, suppressed = refs[:K_THRESHOLD], None
 
+    # **THE CONTENT ENTERS THE ARTIFACT (D-086 clause (2), his words: "The
+    # body (or template-id + resolved slots) enters `artifact_hash` BEFORE
+    # the signature").** The body is rendered by `render_body` — the ONE
+    # guarded reader — at approval time, so the operator signs WHAT THEY
+    # READ and every refusal that reader makes (a candidate row, a wordless
+    # notice, a dirty body, a brace in the typed line) now stands AT THE
+    # SIGNATURE: a notice the machine cannot lawfully word is a notice no
+    # one can approve. The selection columns and the operator's
+    # `instruction` ride beside the rendered bytes so a verifier can
+    # re-derive rather than trust.
+    # **THE BODY IS PERSON-FREE AND THE PLACE IN IT IS THE NOTICE'S OWN
+    # SUBJECT** — fork (a): the one place name in the signed bytes is the
+    # ratified NAMEABLE label the message tells everyone about, never a
+    # recipient's location; the person side of the artifact stays
+    # BY-REFERENCE (the sample above), so B-11's "never inline names in
+    # one hash-bound blob" holds with the content in.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT template_release, template_id, template_slots, "
+            "instruction FROM spine.notices "
+            "WHERE tenant_id = %s AND notice_id = %s",
+            (tenant_id, notice_id))
+        nrow = cur.fetchone()
+    if nrow is None:
+        raise ValueError(f"no notice {notice_id!r} in this tenant")
+    template_release, template_id, template_slots, instruction = nrow
+    rendered = render_body(conn, tenant_id=tenant_id, notice_id=notice_id)
+
     return {
         # **THE SNAPSHOT THIS EVIDENCE CAME FROM, so the wire can check
         # it is still the one the human signed.** A door proved the
@@ -244,6 +293,14 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str) -> dict:
         "sample": sample,
         "sample_suppressed": suppressed,
         "k_threshold": K_THRESHOLD,
+        # D-086 (2): the content. What the operator read IS what is
+        # signed; the send sources these bytes and refuses anything else.
+        "template_release": template_release,
+        "template_id": template_id,
+        "template_slots": template_slots,
+        "instruction": instruction,
+        "rendered_body": rendered,
+        "link_rule": LINK_RULE,
     }
 
 
@@ -255,6 +312,17 @@ def artifact_hash(artifact: dict) -> bytes:
     the artifact's shape. Built on `commit_fields` so the field-boundary
     property is the one already witnessed by a golden vector rather than
     a second encoding nobody pinned.
+
+    **AND, SINCE D-086 CLAUSE (2), THE CONTENT** — selection, typed line,
+    rendered body, link rule — so *"any change to CONTENT after approval
+    invalidates it"* is a property of this hash rather than a sentence in
+    canon. Encodings chosen for round-trip stability, because the SEND
+    recomputes this over the jsonb-stored artifact: dict-valued fields go
+    through sorted-key JSON (jsonb does not keep key order), `instruction`
+    through JSON so NULL and a typed line can never collide with each
+    other or with the empty string, and the body/rule as raw bytes. A
+    PRE-piece-2 artifact (no content keys) refuses here with a KeyError by
+    design — the send refuses it by name before ever hashing it.
     """
     return commit_fields((
         str(artifact["recipient_count"]).encode(),
@@ -265,6 +333,13 @@ def artifact_hash(artifact: dict) -> bytes:
         json.dumps(artifact["sample"], separators=(",", ":")).encode(),
         str(artifact["sample_suppressed"]).encode(),
         str(artifact["k_threshold"]).encode(),
+        str(artifact["template_release"]).encode(),
+        str(artifact["template_id"]).encode(),
+        json.dumps(artifact["template_slots"], sort_keys=True,
+                   separators=(",", ":")).encode(),
+        json.dumps(artifact["instruction"]).encode(),
+        artifact["rendered_body"].encode(),
+        artifact["link_rule"].encode(),
     ))
 
 
@@ -641,7 +716,8 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"something already in flight would record a ceremony "
                 f"that did not happen")
     artifact = rendering_artifact(conn, tenant_id=tenant_id,
-                                  snapshot_id=snapshot_id)
+                                  snapshot_id=snapshot_id,
+                                  notice_id=notice_id)
     # **MY CONCESSION WAS SMALLER THAN THE TRUTH, AND A DOOR MEASURED
     # THE DIFFERENCE.** I wrote that the CAS was defensive and its
     # sabotage survived — naming the WITNESS gap and concealing the
