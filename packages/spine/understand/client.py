@@ -512,7 +512,9 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
                 tls: bool = False) -> dict:
     """POST a streaming request; return the assembled JSON payload.
 
-    `on_progress` is called ONCE, on the first streamed event — which is
+    `on_progress` is called on EVERY progress-classified event (per-frame
+    since 2026-08-20 — the first live wire proved the runner's window
+    re-arms on it; it was once-only before, and the first streamed event is
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
     """
@@ -554,7 +556,6 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # and flattening them is docketed.
             raise ProviderHTTPError(f"provider returned HTTP {resp.status}")
         total = 0
-        first = True
         done = False
         while True:
             # BOUNDED. `http.client` caps HEADER lines at 65 536 and the
@@ -599,16 +600,23 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             if failure is not None:
                 raise ProviderStreamError(*failure)
             if adapter.is_progress(data):
-                # EVERY real frame resets the liveness window; the
-                # runner's callback fires only on the FIRST, which is
-                # the signal it actually wants. Keeping the reset inside
-                # the `first` guard made the window one-shot again — the
-                # delta-free documented streams died at 0.4s while
-                # emitting a frame every 0.15s.
+                # EVERY real frame resets the liveness window — AND
+                # reports to the runner. The previous line here fired the
+                # runner's callback "only on the FIRST, which is the
+                # signal it actually wants" — a belief the FIRST LIVE
+                # WIRE falsified (2026-08-20, the golden elevator on
+                # kimi-k3-us): the runner's own liveness window
+                # (`pipeline._wait_alive`, door-driven — "a cure that
+                # bounds the wait without re-arming the window walks
+                # through the upper bound alone") re-arms on this
+                # callback, so a once-only callback made every honest
+                # stream outliving first-progress+budget die as
+                # `first_progress` one layer up. Loopback fakes finish in
+                # milliseconds and could never see it. The two windows
+                # now read the SAME liveness: per documented frame, here
+                # and there.
                 dog.progressed()
-                if first:
-                    first = False
-                    on_progress()
+                on_progress()
             # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
             # not get to guess, and guessing is exactly what `[DONE]`
             # was.

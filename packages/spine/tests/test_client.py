@@ -591,8 +591,43 @@ class ClientSeamTest(unittest.TestCase):
             self._call("token_then_hang", first=0.3, hard=0.9,
                        on_progress=lambda: seen.append(time.monotonic()))
         self.assertEqual(len(seen), 1,
-                         "progress must be reported exactly once, on the "
-                         "first token")
+                         "one progress frame arrived, so exactly one report "
+                         "must reach the runner (per-frame contract since "
+                         "2026-08-20 — this stream simply HAS one frame; "
+                         "the once-only reading died with the first live "
+                         "wire)")
+
+    def test_EVERY_progress_frame_reports_to_the_runner_not_only_the_first(self):
+        """**THE FIRST THOUGHT'S OWN DEFECT (2026-08-20), at the layer that
+        owned it.** On the first live wire (kimi-k3-us via the routed
+        fireworks call), progress reached the runner ONCE at 0.92s and the
+        stream completed honestly at 7.5s — and `run_pipeline` sealed
+        `first_progress` and sent the card to a human, because ITS
+        liveness window re-arms on the runner callback
+        (`_wait_alive`, door-driven: "a cure that bounds the wait without
+        re-arming the window walks through the upper bound alone") while
+        THIS module fired the callback only on the first frame ("the
+        signal it actually wants" — a belief the live wire falsified).
+        Loopback fakes finish in milliseconds, so no fake could ever see
+        the contradiction; only the real wire could, which is why the
+        rubric ran ONE case first.
+
+        The law after the cure: `dog.progressed()` AND the runner's
+        `on_progress` fire on EVERY progress-classified frame — the
+        client's resetting socket window and the runner's resetting
+        round window read the SAME liveness, and a once-then-silent
+        provider still dies at the budget in BOTH layers
+        (`progresses_once_then_dies` in test_pipeline pins that side).
+        """
+        seen = []
+        out = self._call("slow_but_healthy", first=1.0, hard=3.0,
+                         on_progress=lambda: seen.append(time.monotonic()))
+        self.assertGreaterEqual(
+            len(seen), 2,
+            f"{len(seen)} progress report(s) reached the runner across a "
+            "multi-frame stream — the callback is still first-frame-only, "
+            "so any real stream outliving first-progress+budget dies as "
+            "first_progress one layer up (the 2026-08-20 live finding)")
 
     def test_a_SLOW_but_HEALTHY_stream_is_NOT_aborted(self):
         """The converse: a legitimately slow answer that keeps emitting
