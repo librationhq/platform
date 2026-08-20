@@ -1622,21 +1622,40 @@ class PipelineTest(unittest.TestCase):
         THE SCAN IS NAMED, NOT GLOBBED, so it cannot go vacuous: every
         module below is asserted to EXIST before it is read. A renamed
         package would otherwise silently scan nothing and pass.
+        — **RETIRED 2026-08-20. THE NAMED LIST WAS THE HOLE.** It named six
+        directories and one of them, `send/`, HAS NEVER EXISTED — the loop
+        skipped it silently, which is the exact vacuity the paragraph above
+        claimed to prevent. Worse, the four it did read are not the surface:
+        `statespec/model.py` is where `notice.clarify_sent` is DECLARED, and
+        it was never scanned; nor were `triage/`, `intake/`, `store/`,
+        `proof/`, `assign/`, `criteria/`, `worker.py` or `walk.py`. 36 files
+        were read where 66 exist. The scan is now the SPINE, minus its own
+        tests (which quote `drafted_question` to pin what they measure) and
+        minus `understand/`, which is where the question is lawfully DRAFTED
+        and therefore the one place it must appear. Vacuity is pinned by
+        asserting the modules that were MISSING are now IN the scan — a
+        named floor under a globbed sweep, which is what the first version
+        should have been.
         """
         root = pathlib.Path(__file__).resolve().parents[1]
-        surface = ["notify", "send", "api", "console", "workorder", "route"]
-        scanned = []
-        for name in surface:
-            pkg = root / name
-            if not pkg.is_dir():
-                continue
-            scanned += sorted(pkg.rglob("*.py"))
-        # `notify/` and `api/` are the two that must exist for this
-        # witness to mean anything — the compose+dispatch surface and the
-        # HTTP surface. If they ever move, the pin must move with them.
-        self.assertTrue((root / "notify").is_dir() and (root / "api").is_dir(),
-                        "the send surface moved; re-point this witness")
-        self.assertGreater(len(scanned), 5)
+        #: `tests/` quotes the field to pin the law; `understand/` is where
+        #: the mind lawfully drafts it. Everything else in the spine is a
+        #: place this question must never reach.
+        exempt = (root / "tests", root / "understand")
+        scanned = [p for p in sorted(root.rglob("*.py"))
+                   if not any(p.is_relative_to(d) for d in exempt)]
+        # NOT VACUOUS, and named rather than counted: these are the modules
+        # the old list MISSED. `statespec/model.py` declares
+        # `notice.clarify_sent`; `worker.py` and `walk.py` drive the loops.
+        # If any of them stops being scanned, this witness has narrowed and
+        # says so here rather than passing quietly.
+        rel = {str(p.relative_to(root)) for p in scanned}
+        for must in ("statespec/model.py", "worker.py", "walk.py",
+                     "notify/compose.py", "api/console_api.py",
+                     "store/fold.py", "triage/order.py"):
+            self.assertIn(must, rel,
+                          "the spine moved; re-point this witness")
+        self.assertGreater(len(scanned), 50)
         offenders = [str(p.relative_to(root)) for p in scanned
                      if "drafted_question" in p.read_text()]
         self.assertEqual(

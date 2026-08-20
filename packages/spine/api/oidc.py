@@ -72,6 +72,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from packages.spine.reasons import has_visible_character
 
 #: Every network leg of the crossing gets the same ceiling. An identity
 #: provider that cannot answer in this long has failed the sign-in, and an
@@ -430,6 +431,6 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if not isinstance(got_nonce, str) or not ct_eq(got_nonce, nonce):
         return None
     subject = claims.get("sub")
-    if not isinstance(subject, str) or not subject.strip():
+    if not isinstance(subject, str) or not has_visible_character(subject):
         return None
     return subject

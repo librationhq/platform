@@ -58,6 +58,7 @@ from packages.spine.criteria.people import (
 from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 #: The keys a sealed `threshold_versions` carries that THIS audience supplies
@@ -95,7 +96,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     notice has no approved snapshot, or if any named-harmed member has no
     resolvable membership.
     """
-    harmed = sorted({h for h in (harmed_recipients or []) if (h or "").strip()})
+    harmed = sorted({h for h in (harmed_recipients or [])
+                     if has_visible_character(h)})
     if not harmed:
         # The safety floor never fails quiet (the same law `issue_correction`
         # carries): a confession that knows no one it is owed to is not a
@@ -1125,7 +1127,7 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
             "the people a NAMED HUMAN named, and a machine-authored "
             "correction is exactly the row this boundary exists to refuse")
     harmed = [h for h in (payload.get("harmed_recipients") or [])
-              if (h or "").strip()]
+              if has_visible_character(h)]
     if not harmed:
         raise ValueError(
             f"correction {correction_event_id!r} names no harmed people: it "
@@ -1139,7 +1141,7 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
             "(C1a's covenant), and a correction that never says which notice "
             "harmed anyone gives it nothing to be sealed against")
     reason = payload.get("reason")
-    if not (reason or "").strip():
+    if not has_visible_character(reason):
         # **A TYPED REFUSAL WHERE THERE WAS AN UNTYPED CRASH (the C1c
         # door's P2a).** This used to be `payload["reason"]` at the C1b
         # call below — a `KeyError` a caller's `except ValueError` does not

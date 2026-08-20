@@ -235,7 +235,8 @@ def _validate(*, source_channel: str, verification_tier: str,
     # Refused BY DESIGN rather than by accident: without this, a null
     # body reached an AttributeError deep inside the priority
     # computation, after the lock and after the drain.
-    if not isinstance(content_text, str) or not content_text.strip():
+    if not isinstance(content_text, str) \
+            or not has_visible_character(content_text):
         raise ValueError("content_text must be a non-empty string")
     # Door R4-B: entry validated 3 of the 5 fields it persists, so a bad
     # provenance was accepted and the reporter was told "queued — it
@@ -972,7 +973,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             "savepoints under somebody else's commit, and a rollback there "
             "would leave a quarantine row marked reconciled by a report that "
             "never landed")
-    if not operator_ref or not operator_ref.strip():
+    if not has_visible_character(operator_ref):
         raise ValueError(
             "a destroyed report is put back by a NAMED human — a payload that "
             "re-enters intake on nobody's authority is the machine quietly "

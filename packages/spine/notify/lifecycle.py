@@ -100,7 +100,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 actor_type: str = "human") -> dict:
     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
         _ACTS[act]
-    if not actor_ref or not actor_ref.strip():
+    if not has_visible_character(actor_ref):
         raise ValueError(
             f"a notice is {act}d by a NAMED human — an ending signed by "
             "nobody is a false record of who was in the loop")

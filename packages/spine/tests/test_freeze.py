@@ -208,13 +208,37 @@ class FreezeEpisodes(unittest.TestCase):
         is not a human anyone can be held to. The Python check PASSES it
         (a space is truthy); the house register refuses it — on the
         EPISODE the AFTER seat writes, which is why the switch has to be
-        seated open first or a non-flip refusal would answer instead."""
+        seated open first or a non-flip refusal would answer instead.
+
+        **RE-GRADED 2026-08-20 — "the Python check PASSES it" IS NO LONGER
+        TRUE, and that is the point.** `set_freeze`'s actor leg was
+        `if not actor_ref` — bare truthiness, no `strip()` at all, on the
+        gravest switch in the product — so a single space, a zero-width
+        space and a byte-order mark all armed it and only the schema stood
+        behind them. The leg now asks `has_visible_character`, so the guard
+        refuses FIRST and the register is never reached through this door.
+        The register is still the thing this test is about, so it is now
+        driven DIRECTLY: a witness whose subject moved up a layer is
+        re-pointed at its subject, never deleted. Both halves are asserted,
+        in the order a value meets them.
+        """
         self._seat(False, why="seat the platform switch open so the "
                               "register is what refuses below")
-        with self.assertRaisesRegex(psycopg.errors.CheckViolation,
-                                    "actor_ref"):
+        # (1) THE GUARD, which now stands in front — the covenant's own
+        # sentence, not a schema error a caller cannot read.
+        with self.assertRaisesRegex(ValueError, "never anonymous"):
             set_freeze(self.conn, actor_ref="   ", frozen=True,
                        reason="a space is not a name")
+        # (2) THE REGISTER, still refusing on its own, driven at the table
+        # so this proves the schema and not the guard in front of it.
+        with self.assertRaisesRegex(psycopg.errors.CheckViolation,
+                                    "actor_ref"):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.send_freeze_episodes "
+                    "(scope, tenant_id, action, actor_ref, reason) VALUES "
+                    "('global', NULL, 'frozen', '   ', "
+                    "'a space is not a name')")
 
     def test_a_write_that_does_not_FLIP_the_switch_is_REFUSED_BY_NAME(self):
         """The re-door's other half, and then the FOURTH door's ruling on

@@ -222,6 +222,7 @@ from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import release_deferred, run_send
+from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import checkpoint_card
 from packages.spine.store.fold import fold_staging
@@ -897,7 +898,12 @@ def _ingredients(conn, model, window_at):
             gaps.append("model route (awaiting ratification)")
     key_env = PROVIDERS[route.provider].key_env if route is not None \
         else PROVIDERS[HEALTH_PROVIDER].key_env
-    if not os.environ.get(key_env, "").strip():
+    # `has_visible_character`, not `.strip()`: a key set to a zero-width
+    # character is NOT a configured provider, and the old spelling read it
+    # as one — the machine would have said "no gap" and then failed at the
+    # wire. The predicate returns a BOOL and never echoes the value, which
+    # is the whole reason a secret may be asked this question at all.
+    if not has_visible_character(os.environ.get(key_env, "")):
         gaps.insert(0, key_env)
     if route is not None:
         try:

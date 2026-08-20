@@ -83,6 +83,10 @@ reason. Both sit BEHIND a cured route (`/notices/{id}/approve` and
 `/cards/{id}/corrections` respectively), so no daylight caller reaches them
 with an invisible reason today; a non-route caller still can. Flagged, not
 designed around.
+— RETIRED 2026-08-20 (the visibility-belt arc; marked, never deleted): the
+two named guards were converted in that arc's own diff, so this paragraph
+describes a state that no longer exists; kept as the record of when the
+gap was open.
 """
 from __future__ import annotations
 

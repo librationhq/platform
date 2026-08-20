@@ -251,7 +251,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
             "an override needs a recorded reason: §5.2 says the override "
             "IS recorded with one, and a blank string is not a reason — it "
             "is the absence of one wearing the shape of a field")
-    if not actor_ref or not actor_ref.strip():
+    if not has_visible_character(actor_ref):
         raise ValueError(
             "an override needs a named human: 'a human can always "
             "override' is only a governance fact if the record says WHICH")

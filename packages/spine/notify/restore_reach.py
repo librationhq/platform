@@ -810,7 +810,7 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
             "transaction staged (ARC-β door P2-1). The row and the seal "
             "would still be atomic; the chain's order would not be this "
             "act's own")
-    if not resolver_ref or not resolver_ref.strip():
+    if not has_visible_character(resolver_ref):
         raise ValueError(
             "a last-inch task is closed by a NAMED human — a person dropped "
             "off this queue by nobody is a walk nobody is accountable for")
