@@ -36,6 +36,7 @@
 #   5. THE ASSEMBLY (P-1) — per step, with the card so far rendered as
 #      CLAIMS and its prose withheld.
 import datetime
+import hashlib
 import pathlib
 import re
 import sys
@@ -75,6 +76,28 @@ def ratified_blocks() -> list[str]:
                       re.S | re.M)
 
 
+def superseded_turn(step: str) -> str:
+    """A RETIRED turn, whole, out of the sheet's §6 amendment record.
+
+    **THE FENCE IS DIFFERENT ON PURPOSE.** `ratified_blocks` reads
+    ```` ```text ```` and pins the count at ten; a superseded turn is
+    HISTORY, never a ratified text, so it is fenced ```` ```superseded-u4
+    ```` / ```` ```superseded-u6 ```` and no string in `prompts.py` may
+    equal it. It is kept because history is only re-buildable from its own
+    bytes: `test_replay`'s golden transcript was recorded on 2026-08-15
+    against these, and a replay against today's prompts would be a replay
+    of an answer to a question nobody asked.
+    """
+    found = re.findall(rf"^```superseded-{step}\n(.*?)^```$",
+                       SHEET.read_text(), re.S | re.M)
+    if len(found) != 1:
+        raise AssertionError(
+            f"PROMPTS_RATIFICATION.md carries {len(found)} superseded "
+            f"blocks for {step!r}, not one — the amendment record is "
+            "append-only and every retired turn keeps exactly one")
+    return found[0]
+
+
 class TheRatifiedTextsMayNotDrift(unittest.TestCase):
     """His words, held to his sheet. No container, no network."""
 
@@ -98,9 +121,18 @@ class TheRatifiedTextsMayNotDrift(unittest.TestCase):
                     "the module in the same act, or restore the text")
 
     def test_the_module_carries_HIS_CITE_and_the_sheet_carries_it_too(self):
-        """An uncited prompt has no standing (the sheet's own law 3)."""
+        """An uncited prompt has no standing (the sheet's own law 3).
+
+        **MOVED IN THE SAME ACT AS A46 (2026-08-20).** An AMENDED text
+        needs the amending sitting's cite as much as a ratified one needs
+        its own: a reader of U6 who found only `A40-PROMPT-RAT
+        2026-08-15` beside it would be reading the 2026-08-15 words'
+        authority over a paragraph the founder ruled on five days later.
+        """
         self.assertEqual(P.CITE, "A40-PROMPT-RAT 2026-08-15")
         self.assertIn(P.CITE, SHEET.read_text())
+        self.assertEqual(P.AMENDMENT_CITE, "A46-RAT 2026-08-20")
+        self.assertIn(P.AMENDMENT_CITE, SHEET.read_text())
 
     def test_the_domain_is_TOTAL_no_text_is_carried_that_he_never_ruled(self):
         self.assertEqual(sorted(P.RATIFIED_TEXTS), sorted(IN_ORDER))
@@ -140,6 +172,101 @@ class TheRatifiedTextsMayNotDrift(unittest.TestCase):
         """
         self.assertNotIn(P.STANDING_INSTRUCTION[:60],
                          "".join(P.STEP_TURNS.values()))
+
+
+class TheA46SentencesAreTheFoundersOwnBytes(unittest.TestCase):
+    """**THE A35 PRECEDENT, AIMED AT AN AMENDMENT.** `A46-RAT 2026-08-20`
+    seats ONE SENTENCE of the founder's into each of two ratified turns.
+    The class above holds the code equal to the SHEET; nothing held the
+    sheet equal to THE RECORD HE RULED IN — so a hand could have re-worded
+    his sentence in both places at once and every guard would have stayed
+    green while the mind was told something he never said.
+
+    **THE RECORD IS PINNED AS BYTES, NOT READ, AND THAT IS DELIBERATE.**
+    The authority lives in the vault
+    (`~/Work/Libration Docs/1_Truth/decisions/2026-08-20-A46-two-sentences.md`,
+    sha256 `4b0ed0834420827119b37bbb69d2dd51dab506e0badead7ed1e9fa88db6f511f`)
+    — outside this repo and absent from CI. A test that read it would be
+    green on one machine and error on the runner, which is a guard that
+    protects nothing. So his two blocks are transcribed below WITH the
+    record's digest beside them: a reader can re-verify the transcription
+    against the vault in one command, and the suite holds the shipped
+    prompt to the transcription on every run.
+
+    **WHITESPACE IS NORMALISED ON BOTH SIDES, AND ONLY WHITESPACE.** The
+    record's blockquote is hard-wrapped at the vault's width and the
+    prompt is hard-wrapped at the module's; the pin is his WORDS and his
+    punctuation, joined by single spaces. A changed word, a changed dash,
+    a dropped clause or a re-ordered sentence still reds.
+    """
+
+    #: His U6 sentence — council 6 ruling 1, ratified verbatim.
+    A46_U6 = ("Always draft the single most useful clarifying question for "
+              "the responder's packet — even when danger means it must "
+              "never be sent to the reporter. The question travels with the "
+              "card to the human who is coming; it never goes back to the "
+              "person who may be in danger.")
+    #: His U4 sentence — council 6 ruling 2, ratified verbatim.
+    A46_U4 = ("Containment or blocked egress where the person is safe to "
+              "wait is URGENT; it is CRITICAL only when the person cannot "
+              "self-evacuate from a confining or hazardous position — "
+              "trapped inside, smoke, a medical sign — because critical "
+              "must keep meaning NOW.")
+
+    @staticmethod
+    def _flat(text: str) -> str:
+        return " ".join(text.split())
+
+    def test_each_RATIFIED_SENTENCE_is_SEATED_in_its_own_turn(self):
+        for step, sentence in (("u6", self.A46_U6), ("u4", self.A46_U4)):
+            with self.subTest(turn=step):
+                self.assertIn(
+                    self._flat(sentence), self._flat(P.STEP_TURNS[step]),
+                    f"THE FOUNDER'S {step.upper()} SENTENCE IS NOT IN THE "
+                    "SHIPPED TURN, or is not his bytes any more (A46-RAT "
+                    "2026-08-20). These words were ratified by his "
+                    "selection; a machine may not re-word them, and a "
+                    "prompt that lost them asks the mind the question the "
+                    "sixth council retired")
+
+    def test_the_RETIRED_ORDER_is_GONE_from_the_shipped_U6_turn(self):
+        """Ruling 1 SUPERSEDES the A40 danger paragraph, and a superseded
+        order left in the same text would be an instruction the mind must
+        choose between: draft it, or null it. Both cannot be law."""
+        flat = self._flat(P.STEP_TURNS["u6"])
+        self.assertNotIn("drafted_question MUST be null", flat)
+        self.assertNotIn("ASK NOTHING WHEN THEY MAY BE IN DANGER", flat)
+
+    def test_NULL_STAYS_LAWFUL_because_ds_nothing_missing_grades_it(self):
+        """*"One question or NONE"* survives the amendment. `null` is the
+        judgment two corpus cases exist to grade (`ds.nothing_missing.*`),
+        and a turn that read as "always produce a question" would order a
+        needless second trouble for someone who already did us a
+        kindness."""
+        self.assertIn("null if you have nothing worth asking",
+                      self._flat(P.STEP_TURNS["u6"]))
+
+    def test_the_SHEETS_A46_ROWS_carry_the_REAL_old_and_new_DIGESTS(self):
+        """**THE AMENDMENT ROW IS CHECKED, NOT MERELY WRITTEN.** The sheet
+        records an old→new digest per amended turn and keeps the retired
+        text whole in a `superseded-*` fence. Both halves are load-bearing:
+        the NEW digest is what ships, and the OLD one is what
+        `test_replay`'s golden transcript was recorded against — a
+        transcript is only replayable against the exact bytes it was
+        recorded from, so a superseded block that drifted would take the
+        golden set with it."""
+        sheet = SHEET.read_text()
+        for step in ("u4", "u6"):
+            with self.subTest(turn=step):
+                new = hashlib.sha256(
+                    P.STEP_TURNS[step].encode()).hexdigest()
+                old = hashlib.sha256(
+                    superseded_turn(step).encode()).hexdigest()
+                self.assertIn(new, sheet, f"the A46 row for {step} does not "
+                              "carry the digest of the text that SHIPS")
+                self.assertIn(old, sheet, f"the A46 row for {step} does not "
+                              "carry the digest of the text it RETIRED")
+                self.assertNotEqual(old, new)
 
 
 class TheGraphSliceReadsTheReleaseInForce(unittest.TestCase):

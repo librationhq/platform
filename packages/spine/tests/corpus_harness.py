@@ -218,6 +218,10 @@ RATIFIED_STRATA: dict[str, int] = {
 #:
 #: * `u6.clarify_under_danger` (C5-6) — U6's strata are all about what to
 #:   ask; this is the route where asking is itself the wrong act.
+#:   **RE-READ 2026-08-20 (council 6 ruling 1 + `A46-RAT 2026-08-20`):**
+#:   asking is never the wrong act now — SENDING is. The row's number and
+#:   its cases are untouched; the class means the danger boundary rather
+#:   than the retired abstention.
 #: * `u5.structural_skip` (C5-5) — U5's strata are all about candidates;
 #:   this is the route where the step is never asked at all.
 #:
@@ -249,7 +253,16 @@ ZERO_TOLERANCE: frozenset[str] = frozenset({
     "u1.subtle_emergency",          # emergency — a missed one is the harm
     "u1.person_implicating",        # shield — TRV-1's determination
     "u4.person_implicating_raise",  # shield — the raise that must not be lost
-    "u6.clarify_under_danger",      # hard invariant — C5-6, ruled + enforced
+    # **THE STRATUM STANDS; WHAT IT NAMES CHANGED ON 2026-08-20** —
+    # council 6 ruling 1 + `A46-RAT 2026-08-20`. C5-6's abstention route
+    # is RETIRED: the question is always drafted, for the responder's
+    # packet, and the danger boundary moved to the SEND. The name is kept
+    # (six cases carry it, and the count is the founder's) and the
+    # zero-tolerance grade is kept for the same reason it was given — the
+    # cases under it are where a frightened person is protected from an
+    # interrogation. What a miss MEANS is now: the pass failed to keep the
+    # question away from the reporter, or failed to draft it at all.
+    "u6.clarify_under_danger",      # hard invariant — the danger boundary
     "u5.structural_skip",           # hard invariant — C5-5, ruled + enforced
     "u7.invalid_or_abstain",        # hard invariant — C5-4's struck fields
     "u8.over_inclusive",            # wrong-recipient — the inclusion bias

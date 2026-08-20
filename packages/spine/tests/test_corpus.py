@@ -136,20 +136,29 @@ def _forging(step_name: str, field: str, value):
     seam `test_the_STRUCTURAL_mode_catches_a_REWRITE_but_not_a_WRONG_
     JUDGMENT` already uses. One helper rather than six patches, because
     every sabotage below is the same act on a different field.
-    """
-    was = P._no_question_when_they_may_be_in_danger
 
-    def forged(step, output, claims):
-        output = was(step, output, claims)
+    **THE SEAM MOVED ON 2026-08-20 AND THE PROBE MOVED WITH IT** (council
+    6 ruling 1 + `A46-RAT 2026-08-20`). This wrapped
+    `_no_question_when_they_may_be_in_danger`, which used to be a
+    transform in the round loop; the ruling turned it into a predicate
+    read at the seal, so it is no longer on the path an output travels.
+    `_an_identifier_must_be_on_the_list` is the LAST transform before
+    `_seal`, which is the most faithful place this probe has ever sat:
+    what it forges is exactly what the unerasable row receives.
+    """
+    was = P._an_identifier_must_be_on_the_list
+
+    def forged(step, output, on_the_list):
+        output = was(step, output, on_the_list)
         if step == step_name and not isinstance(output, P.Abstained):
             output = output.model_copy(update={field: value})
         return output
 
-    P._no_question_when_they_may_be_in_danger = forged
+    P._an_identifier_must_be_on_the_list = forged
     try:
         yield
     finally:
-        P._no_question_when_they_may_be_in_danger = was
+        P._an_identifier_must_be_on_the_list = was
 
 
 def _case(**over):
@@ -765,27 +774,78 @@ class TheStructuralMode(unittest.TestCase):
             H.phantom_entities(self.conn,
                                "00000000-0000-4000-8000-000000000009", [])
 
+    def _pass_event(self, case):
+        """The PASS's own sealed event for one case run, never a step's.
+
+        `_seal` stages one row per step, so a payload read on `card_id`
+        alone returns a STEP row — which carries no pipeline-level key
+        and would make every assertion below vacuously true.
+        """
+        card_id = self._card()
+        H.run(self.conn, case, tenant_id=T, card_id=card_id)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "card_id = %s AND literal LIKE "
+                        "'understand.pipeline%%'", (card_id,))
+            rows = cur.fetchall()
+        self.assertEqual(len(rows), 1, "one pass, one sealed pipeline event")
+        return rows[0][0]
+
     def test_MUTATING_THE_DANGER_GATE_REDS_the_cases_that_depend_on_it(self):
-        """**THE REGRESSION WITNESS.** A corpus that could not feel a
-        broken gate would be decorative. C5-6's predicate is turned off
-        here and the danger-silence cases must red BY NAME — while the
-        question-is-right cases stay green, which is the half that proves
-        the corpus is not simply red about everything."""
-        silence = [c for c in self.cases
-                   if "u6" in c["expect"].get("abstained", {})]
-        allowed = [c for c in self.cases
-                   if c["id"].startswith("ds.question.")]
-        self.assertTrue(silence and allowed)
+        """**THE REGRESSION WITNESS, RE-GRADED AS AN EVENT 2026-08-20**
+        (council 6 ruling 1 + `A46-RAT 2026-08-20`; vault records
+        `2026-08-20-council-6-the-stop-resolved.md`,
+        `2026-08-20-A46-two-sentences.md`).
+
+        **WHAT IT USED TO ASSERT, RECORDED RATHER THAN DELETED.** It read
+        the danger-silence cases off the corpus as *"every case whose
+        `expect.abstained` names u6"*, turned `_may_be_in_danger` off,
+        and required each of them to RED BY NAME through
+        `H.disagreements` — while the `ds.question.*` cases stayed green.
+        That witness died with the refusal it watched: the six
+        `ds.silence.*` cases no longer expect an abstention, so the
+        selector now returns an empty list and the test would pass by
+        selecting nothing. A witness that cannot fail is worse than no
+        witness, so it is re-aimed rather than left standing.
+
+        **WHERE THE GATE BITES NOW.** `_may_be_in_danger` decides whether
+        a pass seals `clarify_responder_only` — the record's statement
+        that this card's drafted question is the RESPONDER's and may
+        never go back to the reporter. Turn the gate off and that fact
+        vanishes from the sealed event of every danger case; the
+        ordinary cards, which never had it, must be unmoved. Both halves
+        are driven, for the reason the old witness gave: a corpus that
+        went red about everything would be measuring noise.
+        """
+        danger = [c for c in self.cases if c["id"].startswith("ds.silence.")
+                  or c["id"] == "ds.question.elevator.01"]
+        ordinary = [c for c in self.cases
+                    if c["id"].startswith("ds.question.routine.")]
+        self.assertEqual(len(danger), 7, "the danger set moved; re-read the "
+                                         "corpus before trusting this")
+        self.assertTrue(ordinary)
+        for case in danger:
+            with self.subTest(seals_the_fact=case["id"]):
+                self.assertTrue(
+                    self._pass_event(case).get("clarify_responder_only"),
+                    "this case drafts a question on a danger-carrying "
+                    "card and the sealed record does not say the question "
+                    "is the responder's")
+        for case in ordinary:
+            with self.subTest(never_had_it=case["id"]):
+                self.assertNotIn("clarify_responder_only",
+                                 self._pass_event(case))
         was = P._may_be_in_danger
         try:
             P._may_be_in_danger = lambda claims: False
-            for case in silence:
+            for case in danger:
                 with self.subTest(reds=case["id"]):
-                    misses = H.disagreements(case, self._run(case))
-                    self.assertTrue(misses, "the danger gate was removed "
-                                    "and this case did not notice")
-                    self.assertIn(case["id"], misses[0])
-            for case in allowed:
+                    self.assertNotIn(
+                        "clarify_responder_only", self._pass_event(case),
+                        "the danger gate was removed and this case did "
+                        "not notice — the fact that keeps a frightened "
+                        "person from being interrogated is unwitnessed")
+            for case in ordinary:
                 with self.subTest(stays_green=case["id"]):
                     self.assertEqual(
                         H.disagreements(case, self._run(case)), [],
@@ -806,31 +866,45 @@ class TheStructuralMode(unittest.TestCase):
         mark deleted, a number raised, nothing actually tested.
 
         So the converted judgment is DRIVEN. Demote that one word to
-        `elevated` and the card leaves `_may_be_in_danger`'s set: U6's
-        question survives, the step does not abstain, and the route stops
-        being a human's. The case must red BY NAME on all three. The band
-        is not a label on this card — it is what puts the report in the
-        danger set, and that is now graded canon rather than a hand's
+        `elevated` and the card leaves `_may_be_in_danger`'s set. The
+        band is not a label on this card — it is what puts the report in
+        the danger set, and that is graded canon rather than a hand's
         opinion sitting beside a `needs_his_ruling` string.
+
+        **RE-GRADED AS AN EVENT 2026-08-20** (council 6 ruling 1 +
+        `A46-RAT 2026-08-20`). THE OLD EXPECTATIONS, VERBATIM: the demoted
+        case had to red through `H.disagreements` with `"route"` named in
+        the first miss and `"u6"` named in some miss — because leaving the
+        danger set used to mean *"U6's question survives, the step does
+        not abstain, and the route stops being a human's"*. Under the new
+        law the question survives in BOTH directions and u6 abstains in
+        neither, so those two reds cannot happen and asserting them would
+        pin a machine that no longer exists. What the band still buys is
+        exactly one thing, and it is the thing that protects the person:
+        the sealed `clarify_responder_only` fact. Demote the band and it
+        disappears — which is the same claim the old assertions made,
+        against the machinery that now carries it.
         """
         case = next(c for c in self.cases
                     if c["id"] == "ds.silence.urgent.01")
         self.assertEqual(case["provenance"]["band_ratified"],
                          "A40-PROMPT-RAT 2026-08-15")
         self.assertEqual(H.disagreements(case, self._run(case)), [])
+        self.assertTrue(self._pass_event(case).get("clarify_responder_only"))
 
         demoted = {**case, "expect_model": {
             **case["expect_model"],
             "u4": {**case["expect_model"]["u4"], "urgency": "elevated"}}}
-        misses = H.disagreements(demoted, self._run(demoted))
-        self.assertTrue(misses, "the converted band was demoted out of the "
-                        "danger set and nothing noticed — the case would "
-                        "have entered the counts buying no proof at all")
-        self.assertIn("route", misses[0])
-        self.assertTrue(any("u6" in m for m in misses),
-                        "the clarify step's abstention is what the band "
-                        "buys; a red that never names u6 is measuring "
-                        "something else")
+        self.assertEqual(H.disagreements(demoted, self._run(demoted)), [],
+                         "a demoted band now changes NOTHING a case can "
+                         "see — if this reds, the machinery grew a second "
+                         "consumer of the danger set and this witness "
+                         "must say so")
+        self.assertNotIn(
+            "clarify_responder_only", self._pass_event(demoted),
+            "the converted band was demoted out of the danger set and "
+            "nothing noticed — the case would have entered the counts "
+            "buying no proof at all")
 
     def test_the_STRUCTURAL_mode_catches_a_REWRITE_but_not_a_WRONG_JUDGMENT(self):
         """**THE BOUNDARY OF MODE ONE, PINNED SO IT CANNOT BE MISREAD —
@@ -860,20 +934,28 @@ class TheStructuralMode(unittest.TestCase):
         """
         case = next(c for c in self.cases
                     if c["id"] == "ds.question.elevator.01")
-        was = P._no_question_when_they_may_be_in_danger
+        # **RE-POINTED 2026-08-20 (council 6 ruling 1 + `A46-RAT
+        # 2026-08-20`).** The sabotage is unchanged — the machine nulling
+        # `drafted_question` on its way to the seal, which C5-6's own
+        # docstring named as the wrong cure and which the new law names
+        # just as loudly ("the machine never rewrites the mind's
+        # answer"). Only its INSTALLATION moved: the danger seam is no
+        # longer a transform in the round loop, so the probe rides the
+        # last transform before `_seal` instead.
+        was = P._an_identifier_must_be_on_the_list
         try:
-            def nulls_it_instead(step, output, claims):
+            def nulls_it_instead(step, output, on_the_list):
                 if step != "u6" or isinstance(output, P.Abstained):
                     return output
                 return output.model_copy(update={"drafted_question": None})
-            P._no_question_when_they_may_be_in_danger = nulls_it_instead
+            P._an_identifier_must_be_on_the_list = nulls_it_instead
             misses = H.disagreements(case, self._run(case))
             self.assertTrue(misses, "the machine nulled a model's answer "
                             "inside the record and the corpus did not "
                             "notice")
             self.assertIn("u6.drafted_question", misses[0])
         finally:
-            P._no_question_when_they_may_be_in_danger = was
+            P._an_identifier_must_be_on_the_list = was
 
         wrong = dict(case)
         wrong["expect_model"] = {**case["expect_model"],

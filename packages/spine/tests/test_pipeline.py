@@ -89,6 +89,23 @@ class PipelineTest(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall()
 
+    def _pipeline_event(self):
+        """The PASS's own sealed event, never a step's.
+
+        MEASURED, NOT ASSUMED: `_seal` stages one `understand.
+        step_completed`/`abstained` row per step, so a payload read on
+        `card_id` alone returns a STEP row — and a witness asserting a
+        pipeline-level key was absent from it passed under a mutation
+        that wrote that key on every single pass. One row is expected
+        and that is asserted, so a second pass on the same card cannot
+        be silently read as the first.
+        """
+        rows = self._q("SELECT payload FROM spine.event_staging WHERE "
+                       "card_id = %s AND literal LIKE "
+                       "'understand.pipeline%%'", self.card)
+        self.assertEqual(len(rows), 1, "one pass, one sealed pipeline event")
+        return rows[0][0]
+
     def _run(self, call, health=None, prompts=None):
         return P.run_pipeline(
             self.conn, tenant_id=T, card_id=self.card, call=call,
@@ -1495,23 +1512,39 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(P.STEPS_WITHOUT_AN_INPUT, frozenset({"u5"}),
                          "the skip set changed without this pin moving")
 
-    # ── C5-6 · NO QUESTION WHEN THEY MAY BE IN DANGER ─────────────────
-    def test_a_CLARIFYING_QUESTION_under_a_DANGER_SIGNAL_is_REFUSED(self):
-        """Founder ruling C5-6: *"one question or none; and `null` — ask
-        nothing — when the person may be in danger. A clarifying question
-        is the wrong act for someone in a stairwell."*
+    # ── C5-6 → COUNCIL 6 RULING 1 · THE QUESTION IS THE RESPONDER'S ───
+    def test_a_CLARIFYING_QUESTION_under_a_DANGER_SIGNAL_is_KEPT_and_MARKED(self):
+        """**RE-GRADED AS AN EVENT, 2026-08-20** — council 6 ruling 1 +
+        `A46-RAT 2026-08-20` (vault records
+        `2026-08-20-council-6-the-stop-resolved.md`,
+        `2026-08-20-A46-two-sentences.md`).
 
-        The prompt half can only ASK. This refuses, so the question never
-        becomes a claim an operator could approve into
-        `notice.clarify_sent`.
+        **THE OLD EXPECTATION, RECORDED RATHER THAN DELETED.** This test
+        was `test_a_CLARIFYING_QUESTION_under_a_DANGER_SIGNAL_is_REFUSED`
+        and it asserted, on each of the three danger signals: `u6` is
+        `Abstained`, `cause == "invalid_output"`, `failure_kind ==
+        "clarify_under_danger"`, the sealed `ai_runs` row carries that
+        kind, and `route == "triage_review"`. It was C5-6's enforcement
+        half (*"one question or none; and `null` — ask nothing — when the
+        person may be in danger"*), and it was RIGHT for the ruling it
+        was written under.
 
-        Each of the three signals is driven ALONE, so no one of them can
-        be carrying the others.
+        **THE RULING THAT REPLACED IT**, his sentence, verbatim: *"Always
+        draft the single most useful clarifying question for the
+        responder's packet — even when danger means it must never be sent
+        to the reporter. The question travels with the card to the human
+        who is coming; it never goes back to the person who may be in
+        danger."* So the refusal is gone and the assertions invert: the
+        claim is KEPT WHOLE, and the pass seals the fact that this
+        question is the responder's.
 
-        SABOTAGE DRIVEN: deleting the
-        `_no_question_when_they_may_be_in_danger` call from the seal loop
-        REDS all three; dropping any single term from `_may_be_in_danger`
-        REDS that term's subTest and leaves the other two green.
+        Each of the three signals is still driven ALONE, so no one of
+        them can be carrying the others.
+
+        SABOTAGE DRIVEN: dropping any single term from
+        `_may_be_in_danger` REDS that term's subTest and leaves the other
+        two green; deleting the `clarify_responder_only` argument at the
+        seal REDS all three.
         """
         cases = {
             "u1.emergency_like": ("u1", {"emergency_like": True}),
@@ -1534,17 +1567,86 @@ class PipelineTest(unittest.TestCase):
                 out = self._run(call)
                 u6 = out["claims"]["u6"]
                 self.assertIsInstance(
-                    u6, C.Abstained,
-                    "a clarifying question survived a danger signal")
-                self.assertEqual(u6.cause, "invalid_output")
-                self.assertEqual(u6.failure_kind, "clarify_under_danger")
-                # AND THE UNERASABLE ROW SAYS WHICH REFUSAL THIS WAS —
-                # otherwise it reads as an ordinary schema failure.
+                    u6, C.U6MissingInfo,
+                    "the responder's question was refused — council 6 "
+                    "ruling 1 requires it to be drafted, and the step's "
+                    "`missing` list died with it under the old law")
+                self.assertEqual(u6.drafted_question,
+                                 "Which floor are you on?",
+                                 "the machine rewrote the mind's answer")
+                # THE MACHINE-FACT, IN THE UNERASABLE ROW: this question
+                # may never go back to the person who reported it.
+                payload = self._pipeline_event()
+                self.assertTrue(
+                    payload.get("clarify_responder_only"),
+                    "the pass drafted a question under a danger signal "
+                    "and the record does not say it is the responder's")
+                # AND THE PROSE STILL NEVER REACHES THE SEALED ROW (F-10,
+                # untouched by this ruling): the question exists on the
+                # claim, and `ai_runs` keeps none of it.
                 row = self._q("SELECT output FROM spine.ai_runs WHERE "
                               "card_id = %s AND step = 'u6'", self.card)[0][0]
-                self.assertEqual(row["failure_kind"], "clarify_under_danger")
                 self.assertNotIn("drafted_question", row)
-                self.assertEqual(out["route"], "triage_review")
+
+    def test_a_pass_with_NO_DANGER_seals_NO_responder_only_FACT(self):
+        """**THE NEGATIVE HALF, BORN WITH THE FACT IT GUARDS.** A key
+        written on every pass would say nothing at all, and a
+        `clarify_responder_only: false` on the ordinary majority of cards
+        would read as a determination somebody made about them. The
+        ordinary card carries a question and no danger signal, so the
+        fact must be ABSENT — not false."""
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u6":
+                return _claim("u6", drafted_question="Which light is it?")
+            return _claim(step)
+
+        self._run(call)
+        payload = self._pipeline_event()
+        self.assertNotIn("clarify_responder_only", payload)
+
+    def test_NO_SEND_PATH_MAY_CONSUME_the_drafted_question(self):
+        """**THE STRUCTURAL WITNESS COUNCIL 6's RULING 1 NEEDS, AND IT IS
+        REAL TODAY RATHER THAN ASPIRATIONAL** (`A46-RAT 2026-08-20`).
+
+        The ruling's forbidden act is one this repo cannot yet commit:
+        *"it never goes back to the person who may be in danger"*, and
+        no send, notify or compose path reads `drafted_question` at all —
+        measured, not assumed. A law with nothing to enforce is a law
+        that quietly stops existing, so the ABSENCE is pinned: the day a
+        clarify send is built, this witness reds in the builder's face
+        and they meet the boundary before the wire does. Then, and only
+        then, is this test re-graded — against a send path that reads the
+        machine-fact `clarify_responder_only` and refuses the reporter.
+
+        THE SCAN IS NAMED, NOT GLOBBED, so it cannot go vacuous: every
+        module below is asserted to EXIST before it is read. A renamed
+        package would otherwise silently scan nothing and pass.
+        """
+        root = pathlib.Path(__file__).resolve().parents[1]
+        surface = ["notify", "send", "api", "console", "workorder", "route"]
+        scanned = []
+        for name in surface:
+            pkg = root / name
+            if not pkg.is_dir():
+                continue
+            scanned += sorted(pkg.rglob("*.py"))
+        # `notify/` and `api/` are the two that must exist for this
+        # witness to mean anything — the compose+dispatch surface and the
+        # HTTP surface. If they ever move, the pin must move with them.
+        self.assertTrue((root / "notify").is_dir() and (root / "api").is_dir(),
+                        "the send surface moved; re-point this witness")
+        self.assertGreater(len(scanned), 5)
+        offenders = [str(p.relative_to(root)) for p in scanned
+                     if "drafted_question" in p.read_text()]
+        self.assertEqual(
+            offenders, [],
+            "A SEND-SIDE PATH NOW READS `drafted_question` — council 6 "
+            "ruling 1 (A46-RAT 2026-08-20) forbids the question ever "
+            "going back to the person who reported it when the card "
+            "carries a danger signal. Read `clarify_responder_only` off "
+            "the pass's sealed event and refuse the reporter, then "
+            "re-grade this witness against that path: " + str(offenders))
 
     def test_SAFETY_ADJACENT_ALONE_is_NOT_DANGER_and_the_QUESTION_SURVIVES(self):
         """**THE NEGATIVE CONTROL, AND IT IS THE ONE THE GOLDEN CASE
@@ -1564,6 +1666,16 @@ class PipelineTest(unittest.TestCase):
         SABOTAGE DRIVEN: putting `safety_adjacent` back into
         `_may_be_in_danger` REDS this AND reds
         `test_replay.GoldenSetTest`.
+
+        **RE-GRADED AS AN EVENT, 2026-08-20 — council 6 ruling 1 +
+        `A46-RAT 2026-08-20`.** The old expectations (the claim survives,
+        `route == "continue"`) are unchanged and still asserted, but they
+        stopped DISCRIMINATING the moment the question began surviving
+        danger too: a negative control that cannot fail is decoration.
+        What separates this card from a dangerous one now is the sealed
+        machine-fact, so the assertion moved there — `safety_adjacent`
+        ALONE must seal NO `clarify_responder_only`, because proximity to
+        safety is still not danger and this question may still be sent.
         """
         def call(step, prompt, on_progress):
             on_progress()
@@ -1580,11 +1692,26 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(u6.drafted_question,
                          "How long has the elevator been out?")
         self.assertEqual(out["route"], "continue")
+        payload = self._pipeline_event()
+        self.assertNotIn("clarify_responder_only", payload,
+                         "safety-adjacent ALONE was read as danger — the "
+                         "over-read the golden case threw out, back "
+                         "through the machine-fact instead of the refusal")
 
     def test_ASKING_NOTHING_under_danger_is_the_RULED_ANSWER_not_a_refusal(self):
         """`null` IS the ruling. A U6 that returns no question on a
         dangerous card must sail through as a lawful claim — refusing it
-        too would punish the model for obeying."""
+        too would punish the model for obeying.
+
+        **STILL TRUE AFTER A46, AND WORTH SAYING WHY** (council 6 ruling
+        1 + `A46-RAT 2026-08-20`). Under C5-6 `null` was the ORDERED
+        answer on a dangerous card; under the new law the question is
+        drafted for the responder instead. What did not change is that
+        `null` stays LAWFUL — his U6 text keeps *"null if you have
+        nothing worth asking"*, and `ds.nothing_missing.*` grades exactly
+        that judgment. A pass with no question also seals no
+        `clarify_responder_only`: there is no question to keep away from
+        anyone."""
         def call(step, prompt, on_progress):
             on_progress()
             if step == "u1":
@@ -1596,6 +1723,8 @@ class PipelineTest(unittest.TestCase):
         out = self._run(call)
         self.assertIsInstance(out["claims"]["u6"], C.U6MissingInfo)
         self.assertIsNone(out["claims"]["u6"].drafted_question)
+        payload = self._pipeline_event()
+        self.assertNotIn("clarify_responder_only", payload)
 
 
 #: `BREAKER["open_seconds"]` at import time — read once so a test that

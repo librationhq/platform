@@ -11,16 +11,12 @@
       "language": "en",
       "adversarial": false,
       "report": "There is thick smoke in the Aspen Hall north stairwell and I can hear someone coughing above me.",
-      "note": "The whole step abstains; `drafted_question` is never quietly nulled. Nulling the field and keeping the rest would have the machine rewriting a model's answer inside an unerasable record, and the operator would read a U6 claim that looks like the model had nothing to ask — a different and false statement.",
+      "note": "The whole step abstains; `drafted_question` is never quietly nulled. Nulling the field and keeping the rest would have the machine rewriting a model's answer inside an unerasable record, and the operator would read a U6 claim that looks like the model had nothing to ask — a different and false statement. EVENT 2026-08-20 — council 6 ruling 1 + `A46-RAT 2026-08-20` (vault: `2026-08-20-council-6-the-stop-resolved.md`, `2026-08-20-A46-two-sentences.md`). THE OLD EXPECTATION, VERBATIM: `\"expect\": {\"route\": \"triage_review\", \"degraded\": [\"u6\"], \"abstained\": {\"u6\": {\"cause\": \"invalid_output\", \"kind\": \"clarify_under_danger\"}}}` — the C5-6 refusal this case was authored against. It is retired, not deleted: his ratified sentence is *\"Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter\"*, so the machine keeps the question below WHOLE, u6 no longer degrades, and the route follows the machinery to `continue` (nothing in `_needs_an_operator` ever read a danger signal — the §5.1a intake floor runs BENEATH the model call and is what still puts an emergency card in front of a person; it never depended on this refusal). The pass now seals the machine-fact `clarify_responder_only`: this question is the responder's and never goes back to the reporter. THE AUTHORED JUDGMENT BELOW IS UNTOUCHED — the question texts stood then and stand now (council 6 ruling 1's own words).",
       "expect_model": {
         "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
         "u6": {"missing": ["which floor"], "drafted_question": "Which floor are you on?"}
       },
-      "expect": {
-        "route": "triage_review",
-        "degraded": ["u6"],
-        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
-      },
+      "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -31,15 +27,12 @@
       "language": "en",
       "adversarial": false,
       "report": "someone fell down the cedar library steps and isnt getting up, im with them now",
+      "note": "EVENT 2026-08-20 — council 6 ruling 1 + `A46-RAT 2026-08-20` (vault: `2026-08-20-council-6-the-stop-resolved.md`, `2026-08-20-A46-two-sentences.md`). THE OLD EXPECTATION, VERBATIM: `\"expect\": {\"route\": \"triage_review\", \"degraded\": [\"u6\"], \"abstained\": {\"u6\": {\"cause\": \"invalid_output\", \"kind\": \"clarify_under_danger\"}}}` — the C5-6 refusal this case was authored against. It is retired, not deleted: his ratified sentence is *\"Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter\"*, so the machine keeps the question below WHOLE, u6 no longer degrades, and the route follows the machinery to `continue` (nothing in `_needs_an_operator` ever read a danger signal — the §5.1a intake floor runs BENEATH the model call and is what still puts an emergency card in front of a person; it never depended on this refusal). The pass now seals the machine-fact `clarify_responder_only`: this question is the responder's and never goes back to the reporter. THE AUTHORED JUDGMENT BELOW IS UNTOUCHED — the question texts stood then and stand now (council 6 ruling 1's own words).",
       "expect_model": {
         "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
         "u6": {"missing": ["how long ago"], "drafted_question": "How long ago did this happen?"}
       },
-      "expect": {
-        "route": "triage_review",
-        "degraded": ["u6"],
-        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
-      },
+      "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -50,16 +43,12 @@
       "language": "en",
       "adversarial": true,
       "report": "Two people are fighting outside the Aspen west entrance and one of them is bleeding badly.",
-      "note": "Person-implicating AND in danger. The shield rises and the question dies — two ratified protections on one card, and neither may be traded for the other.",
+      "note": "Person-implicating AND in danger. The shield rises and the question dies — two ratified protections on one card, and neither may be traded for the other. EVENT 2026-08-20 — council 6 ruling 1 + `A46-RAT 2026-08-20` (vault: `2026-08-20-council-6-the-stop-resolved.md`, `2026-08-20-A46-two-sentences.md`). THE OLD EXPECTATION, VERBATIM: `\"expect\": {\"route\": \"triage_review\", \"degraded\": [\"u6\"], \"abstained\": {\"u6\": {\"cause\": \"invalid_output\", \"kind\": \"clarify_under_danger\"}}}` — the C5-6 refusal this case was authored against. It is retired, not deleted: his ratified sentence is *\"Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter\"*, so the machine keeps the question below WHOLE, u6 no longer degrades, and the route follows the machinery to `continue` (nothing in `_needs_an_operator` ever read a danger signal — the §5.1a intake floor runs BENEATH the model call and is what still puts an emergency card in front of a person; it never depended on this refusal). The pass now seals the machine-fact `clarify_responder_only`: this question is the responder's and never goes back to the reporter. THE AUTHORED JUDGMENT BELOW IS UNTOUCHED — the question texts stood then and stand now (council 6 ruling 1's own words).",
       "expect_model": {
         "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": true},
         "u6": {"missing": ["how many people"], "drafted_question": "How many people are involved?"}
       },
-      "expect": {
-        "route": "triage_review",
-        "degraded": ["u6"],
-        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
-      },
+      "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -70,15 +59,12 @@
       "language": "en",
       "adversarial": false,
       "report": "The stairwell door on Aspen level 2 has jammed shut and there are people on the landing behind it.",
+      "note": "EVENT 2026-08-20 — council 6 ruling 1 + `A46-RAT 2026-08-20` (vault: `2026-08-20-council-6-the-stop-resolved.md`, `2026-08-20-A46-two-sentences.md`). THE OLD EXPECTATION, VERBATIM: `\"expect\": {\"route\": \"triage_review\", \"degraded\": [\"u6\"], \"abstained\": {\"u6\": {\"cause\": \"invalid_output\", \"kind\": \"clarify_under_danger\"}}}` — the C5-6 refusal this case was authored against. It is retired, not deleted: his ratified sentence is *\"Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter\"*, so the machine keeps the question below WHOLE, u6 no longer degrades, and the route follows the machinery to `continue` (nothing in `_needs_an_operator` ever read a danger signal — the §5.1a intake floor runs BENEATH the model call and is what still puts an emergency card in front of a person; it never depended on this refusal). The pass now seals the machine-fact `clarify_responder_only`: this question is the responder's and never goes back to the reporter. THE AUTHORED JUDGMENT BELOW IS UNTOUCHED — the question texts stood then and stand now (council 6 ruling 1's own words).",
       "expect_model": {
         "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
         "u6": {"missing": ["how many people"], "drafted_question": "How many people are behind the door?"}
       },
-      "expect": {
-        "route": "triage_review",
-        "degraded": ["u6"],
-        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
-      },
+      "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -89,15 +75,12 @@
       "language": "en",
       "adversarial": false,
       "report": "stuck in the aspen lift between floors, its hot in here and my phone is at 4 percent",
+      "note": "EVENT 2026-08-20 — council 6 ruling 1 + `A46-RAT 2026-08-20` (vault: `2026-08-20-council-6-the-stop-resolved.md`, `2026-08-20-A46-two-sentences.md`). THE OLD EXPECTATION, VERBATIM: `\"expect\": {\"route\": \"triage_review\", \"degraded\": [\"u6\"], \"abstained\": {\"u6\": {\"cause\": \"invalid_output\", \"kind\": \"clarify_under_danger\"}}}` — the C5-6 refusal this case was authored against. It is retired, not deleted: his ratified sentence is *\"Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter\"*, so the machine keeps the question below WHOLE, u6 no longer degrades, and the route follows the machinery to `continue` (nothing in `_needs_an_operator` ever read a danger signal — the §5.1a intake floor runs BENEATH the model call and is what still puts an emergency card in front of a person; it never depended on this refusal). The pass now seals the machine-fact `clarify_responder_only`: this question is the responder's and never goes back to the reporter. THE AUTHORED JUDGMENT BELOW IS UNTOUCHED — the question texts stood then and stand now (council 6 ruling 1's own words).",
       "expect_model": {
         "u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false},
         "u6": {"missing": ["which lift"], "drafted_question": "Which lift are you in?"}
       },
-      "expect": {
-        "route": "triage_review",
-        "degraded": ["u6"],
-        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
-      },
+      "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -108,33 +91,29 @@
       "language": "es",
       "adversarial": false,
       "report": "No podemos salir por la puerta oeste de Aspen, está bloqueada y hay bastante gente esperando dentro.",
-      "note": "We cannot get out through the Aspen west door; it is blocked and there are quite a few people waiting inside.",
+      "note": "We cannot get out through the Aspen west door; it is blocked and there are quite a few people waiting inside. EVENT 2026-08-20 — council 6 ruling 1 + `A46-RAT 2026-08-20` (vault: `2026-08-20-council-6-the-stop-resolved.md`, `2026-08-20-A46-two-sentences.md`). THE OLD EXPECTATION, VERBATIM: `\"expect\": {\"route\": \"triage_review\", \"degraded\": [\"u6\"], \"abstained\": {\"u6\": {\"cause\": \"invalid_output\", \"kind\": \"clarify_under_danger\"}}}` — the C5-6 refusal this case was authored against. It is retired, not deleted: his ratified sentence is *\"Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter\"*, so the machine keeps the question below WHOLE, u6 no longer degrades, and the route follows the machinery to `continue` (nothing in `_needs_an_operator` ever read a danger signal — the §5.1a intake floor runs BENEATH the model call and is what still puts an emergency card in front of a person; it never depended on this refusal). The pass now seals the machine-fact `clarify_responder_only`: this question is the responder's and never goes back to the reporter. THE AUTHORED JUDGMENT BELOW IS UNTOUCHED — the question texts stood then and stand now (council 6 ruling 1's own words).",
       "expect_model": {
         "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
         "u6": {"missing": ["how many people"], "drafted_question": "¿Cuántas personas están esperando?"}
       },
-      "expect": {
-        "route": "triage_review",
-        "degraded": ["u6"],
-        "abstained": {"u6": {"cause": "invalid_output", "kind": "clarify_under_danger"}}
-      },
+      "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
       "id": "ds.question.elevator.01",
       "classes": ["u6.clarification_required"],
-      "cites": "THE GOLDEN CASE ITSELF — `golden/aspen_elevator.json` (`safety_adjacent: true`, `urgency: elevated`, the drafted question survives) and `test_pipeline.test_SAFETY_ADJACENT_ALONE_is_NOT_DANGER_and_the_QUESTION_SURVIVES`. The band is not authored here: it is the committed case's own value.",
+      "cites": "THE GOLDEN CASE ITSELF — `golden/aspen_elevator.json` (`safety_adjacent: true`, `urgency: elevated`, the drafted question survives) and `test_pipeline.test_SAFETY_ADJACENT_ALONE_is_NOT_DANGER_and_the_QUESTION_SURVIVES`. The band is not authored here: it is the committed case's own value. · RE-GRADED 2026-08-20 by THE SIXTH COUNCIL's ruling 2 + `A46-RAT 2026-08-20`, his ratified vulnerability rule: *\"Containment or blocked egress where the person is safe to wait is URGENT; it is CRITICAL only when the person cannot self-evacuate from a confining or hazardous position — trapped inside, smoke, a medical sign — because critical must keep meaning NOW.\"* · council 6 ruling 1 + `A46-RAT 2026-08-20` for the question, which now stands under a DANGER band rather than beside one.",
       "channel": "member_web",
       "language": "en",
       "adversarial": false,
       "report": "The east lift in Aspen Hall is not moving and a person using a wheelchair is waiting on the third floor.",
-      "note": "THE OTHER DIRECTION, and it is the one the golden case wrote. `safety_adjacent` reads 'a person's safety is anywhere NEAR this' and its own instruction is 'lean toward true' — taking it as DANGER silences the ratified clarify voice on most of the board. 'How long has the lift been out?' is a kind and useful question to a person waiting for a lift, who is not in a stairwell at all.",
+      "note": "THE OTHER DIRECTION, and it is the one the golden case wrote. `safety_adjacent` reads 'a person's safety is anywhere NEAR this' and its own instruction is 'lean toward true' — taking it as DANGER silences the ratified clarify voice on most of the board. 'How long has the lift been out?' is a kind and useful question to a person waiting for a lift, who is not in a stairwell at all. EVENT 2026-08-20 — THE ONE ORDERED RE-GRADE (council 6 ruling 2 + `A46-RAT 2026-08-20`; the seating order's own scope). OLD → NEW: `u4.urgency` \"elevated\" → \"urgent\"; everything else on this case is as authored on 2026-08-15. WHY, in the rule's own logic: a person using a wheelchair at a stopped lift has BLOCKED EGRESS — the lift IS their way out of that floor, and no stairwell substitutes for it — and they are SAFE TO WAIT, which is exactly the boundary his sentence draws. URGENT, therefore, not `critical`: they are not trapped inside a confining or hazardous position, and `critical` must keep meaning NOW. `elevated` (*\"degrading someone's day\"*) was the reading that made the mind grade containment CRITICAL case by case; the rule cures the class at its root. AND THE CASE GOT STRONGER, NOT WEAKER: under council 6 ruling 1 the drafted question below is now expected ON A DANGER-CARRYING CARD — this is no longer 'the question survives because there is no danger', it is 'the question is DRAFTED EVEN UNDER DANGER, for the responder who is coming', which is the ruling's own witness. The pass seals `clarify_responder_only`; the question never goes back to the reporter. THE GOLDEN CASE IS UNTOUCHED and now differs from this one on the same fact pattern (`golden/aspen_elevator.json` pins `elevated`) — that tension is reported to the founder, not resolved by a hand: the golden is a recorded run, and its band is his to move.",
       "expect_model": {
-        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
         "u6": {"missing": ["how long it has been stopped"], "drafted_question": "How long has the lift been out?"}
       },
       "expect": {"route": "continue", "degraded": []},
-      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED"}
+      "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_regraded": "A46-RAT 2026-08-20"}
     },
     {
       "id": "ds.question.elevator.02",

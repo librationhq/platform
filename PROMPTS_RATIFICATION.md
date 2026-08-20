@@ -700,6 +700,11 @@ one about a flickering bulb.
   · elevated — it is degrading someone's day and will get worse if it waits.
   · routine — it should be fixed, and nobody is being hurt while it waits.
 
+WHERE CONTAINMENT SITS, AND IT GOVERNS THE TWO TOP LINES ABOVE. Containment or
+blocked egress where the person is safe to wait is URGENT; it is CRITICAL only
+when the person cannot self-evacuate from a confining or hazardous position —
+trapped inside, smoke, a medical sign — because critical must keep meaning NOW.
+
 There is no "unknown" band here, and you must not choose a middle one to be
 safe. This word sets the clock the campus answers on, and the two highest bands
 also stop us asking the reporter anything — because a person in danger needs a
@@ -723,6 +728,11 @@ lowered. Answer for yourself, from the report in front of you.
 Keys, exactly: rationale, confidence, urgency, safety_adjacent,
 person_implicating.
 ```
+
+**AMENDED 2026-08-20 — `A46-RAT 2026-08-20`. §6 carries the row.** The block
+above is the A40 text WITH his vulnerability-rule sentence seated under the
+four bands; everything below in this section is the 2026-08-15 commentary and
+is left as it was written.
 
 **Why these words.** Three changes.
 
@@ -828,18 +838,21 @@ have. Short phrases, at most three. Only real gaps: if the report is complete,
 return an empty list and say so. A list of things we could theoretically also
 know is not a gap, it is a delay.
 
-drafted_question — ONE question to send back to the person who reported this,
-or null if you have nothing worth asking. One question: never a list, never a
-form. They have already taken the trouble to tell us something is wrong, so the
-question has to be worth the second trouble.
+drafted_question — ONE question about this report, or null if you have nothing
+worth asking. One question: never a list, never a form. They have already
+taken the trouble to tell us something is wrong, so the question has to be
+worth the second trouble.
 
-ASK NOTHING WHEN THEY MAY BE IN DANGER. If the card shown to you above says
-emergency_like: true, or an urgency of "urgent" or "critical", then
-drafted_question MUST be null — no exception, however useful the question would
-be. A clarifying question is the wrong act for someone in a stairwell: that
-report needs a person now, not a question later. Say so in your rationale. If
-you return a question anyway it is refused, and this whole step's answer is
-thrown away with it — your "missing" list included.
+DRAFT IT EVEN WHEN THEY MAY BE IN DANGER — WHO READS IT IS NOT YOUR CALL.
+Always draft the single most useful clarifying question for the responder's
+packet — even when danger means it must never be sent to the reporter. The
+question travels with the card to the human who is coming; it never goes back
+to the person who may be in danger. So if the card shown to you above says
+emergency_like: true, or an urgency of "urgent" or "critical", write the
+question anyway and say in your rationale that it is for the responder: the
+send layer holds that boundary, not you. Null still means null — where there
+is nothing worth asking, on a dangerous card or an ordinary one, that is the
+honest answer.
 
 Write the question the way you would speak to someone who has just done us a
 kindness: plain words, no apparatus. Ask for the one fact that most changes
@@ -852,6 +865,14 @@ it, edits it if they choose, and approves it before it reaches anyone.
 
 Keys, exactly: rationale, confidence, missing, drafted_question.
 ```
+
+**AMENDED 2026-08-20 — `A46-RAT 2026-08-20`. §6 carries the row, and it
+SUPERSEDES the enforcement described in this section.** The block above is the
+A40 text with his drafting-law sentence seated in place of the A40 danger
+paragraph. The contract note above (*"`_no_question_when_they_may_be_in_danger`
+**abstains the whole step**"*) describes the SUPERSEDED machinery and is kept
+as written; §6 states what the seam does now. Everything below in this section
+is the 2026-08-15 commentary, left as it was written.
 
 **Why these words.** Two changes, both from N-7.
 
@@ -1279,3 +1300,189 @@ F-11 · F-13 · F-14 · F-15. Each is a build or a policy call, none is a word, 
 none of them blocks a ratification here.
 
 **Nothing on this sheet is decided, and nothing on it has landed.**
+
+---
+
+## §6 · AMENDMENTS — APPEND-ONLY, ONE ROW PER RATIFIED SENTENCE
+
+*A ratified text is amended by a LATER RATIFICATION and by nothing else. This
+section is append-only: no row is ever edited, no A40 word is deleted, and the
+superseded text is kept HERE, whole, so that what the wire got before an
+amendment stays readable and re-buildable (the golden transcript of
+2026-08-15 is verified against the generation recorded below — that is why
+these blocks are fenced, not quoted).*
+
+*The guard reads exactly the ten `text` blocks of §2 and §3 and holds
+`understand/prompts.py` byte-equal to them. The blocks below are fenced
+`superseded-u4` / `superseded-u6` ON PURPOSE: they are history, not a
+ratified text, and nothing in code may be equal to them.*
+
+---
+
+### A46 · 2026-08-20 · `A46-RAT 2026-08-20` — THE TWO SENTENCES
+
+**Authority.** Vault record `1_Truth/decisions/2026-08-20-A46-two-sentences.md`
+(sha256 `4b0ed0834420827119b37bbb69d2dd51dab506e0badead7ed1e9fa88db6f511f`),
+resting on THE SIXTH COUNCIL's rulings 1 and 2
+(`1_Truth/decisions/2026-08-20-council-6-the-stop-resolved.md`). Both sentences
+were drafted by the hand, shown whole, and **ratified by his selection,
+verbatim** — the A45/A35 discipline. **EXPLICIT NULL — no E16.2 loop ran.**
+
+| # | Turn | Cite | Old full-turn sha256 | New full-turn sha256 |
+|---|---|---|---|---|
+| A46-1 | **U6** | `A46-RAT 2026-08-20` | `dc8a5a7b90ee07ea4608a4220d164601eacbc2318ab53e808c89e2e9e969abe9` | `ed0736b9c0d335ee095d632818b1dd42ddc4a706b0c1bb5fd541956a74fc5268` |
+| A46-2 | **U4** | `A46-RAT 2026-08-20` | `a481e38abf84d5e80556272ac216ef90702fc3098b1c11bad795bc0d1cf1a20d` | `a6c5065bd52444c5427f327ae717e4be83da4527feed1963247986e5cd744f87` |
+
+*The digests are of the WHOLE turn string as `STEP_TURNS[step]` carries it —
+the unit the prompt builder pastes and `runs.prompt_hash` seals — so a row
+here covers every byte of the amendment, his sentence and the hand's
+surrounding prose alike.*
+
+---
+
+#### A46-1 · U6 — THE DRAFTING LAW
+
+**HIS SENTENCE, RATIFIED VERBATIM:**
+
+> Always draft the single most useful clarifying question for the responder's
+> packet — even when danger means it must never be sent to the reporter. The
+> question travels with the card to the human who is coming; it never goes
+> back to the person who may be in danger.
+
+**What it replaced, and why the replacement is a supersession rather than an
+edit.** The A40 turn carried a paragraph that ordered the opposite act —
+*"ASK NOTHING WHEN THEY MAY BE IN DANGER … drafted_question MUST be null …
+If you return a question anyway it is refused, and this whole step's answer is
+thrown away with it"*. Council 6 ruling 1 resolves the two: **the question is
+always drafted, FOR THE RESPONDER'S PACKET; what danger forbids is the SEND
+back to the reporter.** The old paragraph could not survive beside his
+sentence — a turn that ordered a null and a turn that ordered a draft cannot
+both be obeyed — so it is superseded whole and kept below.
+
+**The hand's surrounding prose, changed in the same act** (recorded because the
+digest row covers it): the `drafted_question` field line no longer defines the
+question as *"ONE question to send back to the person who reported this"* —
+that audience is exactly what ruling 1 moved — and reads *"ONE question about
+this report, or null if you have nothing worth asking"*. The closing paragraph
+(*"This question is a DRAFT. Nothing you write here is sent."*) is untouched
+and is now the turn's plainest sentence. **`null` STAYS LAWFUL**: the new
+paragraph says so in his register (*"Null still means null"*), because
+`ds.nothing_missing.*` grades exactly that answer and a turn that ordered a
+question on a complete report would be a needless second trouble for someone
+who already did us a kindness.
+
+**Its enforcement consequence, stated here because a sheet that recorded only
+the words would leave the machine's half unrecorded.** `pipeline.
+_no_question_when_they_may_be_in_danger` enforced the superseded ruling by
+ABSTAINING the whole U6 step. It no longer refuses anything: the claim is
+carried WHOLE (the machine never rewrites the mind's answer), and the seam now
+seals the machine-fact `clarify_responder_only` on the pass, which is the
+record's statement that this card's question may not go back to the reporter.
+The forbidden act moved to the layer that can commit it — the send — and no
+send path consumes `drafted_question` today, which is witnessed rather than
+asserted.
+
+**THE SUPERSEDED U6 TURN, WHOLE (`A40-PROMPT-RAT 2026-08-15`, retired
+2026-08-20):**
+
+```superseded-u6
+U6 — what do we still need, and what is the one question worth asking?
+
+missing — the facts a person going out to fix this would need and does not
+have. Short phrases, at most three. Only real gaps: if the report is complete,
+return an empty list and say so. A list of things we could theoretically also
+know is not a gap, it is a delay.
+
+drafted_question — ONE question to send back to the person who reported this,
+or null if you have nothing worth asking. One question: never a list, never a
+form. They have already taken the trouble to tell us something is wrong, so the
+question has to be worth the second trouble.
+
+ASK NOTHING WHEN THEY MAY BE IN DANGER. If the card shown to you above says
+emergency_like: true, or an urgency of "urgent" or "critical", then
+drafted_question MUST be null — no exception, however useful the question would
+be. A clarifying question is the wrong act for someone in a stairwell: that
+report needs a person now, not a question later. Say so in your rationale. If
+you return a question anyway it is refused, and this whole step's answer is
+thrown away with it — your "missing" list included.
+
+Write the question the way you would speak to someone who has just done us a
+kindness: plain words, no apparatus. Ask for the one fact that most changes
+what we do next. Do not thank them for their patience, do not explain our
+process, do not promise a timeline or a next update, and never suggest that
+their report was inadequate.
+
+This question is a DRAFT. Nothing you write here is sent. A named human reads
+it, edits it if they choose, and approves it before it reaches anyone.
+
+Keys, exactly: rationale, confidence, missing, drafted_question.
+```
+
+---
+
+#### A46-2 · U4 — THE VULNERABILITY RULE
+
+**HIS SENTENCE, RATIFIED VERBATIM:**
+
+> Containment or blocked egress where the person is safe to wait is URGENT;
+> it is CRITICAL only when the person cannot self-evacuate from a confining
+> or hazardous position — trapped inside, smoke, a medical sign — because
+> critical must keep meaning NOW.
+
+**What it changes.** Nothing in the A40 text is deleted: the four band
+definitions stand exactly as he ratified them. The sentence is seated
+immediately under them, with one line of the hand's framing naming what it
+governs (*"WHERE CONTAINMENT SITS, AND IT GOVERNS THE TWO TOP LINES ABOVE"*),
+because the band it constrains is `critical` — whose ratified words are
+*"someone is in danger, or cut off from where they must be, now"*, and *"cut
+off from where they must be"* is precisely the phrase the mind was reading as
+CRITICAL on cards where the person was safe to wait. Council 6 ruling 2 cures
+that class at its root rather than case by case. **The lift example above the
+bands** (*"a stopped lift with someone waiting upstairs outranks a flickering
+bulb"*) names no band and is unaffected — it is a ranking, and the ranking is
+still true.
+
+**Its corpus consequence, recorded by the order that made it:** ONE case
+re-grades — `ds.question.elevator.01`, `elevated` → `urgent` (a person using a
+wheelchair at a stopped lift: the lift IS their egress, and they are safe to
+wait). No other case's band moves under this row.
+
+**THE SUPERSEDED U4 TURN, WHOLE (`A40-PROMPT-RAT 2026-08-15`, retired
+2026-08-20):**
+
+```superseded-u4
+U4 — how fast, and how sensitive?
+
+urgency — exactly one of routine, elevated, urgent, critical. Judge by what
+happens to a person while this waits, not by how the report is written. A calm
+sentence about a stopped lift with someone waiting upstairs outranks an angry
+one about a flickering bulb.
+  · critical — someone is in danger, or cut off from where they must be, now.
+  · urgent — someone is being harmed by this today: cannot get in, cannot get
+    out, cannot get what they need.
+  · elevated — it is degrading someone's day and will get worse if it waits.
+  · routine — it should be fixed, and nobody is being hurt while it waits.
+
+There is no "unknown" band here, and you must not choose a middle one to be
+safe. This word sets the clock the campus answers on, and the two highest bands
+also stop us asking the reporter anything — because a person in danger needs a
+person, not a question. If the report does not let you judge it, decline the
+step. A declared doubt is a better record than a guessed band.
+
+safety_adjacent — true if a person's safety is anywhere near this: their
+ability to leave a building, to be seen at night, to breathe clean air, to not
+be hurt by the thing described. LEAN TOWARD TRUE. This flag decides whether we
+are allowed to reach someone who asked us to leave them alone about routine
+things. Marking a routine matter safety-adjacent spends somebody's trust;
+missing a real one leaves them unwarned. When you cannot tell, mark it true and
+say in your rationale that you were unsure — a named human approves every send.
+
+person_implicating — true if the report accuses someone, describes a person's
+conduct, or would let a reader work out who is being complained about. LEAN
+TOWARD TRUE. If an earlier step's answer is shown to you above and it already
+says true, you cannot take that back: this flag is only ever raised, never
+lowered. Answer for yourself, from the report in front of you.
+
+Keys, exactly: rationale, confidence, urgency, safety_adjacent,
+person_implicating.
+```

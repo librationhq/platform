@@ -19,6 +19,8 @@ import psycopg  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.pipeline import run_pipeline  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
+from packages.spine.tests.test_prompts import superseded_turn  # noqa: E402
+from packages.spine.understand import prompts as P  # noqa: E402
 from packages.spine.understand.prompts import prompts_for  # noqa: E402
 from packages.spine.understand.replay import (  # noqa: E402
     RecordingMissing, RecordingStale, load_transcript,
@@ -89,6 +91,44 @@ class ReplayTest(unittest.TestCase):
             self.assertIn("u1", load_transcript(p))
 
 
+#: **PROMPT SUCCESSION — the dated event, seated in the harness rather
+#: than written into the fixture.** The golden transcript was recorded on
+#: 2026-08-15 against the nine texts of `A40-PROMPT-RAT 2026-08-15`. On
+#: 2026-08-20 the founder AMENDED two of them (`A46-RAT 2026-08-20`,
+#: council 6 rulings 1–2): U6's drafting law and U4's band boundary. Two
+#: prompts therefore have new bytes and new fingerprints — and the
+#: fixture's recorded digests are what the wire got THEN.
+#:
+#: **THE ONE MOVE THAT IS FORBIDDEN IS EDITING THE RECORDING TO MATCH.**
+#: A transcript whose digests were rewritten to today's prompts would be
+#: a record of an answer given to a question that was never asked, and
+#: `..._STALE_recording_FAILS` exists precisely to stop that. So the
+#: replay is made honest in the other direction: for the amended steps it
+#: builds the prompt the run ACTUALLY SAW, from the superseded turns kept
+#: whole in `PROMPTS_RATIFICATION.md`'s §6 amendment record. Every other
+#: step is built from the texts in force, unchanged.
+#:
+#: **AND IT IS SELF-VERIFYING.** If a superseded block ever drifted by one
+#: byte, the rebuilt fingerprint would stop matching the recorded digest
+#: and `RecordingStale` would fire naming the step — which is exactly the
+#: right failure. The day the golden case is RE-RECORDED against a live
+#: model on today's texts, this map goes empty and the succession lives
+#: only in the sheet.
+AMENDED_SINCE_THE_RECORDING = ("u4", "u6")
+
+
+def _the_generation_this_transcript_was_recorded_against(step, prompt):
+    """One prompt, as the 2026-08-15 run saw it (see the note above)."""
+    if step not in AMENDED_SINCE_THE_RECORDING:
+        return prompt
+    was, now = superseded_turn(step), P.STEP_TURNS[step]
+    if now not in prompt.user:          # a slot-filled turn would not match
+        raise AssertionError(
+            f"{step}: the built prompt does not carry its own turn "
+            "verbatim — the succession substitution cannot be made safely")
+    return prompt._replace(user=prompt.user.replace(now, was))
+
+
 class GoldenSetTest(unittest.TestCase):
     """The golden set, driven through the REAL `run_pipeline`.
 
@@ -155,9 +195,11 @@ class GoldenSetTest(unittest.TestCase):
         witnessed against the real callable seam in `test_prompts.py` and
         driven end-to-end in `test_pii.py`.
         """
-        return {step: prompts_for(self.conn, self.card, step, {},
-                                  taxonomy_release="issue-taxonomy/v0")
-                for step in STEPS}
+        built = {step: prompts_for(self.conn, self.card, step, {},
+                                   taxonomy_release="issue-taxonomy/v0")
+                 for step in STEPS}
+        return {step: _the_generation_this_transcript_was_recorded_against(
+            step, prompt) for step, prompt in built.items()}
 
     def _run(self, transcript=None, prompts=None):
         # `replay_pipeline` — the entry point that CANNOT skip the
