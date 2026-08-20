@@ -319,7 +319,8 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 tokens_in: int | None = None, tokens_out: int | None = None,
                 latency_ms: int | None = None,
                 leaves: dict[str, bool] | None = None,
-                provider: str | None = None) -> tuple[str, Any]:
+                provider: str | None = None,
+                model_served: str | None = None) -> tuple[str, Any]:
     """PARSE the raw model response, then seal it. Returns (run_id, output).
 
     `provider` (0105, D-094) is the `router.PROVIDERS` key the pass's call
@@ -327,6 +328,16 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
     means exactly what a NULL in that column means: a caller that carried
     no route (history, the replay harness, a witness's stub bundle); it is
     never back-filled with a guess.
+
+    `model_served` (0108, Q-40 under D-094 — *"the SERVED model id is sealed
+    into the record from the wire itself, never assumed from config"*) is
+    the model id the PROVIDER echoed back, read off `message_start` (or the
+    OpenAI-compatible chunk) by `provider._assemble` and carried here on the
+    `CallResult`. It is sealed VERBATIM beside `model_id`, which is what
+    this pass ASKED for — the difference between the two is the whole
+    point. `None` is lawful and means the provider did not say; it is
+    NEVER the requested id copied across, because this row can never be
+    repaired and a guess written once is a guess forever.
 
     **The parse lives HERE, and that is the whole point.** The first
     version took `output: Any` and its docstring asserted "it is never a
@@ -373,16 +384,26 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
                 "model_id, model_version, prompt_hash, input_refs, output, "
                 "confidence, tokens_in, tokens_out, latency_ms, source_refs, "
-                "provider) "
+                "provider, model_served) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
-                "%s) RETURNING run_id",
+                "%s, %s) RETURNING run_id",
                 (tenant_id, card_id, step, model_id, model_version,
                  prompt_hash(prompt), json.dumps(input_refs),
                  json.dumps(body), confidence, tokens_in, tokens_out,
-                 latency_ms, json.dumps(refs), provider))
+                 latency_ms, json.dumps(refs), provider, model_served))
             run_id = cur.fetchone()[0]
             payload = {"step": step, "ai_run_id": str(run_id),
                        "model": {"id": model_id, "version": model_version},
+                       # **Q-40 (D-094, 0108): BOTH, NAMED FOR WHAT THEY
+                       # ARE.** `model` above says only "the model", and a
+                       # reader of the chain could not tell a route this
+                       # pass CHOSE from an answer a provider GAVE. These
+                       # two keys say which is which, so the mismatch is
+                       # readable in the sealed record without a join onto
+                       # `ai_runs` — a table the console's reader is
+                       # deliberately refused (0028).
+                       "model_requested": model_id,
+                       "model_served": model_served,
                        # `ai_run` exists in `spine.events.actor_type`'s
                        # CHECK for exactly this and was never used:
                        # without it the fold stamped AI work as an

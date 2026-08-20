@@ -219,6 +219,13 @@ def _frame(obj: dict) -> bytes:
     return _chunk(b"data: " + json.dumps(obj).encode() + b"\n\n")
 
 
+#: `FakeProvider(served_model=…)`'s default: echo the requested model back,
+#: which is what `message_start` carries on a healthy Anthropic wire.
+#: A sentinel rather than a magic string, so that `None` can mean the OTHER
+#: thing Q-40 has to distinguish — a provider that echoed NOTHING.
+_ECHO = object()
+
+
 class FakeProvider:
     """A LOCAL server speaking Anthropic's documented streaming frames.
 
@@ -238,8 +245,15 @@ class FakeProvider:
     rehearsal's own confident claim for that step.
     """
 
-    def __init__(self, *, input_tokens=11, output_tokens=7):
+    def __init__(self, *, input_tokens=11, output_tokens=7,
+                 served_model=_ECHO):
         self._in, self._out = input_tokens, output_tokens
+        #: Q-40's knob. `_ECHO` (the default) answers like a healthy
+        #: provider — the model the request asked for. A STRING is served
+        #: verbatim and is how the mismatch leg is driven. `None` OMITS
+        #: `message.model` entirely, which is the provider that says
+        #: nothing and must seal NULL rather than a copied request.
+        self._served = served_model
         self.connections = 0
         self.sock = socket.socket()
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -305,9 +319,15 @@ class FakeProvider:
             text = json.dumps(_confident(step))
             c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
                       b"Transfer-Encoding: chunked\r\n\r\n")
-            c.sendall(_frame({"type": "message_start", "message": {
-                "id": "msg_1", "model": body["model"],
-                "usage": {"input_tokens": self._in, "output_tokens": 1}}}))
+            message = {"id": "msg_1",
+                       "usage": {"input_tokens": self._in,
+                                 "output_tokens": 1}}
+            served = (body["model"] if self._served is _ECHO
+                      else self._served)
+            if served is not None:
+                message["model"] = served
+            c.sendall(_frame({"type": "message_start",
+                              "message": message}))
             c.sendall(_frame({"type": "content_block_start", "index": 0,
                               "content_block": {"type": "text", "text": ""}}))
             c.sendall(_frame({"type": "content_block_delta", "index": 0,
@@ -1571,6 +1591,133 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(set(providers), {"anthropic"},
                          "the assembled mind's runs must carry the provider "
                          "the call was built for, on every sealed step")
+
+    def _run_served(self, card_id) -> list:
+        """`(step, model_id, model_served)` per sealed run (0108), in step
+        order. `model_id` rides along because the whole of Q-40 is the
+        DIFFERENCE between the two: reading the served column alone could
+        not tell an echo from a copy of the request."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT step, model_id, model_served FROM "
+                        "spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY step", (T1, card_id))
+            return cur.fetchall()
+
+    def _payloads(self, card_id, literal) -> list:
+        """The FOLDED payloads for one literal on one card, in seal order.
+        `spine.events`, not `event_staging` — a beat folds, and the sealed
+        chain is the record Q-40's claim is about."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = %s "
+                        "ORDER BY seq", (T1, card_id, literal))
+            return [p for (p,) in cur.fetchall()]
+
+    def test_ai_runs_MODEL_SERVED_carries_the_PROVIDERS_OWN_ECHO_VERBATIM(self):
+        """**Q-40's SERVED-MODEL SEAL — the founder's D-094 order that the
+        SERVED model id is sealed into the record from the WIRE ITSELF,
+        never assumed from config.**
+
+        `provider._assemble` has read `message_start`'s `model` into
+        `CallResult.model_served` since the card-6 lock-in, and until
+        migration 0108 it had ZERO CONSUMERS: `pipeline.py` unpacked only
+        output and tokens, and `runs.py` sealed the CALLER'S ROUTE beside
+        it. So the record said the wire truth was guarded while the tree
+        carried the request back to itself — Book II §8.4 D-1.
+
+        Driven with a provider that answers under a DIFFERENT name than the
+        one it was asked for. The sealed row must carry that name verbatim,
+        beside the id we asked for, and the mismatch must appear in the
+        pass's own seal as a FACT.
+
+        **NO REFUSAL IS INVENTED HERE.** Whether a mismatch must degrade the
+        card is the founder's; the router already refuses an unrouted pair.
+        This witness pins that the run still completes and that the record
+        can no longer be silent about which model answered.
+        """
+        self._close_the_circuit()
+        served = "kimi-k3-us-0731"          # not the id this pass asks for
+        fake = FakeProvider(served_model=served)
+        self.addCleanup(fake.close)
+        card = self._report("The Loop Annex stairwell light is flickering "
+                            "and the handrail is loose.")
+        mind = self._assemble(fake)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        self.assertEqual(out["errors"], {})
+
+        rows = self._run_served(card)
+        self.assertEqual([r[0] for r in rows], list(STEPS),
+                         "the eight U-steps did not all seal")
+        dispatched = []
+        for step, model_id, model_served in rows:
+            self.assertEqual(model_id, "fictional-sonnet", step)
+            if step == "u5":
+                # C5-5: U5 never reaches the wire, so no provider ever
+                # spoke for it and NULL is the only honest seal.
+                self.assertIsNone(model_served, step)
+                continue
+            dispatched.append(step)
+            self.assertEqual(
+                model_served, served,
+                f"{step}: the seal did not carry the provider's own echo. "
+                "A row that repeats the id we ASKED for is the exact claim "
+                "D-094 forbids — the served model assumed from config")
+        self.assertEqual(dispatched, [s for s in STEPS if s != "u5"])
+
+        # THE SEALED RUN EVENT SAYS BOTH, so the mismatch is readable in the
+        # chain without a join onto a table the console cannot reach.
+        steps_said = {}
+        for payload in self._payloads(card, "understand.step_completed"):
+            steps_said[payload["step"]] = (payload.get("model_requested"),
+                                           payload.get("model_served"))
+        for step in dispatched:
+            self.assertEqual(steps_said.get(step), ("fictional-sonnet", served),
+                             f"{step}: the run event does not carry BOTH the "
+                             "model requested and the model served")
+
+        # AND THE PASS'S OWN SEAL NAMES IT — written only when TRUE, on the
+        # precedent of `clarify_responder_only`: a key present on every pass
+        # would say nothing, and a `false` on the ordinary majority would
+        # read as a determination nobody made.
+        pipeline = self._payloads(card, "understand.pipeline_completed")
+        self.assertEqual(len(pipeline), 1, "the pass did not seal once")
+        self.assertEqual(pipeline[0].get("model_served_mismatch"), dispatched,
+                         "the pass completed under a model nobody asked for "
+                         "and its own seal did not say so")
+        # NOT a refusal and NOT a degradation: that fork is the founder's.
+        self.assertEqual(pipeline[0]["steps_degraded"], [])
+
+    def test_ai_runs_MODEL_SERVED_is_NULL_when_the_provider_ECHOES_NOTHING(self):
+        """The other half, and the one a copied request would pass: a wire
+        whose `message_start` carries NO `model` field at all seals NULL —
+        never the requested id back-filled in as agreement.
+
+        NULL here means exactly what NULL means in `provider` (0105): the
+        provider did not say. `spine.ai_runs` forbids repair, so a guess
+        written once is a guess forever.
+        """
+        self._close_the_circuit()
+        fake = FakeProvider(served_model=None)
+        self.addCleanup(fake.close)
+        card = self._report("The annex bike room door is propped open again.")
+        mind = self._assemble(fake)
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind, now=NOW)
+        self.assertEqual(out["errors"], {})
+
+        rows = self._run_served(card)
+        self.assertEqual([r[0] for r in rows], list(STEPS))
+        for step, model_id, model_served in rows:
+            self.assertEqual(model_id, "fictional-sonnet", step)
+            self.assertIsNone(
+                model_served,
+                f"{step}: a silent provider was sealed as agreement. NULL is "
+                "'the provider did not say'; the requested id copied into "
+                "this column is a false record of who answered")
+        # No echo is no mismatch — the fact key stays absent rather than
+        # asserting an agreement nobody witnessed.
+        pipeline = self._payloads(card, "understand.pipeline_completed")
+        self.assertEqual(len(pipeline), 1)
+        self.assertNotIn("model_served_mismatch", pipeline[0])
 
     def _assemble(self, fake, **kw):
         """The production assembler, on the witnesses' EXPLICIT-model path:
