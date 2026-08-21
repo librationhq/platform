@@ -489,9 +489,26 @@ class Quarantine(unittest.TestCase):
         `normal` (the lane it was given), and the payload's words are
         emergency words. That is exactly the state a lexicon bump produces.
 
-        SABOTAGE (the act passes a stored priority through instead of letting
-        the arrival path recompute): RED — the emergency lands at the bottom
-        of §5.1a(iv)'s floor."""
+        **~~SABOTAGE (the act passes a stored priority through instead of
+        letting the arrival path recompute): RED~~ — RETIRED 2026-08-21 (the
+        re-door's quarantine F-8), because that mutation is VACUOUS and the
+        door drove it.** It is not even constructible as written:
+        `readmit_quarantined` passes `submit_report` no priority at all, so
+        there is nothing to pass through. And if one were forced through, the
+        lane still lands `tripwire_lexicon`, because the property has TWO
+        independent legs on this path — `submit_report` recomputes
+        `priority_of(content_text)` from the words, and `intake_report` then
+        floors upward whatever it was handed (`intake.py`: `if hit and
+        intake_priority != "tripwire_lexicon"`). Blinding either leg alone
+        leaves the other, and this test stays green.
+
+        **WHAT THIS TEST ACTUALLY HOLDS, then, is the end-to-end property and
+        not a claim about which leg holds it**: a row filed under a stale lane
+        comes back in the emergency lane. THE MUTATION THAT REDDENS IT is
+        blinding BOTH legs — drop `intake.py`'s floor AND make `submit_report`
+        carry the stored `normal` through — at which point the re-admitted
+        emergency lands at the bottom of §5.1a(iv)'s ordering. A one-leg
+        mutation belongs to whichever leg's own module owns it."""
         self._fill_the_window("member_web")
         with self.conn.cursor() as cur:
             cur.execute(

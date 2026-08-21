@@ -667,7 +667,10 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # always the same one and the fixture could not tell the two questions
     # apart. `security_invoker = false` and `security_barrier = true` are
     # both RE-ISSUED after the replace, because `CREATE OR REPLACE VIEW`
-    # erases reloptions (re-verified live on PG 18.4 this pass).
+    # erases reloptions (re-verified live on PG 18.4 this pass — a
+    # date-stamp, not a claim about today's engine: `db_util.IMAGE`
+    # pins the FLOATING `pg18` tag, which pulls 18.6 now. The
+    # re-door's .sql-sweep F9, 2026-08-21).
     "0030": ["CREATE OR REPLACE VIEW"],
     # 0031 (G-16 piece 1) opens the GRAPH RELEASE. Three weakening
     # shapes, in file order:

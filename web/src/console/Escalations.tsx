@@ -75,8 +75,18 @@ export type OpenEscalations = { escalations: Escalation[] }
  *  like a time TODAY, so a days-long wait looks minutes old. The age is
  *  computed at render from the REAL recorded `opened_at` — not a fixture and
  *  not invented, a true elapsed since a mark the machine wrote — and coarse on
- *  purpose (largest unit only): at day/hour granularity it is right whether
- *  read now or five minutes on, so this surface needs no live tick. Kept local,
+ *  purpose (largest unit only).
+ *
+ *  ~~"at day/hour granularity it is right whether read now or five minutes on,
+ *  so this surface needs no live tick"~~ — RETIRED 2026-08-21 (the re-door's
+ *  escalation R-5), kept rather than deleted because the sentence covered two
+ *  of the three rungs and read as if it covered all of them. The rung under an
+ *  hour is MINUTES: a `7m` row read five minutes later still says `7m`. What
+ *  survives measurement is that the drift is BOUNDED rather than absent —
+ *  under an hour it is at most how long this seat has been left open, above it
+ *  the coarse unit really does absorb the wait, and no act on this surface is
+ *  decided by the number. Whether the minute rung ticks is a drawing decision
+ *  and his; docketed, not taken here. Kept local,
  *  the `CaseRoom.tsx`/`Ledger.tsx` precedent (reaching into another's helper is
  *  the coupling the house declines). */
 function age(iso: string): string {

@@ -935,7 +935,8 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     the agreement is not assumed here: this seam refuses the shape
     whatever the graph holds, so a release that predates 0111 — or any
     shape the CHECK's regexes miss that `pii.addresses_a_person` names —
-    is caught at the answer even when it was lawful at the source. The WORD still matters —
+    is caught at the answer even when it was lawful at the source. The
+    WORD still matters —
     `unknown_entity` reads as a resolution miss, and a record that files
     §5.1's *"never a recipient list"* under "typo" is how nobody learns
     the door is open.
@@ -992,7 +993,9 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     `steps_degraded` list is also SEALED into the pipeline event, so
     thinning it would change what an unerasable row says about a pass
     that really did degrade. The honest cure for a false floor is the
-    floor's own reading, and that is 0018's to make, not this seam's. **The offending ids are NOT echoed into `detail`** —
+    floor's own reading, and that is 0018's to make, not this seam's.
+
+    **The offending ids are NOT echoed into `detail`** —
     model-authored bytes, and this module has nowhere shreddable to keep
     them (`parse_response`'s rule for an invented leaf). The SIZE of the
     list we showed is ours and is named instead, which is the half an

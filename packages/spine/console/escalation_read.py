@@ -223,11 +223,16 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
     truthful calm, not a missing record.
     """
     with conn.cursor() as cur:
-        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW. Both
-        # tables are FORCE-RLS; with `app.tenant_id` unset RLS returns EMPTY
-        # and this read would report "no one is unreached" — the silent zero
-        # that reads as the best possible news. Refuse loudly (naming the GUC)
-        # instead.
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW.
+        # ~~"Both tables are FORCE-RLS; with `app.tenant_id` unset RLS returns
+        # EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine F-2, whose
+        # class this is): the app connects as `postgres`
+        # (rolsuper/rolbypassrls) and RLS does not bind on this path — this
+        # module's own header says so fifty lines up, which is how the two
+        # sentences came to contradict each other. The guard's real job:
+        # nothing below refuses a tenant this SESSION may not see, so "no one
+        # is unreached" said about the wrong campus is the silent zero that
+        # actually reaches this seat. Refuse loudly (naming the GUC) instead.
         assert_session_tenant(cur, tenant_id)
         cur.execute(_OPEN, {"t": tenant_id})
         rows = cur.fetchall()

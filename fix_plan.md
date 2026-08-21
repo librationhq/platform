@@ -413,6 +413,250 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-112 · THE SWEEP THAT WAS WRONG TWICE ABOUT THE SAME NUMBER — AND
+> THE CURE THAT RE-CREATED THE DEFECT IT WAS CURING (2026-08-21).**
+> The P3 sweep answered the thirteen re-doors across 24 files. Its door
+> REFUSED it, then the CURE's door REFUSED again — and every refusal was the
+> shape of the docket being closed: **a record claiming more than the tree
+> carried.**
+> **(1) A ROUTE COUNT CORRECTED ONCE AND STILL WRONG.** `33` (a grep) → `30`
+> (an AST) → the truth is **31**. `api/app.py` has TEN: the tenth is the SPA
+> catch-all `@target.get("/{spa_path:path}", include_in_schema=False)`
+> (`api/app.py:1210`), live via `mount_console`, excluded from the OpenAPI
+> document and never from the router. The sentence now names all three wrong
+> values in the open.
+> **(2) A FALSE CLAUSE WRITTEN INTO A SEALED RECORD.** The wave-2 record's own
+> first correction said `` `63` was never a measurable reading of anything ``.
+> It is one — `grep -rn "ENABLE ALWAYS TRIGGER" db/migrations/ | wc -l`
+> answers 63. The honest reading (56 statements over 55 distinct pairs,
+> comment-stripped, read as SQL) reproduces two independent ways.
+> **(3) A CURE THAT CALLED ITSELF A CLASS AND STOPPED AT FIVE OF MORE THAN
+> TEN SITES**, two inside files it edited in the same diff. The retired claim:
+> *"with `app.tenant_id` unset, RLS returns EMPTY."* False wherever the
+> connection is `postgres` — `rolsuper`/`rolbypassrls`, measured live.
+>
+> **WHAT THE FALSE SENTENCE WAS HIDING IS WORSE THAN THE SENTENCE.** It said
+> the danger was a silent zero. Under a superuser connection there is no zero:
+> the read SUCCEEDS, against whatever tenant it was handed. So
+> `assert_session_tenant` is not a second belt behind RLS — **on these paths
+> it is the only belt**, and what it stops is not an empty proof of nothing
+> but a full, valid-looking proof of the WRONG campus's chain.
+>
+> **⟢ CORRECTION (2026-08-21, the cure's own door, adjudicated BLOCKING):
+> THE CURE FOR (3) RE-CREATED THE DEFECT AT SITE 3.** `api/session.py`'s new
+> comment cited **`_OPERATOR`, a constant that has never existed in this
+> file** (`git log -S"_OPERATOR"` returns nothing; the real name is
+> `_SEAT_SELECT`) — a third dangling cite in a diff that corrects two others.
+> Worse, it claimed the guard's job there is proving *"THIS SESSION's declared
+> tenant is the tenant being read"* — a branch that **cannot fire**: `_conn`
+> sets the GUC from `os.environ["SPINE_TENANT_ID"]` and all three callers pass
+> that same env var, so GUC and parameter are equal by construction. The
+> retired sentence's sin was naming a belt that is not there; the cure named a
+> different belt that is not there. Corrected in place: `_SEAT_SELECT`, the
+> mismatch branch declared unreachable exactly as the export route already
+> declares it of the identical construction, and what the guard DOES still
+> catch stated plainly — a **malformed** `SPINE_TENANT_ID`, where the uuid
+> cast raises and the refusal NAMES `app.tenant_id` instead of arriving as a
+> mystery 401.
+>
+> **⟢ CORRECTION (same door, second BLOCKING): THE CLOSING SURVEY OF THE
+> UNCURED CLASS WAS A HAND LIST, AND IT WAS SHORT BY FIVE — FOUR OF THEM
+> PRODUCTION.** This is the THIRD occurrence of that exact failure in this
+> ledger: **D4** falsified a completeness claim guarded by *"a three-element
+> literal list of the modules I had already fixed — so a fourth was invisible
+> BY CONSTRUCTION"*, and `assign/store.py::stale_assignments`, named in that
+> very paragraph, is one of the four missed again here. D4's cure was *the
+> witness is DERIVED over the package*. A hand list went blind for the third
+> time. **The remainder is therefore recorded here, DERIVED, not remembered**
+> — one sweep over `packages/`, whitespace-normalised first so a claim or a
+> hedge that wraps across lines reads the same as one that does not (line-wrap
+> blindness is itself how a hand list misses members):
+>
+> ```
+> CLASS TOTAL 27 — LIVE 12 (5 production, 7 test) · hedged 6 · retired 9
+>
+> LIVE, PRODUCTION (5)                     LIVE, TEST (7)
+>   assign/store.py:249                      tests/test_assignment.py:432
+>   intake/worker.py:198                     tests/test_assignment.py:443
+>   notify/confession.py:110                 tests/test_assignment.py:569
+>   notify/dispatch.py:488                   tests/test_console_ledger.py:357
+>   worker.py:297                            tests/test_migrations.py:38
+>                                            tests/test_notify_compose.py:398
+>                                            tests/test_notify_token.py:317
+>
+> HEDGED IN PLACE (2)   test_console_quarantine.py:798 · test_criteria_declared.py:604
+> HEDGED BY FILE HEADER (4)   tenancy.py:54 · test_tenancy_guard.py:163/192/260
+> RETIRED (9)   console_api.py:230/863 · session.py:228 · escalation_read.py:224
+>               ledger.py:212 · notice_read.py:250 · quarantine_read.py:257
+>               proof/export.py:58 · test_console_escalations.py:390
+> ```
+>
+> **⟢ CORRECTION (2026-08-21, the cure's door, third REFUSE — THE CENSUS
+> REPRODUCED EXACTLY AND ITS LIVE COLUMN WAS STILL WRONG BY A QUARTER).** The
+> numbers above are what the sweep printed, and the door re-ran it row for row
+> identical. **Nothing adjudicated the output.** The ledger recorded the tool's
+> INCOMPLETENESS twice and its OVER-INCLUSION never — and in a docket about
+> records claiming more than the tree carries, the overstatement landed on the
+> one witness that PROVES the class is real. Adjudicated by eye, all twelve
+> rows, and corrected here rather than by a better regex (a better regex
+> relocates the errors; what the census lacked was a human pass):
+>
+> **STRUCK — NOT MEMBERS (3):**
+> · ~~`tests/test_assignment.py:432`~~ · ~~`tests/test_assignment.py:443`~~ —
+> these are the **vacuity guards of this repo's own honest measurement**. Ten
+> lines up: `CREATE ROLE probe_stale_sweep LOGIN PASSWORD 'p' NOSUPERUSER
+> NOBYPASSRLS`, with `rolsuper` read back and asserted FALSE. The two matched
+> strings are *"the probe is privileged, so RLS says nothing here and this
+> measures nothing"* and *"RLS did not empty the read, so the silent veto this
+> witness is about is not reachable"* — a two-sided measurement on a role RLS
+> genuinely binds. **A hand sent to "cure" these would delete the measurement
+> that makes the class claim true.**
+> · ~~`tests/test_migrations.py:38`~~ — a normalisation artifact (`RLS : would
+> hide`). The real sentence is a design note on why `provider_health` is
+> deliberately GLOBAL. No unset GUC, no read path, nothing to cure.
+>
+> **ADDED — MISSED MEMBERS (2):**
+> · `notify/confession.py:402-405` — **LIVE, PRODUCTION**, unhedged, directly
+> above `assert_session_tenant`: *"An unset tenant GUC would hide every
+> existing audience under RLS and read as 'slot 0 is free'"*. The census listed
+> `confession.py:110` only.
+> · `console/quarantine_read.py:91-93` — a TENTH retirement, in the module
+> docstring; the list carried `:257` alone.
+>
+> **ADJUDICATED TOTAL — CLASS 26 · LIVE 10 (6 production, 4 test) · hedged 6 ·
+> retired 10.** Production live: `assign/store.py:249` ·
+> `intake/worker.py:198` · `notify/confession.py:110` ·
+> `notify/confession.py:402` · `notify/dispatch.py:488` · `worker.py:297`.
+> Test live: `test_assignment.py:569` · `test_console_ledger.py:357` ·
+> `test_notify_compose.py:398` · `test_notify_token.py:317`.
+>
+> **~~TWO~~ THREE MORE LIMITS OF THE TOOL, found by the adjudication (making
+> ~~four~~ FIVE in all — the third bullet below is a peer, not an aside; the
+> door caught the closing banner of a wrong-numbers docket carrying a wrong
+> number):**
+> · **A HEDGE WRITTEN IN CODE IS INVISIBLE TO IT.** The block walker stops at
+> `cur.`/`conn.`/`self.assert`, and `test_assignment.py`'s hedge is the
+> `CREATE ROLE … NOSUPERUSER NOBYPASSRLS` on a `cur.execute` line — exactly
+> where it halts (`test_assignment.py:421-422`; the matched string is at
+> `:432-433`). `test_tenancy_guard.py:192` matched the IDENTICAL substring
+> *"RLS did not empty"* and was classed **hedged** only because its file header
+> happens to contain the word NOSUPERUSER. **The same sentence landed in two
+> classes by accident.**
+> · **WORD ORDER DEFEATS IT, AND THAT COST A LIVE PRODUCTION MEMBER.** The
+> pattern requires the mechanism BEFORE the consequence.
+> `notify/confession.py:402` names RLS and was still missed, because the
+> consequence comes first. The recorded limit said a regex anchored on "RLS"
+> misses consequence-ONLY claims; this one is worse — it names RLS.
+> · Minor, but it will send a hand to the wrong place: **the census prints the
+> BLOCK-START line, not the claim line** (`test_notify_token.py:317` is a
+> comment; its claim is at `:328`).
+>
+> **TWO THINGS THE DERIVED LIST ITSELF CANNOT SEE, said here so the next hand
+> is not misled by its own tool:**
+> · **A FILE-HEADER HEDGE DOES NOT TRAVEL.** `tenancy.py` classes as
+> *hedged by file header* because its module header states the superuser fact
+> correctly — but `assert_session_tenant`'s **three `raise ValueError` strings
+> are read by a human in a log, without the file**. An AST pass for claims
+> inside a `raise` finds `tenancy.py:59` and `:65`; the third, `:54-57`, is
+> invisible to that pass too, because it asserts the CONSEQUENCE (*"every
+> tenant-scoped read would fail or return EMPTY"*) without naming the
+> mechanism. All three are false under a superuser connection. **This is the
+> gravest member of the class: not a comment, but what the machine SAYS to a
+> human at the moment it refuses.**
+> · **A REGEX ANCHORED ON "RLS" MISSES CONSEQUENCE-ONLY CLAIMS.** The derived
+> list is better than the hand list it replaces and is still not complete.
+> Saying so is the point of the docket.
+>
+> **NOT CURED, DELIBERATELY, AND THE DOOR RULED THE RESTRAINT CORRECT — for a
+> reason stronger than the one given.** Curing `tenancy.py` is not a comment
+> edit: **three suites pin its exact strings** (`test_notify_token.py:333`,
+> `test_notify_dispatch.py:711`, `test_notify_compose.py:424` all assert
+> *"row-level security matches nothing"*), so touching them turns three suites
+> red and needs its own RED-first drive. And **`api/app.py` must NOT receive
+> the blanket sentence**: the door measured that the three `console.*` relations
+> are `security_invoker=false` views owned by `spine_console_owner` (NOT
+> superuser, NOT bypassrls), so **RLS genuinely DOES bind through them even
+> from a `postgres` connection** — GUC unset, `console.queue` returns 0 rows
+> while `spine.cards` returns 2. `app.py`'s `_conn` serves both kinds. That
+> site needs analysis, not a paste. **Docketed, not patched.**
+>
+> **ONE THING WAS REFUSED RATHER THAN DONE, AND THE DOOR RULED FOR THE
+> REFUSAL.** A door called a `console_api.py` sentence self-contradicting.
+> Measured against `git log -S`, it is TRUE — its ordinal is chronological and
+> the ladder runs WithdrawIn (08-12) → ApproveIn (08-12) → ResolveIn (08-13) →
+> FreezeIn (08-13) → CorrectionIn (08-13) → ConfessIn (08-13) → **ReadmitIn
+> (08-14, SEVENTH)** → RejectIn (08-15, eighth, *"later"*). It was not edited.
+> **Editing a true sentence to satisfy a door is the same defect wearing the
+> other face.**
+>
+> **A GUARD FIXED AND WITNESSED IN THREE LEGS, not argued:** the by-path
+> import tripwire (`test_tranche_stop_law.py`) used `line.startswith(...)`, so
+> an INDENTED `from packages.spine.tests …` slipped past a guard whose own
+> docstring says *"add ANY"*. Clean tree → OK · indented sabotage → **RED**,
+> naming the line · **the OLD guard against the SAME sabotage → OK — the hole,
+> witnessed.** That third leg is the one that matters.
+>
+> **FORK RIDING TO HIM (the posture, not the sentences):** every retired
+> sentence becomes TRUE again the day the app connects as a NOBYPASSRLS role —
+> which would delete this whole class permanently instead of annotating it
+> 26 times (~~"~27"~~ — the count before adjudication).
+> `quarantine_read.py:100-103` already names the day. **Keep paying
+> the annotation cost, or close the class at the connection?** Two smaller
+> lines ride with it: whether a failure message a human reads on a red run
+> counts as a member (`test_tenancy_guard.py:261`), and `criteria/expand.py:289-292`,
+> which states the claim as fact and attributes it to *"a door measured exactly
+> that"* without naming the role.
+>
+> **⟢ EVENT AT D-112'S LANDING GATE (2026-08-21): THE ORACLE WENT RED AFTER
+> FOUR GREEN RUNS, AND THE WITNESS WAS THE THING THAT WAS WRONG.**
+> `scripts/land.sh` refused — `AssertionError: 'workorder.drafted' !=
+> 'workorder.status_changed'` in `test_workorder.py`'s poll test. **Nothing
+> committed; the staged set is land.sh's designed recovery point.** Nothing
+> workorder-related is in this diff, and the module passes alone (59 tests,
+> OK) — it failed only under the six-shard load the landing gate runs.
+> **THE FAILURE IS ITS OWN PROOF:** `workorder.drafted` is the FIRST seal
+> chronologically, so it can only sort LAST if `created_at` ties.
+> **MEASURED, not reasoned** — two seals staged in ONE transaction against the
+> live database:
+> ```
+> workorder.closed             created_at=…14:07:45.591303+00  staging_seq=1
+> workorder.conflict_detected  created_at=…14:07:45.591303+00  staging_seq=2
+> ```
+> Identical to the microsecond. `created_at` DEFAULTs to `now()` — TRANSACTION
+> START — and the primary key is `gen_random_uuid()`, so `ORDER BY created_at`
+> then `[-1]` is a COIN TOSS.
+> **THE REPO ALREADY KNEW.** Migration `0096_the_staged_seals_learn_their_
+> order.sql` cured exactly this under founder ruling C2-1 (Second Council,
+> 2026-08-13). **⟢ ITS MEASUREMENT, THE RIGHT WAY UP (corrected 2026-08-21 on
+> the door's limb):** 200 rounds of THREE events in one transaction folded in
+> insertion order only **27 times**, the six permutations landing
+> 27/31/39/32/36/35 — a fair 1-in-6 toss — so **173/200 folded OUT of
+> insertion order, 86.5%**. ~~"27/200 folded out of insertion order, flat
+> across all six permutations"~~ INVERTED it and reported an 86.5% defect rate
+> as 13.5%, in the very sentence the ledger leans on for why the class is worth
+> taking. **The tell was inside my own sentence: a FLAT distribution cannot
+> coexist with 27 being the wrong-order count — flat means the wrong buckets
+> sum to 173, which is exactly what they do.** And this is the docket's defect
+> in its sharpest form: `_OPERATOR` resolved to NOTHING and was visibly broken;
+> **this one resolves to a real source and reverses its content, so it looks
+> checked.** The door re-drove the helper's own 2-event shape: `ORDER BY
+> created_at` put the wrong seal at `[-1]` in **200/200**; with `staging_seq`,
+> **0/200**. It added `staging_seq bigserial` and
+> `store/fold.py` orders `created_at, staging_seq` — *"the clock first, this
+> key only where the clock cannot tell."* The test never learned its own
+> schema's lesson. `_seals` now orders the same way the code it watches does,
+> because **a witness that orders more loosely than the code it watches can lie
+> in BOTH directions** — this one went red on correct code, and could as easily
+> have gone green on broken code.
+> **DOCKETED, NOT SWEPT:** a derived pass finds **16 tie-prone `ORDER BY`s with
+> no unique tiebreaker — 4 production** (`understand/prompts.py`, `worker.py`,
+> `workorder/store.py` ×2) **and 12 test**, of which exactly one is cured here.
+> **The other fifteen are NOT claimed as defects:** this docket's own lesson is
+> that a derived list is not a defect list until a hand reads every row, and
+> that pass has not been made. It is an arc with its own maker and its own
+> door, and 0096's finding — that a coin-toss order over the same facts
+> produces a DIFFERENT HASH CHAIN — is why it is worth taking.
+>
 > **⚡⚡ D-111 · WAVE-3/4 CARGO — A MIND CANNOT BE GRADED AGAINST NOTHING, AND
 > A NODE ID IS NOT A WAY TO REACH A PERSON (2026-08-21; this landing's own
 > commit; merges under THE HANDOFF on CI green).** **THE P0 (d7165ef F-1/F-2):**
@@ -1795,6 +2039,15 @@ sorted; checked items are pruned once their proof is in the record.*
 > grants. Test-only: +280/−0, db/ byte-identical, 0 containers left, disk
 > watched start→mid→end (731→710→688 GB). THE GRAVEST FINDINGS, all GREEN
 > (unwitnessed) until this commit:
+> **⟢ CORRECTION 2026-08-21 (the re-door's .sql-sweep F7; appended, the line
+> above untouched): "+280/−0" IS WRONG BY 349.** Measured off the commit
+> itself (`git show --numstat 8a3839d`): the test-only diff is **+629/−0**
+> across six modules — test_schema_immutability.py +349, test_send_policy.py
+> +79, test_damper.py +68, test_understand.py +53, test_session_oidc.py +44,
+> test_cascade_wire.py +36 — and the whole commit is +678/−1 with this file's
+> own +49/−1 included. The understatement is in the flattering direction for
+> nothing and the direction that matters for a reader sizing the sweep: it is
+> more than twice the work the line claims.
 > **THE IMMUTABLE RECORD'S `ENABLE ALWAYS` FLAG WAS NEVER CHECKED ON 12 OF
 > 15 TRIGGERS** — the whole suite proved each trigger REFUSES an UPDATE,
 > and nothing proved the flag that makes it survive `session_replication_
@@ -1837,6 +2090,15 @@ sorted; checked items are pruned once their proof is in the record.*
 > generated columns (0 of 3), 104 unmutated CHECKs. The sweeps rest here.
 >
 > **✅ C4-3 — THE QUARANTINE GETS A READ SURFACE> **✅ C4-3 — THE QUARANTINE GETS A READ SURFACE AND A HUMAN RE-ADMIT
+> **⟢ CORRECTION 2026-08-21 (the re-door's .sql-sweep F8; appended, the line
+> above left exactly as it landed because this file is append-only): the
+> heading above is MANGLED** — a paste artifact duplicated its first
+> twelve words, so the banner opens with `THE QUARANTINE GETS A READ SURFACE`
+> twice and the first copy has no closing `**`. The heading that was meant,
+> and the one to read, is the SECOND: *"✅ C4-3 — THE QUARANTINE GETS A READ
+> SURFACE AND A HUMAN RE-ADMIT"*. Nothing about the banner's content is
+> affected; it is recorded here so a reader meets the repair rather than
+> wondering what was lost.
 > (this commit). THE INVISIBILITY THE P1 EXPOSED IS CLOSED.** Until now a
 > report the machine could not parse simply VANISHED — `staging_quarantine`
 > had three writers and zero readers, so nobody could see it happened.

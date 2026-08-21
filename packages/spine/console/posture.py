@@ -34,7 +34,9 @@ the fence expression below — see `read_send_posture`. It rides this model
 because this is the seat's standing readout of whether bytes can move, and
 `open` is half an answer on a campus whose worker is not running.
 
-The fence (`notify/send.py:161-167`), verbatim in its logic:
+The fence (`notify/send.py:186-192` — `_move`'s `freeze_legs`; the cite
+read `:161-167` until 2026-08-21, when the re-door's freeze F7 measured it
+onto that function's DOCSTRING rather than its SQL), verbatim in its logic:
 
     global : COALESCE((SELECT (value->>'frozen') FROM send_policy
              WHERE policy_key = 'global_send_freeze'), TRUE)   <- MISSING = FROZEN

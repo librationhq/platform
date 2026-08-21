@@ -259,11 +259,16 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
     with conn.cursor() as cur:
-        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW. With
-        # `app.tenant_id` unset, RLS on these FORCE-RLS tables returns EMPTY
-        # and this read would report a card's notices as "none" — zero rows
-        # mistaken for good news. `assert_session_tenant` refuses loudly
-        # (naming the GUC) instead.
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW.
+        # ~~"With `app.tenant_id` unset, RLS on these FORCE-RLS tables returns
+        # EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine F-2, whose
+        # class this is): the app connects as `postgres`
+        # (rolsuper/rolbypassrls) and RLS does not bind on this path — this
+        # module's own header states it. The guard's real job: nothing below
+        # refuses a tenant this SESSION may not see, so a card's notices
+        # reported as "none" about the wrong campus is the zero-rows-as-good-
+        # news failure that can actually happen here. `assert_session_tenant`
+        # refuses loudly (naming the GUC) instead.
         assert_session_tenant(cur, tenant_id)
         cur.execute(_NOTICES, {"t": tenant_id, "c": wanted})
         cols = [d.name for d in cur.description]

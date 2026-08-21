@@ -221,12 +221,17 @@ def read_ledger(conn, *, tenant_id: str, card_id: str) -> CardLedger:
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
     with conn.cursor() as cur:
-        # A SET from spine.events, a FORCE-RLS table: with the GUC unset RLS
-        # returns EMPTY and this reader would report a card's whole sealed
-        # chain as "nothing sealed yet" — the one place zero rows is mistaken
-        # for good news. The explicit tenant_id predicate scopes the query;
-        # this guard proves the SESSION may see that tenant at all, and
-        # refuses loudly (naming app.tenant_id) rather than reading empty.
+        # A SET from spine.events, a FORCE-RLS table. ~~"with the GUC unset
+        # RLS returns EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine
+        # F-2, whose class this is): the app connects as `postgres`
+        # (rolsuper/rolbypassrls) and RLS does not bind on this path, which
+        # this module's own header states twenty lines up. What can happen:
+        # nothing below refuses a tenant this SESSION may not see, so a card's
+        # whole sealed chain reported as "nothing sealed yet" about the wrong
+        # campus is the zero-rows-as-good-news this guard really stops. The
+        # explicit tenant_id predicate scopes the query; this guard proves the
+        # SESSION may see that tenant at all, and refuses loudly (naming
+        # app.tenant_id) rather than reading empty.
         assert_session_tenant(cur, tenant_id)
         cur.execute(_EVENTS, {"t": tenant_id})
         cols = [d.name for d in cur.description]

@@ -264,6 +264,53 @@ class ContractTest(unittest.TestCase):
             "when steps DID answer 'no', that is a determination — and "
             "it must be distinguishable from nobody answering")
 
+    def test_a_SEALED_CLAIM_REFUSES_REBINDING_all_by_itself(self):
+        """**`frozen=True` GETS ITS OWN WITNESS (the cargo-2 door's
+        non-blocking N2, 2026-08-21).** `_STRICT` gained `frozen=True` as one
+        half of a two-part cure — the other half hands the prompt builder a
+        DEEP COPY — and `test_pipeline`'s witness of that cure reds only when
+        BOTH are dropped: the copy absorbs the rebinding attack on its own, so
+        `frozen` was a law with nothing measuring it and would have gone out
+        with the next tidy.
+
+        It is not redundant. The copy defends ONE caller, the one
+        `_round_prompts` hands claims to. `frozen` defends the object
+        everywhere it goes — the route is computed from these same instances
+        AFTER the seal (`_gated`, `_needs_an_operator`, the abstention
+        `causes`), and every future reader of a sealed claim inherits the
+        refusal without anyone remembering to copy.
+
+        SABOTAGE (drop `frozen=True` from `contracts._STRICT`): the assignment
+        below succeeds and this goes RED — measured, not predicted.
+        """
+        u1 = C.U1Relevance(rationale="a lawful claim", confidence=0.9,
+                           campus_relevant=False, emergency_like=False,
+                           person_implicating=False)
+        with self.assertRaises(
+                ValidationError,
+                msg="a sealed U1 claim accepted a rebinding of "
+                    "`campus_relevant` — the route is computed from this "
+                    "object after the seal, so a mutation here makes the "
+                    "machine disagree with the unerasable record"):
+            u1.campus_relevant = True
+        self.assertFalse(u1.campus_relevant,
+                         "the sealed claim's value moved")
+        # THE WHOLE CLASS, not one model: every claim, the abstention, and
+        # both candidate rows carry `_STRICT`, and a model that quietly
+        # stopped carrying it is the drift this pins.
+        frozen = C.Abstained(cause="hard_timeout")
+        with self.assertRaises(
+                ValidationError,
+                msg="`Abstained` is not frozen — an abstention's `cause` is "
+                    "what §5.1 routes on"):
+            frozen.cause = "breaker_open"
+        cand = C.EntityCandidate(entity_ref="bldg-aspen", rank=1, score=0.9)
+        with self.assertRaises(
+                ValidationError,
+                msg="`EntityCandidate` is not frozen — `_ambiguous` reads "
+                    "these rows to decide whether a human is owed the card"):
+            cand.score = 0.1
+
 
 class RunEnvelopeTest(unittest.TestCase):
     @classmethod

@@ -978,9 +978,25 @@ class TheStructuralMode(unittest.TestCase):
         disappears — which is the same claim the old assertions made,
         against the machinery that now carries it.
         """
-        case = next(c for c in self.cases
-                    if c["id"] == "ds.silence.urgent.01")
-        self.assertEqual(case["provenance"]["band_ratified"], P_PROMPTS.CITE)
+        # **THE REMOVAL PATH FAILS BY NAME, NOT BY `StopIteration`/`KeyError`
+        # (the re-door's bands RD-9, 2026-08-21).** `next(...)` with no default
+        # raised a bare `StopIteration` the day the case was renamed or
+        # dropped, and the subscript below raised `KeyError` the day the mark
+        # was — a witness that says "the corpus moved under me" in a traceback
+        # instead of a sentence. Both are the same class the file's own
+        # silence-is-never-a-pass rule refuses.
+        case = next((c for c in self.cases
+                     if c["id"] == "ds.silence.urgent.01"), None)
+        self.assertIsNotNone(
+            case, "`ds.silence.urgent.01` is not in the corpus — this witness "
+                  "drives the ONE converted band that is load-bearing, so its "
+                  "removal is a change to what the corpus proves and must be "
+                  "met here rather than in a traceback")
+        self.assertEqual(
+            case.get("provenance", {}).get("band_ratified"), P_PROMPTS.CITE,
+            "`ds.silence.urgent.01` carries no `provenance.band_ratified` — "
+            "the case entered the counts on nobody's word, or the mark was "
+            "removed and the conversion is now unattributed")
         self.assertEqual(H.disagreements(case, self._run(case)), [])
         self.assertTrue(self._pass_event(case).get("clarify_responder_only"))
 

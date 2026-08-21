@@ -90,15 +90,27 @@ apology, with the expiry §5.6 requires and nothing may default). They are the
 one pair of the four routeless organs the founder's ruling named that
 MEASURED as needing a route at all: understand and assess/draft are driven by
 the card's own state from `packages/spine/worker.py`, and dispatch IS that
-worker. **SEVEN acting routes now sit behind one guard** (withdraw · approve ·
-resolve · freeze · correct · confess · re-admit), and not one of them can be
-handed a name by a caller — the confession least of all, because its approver
-is read back out of the SEALED CHAIN and not even this router's own session
-may supply it.
+worker. **~~SEVEN acting routes now sit behind one guard~~** (withdraw ·
+approve · resolve · freeze · correct · confess · re-admit) — **RETIRED
+2026-08-21 (the re-door's freeze F8 / quarantine F-6): it was EIGHT the day it
+was written.** That list counted the freeze as ONE route when it is TWO —
+`…/send-posture/freeze` and `…/send-posture/freeze/lift`, each its own
+`@router.post` carrying its own guard. And not one of them can be handed a
+name by a caller — the confession least of all, because its approver is read
+back out of the SEALED CHAIN and not even this router's own session may
+supply it.
 
-**AND SINCE D-078 THERE ARE EIGHT, BECAUSE THE SEAT HAD ONLY ONE EXIT** — `POST
-/notices/{id}/reject`, the sixth council's ruling (2026-08-14): *"refusal is
-signing's EQUAL"*. `reject_notice` was written at D6 and called by nothing, so
+**AND SINCE D-078 THERE ARE ~~EIGHT~~ NINE, BECAUSE THE SEAT HAD ONLY ONE
+EXIT** — `POST /notices/{id}/reject`, the sixth council's ruling (2026-08-14):
+*"refusal is signing's EQUAL"*. **NINE, MEASURED ON MAIN 2026-08-21** off the
+route table rather than from memory: readmit · withdraw · approve · reject ·
+resolve · freeze · freeze/lift · corrections · confessions — every
+`@router.post` on this router, every one behind `Depends(require_operator)`,
+and nothing else. (The gated READS are four — `/health`, `/escalations`,
+`/quarantine`, `/cards/{id}/export`; `console/escalation_read.py` records them
+beside the three that stay open under the declared T0 posture.)
+
+`reject_notice` was written at D6 and called by nothing, so
 a named human could sign or stay silent and there was no third thing; the
 console could not record a NO at all. It is the approve route's mirror in every
 respect the covenant cares about — the same guard, the same forbidden-extras
@@ -216,12 +228,22 @@ def _conn():
     conn = psycopg.connect(_dsn(), autocommit=True)
     try:
         # THE SESSION TENANT IS SET HERE, ONCE, FOR EVERY CONSOLE READ.
-        # spine.events and the send tables are FORCE-RLS: with app.tenant_id
-        # unset, RLS returns EMPTY and a reader reports a card's whole sealed
-        # chain as "nothing sealed" (the tenant-guard census caught exactly
-        # this on ledger.py). The export route already set it inline; the
-        # ledger and posture reads relied on it never being unset. One home,
-        # so assert_session_tenant inside each read has a tenant to see.
+        # ~~"spine.events and the send tables are FORCE-RLS: with
+        # app.tenant_id unset, RLS returns EMPTY and a reader reports a
+        # card's whole sealed chain as 'nothing sealed'"~~ — RETIRED
+        # 2026-08-21 (the re-door's quarantine F-2, whose class this is):
+        # this connection is `postgres`, rolsuper/rolbypassrls — measured
+        # true on the live database — so RLS does not bind on ANY read this
+        # `_conn` opens. Three sibling reads retired that same sentence in
+        # the same diff; THIS file was edited in that diff and kept the
+        # claim, so the cure that called itself a class stopped short of the
+        # file it was standing in.
+        # WHAT THE GUC IS REALLY FOR: each read's `assert_session_tenant`
+        # proves the SESSION may see the tenant it was handed, and the
+        # explicit `WHERE tenant_id = %s` in every statement is the belt.
+        # Set here, once, so that guard has a tenant to see — the export
+        # route already set it inline; the ledger and posture reads relied
+        # on it never being unset.
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (os.environ["SPINE_TENANT_ID"],))
@@ -568,29 +590,37 @@ def console_quarantine(
 
 def _a_reason_is_one_plain_line(v: str) -> str:
     """The freeze edge's control refusal, made the CLASS's (belt-door
-    BLOCKING-1): 0107 now guards every stated-line column with
+    BLOCKING-1): 0107 — **as replaced by 0109**, which is what this cite
+    said until 2026-08-21 (the cargo-1 door's non-blocking N) and the half
+    that matters, because 0109 is where the BIDI class entered the store's
+    clause (2) — now guards every stated-line column with
     `spine.is_visible_text`, which refuses control characters the Python
     guard admits inside longer values — so without this edge a typed
     reason carrying a stray TAB/newline would die in the database as a
     500. A stricter edge can only turn a 500 into a 422, never the
     reverse (the _CONTROL comment's own law). Wired to every reason
-    field whose value lands in a 0107-guarded column; the freeze route
+    field whose value lands in a 0107+0109-guarded column; the freeze route
     keeps its in-handler twin (it predates this and also refuses blanks
     with its own sentence)."""
     if _CONTROL.search(v):
         raise ValueError(
             "a recorded reason is one line of plain text — the store "
-            "refuses control characters (0107), and this edge refuses "
-            "them first, with words")
+            "refuses control characters (0107, as replaced by 0109), and "
+            "this edge refuses them first, with words")
     return v
 
 
 class ReadmitIn(BaseModel):
     """The re-admit body — a REASON, and only a reason.
 
-    **THE HUMAN WHO PUTS IT BACK IS NOT HERE AND CANNOT BE** — the sixth time
-    this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`, `FreezeIn`,
-    `CorrectionIn`) and the same law each time: the name is the session's
+    **THE HUMAN WHO PUTS IT BACK IS NOT HERE AND CANNOT BE** — ~~the sixth
+    time this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
+    `FreezeIn`, `CorrectionIn`)~~ **the SEVENTH, corrected 2026-08-21 (the
+    re-door's quarantine F-6)**: `ConfessIn` states it too, and states it
+    hardest — *"this route cannot name an approver even from its own
+    session"* — so the list was one short and the count with it. Seventh at
+    this act's landing; `RejectIn` (D-078, later) makes eight statements of
+    it in the file today. The same law each time: the name is the session's
     witnessed operator, and a body that even TRIES to name one is REFUSED
     (`extra="forbid"` → 422) rather than silently dropped. Here the act is a
     human overruling the machine's own recorded judgment about a member's
@@ -834,12 +864,24 @@ def console_card_export(
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
-            # `export_card` calls `assert_session_tenant` first — with the GUC
-            # unset RLS empties every read below it and an empty chain would
-            # be minted as a "proof" of nothing (THE SILENT-ZERO LAW). Set
-            # from the SAME env var it is then asked about, so the mismatch
-            # branch of that guard is unreachable here and the only ValueError
-            # that can arrive is one of the two refusals below.
+            # `export_card` calls `assert_session_tenant` first. ~~"with
+            # the GUC unset RLS empties every read below it and an empty
+            # chain would be minted as a 'proof' of nothing"~~ — RETIRED
+            # 2026-08-21 (the re-door's quarantine F-2): this conn is
+            # `postgres` (rolsuper/rolbypassrls), so RLS does not bind and
+            # an unset GUC empties nothing. The hazard THE SILENT-ZERO LAW
+            # actually stops here is the other direction — a FULL, valid
+            # chain read for a tenant this session was never entitled to,
+            # minted as that card's "proof". Set from the SAME env var the
+            # guard is then asked about, so the mismatch branch is
+            # unreachable here. A MALFORMED `SPINE_TENANT_ID` still raises —
+            # `spine.current_tenant()` casts the GUC to uuid and the cast
+            # fails — so apart from that one, the only ValueError that can
+            # arrive is one of the two refusals below. (This said "the only
+            # ValueError" — quoted verbatim, lowercase as written — and was
+            # overstated by exactly the branch the
+            # session.py twin names; corrected 2026-08-21 on the door's
+            # non-blocking.)
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
         try:
@@ -1443,9 +1485,12 @@ def console_throw_freeze(
     the dispatch fence reads could be moved only by `notify/freeze.py` from a
     python shell — the console could see a freeze and never throw one.
 
-    **THE PATH IS THE ONE `session.py` PREDICTED** (`session.py:44-46`, which
-    wrote `@router.post("/send-posture/freeze")` as the shape the seam was
-    laid for) and it sits under the readout it governs: §5.8 puts the switch
+    **THE PATH IS THE ONE `session.py` PREDICTED** (`session.py:92-94`, the
+    second sketch in its "HOW THE NEXT ARCS PLUG IN" block, which wrote
+    `@router.post("/send-posture/freeze")` as the shape the seam was laid
+    for — this cite read `session.py:44-46` until 2026-08-21, when the
+    re-door's freeze F5 measured it onto a different paragraph) and it sits
+    under the readout it governs: §5.8 puts the switch
     *"on its own surface reachable from the rail's `Sends` row"*, and that row
     IS `GET /send-posture`.
 

@@ -61,10 +61,20 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
     events, or the tenant has no checkpoint at all — we refuse to mint a proof
     that must fail rather than hand a skeptic a doomed bundle."""
     with conn.cursor() as cur:
-        # Refuse loudly if this session cannot see `tenant_id`: with the GUC
-        # unset RLS empties every read below, and an empty chain would be
-        # minted as a "proof" of nothing (the ONE guard, per THE SILENT-ZERO
-        # LAW — the same call `checkpoint_card` makes before it reads).
+        # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
+        # GUC unset RLS empties every read below, and an empty chain would be
+        # minted as a 'proof' of nothing"~~ — RETIRED 2026-08-21 (the
+        # re-door's quarantine F-2): `conn` is caller-supplied, and every
+        # caller in the tree today — `console_api.py`'s export route plus
+        # `test_proof_export.py`, `test_walk_join.py`, `test_console_
+        # ledger.py` — hands it a `postgres` connection
+        # (rolsuper/rolbypassrls), so RLS does not bind and an unset GUC
+        # empties nothing. WHAT THE SILENT-ZERO LAW REALLY BUYS HERE: the
+        # `WHERE tenant_id = %s` below scopes the chain, but nothing in it
+        # asks whether this SESSION may see that tenant at all — so without
+        # this guard what gets minted is not an empty proof of nothing, it
+        # is a full and valid-looking proof of the WRONG campus's chain.
+        # (The same call `checkpoint_card` makes before it reads.)
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "

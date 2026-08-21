@@ -387,13 +387,24 @@ class Escalations(unittest.TestCase):
                             cur.execute(f"SELECT 1 FROM spine.{table} LIMIT 1")
 
     def test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY(self):
-        """`restore_reach_tasks` is FORCE-RLS: on a connection whose
+        """~~"`restore_reach_tasks` is FORCE-RLS: on a connection whose
         `app.tenant_id` is unset, RLS returns ZERO rows and this read would
-        report "no one is unreached" — the silent zero that reads as the best
-        possible news, on the one surface where a false calm hides a person
-        the machine did not reach. `read_escalations` calls
-        `assert_session_tenant`, so the unset GUC refuses LOUDLY (naming the
-        GUC) instead.
+        report 'no one is unreached'"~~ — RETIRED 2026-08-21 (the re-door's
+        quarantine F-2, whose class this is): `bare` below is `db_util.DSN`,
+        i.e. role `postgres` — rolsuper/rolbypassrls — so RLS does not bind
+        and the unset GUC returns no zero at all. THIS FILE was edited in the
+        same diff that retired the sentence in `escalation_read.py`, and kept
+        it here. (The method NAME still ends `_rather_than_reading_EMPTY`;
+        renaming it is outside this cure's named limb, so it is reported
+        rather than done.)
+
+        WHAT THIS TEST ACTUALLY WITNESSES, UNCHANGED: `read_escalations`
+        calls `assert_session_tenant`, so an unset GUC refuses LOUDLY
+        (naming the GUC) rather than answering. Without it the read would
+        answer — about whatever tenant it was handed, entitled or not — and
+        "no one is unreached" said of the WRONG campus is the false calm
+        that hides a person the machine did not reach, on the one surface
+        where that is gravest.
 
         The counterfactual is load-bearing: WITH the tenant set, the same read
         on the same data sees the task — so an assert that always raised could
@@ -433,10 +444,19 @@ class Escalations(unittest.TestCase):
         with its own high-need unreached person and its own notice owner, and
         the proof that neither crosses onto this seat, in BOTH directions.
 
-        SABOTAGE (neuter the predicate — `WHERE t.tenant_id = %(t)s OR true`,
-        or drop the tenant leg): T1's read returns `t2-unreached-person` and
-        the LEFT join carries `rival-ops-lead` through, so the two assertNotIns
-        below go RED. This is the door's own live probe, seated to stand."""
+        SABOTAGE (neuter the predicate — `WHERE t.tenant_id = %(t)s OR true`):
+        T1's read returns `t2-unreached-person` and the LEFT join carries
+        `rival-ops-lead` through, so the two assertNotIns below go RED. This is
+        the door's own live probe, seated to stand.
+
+        **~~"or drop the tenant leg"~~ — RETIRED 2026-08-21 (the re-door's
+        escalation R-4).** That clause read as if this witness covered BOTH
+        legs of the belt. It does not: with the `WHERE` intact, 0091's
+        COMPOSITE FK means a T1 task can only name a T1 notice, so deleting
+        `n.tenant_id = t.tenant_id` from the JOIN changes nothing here and this
+        test stays green (the door measured 9/9 green on exactly that
+        deletion). The join's own leg has its own witness below —
+        `test_the_JOINS_OWN_TENANT_LEG_refuses_a_CROSS_TENANT_notice`."""
         t2_id = str(uuid.uuid4())  # "Rival College" — a genuinely second campus
         t2 = psycopg.connect(db_util.DSN, autocommit=True)
         try:
@@ -541,6 +561,77 @@ class Escalations(unittest.TestCase):
         finally:
             probe.rollback()  # the FK is restored; the orphan never persists
             probe.close()
+
+    def test_the_JOINS_OWN_TENANT_LEG_refuses_a_CROSS_TENANT_notice(self):
+        """**THE BELT'S SECOND LEG, WITNESSED ALONE (the re-door's escalation
+        R-4).** `_OPEN` joins `ON n.tenant_id = t.tenant_id AND n.notice_id =
+        t.notice_id`, and the first half of that ON clause had no witness: the
+        door deleted it and every test in this module stayed GREEN.
+
+        The reason it could is measured, not guessed. `spine.notices.notice_id`
+        is a GLOBAL primary key and 0091's FK is COMPOSITE — `FOREIGN KEY
+        (tenant_id, notice_id) REFERENCES spine.notices (tenant_id,
+        notice_id)` — so in normal operation a task's notice is always its own
+        campus's and the leg has nothing to refuse. That makes it a DEFENSIVE
+        arm, and this module's own house rule is that a defensive arm is named
+        and driven rather than trusted (`escalation_read.py` says exactly this
+        about the LEFT join one line down).
+
+        It is not decoration either: the leg is what keeps this read's answer a
+        function of the READ's own law rather than of a constraint that is one
+        migration away from being re-keyed or dropped. So it is driven the one
+        honest way it can be, the orphan witness's own way — drop the FK inside
+        a transaction, plant a T1 task pointing at the RIVAL campus's notice,
+        read, ROLL BACK. Nothing persists and the constraint is restored.
+
+        SABOTAGE (delete `n.tenant_id = t.tenant_id` from `_OPEN`'s ON clause):
+        the rival campus's owner, urgency and state ride onto this seat
+        underneath this campus's own person, and the three context assertions
+        below go RED naming `rival-ops-lead`."""
+        t2_id = str(uuid.uuid4())
+        t2 = psycopg.connect(db_util.DSN, autocommit=True)
+        probe = psycopg.connect(db_util.DSN, autocommit=False)
+        try:
+            self._seed_campus(t2, t2_id, "rival-xjoin", "Rival Join College",
+                              "space-xjoin")
+            n2 = self._notice("xjoin", members=["t2-xjoin-person"],
+                              declared=["t2-xjoin-person"], conn=t2,
+                              tenant=t2_id, space="space-xjoin",
+                              owner="rival-ops-lead", approver="rival-dean")
+            with probe.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("ALTER TABLE spine.restore_reach_tasks "
+                            "DROP CONSTRAINT restore_reach_tasks_notice_fkey")
+                cur.execute(
+                    "INSERT INTO spine.restore_reach_tasks (tenant_id, "
+                    "member_ref, notice_id, reason, high_need, opened_at) "
+                    "VALUES (%s,'esc-crosstenant',%s,'unreached_timeout',true,"
+                    "now())", (T1, n2))
+            found = self._by_ref(
+                read_escalations(probe, tenant_id=T1).escalations)
+            # THE VACUITY GUARD. If the planted task did not surface at all,
+            # "no rival context" would be a statement about an empty read.
+            self.assertIn("esc-crosstenant", found,
+                          "the planted cross-tenant task did not surface "
+                          "— the context assertions below would be vacuous")
+            e = found["esc-crosstenant"]
+            self.assertIsNone(
+                e.notice_owner_ref,
+                "the RIVAL campus's notice owner rode onto this seat through "
+                "the join — `n.tenant_id = t.tenant_id` is not refusing a "
+                "cross-tenant notice, and the accountable human shown beside "
+                "an unreached person belongs to another institution")
+            self.assertIsNone(
+                e.notice_urgency,
+                "the rival notice's urgency crossed the join")
+            self.assertIsNone(
+                e.notice_state,
+                "the rival notice's state crossed the join")
+        finally:
+            probe.rollback()   # the FK is restored; nothing planted persists
+            probe.close()
+            t2.close()
 
     # ── R3 · THE ROUTE, BEHIND THE SEAT'S OWN AUTH (founder, 2026-08-12) ──
     def _a_task_on_the_seat(self, ref, *, conn=None, tenant=T1, space=None,
