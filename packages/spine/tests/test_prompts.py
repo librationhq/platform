@@ -1045,6 +1045,97 @@ class ThePromptsAreAssembled(unittest.TestCase):
             assert_no_person_data({f"{step}.system": built.system,
                                    f"{step}.user": built.user}, [])
 
+    #: How many tied reports the witness below seats. TEN, for
+    #: `test_console.py`'s own stated reason at the P2-1 tie: an arbitrary
+    #: pick among two is right by luck half the time, so a mutant that drops
+    #: the tiebreak survives. At ten, an accidental agreement is 1 in 10!
+    #: (3,628,800) — the same number `test_proof_chain.py` cites for the
+    #: same reason at the fold's tie.
+    TIED_REPORTS = 10
+
+    def test_BOTH_READERS_of_a_cards_reports_answer_in_ONE_ORDER(self):
+        """`_reports` here and `worker._pending_cards` read the SAME rows and
+        must not disagree about their order.
+
+        `spine.reports.received_at` is `NOT NULL DEFAULT now()` (0004) —
+        TRANSACTION START — so every report a card gains inside one
+        transaction ties to the microsecond, and `report_id` is
+        `gen_random_uuid()`. Two of this repo's three readers of those rows
+        already carry the total order: `console.queue` tiebreaks on
+        `r.report_id` (0017's P2-1, carried forward to 0038) and `_reports`
+        orders `received_at, report_id`. `worker._pending_cards` aggregated
+        `ORDER BY r.received_at` alone, and that list is sealed into
+        `spine.ai_runs.input_refs` / `source_refs` — a row that can never be
+        repaired.
+
+        DRIVEN, not reasoned, on this schema before the cure existed: with
+        TEN reports tied on one card, `array_agg(… ORDER BY r.received_at)`
+        disagreed with the order both siblings produce **200 times out of
+        200**; `ORDER BY r.received_at, r.report_id` disagreed **0/200**.
+
+        **THE LIMIT, STATED HERE RATHER THAN IN A REPORT NOBODY READS
+        NEXT YEAR:** no production writer builds a card with two reports
+        today — `intake/intake.py::intake_report` mints a FRESH card per
+        report and the damper's drain calls it once per queued row — so
+        the tie is REACHABLE at this query and not yet PRODUCED by the
+        live path. The writer that would make it live is the one
+        `intake/damper.py` names for itself: *"many reports becoming ONE
+        desk item carrying a corroboration count — needs §5.2's card
+        merge, which is unbuilt."* This seats the rows itself for exactly
+        that reason.
+
+        SABOTAGE: drop `r.report_id` from `worker._pending_cards`'s
+        `array_agg` and this goes RED naming both orders."""
+        from packages.spine.worker import _pending_cards
+        card = str(self._q(
+            "INSERT INTO spine.cards (tenant_id, base) VALUES (%s,'received') "
+            "RETURNING card_id", T)[0][0])
+        # ONE transaction: this is the shape the merge would produce, and it
+        # is what makes `received_at` tie rather than merely repeat.
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                for i in range(self.TIED_REPORTS):
+                    cur.execute(
+                        "INSERT INTO spine.reports (tenant_id, card_id, "
+                        "source_channel, verification_tier, content_text, "
+                        "provenance, intake_priority) VALUES (%s,%s,"
+                        "'member_web','unverified',%s,'{}','normal')",
+                        (T, card, f"tied report {i}"))
+        stamps = self._q("SELECT DISTINCT received_at FROM spine.reports "
+                         "WHERE tenant_id = %s AND card_id = %s", T, card)
+        self.assertEqual(
+            len(stamps), 1,
+            f"the {self.TIED_REPORTS} reports seated in ONE transaction "
+            f"carry {len(stamps)} distinct received_at values, not 1 — the "
+            "tie this witness exists to hold has stopped happening, so the "
+            "assertion below is measuring nothing. Find out what changed "
+            "before deleting this")
+        # THE WITNESS ORDERS THE SAME WAY THE CODE IT WATCHES DOES: this is
+        # `_reports`' own ORDER BY, not a looser one a green run could hide
+        # behind.
+        sibling = [str(r[0]) for r in self._q(
+            "SELECT report_id FROM spine.reports WHERE tenant_id = %s AND "
+            "card_id = %s ORDER BY received_at, report_id", T, card)]
+        # A LIMIT LARGE ENOUGH THAT THIS CARD CANNOT FALL OFF THE PAGE:
+        # the queue orders `c.created_at, c.card_id`, so the card this test
+        # just made is the LAST one, and a limit near the number of cards
+        # this class leaves on `received` would drop it and pass by absence.
+        queue = dict(_pending_cards(self.conn, tenant_id=T, limit=10_000))
+        self.assertIn(card, queue, "the card this witness seated is not on "
+                                   "the understanding queue at all")
+        refs = queue[card]
+        self.assertEqual(
+            refs, [f"report:{r}" for r in sibling],
+            "the worker's input refs and the prompt builder's report blocks "
+            "name the same reports in DIFFERENT orders — same data, two "
+            "readers, two answers, and the worker's is the one sealed into "
+            "spine.ai_runs, which forbids repair")
+
+    def _q(self, sql, *params):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else []
+
 
 if __name__ == "__main__":
     unittest.main()

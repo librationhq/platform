@@ -315,11 +315,41 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
 
     OLDEST FIRST: a queue that served the newest first would leave the
     first report of a flood permanently behind the last one.
+
+    **AND OLDEST-FIRST IS NOT A TOTAL ORDER BY ITSELF, WHICH IS WHY BOTH
+    ORDER BYs BELOW CARRY A FINAL TIEBREAK.** `spine.reports.received_at`
+    and `spine.cards.created_at` are both `NOT NULL DEFAULT now()` —
+    TRANSACTION START — so rows written in one transaction tie to the
+    microsecond and the uuid keys break that tie AT RANDOM. That is
+    0017's P2-1 on this exact table (`console.queue` tiebreaks on
+    `r.report_id`; two reports tied on tier AND arrival otherwise let an
+    unrelated UPDATE flip which one represented the card), and it is the
+    defect 0093 cured on `spine.send_freeze_episodes` and 0096 on
+    `spine.event_staging`. **THE TIEBREAK IS THE ONE THE SIBLING READERS
+    ALREADY USE, not one chosen here:** `report_id`, as in `console.queue`
+    (0017 → 0038) and `understand/prompts.py::_reports`. Driven on this
+    schema with ten reports tied on one card: `ORDER BY r.received_at`
+    alone disagreed with the order both siblings produce 200/200;
+    with `r.report_id` appended, 0/200. It matters because this list is
+    sealed into `spine.ai_runs.input_refs` / `source_refs`, and that row
+    can never be repaired.
+
+    **THE LIMIT, SAID PLAINLY: the tie is reachable at this query and is
+    not yet PRODUCED by the live path.** No writer here builds a card
+    with two reports — `intake/intake.py::intake_report` mints a FRESH
+    card per report, and the damper's drain calls it once per queued row
+    — so today every card reaching this queue carries exactly one. The
+    writer that would make the tie live is the one `intake/damper.py`
+    names for itself: *"many reports becoming ONE desk item carrying a
+    corroboration count — needs §5.2's card merge, which is unbuilt."*
+    The tiebreak is seated ahead of that because the row it protects is
+    INSERT-only, not because the defect is live today.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at) "
+            "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at, "
+            "r.report_id) "
             "FROM spine.cards c "
             "JOIN spine.reports r ON r.tenant_id = c.tenant_id "
             "  AND r.card_id = c.card_id "

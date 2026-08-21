@@ -413,6 +413,99 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-115 · THE ORDER-TIE ARC — THE TWO SITES IT WAS SENT TO FIX WERE NOT
+> BROKEN, AND THE ONE IT FOUND WAS NOT ON THE LIST (2026-08-22).**
+> `D-113`(B) recorded that migration 0096's cure — `staging_seq`, the monotonic
+> tiebreak added under founder ruling C2-1 after 173/200 folds landed OUT of
+> insertion order — was applied at ONE site and never swept. This arc
+> adjudicated the class.
+>
+> **THE HEADLINE SITES WERE STRUCK, BY MEASUREMENT.** The evidence handed to
+> the maker said to start at `workorder/store.py`'s two `created_at DESC LIMIT
+> 1` reads, the second deciding an idempotency question. **Both are clean.**
+> 100 rounds through the real producers: 200 and 600 rows, 200 and 600 distinct
+> `created_at`, **0 ties**. The door swept the complete producer set to check
+> it — **exactly 18 production `INSERT INTO spine.event_staging` sites** — and
+> supplied the load-bearing fact the maker had depended on without stating:
+> **every production connection is `autocommit=True`**, so each producer's
+> `conn.transaction()` is a real transaction and not a savepoint, and no caller
+> wraps two. **A wrongly-struck production site was the worst outcome available
+> here, and it did not happen.**
+>
+> **WHAT THE POSITIVE CONTROL ADDED.** Three rows in one transaction tie to the
+> microsecond **200/200** — without which every "no tie" above is a broken
+> probe rather than a clean site. And under that tie the struck query shape
+> returned the **FIRST-INSERTED** row 200/200: the failure mode is not
+> "arbitrary", it is **silently answering with the oldest when it asked for the
+> newest.**
+>
+> **WHAT WAS ACTUALLY CURED — three sites and a witness, none of them the ones
+> pointed at.** (1) `worker.py`'s `array_agg(r.report_id ORDER BY
+> r.received_at)` gains `r.report_id` — **the tiebreak two shipped siblings
+> already carry** (`console.queue` via 0017's P2-1 and 0038;
+> `understand/prompts.py::_reports`), not one invented here. (2) That same
+> `prompts.py` docstring QUOTED the worker's aggregate verbatim and then
+> ordered differently EIGHT lines later (the quote at `prompts.py:719`, the
+> `ORDER BY` at `:727`) — a citation disagreeing with what it
+> cites. (3) **A THIRD MULTI-EVENT PRODUCER, and the standing record named
+> two.** `submit_report` opens one transaction and runs the opportunistic
+> drain inside it, so one arrival stages `_DRAIN_BATCH + 1` seals under ONE
+> clock — driven to 4 rows, 1 `created_at`, reproduced twice on fresh
+> databases. It is the **live member-intake path**. The census now states its
+> count as a FLOOR, not a total.
+>
+> **A CURE FOR A DEFECT THAT IS NOT LIVE, AND THE DOOR RULED IT JUSTIFIED.** No
+> writer builds a two-report card today (`intake.py` mints a fresh card per
+> report; there is no `UPDATE spine.reports SET card_id` anywhere). The cure
+> was seated anyway because the list is sealed into `spine.ai_runs`, immutable
+> at rest under `ai_runs_insert_only ENABLE ALWAYS` (0007) — **the record
+> forbids repair after the fact** — and the code says so AT THE SITE rather
+> than implying the defect is live. The door's ruling: the speculative version
+> of this work would be building the card-merge; a tiebreak two shipped readers
+> already carry, ahead of an INSERT-only row, is the cheap end of the ladder.
+>
+> **THE MAKER CAUGHT ITS OWN PROBE, AND WROTE THE CORRECTION INTO THE CODE.**
+> It first offered `xmin` as proof of separate transactions. It is not: a
+> SUBTRANSACTION gets its own xid, so three rows in ONE top-level transaction
+> (two behind savepoints) return three xids and **one** `created_at`. Every
+> strike stands on the clock, with the xid as corroboration only — and the
+> retraction lives in `fold.py` where the next hand reaches for the same probe,
+> not in a report nobody re-reads.
+>
+> **⟢ AND A NUMBER IN THE PERMANENT RECORD WAS RETIRED BECAUSE A CLEAN DATABASE
+> CONTRADICTED IT.** `fold.py` first read *"26 varied unverified submissions (8
+> admitted, 18 queued)"*. The door could not reproduce the SPLIT from a cold
+> window — the cap is 20 and `damped` trips on `landed + queued >= cap`, so a
+> clean run admits 20 and queues 10; 8/18 is reachable only where the tenant
+> already carried queued rows. The load-bearing result (4 rows, 1 clock)
+> reproduces exactly. **The split is retired in place rather than left for a
+> later hand to fail to re-derive** — this campaign's own defect class, caught
+> at the smallest scale it comes in.
+>
+> **THE SWEEP'S OWN TOOL LIED IN BOTH DIRECTIONS, AND THE MAKER SAID SO.** Its
+> bucketer flagged a row already tiebroken and MISSED one whose `ORDER BY`
+> continued onto the next line. 224 orderings were read by eye — **the
+> MAKER's count, which the door explicitly did NOT certify** (its own count
+> of the same universe is 219; it flagged the difference rather than let a
+> CONFIRM be read as having checked it). The count is
+> recorded as a FLOOR, never a total — the fourth distinct blindness these
+> sweeps have shown.
+>
+> **FORK RIDING TO HIM — `report_id` buys AGREEMENT, not MEANING.** 0096 cured
+> `event_staging` with a bigserial *because insertion order is the meaningful
+> order*. This cure uses `report_id`, a random uuid: it makes three readers
+> give ONE answer at zero schema cost and matches two shipped views, which is
+> why it is right today. But when §5.2's card-merge lands, a card's tied
+> reports will be ordered **arbitrarily**, so *"first witness first"* will not
+> hold. If corroboration order should be meaningful, that needs a `report_seq`
+> on `spine.reports` and a re-cut of 0017/0038. **Does not block anything now;
+> it becomes real the day a card can carry two reports.**
+>
+> **GATES:** oracle GREEN on its own line, at build and after the door's
+> restore · `test_prompts.py` 41 → 42, **zero tests deleted** (E19.7) · every
+> quotation in the arc checked whole against its source — no splice, no
+> invention.
+>
 > **⚡⚡ D-114 · D-086 PIECE 3 — THE OPERATOR CAN SEE THE WORDS NOW, AND A
 > WITNESS THAT AGREED FOR THE WRONG REASON WAS FOUND BY THE BUILD THAT WROTE
 > IT (2026-08-21).**

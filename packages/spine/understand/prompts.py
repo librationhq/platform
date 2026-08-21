@@ -716,9 +716,20 @@ def _reports(conn, card_id: str) -> list[str]:
     """One REPORT block per report on the card, oldest first.
 
     **A CARD CAN CARRY MORE THAN ONE**, and `worker._pending_cards` already
-    aggregates them (`array_agg(r.report_id ORDER BY r.received_at)`). The
-    ratified block describes ONE report, so several are rendered as several
-    blocks rather than as one merged fiction with the earliest timestamp.
+    aggregates them (`array_agg(r.report_id ORDER BY r.received_at,
+    r.report_id)`). The ratified block describes ONE report, so several are
+    rendered as several blocks rather than as one merged fiction with the
+    earliest timestamp.
+
+    **AND THE QUOTE ABOVE USED TO END AT `r.received_at`, WHICH IS WHERE
+    THE SIBLING'S ORDER BY ENDED TOO — SO THIS LINE CITED A READER THAT
+    DISAGREED WITH IT.** `received_at` is `NOT NULL DEFAULT now()`
+    (0004) = transaction start, so a card's reports tie to the microsecond
+    and `report_id` is a random uuid; the two readers then answered
+    differently about the same rows, measured 200/200 with ten tied reports.
+    The tiebreak here is `console.queue`'s (0017's P2-1, carried to 0038),
+    the worker now carries the same one, and `test_prompts.py` holds them
+    to one order.
     """
     with conn.cursor() as cur:
         cur.execute(
