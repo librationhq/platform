@@ -12,6 +12,14 @@
 // a BROKEN chain reaches the screen as breakage and does not wear the sealed
 // record's own mark, that a refusal is quiet rather than alarming, and that
 // the two voices stay distinguishable on the `who` line.
+/// <reference types="vite/client" />
+// `?raw` is Vite's own text import (typed by the reference above) — the two
+// sheets as STRINGS, so the cascade witness at the foot of this file reads
+// the same bytes the browser is served. `@types/node` is not a dependency of
+// this workspace and this is not a reason to make it one.
+import consoleTokensCss from './console-tokens.css?raw'
+import consoleShellCss from './console-shell.css?raw'
+
 import { render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
@@ -19,6 +27,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Ledger } from './Ledger'
 import type { CardLedger } from './Ledger'
+import { sentence } from './lexicon'
 import { router } from '../router'
 
 const CARD = '11111111-2222-4333-8444-555555555555'
@@ -434,5 +443,152 @@ describe('axe — the necessary layer, never the sufficient one', () => {
       expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
       unmount()
     }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// §5.7's LAW ABOUT THE FACE, READ OFF THE CASCADE ITSELF.
+//
+// **THE LAW WAS INERT AND EVERY WITNESS SAID IT WAS HELD** (the 2026-08-21
+// re-door's R8-3). DESIGN.md §5.7: *"a mapped headline is Switzer
+// (`.lentry h4`'s own rule is `var(--ui)`), an unmapped one keeps `.mono`,
+// because a machine term set in the human face reads as something a person
+// wrote."* `Ledger.tsx` puts the class on faithfully, and the three witnesses
+// above assert `className` — but a class is a REQUEST, and the cascade
+// answered it with a no: `.console .lentry h4` is (0,2,1) and `.console
+// .mono` is (0,2,0), so the mono headline rendered in Switzer in a real
+// browser. Every passing tick in this file was measuring the request.
+//
+// So these read the STYLESHEETS, in the order `ConsoleShell.tsx` imports
+// them, and compute which rule actually WINS `font-family` for the element
+// the component really rendered. A regression to inert specificity — the
+// override deleted, or out-specified again by a new rule — REDs here, and it
+// cannot be satisfied by putting the class back on.
+//
+// **THE CEILING, NAMED.** jsdom has no cascade resolver worth asking (its
+// `getComputedStyle` does not resolve `var()`, which is every family in this
+// system), so the cascade is computed HERE: specificity + source order over
+// the two sheets, with jsdom's own `matches()` doing the selector matching so
+// no combinator is re-implemented. `!important`, inline `style`, `@layer` and
+// `:where()` are not modelled — none appears in either sheet, and a rule that
+// reaches for one has to teach this reader about it in the same act.
+/** The sheets in `ConsoleShell.tsx`'s own import order — order is half of the
+ *  cascade, and a witness that reads them in the wrong one proves the wrong
+ *  thing. */
+const SHEETS = [consoleTokensCss, consoleShellCss]
+
+type CssRule = { selector: string; body: string; order: number }
+
+/** Every rule in the two sheets, flattened and in cascade order. Nested
+ *  at-blocks degrade into their inner rules, which is CONSERVATIVE: a
+ *  `@media` rule that set the headline's face would be seen, not skipped. */
+function cssRules(): CssRule[] {
+  const out: CssRule[] = []
+  for (const sheet of SHEETS) {
+    const css = sheet.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      out.push({ selector: m[1].trim(), body: m[2], order: out.length })
+    }
+  }
+  return out
+}
+
+/** (a, b, c) as one comparable number — ids, then classes/attributes/
+ *  pseudo-classes, then type selectors. */
+function specificity(sel: string): number {
+  const ids = (sel.match(/#[\w-]+/g) ?? []).length
+  const classes = (sel.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) ?? []).length
+  const types = (sel.replace(/[#.:[][^\s>+~]*/g, ' ')
+    .match(/[a-zA-Z][\w-]*/g) ?? []).length
+  return ids * 10000 + classes * 100 + types
+}
+
+/** The font FAMILY a declaration block sets, or `null`. Reads `font-family:`
+ *  and the `font:` shorthand alike — the shorthand's family is its last
+ *  component, and in these two sheets that is always a `var(--ui)` /
+ *  `var(--mono)` token (the same closed set `test_console_design.py` holds
+ *  the sheets to from the other side). */
+function familySetBy(body: string): string | null {
+  let out: string | null = null
+  for (const m of body.matchAll(/(?:^|;)\s*(font-family|font)\s*:([^;]+)/g)) {
+    const vars = m[2].match(/var\(--[\w-]+\)/g)
+    if (m[1] === 'font-family') out = m[2].trim()
+    else if (vars) out = vars[vars.length - 1]
+  }
+  return out
+}
+
+/** The family the cascade really gives `el`, and how many rules were in the
+ *  running for it. */
+function winningFamily(el: Element): { family: string | null; seen: number } {
+  let best: { family: string; spec: number; order: number } | null = null
+  let seen = 0
+  for (const rule of cssRules()) {
+    const family = familySetBy(rule.body)
+    if (!family) continue
+    for (const sel of rule.selector.split(',').map((s) => s.trim())) {
+      let hit = false
+      try {
+        hit = el.matches(sel)
+      } catch {
+        continue // a keyframe stop (`0%`) is not a selector
+      }
+      if (!hit) continue
+      seen += 1
+      const spec = specificity(sel)
+      if (!best || spec > best.spec
+          || (spec === best.spec && rule.order >= best.order)) {
+        best = { family, spec, order: rule.order }
+      }
+    }
+  }
+  return { family: best?.family ?? null, seen }
+}
+
+describe('§5.7 — the VOICE moves with the answer, in the cascade', () => {
+  it('an UNMAPPED headline really renders mono, not merely asks to',
+     async () => {
+    const led = cleanLedger()
+    led.entries[0].literal = 'notice.dispatched'
+    const { container } = await withLedger(led)
+    const h = await waitFor(() => {
+      const el = container.querySelector('.lentry h4')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(h.className).toContain('mono')
+    const { family, seen } = winningFamily(h)
+    // A cascade computation that matched nothing agrees with everything.
+    expect(seen).toBeGreaterThanOrEqual(2)
+    expect(family).toBe('var(--mono)')
+  })
+
+  it('a MAPPED headline really renders Switzer — the law\'s other half',
+     async () => {
+    const led = cleanLedger()
+    led.entries[0].literal = 'correction.issued'
+    const { container } = await withLedger(led)
+    const h = await waitFor(() => {
+      const el = container.querySelector('.lentry h4')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(h.className).not.toContain('mono')
+    expect(winningFamily(h).family).toBe('var(--ui)')
+  })
+})
+
+describe('the lexicon answers only what it holds', () => {
+  it('does not walk Object.prototype for a key the map never had', () => {
+    // R8-8. `LEXICON[key] ?? null` reached the prototype, so these returned
+    // FUNCTIONS past a signature that says `string | null`. Unreachable
+    // through a surface today — every call site prefixes an axis — which is
+    // why it is closed now rather than the day one stops.
+    for (const key of ['constructor', 'toString', 'hasOwnProperty',
+                       '__proto__', 'valueOf']) {
+      expect(sentence(key)).toBeNull()
+    }
+    // The control: the map still answers for a word it really holds.
+    expect(sentence('event:correction.issued')).toBe('Correction issued')
   })
 })

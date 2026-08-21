@@ -413,6 +413,42 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-108 · RE-DOOR WAVE 1 — FOUR LANDED COMMITS GET THE DOOR THEY
+> SHIPPED WITHOUT, AND THE FIRST LIVE P1 IS CURED: HIS SENTENCES STOP BEING
+> FORGEABLE (2026-08-21; this landing's own commit; merges under THE HANDOFF
+> on CI green).** The re-door docket's first four (of thirteen; PACKET_MX-01
+> §4), each a fresh REFUSE-licensed door on the FROZEN tree (`git archive`),
+> every named sabotage re-driven: **0f93163** escalation cures F1–F6 ·
+> **0f46c56** the freeze switch · **3e7c1d1** the full-loop rehearsal ·
+> **16384e6** the lexicon. **All four RETRO-REFUSE on record/witness grounds
+> — and all four behaviourally sound:** every witness bites its named
+> sabotage, every "green" claim honest. P1s found: R-1 (a false "only" about
+> unauthenticated person-data) **cured on main 08-13** · F4 (a zero-width
+> reason froze a campus at the sha) **cured by the belt, D-105** · **R8-1 —
+> LIVE: the lexicon's "his, verbatim" authority check was a bare substring
+> test; `report.received → 'critical'` passed 13/13 on main.** CURED IN THIS
+> LANDING: `cite_refusal` — three clauses (not another registry's wire word
+> except its own key's; in the cited line's TEXT with tags as hard
+> boundaries; whole-word-bounded); six forgeries RED by key, all 13 of his
+> cites accepted; the brief's phrase-boundary rule MEASURED AND REJECTED (it
+> refuses SMS/email/voice — his own drawing). Also: the totality derivation
+> opened to single-column + digit literals (82→82, both blind shapes now
+> seen, stdlib ceiling named); DESIGN.md §5.7's voice law made TRUE
+> (specificity 0,3,1; the witness reads the real cascade via jsdom
+> `matches()`); the channel ladder proven to ask the map; distinct-line cite
+> floor; `Object.hasOwn`. No sentence added. E19.7 +6/−0. Oracle GREEN
+> own-line ×2. **Door: CONFIRM first read.** **WAVE-1 P2 CARGO (next arc):**
+> freeze F1 setTimeout guard one-spelling-of-ten · F2 `throwing` unwitnessed
+> (face offers a path the schema refuses under a platform freeze) · F3
+> race-arm witness vacuous vs the route · rehearsal P2-1 "41" sealed events
+> is 47 · P2-2 consent halves each unwitnessed · escalation R-2 three stale
+> `spine_console_reader` declarations · F4b bidi-override class (U+202E).
+> **P3 cargo** (sweep later): R-3 R-4 R-5 · P3-1..3 · F5–F8 · lexicon
+> residuals (pin the 8 drawn sentences by text · line-scoped `key=`
+> exemption · the `!important` sentence). Full verdicts:
+> `~/.claude/jobs/867fb47a/tmp/ready/redoor-wave1-verdicts.md` (to ride the
+> next ledger landing as `evals/records/`).
+>
 > **⚡⚡ D-107 · THE RECORD STOPS OUTRUNNING THE TREE — Q-40's SERVED-MODEL
 > SEAL IS REAL, THE STOP LAW LIVES IN COMMITTED CODE, TWO RATIFIED SENTENCES
 > GAIN THEIR AS-BUILT TRUTH (2026-08-21; this landing's own commit; merges

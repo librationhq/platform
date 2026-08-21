@@ -147,6 +147,12 @@ describe('§5.6 — presumed ≠ confirmed, on the surface (DON\'T 4)', () => {
     expect(bolds).toContain('presumed')
     // SIGNAL THREE-b — the sentence that no human has confirmed it.
     expect(bolds).toContain('no human has confirmed it')
+    // **AND THE RUNG'S CHANNEL IS HIS WORD** (the 2026-08-21 re-door's R8-5).
+    // `.said` is the human voice, so the rung asks the map exactly as the
+    // fate row below does — `140 on SMS`, never `140 on sms`, one wire term
+    // spelled one way on both rows. Nothing rendered asserted this before:
+    // the call site could stop asking and no witness had a `??` to miss.
+    expect(presumed.querySelector('.said')!.textContent).toBe('140 on SMS')
   })
 
   it('a gateway_accepted rung NEVER claims a read; confirmed_read does',

@@ -303,7 +303,16 @@ export const LEXICON: Record<string, string | null> = {
  *  `null` is the caller's instruction to render the literal RAW — never a
  *  cue to compose prose at the call site, which is how a lexicon grows a
  *  second home. An unknown key answers `null` for the same reason: the safe
- *  direction for a word nobody has ruled on is the machine's own term. */
+ *  direction for a word nobody has ruled on is the machine's own term.
+ *
+ *  **`Object.hasOwn`, NOT `?? null` — THE PROTOTYPE WALK, CLOSED** (the
+ *  2026-08-21 re-door's R8-8). `LEXICON[key]` reaches `Object.prototype`, so
+ *  `sentence('constructor')` and `sentence('toString')` returned FUNCTIONS
+ *  past a signature that says `string | null`, and the ledger headline would
+ *  have rendered the source of `Object`. It is unreachable through today's
+ *  surfaces — every call site prefixes an axis (`event:`, `channel:`) and no
+ *  prototype key carries a colon — which is exactly why it is worth closing
+ *  now rather than the day a surface asks the map an unprefixed question. */
 export function sentence(key: string): string | null {
-  return LEXICON[key] ?? null
+  return Object.hasOwn(LEXICON, key) ? LEXICON[key] : null
 }
