@@ -47,7 +47,35 @@ function approved(): CardNotice {
         honesty: 'did_not_go', claims_read: false },
     ],
     confession: null,
+    // THE WORDS, AS AN APPROVED NOTICE REALLY CARRIES THEM (D-086 piece 3):
+    // sourced from the SIGNED ARTIFACT, because this notice has an approval.
+    // The body is `notice-templates/v2`'s `ordinary.urgent` row with an
+    // operator's line in its `{instruction}` slot — the shape the wire
+    // answers with, not a shape invented here (the fixture-honesty rule).
+    words: {
+      source: 'signed_artifact',
+      body: 'Campus notice about Cadwell Commons. Someone is being harmed by '
+        + 'this today. They cannot get in, get out, or get what they need. '
+        + 'Use the Hargrove Hall entrance until this is cleared. Open the '
+        + 'link in this message for what is known. If this is an emergency, '
+        + 'call 911. — Meridian Ridge College',
+      refusal: null,
+      instruction: 'Use the Hargrove Hall entrance until this is cleared.',
+    },
   }
+}
+
+/** The unsigned notice's words. **A DRAFT HAS NO ARTIFACT**, so the wire
+ *  answers `notice_columns` — an approvable notice never carries an approval
+ *  (`record_approval` writes the pointer as the notice LEAVES draft /
+ *  pending_approval, and `reassess` clears it on the way back), and a fixture
+ *  that claimed a seal on a draft would be testing a state the read cannot
+ *  produce. */
+const UNSIGNED = {
+  source: 'notice_columns' as const,
+  body: approved().words.body,
+  refusal: null,
+  instruction: approved().words.instruction,
 }
 
 function notices(list: CardNotice[]): CardNotices {
@@ -110,6 +138,9 @@ describe('§5.6 — the triad, and the named human (DON\'T 11)', () => {
     const draft = approved()
     draft.approval = null
     draft.state = 'draft'
+    // …and its WORDS come from its own columns, because an unsigned notice
+    // has no artifact to read them out of (the fixture-honesty rule).
+    draft.words = UNSIGNED
     const { container } = await withNotices(notices([draft]))
     await waitFor(() =>
       expect(container.querySelector('.casenote')).toBeTruthy())
@@ -430,7 +461,7 @@ const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 
 function draft(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'draft', approval: null, deliveries: [],
-           ...over }
+           words: UNSIGNED, ...over }
 }
 
 /** The wire, dispatching on URL so the POST is a real, separately-asserted
@@ -713,7 +744,7 @@ function mockRefuseWire(read: unknown, status = 200) {
  *  and every witness here runs against the real two-act panel. */
 function pending(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'pending_approval', approval: null,
-           deliveries: [], ...over }
+           deliveries: [], words: UNSIGNED, ...over }
 }
 
 async function withRefuse(n: CardNotice, seat: Seat | null = SEAT) {
@@ -967,5 +998,95 @@ describe('D-078 — refusal is signing\'s EQUAL (§7.5\'s ceremony, twice)', () 
       resultTypes: ['violations', 'incomplete'],
     })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})
+
+// ── §5.3's DRAFT WELL — "YOU APPROVE WHAT YOU ARE LOOKING AT" (D-086 piece 3)
+//
+// §11-A44's F-D: *"§5.3's fixed order is kicker → title → DRAFT WELL → terms →
+// action row, AND THERE IS NO DRAFT WELL … the operator signs a notice whose
+// text is not on the card."* These are the properties the python witnesses
+// cannot see — that the words reach the SCREEN, in the drawn place, and that
+// this surface adds not one character to them.
+describe('§5.3 — the draft well shows the words, and composes none of them',
+         () => {
+  it('renders the notice\'s own body in `.well.draftwell`, in typographic '
+     + 'quotes', async () => {
+    const n = draft()
+    const { container } = await withAct(n)
+    const well = container.querySelector('.theact .well.draftwell')!
+    expect(well).toBeTruthy()
+    // THE WHOLE TEXT, CHARACTER FOR CHARACTER: the wire's body between the
+    // two quotes §5.3 draws, and nothing else. A surface that added a lead-in
+    // ("the machine proposes:"), a truncation, or a trailing note would fail
+    // here — which is the point, because the words a frightened person reads
+    // are the founder's and this component is not allowed to join them.
+    expect(well.textContent).toBe(`“${n.words.body}”`)
+  })
+
+  it('shows whatever the WIRE says — nothing in this file is the body',
+     async () => {
+    // A body no template on this tree renders: if the well can show it, the
+    // well is showing the record and not a fixture baked into the component.
+    const other = 'Halvorsen Hall is closed until Thursday. — Meridian Ridge'
+    const n = draft({ words: { ...UNSIGNED, body: other } })
+    const { container } = await withAct(n)
+    expect(container.querySelector('.theact .well.draftwell')!.textContent)
+      .toBe(`“${other}”`)
+  })
+
+  it('sits in §5.3\'s fixed order — kicker → title → draft well → terms',
+     async () => {
+    const { container } = await withAct(draft())
+    const act = container.querySelector('.theact')!
+    const at = (sel: string) =>
+      [...act.children].findIndex((el) => el.matches(sel))
+    expect(at('.kicker')).toBe(0)
+    expect(at('h4')).toBe(1)
+    expect(at('.well.draftwell')).toBe(2)
+    expect(at('.terms')).toBe(3)
+    // …and the action row is still last of the five the section names.
+    expect(at('.actrow')).toBeGreaterThan(at('.terms'))
+  })
+
+  it('carries the operator\'s typed line inside the words it shows',
+     async () => {
+    // A45 Q1(a): the `{instruction}` slot is the ONE clause in a member-facing
+    // notice a human wrote. The well shows it where it really renders — inside
+    // the founder's sentence — never as a field of its own beside it.
+    const n = draft()
+    const { container } = await withAct(n)
+    const well = container.querySelector('.theact .well.draftwell')!
+    expect(well.textContent).toContain(n.words.instruction!)
+  })
+
+  it('shows the SERVER\'s reason, never a blank well, when there are no '
+     + 'lawful words', async () => {
+    const refusal = "template 'ordinary.urgent' of 'notice-templates/v0' is "
+      + "'BUILD_AUTHORED': these words are the BUILD's, not the founder's"
+    const n = draft({ words: { source: 'notice_columns', body: null,
+                               refusal, instruction: null } })
+    const { container } = await withAct(n)
+    expect(container.querySelector('.theact .well.draftwell')).toBeNull()
+    // AMBER, and the server's own sentence — a limit the machine is admitting
+    // (Voice 3), in the atom the panel already uses for one.
+    const warn = container.querySelector('.theact .terms b.warn')!
+    expect(warn.textContent).toBe(refusal)
+  })
+
+  it('FLAGGED, NOT RULED — a SIGNED notice is shown no well at all',
+     async () => {
+    // **THE OPEN FORK, PINNED SO IT CANNOT BE CLOSED BY ACCIDENT.** §5.3
+    // draws the well `--ink-soft` in typographic quotes because the words are
+    // *"visibly not yet the operator's"* — a PRE-signature treatment. After
+    // the hold-to-sign they ARE the operator's, and the drawing does not say
+    // what they should then look like or where they should sit. The READ
+    // carries them (`source: 'signed_artifact'`); this surface gives them no
+    // slot, because inventing one would be deciding his question. A future
+    // ruling turns this test red, which is exactly when it should be read.
+    const { container } = await withAct(approved())
+    expect(container.querySelector('.casenote')).toBeTruthy()
+    expect(container.querySelector('.theact')).toBeNull()
+    expect(container.querySelector('.well.draftwell')).toBeNull()
   })
 })

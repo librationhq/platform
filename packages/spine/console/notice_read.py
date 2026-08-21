@@ -74,6 +74,13 @@ ref and — because 0087 gives it NO foreign key, deliberately — LEFT JOINs
 when the event is readable in this tenant and `None` when it is not. The tie
 points back; it does not re-verify the act the writer already sealed.
 
+**AND SINCE D-086 PIECE 3, THE WORDS THEMSELVES.** Until this read carried
+`words`, `CaseRoom.tsx` told the operator *"YOU APPROVE WHAT YOU ARE LOOKING
+AT"* over a count, an owner, an expiry and a state — §11-A44's F-D. The one
+law of that field is in `NoticeWords` below and it is one sentence: where an
+approval exists the words come OUT OF THE SIGNED ARTIFACT, the same bytes
+`notify/send.py` puts on the wire, and are never re-rendered.
+
 **THE FLAT REFUSAL.** A card with no notices in this tenant raises
 `LookupError`, which `console_api.py` turns into ONE flat 404 — a fabricated
 id, a cross-campus id, and a real card that has drafted no notice yet are
@@ -89,6 +96,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.compose import NEWEST_SNAPSHOT
+from packages.spine.notify.send import NO_SIGNED_WORDS, signed_words
+from packages.spine.notify.templates import render_body
 from packages.spine.tenancy import assert_session_tenant
 
 #: The one delivery state that IS a read. The 0006 CHECK guarantees it can
@@ -164,6 +173,72 @@ class Confession(BaseModel):
     corrected_at: datetime | None
 
 
+class NoticeWords(BaseModel):
+    """**THE WORDS THIS NOTICE SENDS, AND WHICH OF THE TWO SOURCES THEY CAME
+    FROM.** D-086 piece 3's one law.
+
+    `CaseRoom.tsx` tells the operator *"YOU APPROVE WHAT YOU ARE LOOKING
+    AT."* Until this model the read carried a count, an owner, an expiry and
+    a state, and not one field was text a person reads — so §5.3's draft
+    well had nothing to fill and the operator signed a notice whose words
+    were not on the card (§11-A44's F-D).
+
+    **THE LAW: WHERE AN APPROVAL EXISTS, THE WORDS COME OUT OF THE SIGNED
+    ARTIFACT AND ARE NEVER RE-RENDERED.** `notify/send.py::_drive_queued`
+    takes `artifact["rendered_body"]` as *"the one lawful text"*; this read
+    takes the SAME bytes through the SAME function (`send.signed_words`), so
+    what the well shows and what the phone carries cannot be two different
+    questions. A re-render that happens to agree today is still the defect —
+    it agrees only for as long as nothing under it moves, and D-086 (2) was
+    ruled precisely so that a body may never move under a signature.
+
+    Before a signature there IS no artifact, so the words are rendered from
+    the notice's own frozen columns through `templates.render_body` — the
+    one guarded reader, the same one `rendering_artifact` will call at the
+    signature. **These are two different sources and `source` says which one
+    answered**, because a surface that showed them identically would be
+    claiming a seal that does not exist yet.
+
+    **THE RESIDUAL, NAMED RATHER THAN IMPLIED AWAY:** this read does NOT
+    re-verify the seal the way the wire does — no `artifact_hash` recompute,
+    no belt holding the artifact's content fields to this notice's own
+    columns. Both of the moves those checks exist to catch are refused by
+    the store on this tree (`spine.approvals` is INSERT-only under an
+    `ENABLE ALWAYS` trigger, 0006; the notice-template store likewise, 0103
+    (its table is deliberately NOT named here — `test_notice_templates.py`'s
+    `OnlyReader` scan holds `notify/templates.py` as the ONE production
+    module that may, and it reads source TEXT, so a mention in prose is a
+    second namer as far as that law can tell);
+    and 0106 refuses a post-approval `approval_id` re-point), so the read's
+    bytes and the wire's bytes can only differ where the schema has already
+    been broken. The wire re-checks anyway and refuses. If a future
+    migration makes an approval mutable, this read needs the wire's checks
+    and this paragraph is the record that it does not have them.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: `signed_artifact` — an approval exists and these bytes are its
+    #: `rendered_body`, the ones the wire sends. `notice_columns` — no
+    #: signature yet, so the body is rendered from the notice's own frozen
+    #: selection. The surface renders the difference; it never hides it.
+    source: Literal["signed_artifact", "notice_columns"]
+    #: The exact bytes, or `None` when there are none to show.
+    body: str | None
+    #: Why there are none — the RAISER's own sentence, never a summary of
+    #: it: `render_body`'s refusal (a candidate release, a notice with no
+    #: selection, a brace a slot value put in the finished text, person-data
+    #: in a template body) or the wire's own `NO_SIGNED_WORDS` for an
+    #: approval sealed before piece 2. `None` exactly when `body` is not.
+    refusal: str | None
+    #: The operator's own typed line, as `spine.notices.instruction` holds
+    #: it — the thing the console field writes and the signature binds. It
+    #: is already INSIDE `body` wherever the notice's template declares the
+    #: `{instruction}` slot; it rides separately so the field that writes it
+    #: can show what is there now without parsing a rendered sentence.
+    instruction: str | None
+
+
 class CardNotice(BaseModel):
     """One notice on a card, as the case-room reads it (§5.6)."""
 
@@ -203,6 +278,10 @@ class CardNotice(BaseModel):
     #: The delivery ladder, aggregated by channel and state.
     deliveries: list[DeliveryRung]
     confession: Confession | None
+    #: **WHAT THIS NOTICE ACTUALLY SAYS** (D-086 piece 3). Never `None`:
+    #: every notice has one of the two sources, and which one it is is part
+    #: of the answer.
+    words: NoticeWords
 
 
 class CardNotices(BaseModel):
@@ -214,8 +293,8 @@ class CardNotices(BaseModel):
 
 _NOTICES = """
 SELECT n.notice_id, n.state, n.owner_ref, n.urgency, n.harm_correction,
-       n.expiry, n.correction_event_id,
-       a.approver_ref, a.reason, a.approved_at,
+       n.expiry, n.correction_event_id, n.instruction,
+       a.approver_ref, a.reason, a.approved_at, a.artifact,
        ce.literal AS corrected_literal, ce.recorded_at AS corrected_at
 FROM spine.notices n
 LEFT JOIN spine.approvals a
@@ -239,6 +318,45 @@ WHERE d.tenant_id = %(t)s AND n.card_id = %(c)s
 GROUP BY d.notice_id, d.channel, d.state
 ORDER BY d.notice_id, d.channel, d.state
 """
+
+
+def _words(conn, *, tenant_id: str, row: dict) -> NoticeWords:
+    """One notice's words, from the ONE source that is lawful for it.
+
+    **THE BRANCH IS THE WHOLE LAW AND IT IS ONE `if`.** An approval on the
+    row means a named human has signed a body; those bytes exist, they are
+    what the wire will send, and this read hands them back untouched. No
+    approval means no signed bytes exist at all, so the body is rendered —
+    and rendering is only ever reached from that side of the branch.
+    """
+    nid = str(row["notice_id"])
+    if row["approver_ref"] is not None:
+        # SIGNED. `send.signed_words` is the wire's own reader of the wire's
+        # own field: the console cannot answer this question differently
+        # from the wire without one of them being edited.
+        body = signed_words(row["artifact"])
+        return NoticeWords(
+            source="signed_artifact", body=body,
+            refusal=None if body is not None
+            else f"notice {nid!r}{NO_SIGNED_WORDS}",
+            instruction=row["instruction"])
+    # UNSIGNED — there is no artifact to read, so the words come from the
+    # notice's own frozen columns through the one guarded reader. Its
+    # refusals are the signature's own refusals arriving early (a notice the
+    # machine cannot lawfully word is a notice nobody can approve), and each
+    # is carried in the raiser's words rather than re-worded here.
+    try:
+        return NoticeWords(source="notice_columns",
+                           body=render_body(conn, tenant_id=tenant_id,
+                                            notice_id=nid),
+                           refusal=None, instruction=row["instruction"])
+    except ValueError as e:
+        # `NoLawfulTemplate`, `UnratifiedTemplate` and `PersonDataInNotice`
+        # are all ValueError (`notify/templates.py`), as is the no-such-
+        # notice raise. A read that let any of them out would blank a whole
+        # card's case room over one unwordable draft.
+        return NoticeWords(source="notice_columns", body=None,
+                           refusal=str(e), instruction=row["instruction"])
 
 
 def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
@@ -315,7 +433,15 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             urgency=r["urgency"], harm_correction=r["harm_correction"],
             expiry=r["expiry"], approval=approval,
             recipient_count=counts[bool(r["harm_correction"])],
-            deliveries=by_notice.get(nid, []), confession=confession))
+            deliveries=by_notice.get(nid, []), confession=confession,
+            # OUTSIDE the cursor block above, deliberately: the unsigned
+            # branch calls `render_body`, which opens its own cursor on this
+            # connection. One extra pair of statements per UNSIGNED notice on
+            # the card — signed notices cost nothing, because their bytes came
+            # back with the row.
+            # ponytail: N+1 on drafts, and a card carries a handful. Batch it
+            # the day a card's notice list is long enough to measure.
+            words=_words(conn, tenant_id=tenant_id, row=r)))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason
     # `ledger.py` echoes the normalised id: the surface builds links from it.

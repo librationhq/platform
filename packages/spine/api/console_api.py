@@ -146,6 +146,8 @@ from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
+from packages.spine.notify.templates import PersonDataInNotice, render_body
+from packages.spine.pii import non_fictional_pii
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
@@ -1172,6 +1174,147 @@ def console_reject_notice(
             # wrong-state conflict, distinct from the missing-record 404
             # above; the message names the state it actually found.
             raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+# ── THE ONE SENTENCE IN A NOTICE THAT A HUMAN WROTE (D-086 piece 3) ─────────
+class InstructionIn(BaseModel):
+    """The operator's typed line, and only the line. `null` clears it.
+
+    **THE TYPIST IS NOT HERE AND CANNOT BE** — the eighth time this file
+    states it, and the one where it means the most. Every other act names who
+    DECIDED; this one names who WROTE A SENTENCE A FRIGHTENED PERSON WILL
+    READ. `A45_NOTICE_TEMPLATES_v2.md`'s law 2, QUOTED WHOLE — this docstring
+    first spliced it to its first and last clauses with no ellipsis, and the
+    elided middle is exactly the clause that ORDERS the console field this
+    route still lacks, so the splice made a settled question read open:
+    *"THE TYPIST IS A NAMED HUMAN. The console's draft well gains the
+    field; the operator's seat is the author; the text is shown in the well
+    exactly as it will render; the sign act signs it. The machine never
+    fills it."* So the author is
+    `require_operator`'s witnessed handle, there is no field a client could
+    bind one to, and a body that tries is REFUSED (`extra="forbid"` → 422)
+    rather than silently re-attributed.
+
+    **`null` IS AN ACT, NOT AN OMISSION.** The field is REQUIRED, so clearing
+    the line is `{"line": null}` — typed on purpose — and never a request
+    that forgot to carry it. The ruled fill makes an empty slot render
+    NOTHING (A45 v2, council 5 ruling 4: *"the body reads exactly as ratified
+    in v1"*), so clearing is a real and lawful state, not a hole.
+    """
+    model_config = ConfigDict(extra="forbid")
+    #: 512 is 0106's own `an_instruction_is_a_visible_line` ceiling, restated
+    #: at the edge for the reason every sibling restates its column's: a
+    #: length the store refuses must come back as a 422 that says so, never
+    #: as a CheckViolation nobody caught. `Field(...)` with no default keeps
+    #: the field REQUIRED while the constraint binds only the `str` arm.
+    line: str | None = Field(max_length=512)
+    _plain = field_validator("line")(
+        lambda v: v if v is None else _a_reason_is_one_plain_line(v))
+
+
+@router.post("/notices/{notice_id}/instruction")
+def console_set_notice_instruction(
+    notice_id: uuid.UUID, body: InstructionIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN TYPES THE ONE SENTENCE THE MACHINE MAY NOT WRITE**
+    (founder ruling A45 Q1(a), the sitting of 2026-08-20: *"an OPERATOR-TYPED
+    instruction slot — a NAMED HUMAN types the instruction into a declared
+    slot, shown in the draft well, signed for at approval"*).
+
+    D-086's standing refusal is that the machine never authors member-facing
+    prose: the seven bodies are the founder's, and `notify/templates.py`
+    SELECTS one and FILLS it. `{instruction}` is the one slot in those bodies
+    whose text is not his and not the record's — it is *"what to do"*, which
+    only a person at the campus knows. **0106 built the column, the CHECKs,
+    the seal-after-approval trigger and the artifact binding; nothing has
+    ever written to it.** This is its writer, and it is the only one.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * a body naming a typist → 422 (`extra="forbid"`);
+      * a control character in the line → 422 at the model
+        (`_a_reason_is_one_plain_line`, the class's own edge over 0107/0109);
+      * a blank/whitespace-only line → 422. **`null` clears; a line of
+        spaces is a line that says nothing to a person who is frightened**,
+        and 0107's `spine.is_visible_text` refuses it at the store anyway;
+      * real-looking person-data in the line → 422, in `templates.py`'s own
+        words. **THIS CHECK IS NOT THE RENDER'S AGAIN, and the difference is
+        the whole reason it exists:** the render scan below sees the FINISHED
+        BODY, so it only sees the typed line where the notice's template
+        DECLARES `{instruction}` — a `notice-templates/v1` notice never
+        substitutes it. The line still enters `artifact_hash` at the
+        signature (`compose.rendering_artifact`), so without this check a
+        phone number could be sealed into an append-only artifact having
+        passed no scan at all;
+      * a notice this seat cannot see → 404, the FLAT miss its siblings use;
+      * a notice whose words are already signed → 409, **in 0106's own
+        words.** There is no state list in this route: the store holds
+        *"any change to CONTENT after approval invalidates it"* in an
+        `ENABLE ALWAYS` trigger, and a second spelling of that law here is
+        how the two would drift. The trigger is the one home; this route
+        carries its sentence out;
+      * a line that leaves the notice unwordable → 422 in `render_body`'s own
+        words. **THE WRITE AND THE RENDER ARE ONE TRANSACTION**: the line is
+        written, the notice's words are re-rendered with it in, and if that
+        refuses — a brace the one-pass law will not substitute, person-data
+        in the finished text — the write is ROLLED BACK. An operator can
+        never leave a notice in a state where its own words no longer
+        render. `render_body` is called for its REFUSALS, not its value;
+        the surface re-reads.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    line = body.line
+    if line is not None:
+        if not has_visible_character(line):
+            raise HTTPException(
+                status_code=422,
+                detail="an instruction is a sentence a person acts on — a "
+                       "line with nothing visible in it would be signed for, "
+                       "sealed, and read by nobody. Send null to clear it")
+        # THE VALUE-FREE REFUSAL, in `templates.py`'s own words: it names the
+        # KIND and the WHERE and never the value, because a value echoed back
+        # commits the leak the guard exists to prevent.
+        dirty = non_fictional_pii(line)
+        if dirty:
+            raise HTTPException(
+                status_code=422,
+                detail=str(PersonDataInNotice(
+                    where="the operator's typed line", kinds=dirty)))
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+                        "AND notice_id = %s", (tenant_id, str(notice_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_NOTICE)
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.notices SET instruction = %s WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (line, tenant_id, str(notice_id)))
+                # THE GATE, NOT THE VALUE: the notice's words must still
+                # render with this line in them, or nothing is written.
+                render_body(conn, tenant_id=tenant_id,
+                            notice_id=str(notice_id))
+        except psycopg.errors.RaiseException as e:
+            # 0106's `forbid_notice_content_change_after_approval`, carrying
+            # its own sentence out — `message_primary` and not `str(e)`, so
+            # the operator reads the law and not a PL/pgSQL CONTEXT trace.
+            raise HTTPException(
+                status_code=409,
+                detail=e.diag.message_primary or str(e)) from None
+        except ValueError as e:
+            # `render_body`'s family — NoLawfulTemplate / UnratifiedTemplate /
+            # PersonDataInNotice, each already a sentence that says which row
+            # was written wrong. The transaction is already rolled back.
+            raise HTTPException(status_code=422, detail=str(e)) from None
+    # The witnessed name rides back so the surface can say who typed it
+    # without re-asking — the server's own answer, never the client's claim.
+    return {"notice_id": str(notice_id), "instruction": line,
+            "typed_by": operator.handle}
 
 
 # ── THE LAST INCH IS CLOSED BY A NAME — the resolve act (R4a) ────────────────

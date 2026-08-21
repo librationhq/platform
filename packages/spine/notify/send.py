@@ -599,6 +599,44 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     return {"notice_id": str(notice_id), **counts}
 
 
+#: The tail of the refusal an approval WITHOUT signed words earns. A
+#: constant because it is now said in TWO places and they may never drift:
+#: here, at the wire, and in `console/notice_read.py`, where the console
+#: read meets the same artifact and must refuse it in the same words. The
+#: notice id is prepended by each caller (`f"notice {nid!r}{NO_SIGNED_WORDS}"`)
+#: so the sentence a legacy seal earns is byte-identical on both.
+NO_SIGNED_WORDS = (
+    "'s approval carries no signed rendered body (a seal from before D-086 "
+    "piece 2): its words were never signed, so it does not send — "
+    "re-approval through the fresh gate is the lawful path, never a generic "
+    "line")
+
+
+def signed_words(artifact) -> str | None:
+    """`rendered_body` — THE ONE LAWFUL TEXT — out of an approval's stored
+    artifact, or `None` when that artifact carries none.
+
+    **ONE QUESTION, ASKED IN ONE PLACE, BECAUSE TWO SURFACES ASK IT.** The
+    wire below takes these bytes as the words it sends; `console/
+    notice_read.py` takes the SAME bytes as the words it shows, for the
+    reason D-086 (2) exists — *"what the operator read and what the phone
+    carries cannot differ"*. A second spelling of "does this approval carry
+    signed words" is exactly how a console starts showing a body the wire
+    will refuse.
+
+    `None` for a jsonb that is not an object at all, and for the
+    pre-piece-2 seal whose artifact has no `rendered_body` key. **A key
+    present with a JSON `null` now answers `None` too, where the old
+    `"rendered_body" not in artifact` let it through** — it went on to
+    `artifact_hash`, which called `.encode()` on it and died as
+    an `AttributeError` rather than as this named refusal. Strictly a refusal
+    where there was a crash; nothing that used to send stops sending.
+    """
+    if not isinstance(artifact, dict):
+        return None
+    return artifact.get("rendered_body")
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
@@ -644,12 +682,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             "named human signed (D-086 (2)), and there is no generic "
             "line to fall back to")
     artifact, rendering_hash, *own_content = sealed
-    if not isinstance(artifact, dict) or "rendered_body" not in artifact:
-        raise ValueError(
-            f"notice {notice_id!r}'s approval carries no signed rendered "
-            "body (a seal from before D-086 piece 2): its words were "
-            "never signed, so it does not send — re-approval through the "
-            "fresh gate is the lawful path, never a generic line")
+    if signed_words(artifact) is None:
+        raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
     if artifact_hash(artifact) != bytes(rendering_hash):
         raise ValueError(
             f"notice {notice_id!r}'s stored artifact does not match its "

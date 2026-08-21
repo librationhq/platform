@@ -66,6 +66,20 @@ export type Confession = {
   corrected_literal: string | null
   corrected_at: string | null
 }
+/** **WHAT THIS NOTICE ACTUALLY SAYS, AND WHERE THE READ GOT IT** (D-086
+ *  piece 3). `source` is not decoration: `signed_artifact` means these are
+ *  the bytes a named human signed and the wire will send
+ *  (`notify/send.py::_drive_queued` reads the same field of the same
+ *  artifact); `notice_columns` means nothing has been signed yet and the
+ *  body was rendered from the notice's own frozen selection. `body` and
+ *  `refusal` are exclusive — where there are no lawful words the read
+ *  carries the raiser's own sentence rather than a blank. */
+export type NoticeWords = {
+  source: 'signed_artifact' | 'notice_columns'
+  body: string | null
+  refusal: string | null
+  instruction: string | null
+}
 export type CardNotice = {
   notice_id: string
   state: string
@@ -81,6 +95,7 @@ export type CardNotice = {
   recipient_count: number | null
   deliveries: DeliveryRung[]
   confession: Confession | null
+  words: NoticeWords
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -468,6 +483,40 @@ function SignPanel(
       </div>
       {/* A44 sign:title · A44-RAT 2026-08-16 */}
       <h4>Approve this notice</h4>
+
+      {/* **§5.3's DRAFT WELL — THE PART OF "YOU APPROVE WHAT YOU ARE LOOKING
+          AT" THE SURFACE COULD NOT KEEP** (§11-A44's F-D: *"§5.3's fixed
+          order is kicker → title → DRAFT WELL → terms → action row, AND
+          THERE IS NO DRAFT WELL"*). It sits exactly there, in that order,
+          which is where the locked candidate draws it (L297, and again at
+          L390 inside the act panel of the second screen).
+
+          **IT RENDERS NO SENTENCE OF ITS OWN, and that is the law rather
+          than the layout.** The only text inside it is the notice's own
+          body: this component holds one expression container and two
+          typographic quotes, and every word inside comes off the wire. The
+          founder's ratified template supplies what a member reads; the one
+          clause that is not his is the operator's typed instruction, which a
+          NAMED HUMAN wrote. Nothing here composes prose, and nothing here
+          re-renders — where an approval exists the read hands back the
+          SIGNED bytes (source `signed_artifact`) and this well shows them
+          unchanged.
+
+          The quotes are §5.3's own — *"in typographic quotes … the machine's
+          proposed words, visibly not yet the operator's"* — and they are
+          drawn INSIDE the well at L297. */}
+      {n.words.body !== null ? (
+        <div className="well draftwell">“{n.words.body}”</div>
+      ) : (
+        // NEVER A SILENT BLANK. A notice whose words will not render is a
+        // notice nobody can sign — `record_approval` renders at the
+        // signature and refuses the same case — so the reason is carried
+        // here, in the SERVER's own sentence, in the amber the panel already
+        // uses for a limit the machine is admitting (Voice 3). No sentence
+        // of this surface's own: `.terms b.warn` is the existing atom and
+        // the words are the raiser's.
+        <p className="terms"><b className="warn">{n.words.refusal}</b></p>
+      )}
 
       {/* §5.3's TERMS — the send's truth before the button, and an explicit
           statement of the parts this seat cannot state rather than a silently
