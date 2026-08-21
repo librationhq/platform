@@ -424,6 +424,134 @@ class ConsoleContrastLedgerTest(unittest.TestCase):
                 "the token moved or the alpha compositing stopped happening")
 
 
+#: DESIGN.md §7.5's two DRAWN clocks, by the names
+#: `test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws` pins to
+#: `--dur-hold-sign` and `--dur-freeze-throw`. A console act's timer takes one
+#: of these two identifiers and nothing else — that is what makes the clock
+#: guard's hold on the CONSTANT a hold on the ACT.
+DRAWN_CLOCKS = ("HOLD_MS", "FREEZE_HOLD_MS")
+
+#: The act-site `setTimeout(` calls this guard must find, per component —
+#: FLOORS, because a scan that matched nothing passes exactly like one that
+#: matched, and the tokenizer below is the kind of code that can go quietly
+#: deaf. If a lawful new act arrives, raise its floor in the same commit.
+ACT_CLOCK_SITES = {"CaseRoom.tsx": 2, "ConsoleShell.tsx": 1,
+                   "Escalations.tsx": 1, "Quarantine.tsx": 1}
+
+
+def _mask_noncode(src: str) -> str:
+    """`src` with every comment, string, template literal and regex literal
+    replaced by SPACES of the same length (newlines kept, so offsets and line
+    numbers both survive).
+
+    **WHY A LEXER AND NOT A PAREN-WALK.** The guard below has to find the
+    matching `)` of a `setTimeout(` call and split its arguments on top-level
+    commas. Over raw text, a single string argument carrying `,` or `)` —
+    `setTimeout(() => log('a, b)'), 1)` — closes the call early and hands the
+    guard the wrong token, which is a kill switch that reads green. Blanking
+    the non-code first makes the walk a walk over CODE, and a string delay
+    (`setTimeout(commit, '900')`) collapses to nothing, which the guard then
+    refuses by name rather than mistaking for a constant.
+
+    Two deliberate ceilings, stated rather than glossed: a `${…}` hole in a
+    template literal is blanked WITH its template (no console act's clock
+    lives in one, and the site floors above go RED if one ever hides there),
+    and `/` after `<` is read as a JSX closing tag rather than a regex, which
+    is what `.tsx` actually means by it.
+    """
+    out = list(src)
+    n = len(src)
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, min(b, n)):
+            if out[k] != "\n":
+                out[k] = " "
+
+    i, prev = 0, ""
+    while i < n:
+        c = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j); i = j; continue
+        if c == "/" and nxt == "*":
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j); i = j; continue
+        if c in "'\"":
+            j = i + 1
+            while j < n and src[j] != c and src[j] != "\n":
+                j += 2 if src[j] == "\\" else 1
+            j = min(j + 1, n)
+            blank(i, j); i, prev = j, c; continue
+        if c == "`":
+            j, depth = i + 1, 0
+            while j < n:
+                ch = src[j]
+                if ch == "\\":
+                    j += 2; continue
+                if ch == "$" and j + 1 < n and src[j + 1] == "{":
+                    depth += 1; j += 2; continue
+                if ch == "}" and depth:
+                    depth -= 1; j += 1; continue
+                if ch == "`" and not depth:
+                    break
+                j += 1
+            j = min(j + 1, n)
+            blank(i, j); i, prev = j, c; continue
+        # A regex literal can only START where a value can — never after an
+        # identifier, a literal, a closing bracket, or a JSX `<`.
+        if (c == "/" and prev not in ")]}`'\"<"
+                and not (prev.isalnum() or prev in "_$")):
+            j, in_class = i + 1, False
+            while j < n:
+                ch = src[j]
+                if ch == "\\":
+                    j += 2; continue
+                if ch == "\n":
+                    j = -1; break          # unterminated: it was division
+                if ch == "[":
+                    in_class = True
+                elif ch == "]":
+                    in_class = False
+                elif ch == "/" and not in_class:
+                    break
+                j += 1
+            if j > 0 and j < n:
+                blank(i, j + 1); i, prev = j + 1, "/"; continue
+        if not c.isspace():
+            prev = c
+        i += 1
+    return "".join(out)
+
+
+def _settimeout_delays(src: str):
+    """`(line_number, delay_source)` for every real `setTimeout(` call in
+    `src` — the delay being the call's SECOND argument, which is what
+    `setTimeout` means by a delay (a third argument is passed on to the
+    callback and is not a clock at all). `None` where the call names no
+    second argument, which is a clock of zero written as an omission."""
+    masked = _mask_noncode(src)
+    for m in re.finditer(r"\bsetTimeout\s*\(", masked):
+        i, depth = m.end(), 1
+        while i < len(masked) and depth:
+            depth += {"(": 1, ")": -1}.get(masked[i], 0)
+            i += 1
+        call = masked[m.end():i - 1]
+        args, depth, start = [], 0, 0
+        for j, ch in enumerate(call):
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                args.append(call[start:j]); start = j + 1
+        args.append(call[start:])
+        delay = args[1].strip() if len(args) > 1 else None
+        yield src.count("\n", 0, m.start()) + 1, delay
+
+
 class ConsoleTokenDisciplineTest(unittest.TestCase):
     """DESIGN.md §2 (one home of colour), §3.1 (two voices), §3.2 (ladder)."""
 
@@ -739,30 +867,65 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         in a setTimeout the CSS scan never reads — `setTimeout(commit, 1)`
         beside an untouched FREEZE_HOLD_MS shipped a 1ms kill switch fully
         green. LAW: a console act's timer takes a NAMED constant, never a
-        numeric literal (the constant is what the drawn-clock guards hold)."""
-        for tsx in sorted(CONSOLE_DIR.glob("*.tsx")):
-            src = tsx.read_text()
-            for m in re.finditer(r"setTimeout\s*\(", src):
-                # walk to the matching close-paren (arrow bodies carry commas)
-                i, depth = m.end(), 1
-                while i < len(src) and depth:
-                    depth += {"(": 1, ")": -1}.get(src[i], 0)
-                    i += 1
-                call = src[m.end():i - 1]
-                # the delay is the LAST top-level comma-separated token
-                d, last = 0, 0
-                for j, ch in enumerate(call):
-                    if ch in "([{":
-                        d += 1
-                    elif ch in ")]}":
-                        d -= 1
-                    elif ch == "," and d == 0:
-                        last = j + 1
-                delay = call[last:].strip()
-                if delay.isdigit():
-                    self.fail(f"{tsx.name}: setTimeout with the numeric "
-                              f"literal {delay} — an act's clock must be a "
-                              f"named constant the drawn-clock guards hold")
+        numeric literal (the constant is what the drawn-clock guards hold).
+
+        **RE-GRADED 2026-08-21, NEVER LOOSENED (E19.7). THE OLD EXPECTATION
+        WAS `delay.isdigit()`** — a bare decimal, over a raw-text paren-walk,
+        over a NON-RECURSIVE `*.tsx` glob. The 2026-08-21 re-door's F1 drove
+        ten spellings of one millisecond straight through it: `1e0`, `0x1`,
+        `1_0`, `1.0`, `+1`, `FREEZE_HOLD_MS * 0`, a `const FAST = 1` two lines
+        up, a trailing comma, and a string argument carrying `,` or `)` that
+        closed the call early and handed the walk the wrong token. Ten green
+        kill switches on the gravest control in the product, and none of them
+        is exotic — `1.0` is what a hand writes without thinking.
+
+        A denylist of spellings is exactly as current as the last person who
+        remembered to extend it, so the law is now the one this guard's own
+        message always stated, held STRUCTURALLY: **the delay must BE one of
+        the drawn clocks by name.** `setTimeout(commit, X)` where X is not
+        `HOLD_MS` or `FREEZE_HOLD_MS` goes RED naming file:line, whatever X
+        spells — arithmetic on a real constant included, because
+        `FREEZE_HOLD_MS * 0` is a 0ms act wearing the drawn clock's name.
+
+        **AND OVER `.ts` AND SUBDIRECTORIES TOO** (`rglob`), because a
+        non-recursive `*.tsx` glob is a guard with a documented way around it.
+
+        THE ONE TIER, NAMED RATHER THAN SLIPPED IN: a `*.test.tsx` file may
+        write `HOLD_MS + 120` — a harness WAIT measured off the drawn clock,
+        not an act's clock, and nothing it does ships. It is still held to
+        REFERENCING a drawn clock, so `setTimeout(r, 50)` in a test — a wait
+        that would silently stop tracking the ceremony it is waiting for — is
+        as RED as it is in a component.
+        """
+        seen = {}
+        for path in sorted(set(list(CONSOLE_DIR.rglob("*.ts"))
+                               + list(CONSOLE_DIR.rglob("*.tsx")))):
+            act = not path.name.endswith((".test.ts", ".test.tsx"))
+            for line, delay in _settimeout_delays(path.read_text()):
+                seen[path.name] = seen.get(path.name, 0) + 1
+                where = f"{path.relative_to(REPO)}:{line}"
+                if act:
+                    self.assertIn(
+                        delay, DRAWN_CLOCKS,
+                        f"{where}: setTimeout commits after {delay!r} — an "
+                        f"act's clock must be a named constant the "
+                        f"drawn-clock guards hold, spelled EXACTLY as one of "
+                        f"{DRAWN_CLOCKS} and never computed from one")
+                else:
+                    self.assertRegex(
+                        delay or "", r"\b(?:%s)\b" % "|".join(DRAWN_CLOCKS),
+                        f"{where}: a harness wait of {delay!r} names no drawn "
+                        f"clock — a test that waits on a hard number stops "
+                        f"tracking the ceremony it is waiting for")
+        # A scan that matched nothing passes exactly like one that matched,
+        # and the lexer above is exactly the kind of code that goes quietly
+        # deaf. Each act surface's call count is FLOORED at what it writes.
+        for name, floor in ACT_CLOCK_SITES.items():
+            self.assertGreaterEqual(
+                seen.get(name, 0), floor,
+                f"{name} shows {seen.get(name, 0)} setTimeout call(s) to this "
+                f"guard and writes {floor} — either an act lost its clock or "
+                f"the lexer stopped seeing one, and both read GREEN here")
 
     def test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE(self):
         """**C5-8's ONE REAL DECISION, MADE MACHINE-CHECKABLE** (the fifth

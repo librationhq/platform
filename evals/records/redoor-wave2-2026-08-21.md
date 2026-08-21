@@ -1,0 +1,44 @@
+# RE-DOOR WAVE 2 — verdicts (2026-08-21)
+
+## 8104377 — A DESTROYED REPORT CAN BE SEEN, AND PUT BACK BY A NAMED HAND (C4-3 quarantine read + readmit) — RETRO-REFUSE
+- 18/19 named sabotages RED; #7 (lexicon-decides-again) VACUOUS (intake_report floors upward regardless); #16 bites for a false reason (RLS never binds — the app is superuser).
+- **F-1 P2 — the readmit CAS is per-quarantine-ROW, not per-REPORT: `_drain_locked`'s poison arm releases the SKIP LOCKED claim on rollback then writes the dead-letter in a fresh txn → two concurrent drainers file TWO rows for one overflow row; both readmittable, both 200/admitted; one person's report = two desk cards, no 409. Demonstrated deterministically. LIVE on main (except-arm + CAS byte-identical; Quarantine.tsx now shows both rows). Cargo.** (honest close: a partial unique on staging_quarantine per source overflow row WHERE reconciled_at IS NULL — or the dead-letter written inside the claiming txn; maker proposes, door adjudicates.)
+- F-3 P3 — U+200B-only reason accepted end-to-end — **CLOSED by D-105 (has_visible_character + 0107 CHECKs on reconciled_by/reason).**
+- F-2 P3 — quarantine_read.py:84 "unset app.tenant_id would return EMPTY" false (superuser, bypassrls); witness's named failure mode does not exist. OPEN.
+- F-4 P3 — worked example claims `authenticated_member` — impossible (only `unverified` is damped). OPEN.
+- F-5 P3 — writer line cites off by 9 / parent's numbers. OPEN.
+- F-6 P3 — "SEVEN acting routes" = eight (freeze/lift omitted); "sixth time" = seventh (ConfessIn). OPEN.
+- F-7 P3 — `"spine.intake_overflow"` marker duplicated read vs act, unpinned. OPEN.
+- F-8 P3 — vacuous named sabotage (#7). OPEN (docstring).
+- F-9 P3 — `_OPEN` has no LIMIT (the module's own neighbour rule); now feeds a real screen. OPEN.
+
+## 49fc603 — THE LOOP EARNS ITS ENTRY CONDITIONS (ARC-gamma: export gated · fold deterministic · sweep scoped) — RETRO-REFUSE (record); behaviour sound
+- 6/6 witnesses RED under their named sabotage (export gate · positive control · flat-refusal re-grade · fold ORDER BY revert · campus-wide raise · signed-out link); 14 modules + db-apply green at the sha.
+- **F-01 P1 (RECORD) — session.py:38 "a person's ref is served to a witnessed seat or to nobody" + DESIGN.md §11-A26 "AN ABSOLUTE ACROSS THE ROUTER" are FALSE, measured cookieless: GET /api/console/queue → 200 (ungated; serves card_id) → GET /cards/<id>/ledger → 200 with `actor_ref` = the reporter's own contact (intake.py:114 → fold.py:85 → ledger.py:245). The leak is the DECLARED T0 posture ("sibling reads stay open … the founder's queue carries the question"); the ABSOLUTE is this commit's. LIVE. Cargo = the record half (scope the absolute to the export; name the open reads and the open question). THE GATING = HIS FORK (the C2-3 class extended to ledger+queue) — batch for his sitting with the measured path.**
+- F-02 P2 — escalation_read.py:79-82 still states the opposite of :78 (export "NOT aggregate-only… its route flags it") — self-contradiction within four lines. LIVE. Cargo.
+- F-03 P2 — fix_plan.md live-state row still says the export is UNAUTHENTICATED (:11745). LIVE. Cargo (correction as event).
+- F-04 P2 — 0096/fold.py name ONE producer of the multi-event-txn defect; lifecycle.py::_end_notice is a second (reverse order, same defect; cured by 0096 but unrecorded). LIVE. Cargo (record).
+- F-05 P2 — `_high_need`'s refused persons have NO surface: no worker calls derive_unreached; /escalations reads restore_reach_tasks only (a refused person gets no row); REHEARSAL.md's reader prints the ref with a blank reason. The loud raise became a log line nothing reads. LIVE. Cargo (a surface or an honest record) — may be a FORK (design).
+- F-06 P3 — vitest is outside the oracle's success condition (GATES = canon-pins · spine-statespec · db-apply; shards glob test*.py only) — the C2-3 frontend witness never runs in the gate. LIVE. **Important: consider adding a vitest gate-check (run_evals GATE_CHECKS) — a machinery change; the hand's width? The oracle's GATES list is §22-sealed text → founder act. Batch.**
+- F-07/F-08/F-09 P3 — "never touches the database" not exact (session.py:258 reads operators); "no triggers in any case" (RI triggers + event trigger); asymmetric `refused` key. LIVE.
+- F-10 P3 — the disclosure named no door (the docket's own reason).
+
+## 8a3839d — THE RECORD PROVES IT CANNOT BE REWRITTEN (C4-4 .sql sweep) — RETRO-REFUSE; **TWO P1s LIVE**
+- 10/10 named sabotages RED, each isolated; sha green claim honest.
+- **F1 P1 — `_MIN_INSERT_ONLY_TABLES = 18` / `_MIN_TRIGGERS = 45` are FLOORS over a DERIVED class: drop `card_merkle_insert_only` + `checkpoints_insert_only` (the commit's own gravest finding) → UPDATE/DELETE ACCEPTED at rest, all 5 witnesses + test_migrations GREEN (L6 marks the SHAPE `DROP TRIGGER`, not the object). LIVE AND WORSE: class = 23 tables / 63 ENABLE ALWAYS on main, floors still 18/45 → 5 tables of slack. Cargo: PIN THE CLASS BY NAME (the set of insert-only tables + the trigger census as a set), floors kept as E19.7 re-grade.** test_schema_immutability.py:119-120.
+- **F2 P1 — totality guards extract words with `ARRAY\[(.*?)\]`: a widening spelled `OR col = 'zz'` outside the array is invisible; HARM proved: row sealed with verification_tier='zz_sweep_probe' under a GREEN suite. Hits `_channel_words` (test_damper.py:1748, the source_channel P1's own guard), the tier guard, and the ai_runs.step guard (test_understand.py:285). LIVE. Cargo: parse EVERY quoted literal in the CHECK's full expression (pg_get_constraintdef) and assert the CHECK's shape is exactly the ANY(ARRAY) form with no OR/other predicate.**
+- F4 P2 — test_session_oidc.py:600 docstring claims `bcrypt.checkpw` + plaintext-at-rest loginable; tree uses pgcrypto `crypt()` (session.py:594) and plaintext-at-rest FAILS CLOSED. LIVE. Cargo (record).
+- F3 P3 — replica-leg assertRaises without msg= (names no table). F5 "nine"→10. F6 "twenty-one shapes"→19. F7 fix_plan "+280"→+629. F8 fix_plan:1711 mangled duplicated heading. F9 "PostgreSQL 18.4" vs floating pg18 (18.6). F10 "twenty-one UPDATE"→17. All LIVE; record honesty.
+
+## c9f0232 — HIS VOICE ON THE SCREENS, AND A MIND THAT CAN SAY I DON'T KNOW (A35 ratification sitting + two mind seams) — RETRO-REFUSE
+- 16/16 added witnesses RED under their named sabotage; non-redundancy of the two PII legs verified both directions; the parse wall, cause allowlist, prose-never-staged, breaker all HOLD under attack.
+- **F1 P0 AT THE SHA — the commit's own witness module was RED at its own sha (DESIGN.md's §11-A35 register never updated; the ratified-cite↔register guard had never passed; "oracle-gated chain" green claim FALSE) — CURED at d672168 ("repairing my own false green", the MX-06 class). Not cargo; history.**
+- F2 P2 — `parse_lexicon` ends an entry's block at the NEXT entry's start, so a neighbour's leading `A35-RAT` comment satisfies an uncited sentence's authority check (driven GREEN on main at test_console_lexicon.py:348). LIVE. Cargo.
+- F3 P2 — the `??` "second home" guard is a first-character test: `?? d.state + '…'`, `?? (\`…\`)`, and a ternary sibling all pass; 8 sites on main vs floor/message 7 and `>=` lets a surface silently lose a read. LIVE (:842/:858). Cargo.
+- F4 P2 — lexicon.ts:42 "every word the four built slots can render now speaks in his voice" — false (notice.dispatched renders raw by the same commit's own test; 72 event words + 5 delivery + 2 channel null). LIVE. Cargo (prose).
+- F5 P3 — spend-ceiling path hands the card-so-far builder `{}` (KeyError 'u2' at the sha; on main render_card_so_far tolerates {} but nothing guards that tolerance). LIVE. Cargo (witness).
+- **F6 P3→(hand grades P2) — `_round_prompts` hands the builder LIVE MUTABLE already-sealed claim objects (`dict(claims)` shallow; `_STRICT` not frozen); `_gated`/`_needs_an_operator`/`causes` computed AFTER the seal from the same objects → a buggy builder can make the ROUTE disagree with the unerasable RECORD. LIVE (pipeline.py:1148, now production-wired). Cargo: freeze the claim models (`frozen=True`) or pass deep copies; witness: a mutating builder must not move the route.**
+- F7 P3 — "four surfaces" vs 5 globbed / 3 with `??`. LIVE.
+
+## WAVE 2 SUMMARY
+4/4 RETRO-REFUSE; behaviour sound in all four; one P0 at a sha (cured 08-14, the false-green class). **LIVE P1s: 8a3839d F1 (immutable-at-rest class guarded by a FLOOR; 5 tables of slack on main) · 8a3839d F2 (vocabulary guards read the ARRAY fragment; an OR-widening seals an unknown tier green) · 49fc603 F-01 (record half: the false absolute; the GATING is HIS FORK).** P2 cargo: 8104377 F-1 (two dead-letters → two desk cards) · 49fc603 F-02/F-03/F-04/F-05 · 8a3839d F4 · c9f0232 F2/F3/F4/F6. FORKS for his sitting: gate ledger+queue (C2-3 class) · vitest into the oracle (§22 GATES = founder act) · F-05 refused persons' surface.

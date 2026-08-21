@@ -104,6 +104,34 @@ DELIBERATELY_RAW = {
     "urgency:critical": (331, 426, 476),
 }
 
+#: **HIS EIGHT DRAWN SENTENCES, PINNED BY TEXT** — the same law
+#: `DELIBERATELY_RAW` uses, and the residual the lexicon cure left open.
+#:
+#: `cite_refusal` proves a sentence is ON the line it cites. It cannot prove
+#: it is THE sentence: `'event:report.received'` cites L426, whose text reads
+#: *"Case opened — gas odor, …"*, so swapping his headline `Case opened` for
+#: `gas odor` passes all three clauses — same line, real English, not another
+#: registry's literal, whole-word-bounded — and the ledger's headline would
+#: then read a phrase he wrote as a DETAIL wearing his authority as a NAME.
+#: Every drawn cite has that shape; a line long enough to be worth citing is
+#: long enough to donate a second phrase.
+#:
+#: So the drawn map is pinned the way the raw words are: BY NAME, WITH ITS
+#: TEXT AND ITS CITE. `cite_refusal` still runs over every one of them —
+#: this pin is the second lock, not a replacement — and a sentence that
+#: changes moves BOTH, which is what makes a change deliberate rather than
+#: silent. A ninth drawn sentence is a new row here, with its L-number.
+DRAWN = {
+    "event:correction.issued": ("Correction issued", "L438"),
+    "event:notice.resolved": ("Notice ended", "L430"),
+    "event:report.received": ("Case opened", "L426"),
+    "notice_state:pending_approval": ("awaiting signature", "L295, L339, L465"),
+    "delivery:endpoint_suppressed": ("they texted STOP — honored ahead of the roster", "L355"),
+    "channel:email": ("email", "L300, L467"),
+    "channel:sms": ("SMS", "L300, L393, L467"),
+    "channel:voice": ("voice", "L393"),
+}
+
 #: The founder's ratification cite. The A35 sheet returned FULLY RULED on
 #: 2026-08-14 — 16 candidates ratified as drafted, the 2 already-live
 #: build-authored sentences ratified unchanged, 2 words ruled RAW as an axis,
@@ -619,6 +647,39 @@ class TheSentencesAreHis(unittest.TestCase):
             f"stopped citing a line is one nobody is checking: "
             f"{sorted(sentences)}")
 
+    def test_the_DRAWN_sentences_are_HIS_EXACT_WORDS_and_no_other(self):
+        """**THE SECOND LOCK ON HIS AUTHORITY** — the residual `cite_refusal`
+        cannot close from where it stands.
+
+        That predicate asks whether a sentence is ON the line it cites. This
+        asks whether it is THE sentence. The gap between the two is one
+        substitution wide: `'event:report.received': 'gas odor'` cited to L426
+        passes all three clauses — his own line, his own words, whole-word
+        bounded, no other registry's literal — and the ledger headline would
+        read the DETAIL of an incident where the NAME of the act belongs.
+
+        The map's L-cited entries are held to `DRAWN`, key for key and
+        character for character, INCLUDING the cite. A drawn sentence that
+        changes moves both, in one act, by a hand that meant to."""
+        answers, blocks = parse_lexicon()
+        mine = build_authored()
+        on_map = {}
+        for key, has_sentence in answers.items():
+            if not has_sentence or key in mine:
+                continue
+            cites = ", ".join(f"L{n}" for n in
+                              re.findall(r"L(\d{2,3})", blocks[key]))
+            if not cites:
+                continue
+            said = re.search(r"':\s*'([^']*)'", blocks[key]).group(1)
+            on_map[key] = (said, cites)
+        self.assertEqual(
+            on_map, DRAWN,
+            "the DRAWN map moved. Every sentence here is the founder's, "
+            "verbatim, with the line of the locked candidate it came from — "
+            "and a fragment of a cited line is not the sentence he wrote, "
+            "however truly that line carries it")
+
     def test_the_authority_check_REFUSES_a_fragment_of_the_cited_line(self):
         """**THE P1, PLANTED AND REFUSED — IN MEMORY, NEVER ON THE MAP.**
 
@@ -814,6 +875,28 @@ class TheRegisterAgreesWithTheMap(unittest.TestCase):
             f"{sorted(set(listed) ^ (cited | set(RULED_RAW)))}")
 
 
+def _without_key_and_chan(line: str) -> str:
+    """`line` with its React `key={…}` attribute and its `chan(d.channel)`
+    calls CUT OUT — brace- and paren-balanced, because both hold a template
+    (`key={`${d.channel}-${d.state}`}`) and a naive `[^}]*` stops at the wrong
+    brace. What is left is the part of the line a PERSON reads."""
+    out, i, n = [], 0, len(line)
+    while i < n:
+        for opener, close in (("key={", "}"), ("chan(", ")")):
+            if line.startswith(opener, i):
+                j, depth = i + len(opener), 1
+                pair = {"{": ("{", "}"), "(": ("(", ")")}[opener[-1]]
+                while j < n and depth:
+                    depth += {pair[0]: 1, pair[1]: -1}.get(line[j], 0)
+                    j += 1
+                i = j
+                break
+        else:
+            out.append(line[i])
+            i += 1
+    return "".join(out)
+
+
 class TheMapIsTheOnlyHome(unittest.TestCase):
     """R8's other half: no second home for a wire word's human sentence.
 
@@ -878,6 +961,18 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
         source only through `chan(` — or inside a React `key=`, which is
         identity for the reconciler and never a word a person reads.
 
+        **THE TWO EXEMPTIONS ARE CUT OUT OF THE LINE, NOT APPLIED TO IT
+        (2026-08-21, the lexicon cure's residual (b)).** They used to be
+        LINE-SCOPED — `"chan(" in line or "key=" in line` — so one line
+        carrying both a lawful key and a raw read passed on the key's
+        account: `key={...}>{`sent on ${d.channel}`}` is a single line with
+        `key=` in it and a raw channel rendered in a human slot beside it,
+        which is the very defect this guard was written for, wearing the
+        guard's own exemption. Now the `key={…}` attribute (brace-balanced,
+        because its value is a template holding `${d.channel}`) and the
+        `chan(d.channel)` call are REMOVED from the line, and what remains
+        may not mention the field at all.
+
         **THE CEILING, NAMED.** This is `d.channel` and not every wire field,
         because the sibling field is `d.state` and the drawings RULE it raw in
         two slots: `.prov`'s tier line is the mono machine voice he fills with
@@ -893,8 +988,8 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
                 if "d.channel" not in line:
                     continue
                 seen += 1
-                self.assertTrue(
-                    "chan(" in line or "key=" in line,
+                self.assertNotIn(
+                    "d.channel", _without_key_and_chan(line),
                     f"{path.name}:{i} renders the delivery row's CHANNEL "
                     "without asking the lexicon. `chan()` is the one home for "
                     "that word (his `SMS`, `email`, `voice` — L300/L393/L467), "

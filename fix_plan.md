@@ -413,6 +413,48 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-109 · WAVE-1 CARGO LANDS (ten cures), WAVE 2 FILES (four doors), AND
+> THE GRAVEST SWITCH'S RECORD MAY NOT REVERSE ITSELF (2026-08-21; this
+> landing's own commit; merges under THE HANDOFF on CI green).** **THE TEN:**
+> freeze F1 the setTimeout guard is a LEXER (twelve spellings RED naming
+> file:line; rglob *.ts/*.tsx; the delay must BE the drawn constant) · F2 the
+> direction flag witnessed (platform-frozen + campus-open → the face offers
+> THROW; the maker corrected the brief's swap spelling by measurement) · F3
+> the race arm reached THROUGH THE ROUTE (re-pointing the except clause
+> shows the hidden 500) · rehearsal P2-1 the "41" pinned as the measured
+> multiset 47 + a CORRECTION beneath the sentence · P2-2 both STOP halves
+> witnessed alone · escalation R-2 three reader declarations → truth (the
+> existing per-column witness adjudicated STRONGER than the brief's) ·
+> **F4b the bidi-override class at BOTH layers: `_CONTROL` + migration 0109
+> (`CREATE OR REPLACE spine.is_visible_text`, clause (2) refuses an override
+> inside a visible value; the ten constraints follow by name; apply-time scan
+> refuses a reversing stored row; bidi MARKS admitted; the defect driven on
+> the shipped chain first). THE DOOR'S WIDTH ADJUDICATION: inside the hand —
+> against 0107's own parked paragraph on four marks (class · conflict · cost:
+> the parked change's named witness `sealed_exactly_as_typed` GREEN before
+> and after · procedure).** Lexicon residuals ×3 (drawn sentences pinned by
+> text+cite · brace-balanced strip · the !important reader). E19.7 +3/−0.
+> Oracle GREEN; harness GREEN w/ 0109. **Door: CONFIRM first read.**
+> **WAVE 2 (record `evals/records/redoor-wave2-2026-08-21.md`):** 49fc603 ·
+> 8104377 · 8a3839d · c9f0232 — 4/4 RETRO-REFUSE, behaviour sound; a P0 at
+> c9f0232's sha (its own witness module red; cured 08-14 as the false-green
+> class). **LIVE P1s → CARGO-2 (next):** 8a3839d F1 the immutable-at-rest
+> class guarded by a FLOOR (`>= 18` vs 23 tables; drop two triggers, suite
+> green) · 8a3839d F2 vocabulary guards read the `ARRAY[…]` fragment (an
+> `OR col='x'` widening seals an unknown tier green) · 49fc603 F-01 the
+> record's false ABSOLUTE ("a person's ref is served to a witnessed seat or
+> to nobody" — the ungated queue→ledger serves reporter contact under the
+> DECLARED T0 posture; record half cargo). P2s: 8104377 F-1 two dead-letters
+> for one report → two desk cards · 49fc603 F-02..F-05 · 8a3839d F4 · c9f0232
+> F2/F3/F4/F6 (sealed claims handed mutable to the prompt builder).
+> **FORKS FOR HIS SITTING (batched; none acted):** gate the ledger + queue
+> behind the session (the C2-3 class extended — a DECLARED POSTURE change) ·
+> vitest into the oracle's GATES (§22 text = founder act) · a surface for
+> refused persons (F-05) · the served-model mismatch rule (D-107) · the
+> §5.1 first-progress budget (D-104) · the A46 tensions (D-103).
+> **NON-BLOCKING docketed:** the sibling clock guard's `*.tsx`-only glob
+> (one word) · console_api's "0107" cite → 0107+0109.
+>
 > **⚡⚡ D-108 · RE-DOOR WAVE 1 — FOUR LANDED COMMITS GET THE DOOR THEY
 > SHIPPED WITHOUT, AND THE FIRST LIVE P1 IS CURED: HIS SENTENCES STOP BEING
 > FORGEABLE (2026-08-21; this landing's own commit; merges under THE HANDOFF
@@ -2162,6 +2204,21 @@ sorted; checked items are pruned once their proof is in the record.*
 > corrected from the live screens). FOUR ORGAN GAPS named plainly:
 > understand · assess/draft · dispatch-worker · confession have NO
 > route — the honest next-surfaces list for the pilot.
+>
+> **⚠ CORRECTION 2026-08-21 (an event, not an edit — the sentence above
+> stands as written).** *"fold→export→verify (41 events…)"* is WRONG BY
+> SIX: the standing witness ends in **47** sealed events, measured on two
+> independent runs at `a0551ce` and again at the sha this correction lands
+> on. Nothing anywhere asserted a count, so the number was free to be wrong
+> from the day it was written (2026-08-21 re-door, P2-1). It is now pinned
+> as a MULTISET in `test_full_loop_rehearsal.py` ⑩ — `SEALED_CHAIN`:
+> delivery.state_changed 16 · understand.step_completed 7 ·
+> delivery.endpoint_suppressed / impact.assessed / notice.approved /
+> notice.dispatched / notice.drafted / restore_reach.opened 3 each ·
+> correction.issued / report.received / restore_reach.resolved /
+> route.resolved / understand.abstained / understand.pipeline_completed 1
+> each = 47 — so the number cannot rot unnamed again, and a walk that loses
+> one act and gains another goes RED at the same total.
 >
 > **✅ R2 — THE FREEZE SWITCH LANDED (this commit, door ADMIT). §11-A7
 > CLOSED.** The gravest control is real at the fence: a route-thrown

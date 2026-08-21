@@ -119,6 +119,7 @@ at two values; the structural proof is that both reads go through
 `compose.NEWEST_SNAPSHOT`'s ONE `ORDER BY`, and
 `test_console_approve.py` holds it under live sabotage.
 """
+import collections
 import json
 import os
 import pathlib
@@ -229,6 +230,40 @@ def _generate_local_tsa(d):
         f.write("01\n")
 
 
+#: **THE SEALED CHAIN THIS WALK REALLY PRODUCES — MEASURED, NOT CLAIMED.**
+#:
+#: `fix_plan.md`'s R4b/c entry said the standing witness ends in *"41
+#: events"*. It ends in 47, and it always did: nothing anywhere asserted a
+#: count, so the number in the ledger was free to be wrong from the day it
+#: was written (the 2026-08-21 re-door's P2-1; the ledger carries a dated
+#: CORRECTION line beneath the sentence, because a correction is an event).
+#:
+#: **PINNED AS A MULTISET AND NOT AS A TOTAL**, so the number cannot rot
+#: unnamed: a walk that lost a `notice.approved` and gained a
+#: `delivery.state_changed` sums to 47 and is a different story. Every count
+#: here is a fact about the story above — three audiences carry the
+#: per-audience threes, the 16 delivery moves are the wire's own transitions,
+#: and the single `report.received` is the one incident this file walks.
+#: A lawful change to the walk moves these numbers; move them in the same act
+#: and say which organ moved.
+SEALED_CHAIN = {
+    "correction.issued": 1,
+    "delivery.endpoint_suppressed": 3,
+    "delivery.state_changed": 16,
+    "impact.assessed": 3,
+    "notice.approved": 3,
+    "notice.dispatched": 3,
+    "notice.drafted": 3,
+    "report.received": 1,
+    "restore_reach.opened": 3,
+    "restore_reach.resolved": 1,
+    "route.resolved": 1,
+    "understand.abstained": 1,
+    "understand.pipeline_completed": 1,
+    "understand.step_completed": 7,
+}
+
+
 class FullLoopRehearsal(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -319,6 +354,48 @@ class FullLoopRehearsal(unittest.TestCase):
                                         "body": "STOP"})
         assert stopped.status_code == 200, stopped.text
         assert stopped.json()["disposition"] == "consent", stopped.text
+        # **BOTH HALVES, ASSERTED — THE REPLY IS THE ANTI-ORACLE** (the
+        # 2026-08-21 re-door's P2-2). `_sms_consent` writes two rows for one
+        # STOP and the endpoint's reply is IDENTICAL either way, so dropping
+        # EITHER half left this whole walk green: the member-belief half was
+        # covered only by ⑤'s suppression (which the endpoint half also
+        # produces) and the endpoint half by nothing at all. A STOP that lands
+        # in one store and not the other is a consent act half-recorded — and
+        # the half that survives a roster sync that never saw the number is
+        # exactly the one nothing was holding.
+        with cls.conn.cursor() as cur:
+            # HALF 1 — the member's own belief, superseded THEN re-inserted:
+            # the live row for her number now says opted_out, and the
+            # superseded one beside it is the belief it replaced.
+            cur.execute(
+                "SELECT opted_out, source FROM spine.member_contacts WHERE "
+                "tenant_id = %s AND channel = 'sms' AND endpoint = %s AND "
+                "superseded_at IS NULL", (T1, EP[NADIA]))
+            live = cur.fetchall()
+            assert live == [(True, "member_sms_stop")], (
+                "the member-belief half of the STOP did not land: the live "
+                f"member_contacts row for her number reads {live!r} — a "
+                "consent act recorded in one store and not the other")
+            cur.execute(
+                "SELECT count(*) FROM spine.member_contacts WHERE "
+                "tenant_id = %s AND channel = 'sms' AND endpoint = %s AND "
+                "superseded_at IS NOT NULL", (T1, EP[NADIA]))
+            assert cur.fetchone()[0] == 1, (
+                "the STOP inserted a live opted-out row without SUPERSEDING "
+                "the belief it replaces — member_contacts is append-only and "
+                "the one-live index is what makes the mirror readable")
+            # HALF 2 — the ENDPOINT's own opt-out (Q-37), on the one table
+            # that can hold a STOP before we know whose number it is.
+            cur.execute(
+                "SELECT suppressed, source FROM spine.channel_suppressions "
+                "WHERE tenant_id = %s AND channel = 'sms' AND endpoint = %s "
+                "AND superseded_at IS NULL", (T1, EP[NADIA]))
+            sup = cur.fetchall()
+            assert sup == [(True, "sms_stop")], (
+                "the ENDPOINT-suppression half of the STOP did not land: "
+                f"channel_suppressions reads {sup!r}. This is the row a "
+                "later roster sync must still find, and the member mirror "
+                "cannot stand in for it")
         cls.tsa_dir = tempfile.mkdtemp(prefix="libration-rehearsal-tsa-")
         _generate_local_tsa(cls.tsa_dir)
         with open(os.path.join(cls.tsa_dir, "ca.crt"), "rb") as f:
@@ -845,6 +922,19 @@ class FullLoopRehearsal(unittest.TestCase):
         # wrong record.
         chain = [e["literal"] for e in
                  sorted(loaded["events"], key=lambda e: e["seq"])]
+        # THE COUNT IS PART OF THE CLAIM (the re-door's P2-1). A proof that
+        # verifies over a chain the walk did not actually produce is a green
+        # tick on the wrong record, and until this line the only thing holding
+        # the size of that record was a sentence in a ledger — which was
+        # wrong by six.
+        self.assertEqual(
+            dict(collections.Counter(chain)), SEALED_CHAIN,
+            "the walked incident's sealed chain is not the one this file "
+            "pins. Every count is a fact about the story above; if an organ "
+            "lawfully changed what it seals, move the pin in the same act "
+            "and say which organ moved")
+        self.assertEqual(len(chain), sum(SEALED_CHAIN.values()),
+                         "the pin and the chain disagree about the total")
         spine = ["report.received", "understand.pipeline_completed",
                  "route.resolved", "notice.approved", "notice.dispatched",
                  "correction.issued", "restore_reach.opened",

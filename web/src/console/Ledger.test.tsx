@@ -465,13 +465,27 @@ describe('axe — the necessary layer, never the sufficient one', () => {
 // override deleted, or out-specified again by a new rule — REDs here, and it
 // cannot be satisfied by putting the class back on.
 //
-// **THE CEILING, NAMED.** jsdom has no cascade resolver worth asking (its
-// `getComputedStyle` does not resolve `var()`, which is every family in this
-// system), so the cascade is computed HERE: specificity + source order over
-// the two sheets, with jsdom's own `matches()` doing the selector matching so
-// no combinator is re-implemented. `!important`, inline `style`, `@layer` and
-// `:where()` are not modelled — none appears in either sheet, and a rule that
-// reaches for one has to teach this reader about it in the same act.
+// **THE CEILING, NAMED — AND THE OLD WORDING OF IT WAS FALSE (corrected
+// 2026-08-21, the lexicon cure's residual (c)).** jsdom has no cascade
+// resolver worth asking (its `getComputedStyle` does not resolve `var()`,
+// which is every family in this system), so the cascade is computed HERE:
+// specificity + source order over the two sheets, with jsdom's own
+// `matches()` doing the selector matching so no combinator is
+// re-implemented. `!important`, inline `style`, `@layer` and `:where()` are
+// not modelled.
+//
+// This sentence used to say *"none appears in either sheet"*, and TWO DO:
+// `console-tokens.css:479-480` — `animation-duration: 1ms !important` and
+// `transition-duration: 1ms !important`, in the `prefers-reduced-motion`
+// block (§11-A10), where an `!important` is exactly right and has been there
+// since that block was written. Neither touches a FAMILY, which is the only
+// property this reader computes, so the model was sound and only the claim
+// about the sheets was wrong — the more dangerous half to leave standing,
+// because the next hand checks the claim, finds it false, and stops trusting
+// the ceiling. What is TRUE, and is now machine-held rather than asserted:
+// **no font-family declaration in either sheet carries `!important`**, and
+// `familySetBy` THROWS if one ever does, so the model cannot go quietly
+// wrong under a rule it does not understand.
 /** The sheets in `ConsoleShell.tsx`'s own import order — order is half of the
  *  cascade, and a witness that reads them in the wrong one proves the wrong
  *  thing. */
@@ -511,6 +525,17 @@ function specificity(sel: string): number {
 function familySetBy(body: string): string | null {
   let out: string | null = null
   for (const m of body.matchAll(/(?:^|;)\s*(font-family|font)\s*:([^;]+)/g)) {
+    // THE CEILING REFUSES TO BE EXCEEDED SILENTLY. This reader does not model
+    // `!important`, so a family that carried one would out-rank every rule
+    // below it in the real cascade and be scored here as an ordinary
+    // declaration — the witness would then prove the WRONG face, and
+    // pass while doing it.
+    if (/!\s*important/.test(m[2])) {
+      throw new Error(
+        `a font-family declaration carries !important (${m[2].trim()}). `
+        + 'This cascade reader does not model !important — teach it, or do '
+        + 'not reach for one. It may not score the rule as ordinary.')
+    }
     const vars = m[2].match(/var\(--[\w-]+\)/g)
     if (m[1] === 'font-family') out = m[2].trim()
     else if (vars) out = vars[vars.length - 1]

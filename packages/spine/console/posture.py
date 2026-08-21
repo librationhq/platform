@@ -49,10 +49,19 @@ refuses; a campus that has never thrown its switch has simply never thrown it.
 `postgres`, which is `rolsuper`/`rolbypassrls`, so the RLS policy on
 `tenant_send_freeze` does not bind on this path — `console/queue.py` measured
 exactly this and fixed it by dropping to a reduced role. That cure is not
-available here: `spine_console_reader` (migration 0015) holds named-column
-grants on the intake tables and predates these switch tables entirely, so it
-cannot read them at all. The tenant predicate is therefore explicit in every
-statement below, the same way the fence writes it.
+available here: `spine_console_reader` can reach EXACTLY THREE VIEWS —
+`console.queue`, `console.intake_backlog`, `console.card_evidence` — and
+neither `spine.send_policy` nor `spine.tenant_send_freeze` is among them, so
+it cannot read the switches at all. The tenant predicate is therefore
+explicit in every statement below, the same way the fence writes it.
+
+**RETIRED WORDING, NAMED** (corrected 2026-08-21, the re-door's R-2): this
+said the role *"(migration 0015) holds named-column grants on the intake
+tables"*. It held them for two migrations. **0017 revoked the reader's
+base-table reach entirely** (0017:70-71) and moved those grants to the
+DEFINER `spine_console_owner` (0017:60/65). The conclusion is unchanged and
+the premise was stale — which is the more dangerous half, because a hand
+reading it would go looking for a column grant to widen.
 """
 from __future__ import annotations
 
