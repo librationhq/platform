@@ -90,6 +90,46 @@ class ContractTest(unittest.TestCase):
                         rationale="x", confidence=0.5,
                         suggested_recipient_groups=smuggle)
 
+    def test_a_RECIPIENT_LIST_breach_seals_a_WORD_not_an_anonymous_failure(
+            self):
+        """**A §5.1 BREACH WAS SEALING `failure_kind=None` AND NO DETAIL**
+        (the re-door's WAVE-3 f89d4c7 F-5, worse than the commit named it).
+
+        `_groups_are_not_people` refuses a group that addresses a person —
+        the law enforced rather than asserted, and the witness above proves
+        it raises. But the raise reached `parse_response` as an ordinary
+        `ValidationError` and became `Abstained(cause="invalid_output",
+        detail="N field(s) off contract")` with **NO `failure_kind`** —
+        and its prose is withheld from the seal, so the unerasable row
+        recorded a recipient list in a U-step claim as an anonymous schema
+        failure with nothing to read. That is exactly what `failure_kind`
+        was minted to prevent; its two siblings in `pipeline.py` have had
+        their words all along.
+        """
+        for smuggle in (["j.okonkwo@example.edu"], ["+1-555-0142"]):
+            with self.subTest(smuggle):
+                out = parse_response("u8", {
+                    "rationale": "x", "confidence": 0.5,
+                    "affected_entities": [],
+                    "suggested_recipient_groups": smuggle})
+                self.assertEqual(out.cause, "invalid_output")
+                self.assertEqual(
+                    out.failure_kind, "recipient_list_in_a_claim",
+                    "a §5.1 recipient-list breach sealed as an anonymous "
+                    "schema failure — the row that can never be repaired "
+                    "carries no word for what actually happened")
+                self.assertNotIn(smuggle[0], out.detail or "",
+                                 "the smuggled bytes must not ride into "
+                                 "the row")
+        # THE CONTROL, AND IT IS WHAT KEEPS THE WORD MEANING SOMETHING: an
+        # ORDINARY shape failure on the very same field still seals the
+        # anonymous word. A validator this repo wrote refusing a LAW is
+        # not the same event as a wrong type, and the record says which.
+        plain = parse_response("u8", {"rationale": "x", "confidence": 0.5,
+                                      "suggested_recipient_groups": 5})
+        self.assertEqual(plain.cause, "invalid_output")
+        self.assertIsNone(plain.failure_kind)
+
     def test_u7_carries_all_TWELVE_of_the_committed_packet_fields(self):
         # D-047 §1: "Goal §4.4's TWELVE packet fields → §5.1 U7
         # (verbatim-faithful, ALL TWELVE, in order)". Carrying eight

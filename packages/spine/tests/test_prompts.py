@@ -52,6 +52,30 @@ from packages.spine.understand.contracts import (  # noqa: E402
     Abstained, STEPS, U1Relevance, U3Resolution, U5Duplicates)
 from packages.spine.understand.runs import Prompt  # noqa: E402
 
+#: "the caller said nothing" vs "the caller said no release" — a
+#: `None` graph release is a real answer (an unseeded campus), so the
+#: helper below needs a sentinel to tell the two apart.
+_UNSET = object()
+
+
+class _RollBack(Exception):
+    """Raised to unwind a control that must leave nothing behind."""
+
+
+def _first_listed_id(user_turn: str) -> str:
+    """The first `node_id` out of the campus list a prompt actually pasted.
+
+    `render_campus_list` writes `  <node_id> · <label>` under the release
+    id, so this reads what the MODEL was shown rather than what the test
+    thinks the campus is — which is the whole point of the witnesses that
+    use it.
+    """
+    for line in user_turn.splitlines():
+        if line.startswith("  ") and " · " in line:
+            return line.strip().split(" · ", 1)[0]
+    raise AssertionError("the prompt pasted no campus list at all")
+
+
 T = db_util.TENANT
 REPO = pathlib.Path(__file__).resolve().parents[3]
 SHEET = REPO / "PROMPTS_RATIFICATION.md"
@@ -399,9 +423,12 @@ class ThePromptsAreAssembled(unittest.TestCase):
                  "using a\nwheelchair is waiting on the third floor."))
         return card
 
-    def _build(self, step, card_so_far=None):
+    def _build(self, step, card_so_far=None, graph_release=_UNSET):
+        if graph_release is _UNSET:
+            graph_release = P.graph_release_in_force(self.conn)
         return P.prompts_for(self.conn, self.card, step, card_so_far or {},
-                             taxonomy_release="issue-taxonomy/v0")
+                             taxonomy_release="issue-taxonomy/v0",
+                             graph_release=graph_release)
 
     def test_every_step_builds_a_TWO_TURN_prompt_carrying_the_report(self):
         for step in STEPS:
@@ -501,12 +528,27 @@ class ThePromptsAreAssembled(unittest.TestCase):
         for step in STEPS:
             self.assertEqual(self._build(step), self._build(step), step)
 
-    def _pipeline(self, u3_release, u8_entities=(), u3_candidates=None):
+    def _pipeline(self, u3_release, u8_entities=(), u3_candidates=None,
+                  u8_copies_the_list=False, card=None):
         """The REAL runner, answering U3 with `u3_release` echoed back and
         `u3_candidates` resolved (default: two ids 0032 actually seeded),
-        and U8 with `u8_entities` in `affected_entities`."""
+        and U8 with `u8_entities` in `affected_entities`.
+
+        **THE WIRING IS THE WORKER'S, LINE FOR LINE** (`worker.main`): the
+        graph release is read ONCE, here, and handed to BOTH the prompt
+        builder and the pass — never re-read inside either. That is
+        f89d4c7 F-1's cure, and a witness wired any other way would be
+        proving something production does not do.
+
+        `u8_copies_the_list=True` makes the U8 stub answer with the first
+        id **out of the campus list its own prompt pasted** — which is
+        exactly what his U8 text tells a model to do, and the only way to
+        witness a prompt and a seam disagreeing about which campus this is.
+        """
         from packages.spine.understand.pipeline import run_pipeline
 
+        card_id = card or self.card
+        graph_release = P.graph_release_in_force(self.conn)
         cands = u3_candidates if u3_candidates is not None else [
             {"entity_ref": "asset-elev-aspen-3", "rank": 1, "score": 0.93},
             {"entity_ref": "bldg-aspen", "rank": 2, "score": 0.40}]
@@ -531,14 +573,21 @@ class ThePromptsAreAssembled(unittest.TestCase):
             if step == "u7":
                 return {**base, "issue_description": "a lift is stopped",
                         "responsible_team": None, "priority": None}
-            return {**base, "affected_entities": list(u8_entities),
+            entities = list(u8_entities)
+            if u8_copies_the_list:
+                # "identifiers from the campus list given to you above,
+                # copied exactly" — his own U8 instruction, obeyed.
+                entities = [_first_listed_id(prompt.user)]
+            return {**base, "affected_entities": entities,
                     "suggested_recipient_groups": []}
 
         return run_pipeline(
-            self.conn, tenant_id=T, card_id=self.card, call=call,
-            prompts=lambda step, so_far: self._build(step, so_far),
+            self.conn, tenant_id=T, card_id=card_id, call=call,
+            prompts=lambda step, so_far: self._build(
+                step, so_far, graph_release=graph_release),
             input_refs=["report:golden"],
             taxonomy_release="issue-taxonomy/v0",
+            graph_release=graph_release,
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
     def test_F8_a_U3_echoing_the_WRONG_release_is_REFUSED_before_the_seal(self):
@@ -569,6 +618,257 @@ class ThePromptsAreAssembled(unittest.TestCase):
         self.assertEqual(out["route"], "triage_review",
                          "a resolution against the wrong release must reach "
                          "a person, never route a card")
+
+    def test_F1_the_BUILDER_NEVER_READS_the_graph_release_ITSELF(self):
+        """**"CAN NEVER BE TWO DIFFERENT ANSWERS" IS TRUE NOW; IT WAS NOT**
+        (the re-door's WAVE-3 f89d4c7 F-1).
+
+        `_run_pass` snapshots `graph_release_in_force` once and
+        `prompts_for` called it AGAIN, per step, two provider rounds
+        later. This is the structural half of the cure, and it is asserted
+        the only way a "never reads" claim can honestly be: the reader is
+        replaced with one that RAISES, and the builder still builds.
+        """
+        was = P.graph_release_in_force
+
+        def refuse(_conn):
+            raise AssertionError("prompts_for read the registry again")
+
+        P.graph_release_in_force = refuse
+        try:
+            built = self._build("u3", graph_release="meridian-ridge-graph/v0")
+        finally:
+            P.graph_release_in_force = was
+        self.assertIn("meridian-ridge-graph/v0", built.user)
+        self.assertIn("asset-elev-aspen-3", built.user)
+
+    def test_F1_a_release_ratified_MID_PASS_cannot_split_prompt_from_seam(
+            self):
+        """**THE END-TO-END, AND IT IS THE ROW THAT WAS AT STAKE.**
+
+        A second release is ratified WHILE the pass is running — between
+        U3's round and U8's. Under the old wiring the builder's later read
+        returned the NEW release, so U8's prompt pasted the new campus,
+        the model copied an id out of it exactly as his text instructs,
+        and the seam — still holding the OLD list — sealed *"named 1
+        identifier(s) that are not on the campus list it was shown"*. Both
+        halves of that sentence false, in `spine.ai_runs`, which forbids
+        repair.
+
+        One release per pass makes the prompt and the seam one answer, so
+        the model's obedient copy is ACCEPTED.
+        """
+        # **THE SECOND CAMPUS IS PATCHED, NOT SEEDED, AND THE REASON IS
+        # ISOLATION.** `graph_release_in_force` reads whatever release is
+        # ratified for the tenant, so a real INSERT would become the
+        # release in force for every OTHER witness in this class — the
+        # fixture would be the defect. `pipeline.py` binds `campus_list`
+        # at import, so patching the name HERE moves what the BUILDER
+        # sees and leaves the SEAM reading the real campus: exactly the
+        # split a mid-pass ratification produces.
+        reads = {"n": 0}
+        was_release, was_list = P.graph_release_in_force, P.campus_list
+
+        def ratified_mid_pass(conn):
+            # The FIRST read is the pass's own snapshot — and under the
+            # cure it is the ONLY read, which this counts.
+            reads["n"] += 1
+            return was_release(conn) if reads["n"] == 1 else "later-campus/v1"
+
+        def a_campus_that_did_not_exist_yet(conn, release_id):
+            if release_id == "later-campus/v1":
+                return [("bldg-later", "Later Hall")]
+            return was_list(conn, release_id)
+
+        P.graph_release_in_force = ratified_mid_pass
+        P.campus_list = a_campus_that_did_not_exist_yet
+        try:
+            out = self._pipeline("meridian-ridge-graph/v0",
+                                 u8_copies_the_list=True)
+        finally:
+            P.graph_release_in_force = was_release
+            P.campus_list = was_list
+        self.assertEqual(1, reads["n"],
+                         "the graph release was read more than once in a "
+                         "pass — the builder is back to reading the registry "
+                         "and a ratification can land between the two")
+        u8 = out["claims"]["u8"]
+        self.assertNotIsInstance(
+            u8, Abstained,
+            "U8 copied an id out of the campus list its own prompt pasted "
+            "and the seam refused it — the builder and the pass are holding "
+            "two different releases, and the record would seal a sentence "
+            "whose every clause is false")
+        self.assertNotIn("bldg-later", u8.affected_entities,
+                         "the prompt showed a campus the pass was not "
+                         "judging against")
+        self.assertEqual(out["route"], "continue")
+
+    def test_F1_MEMBERSHIP_CANNOT_LAUNDER_a_person_shaped_id(self):
+        """**THE HALF 0111 MAKES UNREACHABLE THROUGH THE DATABASE, DRIVEN
+        IN MEMORY** (the re-door's WAVE-3 b47667c F1, hand-graded P1).
+
+        The defect was exactly this: a person-shaped id that IS ON THE
+        CAMPUS LIST. Membership passed it, and the shape test — iterating
+        `unknown` — never looked. `route='continue'`, `route_card`
+        reached, an address sealed as a claim. 0111 now refuses to STORE
+        such an id, so the case can no longer be built out of the graph:
+        the seam is driven directly instead, with the id planted in the
+        list it is checked against. That is not a weaker witness, it is
+        the only honest one — a release seeded before 0111 is precisely
+        the input the source law cannot reach backwards into.
+        """
+        from packages.spine.understand import pipeline as PL
+        for shape in ("mallory.witness@example.edu", "+1-555-0142",
+                      "tel:5550142", "555-0142"):
+            with self.subTest(on_the_list=shape):
+                answered = U3Resolution(
+                    rationale="the report names the thing", confidence=0.9,
+                    graph_release_ref="meridian-ridge-graph/v0",
+                    no_match=False,
+                    candidates=[{"entity_ref": shape, "rank": 1,
+                                 "score": 0.93}])
+                out = PL._an_identifier_must_be_on_the_list(
+                    "u3", answered, {shape, "bldg-aspen"})
+                self.assertIsInstance(
+                    out, Abstained,
+                    "a way to reach a person was ON the campus list and the "
+                    "seam let it through — membership laundered it, and the "
+                    "next stop is `route_card`")
+                self.assertEqual(out.failure_kind,
+                                 "entity_addresses_a_person")
+                self.assertNotIn(shape, out.detail or "",
+                                 "the offending bytes must not be echoed "
+                                 "into an unerasable row")
+        # THE CONTROL: a lawful id on the list still resolves untouched.
+        fine = U3Resolution(
+            rationale="the report names the lift", confidence=0.9,
+            graph_release_ref="meridian-ridge-graph/v0", no_match=False,
+            candidates=[{"entity_ref": "bldg-aspen", "rank": 1,
+                         "score": 0.93}])
+        self.assertIs(fine, PL._an_identifier_must_be_on_the_list(
+            "u3", fine, {"bldg-aspen"}))
+
+    def test_F1_the_GRAPH_ITSELF_REFUSES_a_person_shaped_node_id(self):
+        """**THE LAW AT THE SOURCE — migration 0111.** The seam above is
+        the backstop for a release seeded before this constraint existed;
+        this is the door. `graph_nodes.node_id`'s only law was
+        `^[!-~]{1,64}$` (0045), and a release is DOCUMENT-DERIVED, so an
+        address arriving through an import was lawful all the way into the
+        prompt. It is refused by the database now, by name.
+        """
+        for shape in ("mallory.witness@example.edu", "+1-555-0142",
+                      "555-0142", "5550142", "tel:5550142", "1-617-555-0142"):
+            with self.subTest(shape=shape):
+                with self.assertRaises(psycopg.errors.CheckViolation) as bad:
+                    with self.conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO spine.graph_nodes (tenant_id, "
+                            "release_id, ontology_release, node_id, "
+                            "node_type, label, epistemic_class, provenance, "
+                            "attrs) VALUES (%s, 'meridian-ridge-graph/v0', "
+                            "'synthetic-campus-ontology/v0', %s, 'building', "
+                            "'Not A Place', 'asserted_fact', '{}', '{}')",
+                            (T, shape))
+                self.assertIn(
+                    "graph_nodes_node_id_is_not_a_way_to_reach_a_person",
+                    str(bad.exception))
+        # AND THE CONTROL: the shapes a campus is actually made of still
+        # go in. A CHECK that refused every id would pass the loop above
+        # and make the graph unwritable. **ROLLED BACK ON PURPOSE** —
+        # `graph_nodes` is INSERT-ONLY at rest (0031's trigger), so a
+        # control that COMMITTED would leave five fixture buildings in the
+        # release in force for every sibling witness, permanently.
+        rolled_back = False
+        try:
+            with self.conn.transaction():
+                for lawful in ("bldg-birch", "asset-elev-birch-1",
+                               "zone-south", "route-west-path",
+                               "floor-birch-2"):
+                    with self.conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO spine.graph_nodes (tenant_id, "
+                            "release_id, ontology_release, node_id, "
+                            "node_type, label, epistemic_class, provenance, "
+                            "attrs) VALUES (%s, 'meridian-ridge-graph/v0', "
+                            "'synthetic-campus-ontology/v0', %s, 'building', "
+                            "'A Place', 'asserted_fact', '{}', '{}')",
+                            (T, lawful))
+                raise _RollBack
+        except _RollBack:
+            rolled_back = True
+        self.assertTrue(rolled_back, "the lawful-id control never ran")
+
+    def test_F2_a_PERSON_SHAPED_id_ON_THE_LIST_is_STILL_REFUSED(self):
+        """**THE SHAPES THE OLD PREDICATE COULD NOT SEE** (the re-door's
+        WAVE-3 f89d4c7 F-2). `"@" in e or PHONE.search(e)` missed the
+        `tel:`/`sms:` dialling URIs entirely and missed the repo's OWN
+        fictional seven-digit form (`555-0142`, `5550142`) — the only
+        person-shapes this system may hold, so the only ones its corpus
+        and its model runs can produce. Each seals `unknown_entity`, "a
+        typo", where a way to reach a person had reached `entity_ref`.
+        """
+        on_the_list = {n for n, _ in P.campus_list(
+            self.conn, P.graph_release_in_force(self.conn))}
+        for shape in ("mallory.witness@example.edu", "+1-555-0142",
+                      "tel:5550142", "sms:555-0142", "555-0142", "5550142"):
+            with self.subTest(shape=shape):
+                out = self._pipeline(
+                    "meridian-ridge-graph/v0", card=self._new_card(),
+                    u3_candidates=[{"entity_ref": shape, "rank": 1,
+                                    "score": 0.93}])
+                u3 = out["claims"]["u3"]
+                self.assertIsInstance(u3, Abstained)
+                self.assertEqual(u3.failure_kind, "entity_addresses_a_person",
+                                 f"{shape!r} reached the record as an "
+                                 "ordinary resolution miss — the word an "
+                                 "operator reads is 'typo', and nobody "
+                                 "learns the door is open")
+                self.assertEqual(out["route"], "triage_review")
+        # AND THE CONTROL: an id that IS on the list and is NOT a way to
+        # reach anybody still resolves. A shape test that refused every id
+        # would pass the loop above and break the machine.
+        lawful = sorted(on_the_list)[0]
+        ok = self._pipeline("meridian-ridge-graph/v0", card=self._new_card(),
+                            u3_candidates=[{"entity_ref": lawful, "rank": 1,
+                                            "score": 0.93}])
+        self.assertNotIsInstance(ok["claims"]["u3"], Abstained)
+
+    def test_F2_the_SEAM_ORDER_is_PINNED_by_a_COMBINED_case(self):
+        """**"U3'S RELEASE IS CHECKED FIRST, AND THE ORDER IS LOAD-BEARING"
+        WAS TRUE IN EFFECT AND PINNED BY NOTHING** (b47667c F2). A door
+        swapped the two seams and got 7/7 green, because no case exercised
+        both at once.
+
+        This is that case: the WRONG release AND ids that are not on the
+        list. Release first is the only honest order — ids checked against
+        a list built from a release the model was not answering in is a
+        membership verdict on the wrong campus — so the word must be
+        `graph_release_mismatch` and never `unknown_entity`.
+        """
+        out = self._pipeline(
+            "synthetic-campus-ontology/v0",
+            u3_candidates=[{"entity_ref": "bldg-phantom", "rank": 1,
+                            "score": 0.93},
+                           {"entity_ref": "bldg-ghost", "rank": 2,
+                            "score": 0.40}])
+        u3 = out["claims"]["u3"]
+        self.assertEqual(u3.failure_kind, "graph_release_mismatch",
+                         "the membership seam answered first — a verdict on "
+                         "which places exist, delivered about a campus the "
+                         "model was never answering in")
+        self.assertEqual(out["route"], "triage_review")
+
+    def test_F3_a_REPEATED_phantom_counts_ONCE_in_the_unerasable_row(self):
+        """**ONE PHANTOM SAID THREE TIMES IS ONE PHANTOM** (f89d4c7 F-3).
+        `len(unknown)` counted duplicates, so a model that echoed one made-up
+        id three times put "3 identifier(s)" into a row nobody can repair —
+        and an operator reads that as three places this campus does not
+        have."""
+        out = self._pipeline(
+            "meridian-ridge-graph/v0",
+            u8_entities=["bldg-phantom", "bldg-phantom", "bldg-phantom"])
+        self.assertIn("named 1 identifier(s)", out["claims"]["u8"].detail)
 
     def test_F8_the_release_the_PROMPT_showed_is_the_one_the_seam_accepts(self):
         """The mirror, and it is what makes the guard a pair rather than a

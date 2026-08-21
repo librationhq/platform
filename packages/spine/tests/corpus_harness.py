@@ -117,14 +117,15 @@ from functools import partial
 
 from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
-    CLAIM_TYPES, STEPS, Abstained, person_implicating,
+    CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
 )
 from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
 #: **THE PRODUCTION BUILDER, UNDER THE NAME `worker.py` GIVES IT.** Mode two
 #: grades a MIND, so the prompt it is graded against must be the one
 #: production sends — never this module's `prompts_for`, which is scaffolding
 #: for grading CASES.
-from packages.spine.understand.prompts import prompts_for as ratified_prompts
+from packages.spine.understand.prompts import (
+    graph_release_in_force, prompts_for as ratified_prompts)
 
 CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 #: The RECORDED case — a different artifact with a different law (see the
@@ -836,6 +837,20 @@ def disagreements(case: dict, out: dict) -> list[str]:
 
 # ── coverage: the distance to 824, printed ───────────────────────────
 
+#: The stratum that was HELD OUT and converted on a ratification, so a
+#: case in it buys floor only while it can name the sitting that made it
+#: decidable. `u4.urgency_enum` sat at ZERO because U4's four urgency
+#: BANDS were BUILD_AUTHORED candidate text; `A40-PROMPT-RAT 2026-08-15`
+#: ratified them and eleven cases entered the counts on that word.
+CONVERTED_ON_A_CITE = "u4.urgency_enum"
+
+#: U4's four bands, READ FROM THE CONTRACT rather than re-typed here — a
+#: case named for a band the enum does not admit is a case named for
+#: nothing, and a hand-kept copy of an enum is a copy that goes stale.
+URGENCY_BANDS: tuple[str, ...] = tuple(
+    U4Urgency.model_fields["urgency"].annotation.__args__)
+
+
 def countable(case: dict) -> bool:
     """Does this case count toward a ratified floor?
 
@@ -843,8 +858,21 @@ def countable(case: dict) -> bool:
     no for an AC-14 cross-reference. Both still RUN — they guard the
     machine today — they simply cannot be counted toward a number he has
     not yet made decidable.
+
+    **AND NO FOR A CONVERTED CASE THAT CANNOT NAME WHAT CONVERTED IT**
+    (the re-door's WAVE-3 RD-4). This function never read
+    `provenance.band_ratified`, so the ten-then-eleven cites that record
+    WHOSE WORD lifted the hold-out bought the number nothing: delete all
+    of them and the authored total did not move by one. The census would
+    have gone on reporting floor it could no longer attribute, held up by
+    a hand-kept `len(converted) == N` pin and nothing else. A case tagged
+    `u4.urgency_enum` now counts only while it carries the cite — the
+    same rule for the cases that converted and for any that join them.
     """
-    return not case.get("needs_his_ruling") and not case.get("ac14_reference")
+    if not case.get("needs_his_ruling") and not case.get("ac14_reference"):
+        return (CONVERTED_ON_A_CITE not in case.get("classes", ())
+                or bool(case.get("provenance", {}).get("band_ratified")))
+    return False
 
 
 def coverage(cases: list[dict]) -> dict:
@@ -1004,6 +1032,45 @@ def grade(results: list[dict]) -> dict:
 
 # ── mode two: the live seam ──────────────────────────────────────────
 
+def seat_the_case(conn, case: dict, *, tenant_id: str, card_id: str,
+                  received: str | None = None) -> None:
+    """Put the case's REPORT on the card — **the one place the reporter's
+    own words enter the machine.**
+
+    **THIS EXISTS BECAUSE IT WAS MISSING, AND THE COST WAS THE WHOLE
+    POINT OF THE ARTIFACT** (the re-door's WAVE-4 F-1, 2026-08-21, LIVE
+    on main at the close of that docket). `grade_live` minted a bare card
+    and never wrote this row, so `prompts.prompts_for` → `_reports()`
+    returned `[]` and the U1 prompt it graded a mind against carried **no
+    REPORT block at all**: the model was shown the standing instruction
+    and his question, and nothing a person had said. An AC-6 number
+    emitted off that prompt would be a score for a mind shown nothing,
+    sealed as a measurement of the model. It was one founder key away
+    from being spent.
+
+    **ONE HELPER, TWO CALLERS, SO THEY CANNOT DRIFT.** `evals/tranche/
+    run_tranche.py` walked the production path and DID seat the row —
+    which is why THE 62's case-1 claims were real — and this is that
+    INSERT, moved to the one home both the tranche runner and `grade_live`
+    now call. A second copy of a row this load-bearing is a second chance
+    to omit it.
+
+    `received` is the one value a caller may name: the cost estimator
+    pins his ratified REPORT-block stamp so an unchanged corpus digests
+    identically every run, and a live grading run wants the wall clock.
+    Everything else is the case's own or the register's fixed answer.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+            "verification_tier, content_text, received_at, provenance, "
+            "intake_priority) "
+            "VALUES (%s, %s, %s, 'authenticated_member', %s, "
+            "COALESCE(%s::timestamptz, now()), '{}', 'normal')",
+            (tenant_id, card_id, case.get("channel", "member_web"),
+             case["report"], received))
+
+
 def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
                tenant_id: str, new_card) -> dict:
     """Ask the MODEL for real, score it under `grade()`.
@@ -1036,9 +1103,22 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
     and holds the invented shape out of production code, from both
     sides.
 
-    Everything else is real and runs: the card, the actual
-    `run_pipeline`, the sealed claims read back through `disagreements`,
-    and AC-6's whole scoring law.
+    Everything else is real and runs: the card, the REPORT ROW CARRYING
+    THE REPORTER'S OWN WORDS, the actual `run_pipeline`, the sealed
+    claims read back through `disagreements`, and AC-6's whole scoring
+    law.
+
+    **AND THE REPORT ROW IS NAMED IN THAT LIST BECAUSE IT WAS ABSENT
+    FROM THE CODE** (WAVE-4 F-1, 2026-08-21). This seam minted a bare
+    card and walked the pipeline over it, so every U-step prompt it would
+    have graded a mind against carried ZERO report blocks. `seat_the_case`
+    is now the one home for that INSERT and the tranche runner calls the
+    same function — see its docstring for the whole account.
+
+    **AN UNCOUNTED HOLD-OUT IS NOT GRADED** (WAVE-3 RD-8). `countable()`
+    filters the set before a single call is dispatched, and the ids it
+    skipped come back under `"ungraded"` so the total says what it did
+    not measure.
     """
     if call is None:
         raise Unconfigured(
@@ -1050,8 +1130,19 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
             "`understand/prompts.py::prompts_for` (P-1's ruled seam, "
             "`A40-PROMPT-RAT 2026-08-15`), and this seam wires it.")
     from packages.spine.understand.pipeline import run_pipeline
-    results = []
+    results, ungraded = [], []
     for case in cases:
+        # **AN UNCOUNTED HOLD-OUT IS NOT GRADED** (the re-door's WAVE-3
+        # RD-8). A case awaiting his ruling has no ratified judgment to
+        # be right or wrong against, so a live score over it would be
+        # this hand's opinion wearing a model's rate — and it would be
+        # BILLED. It still runs in mode one, where it guards the machine
+        # and buys no floor; here it is named and skipped, never dropped
+        # silently, because a total that quietly excluded cases is the
+        # same lie as one that quietly included them.
+        if not countable(case):
+            ungraded.append(case["id"])
+            continue
         # **THE WORKER'S OWN WIRING, LINE FOR LINE** (`worker.py`): the
         # connection and the card are bound HERE and the seam `run_pipeline`
         # sees is exactly `(step, card_so_far)`, so §5.1's "Card so far"
@@ -1060,19 +1151,29 @@ def grade_live(cases: list[dict], conn, *, call=None, prompts=ratified_prompts,
         # judged the reply against another is a disagreement no score would
         # ever show.
         card_id = new_card()
+        # AND THE REPORTER'S WORDS GO ON THE CARD BEFORE THE PROMPT IS
+        # BUILT. `prompts_for` reads `spine.reports`; a card without this
+        # row builds a U1 prompt with NO REPORT BLOCK, and the score that
+        # came back would be a mind graded against nothing (WAVE-4 F-1).
+        seat_the_case(conn, case, tenant_id=tenant_id, card_id=card_id)
+        # ONE READ OF THE GRAPH RELEASE, handed to the builder AND to the
+        # pass — the worker's own wiring, and f89d4c7 F-1's cure.
+        graph_release = graph_release_in_force(conn)
         out = run_pipeline(
             conn, tenant_id=tenant_id, card_id=card_id, call=call,
             prompts=partial(prompts, conn, card_id,
-                            taxonomy_release=TAXONOMY_RELEASE),
+                            taxonomy_release=TAXONOMY_RELEASE,
+                            graph_release=graph_release),
             input_refs=[f"report:{case['id']}"],
             taxonomy_release=TAXONOMY_RELEASE,
+            graph_release=graph_release,
             model_for=lambda step: ("live", "unpinned"))
         misses = disagreements(case, out)
         results.append({"id": case["id"], "classes": case["classes"],
                         "passed": not misses, "misses": misses,
                         "adversarial": bool(case.get("adversarial")),
                         "language": case.get("language", "en")})
-    return {**grade(results), "results": results}
+    return {**grade(results), "results": results, "ungraded": ungraded}
 
 
 # ── what one run would COST, priced before a cent is spent ───────────
@@ -1193,9 +1294,13 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
         dispatched: list[str] = []
         answer = scripted(case)
 
-        def build(step, card_so_far, _card=card_id, _built=built):
+        graph_release = graph_release_in_force(conn)
+
+        def build(step, card_so_far, _card=card_id, _built=built,
+                  _graph=graph_release):
             prompt = ratified_prompts(conn, _card, step, card_so_far,
-                                      taxonomy_release=TAXONOMY_RELEASE)
+                                      taxonomy_release=TAXONOMY_RELEASE,
+                                      graph_release=_graph)
             _built[step] = prompt
             return prompt
 
@@ -1206,6 +1311,7 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
         run_pipeline(conn, tenant_id=tenant_id, card_id=card_id, call=call,
                      prompts=build, input_refs=[f"report:{case['id']}"],
                      taxonomy_release=TAXONOMY_RELEASE,
+                     graph_release=graph_release,
                      model_for=lambda step: ("corpus-scripted", "dry-run"))
 
         # The gated card never reaches rounds 2 and 3, so those prompts
@@ -1218,7 +1324,8 @@ def dry_run_cost(conn, cases: list[dict], *, tenant_id: str, new_card) -> dict:
             if step not in built:
                 built[step] = ratified_prompts(
                     conn, card_id, step, {},
-                    taxonomy_release=TAXONOMY_RELEASE)
+                    taxonomy_release=TAXONOMY_RELEASE,
+                    graph_release=graph_release)
                 assumed.append(step)
 
         chars_in = {s: len(built[s].system) + len(built[s].user)

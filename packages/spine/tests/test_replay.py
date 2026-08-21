@@ -21,7 +21,8 @@ from packages.spine.understand.pipeline import run_pipeline  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.tests.test_prompts import superseded_turn  # noqa: E402
 from packages.spine.understand import prompts as P  # noqa: E402
-from packages.spine.understand.prompts import prompts_for  # noqa: E402
+from packages.spine.understand.prompts import (  # noqa: E402
+    graph_release_in_force, prompts_for)
 from packages.spine.understand.replay import (  # noqa: E402
     RecordingMissing, RecordingStale, load_transcript,
     _replay_client, prompt_fingerprint, replay_pipeline,
@@ -195,8 +196,10 @@ class GoldenSetTest(unittest.TestCase):
         witnessed against the real callable seam in `test_prompts.py` and
         driven end-to-end in `test_pii.py`.
         """
+        graph_release = graph_release_in_force(self.conn)
         built = {step: prompts_for(self.conn, self.card, step, {},
-                                   taxonomy_release="issue-taxonomy/v0")
+                                   taxonomy_release="issue-taxonomy/v0",
+                                   graph_release=graph_release)
                  for step in STEPS}
         return {step: _the_generation_this_transcript_was_recorded_against(
             step, prompt) for step, prompt in built.items()}

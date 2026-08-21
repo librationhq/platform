@@ -18,8 +18,11 @@
 # the delivery panel's heading, which got his drawn word back (*Delivery* →
 # **`Delivery honesty`**, L399). **THE BOUND MOVED WITH IT:** `CaseRoom.tsx`
 # was scanned at `RefusePanel` alone precisely so this sheet could come later;
-# both surfaces now enter the scan WHOLE, and `ConsoleShell.tsx` is the one
-# deliberate exception, named below.
+# both surfaces now enter the scan WHOLE. **`ConsoleShell.tsx` JOINED THEM AT
+# THE RE-DOOR'S WAVE 4 (F-5):** it was a FILE-shaped exemption, so build prose
+# appended to any of its sentences was invisible to tooth 4 — the exemption is
+# now a LIST of the exact strings his queue has not reached (`SHELL_DOCKET`),
+# and a twenty-seventh sentence on that surface reds.
 #
 # **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
 # That guard's power is a DERIVED domain: it reads the migrations, computes
@@ -50,11 +53,14 @@
 #      DESIGN.md's own register row FOR THAT SITTING — §11-A43 or §11-A44 —
 #      so a cite is checked against the sitting it actually names. A cite
 #      nobody can check is decoration whichever authority it names.
-#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over THREE of the four
-#      ruled surfaces, whole, failing on any human-readable string that is
-#      not part of a ratified sentence, with a count control so a regex gone
-#      deaf reds instead of passing over nothing. (The fourth, the freeze
-#      switch's shell, is teeth 1–3 only; why is in the residual below.)
+#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over ALL FOUR ruled
+#      surfaces, whole, failing on any human-readable string that does not
+#      EQUAL a fragment RATIFIED FOR THAT SURFACE, with a count control so a
+#      regex gone deaf reds instead of passing over nothing. **PER SURFACE
+#      AND BY EQUALITY SINCE bc8f690's P2-1:** the old flat join of all 87
+#      fragments, tested with `assertIn`, admitted a delivery claim planted
+#      on any panel. The shell's un-ruled sentences are exempt BY NAME
+#      (`SHELL_DOCKET`), never by being in an unscanned file.
 #
 # **TOOTH 4 IS THE WHOLE POINT AND ITS CEILING IS DECLARED RATHER THAN
 # CLAIMED CLOSED.** Teeth 1–3 make a list that is CORRECT; only tooth 4 makes
@@ -100,15 +106,17 @@
 #     (`Entry.tsx:50`) is BUILD-AUTHORED and in no register at all. It is
 #     A44's flag F-A, docketed rather than smuggled into a row — stated here
 #     so the exception is a decision and not a discovery.
-#   * `ConsoleShell.tsx`'s own chrome. The four class atoms it carries were
-#     ruled in A43's Round 1 and are checked by teeth 1–3, but the file is
-#     deliberately NOT in tooth 4's bound: §11-A32's five sentences (*Lift
-#     the cover* · *Lift the cover to thaw* · the throw's and the lift's
-#     consequence lines) are flagged and never ruled, and a SEVENTH fallback
-#     — *the switch was refused ({status})* — was outside A43's six-member
-#     class. That is A44's own docket, and a guard demanding cites for
-#     sentences nobody has ruled on would be a red gate against his own
-#     queue. F2's line, still holding two ceremonies later.
+#   * `ConsoleShell.tsx`'s 26 UN-RULED strings — §11-A32's flagged
+#     sentences (*Lift the cover* · *Lift the cover to thaw* · the throw's
+#     and the lift's consequence lines), the sign-in ceremony's chrome, the
+#     posture rail's labels and the sandbox banner. A guard demanding cites
+#     for sentences nobody has ruled on would be a red gate against his own
+#     queue, so they stay exempt — but the exemption is now `SHELL_DOCKET`,
+#     26 exact strings, each re-checked for still being on the surface, and
+#     four of them named as MACHINERY the region splitter reports rather
+#     than as prose. **An exemption is not a cite and this file does not
+#     pretend otherwise;** what changed is that the hole is exactly the size
+#     of the queue instead of the size of a file.
 #
 # The residual is the reason tooth 4 is *bounded totality* and not
 # *totality*. Named, not claimed closed.
@@ -454,8 +462,15 @@ TABLE: dict[str, tuple[str, tuple[str, ...], str | None]] = {
 #: block) has nothing to anchor on in JSX, and a key cannot be mistaken for
 #: its neighbour. Everything after the key up to the comment terminator is
 #: the cite, and item 2 holds it to two shapes and no others.
+#: **THE CITES GROUP RUNS TO THE COMMENT'S END, NOT TO THE FIRST `*`.**
+#: It was `[^*\n]*`, which stopped dead at the `*` of the closing `*/` —
+#: and therefore at ANY `*`, so `A44 key · L304 * ratified by me` handed
+#: tooth 2 the string `· L304 ` and the third authority rode along
+#: INVISIBLE (the re-door's WAVE-4 F-6). Everything up to `*/` or the end
+#: of the line is the cite now, so a hand that types a fourth authority
+#: has typed it where the residue check can see it.
 _MARK = re.compile(
-    r"A4[34] (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>[^*\n]*)")
+    r"A4[34] (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>(?:(?!\*/)[^\n])*)")
 
 #: The shapes a cite may take, and no others: a line of the locked candidate,
 #: or one of the sittings that ratified the sentence.
@@ -490,17 +505,55 @@ def rendered_source(name: str) -> str:
     return _COMMENTS.sub(" ", source(name))
 
 
-def markers(name: str) -> dict[str, str]:
-    """`key -> the cite text` for every A43/A44 marker in one surface."""
-    return {m.group("key"): m.group("cites")
-            for m in _MARK.finditer(source(name))}
+def markers(name: str) -> list[tuple[str, str, int]]:
+    """`(key, cite text, 1-based line)` for EVERY A43/A44 marker occurrence
+    in one surface — a LIST, and that is the cure, not a style choice.
+
+    **A DICT LET A DUPLICATE KEY HIDE A FORGED CITE** (the re-door's
+    WAVE-4 F-3 and bc8f690's P2-2, the same defect twice). `{m.group(
+    "key"): m.group("cites")}` keeps the LAST occurrence, so a marker
+    typed ABOVE a genuine one — same key, an invented authority — was
+    overwritten before teeth 2 and 3 ever read it, and the forgery passed
+    all four. `triad:approver` is a LIVE duplicate on this tree
+    (`CaseRoom.tsx` :151 and :172): the A44 sheet ruled the triad's five
+    labels AS ONE CLASS and the *Approved by* label renders on BOTH
+    branches, so both instances carry the cite exactly as §5.1 asks —
+    the cite goes at the sentence, and there are two sentences.
+
+    **SO THE GUARD BECAME PER-INSTANCE RATHER THAN THE MARKER BEING
+    DELETED**, which is the second of the two cures a door offered and
+    the one that does not make a live surface LESS cited. Every
+    occurrence is checked, so a duplicate cannot mask anything: the
+    forged marker is read on its own line and reds on its own line.
+    Removing one of the two genuine markers would have left a ratified
+    sentence standing at a place with no cite, to buy a dict.
+    """
+    return markers_in(source(name))
 
 
-def every_marker() -> dict[str, str]:
-    out: dict[str, str] = {}
-    for name in (CASEROOM, QUARANTINE, ESCALATIONS, SHELL):
-        out.update(markers(name))
-    return out
+def markers_in(text: str) -> list[tuple[str, str, int]]:
+    """The same read, over TEXT — so a sabotage can plant a marker and ask
+    what the guard makes of it without writing to a live surface."""
+    return [(m.group("key"), m.group("cites"), text[:m.start()].count("\n") + 1)
+            for m in _MARK.finditer(text)]
+
+
+def every_marker() -> list[tuple[str, str, int, str]]:
+    """Every marker OCCURRENCE across the four surfaces, with its file."""
+    return [(key, cites, line, name)
+            for name in (CASEROOM, QUARANTINE, ESCALATIONS, SHELL)
+            for key, cites, line in markers(name)]
+
+
+def marked_keys(name: str) -> set[str]:
+    return {key for key, _, _ in markers(name)}
+
+
+#: How many lines a marker may sit from the sentence it cites. MEASURED at
+#: this tip, never guessed: the widest genuine gap on these four surfaces
+#: is ELEVEN lines (`quarantine:age`, whose fragment is the tail of a long
+#: JSX region), and this is that plus one line of slack.
+_NEAR = 12
 
 
 def design_row(tag: str) -> str:
@@ -574,8 +627,51 @@ _TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
 _LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
 
 
+#: **THE SECOND PLACE JSX RENDERS, AND THE SCAN WAS BLIND TO IT** (the
+#: re-door's WAVE-4 F-4). `rendered()` found `return ( … )` and nothing
+#: else, so `const Aside = () => <p>a sentence nobody ruled</p>` — an
+#: arrow component, or any paren-less `return <…>` — put words on a ruled
+#: surface INVISIBLY. This matches the `=>` or `return` that is followed
+#: directly by a JSX tag; `_arrow_block` below finds where that expression
+#: ends. Nothing on this tree renders that way today (measured: zero new
+#: strings across all four surfaces), which is precisely why the arm has
+#: to exist before something does.
+_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+
+
+def _arrow_block(body: str, at: int) -> str:
+    """From `at` (a `<` opening a JSX expression) to where that expression
+    ends: the closer of whatever construct holds it, or a `;` at its own
+    nesting level. String literals are skipped, so a bracket inside a
+    sentence cannot end the block early. Bounded by construction — an
+    unbalanced closer or a statement end always arrives — so this can
+    never swallow the file the way an unbounded `>`…`<` scan does.
+    """
+    j, depth, quote = at, 0, ""
+    while j < len(body):
+        ch = body[j]
+        if quote:
+            if ch == "\\":
+                j += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "'\"`":
+            quote = ch
+        elif ch in "({[":
+            depth += 1
+        elif ch in ")}]":
+            if not depth:
+                break
+            depth -= 1
+        elif ch == ";" and not depth:
+            break
+        j += 1
+    return body[at:j]
+
+
 def rendered(body: str) -> list[str]:
-    """The `return ( … )` blocks — the only places JSX renders.
+    """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
+    places JSX renders.
 
     **THE BOUND IS ON THE SCAN'S DOMAIN AND IT COSTS NOTHING IT WANTED.** A
     `>`…`<` scan over a whole `.tsx` reads TypeScript as prose: `useState<T>`
@@ -603,6 +699,7 @@ def rendered(body: str) -> list[str]:
             j += 1
         out.append(body[at:j])
         i = j
+    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
     return out
 
 
@@ -636,6 +733,95 @@ def human_strings(text: str) -> list[str]:
     return out
 
 
+def _scan_pieces(fragment: str) -> set[str]:
+    """Everything TOOTH 4 could see of one ratified fragment.
+
+    A fragment is the sentence AS THE SOURCE WRITES IT — several carry
+    their markup (`<span className="k">Owner</span>`), several are one
+    half of a JSX-split sentence — while `human_strings` sees the text
+    REGION (`Owner`) or the literal inside a prop. Comparing the two by
+    equality needs one normaliser, and this is it: the same `_JSX_TEXT`,
+    `_LEADING_OPEN`, `_TRAILING_CLOSE` and `_PROP_LITERAL` the scan runs,
+    applied to the ratified side. Measured at this tip: every one of the
+    110 scanned strings equals a piece of a fragment of a row belonging to
+    the surface it was read from.
+    """
+    out = {flat(fragment)}
+    for text in _JSX_TEXT.findall(">" + fragment + "<"):
+        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("",
+                                                         flat(text))).strip()
+        if said:
+            out.add(said)
+    out |= {flat(lit.group(2)) for lit in _PROP_LITERAL.finditer(fragment)}
+    return out
+
+
+def surface_fragments() -> dict[str, set[str]]:
+    """`file -> every string tooth 4 may lawfully meet on THAT surface`."""
+    out: dict[str, set[str]] = {}
+    for name, fragments, _ in TABLE.values():
+        for fragment in fragments:
+            out.setdefault(name, set()).update(_scan_pieces(fragment))
+    return out
+
+
+#: **THE SHELL'S DOCKET — WHAT WAS A FILE-SHAPED EXEMPTION, ENUMERATED.**
+#:
+#: `ConsoleShell.tsx` carries A43-ruled sentences (teeth 1–3 already check
+#: them) beside sentences nobody has ruled on: §11-A32's flagged set, the
+#: seventh fallback A43's six-member class never measured, the sign-in
+#: form's own chrome, and the sandbox banner. **NONE OF THEM IS RULED AND
+#: THIS FILE DOES NOT PRETEND OTHERWISE** — an exemption is not a cite.
+#: What changes is that the hole is now the exact size of the queue: 26
+#: strings, each written out, each re-checked above for still being on the
+#: surface. A twenty-seventh is a new sentence and reds.
+#:
+#: **FOUR OF THEM ARE MACHINERY, NOT PROSE, AND ARE NAMED AS SUCH** — the
+#: region splitter's `_LEADING_OPEN` class is quote-free by construction,
+#: so an expression that OPENS with a quoted comparison (`{state ===
+#: 'refused' && (`) survives the strike and reaches the scan looking like
+#: words. They are listed here rather than by widening the strike, because
+#: widening it would blind the scan to the three ratified sentences that
+#: genuinely live inside expression containers.
+SHELL_DOCKET: set[str] = {
+    # §11-A32's flagged five and the seventh fallback — A44's own docket.
+    "{throwing ? 'Lift the cover' : 'Lift the cover to thaw'}",
+    "{throwing ? 'Every send stops. The ones already held stop too.' "
+    ": 'Sends can move again. The fence re-opens; nothing is re-sent ' "
+    "+ 'by lifting.'}",
+    # the sign-in ceremony's chrome
+    "Sign in to the console",
+    "Sign in with your campus account",
+    "Operator sign-in",
+    "Operator handle",
+    "Password",
+    "{state === 'sending' ? 'Signing in…' : 'Sign in'}",
+    "The handle and password did not match an active seat.",
+    "The sign-in could not be sent. Please try again.",
+    # the posture rail
+    "This seat",
+    "Sends",
+    "could not read",
+    "{posture.sends_open ? 'open' : posture.thrown_by ? 'frozen' "
+    ": 'frozen · no episode recorded'}",
+    "Thrown by",
+    "Reason",
+    "Since",
+    "Last beat",
+    "no heartbeat recorded",
+    # the non-production banner (E15.1's own sentence, not a panel row)
+    "SANDBOX",
+    "LIBRATION",
+    "— non-production · every person and place is fictional · nothing "
+    "here can reach a phone",
+    # MACHINERY — expression opens the region splitter cannot strike.
+    "{state === 'refused' && (",
+    "{state === 'failed' && (",
+    "{state === 'retired' ? (",
+    "{seat.at === 'out' &&",
+}
+
+
 class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
 
@@ -664,16 +850,44 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         vouching for its own prose."""
         for key, (name, _, _) in TABLE.items():
             self.assertIn(
-                key, markers(name),
+                key, marked_keys(name),
                 f"{key} is ratified and {name} carries no `A43 {key}` / "
                 f"`A44 {key}` marker at the sentence. §5.1 of the sheet: the "
                 "cite goes in the SURFACE FILE, in the same place a lexicon "
                 "entry carries its")
 
+    def test_every_marker_SITS_AT_the_sentence_it_cites(self):
+        """**"AT THE SENTENCE" WAS A DOCSTRING CLAIM AND NOTHING MORE**
+        (bc8f690's P3-1). The presence check above asks whether the marker
+        is in the FILE; §5.1 of the sheet asks for it *"in the same place a
+        lexicon entry carries its"*, and a file-level test is satisfied by
+        every marker piled at the top of the file, hundreds of lines from
+        the words they vouch for — which is a cite nobody can follow, and
+        the reason a lexicon entry carries its own.
+
+        **THE BOUND IS MEASURED, NOT CHOSEN.** Every one of the markers on
+        this tree sits within ELEVEN lines of a fragment of its row
+        (`quarantine:age`, whose row's fragment is the tail of a long JSX
+        region); twelve is that measurement plus one line of slack, and it
+        is two orders of magnitude away from "somewhere in the file".
+        """
+        for key, _cites, line, where in every_marker():
+            with self.subTest(key=key, at=f"{where}:{line}"):
+                lines = source(where).splitlines()
+                window = flat(_COMMENTS.sub(" ", "\n".join(
+                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
+                self.assertTrue(
+                    any(flat(f) in window for f in TABLE[key][1]),
+                    f"{where}:{line} carries the `{key}` cite and the "
+                    f"sentence it cites is not within {_NEAR} lines of it. "
+                    "A cite belongs AT the words it vouches for — one "
+                    "filed somewhere else in the file is an authority the "
+                    "next reader cannot follow back to a sentence")
+
     def test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF(self):
         """The other direction, and it is the one that catches a forged
         authority: a marker is only as good as the row behind it."""
-        stray = sorted(set(every_marker()) - set(TABLE))
+        stray = sorted({key for key, _, _, _ in every_marker()} - set(TABLE))
         self.assertEqual(
             [], stray,
             "a surface carries an A43/A44 cite for a sentence that is in no "
@@ -685,8 +899,10 @@ class TheCitesHaveAShapeAndNothingElse(unittest.TestCase):
     """TOOTH 2 · CITE SHAPE."""
 
     def test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES(self):
-        for key, cites in sorted(every_marker().items()):
-            with self.subTest(key=key):
+        # EVERY OCCURRENCE, not one per key: a forged cite on a duplicated
+        # key used to be overwritten before it was ever read (WAVE-4 F-3).
+        for key, cites, line, where in sorted(every_marker()):
+            with self.subTest(key=key, at=f"{where}:{line}"):
                 self.assertTrue(
                     _CITE.search(cites),
                     f"{key} is marked and cites NOTHING. Every sentence on "
@@ -709,7 +925,7 @@ class TheAuthoritiesAreREAD(unittest.TestCase):
     def test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing(self):
         lines = CANDIDATE.read_text().splitlines()
         checked = 0
-        for key, cites in sorted(every_marker().items()):
+        for key, cites, _line, _where in sorted(every_marker()):
             # `.get` and not `[key]`: a marker for a key no row carries is
             # already RED one class up, and a KeyError here would replace
             # that named refusal with a stack trace.
@@ -759,7 +975,7 @@ class TheAuthoritiesAreREAD(unittest.TestCase):
                     f"the {tag} row does not name the cite the surfaces "
                     "carry, so nothing ties those sentences to a sitting")
                 stamp = re.compile(rf"{tag}-RAT \d{{4}}-\d{{2}}-\d{{2}}")
-                cited = {k for k, c in every_marker().items()
+                cited = {k for k, c, _, _ in every_marker()
                          if stamp.search(c)}
                 listed = set(
                     re.findall(r"`([a-z][a-z0-9.]*:[a-z0-9.]+)`", row))
@@ -783,39 +999,80 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
     that is false.
     """
 
-    #: The bound after A44: three surfaces WHOLE. `ConsoleShell.tsx` is the
-    #: one deliberate exception and its cost is stated in the module
-    #: docstring — §11-A32's five sentences plus a seventh fallback, flagged
-    #: and never ruled, which is A44's own docket.
+    #: **FOUR SURFACES NOW — `ConsoleShell.tsx` IS IN THE SCAN** (the
+    #: re-door's WAVE-4 F-5). It was exempt as a WHOLE FILE, so build prose
+    #: appended to any sentence on it was invisible to tooth 4 and only
+    #: tooth 1's substring check stood between the shell and an unruled
+    #: claim. The reason for the exemption was real and is UNCHANGED —
+    #: §11-A32's flagged-and-never-ruled sentences are the founder's own
+    #: queue, and a guard demanding cites for them would be a red gate
+    #: against it — so the exemption stops being a FILE and becomes a
+    #: LIST: `SHELL_DOCKET` names every one of them, by its exact string.
+    #: A sentence that grows on that surface tomorrow is on neither list
+    #: and reds.
     def panels(self) -> list[tuple[str, str]]:
         return [(name, source(name))
-                for name in (QUARANTINE, CASEROOM, ESCALATIONS)]
+                for name in (QUARANTINE, CASEROOM, ESCALATIONS, SHELL)]
 
     def test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE(self):
-        allowed = " ".join(flat(f) for _, frags, _ in TABLE.values()
-                           for f in frags)
+        """**PER SURFACE, AND WHOLE-STRING** (bc8f690's P2-1).
+
+        `allowed` was ONE flat join of all 87 fragments across all files
+        and the test was `assertIn(said, allowed)` — a substring test
+        against a haystack that contained every ratified word in the
+        console. Three ways to pass without being ratified, and the first
+        was DRIVEN on main: a sentence ruled for one panel planted on
+        another (*every notice's audience has been reached*, a delivery
+        claim, is a substring of the delivery-honesty rows and would pass
+        on any surface); a string that is a fragment of a longer sentence;
+        and a string spanning the JOIN between two unrelated fragments.
+
+        So the scan compares AGAINST THAT SURFACE'S OWN ROWS, and by
+        EQUALITY. `_scan_pieces` derives the comparison set from each
+        fragment with the SAME regexes the scan itself uses, because a
+        fragment is the sentence AS THE SOURCE WRITES IT
+        (`<span className="k">Owner</span>`) while the scan sees the text
+        region inside it (`Owner`) — one normaliser, so the two halves
+        cannot drift into a rule nobody can satisfy.
+        """
+        allowed = surface_fragments()
         found = 0
         for where, body in self.panels():
             for said in human_strings(body):
                 found += 1
-                self.assertIn(
-                    said, allowed,
-                    f"{where} renders a human-readable string that is in no "
-                    f"ratified row: {said!r}. This is the failure this house "
-                    "has already had — the fate row's orphan tail survived "
-                    "R8's whole sweep on a live surface, unmarked and "
-                    "uncitable. Put it on the next sheet, or cite the row it "
-                    "belongs to")
+                if where == SHELL and said in SHELL_DOCKET:
+                    continue
+                # `self.fail` and not `assertIn`: the haystack is a hundred
+                # ratified strings, and a refusal that prints all of them is
+                # one the next reader scrolls past instead of reading.
+                if said not in allowed[where]:
+                    self.fail(
+                        f"{where} renders a human-readable string that is in "
+                        f"no ratified row FOR THAT SURFACE: {said!r}. This "
+                        "is the failure this house has already had — the "
+                        "fate row's orphan tail survived R8's whole sweep on "
+                        "a live surface, unmarked and uncitable. Put it on "
+                        "the next sheet, or cite the row it belongs to")
         # A scan that matched nothing passes exactly like one that scanned.
         # **RE-MEASURED AT THIS TIP, NEVER ESTIMATED** — that is the whole
         # point of a count control, and the A44 sheet's §5.2 says so in as
         # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
-        # `CaseRoom.tsx`'s `RefusePanel`); it reads **79** on the widened one
-        # — Quarantine 20 · CaseRoom 41 · Escalations 18.
-        self.assertGreaterEqual(
-            found, 79, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 79, so the regex "
+        # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
+        # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
+        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
+        self.assertEqual(
+            110, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 110, so the regex "
             "has gone deaf or a panel has lost its words")
+        # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
+        # entry that stops matching is a sentence that moved — the exemption
+        # must not outlive the string it was written for.
+        shell_said = set(human_strings(source(SHELL)))
+        self.assertEqual(
+            [], sorted(SHELL_DOCKET - shell_said),
+            "the shell docket names strings the shell no longer renders: "
+            f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
+            "a sentence that is gone is a hole waiting for the next one")
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
@@ -838,6 +1095,66 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             'said="Recipient identities are withheld from this seat"',
             'said="We think everyone got it."', 1)
         self.assertIn("We think everyone got it.", human_strings(planted))
+
+    def test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT(self):
+        """**THE THIRD SABOTAGE — WAVE-4's F-4.** `rendered()` found
+        `return ( … )` and nothing else, so a component written as an
+        arrow with a JSX body put words on a ruled surface INVISIBLY. The
+        shape is planted whole and the scan must name its sentence."""
+        planted = source(QUARANTINE) + (
+            "\nconst Aside = () => <p>Nothing here needs a human.</p>\n")
+        self.assertIn("Nothing here needs a human.", human_strings(planted))
+        # …and the paren-less `return`, the same hole one keyword over.
+        bare = source(QUARANTINE) + (
+            "\nfunction Note() { return <p>We handled it quietly.</p> }\n")
+        self.assertIn("We handled it quietly.", human_strings(bare))
+
+    def test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED(self):
+        """**THE FOURTH SABOTAGE — bc8f690's P2-1, driven on main.** The
+        old `allowed` was one flat join over every file, tested with
+        `assertIn`, so a delivery claim planted on any panel passed. The
+        per-surface set refuses it by the only question that matters:
+        did he rule THIS sentence for THIS surface?
+        """
+        allowed = surface_fragments()
+        claim = "every notice's audience has been reached"
+        for where in (QUARANTINE, CASEROOM, ESCALATIONS, SHELL):
+            with self.subTest(where=where):
+                self.assertNotIn(claim, allowed[where])
+        # AND THE CONTROL ON THE CONTROL: a sentence really ruled for a
+        # surface is admitted there and refused one file over — otherwise
+        # the assertion above would pass against an empty set.
+        self.assertIn("Delivery honesty", allowed[CASEROOM])
+        self.assertNotIn("Delivery honesty", allowed[QUARANTINE])
+
+    def test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ(self):
+        """**THE FIFTH SABOTAGE — WAVE-4's F-3 / bc8f690's P2-2.** The
+        marker table was a dict and the LAST occurrence won, so a marker
+        typed above a genuine one was overwritten before teeth 2 and 3
+        read it. Per-instance, both are read — and the forged one is
+        found at its own line with its own bogus authority."""
+        forged = [c for k, c, _ in markers_in(source(CASEROOM).replace(
+            "{/* A44 triad:approver · A44-RAT 2026-08-16 */}",
+            "{/* A44 triad:approver · A99-RAT 1999-01-01 */}", 1))
+            if k == "triad:approver"]
+        self.assertEqual(2, len(forged), "the live duplicate is two markers")
+        self.assertTrue(any("A99-RAT" in c for c in forged),
+                        "the forged cite was masked by its own duplicate — "
+                        "the dict is back and teeth 2+3 read past it")
+
+    def test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ(self):
+        """**THE SIXTH SABOTAGE — WAVE-4's F-6.** The cites group stopped
+        at the first `*`, so anything typed after one rode along
+        unchecked. It is read now, and tooth 2's residue check is what
+        refuses it."""
+        hidden = [c for k, c, _ in markers_in(source(CASEROOM).replace(
+            "{/* A44 triad:reason · A44-RAT 2026-08-16 */}",
+            "{/* A44 triad:reason · A44-RAT 2026-08-16 * and ruled by me */}",
+            1)) if k == "triad:reason"][0]
+        self.assertIn("and ruled by me", hidden)
+        self.assertRegex(_CITE.sub("", hidden), r"[A-Za-z]",
+                         "the smuggled authority must survive the cite "
+                         "strike, which is what makes tooth 2 red on it")
 
 
 if __name__ == "__main__":

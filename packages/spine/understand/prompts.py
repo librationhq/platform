@@ -627,7 +627,7 @@ def render_card_so_far(card_so_far: dict) -> str:
 
 
 def prompts_for(conn, card_id: str, step: str, card_so_far: dict, *,
-                taxonomy_release: str) -> Prompt:
+                taxonomy_release: str, graph_release: str | None) -> Prompt:
     """P-1's ruled seam — `prompts_for(card_id, step, card_so_far)`, PER
     STEP: *"the shape `_round_prompts` already calls … it fails smaller: a
     builder that raises on one step loses one step's prompt, not a
@@ -641,22 +641,46 @@ def prompts_for(conn, card_id: str, step: str, card_so_far: dict, *,
     per card; that binding is the one line the ruling called for, and the
     seam `run_pipeline` sees is exactly `(step, card_so_far)`.
 
-    **THE RELEASE IS PASSED, NOT RE-READ.** `run_pipeline` validates U2's
-    answer against the release IT was handed; a builder that read the
-    registry again could paste one vocabulary into the prompt while another
-    judged the reply — a ratification landing between boot and beat is all
-    it would take.
+    **THE RELEASE IS PASSED, NOT RE-READ — AND SO IS THE GRAPH'S, NOW.**
+    `run_pipeline` validates U2's answer against the release IT was handed;
+    a builder that read the registry again could paste one vocabulary into
+    the prompt while another judged the reply — a ratification landing
+    between boot and beat is all it would take.
+
+    **THE GRAPH RELEASE WAS THE HALF THAT STILL RE-READ, AND ITS
+    DOCSTRING ONE MODULE OVER SAID IT COULD NOT** (the re-door's WAVE-3
+    f89d4c7 F-1). `_an_identifier_must_be_on_the_list` claimed the ids the
+    model is given and the ids the seam demands back *"can never be two
+    different answers"*. They could: `_run_pass` snapshots
+    `graph_release_in_force` ONCE, and this builder called it AGAIN, per
+    step, two provider rounds later. Ratify a release mid-pass and U8's
+    prompt pastes the NEW campus list while the seam holds the OLD one —
+    so U8 echoes back an id **its own prompt gave it** and the record
+    seals *"not on the campus list it was shown (12 places and things)"*,
+    a sentence whose every clause is false, into a row that forbids
+    repair. Fail-safe on the routing and a lie on the record, which is the
+    worse of the two for a system whose whole claim is its record.
+
+    So the release arrives as an ARGUMENT, exactly as `taxonomy_release`
+    does, and it is REQUIRED rather than defaulted: a default would be
+    this builder reading the registry again on the one path a caller
+    forgot, which is the defect wearing a smaller hat. `None` is lawful
+    and means an unseeded campus — the same answer
+    `graph_release_in_force` gives — and the caller says it on purpose.
     """
     # ponytail: ~14 short reads per card (the reports once per step, the
     # release for u2, the slice for u3/u8). Measured as negligible beside
     # eight model calls under a 30s per-round backstop; cache per card in
     # the builder if a campus ever makes it matter.
     reports = _reports(conn, card_id)
-    graph_release = None
     nodes: list[tuple[str, str]] = []
     if step in ("u3", "u8"):
-        graph_release = graph_release_in_force(conn)
         nodes = campus_list(conn, graph_release)
+    else:
+        # The slot only exists on u3/u8; nothing below reads the release
+        # for the other six, and naming that is cheaper than a reader
+        # wondering whether a u1 prompt is release-scoped.
+        graph_release = None
 
     turn = STEP_TURNS[step]
     if step == "u2":

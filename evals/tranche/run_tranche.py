@@ -34,6 +34,7 @@ importing another tree's pipeline.
 loop all live under `main()`, so the graded predicate below is importable
 by a witness without opening a socket or spending anything.
 """
+import importlib.util
 import json
 import os
 import pathlib
@@ -49,10 +50,31 @@ if REPO not in sys.path:
 import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.understand import spend  # noqa: E402
+from packages.spine.understand.prompts import (  # noqa: E402
+    graph_release_in_force)
 from packages.spine.understand.router import route_in_force  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
 
 CORPUS = pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus"
+
+#: **ONE HOME FOR THE ROW THAT CARRIES THE REPORTER'S WORDS, LOADED BY
+#: FILE AND NOT BY PACKAGE — and the reason is not style.**
+#: `corpus_harness.seat_the_case` is the INSERT this runner used to own a
+#: private copy of; `grade_live` never had one at all, and graded prompts
+#: with no REPORT block for it (the re-door's WAVE-4 F-1). Two copies is
+#: two chances to omit it, so there is one. But `import packages.spine.
+#: tests.corpus_harness` would execute `packages/spine/tests/__init__.py`,
+#: which ARMS THE EGRESS TRIPWIRE — every non-loopback `socket.connect`
+#: refused — and this runner's entire job is to leave the machine and talk
+#: to the provider. Loading the module file directly takes the function
+#: without the package, and the harness's own imports are all
+#: `packages.spine.*` absolutes that never touch the tests package.
+_HARNESS_SPEC = importlib.util.spec_from_file_location(
+    "corpus_harness_seam",
+    pathlib.Path(REPO) / "packages" / "spine" / "tests" / "corpus_harness.py")
+_HARNESS = importlib.util.module_from_spec(_HARNESS_SPEC)
+_HARNESS_SPEC.loader.exec_module(_HARNESS)
+seat_the_case = _HARNESS.seat_the_case
 
 
 def wilson(k, n, z=1.96):
@@ -185,22 +207,23 @@ def main() -> int:
             cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
                         "RETURNING card_id", (tenant,))
             card_id = str(cur.fetchone()[0])
-            cur.execute(
-                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
-                "verification_tier, content_text, received_at, provenance, "
-                "intake_priority) "
-                "VALUES (%s,%s,%s,'authenticated_member',%s, now(), '{}', 'normal')",
-                (tenant, card_id, case.get("channel", "member_web"),
-                 case["report"]))
+        # THE ROW THE PROMPT IS BUILT FROM — through the one home both
+        # this runner and `corpus_harness.grade_live` call.
+        seat_the_case(conn, case, tenant_id=tenant, card_id=card_id)
+        # ONE READ OF THE GRAPH RELEASE PER CARD, handed to the builder
+        # and to the pass — never re-read inside either (f89d4c7 F-1).
+        graph_release = graph_release_in_force(conn)
         now = datetime.now(timezone.utc)
         t0 = time.monotonic()
         try:
             walked = understand_and_route(
                 conn, tenant_id=tenant, card_id=card_id, call=und.call,
                 prompts=partial(und.prompts_for, conn, card_id,
-                                taxonomy_release=und.taxonomy_release),
+                                taxonomy_release=und.taxonomy_release,
+                                graph_release=graph_release),
                 input_refs=[f"report:{card_id}"], model_for=und.model_for,
                 taxonomy_release=und.taxonomy_release,
+                graph_release=graph_release,
                 calendar_window=und.window_at(now), now=now,
                 health=und.health, provider=und.provider)
         except Exception as e:                     # noqa: BLE001 — recorded
