@@ -362,10 +362,20 @@ def console_queue() -> QueuePage:
     Every endpoint before this one was a write. Reading is where the
     reporter shield stops being an invariant of the store and becomes an
     invariant of a projection, so the shield lives one layer below this
-    function: `read_queue` runs under `spine_console_reader`, which holds
-    column-level SELECT that does not include `reporter_ref`. A hand that
-    widens this endpoint does not leak a reporter — it gets a permission
-    error (migration 0015).
+    function: `read_queue` runs under `spine_console_reader`, and that role
+    can reach EXACTLY THREE VIEWS — `console.queue`,
+    `console.intake_backlog`, `console.card_evidence` — and no base table
+    at all. A hand that widens this endpoint does not leak a reporter — it
+    gets a permission error.
+
+    **RETIRED WORDING, NAMED** (corrected 2026-08-21, the re-door's R-2):
+    this said the role *"holds column-level SELECT that does not include
+    `reporter_ref` … (migration 0015)"*. 0015 did grant that; **0017
+    revoked it** (`REVOKE ALL ON spine.reports FROM spine_console_reader`,
+    0017:70-71) and gave the named-column grants to the view's DEFINER,
+    `spine_console_owner`, instead — so the true law is wider than the
+    retired sentence and cites a different migration. `console/queue.py`'s
+    header carries the measurement.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:

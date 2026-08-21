@@ -1139,6 +1139,39 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # release, and refused for the same reason it is: an empty release
     # must not read as "no shape is lawful".
     "0103": ["DROP CONSTRAINT"],
+    # 0109 REPLACES `spine.is_visible_text`'s body — the exact shape this
+    # list exists for, and the exact shape 0107 chose the function form to
+    # make possible: ten CHECK constraints reference it BY NAME, so one
+    # replacement is how a CLASS-EDIT reaches all ten in a single act.
+    #
+    # **IT STRENGTHENS, AND THE DIRECTION IS THE WHOLE AUTHORIZATION.**
+    # Clause (1) is 0107's, byte for byte. Clause (2) gains the BIDI
+    # CONTROLS (U+202A-U+202E, U+2066-U+2069). Nothing that was refused is
+    # now admitted; what is newly refused is a value carrying a
+    # RIGHT-TO-LEFT OVERRIDE inside an otherwise visible line, which
+    # rendered a freeze reason BACKWARDS on the standing row beside the
+    # name of the human the record says typed it — driven on the shipped
+    # chain 0001-0108, where the INSERT into `spine.send_freeze_episodes`
+    # SUCCEEDED (2026-08-21 re-door, F4b).
+    #
+    # RE-WITNESSED LIVE in db/apply_harness.py by the constraint's own
+    # name — the class's laws are the ten 0107 constraints and they follow
+    # the function, so the probe that proves the replacement took effect is
+    # a refusal that names one of them:
+    # named="send_freeze_episodes_reason_is_visible" (a
+    # U+202E-inside-a-visible-line reason, refused), beside a LAWFUL insert
+    # carrying a bidi MARK (U+200F) that is still admitted — refuse or
+    # accept, and say which. The ten 0107 probes still run and still refuse
+    # by their own names, which is what proves clause (1) did not move.
+    #
+    # RESIDUAL, NAMED: `CREATE OR REPLACE` does not re-validate stored
+    # rows, so the migration carries its own scan — every column bearing an
+    # `is_visible_text` CHECK, DERIVED from `pg_constraint` rather than
+    # listed, asked of the NEW predicate, raising if one row fails and
+    # raising again if it finds fewer than the ten columns 0107 declared.
+    # That is 0107's NOT VALID -> VALIDATE proof kept by the only means a
+    # replace has, and it is checked at apply time only.
+    "0109": ["CREATE OR REPLACE FUNCTION"],
 }
 
 #: Non-capturing groups ONLY — `findall` returns group tuples otherwise,

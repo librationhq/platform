@@ -1240,15 +1240,33 @@ def console_resolve_escalation(
 #: This edge refuses all three BEFORE the connection opens, so a typed reason
 #: never dies in the database as a 500 — `freeze.py:37-40`'s own posture one
 #: layer out ("this check is the earlier, kinder error, never the only one").
-#: The class here is EXACTLY the wall's: `spine.is_visible_text` clause (2)
-#: in 0107 — C0, DEL, C1, and Unicode's LINE and PARAGRAPH SEPARATOR
-#: (U+2028/U+2029), which raw JSON carries legally and pydantic passes
-#: untouched. An edge that matched only `[[:cntrl:]]` was two code points
-#: narrower than the store (belt-door re-door, residual) — and a stricter
-#: edge can only turn a 500 into a 422, never the reverse; a NARROWER one
-#: lets a typed reason die wordless in the database. The reasons this
-#: refuses are ones no single-line field types.
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+#: The class here is the wall's clause (2) — C0, DEL, C1, and Unicode's LINE
+#: and PARAGRAPH SEPARATOR (U+2028/U+2029), which raw JSON carries legally
+#: and pydantic passes untouched — PLUS THE BIDI CONTROLS. An edge that
+#: matched only `[[:cntrl:]]` was two code points narrower than the store
+#: (belt-door re-door, residual) — and a stricter edge can only turn a 500
+#: into a 422, never the reverse; a NARROWER one lets a typed reason die
+#: wordless in the database. The reasons this refuses are ones no single-line
+#: field types.
+#:
+#: **THE BIDI CLASS — U+202A-U+202E AND U+2066-U+2069 (added 2026-08-21, the
+#: re-door's F4b).** These are not invisible and they are not merely
+#: line-breaking: U+202E RIGHT-TO-LEFT OVERRIDE REVERSES EVERY CHARACTER
+#: AFTER IT, so a reason typed as `stopping sends\u202E<reversed text>`
+#: renders backwards on the standing row beside the name of the human who
+#: threw the switch. Clause (2)'s own stated law is *"carries no character
+#: that would break the line it is read on"*, and a character that reorders
+#: the line breaks it more thoroughly than a tab does. This is NOT the
+#: zero-width reading 0107 PARKED for the founder — that one refuses an
+#: invisible inside an otherwise readable sentence, and the ratified law is
+#: that such a sentence is accepted and sealed byte for byte. A reversed line
+#: is not the same act: nothing about it is stored-as-typed from the reader's
+#: side, because the reader is shown a different sentence than the one typed.
+#: Store half: migration 0109 replaces `spine.is_visible_text`'s clause (2)
+#: with the same class, so the two layers move together — which is the one
+#: thing 0107's own header says they must never fail to do.
+_CONTROL = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 
 class FreezeIn(BaseModel):

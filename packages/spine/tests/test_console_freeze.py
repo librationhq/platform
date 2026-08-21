@@ -42,6 +42,7 @@ import re
 import sys
 import unittest
 import uuid
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -424,6 +425,56 @@ class FreezeRoute(unittest.TestCase):
         # property the whole layer exists for.
         self.assertEqual(self._switch()[1], SEAT)
         self.assertIn("a real stop", self._switch()[2])
+
+    def test_the_RACE_ARM_IS_REACHED_THROUGH_THE_ROUTE_and_answers_409(self):
+        """**THE SIX-LINE MOCK TEST THE R2 DOOR OWED** (the 2026-08-21
+        re-door's F3).
+
+        The witness above drives `set_freeze` DIRECTLY, so it proves what
+        postgres raises and NOTHING about the route that must catch it:
+        re-pointing `_move_switch`'s `except psycopg.errors.RaiseException` to
+        `CheckViolation` left that test fully GREEN while the real race turned
+        the gravest control in the product into a 500 — a wordless server
+        error on the act that stops every send on a campus.
+
+        A route cannot interleave with itself, so the race is REPRODUCED at
+        its own seam: `_campus_switch` is the read the CAS decides on, and a
+        patched one that answers "not frozen" for a campus that IS frozen is
+        exactly the state the route lands in when a colleague moves the switch
+        between its read and its write. The CAS then passes, `set_freeze`
+        meets 0083, and this asserts what the OPERATOR gets — 409, in the
+        schema's own words, not a 500.
+
+        **AND THE STANDING OWNER SURVIVES IT**, which is the property the
+        whole layer exists for: the refused write never landed, so `thrown_by`
+        and the reason still name the human who really stopped this campus.
+        (The raced 409 carries 0083's sentence, which names no human — only
+        the CAS refusal one layer up can, and
+        `test_a_DOUBLE_THROW_is_409_naming_the_STANDING_owner` holds that.)"""
+        self.assertEqual(self._sign_in().status_code, 200)
+        self.assertEqual(self._throw(reason="a real stop").status_code, 200)
+        before = len(self._episodes())
+
+        self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
+        with mock.patch("packages.spine.api.console_api._campus_switch",
+                        return_value=(False, None, None, None)):
+            r = self._throw(reason="the racing throw")
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("already where you are putting it", r.json()["detail"],
+                      "the raced write did not come back as the SCHEMA's own "
+                      "refusal — an `except` on the wrong class turns this "
+                      "into a 500 on the gravest control in the product")
+        self.assertNotIn("CONTEXT:", r.json()["detail"],
+                         "the 409 leaks postgres's CONTEXT block at the "
+                         "operator")
+
+        frozen, thrown_by, reason = self._switch()
+        self.assertTrue(frozen)
+        self.assertEqual(thrown_by, SEAT, "the raced throw RE-ATTRIBUTED the "
+                                          "standing freeze")
+        self.assertIn("a real stop", reason)
+        self.assertEqual(len(self._episodes()), before,
+                         "a refused raced throw wrote an episode")
 
     def test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY(self):
         """The other half of the CAS. There is no standing freeze, so there is

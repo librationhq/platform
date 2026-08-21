@@ -2041,6 +2041,39 @@ def main() -> int:
               f"U+3000, U+FEFF, U+00AD), and a real sentence carrying a "
               f"zero-width character is still sealed byte for byte")
 
+        # 11c · 0109 — A STATED LINE MAY NOT REVERSE ITSELF.
+        #
+        # 0107's clause (2) refuses what BREAKS a line and admitted what
+        # REORDERS one: `U+202E` RIGHT-TO-LEFT OVERRIDE reverses every
+        # character after it, so `'stopping sends' || U&'\202E' || 'detacnuf'`
+        # renders backwards on the standing row beside the name of the human
+        # the record says typed it. MEASURED on the shipped chain 0001-0108
+        # before 0109 existed: the predicate answered TRUE and the INSERT into
+        # `send_freeze_episodes` — the append-only record of the gravest
+        # switch — SUCCEEDED. The value ALONE was always refused (clause (1)
+        # strips the whole Cf class); the value INSIDE a visible sentence is
+        # the shape a forgery takes, and it is what this probe drives.
+        psql("INSERT INTO spine.send_freeze_episodes"
+             " (scope, tenant_id, action, actor_ref, reason) VALUES"
+             f" ('tenant', '{TENANT}', 'frozen', 'dean-rivera',"
+             " 'stopping sends' || U&'\\202E' || 'detacnuf');",
+             tenant=TENANT, expect_fail=True,
+             named="send_freeze_episodes_reason_is_visible")
+        # …and the BIDI MARKS are still admitted, deliberately: U+200F RLM
+        # gives one character a direction and reorders no run, and refusing it
+        # would refuse lawful bidirectional writing to catch nothing 0109 is
+        # about. Refuse or accept — and say which, out loud.
+        psql("INSERT INTO spine.send_freeze_episodes"
+             " (scope, tenant_id, action, actor_ref, reason) VALUES"
+             f" ('tenant', '{TENANT}', 'unfrozen', 'dean-rivera',"
+             " 'the main is capped' || U&'\\200F' || ' and tested');",
+             tenant=TENANT)
+        print("• 0109: a stated line may not REVERSE itself — the "
+              "append-only record of the gravest switch refuses a "
+              "U+202E-inside-a-visible-line reason BY ITS 0107 CONSTRAINT "
+              "NAME (the function is replaced; the constraints follow it), "
+              "and a bidi MARK is still admitted")
+
         # 12 · THE ANTI-WITNESS — what a tenant CANNOT see, read from
         # ROWS, over EVERY relation in EVERY non-system schema.
         #

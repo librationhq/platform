@@ -7,13 +7,29 @@ foreign projection" RED.
 
 **THE SHIELD IS NOT IN THIS FILE, and that is the point.** A projection
 type with no reporter field is a good type and a weak shield: the next
-hand adds a field, and nothing objects. The shield is in migration 0015 —
+hand adds a field, and nothing objects. The shield is in the SCHEMA, and
+it is STRONGER than the sentence that used to stand here.
+
+**THE RETIRED WORDING, NAMED SO NOBODY RE-DERIVES IT** (corrected
+2026-08-21, the re-door's R-2). This paragraph said *"migration 0015 —
 `spine_console_reader` holds SELECT on NAMED COLUMNS of `spine.reports`,
-and `reporter_ref` is not among them. Reaching for it does not leak a
-reporter; it raises `InsufficientPrivilege`. Even `SELECT *` is refused,
-because the star expands into the ungranted column. What this file
-contributes is that the query runs AS that role — `SET LOCAL ROLE`
-inside the read transaction, so the reduced privilege cannot outlive it.
+and `reporter_ref` is not among them"*, and it went stale two migrations
+later. **0017 revoked the reader's base-table reach entirely** (`REVOKE
+ALL ON spine.reports / spine.cards FROM spine_console_reader`, 0017:70-71)
+and moved those named-column grants to `spine_console_owner`, the DEFINER
+of `console.queue` (0017:60/65) — so *even the definer* cannot select
+`reporter_ref`, which is a wider law than the one the old sentence
+claimed. Measured on the shipped chain: the reader holds SELECT on
+EXACTLY THREE VIEWS — `console.queue`, `console.intake_backlog`,
+`console.card_evidence` — and on no base table anywhere in the database.
+`test_console.py::test_the_reader_reaches_NOTHING_ELSE_in_the_whole_database`
+asks `has_column_privilege` per column and pins that set; the access
+matrix pins the same three cells with their reasons.
+
+Reaching for a reporter therefore does not leak one; the table is not
+readable by this role at all. What this file contributes is that the
+query runs AS that role — `SET LOCAL ROLE` inside the read transaction,
+so the reduced privilege cannot outlive it.
 
 **AND THE ROLE IS WHAT MAKES TENANCY REAL HERE.** Measured while writing
 this: the application connects as `postgres`, which is `rolsuper` and

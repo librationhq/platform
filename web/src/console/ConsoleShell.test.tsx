@@ -543,6 +543,18 @@ const FROZEN_POSTURE = {
   at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
 }
 
+/** **THE PLATFORM SWITCH IS THROWN AND THIS CAMPUS'S IS NOT** — the posture
+ *  `ConsoleShell.tsx:229-233`'s own comment describes and nothing witnessed.
+ *  `sends_open` folds BOTH switches, so it reads `false` here while the one
+ *  switch this seat owns is still open. The rail says frozen; the act this
+ *  operator can take is a THROW. */
+const PLATFORM_FROZEN_POSTURE = {
+  sends_open: false, frozen_for_campus: false,
+  thrown_by: 'platform-ops',
+  reason: 'a platform-wide send pause',
+  at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+}
+
 type Call = { url: string; init?: RequestInit }
 
 /** Mount `/console` with a posture, RECORDING every call, and answer the
@@ -742,6 +754,43 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     expect(post.url).toContain('/send-posture/freeze/lift')
     expect(JSON.parse(String(post.init!.body)))
       .toEqual({ reason: 'the main is capped' })
+  }, 20000)
+
+  it('offers the THROW under a PLATFORM freeze this seat does not own',
+     async () => {
+    // **THE DIRECTION IS `frozen_for_campus`, NEVER `sends_open`** — the
+    // 2026-08-21 re-door's F2: swapping `ConsoleShell.tsx:319` to
+    // `!posture.sends_open` passed 27/27, and every witness above kept
+    // passing because both fixtures moved the two flags together.
+    // Under a PLATFORM freeze they come apart: `sends_open` folds in a switch
+    // this seat cannot move, so a face reading it would offer this operator
+    // only "let sends resume" — a lift of a switch they do not own, answered
+    // 409 "nothing to lift" — while the campus stop they DO own is
+    // unreachable. That is the gravest control in the product, missing, in a
+    // platform incident, which is exactly when a campus most needs its own.
+    const { container, calls } = await withFreeze({
+      posture: PLATFORM_FROZEN_POSTURE,
+      answer: [{ ...PLATFORM_FROZEN_POSTURE, frozen_for_campus: true,
+                 thrown_by: OPERATOR.handle,
+                 reason: 'the west stair is impassable' }, 200],
+    })
+    // the rail tells the truth about the FENCE (both switches folded)…
+    await waitFor(() => expect(sendsValue()!.textContent).toBe('frozen'))
+    // …and the switch offers the act this seat can actually take.
+    const btn = uncover(container)
+    expect(btn.textContent).toContain('Hold to stop every send')
+    expect(btn.textContent).not.toContain('Hold to let sends resume')
+    expect(btn.className).toContain('freezethrow')
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'the west stair is impassable' } })
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = throws(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: FREEZE_HOLD_MS * 3 })
+    expect(post.url).toContain('/api/console/send-posture/freeze')
+    expect(post.url).not.toContain('/lift')
   }, 20000)
 
   it('wears the ALARM REGISTER on the throw and only there', async () => {

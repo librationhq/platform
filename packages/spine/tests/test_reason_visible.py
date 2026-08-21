@@ -615,8 +615,22 @@ class TheEdgeRefusesControlCharactersWithWords(unittest.TestCase):
     rule)."""
 
     PLAIN = "the pump repair is confirmed"
+    #: **THE BIDI CONTROLS ARE HERE SINCE 2026-08-21 (the re-door's F4b).**
+    #: U+202E RIGHT-TO-LEFT OVERRIDE reverses every character after it, so a
+    #: reason carrying one renders BACKWARDS on the standing row beside the
+    #: name of the human who threw the switch — and it passed both the edge
+    #: and 0107's clause (2), because neither class had ever been asked about
+    #: a character that REORDERS a line rather than breaking it. All nine are
+    #: driven, not U+202E alone: the embeddings and isolates set the same
+    #: reordering state (and PDF/PDI pop it), so a class that admitted any of
+    #: them would let the reversal in through a different door.
+    BIDI = {"LRE": "\u202a", "RLE": "\u202b", "PDF": "\u202c",
+            "LRO": "\u202d", "RLO": "\u202e",
+            "LRI": "\u2066", "RLI": "\u2067", "FSI": "\u2068",
+            "PDI": "\u2069"}
     INSIDE = {"TAB": "\t", "LF": "\n", "CR": "\r", "NUL": "\x00",
-              "NEL": "\x85", "LINE SEP": "\u2028", "PARA SEP": "\u2029"}
+              "NEL": "\x85", "LINE SEP": "\u2028", "PARA SEP": "\u2029",
+              **BIDI}
 
     @staticmethod
     def _body(cls, reason):
