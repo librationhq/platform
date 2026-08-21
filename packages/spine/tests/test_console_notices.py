@@ -30,6 +30,7 @@ import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -39,6 +40,8 @@ from packages.spine.console.notice_read import (  # noqa: E402
     read_notices, _classify)
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.send import NO_SIGNED_WORDS  # noqa: E402
+from packages.spine.notify.templates import render_body  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -50,6 +53,12 @@ RELEASE = "console-notices-graph/v1"
 #: back.
 NOW = datetime(2026, 8, 1, 4, 0, tzinfo=timezone.utc)
 APPROVER = "dean-okonkwo"
+#: A body no template, no release and no artifact on this tree can ever
+#: contain — so a read that produced it produced it by RE-RENDERING, and the
+#: witness below can say so by NAME rather than by a count. The whole point
+#: of a poison over a plain spy: an artifact-sourced read and a re-render can
+#: AGREE today, and D-086 (2)'s hazard is precisely the day they stop.
+POISON = "☠ THE CONSOLE READ RE-RENDERED THIS NOTICE ☠"
 
 
 class ConsoleNoticesTest(unittest.TestCase):
@@ -309,6 +318,166 @@ class ConsoleNoticesTest(unittest.TestCase):
         # a malformed id is the same refusal, never a 500.
         with self.assertRaises(LookupError):
             read_notices(self.conn, tenant_id=TENANT, card_id="not-a-uuid")
+
+    # ── 7 · THE WORDS, AND WHICH OF THE TWO SOURCES ANSWERED (D-086 3) ─────
+    def _sealed_body(self, notice) -> str:
+        """The `rendered_body` inside the approval's artifact, read straight
+        out of the store — the same field `notify/send.py` sources the wire
+        text from, fetched here without going near the read under test."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT a.artifact->>'rendered_body' FROM "
+                        "spine.approvals a JOIN spine.notices n "
+                        "ON n.approval_id = a.approval_id "
+                        "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                        (TENANT, notice))
+            return cur.fetchone()[0]
+
+    def test_a_SIGNED_notice_reads_the_ARTIFACT_BYTES_not_a_rendering(self):
+        """**THE ONE LAW OF THE READ, in its byte form.** What the operator
+        is shown must BE what the phone will carry — not a second rendering
+        that happens to agree."""
+        card, notice = self._approved()
+        w = read_notices(self.conn, tenant_id=TENANT,
+                         card_id=card).notices[0].words
+        self.assertEqual(w.source, "signed_artifact",
+                         "an approved notice was read from somewhere other "
+                         "than the artifact a named human signed")
+        self.assertIsNone(w.refusal)
+        self.assertEqual(w.body, self._sealed_body(notice),
+                         "the read's body is not the sealed artifact's — "
+                         "the well would show one thing and the wire carry "
+                         "another, which is the hazard D-086 (2) closed")
+        self.assertTrue(w.body, "the signed body is empty")
+
+    def test_the_read_NEVER_RE_RENDERS_a_notice_that_was_SIGNED(self):
+        """**THE SABOTAGE, STANDING — and the one the door looks for first.**
+
+        A read that re-renders passes every byte-comparison on this tree,
+        because the render and the artifact agree TODAY. So `render_body` is
+        replaced with one that returns a body nothing can ever agree with: a
+        signed notice that comes back poisoned re-rendered, and says so.
+
+        **THE CONTROL ON THE CONTROL:** with the identical patch live, an
+        UNSIGNED notice must come back POISONED. Without that leg the
+        assertion above would pass just as happily against a patch that
+        never reached the module at all.
+        """
+        signed_card, signed_notice = self._approved()
+        draft_card, _ = self._drafted()
+        with mock.patch("packages.spine.console.notice_read.render_body",
+                        return_value=POISON) as renderer:
+            signed = read_notices(self.conn, tenant_id=TENANT,
+                                  card_id=signed_card).notices[0].words
+            renders_for_a_signed_notice = renderer.call_count
+            unsigned = read_notices(self.conn, tenant_id=TENANT,
+                                    card_id=draft_card).notices[0].words
+        self.assertEqual(
+            0, renders_for_a_signed_notice,
+            "the read called `render_body` for a notice whose words were "
+            "already signed — the artifact is the only lawful source there "
+            "(D-086 (2)), and a rendering that agrees today is still the "
+            "defect")
+        self.assertNotEqual(POISON, signed.body)
+        self.assertEqual(signed.body, self._sealed_body(signed_notice))
+        self.assertEqual(
+            POISON, unsigned.body,
+            "the patch never reached the read, so the assertion above "
+            "proved nothing — an UNSIGNED notice has no artifact and MUST "
+            "come back from the renderer")
+
+    def test_an_UNSIGNED_notice_reads_its_OWN_COLUMNS_and_says_so(self):
+        card, notice = self._drafted()
+        w = read_notices(self.conn, tenant_id=TENANT,
+                         card_id=card).notices[0].words
+        self.assertEqual(w.source, "notice_columns",
+                         "a draft claimed a signed source — there is no "
+                         "artifact before a signature, so the surface would "
+                         "be claiming a seal that does not exist")
+        self.assertIsNone(w.refusal)
+        self.assertEqual(
+            w.body, render_body(self.conn, tenant_id=TENANT,
+                                notice_id=notice),
+            "the unsigned body is not what the one guarded reader renders")
+
+    def test_the_OPERATORS_TYPED_LINE_rides_the_read_AND_the_body(self):
+        """A45 Q1(a): the instruction is a NAMED HUMAN's own sentence. It
+        rides its own field so the console's input can show what is there,
+        and it must really be IN the words — `notice-templates/v2` declares
+        the `{instruction}` slot on every row (measured: v2 is the release in
+        force on this tree)."""
+        card, notice = self._drafted()
+        line = "Use the Hargrove Hall entrance until this is cleared."
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.notices SET instruction = %s WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (line, TENANT, notice))
+        w = read_notices(self.conn, tenant_id=TENANT,
+                         card_id=card).notices[0].words
+        self.assertEqual(w.instruction, line)
+        self.assertIn(line, w.body,
+                      "the operator's typed line is not in the words this "
+                      "notice sends — the field would be writing to a column "
+                      "nobody reads")
+
+    def test_an_UNWORDABLE_draft_carries_the_RAISERS_OWN_SENTENCE(self):
+        """A refusal is never a blank. The read carries `render_body`'s own
+        words — never a summary — and the rest of the card still reads."""
+        card, notice = self._drafted()
+        with self.conn.cursor() as cur:
+            # the candidate release 0103 seated: `render_body` refuses a
+            # BUILD_AUTHORED row, which is what makes "a candidate cannot
+            # reach a person" a property of the code.
+            cur.execute("UPDATE spine.notices SET template_release = "
+                        "'notice-templates/v0' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (TENANT, notice))
+        read = read_notices(self.conn, tenant_id=TENANT, card_id=card)
+        w = read.notices[0].words
+        self.assertIsNone(w.body, "an unratified template rendered anyway")
+        self.assertIn("BUILD_AUTHORED", w.refusal,
+                      "the refusal is not the raiser's own sentence")
+        self.assertEqual(len(read.notices), 1,
+                         "one unwordable notice blanked the whole card")
+
+    def test_a_PRE_PIECE_2_SEAL_refuses_in_THE_WIRES_OWN_WORDS(self):
+        """An approval sealed before D-086 piece 2 carries no signed body.
+        The read must refuse it in the SAME sentence `notify/send.py` refuses
+        it with — one constant, two surfaces — and must never quietly render
+        a body to fill the gap, which would dress unsigned words as signed
+        ones.
+
+        **THE FIXTURE IS A RECONSTRUCTION AND SAYS SO.** A live pre-0106
+        approval is a real row in a real database; this tree cannot make one
+        through the product (`record_approval` always seals the content
+        now), and `spine.approvals` is INSERT-only under an `ENABLE ALWAYS`
+        trigger so an existing artifact cannot be thinned. So the row is
+        INSERTed with a piece-1-shaped artifact and pointed at from a
+        notice that is still a `draft` — lawful (`approval_before_flight`
+        only binds the flying states, and 0106's pointer guard only fires
+        once a notice has left them), and the exact shape the read meets:
+        an approval on the row, and no signed words inside it.
+        """
+        card, notice = self._drafted()
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) VALUES "
+                "(%s,%s,%s,%s,%s,%s) RETURNING approval_id",
+                (TENANT, card, APPROVER, "a seal from before the words",
+                 b"\x00" * 32, '{"recipient_count": 3}'))
+            legacy = cur.fetchone()[0]
+            cur.execute("UPDATE spine.notices SET approval_id = %s WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (legacy, TENANT, notice))
+        w = read_notices(self.conn, tenant_id=TENANT,
+                         card_id=card).notices[0].words
+        self.assertEqual(w.source, "signed_artifact")
+        self.assertIsNone(w.body,
+                          "a seal with no signed words produced words — the "
+                          "read filled the gap with a rendering nobody "
+                          "signed")
+        self.assertEqual(w.refusal, f"notice {notice!r}{NO_SIGNED_WORDS}",
+                         "the read and the wire refuse the same artifact in "
+                         "different words")
 
     def test_the_ROUTE_refuses_FLAT_with_no_enumeration_oracle(self):
         with self.conn.cursor() as cur:

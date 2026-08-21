@@ -413,6 +413,203 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-114 · D-086 PIECE 3 — THE OPERATOR CAN SEE THE WORDS NOW, AND A
+> WITNESS THAT AGREED FOR THE WRONG REASON WAS FOUND BY THE BUILD THAT WROTE
+> IT (2026-08-21).**
+> `CaseRoom.tsx` has told the operator **"YOU APPROVE WHAT YOU ARE LOOKING
+> AT"** while they looked at a count, an owner, an expiry and a state. The read
+> now carries `NoticeWords` on every `CardNotice` (`source` · `body` ·
+> `refusal` · `instruction`), the well renders it in `.well.draftwell` in
+> §5.3's fixed order, and `POST /api/console/notices/{id}/instruction` is the
+> FIRST production writer `spine.notices.instruction` has ever had — the column
+> landed in piece 2 with zero writers.
+>
+> **THE ONE LAW, AND THE REASON A BYTE-COMPARISON COULD NOT HOLD IT.** For a
+> notice whose approval exists the read sources the words FROM THE SIGNED
+> ARTIFACT and never re-renders. The build wrote the obvious witness — compare
+> the bytes — then sabotaged its own branch to `render_body(...)` and **the
+> byte test PASSED**, because the re-render and the artifact agree today. Only
+> a POISON marker catches it, with a control-on-the-control the door drove
+> directly rather than trusting: patching a target that exists but never
+> reaches the module leaves the unsigned body un-poisoned, so the control leg
+> cannot be satisfied vacuously. **A test that agrees for the wrong reason is
+> not a witness**, and this one was found by the hand that wrote it.
+>
+> **A PERSON-DATA HOLE, FOUND THE SAME WAY AND DRIVEN TO ITS CONSEQUENCE.** The
+> first lint witness also passed under sabotage — not because the guard held,
+> but because the TEMPLATE'S OWN scan caught the line downstream. A
+> `notice-templates/v1` row names no `{instruction}` slot, so the typed value
+> never enters the finished body and no scan can see it. Under sabotage the
+> door drove it past the route to the seal:
+> ```
+> route status: 200
+> SEALED artifact['instruction'] : 'Call the site lead on <NUMBER> first.'
+> SEALED body carries the number : False
+> PHONE SEALED INTO APPEND-ONLY ARTIFACT, SCANNED BY NOTHING: True
+> ```
+> The guard is real and now has a witness that can tell.
+> **⟢ AND THE REGISTER REFUSED THIS BANNER'S FIRST DRAFT.** `<NUMBER>` above
+> stands where the door's output carried a literal outside `555-01xx`. Pasting
+> its verbatim line turned the oracle RED —
+> `AssertionError: ['fix_plan.md: 212-555-####'] != [] : a telephone number
+> outside 555-01xx, which is the range reserved for fiction` — so **the
+> fictional register caught the ledger entry that records a person-data hole,
+> by the same law the hole let past.** Redacted here, disclosed rather than
+> quietly swapped; the door's own transcript keeps the literal.
+>
+> **WHAT THE BUILD REFUSED TO BUILD, AND THE DOOR PROVED THE REFUSAL
+> MECHANICAL.** The console INPUT for the instruction is NOT built: its label
+> and its commit affordance would both be operator-facing prose on a ratified
+> surface. The door added a plausible label and ran the guard:
+> `AssertionError: CaseRoom.tsx renders a human-readable string that is in no
+> ratified row FOR THAT SURFACE: 'What to do'.` The obstacle is a test, not a
+> preference. The module's own words are *"an exemption is not a cite"*.
+>
+> **⟢ CORRECTION TO THE `D-086` BANNER (its `F-D IS NOT A READ GAP` paragraph),
+> seated as an EVENT because the sentence is false.** It reads, and this is its
+> whole text on the point: *"Its face is unbuilt too (`.well/.draftwell` have
+> no CSS rule anywhere)"*. Measured: **`.well` has had a rule since `6f428d4`**
+> — so that sentence was ALREADY false when D-086 was written — and
+> `.draftwell` has one as of this act. Separately, as a MEASUREMENT and not as
+> a quotation of anything: no `.tsx` in `web/src` wore either class at HEAD,
+> and `CaseRoom.tsx` wears both as of this act. The maker measured all of this
+> and DID NOT WRITE THE CORRECTION — appending a banner recording a landing
+> that had not happened is the over-claim this campaign refuses. The landing
+> hand owns it; this is it.
+>
+> **⟢⟢ AND THIS PARAGRAPH'S FIRST DRAFT FABRICATED A QUOTE — the door refused
+> it, and the refusal belongs here more than the correction does.** It claimed
+> the D-086 banner was *"false twice over"* and attributed a SECOND sentence to
+> it: `*"NO TSX wears either class"*`. **That sentence does not exist.**
+> When the door measured it, `grep -rn "NO TSX wears either class"` over the
+> whole repo returned exactly ONE hit — the correction quoting it. (It answers
+> more now, and every one of them is inside THIS disclosure naming the phrase
+> as fabricated; a retirement has to say the retired words to retire them.)
+> The words were MY OWN, written in the
+> piece-3 maker brief when I measured the surface, and I quoted my own
+> measurement back as though it were the prior record's. Worse, its SUBSTANCE
+> was true until this very act made it false, so the doubling ran backwards.
+> **Three faults in one sentence: an invented quote, dressed in this file's
+> verbatim convention beside a real one, inside a CORRECTION BANNER — the one
+> artifact whose entire job is to restate a prior record accurately.** And the
+> second-order cost is exactly what `D-113`(A) is about: the next hand greps
+> that phrase, gets nothing, and stops trusting the correction — **a cite that
+> resolves to nothing, added by the same file that had just recorded 157
+> rotted cites.** The previous door's docket ended on a cite that reversed its
+> source; this one is a cite with no source at all.
+>
+> **⟢ A QUOTATION REPAIRED BEFORE LANDING.** Two files quoted A45 v2's law 2 as
+> *"the operator's seat is the author; the machine never fills it"* — both
+> halves genuine, nothing reversed, but SPLICED WITH NO ELLIPSIS, and the
+> elided middle is *"The console's draft well gains the field"* — **the clause
+> that ORDERS the field the build then forked over.** As quoted it made a
+> settled question read open. Law 2 is now quoted WHOLE in both files. In a
+> house whose standing law is `law cites, records quote`, an elision that
+> changes what a fork means is not a formatting slip.
+>
+> **FORKS RIDING TO HIM — four, and the second is sharper than the brief could
+> see:**
+> **(1) THE INSTRUCTION FIELD'S WORDS.** The field is ORDERED by law 2. Two
+> sentences do not exist: its label (it would belong to A43 row 2, a class
+> ruled over five named ceremonies — a sixth is not among them) and a commit
+> affordance, because the line must reach the server before the well can show
+> it; the surface may not preview a body it renders itself.
+> **(2) THE POST-SIGNATURE WELL — and the artifact branch has NO DRAWN SURFACE
+> AT ALL.** Measured across all three writers: `compose.py:744` sets
+> `approval_id` in the SAME UPDATE that leaves the approvable states, and
+> `lifecycle.py` / `reassess.py` only clear it. **So an approvable notice never
+> carries an approval**, `SignPanel` can only ever meet `source:
+> notice_columns`, and the signed words — on the wire, witnessed in Python —
+> are rendered nowhere. §5.3's treatment (`--ink-soft`, typographic quotes,
+> *"visibly not yet the operator's"*) would be a LIE over words a named human
+> signed, and inventing a second treatment is deciding his question. Pinned by
+> a witness flagged-not-ruled, so his ruling reddens it at the right place.
+> **(3) THE REFUSAL'S SLOT AND FACE** are the build's choice and undrawn — an
+> existing atom reused rather than a new one minted. Same class as A44's F-C.
+> **(4) AC-7'S READABILITY FLOOR IS RULED AND UNBUILT — the door moved this
+> onto the list, and it was right to.** A45 v2 law 4: *"the operator's sentence
+> is re-measured at draft (≤ 20 words per sentence; FK ≤ 8); over the floor =
+> the well shows it amber and the sign act refuses with the reason. No silent
+> accept."* The route today takes 512 characters of one unreadable word with a
+> 200 and no amber. It is piece 2's inherited debt and unreachable without
+> fork 1's field — but **a ruled floor a new writer makes reachable belongs on
+> the fork list, not in a test's parenthesis.**
+>
+> **THE NUMBERS, EVERY ONE RE-MEASURED BY THE DOOR:** 24 tests added (6 + 12 +
+> 6), **ZERO removed** (E19.7) · `test_console_notices` 16 · the new
+> `test_console_instruction` 12 · vitest **191**, and the door MEASURED the
+> 185 baseline the maker had honestly flagged as derived-by-subtraction — it
+> was right · `tsc -b` exit 0 · tooth 4's pinned count **110, unchanged by the
+> well** · shard discovery 96 modules with the new file riding the gate · the
+> oracle's own line GREEN, run TWICE, the second over the byte-verified
+> restored tree. `send.py`'s one behaviour change proved strictly narrowing
+> over the whole input space: `NO_SIGNED_WORDS` byte-identical at 206 chars,
+> and a JSON-`null` `rendered_body` that used to CRASH now refuses by name —
+> nothing that sent stops sending.
+>
+> **⚡ D-113 · TWO ARCS OPENED BY D-112'S OWN AUDIT, RECORDED BEFORE THEY ARE
+> WORKED (2026-08-21).** Both were found by turning this docket's discipline on
+> its own outputs. Neither is acted on; both carry their measurements so the
+> next hand starts from evidence rather than from a list.
+>
+> **(A) THE TRANSFER BOOK'S CITES HAVE ROTTED — 157 of 190 (83%).**
+> `grep -rn -oE "fix_plan\.md:[0-9]+" crucible/ evals/` finds 190 line-cites.
+> Resolved against `git show HEAD:fix_plan.md` and the worktree: **33 still
+> resolve** (they sit above every insertion point) · **66 were correct at HEAD
+> and D-112's own append broke them** (off by exactly its insertion count) ·
+> **91 resolve at neither — already stale.** `fix_plan.md` is APPEND-AT-TOP, so
+> every banner shifts every line below it and the rot is CUMULATIVE, firing
+> again on every banner still to come — including this one.
+> **WHY IT IS UNRECOVERABLE, AND WHOSE LAW IT BREAKS:** the cites sit in bare
+> `**SOURCE**` lines carrying line numbers and NO quoted text, so once a target
+> moves there is nothing to recover it from. **The standing law is `law cites,
+> records quote`.** The law that would have made this rot harmless was already
+> on the books and was never applied to the books themselves.
+> **THE FIX IS NOT RENUMBERING** — that relocates the defect and the next banner
+> breaks it again, which is the same reason a better regex was refused in D-112.
+> Anchor to the banner's `D-NNN` name (names do not move relative to their own
+> text) plus the quoted phrase, and add a DERIVED checker that reddens when a
+> cite stops resolving — **whitespace-normalised before matching, or it inherits
+> the line-wrap blindness that produced D-112's misclassifications**, and with
+> "resolves to nothing" and "cannot be parsed" as DIFFERENT colours, or the
+> second hides inside the first.
+> **IT GATES THE TIP:** D-087 declares the tip by measurement with the transfer
+> book complete. A transfer book whose sources resolve 17% of the time is not
+> complete.
+> **WORKED EXAMPLE, and it is the whole argument:** the piece-3 brief cited
+> `fix_plan.md:1477`; one append later that sentence was at `:1534` — **the cite
+> rotted inside a single turn, by exactly the size of the next append.** The
+> grep that should have caught it returned ZERO, because the phrase wraps a
+> line.
+>
+> **(B) 0096'S CURE WAS APPLIED AT ONE SITE AND NEVER SWEPT.**
+> `staging_seq` — the column migration 0096 added because a same-transaction tie
+> broke `ORDER BY created_at` **173/200 of the time** — appears in exactly ONE
+> query repo-wide, `store/fold.py:182`. D-112's `test_workorder.py` cure is the
+> second. **Five other readers of `spine.event_staging` order by a tie-prone key
+> without it:** `workorder/store.py` ×2 (PRODUCTION, both `created_at DESC LIMIT
+> 1` — "the latest event" decided by coin toss, and the second is inside
+> `_already_recorded`, an IDEMPOTENCY question) · `test_cascade_cancel.py` ·
+> `test_full_loop_rehearsal.py` · `test_route.py`.
+> **THE TELL, TWICE — SIBLING READERS OF THE SAME DATA DISAGREE:**
+> `worker.py:322` aggregates `array_agg(r.report_id ORDER BY r.received_at)`
+> with NO tiebreak under a docstring claiming a safety property (*"OLDEST FIRST:
+> a queue that served the newest first would leave the first report of a flood
+> permanently behind the last one"*), while `understand/prompts.py:727` reads the
+> same reports and orders `received_at, report_id`. `reports.received_at` is
+> also `DEFAULT now()`, so a batch ingested in one transaction ties — **two
+> readers, two different answers about what "oldest" means.** And
+> `test_notify_compose.py` carries BOTH forms on `impact_snapshots` in ONE FILE.
+> **UNADJUDICATED AND SAID SO:** two rows were struck from the sweep's own list
+> as LINE ARTIFACTS (`prompts.py`'s flagged line is a constructor; the real
+> `:727` already tiebreaks — `workorder/store.py:387` is a payload dict), and
+> **the sweep's own pattern under-reported: it said 2 readers, the true count is
+> 5, because the character class excluded `DESC`.** That is the THIRD distinct
+> blindness these sweeps have shown, after the hedge-written-in-code and the
+> consequence-before-mechanism word order. **Any derived count recorded here is
+> a FLOOR, never a total.** Start at `workorder/store.py:48-50` and `:423-425`,
+> not at the top of an alphabetical list.
+>
 > **⚡⚡ D-112 · THE SWEEP THAT WAS WRONG TWICE ABOUT THE SAME NUMBER — AND
 > THE CURE THAT RE-CREATED THE DEFECT IT WAS CURING (2026-08-21).**
 > The P3 sweep answered the thirteen re-doors across 24 files. Its door

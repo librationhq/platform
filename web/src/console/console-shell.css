@@ -360,6 +360,37 @@ main.console {
   margin: 2px 0 10px;
 }
 
+/* §5.3's DRAFT WELL (`.well.draftwell`, L297-299) — THE WORDS THIS NOTICE
+   WILL SEND, in the fixed order the section names: kicker → title → DRAFT
+   WELL → terms → action row.
+
+   **PORTED FROM THE LOCKED CANDIDATE, NOT DESIGNED HERE** — L97 is
+   `padding:13px 15px; font-size:15px; line-height:1.55; color:var(--ink-soft);
+   margin:10px 0 12px`, and every one of those five carries across. The single
+   change is that `15px` is spelled as its rung: `--fs-entry` IS 15px and the
+   token sheet's own comment for it already reads "wells" (§3.2's ladder is a
+   closed set, and a raw px in a component sheet is what makes it stop being
+   one). `.well`'s sunk ground and radius are already in the token sheet, so
+   this rule adds only what `.draftwell` adds.
+
+   **THE SOFT INK AND THE TYPOGRAPHIC QUOTES ARE THE MEANING, NOT THE STYLE**
+   (DESIGN.md §5.3): they say the words are *"the machine's proposed words,
+   visibly not yet the operator's"*. That is drawn for the PRE-SIGNATURE
+   state, which is the state this well renders in — an approvable notice has
+   no approval (`record_approval` writes the pointer as it leaves those two
+   states, and `reassess` clears it on the way back), so nothing signed is
+   ever dressed in the type that means "not yours yet". **What treatment
+   signed words take is NOT drawn and is NOT decided here** — the read
+   carries them (`console/notice_read.py`, source `signed_artifact`) and this
+   sheet gives them no slot until he rules one. */
+.console .draftwell {
+  padding: 13px 15px;
+  font-size: var(--fs-entry);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 10px 0 12px;
+}
+
 /* §5.3's TERMS — the send's truth before the button; the count is BOLD INK
    (L98-99), because the operator signs a specific set of people. */
 .console .terms {
