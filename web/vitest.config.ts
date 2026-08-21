@@ -18,5 +18,16 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     include: ['src/**/*.test.tsx'],
+    // **THE TWO CONSOLE SHEETS ARE READABLE FROM A TEST, AND NOTHING ELSE
+    // IS.** vitest stubs every CSS import to an empty string by default —
+    // including `?raw`, which is how `Ledger.test.tsx`'s cascade witness gets
+    // the bytes the browser is served. That witness exists because DESIGN.md
+    // §5.7's law about the ledger headline's FACE was inert in the cascade
+    // while three className assertions passed, so it has to read the real
+    // rules and compute the real winner. NARROW on purpose: opening this to
+    // every sheet would process and inject CSS for every suite for the
+    // benefit of one, and `@types/node` is not a dependency of this
+    // workspace — this is the platform's own text import instead of a new one.
+    css: { include: [/console-(shell|tokens)\.css/] },
   },
 })

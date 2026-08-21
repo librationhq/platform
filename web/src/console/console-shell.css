@@ -179,6 +179,19 @@ main.console {
 .console .lentry h4 {
   font: 600 var(--fs-entry-l) / 1.4 var(--ui);
 }
+/* **§5.7'S LAW ABOUT THE FACE, MADE TRUE** — *"a mapped headline is Switzer
+   …, an unmapped one keeps `.mono`, because a machine term set in the human
+   face reads as something a person wrote."* It was INERT: `Ledger.tsx` put
+   `.mono` on faithfully and `.console .mono` (0,2,0) lost the cascade to the
+   rule above (0,2,1), so `notice.dispatched` rendered in Switzer in a real
+   browser while three witnesses read the className and passed. Only the
+   FAMILY moves — the weight, the rung and the leading are the headline's
+   either way; a mono headline is his machine's word in his machine's face,
+   not a smaller heading. `Ledger.test.tsx` computes the winning rule off
+   these sheets so inert specificity cannot come back quietly. */
+.console .lentry h4.mono {
+  font-family: var(--mono);
+}
 .console .lentry .who {
   font-size: var(--fs-caption);
   color: var(--ink-muted);

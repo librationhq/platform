@@ -173,6 +173,53 @@ def registry_words(table: str, column: str) -> frozenset[str]:
     return found
 
 
+#: A SEEDED LITERAL, IN EVERY SHAPE A MIGRATION MAY LAWFULLY WRITE IT.
+#:
+#: **THE OLD SHAPE WAS `\\(\\s*'([a-z_]+\\.[a-z_]+)'\\s*,` AND IT WAS BLIND
+#: TWICE OVER** (the 2026-08-21 re-door's R8-2). It demanded a COMMA after the
+#: literal, so a single-column seed — `INSERT INTO spine.event_literals
+#: (literal) VALUES ('freeze.thrown')`, which `spine.event_literals` admits
+#: because only `literal` is `PRIMARY KEY`-and-required-by-name — closed with
+#: `)` and was never seen. And it admitted no DIGIT, so `card.v2_merged` was
+#: invisible too. Either way the word would reach a console surface with no
+#: map entry, the totality test would stay GREEN over a domain missing it, and
+#: §11-A35 would never carry it onto his sheet. That is the arc's own failure
+#: mode — a stale lexicon failing SILENTLY — reached through the guard.
+#:
+#: Widened to end on `,` OR `)` and to admit digits in both halves. **The
+#: widening is behaviour-preserving on today's tree, MEASURED: 82 literals
+#: before, the same 82 after, no word gained and none lost** — it buys the
+#: shapes tomorrow may use, not a different reading of today's migrations.
+#:
+#: **THE CEILING, NAMED (the module is stdlib-only and container-free by
+#: choice, so the derivation is a regex over SQL TEXT and not a query against
+#: a live table).** Three lawful seeding shapes remain unreadable and none is
+#: used today: `INSERT … SELECT` from another relation, a literal assembled by
+#: concatenation, and a seed inside a `DO $$ … $$` block. There is also no
+#: CHECK on `literal`'s SHAPE — 0002 declares it `text PRIMARY KEY` — so a
+#: literal that is not `namespace.word` in `[a-z0-9_]` is admitted by the
+#: SCHEMA and invisible HERE. A migration that reaches for any of the four
+#: must widen this pattern in the same act.
+_LITERAL = re.compile(r"\(\s*'([a-z0-9_]+\.[a-z0-9_]+)'\s*[,)]")
+
+
+def literals_in(sql: str) -> frozenset[str]:
+    """Every `spine.event_literals` literal a piece of SQL TEXT seeds.
+
+    Split out from `event_literals()` so the derivation itself can be driven
+    with SQL that is not on disk — which is how
+    `test_the_derivation_SEES_every_shape_a_migration_may_seed` proves the
+    pattern reads a shape BEFORE a migration ships one, without touching a
+    shipped migration to do it.
+    """
+    out: set[str] = set()
+    for stmt in _statements(sql):
+        if "INSERT INTO spine.event_literals" not in stmt:
+            continue
+        out |= set(_LITERAL.findall(stmt))
+    return frozenset(out)
+
+
 def event_literals() -> frozenset[str]:
     """`spine.event_literals` — the closed vocabulary, from its own seeds.
 
@@ -184,10 +231,7 @@ def event_literals() -> frozenset[str]:
     """
     out: set[str] = set()
     for path in sorted(MIGRATIONS.glob("*.sql")):
-        for stmt in _statements(path.read_text()):
-            if "INSERT INTO spine.event_literals" not in stmt:
-                continue
-            out |= set(re.findall(r"\(\s*'([a-z_]+\.[a-z_]+)'\s*,", stmt))
+        out |= literals_in(path.read_text())
     return frozenset(out)
 
 
@@ -199,6 +243,78 @@ def the_domain() -> frozenset[str]:
     for axis, table, column in REGISTRIES:
         keys |= {f"{axis}:{w}" for w in registry_words(table, column)}
     return frozenset(keys - set(DELIBERATELY_RAW) - set(RULED_RAW))
+
+
+def every_literal() -> frozenset[str]:
+    """THE MACHINE'S OWN VOCABULARY — every wire word any registry admits,
+    lower-cased and stripped of its axis. The five raw words are IN it: they
+    are excluded from the MAP's obligations, not from the schema."""
+    return frozenset(
+        w.lower() for w in (set(event_literals())
+                            | {w for _, t, c in REGISTRIES
+                               for w in registry_words(t, c)}))
+
+
+#: A markup tag. Replaced by a HARD BOUNDARY (a newline) rather than deleted,
+#: so a "sentence" can neither be read out of an attribute nor straddle two
+#: elements to make itself true.
+_TAG = re.compile(r"<[^>]*>")
+
+
+def cite_refusal(said: str, line: str, own_literal: str,
+                 literals: frozenset[str]) -> str:
+    """`''` when `line` really carries `said` as a phrase the founder wrote;
+    otherwise THE REASON it does not, in words a failure message can print.
+
+    **THE PREDICATE, STATED — AND IT IS THE P1 THE 2026-08-21 RE-DOOR FOUND.**
+    This check was `assertIn(sentence, cited_line)`: a bare substring, over a
+    line of HTML. So `'event:report.received': 'critical'` cited to L426
+    PASSED — `critical` is a fragment of that line, sitting in the urgency
+    kicker's own span — and so did `'channel:email': 'mail'`, and so would
+    `'h5'` or `'class="kicker"'`. Any fragment of any cited line could wear
+    his authority on the ledger headline, which is the one thing the whole
+    arc exists to make impossible.
+
+    Three clauses, and each one refuses a forgery the other two admit:
+
+      1. **NOT ANOTHER REGISTRY'S WIRE LITERAL.** A sentence that IS a
+         machine word — on an axis that is not its own key's — is the wire
+         wearing a human slot, whatever line carries it. This is what refuses
+         `report.received → 'critical'`: `critical` is `urgency`'s word. A key
+         may of course render its OWN literal (`channel:email` → `email`,
+         `channel:sms` → `SMS`, `channel:voice` → `voice`: three of his eight
+         drawn words are the wire's own term, kept because a map that omits
+         the words he DID write is not total), so the key's own literal is
+         exempted and nothing else is.
+      2. **IN THE LINE'S TEXT, NOT ITS MARKUP.** Tags become hard boundaries,
+         so `h5`, `span`, `kicker` and `class="kicker"` are not on any line —
+         and no sentence may be assembled across an element boundary.
+      3. **WHOLE-WORD-BOUNDED** (`(?<!\\w)…(?!\\w)`). This is what refuses
+         `channel:email → 'mail'`: `mail` lives inside `email`. It is the
+         same tooth `test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites`
+         already had and this check did not.
+
+    **WHY THERE IS NO PHRASE-BOUNDARY CLAUSE AND NO LENGTH FLOOR, MEASURED
+    RATHER THAN ASSUMED.** The obvious fourth clause — the sentence must sit
+    between phrase delimiters (line edge, `.,;:—–()"'`, `·`) — was tested
+    against his own thirteen cites and REFUSES THREE OF THEM: `SMS` on L393
+    (`SMS first · voice follows`), `email` on L300 (`SMS, then email`) and
+    `voice` on L393 (`voice follows`) each have a bare space and an ordinary
+    English word on one side. Nor can a length gate rescue it: the shortest
+    sentence on the map is `SMS` at **3** characters, so any floor at N ≥ 3
+    catches exactly the three cites the clause would break. A rule that
+    refuses his own drawing is not a stricter guard, it is a wrong one — so
+    the wire-literal clause does that work instead, and it does it for a
+    reason that is about AUTHORSHIP rather than about typography.
+    """
+    said = said.strip().lower()
+    if said in literals and said != own_literal.strip().lower():
+        return ("it IS another registry's wire literal — the machine's own "
+                "word wearing a human slot, whatever line carries it")
+    text = _TAG.sub("\n", line).lower()
+    if not re.search(r"(?<!\w)%s(?!\w)" % re.escape(said), text):
+        return "the line's TEXT does not carry those words as a whole phrase"
+    return ""
 
 
 #: One entry: its key, whether it answers with a sentence, and the text from
@@ -273,6 +389,56 @@ class TheLexiconIsTotal(unittest.TestCase):
             "literal that cannot arrive. Either a migration removed it (and "
             "the entry is now a claim about nothing) or the key is "
             f"misspelled and the real word is rendering raw: {extra}")
+
+    def test_the_derivation_SEES_every_shape_a_migration_may_seed(self):
+        """**THE DOMAIN IS ONLY AS TOTAL AS THE READ THAT DERIVES IT.**
+
+        Every other assertion here compares the map against `the_domain()`.
+        If the derivation cannot SEE a seeded word, the map is total over a
+        domain with a hole in it and every one of those assertions passes
+        while a word reaches a console surface bare — the exact silent
+        staleness the module's header calls the whole point of the arc, one
+        layer down.
+
+        Two shapes the pattern was blind to on 2026-08-21, driven through the
+        derivation as SQL TEXT — no migration is touched to test a migration
+        shape, and no shipped file is edited to make a guard go red:
+
+          · **single-column** — `spine.event_literals` has one required
+            column named in the seed (`literal` is the PRIMARY KEY;
+            `namespace`/`added_version` are `NOT NULL` and would have to be
+            defaulted, which a migration may lawfully do), so a seed can end
+            the literal on `)` and never on `,`.
+          · **a digit in the word** — nothing in 0002 constrains the
+            literal's SHAPE, so `card.v2_merged` is as lawful as
+            `card.merged`.
+        """
+        self.assertIn(
+            "freeze.thrown",
+            literals_in("INSERT INTO spine.event_literals (literal) "
+                        "VALUES ('freeze.thrown');"),
+            "the derivation cannot see a SINGLE-COLUMN seed. A migration "
+            "that mints a word this way adds it to the schema and not to "
+            "`the_domain()`, so the totality test stays green over a domain "
+            "missing it and the word renders raw with nobody asked to rule "
+            "on it (§11-A34 poses exactly this `freeze.*` question)")
+        self.assertIn(
+            "card.v2_merged",
+            literals_in("INSERT INTO spine.event_literals (literal, "
+                        "namespace, added_version, note)\n"
+                        "VALUES ('card.v2_merged', 'card', 'v2', NULL);"),
+            "the derivation cannot see a literal carrying a DIGIT. Nothing "
+            "in the schema forbids one, so this is a word the migrations may "
+            "lawfully mint tomorrow and the map would never be asked for")
+        # THE CONTROL: a widened pattern that reads MORE of today's tree than
+        # the old one did would be a different bug wearing the cure's clothes.
+        # The real migrations must still derive the same vocabulary, and the
+        # two shapes above must not be findable in them — they are futures.
+        self.assertEqual(
+            frozenset(), event_literals() & {"freeze.thrown", "card.v2_merged"},
+            "a migration now seeds one of the probe's invented words. The "
+            "probe is about a SHAPE the derivation must read, not a word the "
+            "schema has — re-word the probe")
 
     def test_the_DELIBERATELY_RAW_set_is_PINNED_to_these_three(self):
         """**AN EXCLUSION SHRINKS THE DOMAIN, SO IT MAY NOT BE A QUIET EDIT.**
@@ -395,11 +561,20 @@ class TheSentencesAreHis(unittest.TestCase):
                 "this build writing the record's prose")
 
     def test_every_cited_line_really_carries_those_words(self):
-        """The strongest form of "his, verbatim": read the HTML."""
+        """The strongest form of "his, verbatim": read the HTML.
+
+        **RE-GRADED, NEVER LOOSENED (E19.7).** The old expectation was
+        `assertIn(sentence, cited_line)` and every pair that passed it still
+        passes: `cite_refusal` is strictly stronger, and the harvest it
+        verifies is the same 8 sentences over the same 13 cites. What it adds
+        is the three clauses that predicate's own docstring states — the ones
+        a bare substring did not have, and through which two forgeries walked.
+        """
         answers, blocks = parse_lexicon()
         mine = build_authored()
         lines = CANDIDATE.read_text().splitlines()
-        checked = 0
+        literals = every_literal()
+        checked, on_lines, sentences = 0, set(), set()
         for key, has_sentence in answers.items():
             if not has_sentence or key in mine:
                 continue
@@ -408,11 +583,15 @@ class TheSentencesAreHis(unittest.TestCase):
                 self.assertLessEqual(n, len(lines),
                                      f"{key} cites L{n}, past the end of the "
                                      "candidate")
-                self.assertIn(
-                    said.lower(), lines[n - 1].lower(),
-                    f"{key} renders {said!r} and cites L{n}, which does not "
-                    f"say it: {lines[n - 1][:90]!r}. The sentence is not his")
+                why = cite_refusal(said, lines[n - 1], key.split(":", 1)[1],
+                                   literals)
+                self.assertEqual(
+                    "", why,
+                    f"{key} renders {said!r} and cites L{n} — {why}: "
+                    f"{lines[n - 1][:90]!r}. The sentence is not his")
                 checked += 1
+                on_lines.add(n)
+                sentences.add(key)
         # A loop that checked nothing passes exactly like one that checked.
         # MEASURED, not estimated: 8 sentences carrying 13 cites between them,
         # over 10 distinct lines of the candidate (`channel:sms` alone cites
@@ -421,6 +600,69 @@ class TheSentencesAreHis(unittest.TestCase):
         self.assertGreaterEqual(checked, 13, "the cite-verification checked "
                                 f"{checked} (line, sentence) pairs — the "
                                 "harvest is 8 sentences carrying 13 cites")
+        # **AND THE OTHER TWO NUMBERS THAT SENTENCE CLAIMED, NOW ENFORCED**
+        # (the 2026-08-21 re-door's R8-7). `checked` counts PAIRS, so three
+        # sentences all citing L300 satisfied a floor of 13 while nine of the
+        # ten lines went unread — the comment said "over 10 distinct lines"
+        # and nothing anywhere counted them. Both halves of the harvest are
+        # floored now: 8 sentences, 10 distinct lines of the candidate.
+        self.assertGreaterEqual(
+            len(on_lines), 10,
+            f"the cite-verification read {len(on_lines)} DISTINCT lines of the "
+            "candidate — the harvest is 8 sentences over 10 distinct lines, "
+            "and a floor on pairs alone is satisfied by one line cited "
+            f"thirteen times: {sorted(on_lines)}")
+        self.assertGreaterEqual(
+            len(sentences), 8,
+            f"the cite-verification covered {len(sentences)} SENTENCES — the "
+            "harvest is the 8 words he drew, and a sentence that quietly "
+            f"stopped citing a line is one nobody is checking: "
+            f"{sorted(sentences)}")
+
+    def test_the_authority_check_REFUSES_a_fragment_of_the_cited_line(self):
+        """**THE P1, PLANTED AND REFUSED — IN MEMORY, NEVER ON THE MAP.**
+
+        The 2026-08-21 re-door drove `'event:report.received': 'critical'` and
+        `'channel:email': 'mail'` onto the real map and the guard stayed GREEN
+        13/13: the check was `assertIn`, so ANY fragment of a cited line —
+        another axis's wire word, a tag name, an attribute — could wear his
+        authority on the ledger headline. The forgeries are driven through
+        `cite_refusal` HERE instead of onto `lexicon.ts`, for the reason this
+        module exists: the map may carry no sentence he did not give, not even
+        for the length of a test run. Each row names the clause that refuses
+        it; a clause that goes soft loses its own row.
+        """
+        lines = CANDIDATE.read_text().splitlines()
+        literals = every_literal()
+        for key, said, n, clause in (
+            # 1 — another registry's wire literal (`urgency:critical`), which
+            # IS on L426, inside the kicker span beside his headline.
+            ("event:report.received", "critical", 426, "wire literal"),
+            # 3 — `mail` lives inside `email`, on both of that key's cites.
+            ("channel:email", "mail", 300, "word boundary"),
+            ("channel:email", "mail", 467, "word boundary"),
+            # 2 — markup: a tag name, an attribute, and an element that wraps
+            # the very sentence being cited.
+            ("event:report.received", "h5", 426, "markup"),
+            ("event:report.received", 'class="kicker"', 426, "markup"),
+            ("notice_state:pending_approval", "div", 295, "markup"),
+            # 2 again, and it is the CONTROL ON THE `\n`: this straddles an
+            # element boundary, so it is refused only because a tag becomes a
+            # HARD boundary. A normalisation that deleted tags to nothing
+            # would splice his headline onto the kicker's word and accept it —
+            # the one row here the old `assertIn` also refused, kept because
+            # the clause it guards is the one a cure could get subtly wrong.
+            ("event:report.received", "Halvorsen Hall critical", 426,
+             "straddles two elements"),
+        ):
+            why = cite_refusal(said, lines[n - 1], key.split(":", 1)[1],
+                               literals)
+            self.assertNotEqual(
+                "", why,
+                f"THE AUTHORITY CHECK ACCEPTS A FORGERY: {key} → {said!r} "
+                f"cited to L{n} passes, and it should be refused on the "
+                f"{clause} clause. A fragment of a cited line is not a "
+                f"sentence he wrote: {lines[n - 1][:90]!r}")
 
     def test_the_sentences_that_are_NOT_his_are_named_as_such(self):
         """**THE DECLARATION IS GONE, AND ITS TEETH ARE NOT.**
@@ -617,6 +859,55 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
                                 f"{found} `??` sites — the console writes 7, "
                                 "so the regex has gone deaf or a surface lost "
                                 "its lexicon read")
+
+    def test_no_surface_renders_a_CHANNEL_without_asking_the_map(self):
+        """**A CALL SITE THAT NEVER ASKS HAS NO `??` TO FIND.**
+
+        The scan above reads FALLBACKS, so it sees a slot that asks the map
+        and then composes prose when the answer is `null`. It is structurally
+        blind to the other half — a slot that renders the wire's word and
+        never asks at all. That slot has no `??`, no string literal and no
+        `sentence(`; it is simply `${d.channel}`, and the surface then spells
+        `138 on sms` in the human voice one row above a fate rendering `SMS`.
+        Two words for one wire term, ten pixels apart, with every witness in
+        this file green — the 2026-08-21 re-door's R8-5.
+
+        `CaseRoom.tsx`'s `chan()` helper exists precisely so the ladder and
+        the fates cannot drift, and its own docstring says so. This is what
+        holds its call sites to it: the delivery row's channel may reach the
+        source only through `chan(` — or inside a React `key=`, which is
+        identity for the reconciler and never a word a person reads.
+
+        **THE CEILING, NAMED.** This is `d.channel` and not every wire field,
+        because the sibling field is `d.state` and the drawings RULE it raw in
+        two slots: `.prov`'s tier line is the mono machine voice he fills with
+        machine words himself (L378), and the fate row's `said ?? d.state`
+        falls back to the term by design. A blanket rule would go red on his
+        own drawing. The channel is the field with a lexicon axis that renders
+        in a HUMAN-voice slot on both rows, so it is the field held here; a
+        second such field arrives with its own row.
+        """
+        seen = 0
+        for path in self.SURFACES:
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                if "d.channel" not in line:
+                    continue
+                seen += 1
+                self.assertTrue(
+                    "chan(" in line or "key=" in line,
+                    f"{path.name}:{i} renders the delivery row's CHANNEL "
+                    "without asking the lexicon. `chan()` is the one home for "
+                    "that word (his `SMS`, `email`, `voice` — L300/L393/L467), "
+                    "and a slot that reads the wire directly spells a channel "
+                    "one way here and his way in the next row, with no `??` "
+                    f"anywhere for the scan above to find: {line.strip()[:70]!r}")
+        # Same law as the scan above: a loop that matched nothing passes
+        # exactly like one that matched. Four sites — the ladder rung and the
+        # fate row, each beside its own React key.
+        self.assertGreaterEqual(seen, 4, f"the channel scan found {seen} "
+                                "`d.channel` sites — the delivery panel writes "
+                                "4, so a rung or a fate has lost its channel "
+                                "read entirely")
 
 
 if __name__ == "__main__":
