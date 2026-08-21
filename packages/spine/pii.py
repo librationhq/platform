@@ -67,6 +67,41 @@ PHONE = re.compile(
     rb"|\+\d{1,3}(?:[ .-]\d{2,4}){2,4}")      # +CC space-grouped intl form
 ALLOWED_PHONE = re.compile(rb"555[ .-]?01\d\d")
 
+#: **A TELEPHONE NUMBER WEARING A URI SCHEME.** `tel:` and `sms:` are the
+#: two the browser dials; `mailto:` and `callto:` are the same class one
+#: protocol over. `PHONE` never sees them as anything (the digits after
+#: the colon may be grouped any way at all) and `EMAIL` misses `mailto:`
+#: on a bare host. Added at the re-door's WAVE-3 f89d4c7 F-2.
+DIALLING_URI = re.compile(rb"\b(?:tel|sms|mailto|callto):", re.I)
+#: **THE REPO'S OWN FICTIONAL SEVEN-DIGIT FORM.** `555-0142` and `5550142`
+#: are what the register mints and therefore the only shapes this system's
+#: OWN corpus and model runs can produce — and `PHONE` matches neither
+#: (its NANP branches all want an area code, and its bare branch wants
+#: ten digits). A shape check that cannot fire on the only person-shapes
+#: this machine may hold is a shape check that can never fire.
+FICTIONAL_LOCAL_PHONE = re.compile(
+    rb"(?<![0-9A-Fa-f])555[ .-]?01\d\d(?![0-9A-Fa-f])")
+
+
+def addresses_a_person(text: str) -> bool:
+    """Is this string a WAY TO REACH A PERSON — an address, a telephone
+    number, or a URI that dials one?
+
+    **SHAPE ONLY, AND THE FICTIONAL EXEMPTION IS DELIBERATELY NOT
+    APPLIED.** `non_fictional_pii` above asks whether person-data is
+    REAL; this asks whether a string is a way to reach somebody at all.
+    `@example.edu` and `555-01xx` are the only person-shapes this system
+    may hold, so they are the only ones its own corpus and its own model
+    runs can produce — a check that exempted them could never fire on
+    this tree. Over-refusal is the safe direction here: the callers use
+    this to REFUSE a claim, never to admit one.
+    """
+    data = text.encode("utf-8", "surrogatepass")
+    return bool("@" in text
+                or DIALLING_URI.search(data)
+                or PHONE.search(data)
+                or FICTIONAL_LOCAL_PHONE.search(data))
+
 
 def registered_email(hit: bytes) -> bool:
     """True iff `hit`'s domain IS an allowed fiction domain or a dotted

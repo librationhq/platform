@@ -176,7 +176,7 @@ FICTIONAL_KEY = "fictional-key-not-funded"
 
 
 def _scripted_prompt(conn, card_id, step, card_so_far, *,
-                     taxonomy_release=None):
+                     taxonomy_release=None, graph_release=None):
     """P-1's ruled seam — `prompts_for(card_id, step, card_so_far)`, with the
     connection bound first — answering with a SCRIPTED string.
 
@@ -187,6 +187,12 @@ def _scripted_prompt(conn, card_id, step, card_so_far, *,
     `test_prompts.py`, and the assembler's DEFAULT is that builder — which
     is exactly why this override exists: it proves a caller may still supply
     its own, so wiring the default broke no existing caller.
+
+    `graph_release` joined `taxonomy_release` in the seam at the re-door's
+    WAVE-3 f89d4c7 F-1 — one release per pass, read by the CALLER and
+    handed to the builder rather than re-read inside it. A scripted
+    builder ignores both; it accepts them because `worker.main` binds them
+    and a stub that refused the seam would be testing a seam nobody has.
     """
     return f"prompt for {step}"
 

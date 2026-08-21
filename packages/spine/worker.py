@@ -230,7 +230,8 @@ from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BUDGETS
-from packages.spine.understand.prompts import prompts_for as ratified_prompts
+from packages.spine.understand.prompts import (
+    graph_release_in_force, prompts_for as ratified_prompts)
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
                                               UnpricedPair, build_call,
                                               price_in_force, route_in_force)
@@ -345,6 +346,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     failures = []
     for card_id, input_refs in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+        graph_release = graph_release_in_force(conn)
         try:
             walked = understand_and_route(
                 conn, tenant_id=tenant_id, card_id=card_id,
@@ -357,11 +359,22 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 # stops being a promise. The connection is bound here and
                 # not in the bundle because `main` assembles the mind on a
                 # connection it then CLOSES.
+                # **ONE READ OF THE GRAPH RELEASE PER CARD, HANDED TO
+                # BOTH HALVES** (the re-door's WAVE-3 f89d4c7 F-1). The
+                # builder used to read it again, per step, two provider
+                # rounds after the pass snapshotted it — so a release
+                # ratified mid-pass made U8 echo an id its own prompt had
+                # pasted and the seam seal a sentence whose every clause
+                # was false. Read here, bound into the builder AND handed
+                # to the pass: `taxonomy_release`'s discipline, applied to
+                # its sibling.
                 prompts=partial(understanding.prompts_for, conn, card_id,
                                 taxonomy_release=understanding
-                                .taxonomy_release),
+                                .taxonomy_release,
+                                graph_release=graph_release),
                 input_refs=input_refs, model_for=understanding.model_for,
                 taxonomy_release=understanding.taxonomy_release,
+                graph_release=graph_release,
                 calendar_window=understanding.window_at(now), now=now,
                 health=understanding.health,
                 provider=understanding.provider)

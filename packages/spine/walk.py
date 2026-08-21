@@ -12,13 +12,15 @@ from __future__ import annotations
 
 from packages.spine.route.apply import route_card
 from packages.spine.statespec.model import Base, CardState, actions
-from packages.spine.understand.pipeline import run_pipeline
+from packages.spine.understand.pipeline import (
+    _READ_THE_GRAPH_RELEASE, run_pipeline)
 
 
 def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
                          prompts: dict, input_refs: list, model_for,
                          taxonomy_release: str, calendar_window: str, now,
-                         health, provider: str | None = None) -> dict:
+                         health, provider: str | None = None,
+                         graph_release=_READ_THE_GRAPH_RELEASE) -> dict:
     """Understand a `received` card, then route it IF the machine is
     confident. Returns `{route, ...}`.
 
@@ -53,10 +55,14 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     source and is the caller's clock+policy window (e.g.
     `business_hours`), passed in, never fabricated from a claim.
     """
+    # `graph_release` RIDES THROUGH UNTOUCHED: one release per pass, the
+    # one the caller read when it assembled the mind — the same discipline
+    # `taxonomy_release` has always had (f89d4c7 F-1).
     result = run_pipeline(
         conn, tenant_id=tenant_id, card_id=card_id, call=call,
         prompts=prompts, input_refs=input_refs, model_for=model_for,
-        taxonomy_release=taxonomy_release, health=health, provider=provider)
+        taxonomy_release=taxonomy_release, health=health, provider=provider,
+        graph_release=graph_release)
     claims, route = result["claims"], result["route"]
 
     if route != "continue":

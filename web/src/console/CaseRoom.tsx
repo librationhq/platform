@@ -206,9 +206,14 @@ function Delivery({ n }: { n: CardNotice }) {
     <div className="deliverypanel">
       {/* **THE DRAWN WORD IS BACK** (A44 row 12, `A44-RAT 2026-08-16`). This
           read `Delivery` until the sitting; L399 draws `Delivery honesty` and
-          §5.6 leans on that name three times — *"the delivery-honesty panel …
-          a required fixture of any surface that sends"*, whose *"content is
-          law, not copy"*. The build had kept the panel's law and dropped the
+          §5.6 leans on that name TWICE — *"the delivery-honesty panel … a
+          required fixture of any surface that sends"*, whose *"content is
+          law, not copy"* (DESIGN.md L462), and once more as the schema's own
+          `delivery_honesty_ceiling` CHECK (L469), which is a DB identifier
+          rather than a third sentence. **Counted, not recited** (the
+          re-door's bc8f690 P3-3, 2026-08-21): the register row that says
+          "three times" is his and stands; this comment is the build's and is
+          corrected. The build had kept the panel's law and dropped the
           half of the heading that says what the panel is FOR: not a list of
           sends, a statement of what the wire did and did not prove.
           A44 delivery:kicker · L399 · A44-RAT 2026-08-16 */}

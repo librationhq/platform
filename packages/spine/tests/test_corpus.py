@@ -23,8 +23,10 @@ import inspect
 import json
 import os
 import pathlib
+import socket
 import sys
 import unittest
+from datetime import datetime, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -33,10 +35,13 @@ import psycopg  # noqa: E402
 from packages.spine.intake.tripwire import tripwire_hit  # noqa: E402
 from packages.spine.tests import corpus_harness as H  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_prompts import (  # noqa: E402
+    IN_ORDER, ratified_blocks)
 from packages.spine.understand import pipeline as P  # noqa: E402
 from packages.spine.understand.health_store import HEALTH_PROVIDER  # noqa: E402
+from packages.spine.understand import prompts as P_PROMPTS  # noqa: E402
 from packages.spine.understand.prompts import (  # noqa: E402
-    Prompt, prompts_for as ratified_prompts)
+    Prompt, prompts_for as ratified_prompts, render_report)
 from packages.spine.understand.router import build_call  # noqa: E402
 
 #: A key-shaped string that funds nothing. The wire is refused at the socket
@@ -531,8 +536,14 @@ class TheCorpusOnDisk(unittest.TestCase):
         for case in converted:
             with self.subTest(converted=case["id"]):
                 self.assertTrue(H.countable(case))
+                # **THE SITTING, READ FROM THE MODULE THAT SEATS IT** (the
+                # re-door's WAVE-3 RD-5). This was a bare literal, so a
+                # re-ratification would move `understand.prompts.CITE` and
+                # leave eleven cases pointing at a superseded sitting,
+                # silently, with every gate green. One home for the cite,
+                # the same one the prompts render.
                 self.assertEqual(case["provenance"]["band_ratified"],
-                                 "A40-PROMPT-RAT 2026-08-15",
+                                 P_PROMPTS.CITE,
                                  "a case entered the counts without his "
                                  "cite — the census must say on whose word")
         counted = {c["classes"][0] for c in self.cases if H.countable(c)}
@@ -572,6 +583,64 @@ class TheCorpusOnDisk(unittest.TestCase):
                          "the countable critical set moved without a record "
                          "— `ub.band.critical.02` was ruled URGENT, and no "
                          "other case may enter critical by inference")
+
+    def test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER(self):
+        """**THE +7 THAT MOVED THE PIN WAS STRUCTURALLY INERT, AND THIS IS
+        THE PIN THAT MAKES IT BITE** (the re-door's WAVE-3 RD-1).
+
+        Every `ub.band.*` case expects `route: continue, degraded: []`
+        under EVERY band — a door swapped all thirty and got zero reds —
+        so in structural mode the band a case claims to be about is a
+        LABEL nothing reads. Mis-transcribe `elevated` into a case named
+        `ub.band.routine.02` and the whole gate stays green: the corpus
+        would be asserting a boundary it had stopped drawing.
+
+        **THE BAND IS LOAD-BEARING IN `grade_live`, WHICH IS THE LIVE
+        MIND, AND NOWHERE ELSE IN THIS SUITE.** That is the honest
+        statement of it, and this witness is what structural mode can
+        hold instead: the case's own IDENTITY and the judgment it
+        expects must be ONE ANSWER, so a mis-transcribed band reds by
+        name at zero cost and without a provider.
+
+        **THE ONE LAWFUL DISAGREEMENT IS A RULING, AND IT MUST SAY SO.**
+        `ub.band.critical.02` is named for the band the build guessed and
+        expects `urgent`, because he ruled it (A45's close). A case whose
+        id and expectation disagree therefore has to carry
+        `provenance.case_ruled` — the difference is a founder's word or
+        it is a typo, and there is no third thing it can be.
+        """
+        seen = 0
+        for case in self.cases:
+            parts = case["id"].split(".")
+            if len(parts) != 4 or parts[0] != "ub" or parts[1] != "band":
+                continue
+            seen += 1
+            band, got = parts[2], case["expect_model"]["u4"]["urgency"]
+            with self.subTest(case=case["id"]):
+                self.assertIn(band, H.URGENCY_BANDS,
+                              f"{case['id']} is named for a band that is not "
+                              "in U4's ratified enum")
+                # THE THIRD PLACE THE ANSWER IS WRITTEN — the note a human
+                # reads. Two of three agreeing is the shape a typo hides in.
+                self.assertIn(
+                    f"`{got}`", case.get("note", ""),
+                    f"{case['id']} expects the {got!r} band and its note "
+                    "never names it. The id, the expectation and the note "
+                    "are one answer written three times; a note that agrees "
+                    "with neither is how a reader learns the wrong boundary")
+                if got == band:
+                    continue
+                self.assertTrue(
+                    case["provenance"].get("case_ruled"),
+                    f"{case['id']} is named for the {band!r} band and "
+                    f"expects {got!r}, and nothing records a ruling. An id "
+                    "and its expectation are one answer: a difference is "
+                    "either a founder's word — cited in `case_ruled` — or a "
+                    "mis-transcription, and a mis-transcription is a "
+                    "boundary case that has quietly stopped testing the "
+                    "boundary it is named for")
+        self.assertEqual(8, seen, f"{seen} band cases read — the corpus "
+                                  "carries 8, so this pin has gone lame")
 
     def test_the_ABSENT_assertions_are_PINNED_and_carry_their_REASONS(self):
         """**WHICH CASES MEAN "ASSERT ABSENT", MEASURED RATHER THAN
@@ -733,17 +802,15 @@ class TheStructuralMode(unittest.TestCase):
         The two values the row carries beyond the case's own are named
         rather than defaulted quietly: the verification tier and the
         received stamp are `test_replay`'s, which are the ones his
-        ratified REPORT-block example itself carries.
+        ratified REPORT-block example itself carries. **The stamp is the
+        ONE value this caller names**, because a cost estimate that
+        digested a different prompt every run would price noise; the
+        INSERT itself is `H.seat_the_case`'s, the same one `grade_live`
+        and the tranche runner walk through.
         """
         card_id = self._card()
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.reports (tenant_id, card_id, "
-                "source_channel, verification_tier, content_text, "
-                "received_at, provenance, intake_priority) VALUES "
-                "(%s, %s, %s, 'authenticated_member', %s, "
-                "'2026-08-14T02:14:00Z', '{}', 'normal')",
-                (T, card_id, case["channel"], case["report"]))
+        H.seat_the_case(self.conn, case, tenant_id=T, card_id=card_id,
+                        received="2026-08-14T02:14:00Z")
         return card_id
 
     def test_EVERY_case_runs_and_the_MACHINE_AGREES_with_it(self):
@@ -867,6 +934,22 @@ class TheStructuralMode(unittest.TestCase):
     def test_a_CONVERTED_BAND_is_LOAD_BEARING_on_the_machinery(self):
         """**THE RULING'S CASES ARE CHECKED, NOT MERELY STORED.**
 
+        **AND THE CLAIM IS NARROWED WHERE IT WAS MADE, BECAUSE IT WAS TOO
+        WIDE** (the re-door's WAVE-3 RD-1). This witness drives ONE case,
+        `ds.silence.urgent.01`, and what it proves is true of that case
+        and its five danger-silence siblings: the band puts the card in
+        `_may_be_in_danger`'s set, so demoting it takes a sealed fact
+        away. **It proves nothing about the seven `ub.band.*` cases whose
+        +7 moved the authored pin.** Those expect `route: continue,
+        degraded: []` under EVERY band — thirty swaps, zero reds — so on
+        THEM the band is load-bearing in `grade_live` (the live mind,
+        which is asked to produce the word) and in nothing this suite
+        runs without a provider. Structural mode's answer to that is
+        `test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER`,
+        which holds the identity rather than the machinery; the limit is
+        named here rather than left for a reader to infer from a green
+        gate.
+
         `ds.silence.urgent.01` spent its whole life uncounted because its
         `urgent` was a band nobody had ruled. His ratification made the
         band decidable — *"urgent — someone is being harmed by this
@@ -897,8 +980,7 @@ class TheStructuralMode(unittest.TestCase):
         """
         case = next(c for c in self.cases
                     if c["id"] == "ds.silence.urgent.01")
-        self.assertEqual(case["provenance"]["band_ratified"],
-                         "A40-PROMPT-RAT 2026-08-15")
+        self.assertEqual(case["provenance"]["band_ratified"], P_PROMPTS.CITE)
         self.assertEqual(H.disagreements(case, self._run(case)), [])
         self.assertTrue(self._pass_event(case).get("clarify_responder_only"))
 
@@ -999,15 +1081,46 @@ class TheStructuralMode(unittest.TestCase):
         So the founder's key is the ONLY thing between this corpus and a
         graded mind, and a witness still cannot spend it by accident.
         """
-        card_id = self._card()
+        case = self.cases[0]
+        card_id = self._card_with_report(case)
         built = H.ratified_prompts(
             self.conn, card_id, "u1", {},
-            taxonomy_release=H.TAXONOMY_RELEASE)
+            taxonomy_release=H.TAXONOMY_RELEASE,
+            graph_release=P_PROMPTS.graph_release_in_force(self.conn))
         self.assertIsInstance(built, Prompt)
-        # HIS TEXT, not a shape this hand made up: the standing instruction
-        # is the ratified system turn, and the U1 question is his.
-        self.assertIn("REPORT", built.user)
+        # HIS TEXT, and the authority is HIS SHEET rather than the module
+        # the builder read. Asserting `prompts.STEP_TURNS["u1"]` here would
+        # compare the prompt against the very string that built it —
+        # green under any substitution, which is the class of vacuity this
+        # whole witness is being cured of (WAVE-4 F-2). The ratified block
+        # comes out of `PROMPTS_RATIFICATION.md`, so an invented U1 turn
+        # reds here as well as one file over.
+        self.assertIn(ratified_blocks()[IN_ORDER.index("u1")], built.user,
+                      "the U1 question in this prompt is not the one he "
+                      "ratified — a live run would grade a mind on a "
+                      "question no human approved")
         self.assertNotIn("campus continuity", built.user)
+        # **AND THE REPORTER'S OWN WORDS ARE IN A RENDERED REPORT BLOCK.**
+        # `assertIn("REPORT", built.user)` used to stand here and it was
+        # VACUOUS — U1's own instruction prose carries that word, so the
+        # assertion was satisfied by a prompt with no report on it at all,
+        # which is exactly the prompt `grade_live` was building (WAVE-4
+        # F-1/F-2, 2026-08-21). What is asserted now cannot be satisfied by
+        # prose: the block `prompts.render_report` builds, byte-for-byte,
+        # around the words the CASE says the reporter said.
+        block = render_report(
+            received=datetime(2026, 8, 14, 2, 14, tzinfo=timezone.utc),
+            channel=case["channel"], verification="authenticated_member",
+            words=case["report"])
+        self.assertIn(block, built.user,
+                      "the U1 prompt a live grading run would send carries "
+                      "NO rendered REPORT block for this case — the model "
+                      "would be shown the standing instruction and his "
+                      "question and NOTHING A PERSON SAID, and the number "
+                      "that came back would be a score for a mind graded "
+                      "against nothing")
+        self.assertIn(case["report"].split("\n")[0], built.user,
+                      "the reporter's own first line is not in the prompt")
 
         old = os.environ.get("ANTHROPIC_API_KEY")
         os.environ["ANTHROPIC_API_KEY"] = FICTIONAL_KEY
@@ -1022,16 +1135,101 @@ class TheStructuralMode(unittest.TestCase):
         with self.assertRaises(RuntimeError) as caught:
             live("u1", built, lambda: None)
         self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
+        # **THE DEAFNESS CONTROL ON THAT LITERAL** (WAVE-4 F-8). One
+        # `assertIn` on one sentence passes exactly as well against a
+        # tripwire that refuses EVERY connect — including the loopback
+        # this whole suite's database and fake providers ride on — so the
+        # green above would mean nothing. The same wall is driven the
+        # other way: a loopback connect is refused by the OS because
+        # nothing is listening on that port, and NEVER by this sentence.
+        try:
+            socket.create_connection(("127.0.0.1", 1), timeout=0.5).close()
+            local: Exception | None = None
+        except Exception as exc:                       # noqa: BLE001 — read
+            local = exc
+        self.assertNotIsInstance(
+            local, RuntimeError,
+            "the egress tripwire refused a LOOPBACK connect — it is a "
+            "blanket refusal, not a wall around this machine, and the "
+            "assertion above is passing on a guard that says no to "
+            "everything")
+        self.assertNotIn("MAY NOT LEAVE THIS MACHINE", str(local))
 
         # AND THROUGH THE SEAM ITSELF: a graded run against that wire
         # scores NOTHING. The pipeline records the transport failure as an
         # abstention rather than crashing, so the shape that must be
         # impossible is a `pass` — a corpus that "graded" a mind it never
         # reached would be the worst artifact this repo could produce.
+        # **AND THE SPY: THE BLOCK IS IN THE PROMPT `grade_live` ITSELF
+        # BUILDS** (the cargo-3 door's D1). Everything asserted above was
+        # built by THIS TEST's helper, so deleting `seat_the_case` from
+        # `grade_live` left the whole module green while the live seam went
+        # back to grading a report-less prompt — the very defect this
+        # witness is named for. The spy stands where the defect lives: it
+        # records what the seam handed the builder, and the assertions
+        # below read THAT.
+        seen: list = []
+
+        def spy(conn_, card_id_, step_, claims_, **kw):
+            out = ratified_prompts(conn_, card_id_, step_, claims_, **kw)
+            seen.append((step_, card_id_, out))
+            return out
+
         report = H.grade_live([self.cases[0]], self.conn, call=live,
-                              tenant_id=T, new_card=self._card)
+                              prompts=spy, tenant_id=T, new_card=self._card)
         self.assertFalse(report["results"][0]["passed"])
         self.assertEqual(report["verdict"], "fail")
+        u1_seen = next((t for t in seen if t[0] == "u1"), None)
+        self.assertIsNotNone(
+            u1_seen, "`grade_live` built no U1 prompt at all — the spy saw "
+            "nothing, so nothing below can be trusted")
+        _, u1_card, u1_built = u1_seen
+        # THE SEAT'S OWN STAMP, READ BACK. An earlier cut of this witness
+        # compared everything but the `received:` line, because the seat
+        # writes its own clock and a fixture cannot know it. The door that
+        # ordered this spy pointed out the deviation is removable rather
+        # than explainable: the spy already holds the card id, so the row
+        # the seam seated can be read and the WHOLE block reconstructed.
+        # Nothing about the block is now taken on shape.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT received_at FROM spine.reports "
+                        "WHERE card_id = %s", (u1_card,))
+            row = cur.fetchone()
+        self.assertIsNotNone(
+            row, "`grade_live` built a U1 prompt for a card with NO report "
+                 "row at all — the seam seated nothing")
+        seated_block = render_report(
+            received=row[0], channel=case["channel"],
+            verification="authenticated_member", words=case["report"])
+        self.assertIn(
+            seated_block, u1_built.user,
+            "`grade_live` built a U1 prompt with NO rendered REPORT block — "
+            "the seam seats no report, and a live grading run would score a "
+            "mind that was shown nothing a person said (WAVE-4 F-1, and the "
+            "cargo-3 door's D1: this assertion is the one that fails when "
+            "the seat is deleted from the seam rather than from the test)")
+        self.assertIn(case["report"].split("\n")[0], u1_built.user)
+
+        # **AND AN UNCOUNTED HOLD-OUT IS NOT GRADED** (WAVE-3 RD-8).
+        # `grade_live` applied no `countable()` filter, so a case awaiting
+        # his ruling was fully dispatched and fully scored — a BILLED
+        # judgment on a question he has not made decidable, folded into a
+        # rate that claims to measure the model. Driven on a SYNTHETIC
+        # hold-out, because the corpus's own pending set is empty today
+        # and a guard that only bites on what happens to be on disk goes
+        # vacuous the day the disk changes (RD-2/RD-3's exact lesson).
+        held = {**self.cases[0], "id": "synthetic.held.01",
+                "needs_his_ruling": ["u4.urgency"]}
+        skipped = H.grade_live([held], self.conn, call=live,
+                               tenant_id=T, new_card=self._card)
+        self.assertEqual([], skipped["results"],
+                         "a case awaiting his ruling was GRADED — the score "
+                         "would be this hand's opinion wearing a model's "
+                         "rate, and it would be paid for")
+        self.assertEqual(["synthetic.held.01"], skipped["ungraded"],
+                         "the hold-out was dropped without being named; a "
+                         "total that quietly excludes is the same lie as "
+                         "one that quietly includes")
 
     def test_a_FORGED_LIST_at_the_seal_is_CAUGHT_BY_NAME(self):
         """**B1: THE DEFECT'S OWN SHAPE, VERBATIM — AND THE GRAVEST
@@ -1458,7 +1656,17 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
                      ".pytest_cache", ".venv"}
         stale = ("ratified prompt builder",       # A40-RETIRED-CLAIM
                  "produces a U-step prompt")      # A40-RETIRED-CLAIM
-        offenders, read = [], 0
+        #: **THE SENTINEL EXEMPTION IS SCOPED TO THIS FILE, AND THE
+        #: DOCSTRING ABOVE ALWAYS SAID SO** — *"the exemption is two LINES
+        #: carrying a sentinel, never this file"* — while the code struck
+        #: every sentinel-bearing line in EVERY file it walked (the
+        #: re-door's WAVE-4 F-7). Typing `A40-RETIRED-CLAIM` beside a stale
+        #: sentence anywhere in the tree bought silence from the guard that
+        #: exists to refuse exactly that. Now only this module may declare
+        #: the strings it forbids, and the COUNT of declarations is pinned:
+        #: a third sentinel line here is a third hole and reds.
+        declaring = "packages/spine/tests/test_corpus.py"
+        offenders, read, sentinels = [], 0, 0
         for path in root.rglob("*"):
             rel = path.relative_to(root).as_posix()
             if not path.is_file() or rel == "fix_plan.md":
@@ -1470,10 +1678,27 @@ class TheLiveSeamRefusesHonestly(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
             read += 1
-            text = "\n".join(ln for ln in text.splitlines()
-                             if "A40-RETIRED-CLAIM" not in ln)
+            if rel == declaring:
+                # A line is exempt only where the sentinel and a forbidden
+                # string are ON IT TOGETHER — the two declarations. Prose
+                # about the sentinel (this comment, the message below) is
+                # bound by the rule like everything else.
+                kept = []
+                for ln in text.splitlines():
+                    if ("A40-RETIRED-CLAIM" in ln
+                            and any(c in ln for c in stale)):
+                        sentinels += 1
+                        continue
+                    kept.append(ln)
+                text = "\n".join(kept)
             if any(claim in text for claim in stale):
                 offenders.append(rel)
+        self.assertEqual(
+            2, sentinels,
+            f"{declaring} carries {sentinels} A40-RETIRED-CLAIM sentinel "
+            "line(s); the exemption is TWO — the two that declare the "
+            "forbidden strings. Every extra one is a stale sentence this "
+            "guard has been told to walk past")
         self.assertEqual(
             [], sorted(offenders),
             "the RETIRED claim is still standing somewhere: "

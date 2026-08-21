@@ -234,6 +234,43 @@ def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
     return kept, sorted(set(withheld))
 
 
+#: **A FIELD WHOSE VALIDATOR ENFORCES A LAW, AND THE WORD THAT LAW GETS.**
+#:
+#: `contracts._groups_are_not_people` refuses a `suggested_recipient_groups`
+#: entry that addresses a PERSON — §5.1's *"a claim for §5.5's deterministic
+#: engine, never a recipient list"*, enforced rather than asserted. But its
+#: raise reached `parse_response` as an ordinary `ValidationError` and sealed
+#: `failure_kind=None` with `detail="1 field(s) off contract"` and its prose
+#: withheld: **a row that records a §5.1 breach with NO detail and no word**
+#: (the re-door's WAVE-3 f89d4c7 F-5). That is the exact thing `failure_kind`
+#: was minted to prevent — *"what keeps the unerasable row from reading like
+#: an ordinary schema failure"* — and the sibling seam in `pipeline.py`
+#: already names its two kinds. The vocabulary is the RUNNER'S and closed;
+#: the model can never write into it (see the `declined.failure_kind`
+#: refusal above).
+_LAW_REFUSED: dict[str, str] = {
+    "suggested_recipient_groups": "recipient_list_in_a_claim",
+}
+
+
+def _law_refused(exc: ValidationError) -> str | None:
+    """The named kind for a validator that refused a LAW, or `None` for an
+    ordinary shape failure.
+
+    Only `value_error` counts — that is a validator this repo wrote raising
+    on purpose. A missing field or a wrong type on the same name is the
+    contract's own shape check and is not a law refusal, so it keeps the
+    anonymous word it has always had rather than borrowing a graver one.
+    """
+    for err in exc.errors():
+        if err.get("type") != "value_error":
+            continue
+        for part in err.get("loc", ()):
+            if part in _LAW_REFUSED:
+                return _LAW_REFUSED[part]
+    return None
+
+
 def parse_response(step: str, response: Any,
                    leaves: dict[str, bool] | None = None):
     """Raw response → a contract instance, or an honest abstention.
@@ -302,6 +339,7 @@ def parse_response(step: str, response: Any,
         claim = CLAIM_TYPES[step].model_validate(response)
     except ValidationError as exc:
         return Abstained(cause="invalid_output",
+                         failure_kind=_law_refused(exc),
                          detail=f"{len(exc.errors())} field(s) off contract")
     if step == "u2" and claim.leaf not in leaves:
         # The invented leaf is NOT echoed into `detail`: it is

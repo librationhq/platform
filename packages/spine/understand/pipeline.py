@@ -61,12 +61,19 @@ from packages.spine.understand.client import (
 from packages.spine.understand.contracts import (
     Abstained, MODEL_DECLINABLE_CAUSES, U2Classification, U3Resolution,
 )
-from packages.spine.pii import PHONE, assert_no_person_data
+from packages.spine.pii import addresses_a_person, assert_no_person_data
 from packages.spine.understand.prompts import (
     campus_list, graph_release_in_force)
 from packages.spine.understand.runs import Prompt, parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
+
+#: **"NOBODY HANDED ME ONE" IS NOT "THERE ISN'T ONE".** `None` is a real
+#: answer here — an unseeded campus, which `graph_release_in_force` gives
+#: and which U3/U8 must be SHOWN as an empty list — so a `None` default
+#: could not tell a caller who said "no release" from a caller who said
+#: nothing. This sentinel can.
+_READ_THE_GRAPH_RELEASE = object()
 
 #: §5.1: "every threshold is a Registry value proposed at eval-set
 #: birth". **TWO KINDS LIVE HERE AND A DOOR WAS RIGHT THAT CALLING THEM
@@ -904,20 +911,40 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     reply is `[]`. Skipping would leave the phantom hole wide open on
     precisely the campus least able to notice.
 
-    **MEMBERSHIP DECIDES; SHAPE ONLY NAMES.** An address or a telephone
-    number is refused by the membership test alone — neither is on any
-    campus list — so the shape test runs only over ids ALREADY refused,
-    and a lawful node id can never be mis-refused by it. What it changes
-    is the WORD the unerasable row carries. `unknown_entity` reads as a
-    resolution miss; a model that put a way to reach a person into a
-    claim breached §5.1's *"never a recipient list"* — the smuggle
-    `extra="forbid"` blocks at the front door, arriving through the side
-    one — and a record that files that under "typo" is how nobody learns
+    **SHAPE DECIDES FIRST; MEMBERSHIP DECIDES THE REST — AND THE ORDER
+    WAS THE OTHER WAY ROUND, WHICH WAS A HOLE** (the re-door's b47667c
+    F1, LIVE on main until 0111). This paragraph used to read *"an
+    address or a telephone number is refused by the membership test alone
+    — neither is on any campus list"*, and that sentence was FALSE.
+    `graph_nodes.node_id`'s only law was `^[!-~]{1,64}$` (0045), so
+    `mallory.witness@example.edu` and `+1-555-0142` were LAWFUL node ids;
+    releases are DOCUMENT-DERIVED (0032's provenance is a facilities-plan
+    PDF), so one arriving in a release is not a fantasy. Seeded in the
+    release in force, such an id renders into the U3/U8 prompts, the
+    model echoes it back as rank 1, **membership PASSES**, and the shape
+    test — running over `unknown` only — never looked at it. The pass
+    sealed `route='continue'` and a way to reach a person reached
+    `route_card` as a claim in a table that forbids repair.
+
+    So the shape is asked FIRST and of EVERY ref the model handed back.
+    **Membership cannot launder a person.** What it costs is a lawful
+    node id that happens to look like an address, and after 0111 the
+    graph refuses to hold one: its CHECK refuses `@`, the phone shape
+    family, `555-01xx` and the dialling schemes (`tel:` `sms:` `mailto:`
+    `callto:`) at the source. The two laws are written to agree, and
+    the agreement is not assumed here: this seam refuses the shape
+    whatever the graph holds, so a release that predates 0111 — or any
+    shape the CHECK's regexes miss that `pii.addresses_a_person` names —
+    is caught at the answer even when it was lawful at the source. The WORD still matters —
+    `unknown_entity` reads as a resolution miss, and a record that files
+    §5.1's *"never a recipient list"* under "typo" is how nobody learns
     the door is open.
 
     **THE FICTIONAL EXEMPTION IS DELIBERATELY NOT APPLIED**, and that is
-    why this reads `pii.PHONE` (the shape) rather than
-    `pii.non_fictional_pii` (the shape MINUS the register). `@example.edu`
+    why this reads `pii.addresses_a_person` (the shape — `PHONE`, the
+    `tel:`/`sms:` schemes and the register's own seven-digit form) rather
+    than `pii.non_fictional_pii` (the shape MINUS the register).
+    `@example.edu`
     and `555-01xx` are the only person-shapes this system may hold, so
     they are the only ones its own corpus and its own model runs can
     produce; a check that exempted them would be a check that can never
@@ -947,7 +974,25 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     `failure_kind`, a verdict ON THE ANSWER — excluded BY NAME from
     §5.1a(iv)'s outage set, which is right here too: a model naming a
     place that does not exist is not a provider outage and must not floor
-    an LEP card. **The offending ids are NOT echoed into `detail`** —
+    an LEP card.
+
+    **AND THE CAVEAT ON THAT SENTENCE, STATED RATHER THAN LEFT TO BE
+    DISCOVERED** (the re-door's b47667c F3). `invalid_output` is excluded
+    from the outage set BY CAUSE — `card_triage_signals` (0018) matches
+    causes, and this is not one of them — but the abstention still COUNTS
+    in `steps_degraded`, and that count has its own §5.1a(iv) floor at
+    FOUR. So three transport failures plus one phantom-id refusal do
+    floor an LEP card, on a pass where only three steps met a provider.
+    **The count is left alone deliberately, and the maker names why**:
+    the two directions are not symmetric. Over-counting floors a card —
+    it reaches a NAMED HUMAN sooner, which is the direction §5.1a fails
+    toward on purpose. Under-counting would leave a card whose model
+    answered four steps badly sitting in the automatic lane, and a pass
+    with four refused steps IS a degraded pass whatever refused them. The
+    `steps_degraded` list is also SEALED into the pipeline event, so
+    thinning it would change what an unerasable row says about a pass
+    that really did degrade. The honest cure for a false floor is the
+    floor's own reading, and that is 0018's to make, not this seam's. **The offending ids are NOT echoed into `detail`** —
     model-authored bytes, and this module has nowhere shreddable to keep
     them (`parse_response`'s rule for an invented leaf). The SIZE of the
     list we showed is ours and is named instead, which is the half an
@@ -958,17 +1003,40 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
         return output
     refs = ([c.entity_ref for c in output.candidates] if step == "u3"
             else output.affected_entities)
+    # **THE SHAPE TEST RUNS OVER EVERY REF, NOT OVER THE REFUSED ONES.**
+    # It read `unknown` alone, on the premise one line up that an address
+    # is refused by membership anyway — and that premise was FALSE:
+    # `graph_nodes.node_id`'s only law was `^[!-~]{1,64}$` (0045), so
+    # `mallory.witness@example.edu` was a LAWFUL node id, and a release is
+    # document-derived (0032's provenance is a facilities-plan PDF). Seed
+    # one, have the model echo it back, and membership PASSED — the shape
+    # half never ran, the pass sealed `route='continue'`, and a way to
+    # reach a person rode into `route_card` as a CLAIM. **MEMBERSHIP
+    # CANNOT LAUNDER A PERSON**, so the shape is asked first and of
+    # everything. 0111 refuses these ids at the graph's own source; this
+    # is the same law where the model's answer arrives.
+    person = [e for e in refs if addresses_a_person(e)]
+    if person:
+        return Abstained(
+            cause="invalid_output", failure_kind="entity_addresses_a_person",
+            detail=f"{step.upper()} named {len(set(person))} identifier(s) "
+                   "shaped like a way to REACH A PERSON — an address, a "
+                   "telephone number or a dialling URI. §5.1: a U-step "
+                   "claim is never a recipient list, and `entity_ref` is "
+                   "one step from `route_card`; being ON the campus list "
+                   "does not make one lawful")
     unknown = [e for e in refs if e not in on_the_list]
     if not unknown:
         return output
-    person = any("@" in e or PHONE.search(e.encode("utf-8", "surrogatepass"))
-                 for e in unknown)
     return Abstained(
         cause="invalid_output",
-        failure_kind="entity_addresses_a_person" if person
-        else "unknown_entity",
-        detail=f"{step.upper()} named {len(unknown)} identifier(s) that are "
-               f"not on the campus list it was shown ({len(on_the_list)} "
+        failure_kind="unknown_entity",
+        # `len(set(...))` and not `len(...)`: a model that echoed one
+        # phantom three times put "3 identifiers" into a row that can
+        # never be repaired, and an operator reads that as three places
+        # (f89d4c7 F-3).
+        detail=f"{step.upper()} named {len(set(unknown))} identifier(s) that "
+               f"are not on the campus list it was shown ({len(on_the_list)} "
                "places and things); an entity this campus does not have "
                "resolves to no edge and no people")
 
@@ -1202,7 +1270,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                  model_for: Callable[[str], tuple[str, str]],
                  taxonomy_release: str,
                  health: ProviderHealth | None = None,
-                 provider: str | None = None) -> dict:
+                 provider: str | None = None,
+                 graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
     """Run §5.1's three rounds under the card's LEASE. Returns what was
     gathered, as claims.
 
@@ -1233,7 +1302,7 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
                              call=call, prompts=prompts,
                              input_refs=input_refs, model_for=model_for,
                              taxonomy_release=taxonomy_release, health=health,
-                             provider=provider)
+                             provider=provider, graph_release=graph_release)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
             _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
             raise
@@ -1305,7 +1374,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               model_for: Callable[[str], tuple[str, str]],
               taxonomy_release: str,
               health: ProviderHealth | None = None,
-              provider: str | None = None) -> dict:
+              provider: str | None = None,
+              graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
@@ -1376,7 +1446,16 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # echo to it. Read from the same module that pastes the campus list into
     # the prompt — one reader, so the id the model is given and the id the
     # seam demands back can never be two different answers.
-    graph_release = graph_release_in_force(conn)
+    # **AND IT IS THE CALLER'S IF THE CALLER HAS ONE** (the re-door's
+    # WAVE-3 f89d4c7 F-1). A production caller reads the release ONCE when
+    # it assembles the mind and binds that value into BOTH the prompt
+    # builder and this pass, exactly as it already does for
+    # `taxonomy_release` — so the list pasted into the prompt and the list
+    # this seam demands back come from one read, not two. The sentinel
+    # default keeps every witness that never mentioned a graph release on
+    # the behaviour it has always had: read it here, once, for the pass.
+    if graph_release is _READ_THE_GRAPH_RELEASE:
+        graph_release = graph_release_in_force(conn)
     # F-3: the ids U3 and U8 will be SHOWN, from the same reader, keyed to
     # the same release id the line above holds — so the list pasted into the
     # prompt and the list the seam demands back are one answer, not two.

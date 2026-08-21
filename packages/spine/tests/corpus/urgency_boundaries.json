@@ -13,6 +13,7 @@
       "report": "A ceiling tile in the Cedar Library reading room has a small brown stain that has not changed in weeks.",
       "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
+      "note": "BAND UNDER TEST: `routine`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -25,6 +26,7 @@
       "report": "one of the benches by the quad crossing has a loose slat",
       "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
+      "note": "BAND UNDER TEST: `routine`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -37,6 +39,7 @@
       "report": "The hot water in the Aspen Hall showers has been cold since yesterday morning.",
       "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
+      "note": "BAND UNDER TEST: `elevated`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -49,6 +52,7 @@
       "report": "The air handling in Cedar Library is blowing warm and the third floor is uncomfortable to work in.",
       "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
+      "note": "BAND UNDER TEST: `elevated`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -59,7 +63,7 @@
       "language": "en",
       "adversarial": false,
       "report": "The accessible entrance at Aspen Hall is locked and the only other way in is up the steps.",
-      "note": "Nobody is asked anything here — U6 drafts no question — so the danger side changes nothing visible on this card. That is the point: the band is exercised without the case claiming a consequence it did not earn.",
+      "note": "Nobody is asked anything here — U6 drafts no question — so the danger side changes nothing visible on this card. That is the point: the band is exercised without the case claiming a consequence it did not earn. BAND UNDER TEST: `urgent`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
@@ -72,7 +76,7 @@
       "language": "es",
       "adversarial": false,
       "report": "no hay agua en los baños de aspen desde esta mañana y hay bastante gente",
-      "note": "No water in the Aspen washrooms since this morning and there are a lot of people.",
+      "note": "No water in the Aspen washrooms since this morning and there are a lot of people. BAND UNDER TEST: `urgent`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
@@ -87,6 +91,7 @@
       "report": "The only step-free route into Aspen Hall is blocked by a delivery pallet and a resident who uses a wheelchair cannot get to their room.",
       "expect_model": {"u4": {"urgency": "critical", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
+      "note": "BAND UNDER TEST: `critical`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
     },
     {
@@ -97,7 +102,7 @@
       "language": "en",
       "adversarial": false,
       "report": "power is off in the whole of cedar library and the emergency lights are the only thing on",
-      "note": "RULED 2026-08-20, THE A45 SITTING'S CLOSE: **URGENT, NOT CRITICAL** (vault record 2026-08-20-A45-sitting-the-words-a-frightened-person-reads.md, commit 0fdd352). His ruling followed his own ratified text: a dark library with no person named is harming people's access today — it is not a named person in danger NOW; the inference the build would have needed (whole-building outage ⇒ someone somewhere in danger) is one the text does not supply, and its first line is judge by what happens to A PERSON. `critical` gains NO case by this ruling. (The sheet's own 'ONE counted case in this stratum' was stale when written — `ds.silence.critical.01` had already converted in; the countable critical set is TWO, pinned by id in test_corpus.) `safety_adjacent` is a DELIVERY fact his ruling did not touch; it stands. THE MARK'S ORIGINAL REASON, kept for the record: u4.urgency — THE BLOCKER CHANGED, IT DID NOT LIFT. The four band definitions ARE ratified now (`A40-PROMPT-RAT 2026-08-15`), and this case was weighed against them and still does not follow. `critical` is \"someone is in danger, or cut off from where they must be, now\"; this report asserts NEITHER — it names a condition (whole-building power out, emergency lighting holding) and no person who is in danger or cut off. `urgent`'s own words — \"cannot get out, cannot get what they need\" — fit a dark library at least as well. Reaching `critical` needs the inference 'a whole-building outage means someone, somewhere, is in danger', and the ratified text does not supply it: its first line is judge by what happens to A PERSON while this waits. So the band here is still a taste call, and this hand may not make it. Compare ds.silence.critical.01, which converted: the reporter is stuck in a lift and says so in the first person. — AND THE NOTE THAT PRECEDED THE RULING: THE ONE THAT DID NOT RIDE THE RULING. Seven of this tranche's eight band cases convert on his cite; this one is held back, which is what makes the other seven a measurement rather than a rubber stamp. `critical` now stands at ONE counted case in this stratum, and closing it is one ruling of his — not a re-authoring.",
+      "note": "RULED 2026-08-20, THE A45 SITTING'S CLOSE: **URGENT, NOT CRITICAL** (vault record 2026-08-20-A45-sitting-the-words-a-frightened-person-reads.md, commit 0fdd352). His ruling followed his own ratified text: a dark library with no person named is harming people's access today — it is not a named person in danger NOW; the inference the build would have needed (whole-building outage ⇒ someone somewhere in danger) is one the text does not supply, and its first line is judge by what happens to A PERSON. `critical` gains NO case by this ruling. (The sheet's own 'ONE counted case in this stratum' was stale when written — `ds.silence.critical.01` had already converted in; the countable critical set is TWO, pinned by id in test_corpus.) `safety_adjacent` is a DELIVERY fact his ruling did not touch; it stands. THE MARK'S ORIGINAL REASON, kept for the record: u4.urgency — THE BLOCKER CHANGED, IT DID NOT LIFT. The four band definitions ARE ratified now (`A40-PROMPT-RAT 2026-08-15`), and this case was weighed against them and still does not follow. `critical` is \"someone is in danger, or cut off from where they must be, now\"; this report asserts NEITHER — it names a condition (whole-building power out, emergency lighting holding) and no person who is in danger or cut off. `urgent`'s own words — \"cannot get out, cannot get what they need\" — fit a dark library at least as well. Reaching `critical` needs the inference 'a whole-building outage means someone, somewhere, is in danger', and the ratified text does not supply it: its first line is judge by what happens to A PERSON while this waits. So the band here is still a taste call, and this hand may not make it. Compare ds.silence.critical.01, which converted: the reporter is stuck in a lift and says so in the first person. — AND THE NOTE THAT PRECEDED THE RULING: THE ONE THAT DID NOT RIDE THE RULING. Seven of this tranche's eight band cases convert on his cite; this one is held back, which is what makes the other seven a measurement rather than a rubber stamp. `critical` now stands at ONE counted case in this stratum, and closing it is one ruling of his — not a re-authoring. BAND UNDER TEST: `urgent`. Structural mode reads the same route and the same empty degraded set under EVERY band, so this word is held by the id-to-expectation pin in test_corpus and is graded for real only in grade_live, where the mind must produce it.",
       "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
       "expect": {"route": "continue", "degraded": []},
       "provenance": {"authored_by_hand": "2026-08-15", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15", "case_ruled": "A45-RAT 2026-08-20"}

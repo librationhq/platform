@@ -413,6 +413,49 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-111 · WAVE-3/4 CARGO — A MIND CANNOT BE GRADED AGAINST NOTHING, AND
+> A NODE ID IS NOT A WAY TO REACH A PERSON (2026-08-21; this landing's own
+> commit; merges under THE HANDOFF on CI green).** **THE P0 (d7165ef F-1/F-2):**
+> `grade_live` minted a bare card and never seated the case's report — the U1
+> prompt carried the instruction, his question, and NOTHING A PERSON SAID,
+> while the witness passed because U1's own prose contains the word "REPORT".
+> Now ONE `seat_the_case` is the single home of the INSERT (seam · tranche
+> runner · test helper — three copies collapsed), and the witness reads the
+> ratified U1 turn from `PROMPTS_RATIFICATION.md`, not the module the builder
+> read. **The door found the cure unguarded at its own site** (deleting the
+> seat from the SEAM left 43/43 green) → a SPY on the witness's own grading
+> call reads back the `received_at` the seam wrote and compares the WHOLE
+> block byte-for-byte; **the door's own sabotage — a seam seating the WRONG
+> WORDS — REDs on it.** **P1 (b47667c F1):** the person-shape test now runs
+> over EVERY ref (membership may not launder a person) and **0111** puts the
+> law at the source (`@` · the phone family · `555-01xx` · the dialling
+> schemes; the ADD CONSTRAINT is itself the scan). **Two over-claiming
+> sentences corrected** — the migration no longer says nothing can render one,
+> the seam no longer says "the two laws agree" (it refuses the shape WHATEVER
+> the graph holds: independently sufficient, not mutually load-bearing); the
+> DB-visible COMMENT now enumerates all five classes; the new over-refusal
+> (`bldg-hotel:north`) is DECLARED, not tightened. **ALSO:** bands pinned to
+> their own identity + countability tied to his cite + `prompts.CITE` not a
+> literal + hold-outs not graded (fe5b6e0 RD-1/4/5/8) · panel guard
+> per-surface + equality + every marker + arrow bodies + shell + location
+> (d7165ef F-3..F-8, bc8f690 P2-1/P2-2/P3-1/P3-3) · the graph release threaded
+> ONCE (f89d4c7 F-1 — no more "not on the list it was shown" against an id its
+> own prompt pasted) · dialling URIs in the person shapes · `len(set())` ·
+> a NAMED failure kind for the §5.1 recipient-list breach. **DOOR: REFUSE (2
+> limbs) → cure → CONFIRM → 3 offered improvements taken → re-CONFIRM.**
+> **ITS TWO ADJUDICATIONS (judgments, not measurements):** SHELL_DOCKET is a
+> sound trade (a file-shaped hole → one 26 strings wide; a 27th costs three
+> deliberate edits) · the degraded-count stays as it is and the caveat is
+> stated — **a sealed record is not a policy knob**; the honest cure is the
+> floor's own reading, which needs a payload change and is HIS. E19.7 (the
+> door's measurement): 1626→1640 methods, 5144→5195 assertions, zero deleted.
+> Harness GREEN w/ 0111 (sha 7b2fce382d87…); oracle GREEN own-line ×2 (two
+> earlier background runs were killed from outside before writing a line —
+> external, disclosed). **DOCKETED for the P3 sweep** (the door's own rule:
+> neither can make a record say something false): N1 the one-home wiring
+> unwitnessed · N2 the by-path load's safety unpinned and unobservable by its
+> only witness · N4 four lines over 79 columns.
+>
 > **⚡⚡ D-110 · WAVE-2 CARGO + THE DOCKET OF THIRTEEN CLOSES (2026-08-21;
 > this landing's own commit; merges under THE HANDOFF on CI green).**
 > **THE THREE P1s:** the immutable-at-rest class was a FLOOR (`>= 18` vs 23
