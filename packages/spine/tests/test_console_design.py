@@ -698,7 +698,12 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         token_of = {"HOLD_MS": "--dur-hold-sign",
                     "FREEZE_HOLD_MS": "--dur-freeze-throw"}
         declared = {}
-        for path in sorted(CONSOLE_DIR.rglob("*.tsx")):
+        # `.ts` TOO, not `.tsx` alone (the cargo-1 door's non-blocking N):
+        # a `const HOLD_MS = 1` in a plain `.ts` helper is the same 1ms act
+        # this guard exists to refuse, and the setTimeout guard below already
+        # reads both. One glob, both suffixes, no documented way around it.
+        for path in sorted(set(list(CONSOLE_DIR.rglob("*.ts"))
+                               + list(CONSOLE_DIR.rglob("*.tsx")))):
             for name, value in re.findall(
                     r"\bconst\s+(FREEZE_HOLD_MS|HOLD_MS)\s*=\s*(\d+)\b",
                     path.read_text(encoding="utf-8")):
@@ -842,6 +847,21 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         #
         # SABOTAGE (flip `.esc.high`'s `border-left` to `var(--alarm-line)`,
         # or its `.esckick` colour to `var(--alarm-text)`): this goes RED.
+        #
+        # **WHAT THIS DOES NOT HOLD, MEASURED AND SAID RATHER THAN LEFT TO BE
+        # FOUND (the re-door's escalation R-3, 2026-08-21).** The filter below
+        # is a SELECTOR-STRING test — `".esc" in sel` — so it reads every rule
+        # that spells `.esc` and no other rule at all. The high-need row is
+        # `<div className={`esc${loud ? ' high' : ''}`}>` inside `.esccard`
+        # (`.card esccard`), so `.console .card .high { border-left:
+        # var(--alarm-line) }` paints exactly this row — same specificity
+        # (0,3,0) as `.console .esc.high`, later in the sheet, so it WINS the
+        # cascade — and never spells `.esc`. This guard stays green through it.
+        # A wider selector-string filter is the same defect one word out; the
+        # honest cure is a CASCADE read (computed style on the rendered row),
+        # which is a design and a headless browser, not a limb. **Docketed as
+        # design**; what is claimed here is the scope this actually has: no
+        # rule that NAMES `.esc` may carry an `--alarm-` token.
         shell = re.sub(
             r"/\*.*?\*/", "",
             (CONSOLE_DIR / "console-shell.css").read_text(encoding="utf-8"),

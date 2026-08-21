@@ -226,10 +226,24 @@ def _conn():
     conn = psycopg.connect(_dsn(), autocommit=True)
     try:
         # The session tenant, set once for every operator read (the console_api
-        # precedent). spine.operators is FORCE-RLS: with app.tenant_id unset,
-        # RLS returns EMPTY and every lookup below reads "no such operator" —
-        # which for the guard fails CLOSED (no session), but `assert_session_
-        # tenant` makes the cause loud instead of a mystery 401.
+        # precedent). ~~"spine.operators is FORCE-RLS: with app.tenant_id
+        # unset, RLS returns EMPTY and every lookup below reads 'no such
+        # operator' — which for the guard fails CLOSED (no session)"~~ —
+        # RETIRED 2026-08-21 (the re-door's quarantine F-2): this connection
+        # is `postgres` (rolsuper/rolbypassrls), so RLS does not bind and an
+        # unset GUC empties nothing. "Fails CLOSED" was the dangerous half —
+        # it read as a second belt that is not there. The lookup is scoped by
+        # `WHERE o.tenant_id = %s` (`_SEAT_SELECT`) against SPINE_TENANT_ID —
+        # THE SAME env var this line sets the GUC from, so, exactly as the
+        # export route says of its own identical construction, the guard's
+        # MISMATCH branch is unreachable here. What it still catches is a
+        # MALFORMED `SPINE_TENANT_ID`: `spine.current_tenant()` casts the GUC
+        # to uuid, the cast raises, and the refusal NAMES `app.tenant_id`
+        # instead of arriving as a mystery 401.
+        # (This comment first cited `_OPERATOR`, a constant that has never
+        # existed in this file, and claimed a check that cannot fire here —
+        # a cure re-creating the defect it was curing. Corrected 2026-08-21
+        # in the open, on the door's limb.)
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (os.environ["SPINE_TENANT_ID"],))

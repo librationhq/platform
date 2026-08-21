@@ -54,9 +54,15 @@ DECISION, and the four measurements it rests on are:
      served in full: the reason the machine recorded, the channel and tier
      the payload CLAIMS, the lane, the clock, and whether the row is
      report-shaped at all. On the P1's own row that reads *"queue row names
-     no usable source_channel · member_sms · authenticated_member ·
-     tripwire_lexicon"* — which is a destroyed emergency, undeniably, with
-     nobody's words on the screen.
+     no usable source_channel · member_sms · unverified · tripwire_lexicon"*
+     — which is a destroyed emergency, undeniably, with nobody's words on the
+     screen. (**The tier read `authenticated_member` here until 2026-08-21 —
+     the re-door's quarantine F-4.** That row is not constructible:
+     `damper.py`'s `damped = (verification_tier == "unverified" and …)` is the
+     only door into `spine.intake_overflow`, so every row the two
+     report-shaped writers can quarantine claims `unverified`. `fix_plan.md`'s
+     account of the same row already said `unverified`; this copy had
+     drifted.)
 
 **THE COST OF THAT DECISION, NAMED — it is not free.** An operator cannot
 read the report to judge whether it is real, so they are judging the RECORD
@@ -80,16 +86,32 @@ table, `spine.staging_quarantine` is not among them, and minting a `console.`
 DEFINER view over it is a migration `db/migrations` owns. So this read runs as
 the connected role with the tenant predicate written explicitly into the
 statement, and `assert_session_tenant` proves the SESSION may see that tenant
-before a row is read — because the table is FORCE-RLS and an unset
-`app.tenant_id` would otherwise return EMPTY, which on THIS surface reads as
-*"nothing was destroyed"*, the most dangerous possible lie about a dead-letter.
+before a row is read.
+
+**~~"because the table is FORCE-RLS and an unset `app.tenant_id` would
+otherwise return EMPTY, which on THIS surface reads as 'nothing was
+destroyed'"~~ — RETIRED 2026-08-21 (the re-door's quarantine F-2), and retired
+rather than deleted because it is the reason a reader will otherwise
+re-derive.** RLS never binds on this path at all: the application connects as
+`postgres`, `rolsuper`/`rolbypassrls` — which every sibling read's own header
+states, several of them within a few lines of saying this. So the named
+failure mode, a silent empty from a forgotten GUC, cannot occur here. The
+guard's real job is the other one: nothing below this line would refuse a
+`tenant_id` this SESSION has no right to, so the session's claim to a campus is
+proved LOUDLY here or nowhere. The conclusion is unchanged and the guard stays
+— it is also the belt already in place the day Q-7's posture change lands and
+this connects as a role RLS does bind on, at which point the retired sentence
+becomes true and this one is still right.
 
 ── WHAT IS IN THE RECORD AND WHAT IS NOT ──────────────────────────────────
 
 **THE ENQUEUE MOMENT IS NOT PRESERVED, AND THE SURFACE MUST NOT INVENT ONE.**
 Both report-shaped writers copy the overflow row's `payload` and drop its
-`enqueued_at` (`damper.py:730-733` and `:818-821`), and the payload never
-carried one. So the earliest moment about this report that the record can
+`enqueued_at` (`damper.py:741-744`, the drain path's dead-letter, and
+`:829-832`, the sweep's; the cites read `:730-733`/`:818-821` until
+2026-08-21, when the re-door's quarantine F-5 measured them onto lines that
+carry neither write), and the payload never carried one. So the earliest
+moment about this report that the record can
 prove is `created_at` — the moment the machine wrote it into the quarantine —
 and that is the only clock this read reports. It is an UPPER bound on when the
 person actually reported: for the sweep path the two are within one drain tick
@@ -103,14 +125,23 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine.intake.damper import priority_of
+from packages.spine.intake.damper import INTAKE_SOURCE, priority_of
 from packages.spine.tenancy import assert_session_tenant
 
 #: The marker `intake/damper.py`'s two writers put on a REPORT-shaped row.
 #: `store/fold.py`'s rows carry no `source` key at all — they are an
 #: unfoldable STAGED EVENT (`staging_id`/`card_id`/`literal`/`payload`), a
 #: different thing entirely, and nothing may re-admit one through intake.
-INTAKE_SOURCE = "spine.intake_overflow"
+#:
+#: **IMPORTED, NOT RESTATED (the re-door's quarantine F-7, 2026-08-21).** This
+#: module declared its own `INTAKE_SOURCE = "spine.intake_overflow"` beside
+#: `damper.py`'s copy, with nothing holding the two equal: the READ decides
+#: `readmittable` from one and the ACT refuses a row from the other, so a drift
+#: offers an act the act then refuses — or, worse in the other direction,
+#: refuses a row this surface told a human was recoverable. Same one-home
+#: reason `priority_of` was made public on the line above. The name is still
+#: bound here, so anything reading `quarantine_read.INTAKE_SOURCE` still gets
+#: the marker — now from its writer.
 
 # THE OPEN DEAD-LETTER, NEWEST FIRST (the founder's own word). Newest-first
 # and not oldest-first because this queue's subject is a DEFECT: the rows
@@ -207,13 +238,33 @@ def read_quarantine(conn, *, tenant_id: str) -> OpenQuarantine:
     rather than a history. Never raises `LookupError`: this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
     truthful calm, not a missing record.
+
+    **AND "EVERY ROW" MEANS EVERY ROW — THERE IS NO `LIMIT`, SAID HERE
+    RATHER THAN LEFT TO BE DISCOVERED (the re-door's quarantine F-9,
+    2026-08-21).** The neighbour one module over does the opposite and
+    writes its reason down: `console/queue.py` pages on a KEYSET cursor and
+    carries `count(*) OVER ()` so that *"a queue that silently drops rows"*
+    cannot tell an operator a smaller truth than it has. This read and
+    `read_escalations` both take the whole open set instead, and that is a
+    decision with a cost — the set IS the live dead-letter backlog, so a bug
+    destroying thousands of reports produces a response carrying thousands
+    of rows, and the hour this surface matters most is the hour it is
+    largest. Paginating it is not a limb: it needs the pre-limit total, a
+    cursor on this ORDER BY's own key, and a surface that renders both,
+    or the operator is shown less than was destroyed and cannot tell —
+    which is the very defect the neighbour's comment names. **Docketed as
+    design, for this read and its escalations sibling together.**
     """
     with conn.cursor() as cur:
-        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW. The
-        # table is FORCE-RLS; with `app.tenant_id` unset RLS returns EMPTY
-        # and this read would report "nothing was destroyed" — the silent
-        # zero wearing the best possible news, on the surface built because
-        # something WAS destroyed. Refuse loudly, naming the GUC.
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW.
+        # ~~"the table is FORCE-RLS; with `app.tenant_id` unset RLS returns
+        # EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine F-2): the
+        # app connects as `postgres` (rolsuper/rolbypassrls) and RLS does not
+        # bind on this path, so that silent zero is not this path's failure
+        # mode. What IS: nothing below refuses a tenant this SESSION may not
+        # see, and "nothing was destroyed" said about the wrong campus — on
+        # the surface built because something WAS destroyed — is the same lie
+        # by another route. Refuse loudly, naming the GUC.
         assert_session_tenant(cur, tenant_id)
         cur.execute(_OPEN, {"t": tenant_id})
         rows = cur.fetchall()

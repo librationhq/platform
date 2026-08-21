@@ -586,8 +586,14 @@ def render_card_so_far(card_so_far: dict) -> str:
     """The prior rounds' claims, rendered AS CLAIMS.
 
     **WHAT THE SEAM ACTUALLY PASSES, MEASURED:** `_round_prompts` calls
-    `prompts(step, dict(claims))` with every claim the PRIOR ROUNDS
-    committed — never siblings, because §5.1's DAG runs U2·U3·U4·U5 in
+    `prompts(step, copy.deepcopy(claims))` — ~~`prompts(step, dict(claims))`~~,
+    which is what this said until 2026-08-21 and went stale the same day the
+    shallow copy was cured (the re-door's c9f0232 F6; flagged by the cargo-2
+    door). The difference is the point of that cure and not a detail: a
+    builder is handed claims it may READ and cannot hold, so it can no longer
+    move the route away from the unerasable record. What arrives is still
+    every claim the PRIOR ROUNDS committed — never siblings, because §5.1's
+    DAG runs U2·U3·U4·U5 in
     parallel. So U1 gets `{}`; U2·U3·U4·U5 get `{u1}`; U6·U7·U8 get
     `{u1,u2,u3,u4,u5}`. Every field his texts reach for is therefore
     present at the step that reaches for it: **U4** wants U1's

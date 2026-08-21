@@ -101,9 +101,30 @@ class WorkOrderTest(unittest.TestCase):
 
     def _seals(self, card_id):
         with self.conn.cursor() as cur:
+            # `created_at` DEFAULTs to `now()` — TRANSACTION START — so two
+            # seals staged in one transaction tie to the microsecond, and the
+            # primary key is `gen_random_uuid()`, which breaks that tie AT
+            # RANDOM. `[-1]` was then a coin toss: this helper handed
+            # `workorder.drafted` to a caller asking for the LAST seal, and
+            # the oracle went RED at a landing gate after four green runs.
+            # Migration 0096 added `staging_seq` for exactly this (founder
+            # ruling C2-1). ITS MEASUREMENT, the right way up: 200 rounds of
+            # THREE events in one transaction folded in insertion order only
+            # **27 times**, the six permutations landing 27/31/39/32/36/35 —
+            # a fair 1-in-6 toss, so **173/200 folded OUT of insertion
+            # order**. (This comment first said "27/200 folded out of
+            # insertion order", which INVERTS 0096 and reports an 86.5%
+            # defect rate as 13.5%. Corrected 2026-08-21 on the door's limb.
+            # The tell was inside the sentence: a FLAT distribution cannot
+            # coexist with 27 being the wrong-order count.) `store/fold.py`
+            # orders `created_at, staging_seq` — the clock first, this key
+            # only where the clock cannot tell. A WITNESS THAT
+            # ORDERS MORE LOOSELY THAN THE CODE IT WATCHES CAN LIE IN BOTH
+            # DIRECTIONS, so it orders the same way here.
             cur.execute("SELECT literal, payload FROM spine.event_staging "
                         "WHERE tenant_id = %s AND card_id = %s AND literal "
-                        "LIKE 'workorder.%%' ORDER BY created_at", (T1, card_id))
+                        "LIKE 'workorder.%%' ORDER BY created_at, staging_seq",
+                        (T1, card_id))
             return cur.fetchall()
 
     # ── the own store: the projection runs WHOLE ──────────────────────

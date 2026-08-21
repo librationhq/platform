@@ -89,6 +89,76 @@ class TrancheStopLaw(unittest.TestCase):
             "the RETIRED question-under-danger stop class is back: a "
             "drafted question on a danger-carrying card halted the run")
 
+    def test_the_REPORT_ROW_HAS_ONE_HOME_and_this_runner_owns_no_SECOND(self):
+        """**THE CURE'S OWN WIRING, WITNESSED (the cargo-3 door's
+        non-blocking N1, 2026-08-21).** D-111 collapsed three copies of the
+        INSERT that seats a case's report into ONE — `corpus_harness.
+        seat_the_case` — because the copy `grade_live` did not have was the
+        P0: a mind graded against a U1 prompt carrying no REPORT block at all.
+        The claim the landing made is *"one home, so they cannot drift"*, and
+        nothing held it: this runner could grow its private INSERT back
+        tomorrow and every gate would stay green, which is exactly the state
+        the P0 was found in.
+
+        Source-shaped on purpose. The property is about WHERE the write lives,
+        not about what a run returns, and a behavioural witness would need a
+        provider, a key and money to say something this says for free.
+
+        SABOTAGE (paste an `INSERT INTO spine.reports` back into
+        `run_tranche.py`, or drop the `seat_the_case(` call for a local
+        copy): one of the two assertions below goes RED naming which."""
+        src = _SRC.read_text(encoding="utf-8")
+        # `assertFalse` on the membership, not `assertNotIn`: the default
+        # long message would print the whole runner into the failure.
+        self.assertFalse(
+            "INSERT INTO spine.reports" in src,
+            "the tranche runner has grown its own INSERT for the row that "
+            "carries the reporter's words. That is the second home D-111 "
+            "collapsed, and two homes is two chances to omit the REPORT "
+            "block — which is the P0 that landing was named for")
+        self.assertTrue(
+            "seat_the_case(" in src,
+            "the tranche runner no longer calls `seat_the_case` — the one "
+            "home is unreferenced, so either the seating moved somewhere "
+            "this witness cannot see or the run seats nothing at all")
+
+    def test_the_BY_PATH_LOAD_of_the_harness_stays_TRIPWIRE_FREE(self):
+        """**WHY THE RUNNER LOADS THE HARNESS BY FILE, PINNED (the cargo-3
+        door's non-blocking N2, 2026-08-21).** `run_tranche.py` reaches
+        `seat_the_case` with `spec_from_file_location` rather than
+        `import packages.spine.tests.corpus_harness`, and its comment gives
+        the reason: importing the PACKAGE executes
+        `packages/spine/tests/__init__.py`, which ARMS THE EGRESS TRIPWIRE —
+        every non-loopback `socket.connect` refused — and this runner's whole
+        job is to talk to the provider.
+
+        That reasoning holds only while `corpus_harness.py` itself imports
+        nothing from the tests package: one `from packages.spine.tests import
+        db_util` added for convenience and the by-path load pulls the package
+        in anyway, arming the tripwire the detour exists to avoid — and the
+        failure would arrive as a refused socket in the middle of a paid run,
+        which is the worst place to learn it.
+
+        SABOTAGE (add any `from packages.spine.tests …` / `import
+        packages.spine.tests …` to `corpus_harness.py`): RED here, naming the
+        line, before a run is ever started."""
+        harness = (pathlib.Path(__file__).resolve().parent
+                   / "corpus_harness.py")
+        offenders = [f"{n}: {line.strip()}"
+                     for n, line in enumerate(
+                         harness.read_text(encoding="utf-8").splitlines(), 1)
+                     if line.lstrip().startswith(
+                         ("import packages.spine.tests",
+                          "from packages.spine.tests"))]
+        self.assertEqual(
+            offenders, [],
+            "`corpus_harness.py` imports from the TESTS PACKAGE, so loading "
+            "it by file path (which `evals/tranche/run_tranche.py` does "
+            "precisely to avoid the package) executes "
+            "`packages/spine/tests/__init__.py` and arms the egress "
+            "tripwire — the paid run would then refuse its own provider "
+            f"socket: {offenders}")
+
 
 if __name__ == "__main__":
     unittest.main()

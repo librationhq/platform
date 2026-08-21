@@ -52,17 +52,31 @@
 # function is the house refusal — and a table joined to the class next
 # year is witnessed the day its migration lands.
 #
-# TWO MEASUREMENTS THAT SHAPED THE PROBES, both live on PostgreSQL 18.4
-# before a line of this file was written:
-#   1. A bare `TRUNCATE` on nine of these twenty tables is refused by
-#      *"cannot truncate a table referenced in a foreign key
+# TWO MEASUREMENTS THAT SHAPED THE PROBES, both taken on PostgreSQL 18.4
+# before a line of this file was written. **THAT VERSION IS A DATE-STAMP,
+# NOT A STATEMENT ABOUT THE ENGINE THESE RUN ON (the re-door's .sql-sweep
+# F9, 2026-08-21):** `db_util.IMAGE` is `pgvector/pgvector:pg18`, a
+# FLOATING tag — the same line pulls 18.6 today. Both measurements are
+# about SQL semantics that do not move inside a major version, so the
+# probes stand; the number below records when they were taken, and a
+# reader who needs today's engine asks the container.
+#   1. A bare `TRUNCATE` on ~~nine of these twenty~~ **ELEVEN of these
+#      TWENTY-THREE** tables (corrected 2026-08-21, the same finding: the
+#      count was wrong when written and the class has grown since) is
+#      refused by *"cannot truncate a table referenced in a foreign key
 #      constraint"* — the FK answers BEFORE the BEFORE-TRUNCATE trigger
-#      fires. `spine.events` is one of them. A witness written on bare
-#      TRUNCATE would therefore pass on those nine WITHOUT the trigger
-#      existing at all: door F-1's empty witness, exactly. So every
-#      TRUNCATE probe here is `TRUNCATE … CASCADE`, which the FK cannot
-#      answer, and every refusal is checked BY NAME against the
-#      function's own words.
+#      fires. Derived from the migrations' own cross-table `REFERENCES`
+#      clauses: approvals · checkpoints · derivation_rules ·
+#      event_literals · events · graph_nodes · graph_releases ·
+#      notice_templates · ontology_types · releases · taxonomy_leaves.
+#      `spine.events` is one of them. A witness written on bare TRUNCATE
+#      would therefore pass on those eleven WITHOUT the trigger existing
+#      at all: door F-1's empty witness, exactly. So every TRUNCATE probe
+#      here is `TRUNCATE … CASCADE`, which the FK cannot answer, and every
+#      refusal is checked BY NAME against the function's own words. (The
+#      count moves with `INSERT_ONLY_TABLES`; what does not move is that
+#      SOME of the class is FK-shielded, which is the whole reason for
+#      CASCADE.)
 #   2. A statement-level BEFORE trigger fires on an EMPTY table, so the
 #      UPDATE/DELETE/TRUNCATE probes need no fixture rows. The two
 #      ROW-level guards (`member_contacts_no_delete`,
@@ -81,9 +95,13 @@
 # tautology — it would compare the catalog to itself and print "proven".
 # What is true of all six is that widening a CHECK's `IN (…)` list is a
 # WEAKENING WITH NO SPELLING: `test_migrations`' L6 tripwire enumerates
-# twenty-one shapes and every one of them was verified to RED on
-# 2026-08-14, but neither an edit to an inline CHECK nor an
-# `ADD CONSTRAINT` carries any of them. That is a gap in the class, not
+# ~~twenty-one~~ **TWENTY** shapes (corrected 2026-08-21, the re-door's
+# .sql-sweep F6 — count `_WEAKENING`'s top-level alternatives; it was
+# nineteen when this was written and two rulings have added to it since,
+# so the number moves and the pattern is the source), and every one of
+# them was verified to RED on 2026-08-14, but neither an edit to an inline
+# CHECK nor an `ADD CONSTRAINT` carries any of them. That is a gap in the
+# class, not
 # in these six rows, and closing it is a ruling about what a reviewer
 # owes a vocabulary change — not a test this file may invent.
 #
@@ -430,7 +448,10 @@ class ImmutableAtRest(unittest.TestCase):
         that say what the machine did toward a HUMAN. They are not
         INSERT-only — a delivery moves, a contact is superseded — but
         neither is ever removed. Twenty-plus tests INSERT into
-        `member_contacts` and twenty-one UPDATE `delivery_projections`;
+        `member_contacts` (23 statements today) and ~~twenty-one~~
+        **SEVENTEEN** UPDATE `delivery_projections` (corrected 2026-08-21,
+        the re-door's .sql-sweep F10: 17 `UPDATE spine.delivery_projections`
+        statements across 8 modules, counted rather than remembered);
         BATCH1 proved that not one of them, nor the apply harness,
         noticed both tables' DELETE and TRUNCATE guards switched off.
 

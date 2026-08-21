@@ -1013,23 +1013,43 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
 
         And the vacuity floor becomes an EQUALITY: `>= 7` over 8 live sites
         let a surface drop a lexicon read and still pass green.
+
+        **AND THE SCAN READS THE FILE, NOT ITS LINES (the cargo-2 door's
+        non-blocking N3, 2026-08-21).** It used to walk `splitlines()` and
+        anchor `$` at each line's end, so the composition only had to start
+        on the NEXT line to be invisible:
+
+            said ?? d.state
+              + ' — did not reach the channel'
+
+        — `d.state` sits at a line end, the old `$` was satisfied, and the
+        prose lived one newline away with the gate green. Prettier writes
+        exactly this shape when a JSX expression grows past the print width,
+        so it is what a formatter produces rather than what an attacker
+        contrives. Reading the whole text makes the whitespace run span
+        newlines and makes `$` mean END OF FILE, so the terminator after a
+        bare read has to be a real one — `)`, `]`, `}`, `,` or `;`. Line
+        numbers are counted from the match offset, so a failure still names
+        `file:line`.
         """
         sites = []
         for path in self.SURFACES:
-            for i, line in enumerate(path.read_text().splitlines(), 1):
-                for m in self.FALLBACK.finditer(line):
-                    read = self._BARE_READ.match(line, m.end())
-                    self.assertIsNotNone(
-                        read,
-                        f"{path.name}:{i} falls back to something OTHER than "
-                        "the wire's own word. On these surfaces every `??` is "
-                        "a lexicon fallback and `null` means render the "
-                        "literal raw — a concatenation, template, "
-                        "parenthesised expression or ternary composed at the "
-                        "call site is a sentence with no entry, no cite and "
-                        "no way onto his sheet, which is exactly the orphan "
-                        f"row 12 retired: {line.strip()[:70]!r}")
-                    sites.append((path.name, read.group(0).strip()))
+            text = path.read_text()
+            for m in self.FALLBACK.finditer(text):
+                read = self._BARE_READ.match(text, m.end())
+                i = text.count("\n", 0, m.start()) + 1
+                self.assertIsNotNone(
+                    read,
+                    f"{path.name}:{i} falls back to something OTHER than "
+                    "the wire's own word. On these surfaces every `??` is "
+                    "a lexicon fallback and `null` means render the "
+                    "literal raw — a concatenation, template, "
+                    "parenthesised expression or ternary composed at the "
+                    "call site is a sentence with no entry, no cite and "
+                    "no way onto his sheet, which is exactly the orphan "
+                    f"row 12 retired: "
+                    f"{text[m.start():m.start() + 70].strip()!r}")
+                sites.append((path.name, read.group(0).strip()))
         # A scan that matched nothing passes exactly like one that scanned —
         # and a scan that matched SEVEN of eight passes a floor of seven.
         self.assertEqual(

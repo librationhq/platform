@@ -65,6 +65,35 @@ carries its adversarial witnesses, and this one would go green against a
 system that was correct on this path and wrong on every other. Its job is
 the joints, and the joints only.
 
+**AND "EVERY ORGAN" IS THE FOUNDER'S ORGAN LIST, NOT THE ROUTER — SAID
+HERE BECAUSE THE TITLE READS AS THE WIDER CLAIM (the re-door's rehearsal
+P3-2, corrected 2026-08-21).** Measured on main: this walk crosses TEN
+routes — `/webhooks/sms/inbound`, `/api/reports`,
+`/api/console/session/login`, `…/notices/{id}/approve`,
+`…/cards/{id}/notices`, `…/escalations`, `…/escalations/{id}/resolve`,
+`…/send-posture/freeze`, `…/send-posture/freeze/lift`,
+`…/cards/{id}/export` — of the THIRTY-ONE the two routers define
+(`api/app.py` 10 · `api/console_api.py` 16 · `api/session.py` 5, counted
+from the decorator nodes themselves: a `grep` over the same files answers
+34 because two of `session.py`'s sketch decorators and one of
+`console_api.py`'s cites live inside DOCSTRINGS). **This sentence said
+THIRTY and 33 and `app.py` 9 when it landed, and its own stated method
+disproved it — the sweep's door counted the nodes and found ten in
+`app.py`. The tenth is the SPA catch-all `@target.get("/{spa_path:path}",
+include_in_schema=False)` (`api/app.py:1210`), registered live by
+`mount_console(app, CONSOLE_DIST)`, which serves `/console` and every deep
+link: excluded from the OpenAPI document, never from the router. A number
+corrected once and still wrong is the defect this whole docket is about,
+so it is corrected here in the open rather than quietly.** Twenty-one are
+uncrossed; two of them are worth naming rather than leaving to a count.
+**The BOUNCE webhook `/webhooks/email/events` is not crossed at all** — R4(b)'s
+own organ list says *bounce*, and what this walk exercises under that word
+is a member's STOP and the endpoint SUPPRESSION it produces (⑤), which is
+consent machinery and not a carrier bounce. **`/n/{token}` is not crossed
+either** — the page a notified person actually opens. Crossing the bounce
+webhook end-to-end is an ARC, not a limb: it needs a provider event
+fixture and a delivery row to move under it. **Docketed as design.**
+
 **AND ② RUNS ON A STUBBED MODEL — said HERE, in the file that joins the
 oracle forever, and not only in `REHEARSAL.md`.** `_confident` below is
 the `call` the pipeline invokes, so the eight `ai_run` entries this story
@@ -804,8 +833,22 @@ class FullLoopRehearsal(unittest.TestCase):
         # **THE LEG THIS RIDES, NAMED PRECISELY (measured — see the header's
         # surviving sabotage):** a route-thrown freeze is refused at
         # `current_epoch`'s live-freeze check, inside `proceed_to_wire`,
-        # BEFORE any delivery row moves. `send.py::_move`'s own freeze legs
-        # are a second, inner fence this path never reaches.
+        # BEFORE any delivery row moves.
+        #
+        # **AND THERE ARE THREE FENCES, NOT TWO — CORRECTED 2026-08-21 (the
+        # re-door's rehearsal P3-1).** This paragraph named the epoch check
+        # and `send.py::_move`'s legs and stopped, which read as an
+        # enumeration of the whole defence. The tree carries a third, and it
+        # sits BETWEEN them: `proceed_to_wire`'s own `UPDATE spine.outbox …
+        # SET state = 'executed'` carries the freeze legs IN THE FENCE
+        # CLAUSE ITSELF (`dispatch.py`, "THE FREEZE LEGS ARE IN THE FENCE
+        # ITSELF (Q-22 door P0-2)") — the Python recompute alone was
+        # check-then-hope, and a throw landing in the recompute→UPDATE window
+        # outran it. So: (1) `current_epoch`'s live-freeze refusal, which is
+        # the leg THIS walk rides; (2) the outbox fence's own legs, one
+        # statement later, which this walk never reaches because (1) already
+        # refused; (3) `send.py::_move`'s `queued → sending` legs, the inner
+        # fence for a freeze thrown mid-loop. Defence in depth, enumerated.
         #
         # And between the two assessments the mirror learns a FIFTH
         # resident has moved in — which is what makes the shown==bound
@@ -920,8 +963,22 @@ class FullLoopRehearsal(unittest.TestCase):
         # …and the STORY is in it, in order. A proof that verifies over a
         # chain missing the story's own acts would be a green tick on the
         # wrong record.
-        chain = [e["literal"] for e in
-                 sorted(loaded["events"], key=lambda e: e["seq"])]
+        ordered = sorted(loaded["events"], key=lambda e: e["seq"])
+        chain = [e["literal"] for e in ordered]
+        # **THE STORY WALK IS CARD-SCOPED; THE COUNT PIN IS NOT — and the
+        # difference is the whole point (the re-door's rehearsal P3-3,
+        # 2026-08-21).** A per-card export carries the WHOLE TENANT chain by
+        # design (`proof/export.py`: the verifier proves genesis-rooting, so
+        # a card-only slice could not be checked), so `chain` above is every
+        # event this campus sealed. The COUNT is a fact about that whole
+        # chain and stays measured against it. The ORDER-OF-THE-STORY walk
+        # below is a claim about THIS CARD's story, and reading it off the
+        # tenant-wide list would let one card's `notice.approved` satisfy
+        # another card's spine. One card lives in this fixture, so nothing
+        # here moves today — which is exactly why the scope had to be
+        # written down before a second card makes the check a lie.
+        this_card = [e["literal"] for e in ordered
+                     if e["card_id"] == str(card)]
         # THE COUNT IS PART OF THE CLAIM (the re-door's P2-1). A proof that
         # verifies over a chain the walk did not actually produce is a green
         # tick on the wrong record, and until this line the only thing holding
@@ -939,17 +996,17 @@ class FullLoopRehearsal(unittest.TestCase):
                  "route.resolved", "notice.approved", "notice.dispatched",
                  "correction.issued", "restore_reach.opened",
                  "restore_reach.resolved"]
-        rest = list(chain)
+        rest = list(this_card)
         for literal in spine:
             self.assertIn(literal, rest,
                           f"the verified chain does not carry {literal!r} "
-                          f"AFTER the acts before it — the story's order is "
-                          f"not the record's ({chain})")
+                          f"AFTER the acts before it, ON THIS CARD — the "
+                          f"story's order is not the record's ({this_card})")
             rest = rest[rest.index(literal) + 1:]
         self.assertIn(("notice.approved", "human"),
-                      {(e["literal"], e["actor_type"]) for e in
-                       loaded["events"]},
-                      "the verified chain carries no HUMAN approval")
+                      {(e["literal"], e["actor_type"]) for e in ordered
+                       if e["card_id"] == str(card)},
+                      "this card's verified chain carries no HUMAN approval")
 
         # …and the file cannot be quietly rewritten: one tampered byte of a
         # row_hash FAILS at `chain` (the standing sabotage every proof

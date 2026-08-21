@@ -534,7 +534,8 @@ def markers(name: str) -> list[tuple[str, str, int]]:
 def markers_in(text: str) -> list[tuple[str, str, int]]:
     """The same read, over TEXT — so a sabotage can plant a marker and ask
     what the guard makes of it without writing to a live surface."""
-    return [(m.group("key"), m.group("cites"), text[:m.start()].count("\n") + 1)
+    return [(m.group("key"), m.group("cites"),
+             text[:m.start()].count("\n") + 1)
             for m in _MARK.finditer(text)]
 
 

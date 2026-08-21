@@ -739,7 +739,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         "(tenant_id, staging_row, reason) "
                         "VALUES (%s, %s, %s)",
                         (tenant_id, json.dumps(
-                            {"source": "spine.intake_overflow",
+                            {"source": INTAKE_SOURCE,
                              "overflow_id": str(claimed["id"]),
                              "payload": claimed["payload"]}),
                          f"undrainable intake_overflow row: "
@@ -827,7 +827,7 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
                     "INSERT INTO spine.staging_quarantine "
                     "(tenant_id, staging_row, reason) VALUES (%s, %s, %s)",
                     (tenant_id, json.dumps(
-                        {"source": "spine.intake_overflow",
+                        {"source": INTAKE_SOURCE,
                          "overflow_id": str(overflow_id),
                          "payload": payload}),
                      "queue row names no usable source_channel"))
@@ -841,7 +841,14 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
 #: The marker the two writers above put on a REPORT-shaped quarantine row.
 #: `store/fold.py`'s rows carry no `source` key: they are an unfoldable
 #: STAGED EVENT, not a report, and nothing may push one through intake.
-_INTAKE_SOURCE = "spine.intake_overflow"
+#:
+#: **PUBLIC, AND THE TWO WRITERS NOW SPELL IT RATHER THAN RETYPING IT (the
+#: re-door's quarantine F-7, 2026-08-21).** The literal stood in FOUR places —
+#: both writers, this constant, and a second constant over in
+#: `console/quarantine_read.py` — with nothing holding them equal, on the one
+#: string that decides whether a destroyed report can be put back. One home;
+#: the reader imports it, on `priority_of`'s own precedent.
+INTAKE_SOURCE = "spine.intake_overflow"
 
 
 def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
@@ -1025,7 +1032,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             (staging_row, quarantined_at, reconciled_at,
              destroyed_reason) = row
         row_ = staging_row if isinstance(staging_row, dict) else {}
-        if row_.get("source") != _INTAKE_SOURCE:
+        if row_.get("source") != INTAKE_SOURCE:
             # Refused INSIDE the transaction, so the CAS above rolls back and
             # the row stays open. A fold-shaped row is not a report; naming
             # the shape is what stops the next reader believing this act
@@ -1033,7 +1040,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             raise ValueError(
                 f"quarantined row {quarantine_id!r} is not a queued report "
                 f"(its staging_row names source {row_.get('source')!r}, not "
-                f"{_INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
+                f"{INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
                 "pushing it through intake would fabricate a report out of "
                 "something that never was one")
         payload = row_.get("payload")
