@@ -269,9 +269,16 @@ class RunEnvelopeTest(unittest.TestCase):
         Python, the column admits a step nothing can ever render.
 
         The SQL half is EXTRACTED from the catalog, never retyped here.
-        """
-        import re
 
+        **RE-GRADED 2026-08-21 (the re-door's WAVE-2 F2).** The SQL half
+        used to be a bare `re.search` for the first `ARRAY[…]` fragment —
+        read with no claim about the rest of the expression, so a ninth
+        step admitted by an `OR step = 'u9'` arm OUTSIDE the array left
+        this witness green and the four homes still "agreeing". The
+        extraction now asserts the CHECK's whole shape is the closed one
+        before it will read a single word out of it.
+        """
+        from packages.spine.tests.sqltext import vocabulary_words
         from packages.spine.understand import contracts as C
         from packages.spine.understand import pipeline as P
         with self.conn.cursor() as cur:
@@ -282,12 +289,9 @@ class RunEnvelopeTest(unittest.TestCase):
             row, "ai_runs_step_check is gone — the schema home of the step "
                  "vocabulary is unrefereed and the three Python copies "
                  "would then be agreeing with each other")
-        inside = re.search(r"ARRAY\[(.*?)\]", row[0], re.S)
-        self.assertIsNotNone(
-            inside, f"no readable ARRAY in {row[0]!r} — the catalog "
-                    "rendering changed and this witness compares nothing")
         homes = {
-            "ai_runs_step_check": set(re.findall(r"'([^']+)'", inside.group(1))),
+            "ai_runs_step_check": vocabulary_words(
+                row[0], "step", "ai_runs_step_check"),
             "contracts.STEPS": set(C.STEPS),
             "contracts.CLAIM_TYPES": set(C.CLAIM_TYPES),
             "pipeline.ROUNDS": {s for rnd in P.ROUNDS for s in rnd},

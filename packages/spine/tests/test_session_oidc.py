@@ -596,8 +596,35 @@ class OidcCrossingTest(unittest.TestCase):
         """**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14), beside
         the subject law one line up.** `operators_hash_is_bcrypt` is the
         only thing in the system that says the seat's stored secret is a
-        HASH: nothing in `packages/` re-checks the column's shape, and
-        `session.py` hands whatever is stored to `bcrypt.checkpw`.
+        HASH: nothing in `packages/` re-checks the column's shape.
+
+        **~~"`session.py` hands whatever is stored to `bcrypt.checkpw`"~~ —
+        RETIRED 2026-08-21 (the re-door's WAVE-2 F4), because it was wrong
+        about the mechanism AND wrong about the consequence, and the
+        assertions below never depended on either.** MEASURED on this tree:
+
+          · THE MECHANISM. There is no `bcrypt.checkpw` and no Python
+            `bcrypt` anywhere in `packages/` — not an import, not a
+            dependency. The comparison happens IN SQL, in pgcrypto:
+            `session.py`'s login reads
+            `AND o.password_hash = crypt(%s, o.password_hash)`, so the
+            stored string is handed to `crypt()` as the SALT.
+
+          · THE CONSEQUENCE. A plaintext password at rest therefore FAILS
+            CLOSED, it does not become loginable. `crypt()` parses the
+            stored plaintext as a salt and returns a 13-character DES hash
+            of it — measured: `crypt('cor','cor')` → `'coqX.398ygSuo'` —
+            which never equals the stored plaintext, so the seat simply
+            cannot sign in. (The bcrypt path itself verifies correctly:
+            `h = crypt('x', h)` is TRUE for a real `gen_salt('bf')` hash.)
+
+        **THE CHECK IS KEPT AND THIS WITNESS IS UNCHANGED.** Fail-closed is
+        not the same as harmless: a column that will accept a clear password
+        is a column an operator will one day be seeded into by hand, and
+        `operators_hash_is_bcrypt` is what makes that impossible rather than
+        merely inconvenient. What the retired sentence got wrong was WHY it
+        matters, and a guard defended by a false mechanism is a guard the
+        next reader deletes when they discover the mechanism.
 
         MEASURED, not argued: with the CHECK weakened to
         `password_hash ~ ''` — which matches every string, including a

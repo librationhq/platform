@@ -44,7 +44,22 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 #: every step's schema forbids extras — see law 3 above.
-_STRICT = ConfigDict(extra="forbid")
+#:
+#: **AND FROZEN SINCE 2026-08-21 (the re-door's c9f0232 F6).** A sealed claim
+#: is the unerasable record of what the model said; the ROUTE — `_gated`,
+#: `_needs_an_operator`, the abstention `causes` — is computed from the SAME
+#: objects AFTER the seal, and `pipeline._round_prompts` was handing those
+#: live objects to a caller-supplied prompt builder. A builder that set
+#: `claims["u1"].campus_relevant = True` moved the route while the sealed row
+#: kept saying the opposite: the card goes to `continue` and the record says
+#: it should have gone to a human. `frozen=True` refuses the assignment at
+#: the model, for every claim, every abstention and both candidate rows —
+#: nothing in `packages/` mutates one, so this costs the product nothing and
+#: makes the intent law rather than etiquette. The builder is ALSO handed a
+#: deep copy now (`pipeline._round_prompts`); the two are belt and braces,
+#: because `frozen` refuses REBINDING and a list field's contents are a
+#: different reach.
+_STRICT = ConfigDict(extra="forbid", frozen=True)
 
 STEPS = ("u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8")
 

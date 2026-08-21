@@ -176,6 +176,103 @@ class PipelineTest(unittest.TestCase):
                     "card_id = %s AND step = 'u7'", self.card)[0][0],
             prompt_hash(asked["u7"]))
 
+    def test_a_MUTATING_BUILDER_CANNOT_MOVE_THE_ROUTE(self):
+        """**THE RE-DOOR'S c9f0232 F6 — the seam handed the SEALED claims to
+        a caller's code, live and mutable.**
+
+        `_round_prompts` called `prompts(step, dict(claims))`, and `dict()`
+        is a SHALLOW copy: the builder got the very objects the seal was
+        taken from. The route is computed from those same objects AFTER the
+        seal — `_gated` reads `u1.campus_relevant`, `_needs_an_operator`
+        reads `u2.leaf` and `u2.confidence`, `_ambiguous` ranks
+        `u3.candidates` — so a buggy or hostile builder could make the ROUTE
+        disagree with the UNERASABLE RECORD: the row says a human was owed
+        this card and the card walks to `continue`.
+
+        **THE FIXTURE HANGS THE ROUTE ON TWO CLAIMS THE BUILDER REALLY
+        SEES, AND BOTH REACHES PUSH THE SAME WAY.** U2 answers at 0.1, under
+        `BUDGETS["min_confidence"]`; U3 answers with two candidates 0.01
+        apart, inside `min_candidate_gap`. Either one alone sends this card
+        to a named human, and both are in round 3's card-so-far, which is
+        exactly where the builder is asked. The attack is the class in its
+        two shapes: REBINDING a field (`u2.confidence = 0.99`) and mutating
+        a LIST field's contents (`u3.candidates.pop()`, leaving one
+        candidate, which `_ambiguous` reads as unambiguous). Both would move
+        the route to `continue`. `contracts._STRICT` is `frozen=True`, so
+        the rebinding is refused at the model; the deep copy is why the list
+        reach cannot touch the sealed object either — `frozen` does not
+        cover a list's contents, and saying so is why both cures are here.
+
+        RED-first (2026-08-21, measured): with `copy.deepcopy` reverted to
+        `dict(claims)` AND `frozen=True` dropped from `_STRICT`, both
+        reaches land, this pass routes `continue`, and `spine.ai_runs` still
+        holds `"confidence": 0.1` for U2. The record says a human was owed
+        the card; the machine sent it on.
+        """
+        reached, saw_u2 = [], []
+
+        def prompts(step, card_so_far):
+            u2 = card_so_far.get("u2")
+            if u2 is not None and not getattr(u2, "abstained", False):
+                saw_u2.append(step)
+                try:
+                    u2.confidence = 0.99
+                    reached.append(f"{step}:u2.confidence")
+                except Exception:
+                    pass           # refused at the model, which is the law
+            u3 = card_so_far.get("u3")
+            if getattr(u3, "candidates", None) and len(u3.candidates) > 1:
+                # THE LIST REACH: `frozen` refuses REBINDING, not mutation of
+                # a field's contents. The copy is what refuses this one. Down
+                # to ONE candidate is the unambiguous case — the same
+                # direction the U2 reach pushes, so neither can mask the
+                # other by accident.
+                u3.candidates.pop()
+                reached.append(f"{step}:u3.candidates.pop()")
+            return "prompt for " + step
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            if step == "u2":
+                return _claim("u2", confidence=0.1)
+            if step == "u3":
+                # 0.01 apart — inside `min_candidate_gap`, so §5.1's U3 gate
+                # routes rather than guessing an entity.
+                return _claim("u3", candidates=[
+                    {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.51},
+                    {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.50}])
+            return _claim(step)
+
+        out = self._run(call, prompts=prompts)
+        # THE VACUITY GUARD FIRST. If the builder never saw U2 — a gate
+        # short-circuiting round 3, a fixture that abstained — then "the
+        # route did not move" is a statement about a builder that was never
+        # asked, which is how this witness passed on its first draft.
+        self.assertEqual(
+            sorted(saw_u2), ["u6", "u7", "u8"],
+            "the builder was not handed U2 in round 3, so the attack below "
+            f"never ran: {saw_u2}")
+        self.assertEqual(
+            out["route"], "triage_review",
+            "a PROMPT BUILDER moved the route. U2 answered under "
+            "`min_confidence` and the sealed row still says so, and the "
+            "pass walked somewhere else — the record and the machine "
+            f"disagreeing about the same card (reaches that landed: "
+            f"{reached})")
+        self.assertEqual(
+            out["claims"]["u2"].confidence, 0.1,
+            "the SEALED u2 claim was rewritten in place by a prompt builder")
+        self.assertEqual(
+            len(out["claims"]["u3"].candidates), 2,
+            "the sealed u3's candidate list was shortened by a prompt "
+            "builder — `_ambiguous` ranks that list, so the route follows it")
+        self.assertEqual(
+            self._q("SELECT output->>'confidence' FROM spine.ai_runs "
+                    "WHERE card_id = %s AND step = 'u2'",
+                    self.card)[0][0], "0.1",
+            "the unerasable row and the object the route read have parted "
+            "company")
+
     # ── the model's own declination ───────────────────────────────────
     def test_a_step_the_MODEL_DECLINED_seals_as_DECLINED_not_as_FAILED(self):
         """Five of the eight steps had no schema-lawful way to say "I

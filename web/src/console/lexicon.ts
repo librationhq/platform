@@ -39,9 +39,31 @@
 // literal raw — the safe direction, honest-ugly rather than fluent-false —
 // and the word is on §11-A35's list for his hand. **Eighty-one of the 107 are
 // null.** He drew eight words and ratified eighteen more, and the eighteen are
-// the ones an operator meets first: every word the four built slots can
-// actually render now speaks in his voice. The eighty-one that remain have no
-// surface yet, and this build still refuses to invent one of them. **The
+// the ones an operator meets first.
+//
+// **~~"every word the four built slots can actually render now speaks in his
+// voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
+// it was written, and the same commit's own test proved it:**
+// `event:notice.dispatched` is `null` and the ledger headline renders it RAW.
+// The true shape, counted from this map on `4d41ebc` — 107 keys, 26 with a
+// sentence, 81 `null`:
+//
+//   · SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
+//     restore-reach `reason` axis (3 of 3). Those two slots are total.
+//   · SPEAK IN PART — `channel` 3 of 5 (`in_app` and `push` are null),
+//     `delivery` 2 of 8, `event` 9 of 82. The ledger headline is the slot
+//     this matters most on: seventy-three event words reach it with no
+//     sentence and render as the wire's own term.
+//   · RAW BY HIS RULING, and not in the map at all — `delivery:
+//     gateway_accepted`, `urgency:urgent`, `urgency:critical` (he writes the
+//     machine's word and glosses it), plus `urgency:routine` and
+//     `urgency:elevated` (ruled raw as an axis, `A35-RAT 2026-08-14`).
+//
+// What IS true, and is the sentence that should have been written: every word
+// on this map either speaks in his voice or is EXPLICITLY `null` and on his
+// sheet — no slot composes, and no word reaches a surface unasked. The
+// eighty-one that remain have no surface yet, and this build still refuses to
+// invent one of them. **The
 // newest of them is C5-7's `quarantine.readmitted` (0102), and it is the map
 // working as designed: a migration minted a word this morning and the guard
 // made the entry mandatory before any surface could render it bare.**

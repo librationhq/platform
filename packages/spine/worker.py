@@ -726,10 +726,13 @@ def _sweep(conn, *, tenant_id: str) -> dict:
     console's gated `/escalations` is where a witnessed seat reads them.
     """
     tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id)
+    # `t["refused"]` rather than `.get` since F-09: `derive_unreached` sets
+    # the key on EVERY row, so a missing one is now a real defect and should
+    # raise here instead of silently counting as "not refused".
     return {"opened": sum(1 for t in tasks if t.get("opened")),
             "standing": sum(1 for t in tasks
-                            if not t.get("opened") and not t.get("refused")),
-            "refused": sum(1 for t in tasks if t.get("refused"))}
+                            if not t.get("opened") and not t["refused"]),
+            "refused": sum(1 for t in tasks if t["refused"])}
 
 
 def durable_health(dsn: str, conn):

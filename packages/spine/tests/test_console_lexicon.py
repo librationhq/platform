@@ -345,9 +345,22 @@ def cite_refusal(said: str, line: str, own_literal: str,
     return ""
 
 
-#: One entry: its key, whether it answers with a sentence, and the text from
-#: its own line through to the next entry (where its cite lives).
+#: One entry: its key, whether it answers with a sentence, and the text of the
+#: entry ITSELF — its own line, its value's continuation lines, and any cite
+#: comment indented UNDER it. See `parse_lexicon` for the boundary and why the
+#: old one (run to the next entry) was a hole.
 _ENTRY = re.compile(r"^  '(?P<key>[^']+)':\s*(?P<val>null\b|')", re.M)
+
+#: **THE BLOCK BOUNDARY, AND IT IS THE FILE'S OWN CONVENTION, MEASURED.** In
+#: `lexicon.ts` a comment at indent 2 is a LEADING note introducing what comes
+#: after it; a comment at indent 4 is a CONTINUATION of the entry above it —
+#: which is where the three multi-line `reason:` sentences carry their
+#: `A35-RAT` cite. Measured over the whole map body on 2026-08-21: 86 comment
+#: lines at indent 2, 3 at indent 4, nothing else. `_ENTRY_ENDS` is the first
+#: shape; `_COMMENT_INDENT` proves the convention is still total, because a
+#: parse that silently guesses a boundary is the defect this cures.
+_ENTRY_ENDS = re.compile(r"^  //", re.M)
+_COMMENT_INDENT = re.compile(r"^( *)//", re.M)
 
 #: The two shapes a cite may take, and no others: a line of the locked
 #: candidate, or the sitting that ratified the sentence. The date is matched
@@ -368,10 +381,30 @@ def parse_lexicon() -> tuple[dict[str, bool], dict[str, str]]:
     text = LEXICON_TS.read_text()
     body = text[text.index("export const LEXICON"):]
     body = body[:body.index("\n}\n")]
+    # THE CONVENTION THE BOUNDARY RESTS ON, CHECKED RATHER THAN ASSUMED.
+    indents = {len(m.group(1)) for m in _COMMENT_INDENT.finditer(body)}
+    assert indents <= {2, 4}, (
+        f"lexicon.ts comments now sit at indents {sorted(indents)}. This "
+        "parse reads indent 2 as a LEADING note (it belongs to what follows) "
+        "and indent 4 as a CONTINUATION of the entry above; a third indent "
+        "means the block boundary below is guessing, and a guessed boundary "
+        "is exactly how a neighbour's cite came to satisfy an uncited "
+        "sentence")
     hits = list(_ENTRY.finditer(body))
     answers, blocks = {}, {}
     for i, m in enumerate(hits):
         end = hits[i + 1].start() if i + 1 < len(hits) else len(body)
+        # **THE FIX FOR THE RE-DOOR'S c9f0232 F2 (2026-08-21).** This used to
+        # run each entry's block to the NEXT ENTRY'S START, which swallowed
+        # the next entry's LEADING comment — so an uncited sentence was
+        # satisfied by its NEIGHBOUR's `A35-RAT` cite, and the authority check
+        # was driven GREEN on main with a real sentence citing nothing at all.
+        # The block now stops at the first leading note, which is the standard
+        # reading (a comment above a thing belongs to the thing below it) and
+        # keeps the indent-4 continuation cites where they belong.
+        lead = _ENTRY_ENDS.search(body, m.end(), end)
+        if lead is not None:
+            end = lead.start()
         answers[m.group("key")] = m.group("val") != "null"
         blocks[m.group("key")] = body[m.start():end]
     return answers, blocks
@@ -912,36 +945,100 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
 
     #: The surfaces, not their tests: a test may legitimately spell a sentence
     #: out to assert on it.
+    #:
+    #: **"FOUR SURFACES" WAS PROSE, NOT A MEASUREMENT — CORRECTED 2026-08-21
+    #: (the re-door's c9f0232 F7).** This glob takes whatever is in the
+    #: directory, which on `4d41ebc` is SIX files — `CaseRoom`,
+    #: `ConsoleShell`, `Entry`, `Escalations`, `Ledger`, `Quarantine` — of
+    #: which THREE carry a `??` at all. Nothing here needs a count (the site
+    #: pin below carries it), so the number is stated once, dated, and the
+    #: guard keeps deriving rather than trusting it.
     SURFACES = sorted(p for p in (REPO / "web" / "src" / "console").glob("*.tsx")
                       if not p.name.endswith(".test.tsx"))
 
-    #: EVERY `??` on these four surfaces is a lexicon fallback — MEASURED, all
-    #: seven of them: the kicker's two, the channel helper, the confession
-    #: line, the last inch's `why`, and the two that fall back off a hoisted
-    #: `said` (the fate row and the ledger headline). The orphan lived on one
-    #: of the hoisted pair, which is exactly why this scan is unqualified
-    #: rather than anchored on `sentence(`: a guard that only reads the direct
-    #: form would have watched the orphan's slot and never seen it.
-    FALLBACK = re.compile(r"\?\?\s*(\S)")
+    #: EVERY `??` on these surfaces is a lexicon fallback — MEASURED, all
+    #: EIGHT of them: the kicker's two, the channel helper, the confession
+    #: line, the last inch's `why`, the case-room's second notice_state, and
+    #: the two that fall back off a hoisted `said` (the fate row and the
+    #: ledger headline). The orphan lived on one of the hoisted pair, which is
+    #: exactly why this scan is unqualified rather than anchored on
+    #: `sentence(`: a guard that only reads the direct form would have watched
+    #: the orphan's slot and never seen it.
+    FALLBACK = re.compile(r"\?\?")
+
+    #: **THE ONE SHAPE A FALLBACK MAY TAKE: a bare read of the wire's own
+    #: field.** `x ?? n.state` renders the machine's word raw, which is what
+    #: `null` MEANS. Anything else on the right of `??` is a call site
+    #: composing — a concatenation, a template, a parenthesised expression, a
+    #: ternary — and every one of those can carry prose that never reaches the
+    #: map, never gets a cite and never reaches his sheet.
+    _BARE_READ = re.compile(
+        r"\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*(?=[)\]},;]|$)")
+
+    #: **THE SITES, PINNED BY NAME (the re-door's c9f0232 F3, 2026-08-21).**
+    #: The floor was `>= 7` over EIGHT live sites, so a surface could lose a
+    #: lexicon read entirely and still pass — the one failure this scan's
+    #: vacuity guard existed to catch. `(surface, the field it falls back to)`
+    #: rather than a line number, so his drawings may move without reddening
+    #: the gate while a READ disappearing cannot. Measured on main at
+    #: `4d41ebc`. Adding a row here is the second half of adding a fallback.
+    FALLBACK_SITES = sorted([
+        ("CaseRoom.tsx", "n.state"),            # the kicker
+        ("CaseRoom.tsx", "n.urgency"),          # the kicker's urgency half
+        ("CaseRoom.tsx", "channel"),            # chan(), the one home
+        ("CaseRoom.tsx", "d.state"),            # the fate row's hoisted `said`
+        ("CaseRoom.tsx", "c.corrected_literal"),  # the confession line
+        ("CaseRoom.tsx", "n.state"),            # the notice list's own kicker
+        ("Escalations.tsx", "e.reason"),        # the last inch's `why`
+        ("Ledger.tsx", "literal"),              # the ledger headline
+    ])
 
     def test_no_surface_composes_prose_where_the_map_answers_null(self):
-        found = 0
+        """**RE-GRADED, NEVER LOOSENED (E19.7) — the re-door's c9f0232 F3.**
+
+        The old expectation was a FIRST-CHARACTER test: the character after
+        `??` must not be `'`, `"` or a backtick. Every pair that passed it
+        still passes; what it could not see is everything a call site can
+        compose without STARTING in a quote —
+
+            said ?? d.state + ' — did not reach the channel'
+            said ?? (`${d.state} — did not reach the channel`)
+            said ?? d.state ? 'one sentence' : 'another'
+
+        — three shapes, all driven past the old guard on main, each of them
+        an unratified sentence living outside the map on a live surface,
+        which is the exact orphan this class was written to make impossible.
+        The right of `??` must now BE a bare read of the wire's field and
+        nothing else.
+
+        And the vacuity floor becomes an EQUALITY: `>= 7` over 8 live sites
+        let a surface drop a lexicon read and still pass green.
+        """
+        sites = []
         for path in self.SURFACES:
-            for m in self.FALLBACK.finditer(path.read_text()):
-                found += 1
-                self.assertNotIn(
-                    m.group(1), "'\"`",
-                    f"{path.name} falls back to a STRING LITERAL. On these "
-                    "surfaces every `??` is a lexicon fallback, and `null` "
-                    "means render the wire's own word raw — prose composed at "
-                    "a call site is a sentence with no entry, no cite and no "
-                    "way onto his sheet, which is exactly the orphan row 12 "
-                    f"retired: {m.group(0)[:60]!r}")
-        # A scan that matched nothing passes exactly like one that scanned.
-        self.assertGreaterEqual(found, 7, "the call-site scan found "
-                                f"{found} `??` sites — the console writes 7, "
-                                "so the regex has gone deaf or a surface lost "
-                                "its lexicon read")
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                for m in self.FALLBACK.finditer(line):
+                    read = self._BARE_READ.match(line, m.end())
+                    self.assertIsNotNone(
+                        read,
+                        f"{path.name}:{i} falls back to something OTHER than "
+                        "the wire's own word. On these surfaces every `??` is "
+                        "a lexicon fallback and `null` means render the "
+                        "literal raw — a concatenation, template, "
+                        "parenthesised expression or ternary composed at the "
+                        "call site is a sentence with no entry, no cite and "
+                        "no way onto his sheet, which is exactly the orphan "
+                        f"row 12 retired: {line.strip()[:70]!r}")
+                    sites.append((path.name, read.group(0).strip()))
+        # A scan that matched nothing passes exactly like one that scanned —
+        # and a scan that matched SEVEN of eight passes a floor of seven.
+        self.assertEqual(
+            sorted(sites), self.FALLBACK_SITES,
+            "the console's lexicon fallbacks are not the pinned set. A site "
+            "that VANISHED is a surface that stopped asking the map and now "
+            "renders whatever it likes; a site that APPEARED is a new slot "
+            "owed a row above, so a reviewer sees the console's reach into "
+            f"his words grow: found {sorted(sites)}")
 
     def test_no_surface_renders_a_CHANNEL_without_asking_the_map(self):
         """**A CALL SITE THAT NEVER ASKS HAS NO `??` TO FIND.**
