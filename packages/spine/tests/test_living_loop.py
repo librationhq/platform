@@ -1995,6 +1995,94 @@ class LivingLoop(unittest.TestCase):
             self.assertEqual((t_in, t_out), (None, None), step)
 
 
+    def test_the_SPEND_CEILING_path_SURVIVES_HIS_OWN_PROMPT_BUILDER(self):
+        """**THE RE-DOOR'S c9f0232 F5 — the branch that asks the builder for
+        EIGHT PROMPTS AGAINST AN EMPTY CARD, driven through the production
+        builder for the first time.**
+
+        The ceiling refuses before any model call, and `ai_runs.prompt_hash`
+        is NOT NULL, so `_run_pass` still asks the builder for all eight
+        steps with `card_so_far = {}` — which is the truth (no step ran, so
+        no step had a card so far). At `c9f0232` that raised `KeyError: 'u2'`
+        inside the card-so-far renderer: the whole degraded path died on a
+        campus that was over budget, and the witness above never saw it
+        because it drives a SCRIPTED prompt source.
+
+        On main `render_card_so_far` tolerates `{}` (it returns `""` on a
+        falsy map) and NOTHING GUARDED THAT TOLERANCE. This is the guard:
+        the ceiling path, `worker.assemble_understanding` with no
+        `prompts_for` override — so the mind carries HIS builder — and the
+        two things the branch promises, eight sealed `spend_ceiling`
+        abstentions and a route to a named human.
+
+        RED-first (2026-08-21, measured): with `render_card_so_far` given
+        the sha's own shape — a direct `card_so_far['u2']` — the whole
+        degraded pass dies before it seals anything and this fails on
+        `[] != ['u1' … 'u8']`. (Merely deleting the `if not card_so_far:
+        return ""` early exit does NOT redden it: the loop below is empty
+        anyway. Named because a probe that proves nothing is worse than
+        none, and the tolerance under witness here is the RENDERER'S as a
+        whole, not that one line.)
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT value FROM spine.send_policy "
+                        "WHERE policy_key = 'ai_spend_ceiling'")
+            ratified = cur.fetchone()[0]
+
+        def restore():
+            with self.conn.cursor() as cur2:
+                cur2.execute("UPDATE spine.send_policy SET value = %s "
+                             "WHERE policy_key = 'ai_spend_ceiling'",
+                             (json.dumps(ratified),))
+        self.addCleanup(restore)
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.send_policy SET value = %s "
+                        "WHERE policy_key = 'ai_spend_ceiling'",
+                        (json.dumps({**ratified, "usd_month": 0}),))
+
+        fake = FakeProvider()
+        self.addCleanup(fake.close)
+        card = self._report("The annex door will not latch at all tonight.")
+        with _key(FICTIONAL_KEY):
+            mind = worker.assemble_understanding(
+                self.conn, model=("fictional-sonnet", "alias"),
+                window_at=lambda now: "business_hours",
+                host="127.0.0.1", port=fake.port)
+        # THE WHOLE POINT OF THE WITNESS, ASSERTED RATHER THAN ASSUMED: a
+        # scripted stub here would make everything below true of a fixture.
+        self.assertIs(
+            mind.prompts_for, ratified_prompts,
+            "the mind is not carrying HIS builder, so this witness measures "
+            "a stub's tolerance of an empty card and not the product's")
+
+        out = worker.beat(self.conn, tenant_id=T1, understanding=mind,
+                          now=NOW)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(
+            fake.connections, 0,
+            "a card over the ratified ceiling still reached the provider")
+        runs = self._runs(card)
+        self.assertEqual(
+            [r[0] for r in runs], list(STEPS),
+            "the degraded path did not seal all eight steps through his "
+            "builder — the empty card-so-far is not being tolerated")
+        for step, _m, _v, t_in, t_out, output in runs:
+            self.assertEqual(output.get("cause"), "spend_ceiling", step)
+            self.assertEqual((t_in, t_out), (None, None), step)
+        # …AND IT REACHES A HUMAN. The machine binding its own power is only
+        # honest if it then tells a person (§5.1a).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.events WHERE tenant_id=%s "
+                        "AND card_id=%s AND literal='understand.pipeline_"
+                        "degraded'", (T1, card))
+            sealed = cur.fetchone()
+        self.assertIsNotNone(sealed, "no degraded seal for the ceiling pass")
+        self.assertTrue(
+            sealed[0]["needs_operator"],
+            "the over-budget card was not routed to a named human — the "
+            "machine bound its own power and told nobody")
+        self.assertEqual(sorted(sealed[0]["cause"]), ["spend_ceiling"])
+
     # ── THE WIRE · the end state, and it is the arc's whole claim ────────
     def test_the_machine_is_ONE_ENV_VAR_from_THINKING_and_is_NOT_thinking(self):
         """**THE CROWN. Both halves, and neither is worth anything alone.**

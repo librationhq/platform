@@ -487,9 +487,15 @@ def console_escalations(
 
     **THE GUARD IS THE ACTING PLANE'S, UNCHANGED AND UNREINVENTED.** No
     session → the guard's one flat 401 (absent / expired / forged are
-    indistinguishable, deliberately), raised before this body runs, so the
-    refusal never touches the database and never names the person it is
-    refusing to serve. `operator` is bound for the gate alone: this route
+    indistinguishable, deliberately), raised before this body runs, so this
+    route's body never touches the database and the refusal never names the
+    person it is refusing to serve. **~~"the refusal never touches the
+    database"~~ — NARROWED 2026-08-21 (the re-door's WAVE-2 F-07):** two of
+    the guard's three refusal legs (no cookie, bad signature) are decided in
+    memory, but the third — a well-signed cookie whose operator is gone,
+    disabled or cross-tenant — reads `spine.operators` through
+    `session.py::_resolve_operator` before it refuses. What is exactly true
+    is what the sentence was written to promise: nothing THIS ROUTE does runs. `operator` is bound for the gate alone: this route
     takes no acts, and the witnessed handle is not recorded anywhere by a
     read.
 
@@ -545,9 +551,11 @@ def console_quarantine(
 
     **THE GUARD IS THE ACTING PLANE'S, UNCHANGED AND UNREINVENTED.** No
     session → the guard's one flat 401 (absent / expired / forged
-    indistinguishable, deliberately), raised before this body runs, so the
-    refusal never touches the database. `operator` is bound for the gate
-    alone: this route takes no acts.
+    indistinguishable, deliberately), raised before this body runs, so this
+    route's body never runs (the guard itself may read `spine.operators` to
+    resolve the seat — F-07's narrowing, stated in full on
+    `console_escalations` above). `operator` is bound for the gate alone: this
+    route takes no acts.
 
     Seat-scoped like `/send-posture` and `/escalations` — no id in the path,
     and **no flat 404**: an empty list is §7.1's calm best-state (the machine
@@ -803,8 +811,10 @@ def console_card_export(
 
     **THE GUARD IS `/escalations`' OWN, UNCHANGED (R3's precedent, taken
     exactly).** No session → the guard's one flat 401, raised before this body
-    runs, so the refusal never touches the database and names nobody — the same
-    one-signal contract (absent / expired / forged indistinguishable). It is
+    runs, so nothing this route does touches the database, and the refusal
+    names nobody — the same one-signal contract (absent / expired / forged
+    indistinguishable). (The guard's own third leg resolves the seat against
+    `spine.operators`; see F-07's narrowing on `console_escalations`.) It is
     still a READ and takes no act: `operator` is bound for the gate alone and
     nothing here records it. The bytes served to a witnessed seat are byte-for-
     byte the bytes `write_export` writes; the gate changed WHO may ask, never

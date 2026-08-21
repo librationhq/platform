@@ -75,12 +75,42 @@ unbuilt… whether it lives on this seat, behind a named lawful reach, or on a
 different surface is his to rule"*. **HE RULED BOTH HALVES: built (safety
 fork #2), and — on 2026-08-12 (R3) — it STAYS ON THIS SEAT, behind the
 seat's own auth.** `GET /api/console/escalations` carries
-`Depends(require_operator)`, one of the TWO gated reads on the console router (the export joined under C2-3),
-which is what makes serving a person's ref here honest; the sibling reads
-stay open per the declared T0 posture (the export among them is NOT
-aggregate-only — its verbatim payloads can carry refs; its route flags it
-and the founder's queue carries the question). **The gate is the ROUTE's, not this
-function's, deliberately** — this stays a pure read that any worker or
+`Depends(require_operator)`, which is what makes serving a person's ref here
+honest.
+
+**~~"the sibling reads stay open per the declared T0 posture (the export among
+them is NOT aggregate-only … its route flags it and the founder's queue
+carries the question)"~~ — RETIRED 2026-08-21 (the re-door's WAVE-2 F-02),
+because it contradicted the line above it inside four lines.** It counted the
+export as one of the OPEN sibling reads while the same sentence recorded it as
+GATED under C2-3, and "its route flags it" stopped being true the day the
+flagged question was drained: `console_api.py::console_card_export` now
+carries the gate, not the flag. Kept as a strikethrough rather than deleted —
+the reader who remembers the old sentence is the one who needs the correction.
+
+**WHAT THE ROUTER ACTUALLY LOOKS LIKE, MEASURED 2026-08-21 on main (4d41ebc),
+from the route table itself and not from memory.** FOUR reads on this router
+are gated — `/health`, `/escalations` (R3), `/quarantine` (C4-3) and
+`/cards/{card_id}/export` (C2-3). The rest answer without a session per the
+declared T0 posture (§6 — SSO is Phase 2): `/send-posture`,
+`/cards/{card_id}/notices`, `/cards/{card_id}/ledger`, and `/api/console/queue`
+over on `api/app.py`.
+
+**AND ONE OF THOSE OPEN READS DOES NAME A PERSON — SAID HERE BECAUSE THIS IS
+THE MODULE THAT OWES THE FLAG.** The ledger's entries carry `actor_ref`, and a
+`report.received`'s actor is the REPORTER's own contact, so a cookieless caller
+reads a card id off the open queue and a person's phone number off the open
+ledger. That is the declared posture and NOT this arc's departure, but a
+paragraph that says "the person-naming read is gated" without saying "and one
+open read names a person too" is the same half-truth this correction is
+retiring. Whether the ledger and the queue join the C2-3 class is the
+founder's, batched with the measured path; `api/session.py`'s docstring and
+`DESIGN.md` §11-A26 · CORRECTION carry the same measurement, and
+`test_console_ledger.py::test_the_LEDGER_SERVES_A_PERSONS_REF_WITH_NO_SESSION_TODAY`
+pins it so a posture change cannot land quietly.
+
+**The gate is the ROUTE's, not this function's, deliberately** — this stays
+a pure read that any worker or
 witness may call against a connection, exactly like its sibling reads, and
 `api/console_api.py` is the one place the HTTP posture is stated. It invents
 no `endpoint` and no more of the person than the one ref the task itself

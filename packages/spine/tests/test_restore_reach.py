@@ -864,7 +864,11 @@ class RestoreReach(unittest.TestCase):
                 row["opened"],
                 f"{ref} was not tasked — a broken notice elsewhere on the "
                 "campus denied a person who has nothing to do with it")
-            self.assertIsNone(row.get("refused"))
+            # `["refused"]` since F-09 (2026-08-21): the key is on every
+            # row now, so this asserts the VALUE is None rather than
+            # tolerating an absent key — the workaround was hiding the
+            # asymmetry it was written for.
+            self.assertIsNone(row["refused"])
             self.assertEqual(
                 self._open_tasks_on(conn, notices[sfx]),
                 [(ref, "unreached_timeout", False)],
@@ -892,7 +896,7 @@ class RestoreReach(unittest.TestCase):
         # rather than vanishing, which is the safe direction of an
         # unreadable record.
         self.assertIsNotNone(
-            swept[(ghost_n, "p22-signed-castellanos")].get("refused"),
+            swept[(ghost_n, "p22-signed-castellanos")]["refused"],
             "a person on the refused notice came back as if nothing was "
             "wrong, or did not come back at all")
         self.assertEqual(

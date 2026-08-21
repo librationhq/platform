@@ -29,13 +29,53 @@ session-derived witnessed operator; it may NEVER accept an operator name from
 the request body. `require_operator` is the dependency that enforces it — it
 reads ONLY the signed cookie and has no parameter a body could bind to, so a
 route that gets its operator from `Depends(require_operator)` cannot be handed
-a forged one. The AGGREGATE READS are untouched: the T0 house posture (the
+a forged one. The OPEN READS are untouched: the T0 house posture (the
 queue, the ledger, the notices, the send-posture — all unauthenticated by
 declared design, §6 puts SSO in Phase 2) still answers; this guard gates the
 ACTING plane — and, since R3 (2026-08-12), the person-naming read
 (`/escalations`), and since C2-3 (2026-08-13) the card EXPORT, whose verbatim
-sealed payloads carry `member_ref` and the harmed roster. Two reads, one
-guard, one reason: a person's ref is served to a witnessed seat or to nobody.
+sealed payloads carry `member_ref` and the harmed roster.
+
+**~~"A PERSON'S REF IS SERVED TO A WITNESSED SEAT OR TO NOBODY."~~ THAT
+SENTENCE STOOD HERE AND WAS FALSE — RETIRED 2026-08-21 (the re-door's WAVE-2
+F-01), and retired rather than deleted because a reader who remembers it
+needs to meet the correction.** It read as an ABSOLUTE ACROSS THE ROUTER; it
+was true of the two reads it was written beside and of nothing else. MEASURED
+COOKIELESS, on main, at 4d41ebc:
+
+    GET /api/console/queue                 → 200, ungated (app.py:358); it
+                                             serves card_id
+    GET /api/console/cards/<card_id>/ledger→ 200, ungated (console_api.py:716);
+                                             its entries carry `actor_ref`,
+                                             and for a `report.received` that
+                                             actor IS THE REPORTER — their own
+                                             phone number or address, written
+                                             by `intake.py:141`
+                                             (`_actor {type: human, ref:
+                                             reporter_ref}`), popped into
+                                             `spine.events.actor_ref` by
+                                             `fold.py`, served by
+                                             `ledger.py:245`.
+
+So a caller with no session reads a card id off the open queue and gets a
+person's contact back from the open ledger, in two hops, today.
+
+**WHAT IS TRUE INSTEAD, IN THE SCOPE THAT EARNED IT.** The C2-3 act closed
+the EXPORT: the sealed payloads verbatim — `member_ref` and the harmed
+roster — are served to a witnessed seat or to nobody. R3 closed
+`/escalations` on the same reason. Those two are the absolute, and the
+absolute is theirs.
+
+**THE LEDGER AND THE QUEUE ARE OPEN BY DECLARED POSTURE, NOT BY OVERSIGHT —
+AND WHETHER THEY STAY OPEN IS THE FOUNDER'S, NOT THIS MODULE'S.** T0's house
+posture is that the sibling reads stay open (§6; `console/escalation_read.py`
+records the same thing beside its own gate) and this repo is a sandbox on
+fictional data. Extending the C2-3 class to the ledger and the queue is a
+RULING about what a campus's open record costs a reporter, and it is on his
+plate with the measured path above. `test_console_ledger.py::
+test_the_LEDGER_SERVES_A_PERSONS_REF_WITH_NO_SESSION_TODAY` pins the posture
+as it actually is, so the day he rules it gated that witness is the event
+that has to be re-graded — never a quiet green.
 
 **HOW THE NEXT ARCS PLUG IN — AND BOTH HAVE NOW LANDED ON EXACTLY THIS
 SHAPE.** This arc built no act; withdraw-from-approved (safety fork #1),

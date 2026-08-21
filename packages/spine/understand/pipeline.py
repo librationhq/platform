@@ -46,6 +46,7 @@ claims. §5.1: "the system degrades to a good inbox, never to silence."
 from __future__ import annotations
 
 import contextlib
+import copy
 import json
 import threading
 import time
@@ -1145,7 +1146,18 @@ def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
     if callable(prompts):
         built = {}
         for step in steps:
-            text = prompts(step, dict(claims))
+            # **A DEEP COPY, NOT `dict(claims)` (the re-door's c9f0232 F6,
+            # 2026-08-21).** `dict()` is a SHALLOW copy: the builder got the
+            # very objects the seal was taken from and the route is computed
+            # from afterwards, so a buggy or hostile builder could make the
+            # ROUTE disagree with the unerasable RECORD — mutate `u1`'s
+            # `campus_relevant` and the card walks to `continue` while the
+            # sealed row says a human was owed it. The models are `frozen`
+            # now, which refuses the rebinding; this refuses the reach
+            # itself, including into a claim's LIST fields (`u3.candidates`,
+            # which `_ambiguous` ranks). A builder may read the round's
+            # claims; it may not hold them.
+            text = prompts(step, copy.deepcopy(claims))
             if not isinstance(text, (str, Prompt)) or not text:
                 raise ValueError(f"no prompt for step(s) {[step]!r}")
             built[step] = text

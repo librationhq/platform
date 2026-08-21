@@ -556,8 +556,16 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             reason = "endpoint_suppressed"
         else:
             continue
+        # `"refused": None` ON THE CLEAN ROWS TOO (the re-door's WAVE-2
+        # F-09, 2026-08-21). The key used to appear only on the refused
+        # rows, so every consumer had to spell `row.get("refused")` and a
+        # typo in the key name would have read as "not refused" — silently,
+        # on the one row class that exists to be loud. One shape for one
+        # answer: the key is always there, and its value is the refusal or
+        # None.
         unreached.append({"notice_id": nid, "member_ref": member_ref,
-                          "reason": reason, "high_need": mark})
+                          "reason": reason, "high_need": mark,
+                          "refused": None})
     return unreached
 
 
@@ -692,7 +700,7 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                     (tenant_id, sorted({u["notice_id"] for u in unreached})))
         cards = {str(n): str(c) for n, c in cur.fetchall()}
         for u in unreached:
-            if u.get("refused"):
+            if u["refused"]:
                 # **A REFUSED PERSON IS REPORTED, NEVER WRITTEN (P2-2).**
                 # `restore_reach_tasks.reason` and `.high_need` are ruled
                 # vocabulary — 0094's CHECK holds the words and §5.5 holds

@@ -88,6 +88,7 @@
 # owes a vocabulary change — not a test this file may invent.
 #
 import pathlib
+import re
 import sys
 import unittest
 
@@ -96,6 +97,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 
 T1 = db_util.TENANT
 
@@ -116,8 +118,84 @@ _KEPT_FOREVER_FNS = ("a_per_person_record_is_kept",
 #: the sweep measured 20 and 51 on 2026-08-14, and these are set BELOW
 #: the measurement so a lawful addition does not red the gate while a
 #: broken extraction does.
+#:
+#: **THEY ARE NO LONGER THE GUARD — RE-GRADED, NOT DELETED (the re-door's
+#: WAVE-2 F1, 2026-08-21).** A floor over a DERIVED class is a floor over
+#: a set whose membership is exactly what an attacker edits. The re-door
+#: measured the slack: the class is **23 tables / 55 non-internal
+#: triggers** on main while these read 18 and 45, so `card_merkle_insert_only`
+#: and `checkpoints_insert_only` — this file's own gravest pair — could
+#: be DROPPED OUTRIGHT and every assertion here still passed, because a
+#: shorter list is still `>= 18`. The set pins below are the guard now;
+#: these two stay exactly as written, beside them, because a count that
+#: collapses to zero is a DIFFERENT failure (a broken extraction) from a
+#: named member going missing, and the message for each should say which
+#: one happened.
 _MIN_INSERT_ONLY_TABLES = 18
 _MIN_TRIGGERS = 45
+
+#: **THE CLASS, PINNED BY NAME.** Derived membership is what makes this
+#: file see a table nobody told it about; a derived membership with no
+#: pin is also what let two of them vanish unremarked. Both are kept: the
+#: class is still DERIVED from `pg_trigger` at run time (so a table
+#: joined next year is probed the day its migration lands) and the
+#: derivation is then held against this list (so a table LEAVING is an
+#: event with a name). Measured against a scratch apply of the whole
+#: corpus on 2026-08-21, at 4d41ebc.
+#:
+#: ADDING A NAME HERE IS THE SECOND HALF OF ADDING THE TRIGGER, and it is
+#: meant to be: it is the line where a reviewer sees the immutable-at-rest
+#: class grow. REMOVING one is a law change and must be argued in the
+#: commit that does it.
+INSERT_ONLY_TABLES = frozenset({
+    "spine.ai_model_prices", "spine.ai_model_routing", "spine.ai_runs",
+    "spine.anchor_supersessions", "spine.approvals", "spine.card_merkle",
+    "spine.checkpoints", "spine.derivation_rules", "spine.event_literals",
+    "spine.events", "spine.graph_edges", "spine.graph_nodes",
+    "spine.graph_releases", "spine.impact_snapshots",
+    "spine.notice_templates", "spine.ontology_types", "spine.pipeline_claims",
+    "spine.releases", "spine.routing_records", "spine.taxonomy_leaves",
+    "spine.taxonomy_vocab", "spine.verification_map",
+    "spine.verification_params",
+})
+
+_ENABLE_ALWAYS = re.compile(
+    r"ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([A-Za-z_0-9.]+)\s+"
+    r"ENABLE\s+ALWAYS\s+TRIGGER\s+([A-Za-z_0-9]+)", re.IGNORECASE)
+
+
+def _census_the_migrations_declare() -> set[tuple[str, str]]:
+    """Every `(table, trigger)` the corpus itself says is `ENABLE ALWAYS`.
+
+    **THE OTHER HALF OF F1, AND IT IS NOT RESTATEMENT.** A census pinned
+    by a NUMBER cannot tell "one trigger dropped" from "one trigger
+    dropped and another added"; a census pinned by a LIST retyped here
+    would be this file agreeing with a copy of itself. So the expected
+    set is read from the MIGRATIONS' OWN TEXT and the actual set from the
+    LIVE CATALOG after they are applied — two independent sources, and a
+    `DROP TRIGGER` that leaves its `ENABLE ALWAYS` statement upstream
+    (the only way the corpus can drop one) makes them disagree BY NAME.
+
+    Comments are stripped by `sqltext.strip_comments` — `test_migrations`'
+    own reading (its F4 anchor legs), and for its reason: a scanner knows
+    a comment from a `--` inside a string literal, and every one of these
+    migrations describes shapes in prose it does not perform.
+
+    **THE FOUR `EXECUTE format(...)` LOOPS ARE NOT MISSED, AND THAT IS
+    MEASURED, NOT HOPED.** 0034, 0035, 0046 and 0047 re-enable whatever
+    their own catalog query returns, so they contribute no literal pair —
+    and the two sets come out EQUAL anyway (55 = 55), which is the proof
+    that every trigger those loops touch also has a literal statement
+    somewhere. The day that stops being true this function is what says
+    so, rather than a silent under-count.
+    """
+    declared: set[tuple[str, str]] = set()
+    for mig in sorted(
+            (pathlib.Path(__file__).resolve().parents[3]
+             / "db/migrations").glob("*.sql")):
+        for tbl, trg in _ENABLE_ALWAYS.findall(strip_comments(mig.read_text())):
+            declared.add((tbl.lower(), trg.lower()))
+    return declared
 
 _CLASS_SQL = """
 SELECT n.nspname || '.' || c.relname,
@@ -189,6 +267,26 @@ class ImmutableAtRest(unittest.TestCase):
             f"only {len(self.insert_only)} tables carry an immutable-at-rest "
             "trigger — the derivation broke, and 'they all refuse' would be "
             "a statement about an empty set")
+        # **THE SET PIN — F1's cure (2026-08-21).** The floor above is
+        # kept and is NOT the guard: with `card_merkle_insert_only` and
+        # `checkpoints_insert_only` dropped the derived list is 21, which
+        # is still `>= 18`, and every probe below then passes over a class
+        # two members short. Named membership is what makes a DEPARTURE an
+        # event.
+        live = {tbl for tbl, _c, _fn in self.insert_only}
+        self.assertEqual(
+            sorted(INSERT_ONLY_TABLES - live), [],
+            "these tables have LEFT the immutable-at-rest class — their "
+            "rows can be rewritten or deleted where they lie, and the "
+            "count floor above is still satisfied without them: "
+            f"{sorted(INSERT_ONLY_TABLES - live)}")
+        self.assertEqual(
+            sorted(live - INSERT_ONLY_TABLES), [],
+            "these tables JOINED the immutable-at-rest class and the pin "
+            "does not name them. That is usually right and always a law "
+            "change: add them to `INSERT_ONLY_TABLES` in the same commit "
+            "as the trigger, so the class grows where a reviewer sees it: "
+            f"{sorted(live - INSERT_ONLY_TABLES)}")
         for tbl, col, fn in self.insert_only:
             self.assertIsNotNone(col, f"{tbl}: no writable column to probe")
             self._refused_by_name(
@@ -240,7 +338,17 @@ class ImmutableAtRest(unittest.TestCase):
                     cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                                 (T1,))
                     cur.execute("SET session_replication_role = replica")
-                    with self.assertRaises(psycopg.errors.Error) as caught:
+                    # `msg=` NAMES THE TABLE (the re-door's F3): without
+                    # it a failing leg of this loop prints only
+                    # "Error not raised" and the reader cannot tell WHICH
+                    # of the twenty-three sealed tables became editable
+                    # under one GUC.
+                    with self.assertRaises(
+                            psycopg.errors.Error,
+                            msg=f"{tbl} UPDATE was NOT refused under "
+                                "session_replication_role=replica — the "
+                                "sealed row is editable by anyone who can "
+                                "set one GUC, no DDL required") as caught:
                         cur.execute(f"UPDATE {tbl} SET {col} = {col}")
                     self.assertIn(
                         fn, str(caught.exception),
@@ -262,26 +370,60 @@ class ImmutableAtRest(unittest.TestCase):
         skipped under replica), `R` = replica-only, `D` = disabled. Only
         `A` is lawful in this corpus. INTERNAL RI triggers are excluded
         here because `test_tenant_coherence` already censuses those.
+
+        **RE-GRADED 2026-08-21 (the re-door's WAVE-2 F1), and the old
+        expectation is kept above rather than replaced.** The census was
+        `len(rows) >= 45` and nothing else, which grades only the
+        triggers that ARE there: a DROPPED trigger leaves a shorter list,
+        and a shorter list is still `>= 45`. "forty-eight unwatched" was
+        the 2026-08-14 measurement over 51 triggers; the corpus carries
+        **55** today and the floor had drifted ten below it. The set
+        comparison at the end is the guard now — the corpus's own
+        `ALTER TABLE … ENABLE ALWAYS TRIGGER` statements against the
+        catalog they built.
         """
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT c.relname || '.' || t.tgname, t.tgenabled "
+                "SELECT n.nspname || '.' || c.relname, t.tgname, t.tgenabled "
                 "FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
                 "JOIN pg_namespace n ON n.oid = c.relnamespace "
                 "WHERE NOT t.tgisinternal AND n.nspname NOT LIKE 'pg\\_%' "
-                "  AND n.nspname <> 'information_schema' ORDER BY 1")
+                "  AND n.nspname <> 'information_schema' ORDER BY 1, 2")
             rows = cur.fetchall()
         self.assertGreaterEqual(
             len(rows), _MIN_TRIGGERS,
             f"only {len(rows)} non-internal triggers found — the census "
             "broke and this law would be passing over an empty room")
-        not_always = [f"{name} ({state})" for name, state in rows
+        not_always = [f"{tbl}.{trg} ({state})" for tbl, trg, state in rows
                       if state != "A"]
         self.assertEqual(
             [], not_always,
             "these triggers are not ENABLE ALWAYS, so a superuser needing "
             "no DDL at all can set session_replication_role=replica and "
             "walk straight through them: " + ", ".join(not_always))
+        # **THE CENSUS AS A SET, NOT A COUNT — F1's cure (2026-08-21).**
+        # `>= 45` over a census of 55 is ten triggers of slack, and the
+        # loop above is silent about a trigger that is simply GONE: a
+        # dropped guard is not "not ENABLE ALWAYS", it is absent, and
+        # absence shortens a list the floor still accepts. The expected
+        # set is the corpus's own text; the actual set is the catalog it
+        # built. Neither is retyped from the other.
+        declared = _census_the_migrations_declare()
+        live = {(tbl, trg) for tbl, trg, _state in rows}
+        self.assertEqual(
+            sorted(declared - live), [],
+            "the migrations declare these triggers ENABLE ALWAYS and the "
+            "live catalog does not have them AT ALL — they were dropped, "
+            "not downgraded, so the loop above had nothing to grade and "
+            "the count floor was still satisfied: "
+            f"{sorted(declared - live)}")
+        self.assertEqual(
+            sorted(live - declared), [],
+            "these triggers are live and ALWAYS-enabled but no migration "
+            "says so in a statement this scan can read — either the "
+            "spelling changed or the flag is being set somewhere outside "
+            "the corpus, and in both cases the census stops being "
+            f"recomputable: {sorted(live - declared)}")
 
     def test_the_PER_PERSON_RECORDS_ARE_NEVER_DELETED_OR_TRUNCATED(self):
         """`member_contacts` and `delivery_projections` are the two rows

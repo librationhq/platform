@@ -140,6 +140,36 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             # withheld leg in one transaction since it was written, so this
             # was live, not hypothetical.
             #
+            # **AND IT IS NOT ONE PRODUCER — IT IS TWO, RECORDED HERE
+            # 2026-08-21 (the re-door's WAVE-2 F-04).** 0096's header and its
+            # column COMMENT both name `run_send` and only `run_send`, and so
+            # did this comment; `notify/lifecycle.py::_end_notice` is a second
+            # and always was. Inside ONE `conn.transaction()` it stages one
+            # `delivery.endpoint_suppressed` per still-queued row AND THEN the
+            # notice-ending literal (`notice.withdrawn` / `.resolved` /
+            # `.expired` / `.rejected`) — the SAME defect in the REVERSE
+            # ORDER to `run_send`'s, so any resolve or withdrawal that ended
+            # even one held row was sealing a coin-tossed chain too. Both are
+            # cured by the same `staging_seq`, which is why the cure needed no
+            # widening; only the record did. 0096 is SHIPPED and a shipped
+            # migration is never edited, so the second producer is named on the
+            # code side, where the ORDER BY that answers for both lives.
+            #
+            # **AND ONE MORE 0096 SENTENCE NARROWED HERE FOR THE SAME REASON
+            # (F-08).** Its header reads *"`ADD COLUMN` is DDL: PostgreSQL's
+            # table rewrite does NOT fire row triggers, and
+            # `spine.event_staging` carries none in any case."* The first
+            # clause is right; the second is not exact. Measured on a scratch
+            # apply of the whole corpus, 2026-08-21: `spine.event_staging`
+            # carries FOUR triggers — `RI_FKey_check_ins`/`_upd` for each of
+            # its two foreign keys — all INTERNAL, which is the true reason
+            # they were safe, not absence. And the corpus does carry a DDL
+            # EVENT trigger (`graph_ri_stays_always`, `ddl_command_end`),
+            # which any `ADD COLUMN` fires by definition. The conclusion 0096
+            # drew still holds; the ground it drew it from was thinner than
+            # the sentence claimed, and "carries none" is the kind of claim
+            # a later hand builds on.
+            #
             # CLOCK FIRST, SEQUENCE SECOND — 0093's reasoning, and
             # deliberately not the reverse: sequence values are drawn before
             # COMMIT, so two SEPARATE transactions can commit in the opposite

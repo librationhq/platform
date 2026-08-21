@@ -22,13 +22,15 @@
 import pathlib
 import sys
 import unittest
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.tests.sqltext import strip_comments  # noqa: E402
+from packages.spine.tests.sqltext import (  # noqa: E402
+    strip_comments, vocabulary_words)
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.intake.damper import (  # noqa: E402
     ADMISSION, drain_overflow, submit_report,
@@ -825,6 +827,117 @@ class DamperTest(unittest.TestCase):
                 self.assertEqual(
                     self._q("SELECT count(*) FROM spine.intake_overflow"
                             )[0][0], 0, "and never wedges the queue")
+
+    def test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO(self):
+        """**THE RE-DOOR'S WAVE-2 F-1, CURED BY 0110 AND WITNESSED HERE.**
+
+        `_drain_locked` claims a queued row `FOR UPDATE SKIP LOCKED`, and when
+        the row is poison its transaction ROLLS BACK — which RELEASES the
+        claim — and only then writes the dead letter in a later transaction.
+        Two drainers therefore both claimed row X, both rolled back, and both
+        filed a dead letter for it:
+
+            A  claim X · poison · ROLLBACK        (X claimable again)
+            B  claim X · poison · ROLLBACK
+            A  INSERT quarantine(X) ; DELETE X    COMMIT
+            B  INSERT quarantine(X) ; DELETE X    COMMIT
+
+        TWO open quarantine rows for ONE person's ONE report — both on the
+        operator's surface, both past `readmit_quarantined`'s per-ROW CAS,
+        both re-admitting 200/admitted, and one reporter's one report becoming
+        TWO desk cards with no 409 anywhere.
+
+        **THE REPLAY IS DETERMINISTIC AND USES THE PRODUCTION ARM'S OWN
+        BYTES.** The first dead letter is written by the REAL drain, and the
+        second write is the first row's `staging_row` and `reason` READ BACK
+        and re-INSERTed — never a payload retyped here. So if a later hand
+        stops stamping `overflow_id` into the evidence, the index's key goes
+        NULL, NULLs never collide, and this witness fails on the assertion
+        that says so rather than passing over a dedupe that stopped
+        deduplicating.
+
+        RED-first (2026-08-21, measured): with `0110` moved out of
+        `db/migrations` and the database rebuilt from zero, the second INSERT
+        LANDS — this fails on `UniqueViolation not raised`, and the count
+        assertion one line below it reads 2, which is the harm itself.
+        """
+        import json
+        with self.conn.cursor() as cur:
+            cur.execute("DELETE FROM intake_meta.content_keys")
+            cur.execute("DELETE FROM spine.intake_overflow")
+            cur.execute("DELETE FROM spine.staging_quarantine")
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
+                "priority) VALUES (%s, %s, 'normal')",
+                (T, json.dumps({"source_channel": "member_web",
+                                "verification_tier": "unverified",
+                                "content_text": "x", "provenance": {}})))
+        # DRAINER A — the real one, all the way through the real arm.
+        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
+                       limit=5)
+        rows = self._q("SELECT quarantine_id, staging_row, reason FROM "
+                       "spine.staging_quarantine")
+        self.assertEqual(len(rows), 1, "the poison row was not dead-lettered, "
+                                       "so there is nothing to race over")
+        qid, staging_row, reason = rows[0]
+        # THE INDEX'S KEY IS THE WRITER'S, SAID OUT LOUD. A partial unique on
+        # an expression that is NULL deduplicates NOTHING, silently.
+        self.assertIsNotNone(
+            staging_row.get("overflow_id"),
+            "the poison arm no longer stamps the queued row's own identity "
+            "into the evidence it preserves, so 0110's key is NULL and its "
+            "index refuses nothing: " + repr(staging_row))
+
+        # DRAINER B — the loser, replayed with A's own bytes.
+        with self.assertRaises(psycopg.errors.UniqueViolation) as caught:
+            with psycopg.connect(db_util.DSN, autocommit=True) as other:
+                with other.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                                (T,))
+                    cur.execute(
+                        "INSERT INTO spine.staging_quarantine (tenant_id, "
+                        "staging_row, reason) VALUES (%s,%s,%s)",
+                        (T, json.dumps(staging_row), reason))
+        self.assertEqual(
+            caught.exception.diag.constraint_name,
+            "staging_quarantine_one_open_dead_letter_per_overflow_row",
+            "the second dead letter was refused by something OTHER than "
+            "0110's index, so this witness is measuring a different law")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0], 1,
+            "two dead letters for one destroyed report — one person's one "
+            "report becomes two desk cards, both re-admittable, no 409")
+
+        # THE DISCRIMINATOR: the index refuses a DUPLICATE, not a dead letter.
+        # A different queued row still files, or "one row" would be equally
+        # true of an index that refused everything.
+        other_row = dict(staging_row, overflow_id=str(uuid.uuid4()))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.staging_quarantine (tenant_id, "
+                "staging_row, reason) VALUES (%s,%s,%s)",
+                (T, json.dumps(other_row), reason))
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0], 2,
+            "a dead letter for a DIFFERENT queued row was refused — the index "
+            "is not partial by overflow row at all")
+
+        # …AND IT IS PARTIAL, WHICH IS WHY THE RECORD STAYS APPENDABLE. Once a
+        # named human has re-admitted the row it leaves the index, so history
+        # accumulates and only the OPEN set is constrained.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.staging_quarantine SET reconciled_at = now(), "
+                "reconciled_by = 'ops-lead', reconciled_reason = 'the defect "
+                "behind it is cured' WHERE quarantine_id = %s", (qid,))
+            cur.execute(
+                "INSERT INTO spine.staging_quarantine (tenant_id, "
+                "staging_row, reason) VALUES (%s,%s,%s)",
+                (T, json.dumps(staging_row), reason))
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.staging_quarantine")[0][0], 3,
+            "a re-admitted row still occupies the index, so the dead-letter "
+            "record has become un-appendable — the one thing it may never be")
 
     def test_empty_content_refused_at_entry(self):
         # R3-A's sibling P3: content_text=None was refused only by
@@ -1745,19 +1858,27 @@ class DamperTest(unittest.TestCase):
     # was false about it. `0100` widens the expression; the two witnesses
     # below are the instance and the class.
 
-    def _channel_words(self, definition):
-        """The channel literals inside a rendered `= ANY (ARRAY[...])`.
-        EXTRACTED from the catalog's own rendering, never restated here —
-        a test that retypes the law cannot referee it (the workorder
+    def _channel_words(self, definition, column, what, *, generated=False):
+        """The vocabulary literals a rendered CHECK / GENERATED expression
+        admits. EXTRACTED from the catalog's own rendering, never restated
+        here — a test that retypes the law cannot referee it (the workorder
         family's own lesson: 'one law stated twice is two laws that agree
-        by luck')."""
-        import re
-        inside = re.search(r"ARRAY\[(.*?)\]", definition, re.S)
-        self.assertIsNotNone(
-            inside, f"no readable ARRAY in {definition!r} — the catalog "
-                    "rendering changed and this witness would silently "
-                    "compare nothing")
-        return set(re.findall(r"'([^']+)'", inside.group(1)))
+        by luck').
+
+        **RE-GRADED 2026-08-21 (the re-door's WAVE-2 F2), and the old
+        expectation is named so the change is legible.** This used to be
+        a bare `re.search` for the first `ARRAY[…]` fragment and nothing
+        else: it read a FRAGMENT and asserted nothing about the rest of the
+        expression, so a widening spelled `OR col = 'zz_sweep_probe'`
+        OUTSIDE the array left all four homes "saying the same words"
+        while the column admitted a word no home had ever heard of — a
+        row was sealed at `verification_tier='zz_sweep_probe'` under a
+        fully GREEN oracle to prove it. `sqltext.vocabulary_words` now
+        matches the expression WHOLE against the one closed shape, so a
+        word outside the array cannot hide and cannot be counted.
+        """
+        return vocabulary_words(definition, column, what,
+                                generated=generated)
 
     def test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_SAYS_THE_SAME_WORDS(self):
         """**THE CLASS CURE.** The source-channel vocabulary is stated
@@ -1798,9 +1919,12 @@ class DamperTest(unittest.TestCase):
                                         "no longer a generated column")
         from packages.spine.intake.intake import _ALLOWED_CHANNELS
         homes = {
-            "spine.reports CHECK": self._channel_words(check[0]),
+            "spine.reports CHECK": self._channel_words(
+                check[0], "source_channel", "reports_source_channel_check"),
             "intake_overflow.source_channel GENERATED":
-                self._channel_words(generated[0]),
+                self._channel_words(
+                    generated[0], "(payload ->> 'source_channel'::text)",
+                    "intake_overflow.source_channel", generated=True),
             "damper.ALLOWED_CHANNELS": set(damper.ALLOWED_CHANNELS),
             "intake._ALLOWED_CHANNELS": set(_ALLOWED_CHANNELS),
         }
@@ -1929,7 +2053,9 @@ class DamperTest(unittest.TestCase):
         from packages.spine.intake.intake import _ALLOWED_TIERS as INTAKE_TIERS
         from packages.spine.intake.damper import _ALLOWED_TIERS as DAMPER_TIERS
         homes = {
-            "spine.reports CHECK": self._channel_words(check[0]),
+            "spine.reports CHECK": self._channel_words(
+                check[0], "verification_tier",
+                "reports_verification_tier_check"),
             "intake._ALLOWED_TIERS": set(INTAKE_TIERS),
             "damper._ALLOWED_TIERS": set(DAMPER_TIERS),
         }

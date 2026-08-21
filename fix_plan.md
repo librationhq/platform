@@ -413,6 +413,49 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-110 · WAVE-2 CARGO + THE DOCKET OF THIRTEEN CLOSES (2026-08-21;
+> this landing's own commit; merges under THE HANDOFF on CI green).**
+> **THE THREE P1s:** the immutable-at-rest class was a FLOOR (`>= 18` vs 23
+> tables) — now a NAMED SET plus the ENABLE-ALWAYS census as a set of pairs,
+> derived from the migrations' comment-stripped text AND the live catalog
+> (23==23, 55==55, two independent sources; a dropped trigger disagrees BY
+> NAME, a deaf regex reds the other way; floors kept beside) · the vocabulary
+> guards read the `ARRAY[…]` FRAGMENT — now the WHOLE CHECK with a SHAPE
+> assertion (no OR/AND-arm, no second array, no negation; nine adversarial
+> probes; three homes; the smuggled-tier harm driven and closed) · the
+> record's FALSE ABSOLUTE scoped to the export, the ledger + queue named
+> OPEN under the declared T0 posture, **THE GATING LEFT AS HIS FORK — and
+> the door BOOTED THE API to prove nothing was gated: queue 200, ledger 200
+> cookieless (export/escalations 401 controls), every `require_operator`
+> line byte-identical to HEAD; a new witness pins the posture AS IT IS so
+> his ruling arrives as an EVENT.** **0110:** one dead letter per destroyed
+> report — the true two-drainer interleave driven (without: 2 rows → 2 desk
+> cards for one person's report; with: the loser refused by the index's own
+> name). **ALSO:** sealed claims frozen + deep-copied before any prompt
+> builder (a buggy builder can no longer move the route away from the
+> unerasable record — driven) · the lexicon cite boundary (no inherited
+> authority) · the `??` guard structural + equality floor · six record
+> corrections, each measured first. **THE MAKER DIED** on a network fault
+> before writing any report; the hand measured the tree and ran both gates;
+> the door verified against the FINDINGS with that death disclosed.
+> **Door: CONFIRM.** 275 tests singly · vitest 185 · harness GREEN w/ 0110 ·
+> oracle GREEN own-line ×2. **THE DOCKET OF THIRTEEN IS CLOSED** (records:
+> `evals/records/redoor-wave{1,2,3,4}-*.md`): 13/13 RETRO-REFUSE, machinery
+> sound in every one, every refusal a record or witness over-claim; three
+> findings were already cured by later arcs before their own re-door (the
+> belt closed two). **REMAINING CARGO → cargo-3:** the P0 (grade_live grades
+> a REPORT-LESS prompt; test-side only) · the band↔identity pin · the graph
+> node_id law + shape-over-all-refs · the release passed-not-re-read · the
+> panel-guard cure set. **HIS FORKS, batched:** gate ledger+queue · vitest
+> into the oracle's GATES · a surface for refused persons (F-05, still
+> unaddressed — the maker's death lost its assessment) · served-model
+> mismatch · the §5.1 budget · the A46 tensions. **DOCKETED (door's own):**
+> prompts.py:588's newly-stale "MEASURED" paragraph · `frozen` has no
+> independent witness (the deep copy absorbs it) · the `??` guard is
+> line-based · the re-door's "63 ENABLE ALWAYS" was unmeasurable (55/56 —
+> the maker corrected it silently) · 0110's losing drainer raises out of
+> `drain_overflow` (no production caller; loud beats a silent duplicate).
+>
 > **⚡⚡ D-109 · WAVE-1 CARGO LANDS (ten cures), WAVE 2 FILES (four doors), AND
 > THE GRAVEST SWITCH'S RECORD MAY NOT REVERSE ITSELF (2026-08-21; this
 > landing's own commit; merges under THE HANDOFF on CI green).** **THE TEN:**
@@ -11809,6 +11852,20 @@ sorted; checked items are pruned once their proof is in the record.*
   ruling: does the T0 unauthenticated export stay open?** Gating = one
   `Depends(require_operator)` line on the existing precedent. My rec:
   gate it (same logic as R3 — a person's ref behind the seat).
+  **· CORRECTION 2026-08-21 (the re-door's WAVE-2 F-03) — APPENDED, THE ROW
+  ABOVE IS UNTOUCHED:** the live-state sentence *"`GET /api/console/cards/
+  {card_id}/export` is UNAUTHENTICATED"* stopped being true on **2026-08-13**
+  and this row went on saying it. He ruled at THE SECOND COUNCIL that same
+  day (*"the export is gated now — one Depends(require_operator) on the R3
+  precedent"*) and C2-3 landed it. Measured on main at `4d41ebc`: the route
+  carries `Depends(require_operator)`, and a cookieless GET is a flat 401
+  that names nobody (`test_console_ledger.py::
+  test_the_export_REFUSES_without_a_session_and_NAMES_NOBODY`). **The
+  question the row asks is CLOSED for auth**; the SCOPE half — what a
+  witnessed seat is entitled to inside the bundle — is still open (A21's
+  surviving half). Corrected as an EVENT beneath the record rather than by
+  editing it: a live-state row that quietly becomes right is a row nobody
+  can audit.
 - **ARC-β door dockets (2026-08-13; none live today — zero production
   callers of the sweep; ALL ARM when R4a wires the worker):** **P2-1** the
   one-transaction-per-task fold property holds only on AUTOCOMMIT (a
