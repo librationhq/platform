@@ -155,6 +155,50 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             # migration is never edited, so the second producer is named on the
             # code side, where the ORDER BY that answers for both lives.
             #
+            # **AND IT IS NOT TWO EITHER — A THIRD, ON THE PATH EVERY
+            # MEMBER'S REPORT WALKS (measured 2026-08-21, the order-tie
+            # sweep).** `intake/damper.py::submit_report` opens ONE
+            # `conn.transaction()` and, when the window leaves headroom,
+            # runs the OPPORTUNISTIC DRAIN inside it: `_drain_locked` calls
+            # `intake_report` once per queued row, and the arriving report
+            # is admitted in the same block — so one arrival can stage
+            # `_DRAIN_BATCH + 1` `report.received` rows under ONE clock.
+            # Driven on this schema: fill the damper to its cap (20 on this
+            # window), then ONE arrival — **4 `report.received` rows,
+            # 1 distinct `created_at`**, reproduced twice on fresh databases.
+            # (This first read "26 varied unverified submissions (8 admitted,
+            # 18 queued)". That SPLIT is not re-derivable from a clean
+            # database — a cold window admits 20 and queues 10, because
+            # `damped` trips on `landed + queued >= cap`; 8/18 is reachable
+            # only where the tenant already carried queued rows. The
+            # load-bearing result reproduces exactly; the split did not, so
+            # the split is retired rather than left for a later hand to fail
+            # to reproduce. A door measured it.) Unlike
+            # the two notify-side producers this one is the INTAKE path, so
+            # the tie has been reachable on any campus that filled its
+            # damper and then took another report. (The window was slid by
+            # BACKDATING the seated reports two minutes rather than by
+            # waiting — said here because it is the one step of that drive
+            # which models time instead of spending it.)
+            #
+            # **AND THE PROBE THAT ALMOST HID IT, because a later hand will
+            # reach for it too: `xmin` IS NOT "the transaction".** Those 4
+            # rows carry 4 DIFFERENT `xmin` values, which reads as four
+            # transactions and is not. PostgreSQL assigns a subtransaction
+            # its own xid, and every one of these writers nests
+            # (`_drain_locked`'s per-row block, then `intake_report`'s own,
+            # inside `submit_report`'s) — so a SAVEPOINT moves `xmin` while
+            # `now()` stays put. Control run beside the measurement: three
+            # rows in one top-level transaction, two of them behind
+            # savepoints, gave xmin 11549/11550/11551 and ONE `created_at`.
+            # The clock is the honest probe for this tie; the xid is not.
+            #
+            # **AND THIS COUNT IS A FLOOR, NOT A TOTAL** — the same
+            # sentence-shape that made "one" and then "two" wrong. It is
+            # what has been DRIVEN, and any writer that stages twice inside
+            # one transaction joins it whether or not anyone amends this
+            # line.
+            #
             # **AND ONE MORE 0096 SENTENCE NARROWED HERE FOR THE SAME REASON
             # (F-08).** Its header reads *"`ADD COLUMN` is DDL: PostgreSQL's
             # table rewrite does NOT fire row triggers, and
