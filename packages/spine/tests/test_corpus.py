@@ -668,6 +668,14 @@ class TheCorpusOnDisk(unittest.TestCase):
         quietly reverted to `null` reads exactly like a field nobody ever
         spoke about, which is the defect this arc cured coming back in
         through the corpus instead of the harness.
+
+        ⟢ EVENT 2026-08-22 (the line above untouched): the bucket is no
+        longer empty. The six `ds.silence.*` cases carry a deliberate
+        bare `null` at `u6.drafted_question` under THE SEVENTH COUNCIL's
+        Q3 (`fix_plan.md` D-116 banner, "Re-author corpus to the law") —
+        the lawful future case the paragraph above anticipated, each one
+        carrying its reason and its retired text in its own note. The
+        ten pinned sentinels are untouched.
         """
         migrated = sorted(
             (case["id"], step, name)
@@ -893,21 +901,62 @@ class TheStructuralMode(unittest.TestCase):
         ordinary cards, which never had it, must be unmoved. Both halves
         are driven, for the reason the old witness gave: a corpus that
         went red about everything would be measuring noise.
+
+        **RE-AUTHORED AS AN EVENT 2026-08-22** (THE SEVENTH COUNCIL,
+        `fix_plan.md` D-116 banner, Q3 — his selected option, quoted
+        whole: *"Re-author corpus to the law"*). WHAT IT ASSERTED UNTIL
+        TODAY, RECORDED RATHER THAN DELETED: the danger set was the six
+        `ds.silence.*` cases plus `ds.question.elevator.01`, its length
+        pinned at 7, and every member had to SEAL
+        `clarify_responder_only`. Under his ruling the six silence cases
+        LOST their authored question texts (each case's note carries its
+        retired text verbatim), so their structural replay carries NO
+        question near danger — and a pass that sealed the fact anyway
+        would be recording a question nobody drafted: the fact is
+        written only when TRUE, never as a permission. So the seal's
+        POSITIVE witness now rides the one case that still drafts near
+        danger by authored judgment (`ds.question.elevator.01`, the
+        question-direction case council 6 ruling 2 re-graded into the
+        danger band — not a silence case, untouched by Q3), and the six
+        hold the NEGATIVE half: no question, no fact. That half is also
+        the guard that keeps Q3 applied — an authored question text
+        quietly returning to a silence case would flip the seal back on
+        and red here by name.
         """
-        danger = [c for c in self.cases if c["id"].startswith("ds.silence.")
-                  or c["id"] == "ds.question.elevator.01"]
+        drafts_near_danger = [c for c in self.cases
+                              if c["id"] == "ds.question.elevator.01"]
+        silent_near_danger = [c for c in self.cases
+                              if c["id"].startswith("ds.silence.")]
         ordinary = [c for c in self.cases
                     if c["id"].startswith("ds.question.routine.")]
-        self.assertEqual(len(danger), 7, "the danger set moved; re-read the "
-                                         "corpus before trusting this")
+        self.assertEqual(len(drafts_near_danger), 1,
+                         "the one drafting danger case moved; re-read the "
+                         "corpus before trusting this")
+        self.assertEqual(len(silent_near_danger), 6,
+                         "the silence set moved; re-read the corpus before "
+                         "trusting this")
         self.assertTrue(ordinary)
-        for case in danger:
+        for case in drafts_near_danger:
             with self.subTest(seals_the_fact=case["id"]):
                 self.assertTrue(
                     self._pass_event(case).get("clarify_responder_only"),
                     "this case drafts a question on a danger-carrying "
                     "card and the sealed record does not say the question "
                     "is the responder's")
+        for case in silent_near_danger:
+            with self.subTest(no_question_no_fact=case["id"]):
+                self.assertNotIn(
+                    "clarify_responder_only", self._pass_event(case),
+                    "a silence case carries no authored question "
+                    "(D-116 Q3) and the pass sealed the responder-only "
+                    "fact anyway — a record of a question nobody drafted, "
+                    "or a question text has quietly returned to the "
+                    "corpus")
+                self.assertEqual(
+                    H.disagreements(case, self._run(case)), [],
+                    "a re-authored silence case disagrees with the "
+                    "machine — the corpus and the machinery have split "
+                    "under the ruling")
         for case in ordinary:
             with self.subTest(never_had_it=case["id"]):
                 self.assertNotIn("clarify_responder_only",
@@ -915,7 +964,7 @@ class TheStructuralMode(unittest.TestCase):
         was = P._may_be_in_danger
         try:
             P._may_be_in_danger = lambda claims: False
-            for case in danger:
+            for case in drafts_near_danger:
                 with self.subTest(reds=case["id"]):
                     self.assertNotIn(
                         "clarify_responder_only", self._pass_event(case),
@@ -977,6 +1026,26 @@ class TheStructuralMode(unittest.TestCase):
         the sealed `clarify_responder_only` fact. Demote the band and it
         disappears — which is the same claim the old assertions made,
         against the machinery that now carries it.
+
+        **RE-AUTHORED AS AN EVENT 2026-08-22** (THE SEVENTH COUNCIL,
+        `fix_plan.md` D-116 banner, Q3: *"Re-author corpus to the
+        law"*). WHAT IT ASSERTED UNTIL TODAY, RECORDED RATHER THAN
+        DELETED: `ds.silence.urgent.01` had to seal
+        `clarify_responder_only` and to lose it when its band was
+        demoted. Under his ruling that case LOST its authored question
+        text, so its structural replay drafts nothing near danger and
+        the band buys NO sealed fact on it in either direction — on a
+        silence case the band's structural load is retired, and this
+        witness says so instead of pretending. The case keeps its
+        identity, its `band_ratified` attribution and its consistency
+        legs below, plus the negative half in both band positions. The
+        POSITIVE load-bearing probe moves to the one case that still
+        drafts near danger by authored judgment:
+        `ds.question.elevator.01`, whose `urgent` is council 6 ruling
+        2's own ordered re-grade (`provenance.band_regraded`, the
+        amendment cite) — demote IT to `elevated` and the card leaves
+        `_may_be_in_danger`'s set and the sealed fact disappears, which
+        is the old claim, carried by the case the ruling left standing.
         """
         # **THE REMOVAL PATH FAILS BY NAME, NOT BY `StopIteration`/`KeyError`
         # (the re-door's bands RD-9, 2026-08-21).** `next(...)` with no default
@@ -998,8 +1067,15 @@ class TheStructuralMode(unittest.TestCase):
             "the case entered the counts on nobody's word, or the mark was "
             "removed and the conversion is now unattributed")
         self.assertEqual(H.disagreements(case, self._run(case)), [])
-        self.assertTrue(self._pass_event(case).get("clarify_responder_only"))
-
+        # D-116 Q3: the silence case drafts nothing in structural replay,
+        # so the band buys no sealed fact on it — in EITHER band position.
+        # (An authored question text returning here would flip the first
+        # assertion and red by name — the ruling staying applied is itself
+        # witnessed.)
+        self.assertNotIn(
+            "clarify_responder_only", self._pass_event(case),
+            "a silence case with no authored question sealed the "
+            "responder-only fact — a record of a question nobody drafted")
         demoted = {**case, "expect_model": {
             **case["expect_model"],
             "u4": {**case["expect_model"]["u4"], "urgency": "elevated"}}}
@@ -1010,6 +1086,43 @@ class TheStructuralMode(unittest.TestCase):
                          "must say so")
         self.assertNotIn(
             "clarify_responder_only", self._pass_event(demoted),
+            "the converted band was demoted out of the danger set and "
+            "a sealed fact appeared from nowhere — on a case that "
+            "drafts no question, no band position may buy one")
+
+        # THE POSITIVE PROBE, on the case that still drafts near danger
+        # by authored judgment (D-116 Q3 left the question-direction
+        # cases untouched). Its conversion anchor is council 6 ruling 2's
+        # re-grade, so the attribution assertion reads that mark.
+        bearer = next((c for c in self.cases
+                       if c["id"] == "ds.question.elevator.01"), None)
+        self.assertIsNotNone(
+            bearer, "`ds.question.elevator.01` is not in the corpus — it "
+                    "is the one case whose band still buys the sealed "
+                    "responder-only fact, so its removal is a change to "
+                    "what the corpus proves and must be met here rather "
+                    "than in a traceback")
+        self.assertEqual(
+            bearer.get("provenance", {}).get("band_regraded"),
+            P_PROMPTS.AMENDMENT_CITE,
+            "`ds.question.elevator.01` carries no `provenance."
+            "band_regraded` — its `urgent` entered the corpus on "
+            "council 6 ruling 2's word, and the mark was removed or the "
+            "conversion is now unattributed")
+        self.assertEqual(H.disagreements(bearer, self._run(bearer)), [])
+        self.assertTrue(self._pass_event(bearer).get(
+            "clarify_responder_only"))
+
+        bearer_demoted = {**bearer, "expect_model": {
+            **bearer["expect_model"],
+            "u4": {**bearer["expect_model"]["u4"], "urgency": "elevated"}}}
+        self.assertEqual(
+            H.disagreements(bearer_demoted, self._run(bearer_demoted)), [],
+            "a demoted band now changes NOTHING a case can see — if "
+            "this reds, the machinery grew a second consumer of the "
+            "danger set and this witness must say so")
+        self.assertNotIn(
+            "clarify_responder_only", self._pass_event(bearer_demoted),
             "the converted band was demoted out of the danger set and "
             "nothing noticed — the case would have entered the counts "
             "buying no proof at all")
@@ -1414,6 +1527,12 @@ class TheStructuralMode(unittest.TestCase):
         Waiting for one would leave the over-fire direction unwitnessed
         until somebody wrote a case that needed it — which is the wrong
         order.
+
+        ⟢ EVENT 2026-08-22 (the paragraph above untouched — it was true
+        when written): the corpus now DOES carry honestly-silent fields —
+        the six `ds.silence.*` `u6.drafted_question` nulls of D-116 Q3.
+        The synthetic case stays anyway: this witness must not depend on
+        any corpus case keeping its shape.
         """
         packet = {"issue_description": "the west door opener does not respond"}
         unspecified = _case(expect_model={

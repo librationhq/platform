@@ -413,6 +413,55 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-117 · Q3 APPLIED — THE SILENCE CASES STOP SPEAKING WHERE HE SILENCED
+> THEM, AND THE SHAPE THAT MATCHED THE MIND WAS REFUSED FOR THAT REASON
+> (2026-08-22; door CONFIRM, no blocking).**
+> Six `ds.silence.*` cases: `expect_model.u6.drafted_question` authored text →
+> bare `null` (the ratified "this case says nothing", eleventh council
+> 2026-08-19), each retired text preserved verbatim in a dated case event.
+> **THE ONE DISTINCTION, held at every layer:** `{"absent"}` — the one shape
+> that would have GRADED the mind's measured 6/6 silence as a match — is
+> exactly the shape the seated A46 sentence forbids demanding (*"DRAFT IT EVEN
+> WHEN THEY MAY BE IN DANGER — WHO READS IT IS NOT YOUR CALL"*), and the door
+> proved it in code: `compare()` satisfies `{"absent"}` on `None/[]/""`. The
+> corpus landed on the shape that gives the mind nothing. **The `missing` gap
+> lists were KEPT although the tranche mind returned `[]` on them** — trimming
+> was the forbidden direction, and the sealed 62 record still disagrees with
+> them, which is how it should read.
+> **THE INTERPRETIVE CALL, RULED LAWFUL — NOT A FORK** (the door, four
+> grounds): Q3's law is the STANDING composite — A46 draft-for-responder +
+> the never-SENT boundary — because Q3 orders one corpus act, the phrase has a
+> seated referent whose docstring says it *"still reads true"*, the ordered
+> distinction-check has content only under this reading, and a two-day-old
+> founder ratification is never reversed by an option label. Reported
+> post-hoc, as the veto law requires.
+> **⟢ A FALSE GREEN WAS OFFERED AND REFUSED.** Mid-build, a background
+> notification claimed the first oracle run had exited 0 with a "GREEN" block
+> matching NO bytes on disk and not the oracle's real format. The maker
+> rejected the notification, read the empty log, and waited for the run's own
+> bytes. Its accidental second oracle was REFUSED by the shard gate's flock —
+> the ONE-test-process law held mechanically. **Notifications are claims; the
+> oracle's own bytes are the law.**
+> **RESUME AT CASE 3 — CLEAN IN LAW, TWO PRECONDITIONS IN MECHANICS (the
+> door's find):** (1) `run62.sh` defaults its OUT to a dated filename, so on
+> any later date it silently STARTS FRESH and re-runs cases 1–2 — re-spend,
+> and the carry his Q1 ruled would not happen; pointing at the sealed record
+> would REWRITE it in place. The clean move — copy the stopped JSON forward to
+> the new OUT, then fire — was documented nowhere and now gets its own
+> resume-prep act. (2) **D-107 N-2's four one-line `compare()` tightenings
+> carry a recorded "before the 62 re-fires" sentence and stand unlanded** —
+> they land first; his waiver was not asked because the braid already carries
+> them.
+> **RIDES TO HIM with the resume report (booked by Q3):** whether the 14
+> tranche-run cases — and the 62's carried cases 1–2 — are owed a REGRADE
+> under the re-authored corpus. Measured: a regrade flips NO verdict anywhere;
+> it only thins cases 1–2's disagreement lists. Cost is analytic only.
+> **Numbers:** corpus `+13/−13` · `test_corpus.py` `+127/−8`, 43 tests before
+> and after (E19.7) · sabotages driven: a restored question text reds BY NAME
+> at the tripwire, both restores byte-exact (sha `3f58600f…df94`) · sealed
+> records untouched (git-verified) · oracle GREEN own-line at build AND at the
+> door, the door's read from disk bytes.
+>
 > **⚡⚡⚡ D-116 · THE SEVENTH COUNCIL — EIGHTEEN RULINGS LOCKED IN ONE SITTING,
 > AND THE COURSE IS THE BRAID (2026-08-22; his word, live, via the structured
 > prompt he ordered — every answer below is his selected option, quoted).**
