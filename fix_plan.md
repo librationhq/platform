@@ -413,6 +413,104 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡⚡ D-116 · THE SEVENTH COUNCIL — EIGHTEEN RULINGS LOCKED IN ONE SITTING,
+> AND THE COURSE IS THE BRAID (2026-08-22; his word, live, via the structured
+> prompt he ordered — every answer below is his selected option, quoted).**
+> He stopped the loop by speaking, asked for the full interrogation — *"NO
+> SHORTCUTS … what's truly in the best interest of Libration's long term
+> vision"* — and then ordered the questions locked one by one. 18/18 answered.
+>
+> **THE MIND (stop-condition 2's chain):**
+> · **Q1 · §5.1 interim — *"Accept ~10%-to-human"*.** THE 62 RESUMES at case 3
+> under D-101's option (a): every starvation degrades to a human (the fail-safe
+> proved), the real TTFT tail gets measured at 62-scale with F-M16(a)'s eight
+> probes, and the FINAL ruling on §5.1's number happens on that data. No
+> ratified law changes tonight.
+> · **Q2 · the band boundary — *"Show me both consequences first"*.** NOT
+> RULED, deliberately: he wants the affected containment-without-injury cases
+> and the downstream effects (quiet-hours overrides, escalation shapes) in
+> front of him before placing "cut off" at elevated or critical. **A
+> consequences brief is OWED HIM this week.** The 824 stays gated on this
+> ruling; the 62 is not.
+> · **Q3 · U6's silence corpus — *"Re-author corpus to the law"*.** The
+> no-question-near-danger law STANDS; the silence cases lose their authored
+> question texts. **Authority note for the re-author arc: this is his ruling,
+> not an expectation moving to fit a result** — the target is the LAW's shape,
+> never the mind's outputs, and the door checks that distinction hard. Sealed
+> run records stay sealed; whether the 14 run cases are owed a regrade rides
+> back as a report question.
+>
+> **THE WORLD:**
+> · **Q4 · Gate A — *"Review this week"*.** The scaffold (spec `abdadc5`, IaC
+> as reviewed text, structurally un-appliable) gets BUILT and put in front of
+> him this week. Apply stays gated on his §II + secrets + the go word.
+> · **Q5 · send rails — *"Hold both"*.** ⚠ AGAINST THE BUILD'S RECOMMENDATION,
+> RULED WITH THE CLOCK SEEN: no registration packet, email or SMS, is prepared.
+> The 10DLC vetting clock stays unstarted by his word. **Recorded; not
+> re-raised** (the veto law: a ruling made with the risk stated is final until
+> he reopens it).
+> · **Q6 · DNS — *"console.libration.ai"*** (the API beside it at
+> `api.libration.ai`, per the option he selected). Nothing registers until
+> Gate A applies; the target is fixed.
+> · **Q7 · the TSA — *"Two, independent roots"*.** The built anchor
+> (`store/anchor.py`) gets TWO trusted authorities. WHICH two: candidate pair
+> proposed in the Gate A review sheet for his ratification — the count is
+> ruled, the names are not.
+> · **Q8 · the RLS posture — *"Yes — doored arc before Gate A apply"*.** The
+> app connects as a NOBYPASSRLS role; RLS becomes a real second belt; the
+> 26-member retired-sentence class closes at the connection, exactly as
+> D-112's lead fork proposed. The first thing that ever ships is the clean
+> thing.
+>
+> **THE WORDS + THE QUEUE:**
+> · **Q9 · the words sheet — *"Yes — prepare the sheet"*.** One ratification
+> sitting: (i) the instruction field's label + commit words · (ii) the
+> post-signature well treatment · (iii) AC-7's amber sentence · (iv) the
+> refusal's face. BUILD_AUTHORED candidates, the A45 v1 pattern; nothing ships
+> unratified.
+> · **Q10 · F-M16's remaining forks — *"Fold into the words sitting"*** —
+> gating ledger+queue · the refused-persons surface · the served-model
+> mismatch rule · the A46 band tensions — **each fork's BOOK IV text printed
+> WHOLE, quoted never paraphrased.**
+> · **Q11 · vitest into the oracle's GATES — *"Yes"*.** The console's tests
+> join the oracle's own RESULT line. A doored arc; after it, a green oracle
+> proves the whole surface.
+>
+> **THE VAULT + THE BOOKS + THE MEASURES:**
+> · **Q12 · the batched v1.21/v1.23 constitutional cures — *"This week"*** —
+> the vault sitting rides the same founder window.
+> · **Q13 · BOOK_I's interview — *"This week"*** — the questions staged now,
+> answered in one sitting while the mind runs.
+> · **Q14 · the measures sheet — *"Yes — draft it"*.** Loop-level measures for
+> his ratification: skeptic-provability · report-to-phone time under seal ·
+> the 824's judgment floors including ZERO danger-silence · operator
+> learnability · rebuild-from-repo. Every number lands only by his hand;
+> *extraordinary* becomes declared and measured, not felt.
+> · **Q15 · design of record — *"Quiet-cockpit ships"*.** The locked candidate
+> is the design of record for first real deployment; iteration continues
+> against real use.
+>
+> **THE LAST SURFACES + THE COURSE:**
+> · **Q16 · the member's page — *"Yes — next words piece"*.** `/n/{token}` —
+> the loop's last wordless human surface, still reading *"The notice's own
+> content is not published here yet."* (`api/app.py`, measured tonight) — gets
+> the sealed words as the words arc's next piece, doored like pieces 1–3. Any
+> new page label joins the Q9 sheet rather than being authored by the build.
+> · **Q17 · `report_seq` — *"Defer until card-merge"*** — recorded in §5.2's
+> merge spec; costs nothing until a card can carry two reports.
+> · **Q18 · THE COURSE — *"THE BRAID"*, as amended by Q5.** Three concurrent
+> strands: the mind resumes (U6 re-author → the 62 at case 3), the world moves
+> at his gates (scaffold built for review · RLS posture arc · TSA pair
+> proposed · rails HELD), and the record work fills every gap (the cite-rot
+> arc gating the tip · E5.3's four-floors set · the tenancy-strings arc ·
+> Book VI's notes · D-107 N-2). Completion is the longest chain, not the sum.
+>
+> **OWED HIM THIS WEEK, one founder window:** the Gate A review sheet (with
+> the TSA candidate pair) · the Q9 words sheet with Q10's booked forks folded
+> in · the Q14 measures draft · the Q12 vault-cures sheet · the Q13 BOOK_I
+> questions · the Q2 consequences brief. **REACHES HIM: fork · stop · tip —
+> unchanged.**
+>
 > **⚡⚡ D-115 · THE ORDER-TIE ARC — THE TWO SITES IT WAS SENT TO FIX WERE NOT
 > BROKEN, AND THE ONE IT FOUND WAS NOT ON THE LIST (2026-08-22).**
 > `D-113`(B) recorded that migration 0096's cure — `staging_seq`, the monotonic
