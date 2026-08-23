@@ -1,0 +1,148 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# GATE A SCAFFOLD — REVIEWED TEXT, NOT AN ACT.
+# Awaiting his §II items + his go word (DEPLOY_RUNBOOK §IV-A; the D-116 banner
+# in fix_plan.md, Q4). Spec: 1_Truth/decisions/2026-08-20-SPEC-gate-a-scaffold.md
+# (vault abdadc5), §A.5.
+#
+# NOT IN §22's SEALED SET — VERIFIED at build (spec §A.5's ⚠): the seal
+# (evals/check_pins.py, CANON_SECTION22_MANIFEST) hashes exactly five NAMED
+# blocks declared by the canon's own EXECUTABLE markers — ai-code-gates.yml,
+# .gitignore, evals/run_evals.py, evals/statespec_shards.py, loop.sh — and
+# section22_manifest() derives from those markers, never from a directory
+# walk. This file moves no seal.
+#
+# STRUCTURALLY INERT UNTIL HIS HANDS (the demo-repo deploy.yml precedent —
+# "skips clean until he wires it"):
+#   1. MANUAL DISPATCH ONLY — no push trigger exists, so no merge, tag, or
+#      bot can ever start it; a human presses the button (spec §A.5:
+#      "manual dispatch ONLY (workflow_dispatch), never on push").
+#   2. Every acting job requires the repo variable GATE_A_OIDC_ROLE_ARN —
+#      the ARN of infra/iam.tf's spine-gate-a-deploy role, which only a real
+#      §IV-A apply can mint and only his hand can seat as the variable.
+#      Until then every run no-ops LOUDLY (RD3-2: OIDC only; there are no
+#      cloud keys in the secrets page to leak or to act with).
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: deploy-gate-a
+
+on:
+  workflow_dispatch: {} # ONLY. Never on push.
+
+permissions:
+  id-token: write # OIDC federation (RD3-2) — the ONLY cloud credential shape
+  contents: read
+
+concurrency:
+  group: deploy-gate-a
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2 # his word, sealed (DEPLOY_RUNBOOK §II.4, C4-2)
+
+jobs:
+  # Always runs, so an early dispatch gets a sentence instead of a mystery.
+  preflight:
+    name: "Gate check — is Gate A open?"
+    runs-on: ubuntu-latest
+    steps:
+      - name: State the gate
+        run: |
+          if [ -z "${{ vars.GATE_A_OIDC_ROLE_ARN }}" ]; then
+            echo "::notice title=Gate A is closed (not an error)::This workflow is REVIEWED TEXT awaiting the founder's §II items + his go word (DEPLOY_RUNBOOK §IV-A; D-116 Q4). Every deploy job below no-ops because the repo variable GATE_A_OIDC_ROLE_ARN is unset — it is minted by the §IV-A 'tofu apply' (infra/iam.tf, spine-gate-a-deploy) and seated by his hand. No push trigger exists; nothing here can act by accident."
+          else
+            echo "::notice title=Gate A role is wired::GATE_A_OIDC_ROLE_ARN is set; acting jobs will run on this dispatch."
+          fi
+
+  build-and-push:
+    name: "Build the ONE image → push to ECR (OIDC only)"
+    needs: preflight
+    if: ${{ vars.GATE_A_OIDC_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assume the deploy role (no long-lived keys exist — RD3-2)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.GATE_A_OIDC_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build + push, tagged by commit sha (immutable — §IV-B's rollback law)
+        id: meta
+        run: |
+          IMAGE="${{ steps.ecr.outputs.registry }}/spine:${GITHUB_SHA}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+  migrate:
+    name: "Migrate (gated release step — §IV-A step 3)"
+    needs: build-and-push
+    # ⚠ OPEN SEAM, NAMED (GATE_A_REVIEW_SHEET.md): RDS is not publicly
+    # routable (by law), and a GitHub runner has no path into the VPC. HOW
+    # this job reaches the database — a one-off ECS RunTask carrying
+    # infra/migrate.sh, an SSM-tunneled runner, or another ruled shape — is
+    # UNDECIDED and is his review's question, not this file's guess. Until
+    # a shape is ruled and GATE_A_MIGRATE_PATH names it, this job refuses.
+    if: ${{ vars.GATE_A_OIDC_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse until the network path is ruled
+        run: |
+          if [ -z "${{ vars.GATE_A_MIGRATE_PATH }}" ]; then
+            echo "::error title=Migrate path not ruled::infra/migrate.sh is ready (ON_ERROR_STOP + sha reconciliation), but the path from CI to the non-public RDS is an OPEN seam awaiting his review (GATE_A_REVIEW_SHEET.md). Set GATE_A_MIGRATE_PATH once a shape is ruled."
+            exit 1
+          fi
+          echo "GATE_A_MIGRATE_PATH is set to '${{ vars.GATE_A_MIGRATE_PATH }}' — the landing hand implements exactly that ruled shape here."
+          exit 1 # remains a refusal until the ruled shape replaces this step
+
+  deploy:
+    name: "Deploy App Runner + Fargate"
+    needs: [build-and-push, migrate]
+    if: ${{ vars.GATE_A_OIDC_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assume the deploy role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.GATE_A_OIDC_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Roll App Runner to the new image
+        env:
+          IMAGE: ${{ needs.build-and-push.outputs.image }}
+        run: |
+          # Fetch-swap-resubmit, never a partial config: passing only the new
+          # ImageIdentifier inline would REPLACE the whole image configuration
+          # and silently drop RuntimeEnvironmentSecrets — the five-name env
+          # contract (infra/secrets.tf). The current config is the truth; only
+          # the image moves.
+          SERVICE_ARN=$(aws apprunner list-services \
+            --query "ServiceSummaryList[?ServiceName=='spine-api'].ServiceArn" --output text)
+          SRC=$(aws apprunner describe-service --service-arn "$SERVICE_ARN" \
+            --query 'Service.SourceConfiguration')
+          NEW_SRC=$(echo "$SRC" | jq --arg IMG "$IMAGE" \
+            '.ImageRepository.ImageIdentifier = $IMG')
+          aws apprunner update-service \
+            --service-arn "$SERVICE_ARN" \
+            --source-configuration "$NEW_SRC" >/dev/null
+          echo "App Runner rolling to $IMAGE (secrets mapping carried, not rebuilt)."
+
+      - name: Roll the heartbeat task to the new image (new revision — tags are immutable)
+        run: |
+          TD=$(aws ecs describe-task-definition --task-definition spine-heartbeat \
+            --query taskDefinition)
+          NEW_TD=$(echo "$TD" | jq --arg IMG "${{ needs.build-and-push.outputs.image }}" \
+            '.containerDefinitions[0].image = $IMG
+             | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                   .compatibilities, .registeredAt, .registeredBy)')
+          aws ecs register-task-definition --cli-input-json "$NEW_TD" >/dev/null
+          aws ecs update-service --cluster spine --service spine-heartbeat \
+            --task-definition spine-heartbeat >/dev/null
+          echo "heartbeat rolled; §IV-A step 5's check is watching last_beat_at advance."

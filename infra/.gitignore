@@ -1,0 +1,11 @@
+# GATE A SCAFFOLD — REVIEWED TEXT. If tofu is ever run against this tree
+# (fmt/validate are the only sanctioned witnesses), none of its droppings may
+# enter review: state would record an act, tfvars could carry a value shaped
+# like his numbers.
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
