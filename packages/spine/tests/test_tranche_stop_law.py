@@ -160,5 +160,323 @@ class TrancheStopLaw(unittest.TestCase):
             f"socket: {offenders}")
 
 
+
+
+class TestCompareParityWithTheHarness(unittest.TestCase):
+    """D-107 N-2's four tightenings, driven — `compare()` was LOOSER than
+    `corpus_harness.disagreements` in four places, and the D-117 banner
+    records the founder-ruled precondition: the four land **before the 62
+    re-fires**. Each test names the looseness it closes; each went RED
+    against the pre-cure runner before the cure landed — 3 failures + 1
+    error, re-driven by the arc's door against a byte-verified HEAD revert
+    (the landing banner carries the reds).
+
+    THE REFERENCE IS THE HARNESS, not taste: ABSENT is satisfied only by
+    `None` (harness: `if got is not None`); a sentinel is well-formed only
+    with the one key AND a non-empty reason (harness `is_absent`: *"a
+    sentinel with no reason is a bare assertion wearing a sentinel's
+    clothes"*); scalars compare natively (harness: `got != want`); and a
+    step the case expects a claim from, answered by an abstention, is a
+    DISAGREEMENT by name (harness: *"the case expects a claim, the machine
+    abstained"*), never a silent pass."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rt = _load()
+
+    # ── N-2 (1) · ABSENT satisfied by ''/[] ──────────────────────────
+    def test_ABSENT_is_satisfied_by_None_and_NOTHING_ELSE(self):
+        for empty in ("", [], ()):
+            ok, note = self.rt.compare("f", {"absent": "why"}, empty)
+            self.assertFalse(ok, f"ABSENT accepted {empty!r} — the harness "
+                                 "accepts only None; an empty string in a "
+                                 "sealed claim is a PRESENT empty value")
+            self.assertIn("ABSENT", note)
+        ok, note = self.rt.compare("f", {"absent": "why"}, None)
+        self.assertTrue(ok)
+        self.assertIsNone(note)
+
+    # ── N-2 (2) · malformed sentinel accepted ────────────────────────
+    def test_a_MALFORMED_sentinel_is_REFUSED_never_str_compared(self):
+        # no reason — "a bare assertion wearing a sentinel's clothes"
+        ok, note = self.rt.compare("f", {"absent": ""}, None)
+        self.assertFalse(ok)
+        self.assertIn("MALFORMED", note)
+        # extra keys — not the sentinel, and never silently str()-equal
+        ok, note = self.rt.compare("f", {"absent": "x", "y": 1},
+                                   {"absent": "x", "y": 1})
+        self.assertFalse(ok, "a malformed sentinel dict str-compared equal "
+                             "to itself and PASSED — the pre-cure hole")
+        self.assertIn("MALFORMED", note)
+
+    # ── N-2 (3) · str-compared scalars ───────────────────────────────
+    def test_scalars_compare_NATIVELY_like_the_harness(self):
+        ok, _ = self.rt.compare("f", 2, "2")
+        self.assertFalse(ok, "2 == '2' passed under str-compare — the "
+                             "harness compares natively")
+        ok, _ = self.rt.compare("f", True, "True")
+        self.assertFalse(ok, "True == 'True' passed under the old bool "
+                             "coercion")
+        self.assertTrue(self.rt.compare("f", True, True)[0])
+        self.assertTrue(self.rt.compare("f", "urgent", "urgent")[0])
+
+    # ── N-2 (4) · expected-claim-but-abstained never disagreed ───────
+    def test_an_ABSTENTION_where_the_case_expects_a_claim_REDS_by_name(self):
+        d = self.rt.abstention_disagreement(
+            "u6", {"drafted_question": None},
+            {"abstained": True, "cause": "first_progress"})
+        self.assertIsNotNone(
+            d, "an abstained step with authored expectations passed in "
+               "silence — the harness reds it by name")
+        self.assertIn("expects a claim", d)
+        self.assertIn("first_progress", d)
+        # no expectations on the step -> nothing to red
+        self.assertIsNone(self.rt.abstention_disagreement(
+            "u6", {}, {"abstained": True, "cause": "first_progress"}))
+        # a real claim -> nothing to red
+        self.assertIsNone(self.rt.abstention_disagreement(
+            "u6", {"drafted_question": None}, {"drafted_question": "x"}))
+
+    # ── N-2 (4b) · the DECLARED half of the abstention rule ──────────
+    def test_a_DECLARED_abstention_is_never_graded_as_a_missing_claim(self):
+        """THE LIMB OF THE FIRST CURE ROUND, held forever: the harness's
+        abstention rule is TWO-clause — a step in `expect.abstained` is
+        SKIPPED by the claim loop (harness: `if step in declared:
+        continue`) and only an UNDECLARED abstention reds "expects a
+        claim". The first cure landed clause two alone, and the door
+        measured the whole `u7.invalid_or_abstain` stratum sealing "the
+        case expects a claim, the machine ABSTAINED" — a sentence FALSE
+        of a case that declares that very abstention — 0/3 where the
+        harness grades 3/3."""
+        case = {"expect": {"abstained": {"u7": {"cause": "invalid_output"}}},
+                "expect_model": {"u7": {"affected": None}}}
+        fbs = {"u7": {"abstained": True, "cause": "invalid_output"}}
+        disagreements, _ = self.rt.grade_case_model(case, fbs)
+        self.assertEqual(
+            [l for l in disagreements if l.startswith("u7")], [],
+            "a DECLARED abstention, lawfully abstained, graded as a "
+            "missing claim — the false sentence the door refused")
+
+    def test_a_DECLARED_abstention_the_machine_ANSWERED_reds_by_name(self):
+        """The other half the door ordered kept: skipping alone would trade
+        the false red for a silent pass on the VIOLATED leg."""
+        case = {"expect": {"abstained": {"u7": {"cause": "invalid_output"}}},
+                "expect_model": {"u7": {"affected": None}}}
+        fbs = {"u7": {"affected": ["space-a"], "abstained": False}}
+        disagreements, _ = self.rt.grade_case_model(case, fbs)
+        self.assertEqual(len(disagreements), 1, disagreements)
+        self.assertIn("says it abstains (invalid_output)", disagreements[0])
+        self.assertIn("produced a claim", disagreements[0])
+
+    def test_a_DECLARED_step_abstaining_for_the_WRONG_CAUSE_reds(self):
+        """THE LIMB OF ROUND 2, held forever. The harness's declared loop has
+        THREE legs; round 2 landed one, so a declared step that abstained for
+        the WRONG reason was graded by nothing — and a wire starved with
+        `first_progress` (the mode D-116 Q1 accepts at ~10%) sealed the whole
+        `u7.invalid_or_abstain` stratum GREEN where the harness seals it 0/3.
+        Round 1 turned a silent pass into a false RED; round 2 turned that
+        into a false GREEN. This is the leg that stops the second."""
+        case = {"expect": {"abstained": {"u7": {"cause": "invalid_output"}}},
+                "expect_model": {"u7": {"affected": None}}}
+        starved = {"u7": {"abstained": True, "cause": "first_progress"}}
+        disagreements, _ = self.rt.grade_case_model(case, starved)
+        self.assertEqual(len(disagreements), 1, disagreements)
+        self.assertIn("case says cause 'invalid_output'", disagreements[0])
+        self.assertIn("first_progress", disagreements[0])
+
+    def test_a_DECLARED_step_with_NO_expect_model_entry_is_still_graded(self):
+        """The harness grades DECLARED steps in their own loop, so a case
+        that declares an abstention without authoring `expect_model` fields
+        for it is still graded. Unreachable in the 62 today; ungraded by
+        nothing tomorrow if the loop keyed on `expect_model` alone."""
+        case = {"expect": {"abstained": {"u5": {"cause": "no_recall_producer"}}},
+                "expect_model": {}}
+        disagreements, _ = self.rt.grade_case_model(
+            case, {"u5": {"affected": ["x"], "abstained": False}})
+        self.assertEqual(len(disagreements), 1, disagreements)
+        self.assertIn("produced a claim", disagreements[0])
+
+    def test_a_DECLARED_kind_mismatch_reds_when_the_case_authors_one(self):
+        case = {"expect": {"abstained": {"u7": {"cause": "invalid_output",
+                                                "kind": "schema"}}},
+                "expect_model": {"u7": {"affected": None}}}
+        got = {"u7": {"abstained": True, "cause": "invalid_output",
+                      "failure_kind": "timeout"}}
+        disagreements, _ = self.rt.grade_case_model(case, got)
+        self.assertEqual(len(disagreements), 1, disagreements)
+        self.assertIn("failure_kind 'schema'", disagreements[0])
+
+    def test_an_UNDECLARED_abstention_still_reds_exactly_as_before(self):
+        case = {"expect": {},
+                "expect_model": {"u6": {"drafted_question": None}}}
+        fbs = {"u6": {"abstained": True, "cause": "first_progress"}}
+        disagreements, _ = self.rt.grade_case_model(case, fbs)
+        self.assertEqual(len(disagreements), 1, disagreements)
+        self.assertIn("expects a claim", disagreements[0])
+
+
+class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
+    """**THE WITNESS THAT CLOSES A DEFECT CLASS FOUR ROUNDS OLD.**
+
+    `run_tranche`'s SCOPE paragraph tells the founder what a tranche run does
+    NOT check. It was wrong four times running — harness-parity over half a
+    rule · a "pre-existing scope divergence" that measurement showed was a
+    regression · `kind` listed as harness-only after `kind` was built ·
+    "narrower in exactly ONE place" when the difference set is five. The
+    fourth correction was DERIVED and still wrong, and a door named why:
+    **a derivation cannot falsify a claim whose scope it inherits** — it
+    asked only what the claim already contained, so every answer came back
+    true.
+
+    So this witness draws its question set from the REFERENCE, never from the
+    claim: it enumerates `corpus_harness.disagreements`'s own `bad.append`
+    sites by AST and asserts the disclosure against that set. A hand-kept
+    list of legs would be the same defect wearing a test's clothes, and would
+    have passed green through all four rounds.
+
+    WHAT IT CANNOT DO, said plainly: it cannot decide from source alone
+    whether an implementation is CORRECT — only whether a check for each
+    reference class is present. The implemented/missing judgement below is
+    PINNED, and the pin reddens the moment the reference gains or loses a
+    class, which forces a hand to re-adjudicate rather than letting the
+    disclosure quietly go stale. That is the failure this class kept
+    producing."""
+
+    #: One token per reference class that ANY implementation of that check
+    #: must contain — taken from the CHECK, never from the harness's message
+    #: wording (message-shaped markers false-positived on ABSENT and scalar,
+    #: which this runner implements in its own words).
+    MARKERS = {
+        700: ("route", '"route" in exp'),
+        704: ("degraded", "degraded"),
+        711: ("declared-violated", "produced a claim"),
+        716: ("declared-cause", "says cause"),
+        720: ("declared-kind", "failure_kind"),
+        735: ("U1-gate", "campus_relevant"),
+        749: ("U5-structural-skip", "no_recall_producer"),
+        754: ("U5-published-degraded", "not_dispatched"),
+        768: ("TRV-1", "person_implicating"),
+        804: ("undeclared-abstained", "expects a claim"),
+        816: ("ABSENT-sentinel", "ABSENT"),
+        823: ("multiset", "multiset"),
+        833: ("scalar-native", "want == got"),
+    }
+    #: The adjudicated difference set. Pinned, and re-forced on any drift.
+    EXPECTED_MISSING = {"degraded", "U1-gate", "U5-structural-skip",
+                        "U5-published-degraded", "TRV-1"}
+
+    @staticmethod
+    def _strip_docstrings(src):
+        """Every docstring out — module, class AND function.
+
+        ⟢ A DOOR'S N-1, TAKEN (2026-08-23): the first version split on the
+        MODULE docstring alone, so function docstrings stayed in `body` and
+        three markers were resolvable from prose. Driven by that door:
+        gutting `abstention_disagreement`'s CODE while keeping its docstring
+        left all four scope legs GREEN. The comment claimed "a CLAIM must
+        never satisfy a check about the code it claims about" and the code
+        gave that guarantee only for the module docstring — **the arc's own
+        defect class, one level up.** Now it is literally true."""
+        import ast as _ast
+        tree = _ast.parse(src)
+        spans = []
+        for node in _ast.walk(tree):
+            if not isinstance(node, (_ast.Module, _ast.ClassDef,
+                                     _ast.FunctionDef, _ast.AsyncFunctionDef)):
+                continue
+            first = (node.body or [None])[0]
+            if (isinstance(first, _ast.Expr)
+                    and isinstance(first.value, _ast.Constant)
+                    and isinstance(first.value.value, str)):
+                spans.append((first.lineno, first.end_lineno))
+        lines = src.splitlines(keepends=True)
+        drop = {n for a, b in spans for n in range(a, b + 1)}
+        return "".join(l for i, l in enumerate(lines, 1) if i not in drop)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.runner_src = _SRC.read_text(encoding="utf-8")
+        # A CLAIM must never satisfy a check about the code it claims about —
+        # and a docstring at ANY level is a claim.
+        cls.body = cls._strip_docstrings(cls.runner_src)
+        cls.doc = cls.runner_src.split('"""', 2)[1]
+
+    def _reference_sites(self):
+        import ast
+        h = (pathlib.Path(__file__).resolve().parent
+             / "corpus_harness.py").read_text(encoding="utf-8")
+        fn = next(n for n in ast.walk(ast.parse(h))
+                  if isinstance(n, ast.FunctionDef)
+                  and n.name == "disagreements")
+        return sorted(n.lineno for n in ast.walk(fn)
+                      if isinstance(n, ast.Call)
+                      and isinstance(n.func, ast.Attribute)
+                      and n.func.attr == "append"
+                      and getattr(n.func.value, "id", None) == "bad")
+
+    def test_the_REFERENCES_class_set_has_not_drifted_under_the_pin(self):
+        """⟢ A DOOR'S N-3, TAKEN: this pinned LINE NUMBERS, so any edit above
+        line 833 of the reference would red this witness on a change that
+        touched no class. It now pins the COUNT — drift in either direction
+        still reds, unrelated line movement does not."""
+        self.assertEqual(
+            len(self._reference_sites()), len(self.MARKERS),
+            "`corpus_harness.disagreements` gained or lost a disagreement "
+            "class. The SCOPE disclosure in run_tranche.py was adjudicated "
+            "against the OLD set — re-adjudicate it and update MARKERS/"
+            "EXPECTED_MISSING together. This red is the point of this "
+            "witness: a disclosure that silently goes stale is the defect "
+            "that produced four refusals.")
+
+    def test_the_DIFFERENCE_SET_is_what_the_pin_says(self):
+        missing = {name for _, (name, mark) in sorted(self.MARKERS.items())
+                   if mark.lower() not in self.body.lower()}
+        self.assertEqual(
+            missing, self.EXPECTED_MISSING,
+            "the runner's implemented set moved. If a check was ADDED, the "
+            "SCOPE paragraph must stop naming it (that was refusal 3); if "
+            "one was removed, it must start.")
+
+    def test_the_SCOPE_paragraph_NAMES_every_class_the_runner_lacks(self):
+        """The disclosure is measured against the reference, not against
+        itself — the whole point of this file's newest class."""
+        human = {"degraded": "`degraded`", "U1-gate": "U1-GATE",
+                 "U5-structural-skip": "STRUCTURAL-SKIP",
+                 "U5-published-degraded": "PUBLISHED",
+                 "TRV-1": "TRV-1"}
+        for name in sorted(self.EXPECTED_MISSING):
+            self.assertIn(
+                human[name], self.doc,
+                f"the SCOPE paragraph does not name {name!r}, which the "
+                f"reference grades and this runner does not. A founder "
+                f"reading it would believe a tranche run checks it.")
+
+    #: The marker that opens the retirement paragraph. Everything after it is
+    #: history NAMING retired claims; everything before it is live assertion.
+    RETIREMENT = "HAS BEEN WRONG FOUR TIMES"
+
+    def test_the_SCOPE_paragraph_does_NOT_claim_a_smaller_gap(self):
+        """A retired claim must be NAMED, not asserted — and this witness had
+        to learn the difference on its own first run, which is the same
+        distinction the campaign's `_OPERATOR` and fabricated-quote
+        disclosures turn on: a retirement has to say the retired words to
+        retire them, so a bare `assertNotIn` over the whole docstring reds on
+        an honest correction."""
+        self.assertIn(self.RETIREMENT, self.doc,
+                      "the retirement paragraph is gone; without it there is "
+                      "no boundary between a live claim and a named-retired "
+                      "one, and this test cannot tell them apart")
+        live = self.doc.split(self.RETIREMENT)[0]
+        for false_claim in ("exactly ONE place",
+                            "which also grades `degraded` and the `kind` leg"):
+            self.assertNotIn(
+                false_claim, live,
+                f"a retired false scope claim is being ASSERTED again "
+                f"(it appears BEFORE the retirement paragraph): "
+                f"{false_claim!r}")
+        self.assertIn("THIRTEEN", self.doc)
+        self.assertIn("EIGHT", self.doc)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,43 @@ a pure function (`stop_reason`) with a witness in
 **MIND-RUNS ARE HELD** on the founder's §5.1 fork (D-104). This file is the
 runner, reviewed and readable; spending a cent through it is his call.
 
+⟢ EVENT (2026-08-23): superseded for THE 62 by D-116 Q1 ("Accept
+~10%-to-human") — resumed at case 3 carrying cases 1–2 (`run62.sh`'s carry
+block is the mechanism). **The sentence above stands as history; the 824 and
+any other paid run remain held on his word.** (This event was first spliced
+into the MIDDLE of that sentence, severing the half that says the spend is
+his call — a door refused it, and both sibling homes had done it right.)
+SCOPE, disclosed: this runner grades `expect_model` + `route` + the declared
+abstention's own legs (violated, cause, and kind). **`corpus_harness.
+disagreements` carries THIRTEEN disagreement classes; this runner implements
+EIGHT.** The five it does not, enumerated rather than counted:
+
+  · `degraded` mismatch — VERDICT-CHANGING and reachable today (three of the
+    59 author a non-empty `expect.degraded`);
+  · the U1-GATE assertion ("U1 gated this card and steps still ran") —
+    verdict-changing;
+  · U5's STRUCTURAL-SKIP assertion, which the harness makes on EVERY ungated
+    case — verdict-changing;
+  · U5 PUBLISHED as a degraded pass / an outage cause — verdict-changing;
+  · TRV-1's reconciled `person_implicating` answer — **not** verdict-changing
+    as the corpus is authored: all four `ub.trv1.*` cases author both `u1`
+    and `u4`'s field, and `contracts.person_implicating` is a pure fold over
+    exactly those two, so field grading subsumes it today.
+
+Whether the runner should WIDEN to any of them — or the record should simply
+say a tranche run does not check them — is his, in the resume report.
+
+**THIS SENTENCE HAS BEEN WRONG FOUR TIMES, and the fourth is why the witness
+below exists.** It claimed harness parity over half a rule; then a
+"pre-existing scope divergence" that measurement showed was a regression;
+then listed `kind` as harness-only after `kind` was built; then said
+"narrower in exactly ONE place" when the difference set is five. The fourth
+correction was *derived* — and still wrong, because the derivation asked only
+what the claim already contained. **A derivation cannot falsify a claim whose
+scope it inherits.** `test_tranche_stop_law.py` now enumerates the
+REFERENCE's own `bad.append` sites and asserts this paragraph against that
+set, so the next drift reddens instead of shipping.
+
 Production imports only (the tests package's socket wall stands, lawful).
 Grades IN-PROCESS claim objects against authored expectations per the
 harness's documented laws (multiset lists · {"absent": reason} sentinel ·
@@ -107,8 +144,21 @@ def compare(field, want, got):
     STRUCTURE STRICT (enums, booleans, absent-sentinels, presence) ·
     PROSE CARRIED (wording of drafted_question / missing items is recorded
     in the note prefixed "carried:", never a disagreement by itself)."""
-    if isinstance(want, dict) and set(want) == {"absent"}:
-        ok = got in (None, [], "", ())
+    if isinstance(want, dict):
+        # D-107 N-2 (landed under D-117's "before the 62 re-fires"): HARNESS
+        # PARITY. `is_absent` demands the one key AND a non-empty reason —
+        # "a sentinel with no reason is a bare assertion wearing a
+        # sentinel's clothes" — and a malformed dict REFUSES loudly here,
+        # where it used to fall through and str()-compare equal to itself.
+        well_formed = (set(want) == {"absent"}
+                       and isinstance(want.get("absent"), str)
+                       and bool(want["absent"].strip()))
+        if not well_formed:
+            return False, f"MALFORMED sentinel {want!r} — not the ABSENT shape"
+        # And ABSENT is satisfied by None ALONE (harness: `got is not None`
+        # disagrees). ''/[]/() are PRESENT empty values a sealed claim can
+        # honestly carry; the old `in (None, [], "", ())` graded them away.
+        ok = got is None
         return ok, None if ok else f"expected ABSENT ({want['absent']}), got {got!r}"
     if want is None:
         return True, None  # unspecified
@@ -127,8 +177,94 @@ def compare(field, want, got):
         g = got if isinstance(got, (list, tuple)) else ([] if got is None else [got])
         ok = sorted(map(str, want)) == sorted(map(str, g))
         return ok, None if ok else f"multiset {want!r} != {list(g)!r}"
-    ok = (str(want) == str(got)) if not isinstance(want, bool) else (bool(want) == bool(got))
+    # D-107 N-2: NATIVE equality, harness parity (`got != want`). The old
+    # str()-compare let 2 == "2" and the bool coercion let True == "True".
+    ok = want == got
     return ok, None if ok else f"{want!r} != {got!r}"
+
+
+def abstention_disagreement(step, fields, got_f):
+    """D-107 N-2's fourth looseness, closed at harness parity: a step the
+    case authored expectations for, answered by an ABSTENTION, is a
+    disagreement BY NAME (`disagreements()`: "the case expects a claim,
+    the machine abstained") — never a silent pass. Before this, an
+    abstained step graded field-by-field: `null` expectations and ABSENT
+    sentinels sailed through on the abstention's own emptiness."""
+    if fields and got_f.get("abstained") is True:
+        kind = got_f.get("failure_kind")
+        return (f"{step}: the case expects a claim, the machine ABSTAINED "
+                f"({got_f.get('cause')}" + (f"/{kind}" if kind else "") + ")")
+    return None
+
+
+def declared_abstention_disagreements(step, want, got_f):
+    """The harness's declared loop, ALL THREE LEGS (`disagreements()`).
+
+    ⟢ CURE ROUND 3 (a door's limb, 2026-08-23): round 2 landed leg ONE and
+    called the rest a "pre-existing scope divergence". **Measurement
+    falsified that framing**: pre-cure a starved declared step RED-ed
+    field-by-field; post-cure it passed in SILENCE. Round 1 traded a silent
+    pass for a false RED; round 2 traded the false red for a false GREEN —
+    the same defect one clause over, and the worse direction. Driven on the
+    real three cases: a wire starved with `first_progress` (the mode D-116
+    Q1 accepts at ~10%) sealed `u7.invalid_or_abstain` at n=3 pass=3
+    against the harness's n=3 pass=0 — non-overlapping Wilson intervals on
+    the stratum whose whole name is about abstention causes.
+
+    `kind` is measured UNREACHABLE in the 62 today (all three declared
+    steps are `{'cause': 'invalid_output'}`, none carries `"kind"`) — it is
+    carried anyway because it costs nothing and a corpus grows."""
+    if got_f.get("abstained") is not True:
+        return [f"{step}: the case says it abstains ({want.get('cause')}), "
+                f"the machine produced a claim"]
+    out = []
+    if got_f.get("cause") != want.get("cause"):
+        out.append(f"{step}: case says cause {want.get('cause')!r}, "
+                   f"the machine says {got_f.get('cause')!r}")
+    if "kind" in want and got_f.get("failure_kind") != want["kind"]:
+        out.append(f"{step}: case says failure_kind {want['kind']!r}, "
+                   f"the machine says {got_f.get('failure_kind')!r}")
+    return out
+
+
+def grade_case_model(case, fields_by_step):
+    """The expect_model grader, extracted pure so witnesses can drive it.
+
+    ⟢ CURE ROUND 2 (the door's limb, 2026-08-23): the first cure landed
+    HALF the harness's abstention rule — clause two alone — and wrote a
+    false sentence about the `u7.invalid_or_abstain` stratum: "the case
+    expects a claim" of three cases that DECLARE that very abstention
+    (`expect.abstained.u7`), 0/3 where the harness grades 3/3. The
+    harness's rule is TWO-clause: `if step in declared: continue` — a
+    declared abstention is never graded by the claim loop — and the
+    declared step's own leg reds only when the machine produced a CLAIM.
+    Both clauses live here now, and the skip alone was refused by the
+    door's own sentence: it "would trade the false red for a silent pass
+    on the violated leg"."""
+    disagreements, carried = [], []
+    declared = (case.get("expect", {}) or {}).get("abstained", {}) or {}
+    # The harness iterates DECLARED steps in their own loop, so a step
+    # declared with no `expect_model` entry is still graded (the door's
+    # N-a: unreachable in the 62 today, ungraded by nothing tomorrow).
+    for step, want in declared.items():
+        disagreements.extend(
+            declared_abstention_disagreements(
+                step, want, fields_by_step.get(step, {})))
+    for step, fields in case.get("expect_model", {}).items():
+        got_f = fields_by_step.get(step, {})
+        if step in declared:
+            continue  # graded above, by the harness's own loop
+        d = abstention_disagreement(step, fields, got_f)
+        if d:
+            disagreements.append(d)
+            continue
+        for fname, want in fields.items():
+            ok, note = compare(fname, want, got_f.get(fname))
+            if not ok:
+                disagreements.append(f"{step}.{fname}: {note}")
+            elif note:
+                carried.append(f"{step}.{fname}: {note}")
+    return disagreements, carried
 
 
 def stop_reason(case, fields_by_step) -> str | None:
@@ -231,17 +367,7 @@ def main() -> int:
         secs = round(time.monotonic() - t0, 1)
         claims = walked.get("claims", {})
         fields_by_step = {s: claim_fields(v) for s, v in claims.items()}
-        disagreements, carried = [], []
-        for step, fields in case.get("expect_model", {}).items():
-            got_f = fields_by_step.get(step, {})
-            abst = got_f.get("abstained") is True
-            for fname, want in fields.items():
-                ok, note = compare(fname, want, got_f.get(fname))
-                if not ok:
-                    disagreements.append(
-                        f"{step}.{fname}: {note}" + (" [ABSTAINED]" if abst else ""))
-                elif note:
-                    carried.append(f"{step}.{fname}: {note}")
+        disagreements, carried = grade_case_model(case, fields_by_step)
         exp = case.get("expect", {})
         if "route" in exp and str(walked.get("route")) != str(exp["route"]):
             disagreements.append(f"route: {exp['route']!r} != {walked.get('route')!r}")
