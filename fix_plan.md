@@ -413,6 +413,95 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-119 · THE TRANSFER BOOK CANNOT BE MECHANICALLY REPAIRED — AND THE
+> SCOPING THAT SAID IT COULD WAS MINE (2026-08-23; THREE door refusals, all
+> right, one defect at FOUR depths).**
+> `D-113`(A) recorded 157 of 190 cites dead and scoped the repair as
+> mechanical: *"190 searches with a verification step, not 190 judgment
+> calls."* **That premise is FALSIFIED, by a calibration set the maker built
+> and a door re-derived independently.**
+>
+> **THE MEASUREMENT.** 48–52 cites NAME their own banner, so ground truth
+> needs no inference — and **90–92% of those no longer point wholly inside
+> the banner they name.** Four recovery methods against that set: idf keyword
+> 21%/2% · 5-gram overlap 21%/38% · longest verbatim shared run 46%/46% ·
+> learned shift + tie-break 91%/82% (maker/door). **The last is killed by its
+> own premise: there IS no per-book shift** — BOOK_II's stated banners need
+> FIVE distinct ones, BOOK_IV four. **ROOT CAUSE: `fix_plan.md` QUOTES
+> ITSELF**, so a 51-word verbatim run appears in more than one banner and
+> content similarity cannot resolve at banner granularity. **And no threshold
+> rescues it** — precision plateaus at 84–89% and *falls* as the margin
+> tightens; hits median 6.0, misses median 6.0; the worst miss carried a
+> 20-word verbatim run at the WRONG banner. BOOK_V has **ZERO** in-book
+> ground truth to learn from.
+>
+> **SO 37 WERE RECOVERED WITHOUT INFERENCE AND 164 WERE LEFT ALONE.** Each
+> anchor is `D-NNN` + a phrase that is **whole · unique in `fix_plan.md` ·
+> wholly inside the stated banner, start AND end · text the citing entry and
+> the banner LITERALLY SHARE** — 37/37 on every count, verified by the door's
+> own extractor. **Anchoring the other 164 would mean shipping ~14–79% wrong
+> targets unmarked**, and the honest AMBER is worth more than a fabricated
+> cite. Population conserved: 157 explicit + 37 anchors + 7 continuations =
+> 201 visible, +1 the checker cannot see = **202** (D-113's 190 was a floor).
+>
+> **⟢ AND THE ARC PROVED ITSELF UNDER LIVE DRIFT, UNPLANNED.** `fix_plan.md`
+> grew 85 lines and gained a banner mid-review (14085→14170 lines, 107→108).
+> **Every one of the 167 legacy cites then in the books rotted further. All 34
+> anchors then seated still resolved** — whole, unique, in-banner; all 37 now
+> seated resolve against that same post-drift file. Nobody designed that test;
+> that is why it counts.
+>
+> **ONE DEFECT, FOUND AT FOUR DEPTHS, EACH BY A DOOR:** the recoverer's id
+> vocabulary was narrower than the checker's (3 recoverable cites never
+> considered; and the §7 claim *"none states its banner"* was false — one
+> does) · the checker's was narrower than the ids themselves (`C\d+-\d+`
+> lacked `[a-z]?`) · **the NOTE recording that taught the wrong lesson**,
+> framing it as a character class when the measured defect is *the grammar is
+> hand-enumerated and the file is not* — and the wrong framing loaded the next
+> instance immediately: still narrow in TWO independent dimensions, **nine real
+> banners invisible** (108→113→117, anchors broken **0** at every step) · and
+> finally **the note's own tally said SIX above a list of FOUR.**
+> **THE CURE IS NOT A REGEX.** `unparsed_banner_shapes()` makes the blind spot
+> report itself — silent today (an earned zero: 14169 lines scanned, 340
+> pre-filter shapes, 0 after the ledger filter) and it names the lines by
+> number the moment the grammar falls behind the file, driven both ways. **It
+> failed twice before it was worth having, and both failures are recorded in
+> it:** wired to a constant that did not exist, so it printed a clean-looking
+> nothing while holding 40 findings; then a matcher that cried wolf 40 times —
+> *"a report that is 100% false positives is not a check, it is a thing a hand
+> learns to skip."*
+> **DOCKETED, and NOT as "widen the other regex":** the recoverer declares the
+> grammar a SECOND time, which is the only reason instance (5) existed. The
+> cure is ONE declaration — it imports the checker's — because a second
+> widening is the instruction that produced this arc twice already.
+> **§7, in the door's words:** seven cites point into lines 19–141; the region
+> is headed by C5-1, C5-7 (twice) and C5-8; one of the seven, BOOK_II's
+> `fix_plan.md:79-101`, DOES name its banner (*the C5-7 arc*) and is
+> re-anchored; the other six state no banner and are unverifiable like the 164.
+>
+> **⚠⚠ FORK — HIS, AND A MAKER CANNOT SETTLE IT. 164 permanently-AMBER cites
+> in the book that GATES THE TIP.** Four measured reasons: it is **81% of the
+> citation evidence** (164 of 202; BOOK_IV alone 110 of 115) · it is **not
+> curable by effort** (no confidence signal separates hits from misses; BOOK_V
+> has no ground truth at all) · it **degrades on its own** (85 lines mid-review)
+> · and **nothing stops on it** (AMBER exits 0; the checker gates nothing).
+> His choices: accept them as disclosed debt · convert `fix_plan.md` to stable
+> anchors so line numbers stop mattering · wire the checker into the gates so
+> the 37 that DO resolve cannot silently rot **(note: that is a §22 re-seal —
+> see the Q11 fork)** · or rule that the tip is not declared on a book in this
+> state.
+> **AND IT IS THE SAME QUESTION AS THE 62's STOP LAW, in the door's framing:**
+> an unverifiable cite is indistinguishable from a verified one; a starved U1
+> is indistinguishable from a caught emergency. **Both ask what a system should
+> do when it cannot tell "I found nothing" from "I could not look."** They
+> should be answered by one principle.
+>
+> **THE WORK ITSELF IS NOT IN THIS COMMIT.** `crucible/` is founder-held and
+> has been withheld from every landing; the four books and `check_cites.py`
+> live there. This banner is the record of an arc whose artifact is HIS to
+> land or not — stated so the next hand does not read a green ledger and
+> assume the books are in the tree.
+>
 > **⚡⚡ D-118 · THE 62'S PRECONDITIONS — AND A SENTENCE THAT WAS WRONG FOUR
 > TIMES WHILE THE CODE IT DESCRIBED WAS RIGHT (2026-08-23; SIX doors, FIVE
 > refusals, every one valid).**
