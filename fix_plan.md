@@ -413,6 +413,90 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-118 · THE 62'S PRECONDITIONS — AND A SENTENCE THAT WAS WRONG FOUR
+> TIMES WHILE THE CODE IT DESCRIBED WAS RIGHT (2026-08-23; SIX doors, FIVE
+> refusals, every one valid).**
+> D-117 named two preconditions before THE 62 re-fires. Both land here.
+> **(1) D-107 N-2's four `compare()` tightenings** — ABSENT satisfied only by
+> `None` (not `''`/`[]`), a malformed sentinel REFUSED rather than
+> str-compared equal to itself, native scalar equality (`2 != '2'`,
+> `True != 'True'`), and an abstention where the case expects a claim red by
+> name. **(2) THE CARRY, mechanized rather than remembered:** `run62.sh`
+> copies the sealed stopped record forward when its OUT does not exist
+> (driven byte-equal), **REFUSES with exit 4** if anyone points OUT at the
+> sealed record — a sealed file is never written in place — and resumes
+> silently on an existing OUT. His Q1 "resume at case 3 carrying 1–2" is now
+> what the script DOES.
+>
+> **THE ARC'S REAL STORY IS THE RECORD, NOT THE CODE.** The grading was
+> correct from round 3. Every refusal after it was a SENTENCE about that
+> code, and the door asked that this banner say so:
+> · **R1** — "HARNESS PARITY" over HALF a rule. The harness skips declared
+> abstentions (`expect.abstained`) in its claim loop; landing only the
+> undeclared half would have sealed *"the case expects a claim, the machine
+> ABSTAINED"* about three cases that DECLARE that very abstention — 0/3 where
+> the reference grades 3/3.
+> · **R2 — the same defect one clause over, in the WORSE direction.** Landing
+> the skip without the CAUSE leg turned that false RED into a false GREEN: a
+> wire starved with `first_progress` — **the exact mode his Q1 accepts at
+> ~10%** — sealed `u7.invalid_or_abstain` at n=3 pass=3 against the harness's
+> n=3 pass=0, non-overlapping Wilson intervals, in a JSON that carries no
+> scope field to warn its reader. Round 2 called this a *"pre-existing scope
+> divergence"*; measurement showed it was a regression the cure had created.
+> · **R3** — the SCOPE disclosure still listed `kind` as harness-only AFTER
+> `kind` was built and witnessed. That sentence pointed at HIS ruling, so he
+> would have been ruling on whether to add a check that already existed.
+> · **R4** — the correction was *derived* and still wrong, and the door named
+> why in the line worth keeping from this whole campaign: **"A DERIVATION
+> CANNOT FALSIFY A CLAIM WHOSE SCOPE IT INHERITS."** The check asked only
+> what the claim already contained — the legs, `route`, `degraded` — so every
+> answer came back true and four missing families stayed invisible.
+> · **R5's cure inverted the order of work**: enumerate the REFERENCE first,
+> write the sentence from its output. An AST pass over
+> `corpus_harness.disagreements`'s own `bad.append` sites finds **THIRTEEN
+> classes; this runner implements EIGHT.** The five it does not are now NAMED
+> rather than counted — `degraded` (verdict-changing and reachable today: 3
+> of the 59 author a non-empty `expect.degraded`) · the U1-GATE assertion ·
+> U5's STRUCTURAL-SKIP assertion · U5 PUBLISHED as degraded/outage · TRV-1,
+> marked **not** verdict-changing as authored because all four `ub.trv1.*`
+> cases author both fields and `contracts.person_implicating` folds over
+> exactly those two.
+>
+> **AND THE WITNESS THAT CLOSES THE CLASS** —
+> `TestTheScopeDisclosureAgainstTheReference` draws its question set from the
+> REFERENCE, never from the claim: it reds when the harness gains or loses a
+> class (forcing re-adjudication instead of letting a disclosure go stale),
+> reds if the implemented set moves, reds if the paragraph stops naming a
+> class the runner lacks, and reds if a retired claim is re-asserted LIVE. It
+> states plainly what it cannot do — judge whether an implementation is
+> CORRECT. **It caught two things on its own first runs:** a retired claim
+> appearing inside the paragraph that names it retired (the same live-vs-named
+> distinction the `_OPERATOR` and fabricated-quote disclosures turn on — a
+> retirement must say the retired words to retire them), and then, on the
+> door's N-1, that its guarantee was one scope narrower than its own comment:
+> gutting a function's CODE while keeping its DOCSTRING left all four legs
+> green. **The arc's own defect class, one level up, in the witness built to
+> stop it.** Now every docstring is stripped by AST before any marker is
+> sought, and the door's exact sabotage reds.
+>
+> **NUMBERS:** witnesses 5 → 19, **zero deleted** (E19.7) · 22/22 parity legs
+> against the real `disagreements()` · the three `pk.*` cases RED when starved
+> and PASS when lawful, both directions driven · carried cases 1–2 **no
+> flip**, case 2's `stop_reason` reproducing the sealed stop byte-for-byte ·
+> carry guard driven on all three legs · oracle GREEN own-line at build and at
+> every door. **⟢ DISCLOSED: a false RED exists in this session's logs** — the
+> hand started a second oracle while a door held the shard lock and the
+> `flock` refused it (`REFUSING TO RUN … pid 2772`). A refusal is not a
+> result; the door's own concurrent run was GREEN. The one-test-process law
+> held mechanically, for the second time in this session.
+>
+> **RIDES TO HIM in the resume report:** whether the runner should WIDEN to
+> any of the five, or the record should state plainly that a tranche run does
+> not check them (`degraded` is the one reachable today) · and, booked by Q3,
+> whether the 14 tranche-run cases and the carried cases 1–2 are owed a
+> REGRADE under the re-authored corpus — measured: a regrade flips NO verdict
+> anywhere, it only thins two disagreement lists.
+>
 > **⚡⚡ D-117 · Q3 APPLIED — THE SILENCE CASES STOP SPEAKING WHERE HE SILENCED
 > THEM, AND THE SHAPE THAT MATCHED THE MIND WAS REFUSED FOR THAT REASON
 > (2026-08-22; door CONFIRM, no blocking).**
