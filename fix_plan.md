@@ -14314,3 +14314,107 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
   understanding is pre-scripted (honestly labeled) — U1–U8 is the real
   envelope. **(e)** Phase 1's walking skeleton = door 1's beats run on
   real machinery; the demo IS the acceptance choreography reference.
+
+> **⚡⚡ D-121 · E5.3'S FOUR FLOORS GET THE COMMAND THE ORACLE HAS BEEN ASKING
+> FOR ON EVERY RUN — AND THE MODULE'S OWN SABOTAGES CAUGHT IT LYING TWICE
+> (2026-08-23; door CONFIRM ×2).**
+> The `policy-floors` gate-check has printed a founder-dated waiver on every
+> oracle run: *"NO command asserts the four failing closed as a set, which is
+> what this row claims. Pointing it at a smaller test under a bigger name
+> would be worse than the debt."* `packages/spine/tests/test_policy_floors.py`
+> is that command. E5.3's Check is *"attempts to configure past any floor fail
+> closed"*, so every probe is a CONFIGURATION ATTACK, not a mechanism re-test.
+> **It needed NO §22 re-seal** — a new test module rides the existing shard
+> gate by discovery (measured: 97 modules, ran in shard 6/6).
+>
+> **THE MODULE CAUGHT ITSELF LYING, TWICE, AND BOTH ARE RECORDED IN IT.** Its
+> own sabotages found (1) a cache that stored only successes, so the set test
+> died on an unrelated fixture error instead of naming the floor — while the
+> header CLAIMED the re-run was the design; and (2) **`subTest` records a
+> failure without raising**, so two sabotages left the SET TEST GREEN WITH A
+> FLOOR BROKEN UNDERNEATH — a floor on the floor, falsifying the header's own
+> second binding. `subTest` is now absent from every probe path.
+>
+> **THEN A DOOR REFUSED IT THREE TIMES, ALL ONE DEFECT — THE CAMPAIGN'S OWN:**
+> · floor 1 claimed *"neither drives the consent belief AGAINST the band"*
+> while `test_consent_carveout.py` — header *"A CONSENT OPT-OUT NEVER SILENCES
+> AN EMERGENCY"* — does exactly that, two-sided, **and `send.py` names it SIX
+> LINES ABOVE the line the sabotage targets.** The two tests cited were
+> described accurately; a repo-wide "neither" cannot be drawn from a two-test
+> scope. Its real margin, measured: the `critical` arm alone.
+> · floor 3 claimed `spine.appeals` had *"ZERO references anywhere in
+> `packages/` … entirely undriven at tip"* — a `packages/`-scoped grep whose
+> conclusion was drawn repo-wide.
+> ⟢ **AND THIS BANNER FIRST QUOTED THAT LINE WITH `in `packages/`` ELIDED** —
+> cutting the two words that make the defect legible and leaving a bare
+> repo-wide claim, which is the opposite of what the door found. Restored
+> whole. **Third quotation defect in this one banner**, after two fabricated
+> sentences: the same failure the banner is about, committed while writing it.
+> **`db/apply_harness.py` drives the identical hollow-seal attack BY NAME
+> under a WIRED, UNWAIVED row**, and the harness hard-fails both on success
+> and on an EMPTY WITNESS. *A derivation cannot falsify a claim whose scope it
+> inherits* — and the correct standard had been applied three sentences
+> earlier, declining to re-drive `test_understand` because a wired row runs it.
+> · binding 3 claimed the set survives *"even if the probe's own assertions
+> were loosened"*. All four returns are STRING CONSTANTS: gut a probe, return
+> its constant, and the set passes GREEN. The real guarantee is narrower — it
+> catches an EDITED `return`, not a loosened assertion.
+> **All cured, and the two inferences that had lived only in a report moved
+> INTO the file: a disclosure that ships nowhere is not a disclosure.**
+>
+> **THE DOOR'S METHOD IS WORTH KEEPING** — and this banner had to correct
+> itself about it before landing. Rather than read the changed lines and trust
+> them, the door compared normalised ASTs to establish that the three cure
+> rounds were prose-only. **This hand first wrote that proof into the banner as
+> a QUOTED RESULT STRING carrying a line count. It could not be sourced.** No
+> log on disk holds the phrase; the only file containing it was this draft,
+> which is circular; the number disagreed with the module's own 646 lines; and
+> because the module is UNTRACKED, **the pre-cure bytes exist in no place this
+> hand can reach — the claim was not merely unsourced, it was UNFALSIFIABLE.**
+> It is struck, and what replaces it is a check anyone can re-run: **all four
+> floors are word-for-word `1_Truth/3_Engineering.md:194`**, differing only by
+> the markdown emphasis and the `(N)` numbering the module drops.
+> ⟢ That verification ALSO failed the first time — four NOT-FOUNDs in a row,
+> because the file-filter it drew its corpus from dropped the very file that
+> holds the floors. **A clean-looking zero is a question about the tool**, and
+> the second reading is what answered it. Second false zero of this campaign.
+> **The door ran the oracle anyway**, because `pii-lint` is a repo-wide static
+> scan that reads this file's text and that was the one real path by which
+> prose could move a gate. A proof about the code is not a proof about the
+> gates.
+> **AND IT DECLINED TO RATCHET** — it graded floor 4's imprecision
+> non-blocking on its first pass and, in the module's own words, *"HELD that
+> grading rather than ratcheting after the fact; the correction is seated
+> anyway, because the claim is what a later hand reads."* The six-word cure
+> was taken regardless, because a bare "undriven" is *"the same narrow-scope-
+> to-absolute-claim shape as this module's floor-3 limb, sitting in a file
+> that now preaches against it."*
+> ⟢ **THIS BANNER FABRICATED A SECOND QUOTATION RIGHT HERE, AND CLAIMED THE
+> DECLINE HAPPENED TWICE.** The sentence it had set in quotation marks as door
+> speech exists in no file; it was this hand's paraphrase wearing a door's
+> voice. The module records ONE decline, not two. **Two fabricated quotations
+> in one banner — the second written by the hand that had just struck the
+> first, in the paragraph praising the door's rigour.** Both struck; the
+> module's real sentences stand in their place.
+> **The subTest sweep was MEASURED AND DECLINED, not skipped:** 137 uses
+> across the suite, **ZERO non-test helpers** — the masking shape exists
+> nowhere else.
+>
+> **WHAT THE FLOORS ACTUALLY FOUND, and it is not comfortable:**
+> `spine.appeals` — the table carrying his covenant's human appeal — is driven
+> by exactly ONE harness probe, and **its DELETE path has no guard at all**.
+> So *"none can remove the human appeal"* is held here against a hollow close
+> and nothing else, and the module says so rather than overclaiming.
+>
+> **RIDING TO HIM:** **retiring the waiver row is HIS act on a §22-sealed
+> file** (fork B) and is now unblocked on the mechanism — the set binding is
+> real and measured · floor 3's DELETE half AND its positive half (there is no
+> adverse-judgment surface in this repo yet, which his own `judgment-
+> invariants` waiver already says) · **floor 1's temporal condition
+> *"while liability proof is still collected"* is DECLARED AND NOT DRIVEN** —
+> the sentence is carried whole and quoted whole on failure while the probe
+> drives a proper subset, because nothing here names a surface for it and the
+> module refused to invent one · floor 2's GRANT is one way past the shield,
+> not proven the only way · and the overlap count (three or four) which a door
+> marked his and this hand left at three with the fourth named.
+>
