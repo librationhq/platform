@@ -413,6 +413,64 @@ sorted; checked items are pruned once their proof is in the record.*
 > **ALL CURES ARE CARGO** — held, not landed; they go in through
 > scripts/land.sh as the FIRST post-pause batch, after his four resolutions.
 >
+> **⚡⚡ D-120 · GATE A — INFRASTRUCTURE AS REVIEWED TEXT THAT CANNOT BE
+> APPLIED, AND A DOOR TRIED (2026-08-23; his Q4 "review this week"; apply
+> stays on his §II + secrets + go).**
+> The scaffold his SPEC ordered (vault `abdadc5`): an OpenTofu runway in
+> `infra/` (12 `.tf` files), one image, a double-gated `migrate.sh`, two app
+> seams MEASURED-already-built, and a manual-dispatch deploy workflow.
+> **STRUCTURALLY UN-APPLIABLE BY CONSTRUCTION, AND THE DOOR ATTACKED IT
+> RATHER THAN READ IT.** `gate.tf` carries `condition = var.gate_a_go !=
+> var.gate_a_go` — false for every string, for `null`, for tfvars, for
+> `TF_VAR_`, under `-target`, `destroy`, `import`, `refresh-only`, and as a
+> child module — **and no `-skip-validation` flag exists in Terraform or
+> OpenTofu.** Zero real identifiers (12-digit ids, ARNs, emails, phones, IPs
+> outside RFC-1918: none). **`.env` contributed nothing** — its one key's
+> VALUE appears nowhere, tested against every 12-character substring. The
+> workflow has TWO walls beyond the maker's claim, found by the door: the
+> migrate job `exit 1`s on both branches, and `deploy` needs it.
+> **THE MAKER'S FIRST MOVE WAS TO MEASURE AND THEN NOT BUILD.** §A.1 ordered
+> the Dockerfile EVOLVED; it measured ZERO DELTA — the tracked root
+> `Dockerfile` already IS runbook §III.1 whole — and forked nothing, edited
+> nothing. The collision dissolved by measurement rather than by choosing.
+> **THE HONEST CORRECTIONS, all door-caught:** the un-appliability was
+> claimed as FIVE independent layers and is **three refusals plus two
+> defence-in-depth facts** — "no state backend" does not block an apply at
+> all (local state is Terraform's default; it blocks REMEMBERING), and "no
+> credentials" does not stop a hand with an ambient `AWS_PROFILE`. **Layer 1
+> alone is the headline and it is true.** Four numbers were silently decided
+> and are now marked BUILD GUESS in place (VPC CIDR — with the fact that
+> changing it REPLACES the VPC, so it wants his eye BEFORE §IV-A step 1 · the
+> 5xx alarm triple · backup retention, with its Gate-B consequence that
+> LOWERING it later discards recovery points · the log group's 90 days, found
+> in `fargate.tf` after a first sweep looked in the wrong file).
+> **AND THE ARC MADE ONE LINE STALE, WHICH IS ITS ONE TRACKED EDIT.** The
+> `Dockerfile` said the production migration step *"is a separate, gated
+> release act that does not exist yet."* It exists now — `infra/migrate.sh`.
+> Corrected as a dated EVENT, comment-only (no layer, no COPY, no pin, no
+> stage), keeping the reason intact and NOT taking the open decision (whether
+> it rides the image). **Then the cure made the review sheet's §1 framing line
+> self-falsify** — *"No tracked file was edited by this arc"* while
+> `Dockerfile` was dirty — and the door refused that, correctly, because §1 is
+> the line he reads first. Trued, with the sentence it replaced quoted.
+> **RIDING TO HIM, in `GATE_A_REVIEW_SHEET.md`:** the TSA candidate pair
+> (DigiCert + Sectigo, independence rationale, marked **UNVERIFIED-BY-WIRE**,
+> wired into NOTHING — his Q7 ruled the COUNT, the names are his) · six items
+> left OPEN with no hidden default deciding them · and three FORKS: the
+> **`/healthz` ruled shape vs the spec's proposal** (the spec wanted build
+> info; the built route returns `{"status": "up"}` and a founder-ruled witness
+> refuses any added field, so the spec's version cannot be built without
+> breaking his own law) · **WORM mode = COMPLIANCE** beside his retention
+> blank · and **both `console.libration.ai` and `api.libration.ai` fronting ONE
+> App Runner service** — it follows from D-008, but a later split is a
+> re-architecture rather than a dial, so it wants his conscious nod rather
+> than inference.
+> **NOTHING IS REGISTERED, NOTHING IS APPLIED, NOTHING COSTS A CENT.** `tofu`
+> is not installed on this machine and the maker installed nothing; the fmt
+> and validate witnesses are declared UNRUN rather than faked. §22 seal
+> verified INTACT with the new workflow on disk (the manifest derives from the
+> canon's executable markers and never walks a directory).
+>
 > **⚡⚡ D-119 · THE TRANSFER BOOK CANNOT BE MECHANICALLY REPAIRED — AND THE
 > SCOPING THAT SAID IT COULD WAS MINE (2026-08-23; THREE door refusals, all
 > right, one defect at FOUR depths).**

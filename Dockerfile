@@ -102,10 +102,15 @@ COPY --from=console /web/dist ./web/dist
 # compromised process to keep something.
 #
 # ALSO WHY THERE IS NO `db/`: the production migration step (§III.3) is a
-# separate, gated release act that does not exist yet. When it is built,
-# whoever builds it decides whether it rides this image — at which point the
-# edit is one COPY line. Shipping the migration corpus today would put DDL in
-# the container that serves the public internet, for no caller.
+# separate, gated release act. ⟢ EVENT (2026-08-23): this sentence read "that
+# does not exist yet" and the Gate A scaffold arc made it stale — the act now
+# exists as `infra/migrate.sh` (reviewed text, double-gated, un-appliable
+# until his §II + go). **NOTHING IN THIS IMAGE REFERENCES IT** — measured
+# repo-wide by that arc's door — so the reason below is unchanged and the
+# ride-the-image decision is still open, docketed on the Gate A review
+# sheet rather than taken here. Whoever takes it edits one COPY line.
+# Shipping the migration corpus today would put DDL in the container that
+# serves the public internet, for no caller.
 RUN useradd --create-home --shell /usr/sbin/nologin spine
 USER spine
 
