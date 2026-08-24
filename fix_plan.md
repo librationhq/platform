@@ -14418,3 +14418,95 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > not proven the only way · and the overlap count (three or four) which a door
 > marked his and this hand left at three with the fourth named.
 >
+
+> **⚡⚡ D-122 · THE TENANCY RUNTIME STRINGS — FOUR DOORS, FOUR REFUSALS, AND
+> EVERY ONE OF THEM THE SAME DEFECT WITH A DIFFERENT SIGN (2026-08-23/24).**
+> `assert_session_tenant` raises three strings a human reads IN A LOG,
+> WITHOUT THE FILE. All three said the read returns EMPTY. That is true where
+> RLS binds and false where it does not — and this module's own header names
+> the stakes: *"an empty audience is NOBODY NOTIFIED."* **The machine
+> reported a fail-OPEN condition to a human as fail-CLOSED, in the one
+> artifact that travels alone.** A file-header hedge does not travel.
+>
+> **THE ARC COST FOUR DOOR CYCLES ON FOUR SENTENCES, AND THE RECORD OF WHY
+> IS WORTH MORE THAN THE CURE.**
+> · **v1 REFUSED.** It claimed a bypassing read *"returns EVERY tenant's
+> rows"*. Measured false: every guarded caller writes its OWN predicate
+> (`criteria/people.py:392`, `assign/store.py:260`, `proof/export.py:106`),
+> so the read comes back scoped to **the tenant it was handed** — one campus,
+> full and valid-looking. **It contradicted a RATIFIED 2026-08-21 ruling**
+> (`proof/export.py:72-76`, and the ledger's own *"the read SUCCEEDS, against
+> whatever tenant it was handed… on these paths it is the only belt"*) **that
+> the sweep never found, because the sweep read `ast.Raise` sites and the
+> ruling lives in COMMENTS.**
+> · **v2 REFUSED.** The direction check was a SUBSTRING test. A door drove
+> the witness AND its own self-test GREEN on *"it is NOT the case that the
+> read succeeds against whatever tenant it was handed"* — **a substring
+> cannot see negation** — while it also rejected the ledger's own sentence,
+> which differs by a comma. Its docstring claimed to pin meaning: a false
+> claim about a cure, inside the cure. Two class members sat INSIDE the two
+> edited files.
+> · **v3 REFUSED.** The replacement docstring was measured false at
+> `notify/dispatch.py:420-421`, a post-guard read of FORCE-RLS'd
+> `spine.impact_snapshots` carrying NO predicate — handed another campus's
+> `snapshot_id`, it returns that campus's row. **v1 was a universal claim in
+> one direction; v3 was a universal claim in the other.** Both derived from
+> three true instances; neither true of the class. A deferral's stated reason
+> collapsed for two of five sites the repo itself could resolve.
+> · **v4 REFUSED.** The seal's own coverage disclosure was false — see below.
+>
+> **WHAT LANDS.** Three strings restated on the CONDITION rather than the
+> role — each branches on whether RLS binds, not on whether the connecting
+> role is a superuser, because the `console.*` definer views bind from a
+> superuser connection too — each naming the
+> `console.*` exception; the pinned fingerprint `"row-level security matches
+> nothing"` byte-intact so three suites stay green; a two-tenant witness that
+> measures BOTH shapes (2 unscoped / 1 scoped) because one tenant could never
+> separate the hypotheses; a seal that pins a whole clause and **says it is a
+> seal on wording, not a check of meaning** — a machine here cannot verify
+> English, and a check that claims to is worse than none; and the door's own
+> breaking message kept as a standing self-test, chosen because it carries
+> BOTH the old substring AND the guard fingerprint, so it separates the two
+> designs instead of passing vacuously.
+>
+> **⟢ THE FOURTH REFUSAL, AND WHY IT IS THE ONE TO REMEMBER.** This hand
+> wrote *"the other two are pinned by NOTHING."* **Site 3 is pinned in three
+> modules** — `test_console.py:960`, `test_criteria_declared.py:628`,
+> `test_criteria_people.py:648`. The evidence offered was `Ran 69 tests … OK`
+> — **a FOUR-MODULE run stated as a repo-wide conclusion**, which is verbatim
+> the law merged hours earlier in D-121: *a derivation cannot falsify a claim
+> whose scope it inherits*. **A pin living in a suite your arc does not run
+> is invisible to your arc.** `fix_plan.md` had ALREADY recorded *"three
+> suites pin its exact strings"*; this hand applied that to site 2 and never
+> re-ran it for site 3. **The GREEN that lands this is 175 tests across SEVEN
+> suites, not 69 across four.**
+>
+> **⟢ AND THE FOURTH WAS COMMITTED IN THE SENTENCE ABOVE THE PARAGRAPH
+> CONFESSING THE THIRD.** Four times a claim outran its measurement, each
+> time while writing about the previous time. The arc was HELD at four rather
+> than rewritten a fifth time by the same hand in the same session, and the
+> founder's word — not this hand's judgment — lifted the hold.
+>
+> **THE CENSUS DOCKET — its own arc, NINE known members, each with the reason
+> it is or is not cured. THIS IS THE DOCKET THE GUARD'S DOCSTRING NAMES.**
+> · **Connection kind STATED BY THE REPO** (`api/console_api.py:236-238`:
+> *"this connection is `postgres`, rolsuper/rolbypassrls — measured true on
+> the live database"*), reachable from `console_api.py:1901 _conn()` →
+> `:1918` → `confession.py:1004` → `:1232`/`:1235`: **`notify/confession.py:
+> 110-113` and `:402-405`.** A door graded the earlier deferral of these two
+> SCOPE-NARROWING, and it was.
+> · **Connection kind GENUINELY env-supplied** (`os.environ[
+> "SPINE_DATABASE_URL"]`, `infra/secrets.tf:44`) — deferral honest:
+> **`intake/worker.py:198-199`, `:217-219`, `worker.py:298-300`.**
+> · **Found BY READING, not by any sweep** — three sweeps by three doors had
+> three different blind spots: **`test_notify_compose.py:398-400`,
+> `test_notify_token.py:296-298` and `:325-332`, `notify/dispatch.py:498-500`
+> (measured false — the stated mechanism is the wrong one),
+> `test_console_ledger.py:356-358`** (its subject `console/ledger.py:225` was
+> retire-formed 2026-08-21 — **the cure stopped at the module and left its
+> witness holding the retired sentence**).
+> · **WITHDRAWN on measurement:** `test_assignment.py:434` (inside a
+> NOSUPERUSER probe block, correctly scoped); `criteria/expand.py:288-292`
+> (`graph.*` DEFINER views, `0031…:189-194`, RLS binds regardless of role).
+> **The class is NOT bounded by any mechanism yet built. A fourth hand-list
+> would be a fourth guess, which is why this is docketed and not swept.**

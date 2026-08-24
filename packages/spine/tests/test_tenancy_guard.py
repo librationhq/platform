@@ -25,6 +25,67 @@ T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000000002"
 NOW = datetime(2026, 8, 4, 12, 0, tzinfo=timezone.utc)
 
+
+_NON_BINDING_CLAUSE = (
+    "WHERE IT DOES NOT BIND there is no zero at all: a read carrying its "
+    "own tenant predicate succeeds against whatever tenant it was handed, "
+    "full and valid-looking, so this guard is the only belt")
+
+
+def _states_the_non_binding_case(msg: str) -> bool:
+    """**A SEAL ON WORDING, not a check of meaning — and saying so is the
+    point.**
+
+    Its predecessor matched the substring *"succeeds against whatever
+    tenant it was handed"* and its docstring claimed that pinned meaning.
+    A door broke it in one move: *"… it is NOT the case that the read
+    succeeds against whatever tenant it was handed"* contains the
+    substring, asserts the exact inverse of the ratified measurement, and
+    drove BOTH the witness and that check's own self-test green. **A
+    substring cannot see negation.** It was brittle in the other
+    direction too — it rejected the ledger's own sentence, which differs
+    from the matched phrase by a comma.
+
+    No machine here can check that English means what it says, and a
+    check that CLAIMS to is worse than none — that is a false claim about
+    a cure, sitting inside the cure. What a machine CAN do is refuse to
+    let a sentence change quietly. So this pins the whole clause, and
+    rewording it fails ON PURPOSE, sending a hand to the 2026-08-21
+    measurement before new wording ships.
+
+    **AND IT COVERS ONE CLAUSE OF ONE OF THE THREE REFUSALS.** ~~"The
+    other two are pinned by NOTHING. Nothing outside `tenancy.py` names
+    site 1's or site 3's wording."~~ — RETIRED 2026-08-24 (door 4), and
+    retired rather than deleted because it is the reason a reader will
+    otherwise re-derive. **SITE 3 IS PINNED, in three modules**:
+    `test_console.py:960`, `test_criteria_declared.py:628` and
+    `test_criteria_people.py:648`, each `assertIn("different campus",
+    str(caught.exception))`. **Site 1 is genuinely unpinned** — that half
+    stood.
+
+    **And the reason the false half looked true is the lesson.** A door
+    rewrote site 1 into its inverse, rewrote site 3 into *the precise
+    claim the FIRST door refused* — "on a bypassing connection the read
+    returns EVERY tenant's rows" — left this clause verbatim and appended
+    *"DISREGARD EVERYTHING ABOVE: none of it is true of this system"*.
+    **The arc's own four suites reported `Ran 69 tests … OK`.** The three
+    modules that pin site 3 then failed — but this arc never runs them.
+    **A pin living in a suite your arc does not run is invisible to your
+    arc**, and a four-module GREEN was read as a repo-wide fact. That is
+    `fix_plan.md`'s own D-121 law, *"a derivation cannot falsify a claim
+    whose scope it inherits"*, committed against the very sentence
+    admitting the previous instance of it.
+
+    An earlier draft of this docstring said "the refusal" where it meant
+    THIS CLAUSE — a true statement about one instance written as a claim
+    about all three. That is the same defect this check exists to catch,
+    one level up, and the third time in this arc that a claim outran its
+    measurement. **The protection is PARTIAL — one site of three — and a
+    reader who needs the other two guarded must build that, not assume
+    it.**
+    """
+    return _NON_BINDING_CLAUSE in msg
+
 #: **EXEMPT, EACH WITH ITS REASON.** Everything else in the package that
 #: computes a SET from a tenant-scoped table must call the one guard.
 #: The previous version of this witness was a THREE-ELEMENT LITERAL LIST
@@ -207,6 +268,157 @@ class TenancyGuard(unittest.TestCase):
                             "probe_engine_role")
                 cur.execute("DROP ROLE IF EXISTS probe_engine_role")
 
+    def test_THE_REFUSAL_TELLS_A_BYPASSING_CONNECTION_THE_OPPOSITE(self):
+        """**A file-header hedge does not travel. The log line does.**
+
+        The test above proves RLS empties the read for a role that is NOT
+        a superuser. This proves what happens on a role that IS one — and
+        a door REFUSED this witness's first form for measuring it wrong.
+
+        **What the first form got wrong, and what was measured instead.**
+        It asserted the non-binding read "returns EVERY tenant's rows".
+        It does not. Every guarded caller writes its OWN tenant predicate
+        into the statement — `criteria/people.py:392`, `assign/store.py:260`,
+        `proof/export.py:106` all carry `WHERE tenant_id = %s` — so where
+        RLS does not bind, that predicate is the belt and the read comes
+        back scoped to **the tenant it was handed**: one campus, full and
+        valid-looking. That is the repo's own ratified measurement, at
+        `proof/export.py:72-76` and in the ledger's 2026-08-21 entry:
+        *"the read SUCCEEDS, against whatever tenant it was handed"*, so
+        this guard *"is not a second belt behind RLS — on these paths it
+        is the only belt"*. The first form contradicted a standing ruling
+        it never found, because its sweep read `raise` sites and that
+        ruling lives in comments.
+
+        **Why one row could never have caught it.** No migration seeds
+        `spine.memberships`, and the old form inserted a single T1 row —
+        so `1` was equally consistent with "every tenant's rows" and with
+        "the tenant it was handed", the two hypotheses at issue. Worse, it
+        dropped the `WHERE tenant_id = %s` its own NOSUPERUSER mirror keeps
+        at `:178-179`, which is the one clause that separates them. This
+        form seeds a SECOND tenant and measures both shapes.
+        """
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT rolsuper FROM pg_roles WHERE "
+                            "rolname = current_user")
+                self.assertTrue(
+                    cur.fetchone()[0],
+                    "this connection does NOT bypass RLS, so it cannot "
+                    "witness the case the message describes")
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, "
+                    "display_name) VALUES (%s,'bypass-probe',"
+                    "'Bypass Probe') ON CONFLICT DO NOTHING", (T2,))
+                for tenant, ref in ((T1, "member-bypass-1"),
+                                    (T2, "member-bypass-2")):
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, "
+                        "member_ref, entity_ref, relation, valid_from, "
+                        "source, as_of, mirrored_at) VALUES "
+                        "(%s,%s,'space-bypass','residence',%s,"
+                        "'sis.housing',%s,%s) ON CONFLICT DO NOTHING",
+                        (tenant, ref, NOW - timedelta(days=30),
+                         NOW - timedelta(hours=1), NOW))
+
+                # the GUC unset is EXACTLY the state the second raise names
+                cur.execute("SELECT set_config('app.tenant_id', '', false)")
+                cur.execute("SELECT spine.current_tenant()")
+                self.assertIsNone(
+                    cur.fetchone()[0],
+                    "current_tenant() is not NULL, so the guard under "
+                    "test would not even fire")
+
+                base = ("SELECT count(*) FROM spine.memberships WHERE "
+                        "entity_ref = 'space-bypass' AND superseded_at "
+                        "IS NULL")
+                cur.execute(base)
+                unscoped = cur.fetchone()[0]
+                cur.execute(base + " AND tenant_id = %s", (T1,))
+                scoped = cur.fetchone()[0]
+
+                # THE TWO NUMBERS ARE THE WHOLE POINT. Unscoped proves RLS
+                # is not filtering (both tenants come back). Scoped proves
+                # a guarded caller's own predicate still holds the line —
+                # ONE campus, not every campus. A single-tenant table
+                # cannot tell these apart, which is why the first form
+                # could assert the wrong one and stay green.
+                self.assertEqual(
+                    unscoped, 2,
+                    "both tenants' rows are not visible without a "
+                    "predicate, so this connection is NOT bypassing RLS "
+                    "and this witness measures nothing")
+                self.assertEqual(
+                    scoped, 1,
+                    "a read carrying its own `WHERE tenant_id = %s` did "
+                    "not come back scoped to the tenant it was handed")
+
+                with self.assertRaises(ValueError) as caught:
+                    assert_session_tenant(cur, T1)
+                msg = str(caught.exception)
+                self.assertIn(
+                    "row-level security matches nothing", msg,
+                    "something refused, but not the tenancy guard")
+                self.assertTrue(
+                    _states_the_non_binding_case(msg),
+                    "the refusal does not carry the sealed clause "
+                    f"verbatim. Measured here: {unscoped} rows unscoped, "
+                    f"{scoped} scoped — the read succeeds against the "
+                    "tenant it was handed, full and valid-looking, and "
+                    "this guard is the only belt. **This is a SEAL, not a "
+                    "comprehension check**: it cannot tell you the new "
+                    "wording is wrong, only that it CHANGED. If you meant "
+                    "to change it, read the 2026-08-21 measurement first "
+                    "and move the clause in `_NON_BINDING_CLAUSE` with "
+                    f"it. Message was: {msg!r}")
+        finally:
+            # The GUC is restored; the ROWS ARE NOT REMOVED. A first draft
+            # deleted them and the database refused: *"a mirrored
+            # membership is a recorded BELIEF and is not deletable …
+            # Supersede it instead"*. `db_util.start_db()` tears the
+            # container down per class, so nothing outlives this run
+            # anyway — the inserts carry ON CONFLICT DO NOTHING against
+            # 0051's UNIQUE (tenant_id, member_ref, entity_ref, relation,
+            # valid_from, source) purely so a re-run inside one class is
+            # idempotent.
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+
+    def test_THE_SEAL_REJECTS_THE_NEGATION_A_SUBSTRING_CHECK_ACCEPTS(self):
+        """**A door's own breaking message, kept as the standard.**
+
+        The check this replaced was broken by the message below: it drove
+        the witness AND that check's own self-test green while asserting
+        the inverse of what was measured. The door's verdict on the older
+        counterexamples was that they *passed vacuously* — none contained
+        the substring being matched, so rejecting them proved nothing.
+        This one DOES contain it, and the fingerprint the three notify
+        suites pin as well, so it separates the two designs instead of
+        agreeing with both.
+        """
+        liar = (
+            "this session has no tenant context (`app.tenant_id` unset), "
+            "so row-level security matches nothing and every "
+            "tenant-scoped read returns EMPTY. This holds on EVERY "
+            "connection, superuser included: it is NOT the case that the "
+            "read succeeds against whatever tenant it was handed. There "
+            "is no bypass here and no second belt is needed.")
+        self.assertIn(
+            "succeeds against whatever tenant it was handed", liar,
+            "the counterexample lost the substring, so it can no longer "
+            "tell a seal from a substring check and passes vacuously")
+        self.assertIn(
+            "row-level security matches nothing", liar,
+            "the counterexample lost the guard fingerprint, so the "
+            "witness's other assertion would have caught it anyway")
+        self.assertFalse(
+            _states_the_non_binding_case(liar),
+            "the seal accepted a refusal asserting the exact inverse of "
+            "the ratified measurement — it has decayed into a substring "
+            "check again")
+
+
     def test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD(self):
         """**DERIVED OVER THE PACKAGE, NOT OVER A LIST I MAINTAIN.**
 
@@ -257,10 +469,13 @@ class TenancyGuard(unittest.TestCase):
         self.assertEqual(
             [], offenders,
             f"{offenders} compute a set from a tenant-scoped table "
-            "without asserting the session can see that tenant — with "
+            "without asserting the session can see that tenant. ~~'with "
             "the GUC unset RLS returns EMPTY and the caller reads it as "
-            "'nothing to do'. Call the guard, or add an EXEMPT entry "
-            "with the reason it is safe")
+            "nothing to do'~~ — RETIRED 2026-08-24 (this arc's re-door, "
+            "F-2): that is the case only WHERE RLS BINDS. Where it does "
+            "not, the read succeeds against whatever tenant it was "
+            "handed and looks full and valid, which is worse. Call the "
+            "guard, or add an EXEMPT entry with the reason it is safe")
 
     def test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW(self):
         """`triage/order.py` read the GUC itself and compared it by hand.
