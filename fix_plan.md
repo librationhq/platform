@@ -15146,3 +15146,39 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > kept local; deletion is now provably safe but is not taken here — his
 > call. F-3 honored as graded: the wire-probe sentence is
 > context; its transcript lives in the session record, not the repo.
+
+> **⚡ D-133 · THE SCRATCH DB TESTIFIES — CLASS 1 IS SIBLING STARVATION,
+> NOT COLD START (2026-08-26, the quiet hold's first tick; evidence
+> preserved before any re-fire could destroy it).**
+> The paused tranche's container was still up; its `spine.ai_runs` rows
+> (17, fire 2 only) are preserved at
+> `evals/records/the-62-2026-08-25-fire2-airuns.csv` and they rewrite
+> the stop council's Class 1: **case 4's u1 ANSWERED** (first progress
+> inside the 4.0s budget; 8,845 ms total; 1280/315 tokens) — then round
+> 2 opened, THREE steps dispatched in parallel (u2/u3/u4; u5 skipped
+> before dispatch, cause `not_dispatched`) and **u2 streamed 18,450 ms to a
+> real answer while u3 and u4, on the same wire at the same moment, got
+> nothing for exactly 4,009/4,008 ms and starved.** At round-2 close the
+> breaker window read 2 ok / 2 fail = exactly the 0.5 threshold at
+> exactly `min_samples` 4 → OPEN (u5's structural skip lawfully feeds
+> nothing); round 3 died breaker-open inside case 4, and **cases 5–13's
+> nine u1 abstentions span 21:16:22.65 → 21:16:22.85 — nine cases in
+> ~200 milliseconds.** The council sheet carries the addendum: a paid
+> Class-1 profile, if authorized, must be DAG-SHAPED (1, then 4
+> concurrent), never sequential solo probes — the starvation lives in
+> the parallel round; and D-082's docketed onset question gains a
+> sibling only he can weigh (whether four-way concurrent dispatch
+> against this router is itself the schedule defect).
+> ⟢ The door's F-2, taken in the same hold: the breaker's OWN sealed
+> testimony (`spine.provider_health` — the exact window
+> `[[true,8845],[true,18450],[false,4009],[false,4008]]`, opened_at
+> 21:16:22.575867) and the cause ledger (`spine.event_staging`) are
+> exported whole beside the runs CSV
+> (`…-fire2-providerhealth.csv` · `…-fire2-eventstaging.csv`) — the
+> two witnesses that corroborated the reconstruction no longer die
+> with the container.
+> ⟢ Recorded loss: `run62.sh` destroys the prior fire's scratch DB on
+> every start — fire 1's per-call rows (stop 2's u1 among them) are
+> gone; the record files survive, the DB forensics did not. A
+> preserve-don't-rm resume is unsealed-runner territory, buildable on
+> his word, not taken unbidden. The tranche remains PAUSED at 13/59.
