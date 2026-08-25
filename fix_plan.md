@@ -14610,3 +14610,95 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > DEFINER views, `0031…:189-194` — RLS binds there regardless of role).
 > **The class is CLOSED only by the instrument's reverse derivation,
 > never by a fourth hand-list — that is the docket's own law.**
+
+> **⚡⚡ D-124 · THE APPEAL CANNOT BE REMOVED — E5.3 FLOOR 3'S SECOND HALF
+> MADE REAL IN SCHEMA, THROUGH TWO REFUSALS THAT EACH FOUND WHAT THE MAKER
+> MISSED (2026-08-25; sequence step 3 of the Eighth Council).**
+> The floor ends *"…and none can remove the human appeal."* Until this arc
+> that word "none" was enforced against ONE route: a hollow seal (0004's
+> `answered_is_sealed` CHECK, driven by the harness's wired probe). D-121's
+> four-floors module had measured and recorded that `spine.appeals`' DELETE
+> path had no guard at all.
+>
+> **PREPARING THE GUARD FOUND A THIRD ROUTE THE CHECK CANNOT SEE:** it
+> binds only WHILE `state='answered'`, so an UPDATE flipping an answered
+> appeal back to `'opened'` with the answer fields nulled SATISFIES the
+> constraint — un-answering is removal by another route. **RED-first proved
+> it, not prose:** against 0004's bare schema the witness read
+> `FAILED (failures=4, errors=1)` — T1–T4's attacks all SUCCEEDED (T3 is
+> the un-answer), T5 the lawful path passed as it must, T6 errored on the
+> not-yet-existing trigger.
+>
+> **DOOR 1 REFUSED THE FIRST CUT WITH THREE MEASURED BLOCKERS — three MORE
+> removal routes the header had claimed closed:**
+> · the wired probe ran as `spine_app`, which holds NO DELETE grant
+> anywhere, so the ACL refused BEFORE the trigger and `named=` could never
+> match — the gate died at the arc's own probe. ⟢ The maker's CONTEXT-line
+> measurement was real but taken as the WRONG ROLE — a false HIT, the
+> eleventh false zero's mirror. Cure: the probe runs as postgres, the
+> house template's own form; DELETE was NOT granted to the app role.
+> · the trigger was ordinary ENABLE — `session_replication_role=replica`
+> walked straight through it (measured `DELETE 1`, silent), and the
+> corpus's census law (`test_schema_immutability`: only ENABLE ALWAYS is
+> lawful) FAILED at tip. Cure: ENABLE ALWAYS, both triggers — 0051's form.
+> · TRUNCATE removed every row unrefused (row triggers never fire on it).
+> Cure: a BEFORE TRUNCATE statement trigger — 0083's `*_no_truncate` form.
+> Folded non-blockers: the PK joined the identity clause (a re-keyed
+> appeal dangles every reference — removal wearing a new id, witness T9) ·
+> the floors module's now-stale "carries NO delete guard" RETIRE-FORMED
+> (true when written; the finding that forced the cure) · BEGIN/COMMIT.
+> **RED-first held for the increment too:** T7–T9 ran against the v1
+> trigger BEFORE the cure — `FAILED (failures=3)`, exactly those three.
+>
+> **DOOR 2 CONFIRMED EVERY CURE AND REFUSED ONE SENTENCE.** It verified
+> both triggers `tgenabled='A'` live, re-measured replica DELETE /
+> un-answer / re-key refused, measured TRUNCATE + CASCADE + **replica-mode
+> TRUNCATE** (the cross-product no witness leg covers) refused, swept for
+> a FOURTH route and found none in scope — and stated the honest boundary
+> with the family cite: **DDL-class routes (DROP TABLE, DISABLE TRIGGER)
+> remain open as the corpus's accepted posture**, census-tripwired, with
+> 0035's event-trigger pattern the precedent if he ever wants them closed.
+> Then it refused the header's *"T1–T6 failed against 0004's bare schema"*:
+> the capture says `failures=4, errors=1` — **T5 PASSED. A summary line is
+> not a per-test claim; the record may only say what the capture can
+> NAME.** It dictated the cure sentence verbatim. It also caught both RED
+> captures TAIL-TRUNCATED — a capture that cannot name the tests cannot
+> support per-test claims. **Both lessons are law now: capture WHOLE runs.**
+>
+> **THE TRIPWIRE HELD, AND HIS WORD LIFTED IT.** The maker's own armed
+> rule — a second refusal on this arc = HOLD + PAGE, no third cut by this
+> hand — fired on a one-sentence defect. He was paged (terminal + phone)
+> with the door-dictated cure ready; his "keep going" lifted the hold; the
+> two transcription cures were applied EXACTLY as dictated. Witness re-run
+> 9/9 OK; full harness re-run **`db-apply: GREEN`**, whole capture. Door 3
+> then CONFIRMED at the byte level: door 2's own transcript diffed against
+> the file shows the dictated sentence as the ONLY change, and the verdict
+> record proven verbatim mechanically, not by eye.
+> ⟢ **AND DOOR 3 CAUGHT THE SAME CAPTURE DEFECT A SECOND TIME IN ONE ARC:**
+> the maker's "whole capture with every test named" was **0 BYTES** —
+> `unittest` writes to stderr, and the redirect order `2>&1 > file` sends
+> the names to the TERMINAL and nothing to the file, so the run LOOKED
+> captured while writing nothing. Cured by re-capture before landing
+> (1,891 bytes, 9 named `ok`); the redirect-order lesson joins the law
+> beside door 2's "capture whole runs". All three door verdicts persisted
+> VERBATIM to `evals/records/redoor-d124-2026-08-25.md` BEFORE this banner
+> (ruling 3) — two refusals and the closure.
+>
+> **WHAT NOW HOLDS THE WORD "NONE":** six routes closed, each proven open
+> first — DELETE · un-answer · rewrite/re-key · replica-mode bypass ·
+> TRUNCATE (and its replica cross-product) — by three named mechanisms:
+> a BEFORE row trigger ENABLE ALWAYS, a BEFORE TRUNCATE statement trigger
+> ENABLE ALWAYS, and the wired harness probe refusing BY NAME on every
+> apply. The lawful path — open → route → answer — stays open BY WITNESS
+> (T5), not by assumption. Floors 1–2 carry the Eighth Council's ruled
+> state in the same landing: DECLARED-NOT-DRIVEN until surfaces exist.
+> ⟢ **AND THE LANDING GATE REDDED ONCE MORE, EXACTLY AS BUILT:** the
+> corpus pins the repo-wide `ENABLE ALWAYS TRIGGER` count as a measured
+> anchor (`62 != 60 … a count that lives only in prose is one nobody
+> recomputes`), so adding two ALWAYS triggers is a REVIEWED act by
+> construction. Cured by the test's own instruction — re-measured at all
+> three sites by its own method: stripped **62**, raw **69** (0109 had
+> already moved raw by one COMMENT mention after the 2026-08-21 measure),
+> catalog **57** with 58 literal statements naming 57 distinct pairs —
+> the three readings reconcile exactly, and the re-measure event is
+> dated in the docstring it lives in.
