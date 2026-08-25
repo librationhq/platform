@@ -125,3 +125,15 @@ fires it again — it re-arms only on a fresh written founder charter.
 *(Evolved 2026-07-30 per D-051's own clause — "after THE EXCHANGE
 closes, this file evolves into the standing build orientation; THE LAWS
 survive verbatim." They do, byte for byte, above.)*
+
+---
+
+**THE LEDGER READS TAIL-FIRST (drill cure, 2026-08-26).** `fix_plan.md`'s
+`## Now` head carries the top open GOAL, but the LIVE STATE — the newest
+turn banners, pauses, councils, tonight's events — is APPENDED AT THE FILE'S
+TAIL (append-only law). A resuming mind reads the TAIL banners first, then
+`## Now`; obeying the head alone can open a stale goal beneath an active
+founder pause. (Found by the 2026-08-26 cold-restore drill, whose fresh
+hand nearly did exactly that. The task tracker named in fix_plan's header
+is harness-side and does not survive a cold restore — the ledger alone is
+the restore point.)

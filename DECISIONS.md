@@ -4673,3 +4673,15 @@ rate) or a **per-card** deadline — three rounds at 4s is 12s against a
 
 **Confidence.** High on both falsifications — each reproduced twice, by
 two independent parties, with numbers agreeing within 0.05s.
+
+---
+
+## THE RECORD'S HOME MOVED — a pointer, not a ruling (2026-08-26)
+
+D-082 above is this file's last six-field record. **From D-083 onward the
+decision record lives as dated banners in `fix_plan.md`** (append-only,
+tail-ordered), where the campaign's per-turn law seats them beside their
+evidence; vault decision records carry the founder-word originals. This
+file remains the D-001–D-082 archive, corrected only by pointing. (Recorded
+by the 2026-08-26 cold-restore drill's cure — the drift was real practice
+since 2026-08-02; this line makes the practice findable.)

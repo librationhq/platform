@@ -15061,3 +15061,88 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > posture to carry into Gate B" — named as now buildable. **THE 62
 > FIRES ON THIS LANDING'S MERGE** under the standing resume (case 3
 > carrying 1–2; three stops → class-council).
+
+> **⚡⚡ D-132 · THE 62 FIRED, STOPPED THREE TIMES, AND THE PAUSE IS LAW;
+> THE RESTORE POINT SURVIVES ITS FIRST COLD TEST (2026-08-26; rulings 4,
+> 6, 8, 9 of the Ninth Council all move in one night).**
+> **THE FIRE:** on D-131's merge the tranche fired under the standing
+> resume (carry: sealed 1–2 → `the-62-2026-08-25.json`, case 3 first).
+> **Corpus arithmetic, stated whole for the first time (drill gap #5):
+> 62 authored − 3 `ac14_reference` = 59 runnable; 0 `needs_his_ruling`;
+> cases 1–2 sealed 2026-08-20; "the 62" names the authored corpus.**
+> **THE THREE STOPS:** (1) 08-20 `ds.silence.emergency.02` — STARVED,
+> `first_progress` at the LAW-QUOTED 4.0s (§5.1, pipeline.py:87); (2)
+> `ds.silence.emergency.03` — STARVED, same shape, 4.0s, $0 streamed;
+> (3) `tw.gas.01` — **ABSTAINED (breaker_open)**: after case 4's
+> starved-call cluster fed the window (BREAKER pipeline.py:106 — window
+> 10 · rate .5 · min 4 · open 30s), the runner ground cases 5–13 inside
+> ONE 30-second open window — nine cases at 0.0s, zero wire calls — and
+> the first emergency-expecting case in the window handed the stop law a
+> breaker abstention. **The D-131 diagnosis separated the classes ON ITS
+> FIRST NIGHT — the record at rest reads STARVED/SCHEDULE for 1–2 and
+> ABSTAINED(breaker_open) for 3.** Records: `…-stop2.json` ·
+> `…-stop3.json` land with this act.
+> **THE WIRE WAS PROBED BEFORE ANY RE-FIRE:** the provider's unbilled
+> models endpoint answered HTTP 200 in 0.52s with the key — auth and
+> reach ALIVE; the starvation is first-token latency vs the 4.0s law,
+> not a dead environment. And case 4 (`ds.silence.urgent.01`, 27.5s,
+> $0.023 streamed) proves the router CAN answer.
+> **RULING 4 FIRED AT THREE: THE TRANCHE IS PAUSED AT 13/59** — no
+> re-fire without his word. **THE_STOP_COUNCIL.md convened** (15th
+> sheet): Class 1 STARVED (REC 1 paid ~10-call latency profile — paid
+> calls HELD; REC 2 eval-lane budget override) · Class 2 BREAKER (REC 1
+> runner pauses past open_seconds — unsealed, buildable; REC 2 per-case
+> health) · the stop-law-semantics question (breaker_open halts vs
+> records) — HIS. **ADDENDUM found by the drill's trail: D-082
+> (2026-08-02) already falsified the 4.0s budget at outage onset and
+> docketed "an onset-sensitive breaker trigger or a per-card deadline"
+> — tonight's Class 1 is that docket arriving; the council rules with
+> three weeks of prior art.**
+> **RULING 8 DELIVERED: THE_RULING_SITTING.md** (16th sheet) — the
+> twelve delivered-but-unruled items in ONE brief, REC 1/REC 2 per row;
+> three rows status-only under his own standing rulings (Q5 rails barred
+> from re-argument by the veto law).
+> **RULING 9 RAN: THE COLD-RESTORE DRILL** — a fresh mind, repo-only,
+> read-only, no vault. **Verdict: the restore point RESTORES** — it
+> reconstructed the campaign, the HANDOFF's held classes, tonight's
+> exact pause, and the correct refuse-list, and caught the ruling-8
+> brief being written mid-drill. Report + grading persisted whole:
+> `evals/records/cold-restore-drill-2026-08-26.md`. **Its one true
+> break: the pushed repo lacked the pause-reason, the briefs, and the
+> stop evidence** (all working-tree-only). **CURED THIS ACT** for
+> records (stop2 · stop3 · the working record · the drill report all
+> land); **CURED BY APPENDED LAW** for the two real defects it named —
+> AGENTS.md now carries THE LEDGER READS TAIL-FIRST (a cold hand
+> obeying "resume the top open goal" would have opened G-18 beneath an
+> active founder pause) and DECISIONS.md now points D-083+ to the
+> fix_plan banners (drift since 08-02, made findable). Gap #10 resolved
+> by measurement: `git fetch --prune` → the remote holds ONLY `main`;
+> the "18 branches" were dead tracking refs; `wip/g22-1b-blocked-q14`
+> is local by design.
+> **⟢ POSED TO HIM, NOT RULED HERE (the drill's chief question):** the
+> FOUNDER_HELD practice keeps 16 sheets untracked awaiting his marks —
+> ratification purity at the price of machine-failure durability. The
+> drill proved a clone loses every sheet. Options when he sits: commit
+> sheets as drafts under a `sheets/` path (durable, visibly UNRATIFIED)
+> · keep the practice (the vault + delivered copies are the backup) ·
+> or a private branch. His call; the sheets are his words-in-waiting.
+> **The turn's posture: an explicit recorded stop** — the tranche holds
+> at 13/59 for the stop council; the verifier arc (ruling 3) stays
+> queued behind the 62's completion; W2 ceremony in his hands.
+
+> **⟢ D-132 CORRECTIONS (the landing door's F-1 and F-2, applied as
+> dictated before the seat; verdict whole at
+> `evals/records/door-d132-2026-08-26.md`).** F-1: the banner's clause
+> "the record at rest reads STARVED/SCHEDULE for 1–2" is exact for stop
+> 2 only — **stop 1's sealed 08-20 record predates D-131 and carries no
+> `stop_diagnosis` key**; its STARVED class is a DERIVATION from its own
+> stop line (`cause: first_progress`), re-derived independently by the
+> door. F-2: `codex/exchange-handoff` (local-only, 1 commit ahead, `22df7d6`
+> 2026-07-28) is the July exchange's pre-seal submission. RE-MEASURED AT
+> THE MICRO-DOOR: all four of its blobs are byte-identical (same git
+> blob SHAs) to `main:exchange/founder-lane/` — the branch's entire
+> content is already preserved on main, so "carries no unlanded campaign
+> work" is a MEASURED fact, not an inference. Dispositioned: HISTORY,
+> kept local; deletion is now provably safe but is not taken here — his
+> call. F-3 honored as graded: the wire-probe sentence is
+> context; its transcript lives in the session record, not the repo.
