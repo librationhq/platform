@@ -54,9 +54,14 @@ class TheTsaCharterHolds(unittest.TestCase):
                 out = tsa.verify(_REC / f"{name}.tsr", digest)
                 self.assertIn("path: ", out)
         # subTest records failures without raising (the D-121 lesson) —
-        # re-assert the pair explicitly so a broken token cannot hide.
+        # re-assert explicitly so a broken token cannot hide. DigiCert's
+        # native path is environment-stable and stays pinned. Sectigo's
+        # PATH is environment-DEPENDENT (whether openssl trips the ESS
+        # wrinkle varies by version — measured on Homebrew 3.6.2, not on
+        # CI's), so the pin is on the SUBSTANCE: it verified, on a path
+        # the transcript names.
         self.assertIn("ts-verify", tsa.verify(_REC / "digicert.tsr", digest))
-        self.assertIn("cms-verify", tsa.verify(_REC / "sectigo.tsr", digest))
+        self.assertIn("path: ", tsa.verify(_REC / "sectigo.tsr", digest))
 
     def test_a_wrong_digest_refuses_on_both_tokens(self):
         wrong = "ab" * 32

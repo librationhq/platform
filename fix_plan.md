@@ -14987,3 +14987,17 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > natively, never falls through), and defeated its own adversarial
 > hex-gutter construction against the imprint slice. The
 > eIDAS-qualified tier remains flagged, never defaulted.
+
+> **⟢ D-130 ADDENDUM · CI CAUGHT THE HARDCODED PATH (2026-08-26).** The
+> first CI run of PR #35 erred five times on shard 6:
+> `FileNotFoundError: /opt/homebrew/bin/openssl` — the charter client
+> carried the measured Mac's paths as constants, and ubuntu carries
+> neither. Cured by DISCOVERY (Homebrew preferred where it exists →
+> `shutil.which` → the platform CA-bundle chain), and the witness's
+> Sectigo path-pin loosened to SUBSTANCE — because a door then proved,
+> from the tokens' own ESS attributes, that WHICH verify path fires for
+> Sectigo is genuinely environment-dependent (its ESS id pins a
+> cross-signed root the verified chain does not contain) while
+> DigiCert's is not (self-referential hash-only ids). **A pin on an
+> environment-dependent fact is a flake wearing a witness's clothes;
+> the pin moved to the invariant.**

@@ -14,7 +14,8 @@ authorized the egress, this module performs it):
 
 WHY OPENSSL AND NOT PURE PYTHON: the environment carries no `cryptography`
 package and hand-rolled CMS verification is exactly the kind of clever
-this repo refuses. `openssl ts` (3.6.2, Homebrew) builds the query and
+this repo refuses. `openssl ts` (resolved by discovery; the measured
+local instance is Homebrew 3.6.2, CI's is ubuntu's) builds the query and
 performs FULL verification — signature over the token, chain to the CA
 bundle, messageImprint equality — in two audited commands.
 The standalone third-party verifier (ruling 3, the next arc after the 62
@@ -25,6 +26,7 @@ ponytail: four functions, stdlib + the openssl CLI, no daemon, no state.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import tempfile
 import urllib.request
@@ -38,8 +40,20 @@ AUTHORITIES: tuple[tuple[str, str], ...] = (
     ("digicert", "http://timestamp.digicert.com"),
     ("sectigo", "https://timestamp.sectigo.com"),
 )
-OPENSSL = "/opt/homebrew/bin/openssl"
-CA_BUNDLE = "/opt/homebrew/etc/openssl@3/cert.pem"
+# Resolved by DISCOVERY, not hardcoded: CI's first run errored with
+# FileNotFoundError on the Homebrew path — ubuntu carries openssl at
+# /usr/bin and its CA bundle at /etc/ssl/certs. The preference order
+# keeps the measured local instance (Homebrew 3.6.2) first where it
+# exists; `ts` is present in every OpenSSL 1.1+/3.x this resolves to.
+OPENSSL = next(
+    (p for p in ("/opt/homebrew/bin/openssl",) if Path(p).exists()),
+    None) or shutil.which("openssl") or "openssl"
+CA_BUNDLE = next(
+    (p for p in ("/opt/homebrew/etc/openssl@3/cert.pem",
+                 "/etc/ssl/certs/ca-certificates.crt",
+                 "/etc/pki/tls/certs/ca-bundle.crt")
+     if Path(p).exists()),
+    "/etc/ssl/certs/ca-certificates.crt")
 
 
 def make_query(digest_hex: str, out_tsq: Path) -> None:
