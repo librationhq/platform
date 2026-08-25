@@ -121,7 +121,7 @@ predicted those — **test whether the predictions are the right ones.**
 
 **SOURCE** `packages/spine/tests/corpus_harness.py:41-46`, `:884-891` ·
 `fix_plan.md` D-086 · "corpus and a graded mind," ·
-`fix_plan.md:482-491`.
+`fix_plan.md` D-086 · "corpus and a graded mind,".
 
 ---
 
@@ -571,7 +571,7 @@ to have been in for months? And attack the **draft well**: `CaseRoom.tsx:301`
 says *"YOU APPROVE WHAT YOU ARE LOOKING AT"* while the operator looks at a
 count, an owner, an expiry and a state.
 
-**SOURCE** `fix_plan.md:388-432` · `A45_NOTICE_TEMPLATES.md:53-80` ·
+**SOURCE** `fix_plan.md` D-086 · "(1) THE PRODUCER: RATIFIED TEMPLATES + THE RECORD'S" · `A45_NOTICE_TEMPLATES.md:53-80` ·
 `A44_PANEL_SENTENCES_2.md:546-557` (F-D).
 
 ---

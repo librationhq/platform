@@ -397,7 +397,7 @@ it is what you are held to:**
    witness, watch it fail against the unfixed code, then fix. If the witness
    was green on its first drive, **it is measuring its own setUp** until you
    prove otherwise. That has happened here, and was caught by the maker
-   (`fix_plan.md:248-252`).
+   (`fix_plan.md` G-17 · "only a proof if a fixture exists that could show the defect.**").
 
 3. **A sabotage is only a proof if a fixture exists that could show the
    defect.** Delete the exact production line the guard's name claims to hold;

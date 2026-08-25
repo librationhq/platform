@@ -190,7 +190,7 @@ nothing I build."*
 
 **MINE** — THE STRATEGIC COUNCIL, 2026-08-12. **⌁** ______
 
-**SOURCE** `fix_plan.md:1553-1567` · `fix_plan.md` D-077 · "longest external
+**SOURCE** `fix_plan.md` D-077 · "longest external lead, his voice, substitutable by nothing I build);" · `fix_plan.md` D-077 · "longest external
 lead, his voice, substitutable by nothing I build);".
 
 ---
@@ -318,7 +318,7 @@ live*. **He confirmed it** (ruling 11, 2026-08-08).
 
 **MINE (confirmed) / OURS (originated).** **⌁** ______
 
-**SOURCE** `fix_plan.md:2853-2872` (built, and the collision filed as Q-26) ·
+**SOURCE** `fix_plan.md` Q-38 · "only future assessments would be a lie to the person who performed" (built, and the collision filed as Q-26) ·
 `fix_plan.md:11165-11167` (his ruling) · `fix_plan.md:11399-11417` (the ask).
 
 ---
@@ -587,8 +587,8 @@ something people can rely upon."*
 
 **MINE** — 2026-08-09, card 8. **⌁** ______
 
-**SOURCE** `fix_plan.md:2442-2455` · `fix_plan.md:2395-2416` (the process he
-commanded) · `fix_plan.md:2377-2393` (the re-iteration + the lock candidate).
+**SOURCE** `fix_plan.md` Q-25 · "most consequential decision we will make in Libration's history … has to" · `fix_plan.md` Q-25 · "most consequential decision we will make in Libration's history … has to" (the process he
+commanded) · `fix_plan.md` Q-25 · "most consequential decision we will make in Libration's history … has to" (the re-iteration + the lock candidate).
 
 ---
 
@@ -647,7 +647,7 @@ against the builder."*
 **⌁** ______
 
 **SOURCE** `fix_plan.md` D-087 · "built end to end by one family of minds;
-before any real person" · `fix_plan.md:316-324` (D-087a's four lock-ins).
+before any real person" · `fix_plan.md` D-087a · "mechanically at the freeze tip) · the SITTINGS DRAIN before the freeze" (D-087a's four lock-ins).
 
 ---
 
@@ -795,8 +795,8 @@ witness seat in parallel; never let Gate B arrive with the seat empty.
 the *ruling* is MINE and has not been made. It is listed in Book V as an open
 gap and here as a fork. **⌁** ______
 
-**SOURCE** `DEPLOY_RUNBOOK.md:20-55` · `fix_plan.md:1019-1025` (C4-2's
-surfacing) · `fix_plan.md:744-747` (the sixth council's note, *"a canon
+**SOURCE** `DEPLOY_RUNBOOK.md:20-55` · `fix_plan.md` C4-2 · "clocks already live there, T1 = a dial). Nothing deploys or spends" (C4-2's
+surfacing) · `fix_plan.md` D-080 · "a canon reading, flagged not ruled" (the sixth council's note, *"a canon
 reading, flagged not ruled"*).
 
 ---
@@ -972,7 +972,7 @@ the scan would not close that either.
 
 **OURS.** **⌁** ______
 
-**SOURCE** `fix_plan.md:537-545` · `fix_plan.md:520-536` (the arm, and *"the
+**SOURCE** `fix_plan.md` D-086 · "fixture whose test asserts only refusal-shaped outcomes stays green-for-the-wrong-reason; the scan would" · `fix_plan.md` D-086 · "fixture whose test asserts only refusal-shaped outcomes stays green-for-the-wrong-reason; the scan would" (the arm, and *"the
 docket said three phantoms; there were five"*).
 
 ---
@@ -1079,7 +1079,7 @@ Two sub-forks inside it, both OURS, both cured after a panel refused:
 
 **OURS (shape, disclosed) / MINE (the crossing's go, C3-1c).** **⌁** ______
 
-**SOURCE** `fix_plan.md:1145-1184` · `fix_plan.md` C3-1c · "THE DIRECTORY REMAINS THE AUTHORITY" · (C3-1c).
+**SOURCE** `fix_plan.md` C3-1c · "THE DIRECTORY REMAINS THE AUTHORITY" · `fix_plan.md` C3-1c · "THE DIRECTORY REMAINS THE AUTHORITY" · (C3-1c).
 
 ---
 
@@ -1217,7 +1217,7 @@ which made `0063` **BECOME TRUE** rather than needing a sixth correction:
 decision-making. A foreign attacker should test whether the stopping rule was
 right, and whether it generalizes.** **⌁** ______
 
-**SOURCE** `fix_plan.md:7358-7400`.
+**SOURCE** `fix_plan.md` G-17 · "MAKING THE CODE MATCH THE CLAIM BEATS WRITING A COMMENT ABOUT A COMMENT.".
 
 ---
 
@@ -1282,7 +1282,7 @@ not safety)."* The ruling is recorded and waits for its subject.
 **OURS — and it is honest scoping, not a dodge; the delivery half (C1) is the
 half that actually protects the harmed person.** **⌁** ______
 
-**SOURCE** `fix_plan.md:2276-2287`.
+**SOURCE** `fix_plan.md` C2 · "page, no operator-broadcast machinery to guard. Building a guard for a non-existent".
 
 ---
 
@@ -1305,8 +1305,8 @@ node id.
 
 **MINE (the ruling, C5-9) / OURS (the record shape).** **⌁** ______
 
-**SOURCE** `fix_plan.md:757-776` · `fix_plan.md:842-844` (the ruling) ·
-`fix_plan.md:1001-1006` (the ruling owed, as raised).
+**SOURCE** `fix_plan.md` C5-9 · "node-scoped `unfollowed` vocabulary instead, inverted — **so no new ratified word was" · `fix_plan.md` C5-9 · "node-scoped `unfollowed` vocabulary instead, inverted — **so no new ratified word was" (the ruling) ·
+`fix_plan.md` C5-9 · "node-scoped `unfollowed` vocabulary instead, inverted — **so no new ratified word was" (the ruling owed, as raised).
 
 ---
 
@@ -1334,7 +1334,7 @@ indistinguishable in the catalog from the engine's own typed joins.
 
 **OURS.** **⌁** ______
 
-**SOURCE** `fix_plan.md:4178-4206` · `fix_plan.md:5775-5799`.
+**SOURCE** `fix_plan.md` G-17 · "an invoker FUNCTION is indistinguishable in the catalog from the engine's own" · `fix_plan.md` G-17 · "an invoker FUNCTION is indistinguishable in the catalog from the engine's own".
 
 ---
 
@@ -1405,7 +1405,7 @@ not exist yet and should be made deliberately the day he orders a body."**
 **⌁ UNSURE — no fork has been ruled here. It is named so it cannot be made by
 accident.** **⌁** ______
 
-**SOURCE** `fix_plan.md:423-432`.
+**SOURCE** `fix_plan.md` D-086 · "That choice does not exist yet and should be made deliberately the day he orders a body.".
 
 ---
 
@@ -1463,7 +1463,7 @@ honouring: run it where it counts."*
 
 **OURS.** **⌁** ______
 
-**SOURCE** `fix_plan.md:12205-12231`.
+**SOURCE** `fix_plan.md` G-17 · "RECORD A PROOF YOU DID NOT RUN — has a second half".
 
 ---
 
@@ -1530,7 +1530,7 @@ the untouched 95% is SILENCE, NOT A PASS**, with the untouched families named.
 **OURS. The crucible should read that boundary as an invitation.**
 **⌁** ______
 
-**SOURCE** `fix_plan.md:1089-1124`.
+**SOURCE** `fix_plan.md` C4-4 · "of 74 hunts came back RED — the suite is genuinely strong".
 
 ---
 
@@ -1553,8 +1553,8 @@ THE WHOLE SUITE. Serialize verification."*
 
 **OURS — my error, three times, now stated as law.** **⌁** ______
 
-**SOURCE** `fix_plan.md:1137-1143` · `fix_plan.md:71-77` ·
-`fix_plan.md:751-755`.
+**SOURCE** `fix_plan.md` C5-1 · "FILE-DISJOINTNESS IS NOT ENOUGH WHEN EITHER ARC VERIFIES AGAINST THE WHOLE SUITE. Serialize verification." · `fix_plan.md` C5-1 · "FILE-DISJOINTNESS IS NOT ENOUGH WHEN EITHER ARC VERIFIES AGAINST THE WHOLE SUITE. Serialize verification." ·
+`fix_plan.md` C5-1 · "FILE-DISJOINTNESS IS NOT ENOUGH WHEN EITHER ARC VERIFIES AGAINST THE WHOLE SUITE. Serialize verification.".
 
 ---
 
@@ -1651,7 +1651,7 @@ MACHINE."*
 
 **OURS.** **⌁** ______
 
-**SOURCE** `fix_plan.md:1196-1206` · `fix_plan.md:482-491`.
+**SOURCE** `fix_plan.md` D-086 · "THE TEST SUITE MAY NOT LEAVE THIS MACHINE." · `fix_plan.md` D-086 · "THE TEST SUITE MAY NOT LEAVE THIS MACHINE.".
 
 ---
 
@@ -2146,7 +2146,7 @@ other way)."*
 unretired. Treat this as a live fork, not a closed one.** **⌁** ______
 
 **SOURCE** `PROMPTS_RATIFICATION.md:11-21` (P-3), `:1109-1127` ·
-`fix_plan.md:206-210` (STILL HIS) · `fix_plan.md` C5-6 · "clarifying question is the wrong act for someone" · (C5-6's own
+`fix_plan.md` C5-4 · "does; the house precedent — `None` means ASK A HUMAN, never *no*" (STILL HIS) · `fix_plan.md` C5-6 · "clarifying question is the wrong act for someone" · (C5-6's own
 golden-case correction).
 
 ---
@@ -2214,7 +2214,7 @@ destruction belongs in the sealed chain, not only on the row.*
 
 **MINE.** **⌁** ______
 
-**SOURCE** `fix_plan.md:837-838` · `fix_plan.md:82-88`.
+**SOURCE** `fix_plan.md` C5-7 · "reversal of the machine's destruction belongs in the sealed chain, not only" · `fix_plan.md` C5-7 · "reversal of the machine's destruction belongs in the sealed chain, not only".
 
 ---
 
@@ -2238,8 +2238,8 @@ chain would then vouch for forever."*
 
 **MINE (both ratified) / OURS (the measurement + the refusal).** **⌁** ______
 
-**SOURCE** `fix_plan.md:11367-11397` (Q-27) · `fix_plan.md:11088-11098`
-(Q-34) · `fix_plan.md:11197-11200`, `:11168-11170` (the rulings).
+**SOURCE** `fix_plan.md` G-17 · "— a fabricated literal is a word the chain would then vouch" (Q-27) · `fix_plan.md` G-17 · "— a fabricated literal is a word the chain would then vouch"
+(Q-34) · `fix_plan.md` G-17 · "a fabricated literal is a word the chain would then vouch for", `fix_plan.md` G-17 · "a fabricated literal is a word the chain would then vouch for" (the rulings).
 
 ---
 
@@ -2344,7 +2344,7 @@ calls them **MARKERS, not events** — *"hitting the depth bound seals a
 
 **OURS.** **⌁** ______
 
-**SOURCE** `fix_plan.md:6743-6768`.
+**SOURCE** `fix_plan.md` G-17 · "blocker twice is one blocker; do not raise a Q-19 for it.**".
 
 ---
 

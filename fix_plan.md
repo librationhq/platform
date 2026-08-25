@@ -14856,3 +14856,134 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > measurement OR an honest not-re-derived strike, and the instrument's
 > `pins` census stands ready to catch the next member the day it is
 > written.
+
+> **⚡⚡ D-128 · THE NINTH COUNCIL — TEN RULINGS LOCKED; THE LOOP CLOSES
+> (2026-08-25/26). Convened on his verbatim charge (no shortcuts; the
+> complete, extraordinary full loop); every ruling locked through the
+> question tool with both courses argued; Q10 locked on his order to
+> RESEARCH FIRST — findings presented with sources, then re-asked.**
+> **1 · ALL FOUR STANDING WORDS, THIS SITTING:** apply the 42 mechanical
+> worksheet rows (amber 164→122) → the ceremony → the TSA charter →
+> build+door the stop-record enrichment and FIRE THE 62 tonight under
+> the standing resume rule (case 3 carrying 1–2).
+> **2 · THE CEREMONY IS MAXIMAL:** ONE re-seal covering Q11's waiver
+> retirement + a web-tests CI job in the sealed workflow (closing
+> V-O02 — the console's witnesses have never run in CI) + every waived
+> `GATE_CHECKS` row whose surface is MEASURED ready before he sits.
+> No second ceremony priced in.
+> **3 · THE VERIFIER IS THE NEXT BUILD ARC after the 62 fires** — a
+> standalone, dependency-light tool a THIRD PARTY runs against a sealed
+> export offline: recompute the chain, recompute the Merkle root,
+> validate the RFC-3161 token, one-line verdict. RED-first: it must
+> catch a tampered export before it is trusted on a real one. Without
+> it, "provable" means "provable by us" — not the covenant's sentence.
+> **4 · THE 62's STOP TRIPWIRE, SET BEFORE THE FIRST STOP:** three stops
+> in the tranche → pause and CLASS-council (analyze the stop class with
+> the instrument, batch-cure, resume) — never a case-at-a-time grind.
+> **5 · TRANCHE 2 IS SIZED BY THE 62's POSTMORTEM** — no number invented
+> before the data exists; composition weighted by where stops cluster.
+> **6 · GATE_B_CHECKLIST.md IS AUTHORIZED** — every precondition of the
+> real-data crossing stated and MEASURED green/red, prepared while the
+> 62 runs; the HELD act stays his, made walkable.
+> **7 · THE CRUCIBLE FIRES AFTER THE 62 + THE TIP** — the examination
+> reads a FINISHED loop; his two books are written to the thing that
+> exists; the freeze regenerates BOOK_0/III mechanically at that tip.
+> **8 · THE RULING SITTING:** the delivered-but-unruled backlog (Q2 · Q9
+> · Q10-sheets · Q12 · Q13 · Q14 · Gate A's three forks · resume-report
+> · D-115 report_seq · Q5 rails · A45-v2's 0-of-7 templates · the
+> lexicon nulls) is amber that compounds — ONE consolidated brief with
+> per-item REC 1/REC 2, run as the next council.
+> **9 · THE COLD-RESTORE DRILL RUNS WHILE THE 62 RUNS** — a fresh agent
+> gets only the repo + ledger, reconstructs the campaign, and is graded
+> against truth; every gap becomes a ledger cure. The restore point has
+> never been tested cold, and the tip will be written FROM it.
+> **10 · THE TSA PAIR, RESEARCHED THEN RULED: DigiCert + Sectigo**
+> (`timestamp.digicert.com` — HTTP, named exactly; the RFC-3161 token
+> is self-authenticating signed CMS, so transport carries no trust ·
+> `timestamp.sectigo.com` — HTTPS; the operator's TSA practice is
+> audited against ETSI EN 319 421 on ≤2-year cycles; stated 99.9% SLA).
+> Charter: a SHA-256 hash of the sealed export goes out — nothing
+> else; the signed token comes back; response bytes into the record.
+> **Findings on the record:** no free endpoint issues eIDAS-QUALIFIED
+> stamps; the EU burden-shift presumption is a PAID QTSP contract
+> (Certum / Sectigo Europe) — flagged as a future upgrade path, never
+> defaulted. US federal courts routinely admit RFC-3161 stamps.
+> Excluded with reasons: Apple (no published third-party policy),
+> FreeTSA (single community operator — longevity is half the point),
+> DFN (commercial use forbidden), Certum-free (no stated SLA; its
+> qualified tier is the paid path).
+
+> **⚡ D-129 · THE 42 ARE APPLIED — HIS WORD ON THE WORKSHEET'S MECHANICAL
+> CLASS, AND A DOOR THAT CAUGHT THE DERIVATION CLONING ITS NEIGHBORS
+> (2026-08-26; the Ninth Council's ruling 1, word 1).**
+> The worksheet's 42 MECHANICAL rows were applied by regenerating full
+> anchors from the same derivation (the table's truncated phrases were
+> never parsed) — 42 conversions, 0 skipped, and the books' own checker
+> moved **AMBER 164 → 122** (II 11 · IV 76 · V 24 · VI 11), RED 0.
+> **THE DOOR REFUSED THE FIRST CUT ON THREE GROUNDS, ALL CURED AS
+> DICTATED:** (1) one phrase embedded a double-quote the anchor grammar
+> cannot carry — it parsed truncated, resolved in TWO banners, and left
+> a dangling tail on the book line; (2) **six anchors were mis-homed** —
+> the ±8-line derivation window swallowed NEIGHBORING pre-existing
+> anchors' phrases and cloned the neighbor's banner, while each cite's
+> own retained gloss named the RIGHT banner; the door verified all six
+> glossed banners exist and hold the authored material (D-098 · D-088 ·
+> D-103 · D-105 · D-087a · C4-2), and the cures re-derived against
+> them; (3) all 42 wore an extra outer backtick pair inherited from the
+> legacy tokens' own wrapping — surviving the checker only by substring
+> match. ⟢ The maker's first seven cure phrases were the banners'
+> TITLE LINES — degenerate anchors, redundant with the id beside them —
+> and were re-picked from the banners' BODIES before the micro-door.
+> The remaining 35 rows were confirmed sound as proposed; the applied
+> set matched the worksheet one-to-one with no CANDIDATE or RESIDUE row
+> touched. **His review reserved exactly one question — is the resolved
+> banner the banner the author MEANT — and the door answered it for six
+> rows: no. The mechanical class now carries that lesson: a context
+> window that can see a neighbor's anchor can clone it.**
+
+> **⚡⚡ D-130 · THE PROOF CHAIN TOUCHES THE WORLD — THE CHARTERED TSA ACT
+> (2026-08-26; the Ninth Council's ruling 10, researched on his order;
+> the Eighth's ruling 5 authorized the egress).**
+> The ruled pair: **DigiCert** (`timestamp.digicert.com`, HTTP — named
+> exactly; an RFC-3161 token is self-authenticating signed CMS, so
+> transport carries no trust) and **Sectigo** (`timestamp.sectigo.com`;
+> the operator's TSA practice audited against ETSI EN 319 421). What
+> leaves the machine: a SHA-256 digest and a nonce — never content,
+> never names. `packages/spine/proof/tsa.py` + `TSA_CHARTER.md` carry
+> the charter; **RED-first held BEFORE the first wire call** — garbage
+> and empty tokens refused by the verifier before any egress existed to
+> trust.
+> **THE FIRST CHARTERED STAMP SEALS THE LEDGER ITSELF:** sha256 of
+> `fix_plan.md` at the Ninth Council tip, stamped by both authorities,
+> tokens and transcripts in `evals/records/tsa/`. DigiCert verified on
+> openssl's native path (`Verification: OK`). **Sectigo surfaced a real
+> interop defect**: openssl's ESS certificate-id matcher fails on its
+> tokens at exactly one routine (`ess cert id not found`) — while the
+> token's SIGNATURE and CHAIN verify completely via `cms -verify` and
+> the messageImprint equals the digest BYTE FOR BYTE. The composed
+> verification path is documented in the module and taken ONLY on that
+> exact error; the standalone third-party verifier (ruling 3, the next
+> arc) adjudicates the wrinkle with a second implementation.
+> ⟢ The imprint check's first grep printed 0 while the matching bytes
+> sat directly above it — the hex-dump gutter defeating the comparison:
+> **the twelfth clean-looking zero, and the twelfth time it was the
+> tool.** A standing OFFLINE witness (`test_tsa_charter.py`, 3 tests,
+> captures-as-fixtures, no egress) re-verifies both tokens on every
+> oracle and refuses a wrong digest on both — the anchor cannot rot
+> silently.
+> ⟢ **AND THE LANDING GATE REDDED AT D-105's OWN CENSUS** — the imprint
+> parser's line filter wore `.strip()`, the spelling that census bans as
+> an emptiness gate blind to zero-width characters. The use here was
+> line-selection, not visibility — and the cure is a filter matched by
+> the dump lines' exact shape (`\s*[0-9a-fA-F]{4} - `), not a spelling
+> that games the census. A tripwire that cannot tell the uses apart is
+> doing its job: the corpus stays greppable for the banned form.
+> ⟢ **AND THE CHARTER ITSELF OVERSTATED ONCE:** it listed "nonce" among
+> what the native verify path checks; the door measured that no nonce
+> comparison ever runs as invoked, and the word was removed at every
+> site rather than left rounding up — a charter about proof states
+> exactly what it proves. The same door proved the composed path's
+> fallback fires ONLY on the exact ESS error (a wrong digest re-raises
+> natively, never falls through), and defeated its own adversarial
+> hex-gutter construction against the imprint slice. The
+> eIDAS-qualified tier remains flagged, never defaulted.

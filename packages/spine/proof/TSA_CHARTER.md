@@ -1,0 +1,39 @@
+# THE TSA CHARTER — the proof chain's anchor to the world
+
+RULED: the Ninth Council, D-128 ruling 10 (researched first on the
+founder's order; findings and exclusions-with-reasons in the banner).
+The egress itself was authorized by the Eighth Council's ruling 5.
+
+THE TWO AUTHORITIES — the ruled pair, independence being the point of
+the count (his Q7):
+  · DigiCert — `http://timestamp.digicert.com` (HTTP, named exactly:
+    the endpoint is effectively HTTP-only; an RFC-3161 token is
+    self-authenticating signed CMS, so transport carries no trust)
+  · Sectigo — `https://timestamp.sectigo.com` (the operator's TSA
+    practice is audited against ETSI EN 319 421 on ≤2-year cycles)
+
+WHAT LEAVES THIS MACHINE: a SHA-256 digest and an openssl-generated
+nonce inside a DER TimeStampReq. Never content. Never names. Nothing a
+digest has not already erased.
+WHAT RETURNS: a signed TimeStampResp; its bytes go into the record
+(`evals/records/tsa/`), with the verification transcript beside them.
+
+VERIFICATION: `tsa.verify()` — the native `openssl ts -verify` path
+(signature, chain to the CA bundle, imprint, ESS id — the nonce is not
+compared as invoked; measured by the arc's door and stated exactly
+rather than roundly), with a
+COMPOSED fallback for the measured Sectigo/openssl ESS-id interop
+wrinkle: `cms -verify` (signature + chain, timestampsign purpose) plus
+byte-equality of the messageImprint. Both paths refuse a tampered
+token, a wrong digest, and a broken chain — witnessed RED-first before
+the first wire call, and standing in `test_tsa_charter.py` on every
+oracle, offline.
+
+THE FIRST CHARTERED STAMP (2026-08-26): sha256 of `fix_plan.md` at the
+Ninth Council tip — the campaign sealed its own ledger to the world
+before it sealed anything else. Production wiring stamps sealed
+exports; the standalone third-party verifier is the next arc (ruling 3).
+
+FUTURE UPGRADE, FLAGGED NOT DEFAULTED: no free endpoint issues
+eIDAS-QUALIFIED stamps; the EU burden-shift presumption is a paid QTSP
+contract (Certum / Sectigo Europe) if ever wanted.

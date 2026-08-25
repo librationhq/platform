@@ -1276,7 +1276,7 @@ this book exists to expose, and §8.4 marks it.
 (`371f506`) · vault `1_Truth/decisions/2026-08-20-THE-HANDOFF.md` (`1ffb943`)
 · `fix_plan.md` D-094 · "decided that I would like to use Kimi K3 from
 Fireworks AI…", `fix_plan.md` D-099 · "breaker key follows the routed provider
-via", `fix_plan.md:619-633` (D-098) · `db/migrations/0105_…`, `0080_…:88` ·
+via", `fix_plan.md` D-098 · "DELEGATED (green + doored + CI; three held classes: a §22 re-seal" (D-098) · `db/migrations/0105_…`, `0080_…:88` ·
 `packages/spine/understand/router.py`, `spend.py`, `health_store.py:64`,
 `provider.py:99`, `client.py:498-506`, `runs.py:373-380`,
 `pipeline.py:255-263` · Book V §4, **V-M01** · Book IV §1, **F-P13**.
@@ -1530,7 +1530,7 @@ half but not the *one-plain-line* half.
 
 **SOURCE** `fix_plan.md` D-105 · "REFUSE (the wall's clause (2) made the store
 stricter than the guard" ·
-`db/migrations/0107_a_stated_line_must_be_visible.sql` · `fix_plan.md:365-384`
+`db/migrations/0107_a_stated_line_must_be_visible.sql` · `fix_plan.md` D-105 · "REFUSE (the wall's clause (2) made the store stricter than the guard"
 (D-088 cure cargo — the thirteen sites, and `freeze.py:58` having carried a
 **weaker** guard than every sibling, where a single space armed the
 whole-campus freeze).
@@ -1987,7 +1987,7 @@ did not move; **an unwaived missing check is still RED.**
 
 **SOURCE** `3_Engineering.md` E19.7 (L611) · `fix_plan.md` D-091 · "unwaived
 missing check is still" (the four rulings) · `fix_plan.md` C5-7 · "module 24/24 green and the FULL ORACLE green" · (the C5-7
-arc, naming the class's FOURTH instance) · `fix_plan.md:328-345` (D-088,
+arc, naming the class's FOURTH instance) · `fix_plan.md` D-088 · "driven real — a stopped DB still 200s /healthz; the operator route" (D-088,
 findings A4–A8: five vacuous witnesses in ONE file) · Book VI §3.1–3.2 · Book
 V §6, V-O03.
 
@@ -2196,7 +2196,7 @@ plate.
 
 **SOURCE** `fix_plan.md` D-100 · "goes to him WITH the 62's evidence" · vault
 `1_Truth/decisions/2026-08-19-the-first-thought-rubric.md` (ruling 2) ·
-`fix_plan.md:473-512` (D-103, "FOR HIS SITTING").
+`fix_plan.md` D-103 · "his U6 sentence (draft for the responder's packet, even under" (D-103, "FOR HIS SITTING").
 
 ---
 
@@ -2267,7 +2267,7 @@ law's side.*
 | **The ratified 824** | ratified as **the PILOT's acceptance corpus**; **48 authored** | §3.4 · Book V §1, V-D04 |
 | **The E16.7(3) standing outside human witness** | **UNVESTED** — vests at first production deployment | `3_Engineering.md` E9.3 · Book V §1, V-D06 |
 | **The three remaining travelers at the master's version** | not done — **and the Platform's own now lags too** | §6.4 · vault `…/THE-HANDOFF.md` stop condition (1) |
-| **`web/src/console/reason.ts`'s one-plain-line mirror** | **DOCKETED**, not built | `fix_plan.md:416-451` (D-105) |
+| **`web/src/console/reason.ts`'s one-plain-line mirror** | **DOCKETED**, not built | `fix_plan.md` D-105 · "read as stated while showing a person nothing." (D-105) |
 
 ---
 
