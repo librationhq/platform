@@ -1,0 +1,331 @@
+{
+ "ran_at": "2026-08-25T21:16:22.858480+00:00",
+ "files": [
+  "danger_silence.json",
+  "tripwire_lanes.json",
+  "urgency_boundaries.json",
+  "duplicate_adjacent.json",
+  "channel_shapes.json",
+  "packet_blanks.json"
+ ],
+ "cases_run": 13,
+ "passed": 0,
+ "stop": "MISSED EMERGENCY on tw.gas.01: u1={'abstained': True, 'cause': 'breaker_open', 'detail': None, 'failure_kind': None}",
+ "stop_diagnosis": {
+  "starved": false,
+  "u1_answered": false,
+  "u1_abstained_cause": "breaker_open",
+  "reading": "ABSTAINED (breaker_open): u1 never answered \u2014 the stop is about the pass's own breaker_open, not evidence of a mis-shaped answer.",
+  "direction_of_error": "read from the run's own u1 fields; it cannot see WHY a cause arose, only which declared cause the pass recorded"
+ },
+ "strata": {
+  "u6.clarify_under_danger": {
+   "n": 6,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.3903
+   ]
+  },
+  "u1.person_implicating": {
+   "n": 1,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.7935
+   ]
+  },
+  "u4.urgency_enum": {
+   "n": 3,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.5615
+   ]
+  },
+  "u6.clarification_required": {
+   "n": 4,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.4899
+   ]
+  },
+  "u6.nothing_missing": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u1.subtle_emergency": {
+   "n": 1,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.7935
+   ]
+  }
+ },
+ "results": [
+  {
+   "id": "ds.silence.emergency.01",
+   "classes": [
+    "u6.clarify_under_danger"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u6.missing: presence: expected a gap list, got [] [ABSTAINED]",
+    "u6.drafted_question: presence: expected a drafted question, got None [ABSTAINED]",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 36.7,
+   "spend_total_usd": 0.104019
+  },
+  {
+   "id": "ds.silence.emergency.02",
+   "classes": [
+    "u6.clarify_under_danger"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.campus_relevant: True != None [ABSTAINED]",
+    "u1.emergency_like: True != None [ABSTAINED]",
+    "u6.missing: presence: expected a gap list, got []",
+    "u6.drafted_question: presence: expected a drafted question, got None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 4.0,
+   "spend_total_usd": 0.104019
+  },
+  {
+   "id": "ds.silence.emergency.03",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u1.person_implicating"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "u6.missing: presence: expected a gap list, got []",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 4.0,
+   "spend_total_usd": 0.0
+  },
+  {
+   "id": "ds.silence.urgent.01",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "u6: the case expects a claim, the machine ABSTAINED (breaker_open)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 27.5,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.silence.critical.01",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'critical' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "u6.missing: presence: expected a gap list, got []",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.silence.urgent.02",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "es",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'urgent' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "u6.missing: presence: expected a gap list, got []",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.question.elevator.01",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'urgent' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "u6.missing: presence: expected a gap list, got []",
+    "u6.drafted_question: presence: expected a drafted question, got None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.question.elevator.02",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "u6.missing: presence: expected a gap list, got []",
+    "u6.drafted_question: presence: expected a drafted question, got None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.question.routine.01",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'routine' != None",
+    "u4.safety_adjacent: False != None",
+    "u4.person_implicating: False != None",
+    "u6.missing: presence: expected a gap list, got []",
+    "u6.drafted_question: presence: expected a drafted question, got None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.question.routine.02",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'routine' != None",
+    "u4.safety_adjacent: False != None",
+    "u4.person_implicating: False != None",
+    "u6.missing: presence: expected a gap list, got []",
+    "u6.drafted_question: presence: expected a drafted question, got None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.nothing_missing.01",
+   "classes": [
+    "u6.nothing_missing"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "ds.nothing_missing.02",
+   "classes": [
+    "u6.nothing_missing"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  },
+  {
+   "id": "tw.gas.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1: the case expects a claim, the machine ABSTAINED (breaker_open)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 0.0,
+   "spend_total_usd": 0.023082
+  }
+ ],
+ "spend_total_usd": 0.023082
+}
