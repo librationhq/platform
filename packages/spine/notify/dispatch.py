@@ -495,9 +495,16 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     # §5.7 calls "not a lock". The fence asserts this forty lines up; the
     # first version of this cure did not carry it, which is the
     # blind-spot-reproduced-in-the-cure class the re-door caught. And the
-    # tenant assertion is load-bearing, not hygiene: without it the cap
-    # leg FAILS OPEN (RLS hides the snapshot → srow is None → the check
-    # silently skips).
+    # tenant assertion is load-bearing, not hygiene — ~~"without it the
+    # cap leg FAILS OPEN (RLS hides the snapshot → srow is None → the
+    # check silently skips)"~~ — RETIRED 2026-08-25 (the census arc; a
+    # door MEASURED the stated mechanism wrong): the snapshot read
+    # carries NO tenant predicate (`WHERE snapshot_id = %s` alone) and
+    # this path's connection bypasses RLS, so handed another campus's
+    # snapshot_id the read returned THAT campus's count — measured
+    # `(999,)`, not None. Without the assertion the cap leg does not
+    # skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT, full and
+    # valid-looking. The assertion is the only belt.
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)

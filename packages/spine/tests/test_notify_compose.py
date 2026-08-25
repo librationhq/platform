@@ -395,12 +395,19 @@ class Composition(unittest.TestCase):
                              "a second approval row exists for one notice")
 
     def test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT(self):
-        """An unset session tenant makes RLS match nothing, so every
-        read returns EMPTY — which a composing caller would read as "no
-        audience" and a sealing one as "nothing to bind". The guard's
+        """~~"An unset session tenant makes RLS match nothing, so
+        every read returns EMPTY"~~ — RETIRED 2026-08-25 (the census
+        arc): on this suite's measured-rolsuper connection RLS does not
+        bind; the guard fires anyway (`current_tenant()` is NULL for any
+        role). Where RLS binds, the zero would read as "no audience" /
+        "nothing to bind"; where it does not, the read serves whatever
+        tenant was handed. Both are what the guard refuses. The guard's
         OWN SENTENCE is asserted, not the word "tenant": in the token
-        module a witness asserting the word was satisfied by RLS's own
-        silent zero."""
+        module a witness asserting the word was once satisfied by a
+        refusal that was NOT the guard's — ~~"by RLS's own silent
+        zero"~~, RETIRED 2026-08-25 (the census arc's door: measured
+        impossible on the bypassing suite connection; the true mechanism
+        is not re-derived, and the cure is the same either way)."""
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
                                 audience_idx=0, owner_ref="ops-lead",

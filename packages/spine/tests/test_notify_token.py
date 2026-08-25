@@ -293,9 +293,14 @@ class TypeLock(unittest.TestCase):
 
     def test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT(self):
         """Deleting all three `assert_session_tenant` calls survived —
-        the guard was unwitnessed in this module. An unset session
-        tenant makes the RLS policy match nothing, which is the SILENT
-        ZERO the guard exists to turn into a refusal."""
+        the guard was unwitnessed in this module. ~~"An unset session
+        tenant makes the RLS policy match nothing"~~ — RETIRED 2026-08-25
+        (the census arc): this suite's connection is measured rolsuper,
+        where RLS does not bind; the guard fires anyway, because
+        `current_tenant()` is NULL for ANY role. The silent zero is the
+        NOSUPERUSER path's failure; the bypassing path's is a read served
+        from whatever tenant was handed. Either way the guard turns it
+        into a refusal, and the refusal is what this witnesses."""
         card, approval = self._approval()
         token_id = issue_token(self.conn, tenant_id=T1,
                                approval_id=approval, kind="case")
@@ -324,12 +329,22 @@ class TypeLock(unittest.TestCase):
                     call()
                 # **THE GUARD'S OWN SENTENCE, NOT ANY MESSAGE MENTIONING
                 # "tenant".** The first version asserted the word, and a
-                # sabotage removing `issue_token`'s guard SURVIVED it:
-                # with the guard gone, RLS hides the approval and the
-                # code's own "no approval … in this tenant" satisfied
-                # the assertion. **A witness satisfied by the wrong
-                # mechanism is not a witness** — the same defect class
-                # as a NOT NULL check satisfied by a cast.
+                # sabotage removing `issue_token`'s guard SURVIVED it —
+                # the survival is real (commit 9358143). ~~"with the
+                # guard gone, RLS hides the approval and the code's own
+                # 'no approval … in this tenant' satisfied the
+                # assertion"~~ — RETIRED 2026-08-25 (the census arc's
+                # door): RLS cannot hide a row from this suite's
+                # measured-bypassing connection, and `issue_token`'s
+                # read carried its tenant predicate at the incident era
+                # too. **What actually satisfied the word-assertion is
+                # NOT re-derived here** — replacing one unmeasured
+                # mechanism with another is the defect this arc cures.
+                # The lesson stands on the survival alone: **a witness
+                # satisfied by the wrong mechanism is not a witness** —
+                # the same defect class as a NOT NULL check satisfied by
+                # a cast — so assert the sentence only the guard can
+                # utter.
                 self.assertIn("row-level security matches nothing",
                               str(caught.exception),
                               "something refused, but not the tenancy "
