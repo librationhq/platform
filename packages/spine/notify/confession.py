@@ -107,10 +107,19 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             "named")
 
     with conn.cursor() as cur:
-        # The reads below rely on RLS to scope to this tenant; an unset GUC
-        # would return ZERO rows and read as 'the notice was never signed'.
-        # Fail loud on the missing context instead (the `resolve_people`
-        # idiom), never on a silent zero.
+        # ~~"The reads below rely on RLS to scope to this tenant; an unset
+        # GUC would return ZERO rows and read as 'the notice was never
+        # signed'."~~ — RETIRED 2026-08-25 (the census arc): this path's
+        # connection is `_conn()`'s `postgres` — rolsuper/rolbypassrls,
+        # measured and recorded in ratified retire-form at
+        # `api/console_api.py:236-238` — so RLS does not bind here and an
+        # unset GUC zeroes nothing. The reads below carry their own
+        # `WHERE n.tenant_id = %s`, so the real failure is the OTHER one:
+        # the read SUCCEEDS against whatever tenant this work was handed,
+        # full and valid-looking. This guard is the only belt — it proves
+        # the session may see the tenant BEFORE any row is read. Fail loud
+        # on the missing context (the `resolve_people` idiom); never sign
+        # a confession into a campus nobody granted.
         assert_session_tenant(cur, tenant_id)
 
         # ① THE CORRECTED NOTICE → ITS APPROVED SNAPSHOT. The join walks
@@ -399,10 +408,16 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             f"confession is never held, whatever its class)")
     with conn.transaction():
         with conn.cursor() as cur:
-            # An unset tenant GUC would hide every existing audience under
-            # RLS and read as 'slot 0 is free' — fail loud on the missing
-            # context instead (mint_correction_audience's own reasoning),
-            # never seat a colliding slot on a silent zero.
+            # ~~"An unset tenant GUC would hide every existing audience
+            # under RLS and read as 'slot 0 is free'"~~ — RETIRED
+            # 2026-08-25 (the census arc): RLS does not bind on this
+            # `postgres` path (`api/console_api.py:236-238`), and the MAX
+            # read below carries `WHERE tenant_id = %s AND card_id = %s`,
+            # so the slot arithmetic is right-campus regardless. What this
+            # guard stops is a session with NO AUTHORITY over the campus
+            # minting audiences into it — fail loud on the missing context
+            # (mint_correction_audience's own reasoning); never seat an
+            # audience nobody granted.
             assert_session_tenant(cur, tenant_id)
             _refuse_under_freeze(cur, tenant_id, composed=False)
             # A FRESH slot, never the harming notice's (slot 0). The

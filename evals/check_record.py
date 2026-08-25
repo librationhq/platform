@@ -50,7 +50,7 @@ ABSORBED, NOT DUPLICATED
 
 SELF-REPORTED BLIND SPOTS (the check_cites pattern: show the gap, don't
 guess it closed)
-  · vocabulary corroboration is a FLOOR on correctness, never a proof — a
+  · vocabulary corroboration is evidence, never a proof — a
     cite can be right in other words (measured: 34 floor / 46 ceiling on the
     first field pass)
   · quotation resolution covers text persisted to disk; speech never

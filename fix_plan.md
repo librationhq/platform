@@ -14783,3 +14783,76 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > cured paragraph says evidence-never-proof — three words, fixed when the
 > census arc next opens the file, recorded here so the tension is a
 > docket entry and not a discovery.
+
+> **⚡⚡ D-127 · THE CENSUS CLOSED — THE INSTRUMENT'S FIRST FIELD TRIAL, AND
+> THE CLASS FOUR SWEEPS COULD NOT BOUND IS BOUNDED BY MEASUREMENT
+> (2026-08-25; the Eighth Council's ruling 5, sequence step 5).**
+> The tenancy-counterfactual class — prose claiming *"unset GUC → RLS
+> returns EMPTY"* on paths where that is measured false — defeated three
+> door sweeps and one hand sweep, each blind in a different place. The
+> council ruled it closed by REVERSE derivation and banked measurement,
+> never a fourth hand-list. Measurements M1–M8 were banked BEFORE any
+> cure was written; every cure transcribes its measurement.
+> **TWO CURED** (`notify/confession.py`, both guards): the "ZERO rows /
+> never signed / slot 0 is free" counterfactuals were false on the
+> `_conn()` postgres path (`api/console_api.py:236-238`, ratified) — the
+> guarded reads carry their own `WHERE … tenant_id = %s`, so the real
+> failure is the OTHER one: the read succeeds against whatever tenant the
+> work was handed, full and valid-looking; the guard is the only belt,
+> proving authority BEFORE any row is read.
+> **ONE MECHANISM REWRITTEN TO ITS MEASUREMENT** (`notify/dispatch.py`):
+> the old comment said the cap leg *"silently skips"* when the snapshot
+> is hidden — a door measured the read (`WHERE snapshot_id = %s`, NO
+> tenant predicate) returning `(999,)`, another campus's count. The cap
+> leg does not skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT. The
+> assertion is load-bearing for the handed-tenant reason.
+> **FOUR WITNESS DOCSTRINGS RETIRE-FORMED** (`test_notify_token` ·
+> `test_notify_compose` · `test_console_ledger`): "RLS returns EMPTY" was
+> false on the suites' measured-rolsuper connections; the guards fire for
+> ANY role (`current_tenant()` NULL), and that refusal — not the
+> mechanism sentence — is what the witnesses bite on. The ledger witness
+> also records that its own subject was retire-formed 2026-08-21 while
+> the witness kept the retired sentence: **a cure that stops at the
+> module leaves its witness holding the corpse.**
+> **ONE CITATION ALIGNED** (`test_criteria_declared`): tenancy.py's class
+> claim now cited in its post-D-122 conditional form — the sentence was
+> true of the NOSUPERUSER measurement it described; only its citation had
+> aged. **ONE INSTRUMENT RESIDUE CLOSED** (`evals/check_record.py`:
+> evidence-never-proof at the header bullet, as its own micro-door
+> docketed).
+> **THREE MEASURED-DEFERS, CODE UNTOUCHED** (`intake/worker.py:198-199`,
+> `:217-219`, `worker.py:298-300`): their claims ride `SPINE_DATABASE_URL`
+> (`infra/secrets.tf:44`), an env-supplied DSN whose role the repo cannot
+> establish — asserting either truth would be a claim without its
+> measurement, the exact defect this arc cures. The deferral's reason IS
+> the measurement, and it lives here.
+> **NO RUNTIME STRING CHANGED** — comments and docstrings only, verified
+> by AST-join at the door. The suites over every touched file: **150
+> tests, one process, OK.**
+> ⟢ **AND THE DOOR REFUSED THE FIRST CUT ON THE CLASS QUESTION ITSELF —
+> BY CATCHING THE BANK.** Banked M4 had blessed the token witness's
+> incident block (*"already carries the correct witness-by-mechanism
+> story"*); the door measured that block's mechanism — *"RLS hides the
+> approval"* — IMPOSSIBLE on the suite's bypassing connection, with the
+> read predicate-carrying at the incident era too (`git show 9358143^`).
+> **The bank itself had the campaign's blind spot; the cure transcribed
+> it faithfully, and faithful transcription of a wrong bank is still
+> wrong.** Both members (the token block and the compose tail this arc's
+> own cure had retained) are now retire-formed WITHOUT a replacement
+> mechanism: the survival is real (commit 9358143); what actually fired
+> is NOT re-derived here — replacing one unmeasured mechanism with
+> another is the defect this arc cures. The lesson stands on the
+> survival alone: assert the sentence only the guard can utter.
+> ⟢ The door also restated the code-cites oracle with HEAD-true numbers:
+> VAULT_CITE is 2 at clean HEAD (D-126's own banner added the second),
+> and corroboration moved 83/81 → 84/80 under this arc's comment edits —
+> vocabulary moving inside cited windows, the instrument's declared
+> evidence-never-proof physics, named not hidden. One strike's added
+> period was restored to HEAD's exact bytes: **a retire-form that
+> misquotes what it strikes is fabricating history, one character at a
+> time.**
+> The class is CLOSED as bounded-by-instrument: its members were found
+> by reverse passes and doors reading, its cures each carry a banked
+> measurement OR an honest not-re-derived strike, and the instrument's
+> `pins` census stands ready to catch the next member the day it is
+> written.

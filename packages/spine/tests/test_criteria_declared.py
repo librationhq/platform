@@ -604,9 +604,11 @@ class DeclaredDependencies(unittest.TestCase):
         """Deleting `assert_session_tenant` from step 4 leaves this
         family and eleven neighbouring modules GREEN, so the line holds
         nothing today. **But not for the reason the first record of
-        this witness gave.** `tenancy.py`'s class claim — RLS matches
-        nothing, the set comes back empty, empty reads as *"nobody is
-        affected"* — was driven against THIS shape by a door on a real
+        this witness gave.** `tenancy.py`'s class claim — **where RLS
+        binds** (its post-D-122 conditional form; the unconditional
+        wording first cited here was retired 2026-08-25, the census arc)
+        RLS matches nothing, the set comes back empty, empty reads as
+        *"nobody is affected"* — was driven against THIS shape by a door on a real
         NOSUPERUSER NOBYPASSRLS role, and `assert_active_card` on the
         very next line fails closed under the same RLS (`spine.cards`
         is FORCE RLS too). Step 4 still REFUSES.

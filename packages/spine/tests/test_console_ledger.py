@@ -354,11 +354,17 @@ class ConsoleLedgerTest(unittest.TestCase):
 
     # ── 4 · the flat refusal ───────────────────────────────────────────────
     def test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY(self):
-        """`spine.events` is FORCE-RLS: on a connection whose `app.tenant_id`
-        GUC is unset, RLS returns ZERO rows, and a reader that trusted that
-        would report a card's WHOLE sealed chain as "nothing sealed yet" —
-        zero rows mistaken for good news, the one shape the tenancy census
-        exists to prevent. `read_ledger` calls `assert_session_tenant`, so
+        """`spine.events` is FORCE-RLS. ~~"on a connection whose
+        `app.tenant_id` GUC is unset, RLS returns ZERO rows"~~ — RETIRED
+        2026-08-25 (the census arc; its subject `console/ledger.py` was
+        retire-formed 2026-08-21 and this witness had kept the retired
+        sentence): on THIS suite's measured-rolsuper connection RLS does
+        not bind; the guard fires anyway (`current_tenant()` NULL for any
+        role). Where RLS binds, a trusted zero would report a card's
+        WHOLE sealed chain as "nothing sealed yet" — zero rows mistaken
+        for good news, the one shape the tenancy census exists to
+        prevent; where it does not bind, the read serves whatever tenant
+        was handed. `read_ledger` calls `assert_session_tenant`, so
         the unset GUC is refused LOUDLY (naming `app.tenant_id`) instead.
 
         This is the BEHAVIOURAL teeth for that guard: the census flags
