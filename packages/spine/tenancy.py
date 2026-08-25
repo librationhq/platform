@@ -28,7 +28,9 @@ will actually apply. ~~"When they disagree the answer is not 'fewer
 rows', it is 'an answer about a different campus, or about none'."~~ —
 RETIRED 2026-08-24 (this arc's re-door, F-2), and retired rather than
 deleted because it is the reason a reader will otherwise re-derive.
-**That disjunction is not exhaustive, and no sentence here replaces it.**
+**That disjunction is not exhaustive, and no single sentence replaces
+it** — what follows states the measured cases severally and claims
+nothing about the class.
 A third door REFUSED the replacement this file first tried — *"the answer
 is about the campus this work names"* — by measuring
 `notify/dispatch.py:420-421`, a post-guard read of the FORCE-RLS'd
@@ -44,9 +46,12 @@ What IS measured, and all that is claimed here: where RLS does not bind,
 a read carrying its OWN tenant predicate comes back scoped to whatever
 tenant it was handed (2 rows unscoped, 1 scoped, two tenants seeded);
 a read carrying NONE comes back unscoped. Which one a given caller is
-depends on that caller, and **no mechanism in this repo yet bounds the
-set** — three sweeps by three doors had three different blind spots. The
-per-call truth is stated at each `raise` below. ~~"The census is
+depends on that caller, and **no mechanism yet bounds THAT set — which
+callers carry their own predicate** (three sweeps by three doors had
+three different blind spots; the neighbouring set, which callers reach
+this guard at all, IS bounded, by
+`test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD`). Both cases are
+stated at each `raise` below. ~~"The census is
 docketed as its own arc."~~ — RETIRED 2026-08-24 (door 4): no such
 docket existed when that was written, and a docstring asserting a repo
 artifact a reader will hunt for and not find is the same defect one
@@ -88,11 +93,12 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
             f"({exc.__class__.__name__}): where row-level security binds, "
             "every tenant-scoped read fails or returns EMPTY and a "
             "set-computing caller reads empty as 'nothing to do'. Where it "
-            "does not bind there is no zero — a read carrying its own "
+            "does not bind there is no zero: a read carrying its own "
             "tenant predicate succeeds against whatever tenant it was "
-            "handed, full and valid-looking — except through the "
-            "`console.*` definer views, whose own body reads this same GUC "
-            "and so fail outright") from exc
+            "handed, full and valid-looking. The `console.*` definer "
+            "views read this same GUC in their own body, so under this "
+            "same unreadable value they fail outright, from any "
+            "role") from exc
     if session_tenant is None:
         raise ValueError(
             "this session has no tenant context (`app.tenant_id` unset). "
