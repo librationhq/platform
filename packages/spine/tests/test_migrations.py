@@ -1197,7 +1197,7 @@ _WEAKENING = re.compile(
     # witness; it closed the behaviour and left the SPELLING to him,
     # because a spelling is paid for in false positives. There are none
     # to pay here — the corpus carries this shape ZERO times, against
-    # 60 `ENABLE ALWAYS TRIGGER` and 53 `ENABLE ROW LEVEL SECURITY`
+    # 62 `ENABLE ALWAYS TRIGGER` and 53 `ENABLE ROW LEVEL SECURITY`
     # that a looser pattern would have reddened. Both are anchored in
     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
     # the measurement that produces both numbers is written down.
@@ -1451,7 +1451,7 @@ class TestMigrationCorpus(unittest.TestCase):
         cost of a spelling is false positives.
 
         **THE TWO ANCHORS ARE THE WHOLE DIFFICULTY.** `ENABLE ALWAYS
-        TRIGGER` is the STRENGTHENING this corpus uses 60 times — it is
+        TRIGGER` is the STRENGTHENING this corpus uses 62 times — it is
         what makes a guard survive `replica` — and `ENABLE ROW LEVEL
         SECURITY` is what L2 REQUIRES on every non-global table, 53
         times. A pattern loose enough to catch the weakening and sloppy
@@ -1463,30 +1463,37 @@ class TestMigrationCorpus(unittest.TestCase):
         number in prose rots the day a migration lands, and nothing here
         recomputed it, so the METHOD is now stated with it and the two
         legs below TAKE the measurement instead of trusting the
-        sentence. **The reading that governs is L6's own:** comments
+        sentence. **RE-MEASURED 2026-08-25 (D-124): 0112 added the
+        appeal guard's two ALWAYS triggers — a deliberate, thrice-doored
+        act — and this anchor REDDED at the landing gate exactly as
+        designed; every number below is that day's re-measure.** (0109
+        had also added one COMMENT mention after the 2026-08-21 measure,
+        so the raw reading was stale-by-one before this arc.)
+        **The reading that governs is L6's own:** comments
         stripped by `sqltext.strip_comments` — the scanner
         `test_no_silent_weakening_after_migration_zero` runs before
-        `_WEAKENING` ever sees a file — then matched over all 107
-        migrations: **60**. The other two readings, so the next reader
+        `_WEAKENING` ever sees a file — then matched over all 112
+        migrations: **62**. The other two readings, so the next reader
         knows which one they are holding: RAW TEXT, comments included,
-        is **66** (the six extra are prose inside the migrations' own
+        is **69** (the seven extra are prose inside the migrations' own
         comment headers, describing the shape rather than performing
         it); and the LIVE CATALOG after a scratch apply of the whole
         corpus —
         `SELECT count(*) FROM pg_trigger t JOIN pg_class c ON
         c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE NOT t.tgisinternal AND n.nspname = 'spine' AND
-        t.tgenabled = 'A'` — is **55**.
+        t.tgenabled = 'A'` — is **57** (0112's two join; the arc's
+        second door verified both `tgenabled='A'` on the live catalog).
 
         **THE THREE RECONCILE EXACTLY, which is how you know none of
-        them is a guess.** Of the 60, **56** are literal
+        them is a guess.** Of the 62, **58** are literal
         `ALTER TABLE … ENABLE ALWAYS TRIGGER <name>` statements naming
-        **55 distinct (table, trigger) pairs** —
+        **57 distinct (table, trigger) pairs** —
         `spine.delivery_projections.delivery_moves_are_lawful` is stated
         twice — and the remaining **4** sit inside
         `EXECUTE format('ALTER TABLE … ENABLE ALWAYS TRIGGER %I', …)`
         loops (0034, 0035, 0046, 0047) that re-enable whatever the
-        catalog query in front of them returns. 55 distinct pairs, 55
+        catalog query in front of them returns. 57 distinct pairs, 57
         ALWAYS triggers live, and no spine trigger in any other state.
         53 for `ENABLE ROW LEVEL SECURITY` was correct and is the same
         under both text readings (49 spine tables carry RLS live, of 63).
@@ -1498,7 +1505,7 @@ class TestMigrationCorpus(unittest.TestCase):
         stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 60,
+                for s in stripped), 62,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

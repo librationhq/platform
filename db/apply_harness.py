@@ -817,6 +817,20 @@ def main() -> int:
              f" VALUES ('{TENANT}', 'member-fictional-2', '{{}}', 'answered');",
              tenant=TENANT, user="spine_app", expect_fail=True,
              named="answered_is_sealed")
+        # 0112 — the OTHER removal routes (E5.3 floor 3, second half): until
+        # that migration, ONLY the hollow seal above was refused; the DELETE
+        # went through with no guard at all (D-121's measured finding), and
+        # `test_appeal_permanence.py` proved an UPDATE answered→'opened' with
+        # the answer nulled SATISFIED the CHECK. Both refuse BY NAME now.
+        # as postgres, NOT spine_app (a door measured the app role holds no
+        # DELETE grant anywhere, so the ACL would refuse BEFORE the trigger
+        # and `named=` could never match — the house template at the sealed
+        # store's DELETE probe above does the same). The trigger is the only
+        # possible refuser on this path.
+        psql("DELETE FROM spine.appeals WHERE opened_by ="
+             " 'member-fictional-1';",
+             tenant=TENANT, expect_fail=True,
+             named="an_appeal_is_not_removed")
         # slice-4 door F-1: the coherence-in-the-key law on the report edge —
         # a media row pointing at a report outside the tenant-coherent key
         # refuses by the composite FK's name.

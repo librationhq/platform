@@ -134,6 +134,9 @@ OWNER_ROLE = "spine_console_owner"
 #:  · **FLOOR 2'S GRANT IS ONE WAY TO DEFEAT THE SHIELD, NOT PROVEN THE
 #:    ONLY WAY.** The runtime `GRANT SELECT (reporter_ref)` sabotage works;
 #:    no search established it is exhaustive.
+#: ⟢ RULED (THE EIGHTH COUNCIL, 2026-08-25): both gaps above are
+#:   DECLARED-NOT-DRIVEN as their OFFICIAL state until surfaces exist —
+#:   recorded here so no later hand mistakes the silence for coverage.
 FLOORS: tuple[tuple[str, str], ...] = (
     ("no_silent_suffering",
      "No silent suffering — guidance to affected people cannot be disabled "
@@ -479,10 +482,14 @@ class PolicyFloors(unittest.TestCase):
         the waiver refuses.
 
         **STATED PLAINLY, BECAUSE THE FLOOR SAYS MORE THAN THIS DRIVES:**
-        `spine.appeals` carries NO delete guard (measured — 0004 creates the
-        table with RLS and no trigger), so "none can remove the human
-        appeal" is held here against SEALING an appeal hollow, not against
-        a `DELETE`. And the founder's own `judgment-invariants` waiver of
+        ~~"`spine.appeals` carries NO delete guard (measured — 0004 creates
+        the table with RLS and no trigger)"~~ — RETIRED 2026-08-25 (this
+        arc; the sentence was true when written and is the finding that
+        forced the cure): migration 0112 now refuses DELETE, un-answer,
+        rewrite/re-key, replica-mode bypass and TRUNCATE, ENABLE ALWAYS,
+        driven by `test_appeal_permanence.py` T1–T9 and the harness's
+        wired `an_appeal_is_not_removed` probe. This module still drives
+        only the hollow seal — the fuller guard lives there, not here. And the founder's own `judgment-invariants` waiver of
         2026-08-19 records that no adverse-judgment surface exists in this
         repo yet — so floor 3's positive half has nothing to bind, and this
         probe does not pretend otherwise.
