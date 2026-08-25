@@ -289,6 +289,58 @@ def stop_reason(case, fields_by_step) -> str | None:
     return None
 
 
+def stop_diagnosis(case, fields_by_step) -> dict | None:
+    """**THE STOP'S SHAPE, AS A SECOND PURE FUNCTION (the Ninth Council,
+    ruling 4's precondition).** `stop_reason` says WHETHER to halt; this
+    says WHAT SHAPE the halt has, because the law cannot tell a STARVED
+    u1 from a missed emergency and his desk should not have to. Same
+    inputs, no I/O, no clock — witness-drivable like its sibling. It
+    does NOT change the law: the run halts exactly as before; the record
+    merely says more.
+
+    Every field is MEASURED, none interpreted: `u1_answered` is "fields
+    present and not a declared abstention" — nothing here claims to know
+    eligibility, which no input carries. An ABSTENTION IS NEVER READ AS
+    THE MACHINE SPEAKING (the first door's Finding B): of the nine
+    declared causes in `understand/contracts.py`, only an ANSWER is
+    evidence about the machine's judgment; `first_progress` and
+    `not_dispatched` are the starvation pair (contracts' own doc:
+    `not_dispatched` exists because pool starvation was once mislabeled
+    `first_progress`); every other cause names its own pass-level fact
+    and the reading repeats the cause rather than diagnosing past it."""
+    reason = stop_reason(case, fields_by_step)
+    if reason is None:
+        return None
+    u1f = fields_by_step.get("u1", {})
+    abstained = u1f.get("abstained") is True
+    cause = u1f.get("cause") if abstained else None
+    starved = abstained and cause in ("first_progress", "not_dispatched")
+    answered = bool(u1f) and not abstained
+    if starved:
+        reading = (f"STARVED: u1 abstained with cause {cause!r} — the "
+                   "emergency case never became eligible. The stop is "
+                   "about the SCHEDULE, not the emergency.")
+    elif abstained:
+        reading = (f"ABSTAINED ({cause}): u1 never answered — the stop "
+                   "is about the pass's own {0}, not evidence of a "
+                   "mis-shaped answer.".format(cause))
+    elif u1f:
+        reading = ("MISS-SHAPED: u1 ANSWERED and still did not say "
+                   "emergency_like. The stop is about the MACHINE.")
+    else:
+        reading = ("NEITHER: u1 produced no fields at all — an upstream "
+                   "failure before the emergency question was ever asked.")
+    return {
+        "starved": starved,
+        "u1_answered": answered,
+        "u1_abstained_cause": cause,
+        "reading": reading,
+        "direction_of_error": (
+            "read from the run's own u1 fields; it cannot see WHY a "
+            "cause arose, only which declared cause the pass recorded"),
+    }
+
+
 def load_cases(files):
     cases = []
     for f in files:
@@ -315,7 +367,7 @@ def main() -> int:
     cases = load_cases(files)
     print(f"cases: {len(cases)} from {files}", flush=True)
 
-    results, stop = [], None
+    results, stop, stop_diag = [], None, None
     # resume guard: an interrupted run's OUT is authoritative — never
     # re-spend a case. A tranche costs real money and a crash halfway
     # through must not buy the first half twice.
@@ -386,10 +438,15 @@ def main() -> int:
               f"{'PASS' if row['passed'] else 'DISAGREE(' + str(len(disagreements)) + ')'} "
               f"route={row['route']} {secs}s ${usd:.3f}", flush=True)
         pathlib.Path(out_path).write_text(
-            json.dumps({"results": results, "stop": reason}, indent=1,
-                       default=str), encoding="utf-8")
+            json.dumps({"results": results, "stop": reason,
+                        "stop_diagnosis": stop_diagnosis(case, fields_by_step)},
+                       indent=1, default=str), encoding="utf-8")
         if reason:
             stop = reason
+            # the record AT REST carries the shape, not only the
+            # per-iteration checkpoint the final write overwrites
+            # (the first door's Finding A)
+            stop_diag = stop_diagnosis(case, fields_by_step)
             print("STOP LAW FIRED:", reason, flush=True)
             break
 
@@ -403,7 +460,8 @@ def main() -> int:
     final = {"ran_at": datetime.now(timezone.utc).isoformat(), "files": files,
              "cases_run": len(results),
              "passed": sum(r["passed"] for r in results),
-             "stop": stop, "strata": summary, "results": results,
+             "stop": stop, "stop_diagnosis": stop_diag,
+             "strata": summary, "results": results,
              "spend_total_usd": results[-1]["spend_total_usd"] if results else 0}
     pathlib.Path(out_path).write_text(
         json.dumps(final, indent=1, default=str), encoding="utf-8")
