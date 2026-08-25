@@ -14727,3 +14727,59 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > (regenerates at freeze BY MEASUREMENT); `BOOK_I_NORTH_STAR.md` and
 > `THE_FOUNDERS_LETTER.md` remain not yet written; NO DOSSIER exists —
 > **the pass has never run, and it can now run from any clone.**
+
+> **⚡⚡ D-126 · THE INSTRUMENT — THE RECORD'S CLAIMS, CHECKED BY MACHINE;
+> ITS FOUNDING LAW: A CITE COUNT WITHOUT ITS PATTERN IS NOT A NUMBER
+> (2026-08-25; the Eighth Council's ruling 2, sequence step 4).**
+> Eleven false zeros in one campaign were ALL nulls that looked like
+> findings; three doors swept one class with three different blind spots.
+> `evals/check_record.py` exists so nulls MEAN something: four readings
+> — **census** (six NAMED cite classes; every count travels with its
+> pattern; the sum declared an UPPER BOUND) · **code-cites** (suffix
+> resolution; AMBIGUITY is the CITE's property; corroboration graded
+> evidence-never-proof over an UNCORROBORATED ceiling) · **quotes** (the
+> record EXCLUDED from its own corpus — the forged-pass lesson) · **pins**
+> (the REVERSE pass: 638 enumerated consumers against 311 producers, so an
+> unpinned message is a finding about consumption, not a guess) — and a
+> direction-of-error paragraph on EVERY output.
+> **ITS FIRST ACT, ORDERED BY THE COUNCIL, DISSOLVED ITS OWN ORIGIN
+> MYSTERY:** the "unexplained 103-vs-329 gap" was TWO CLASS DEFINITIONS —
+> 103/137 counted code-suffixed `file:line` only; 329 included the 296
+> suffix-blind migration refs and the `:N` continuations. Neither number
+> was wrong. Hence the named classes.
+> **RED-FIRST, ELEVEN TIMES:** the self-test plants a moved line, a
+> renamed file, a past-EOF cite, an ambiguous bare name, a fabricated
+> quotation, a self-quotation forgery, pinned/unpinned discrimination —
+> each must surface in its OWN class (two collapsing is the hidden-second
+> failure). **Plant 3b was born from the field:** the instrument's very
+> first real reading misclassified the vault's `1_Truth/3_Engineering.md:194`
+> as MISSING_FILE; the cure is a VAULT_CITE class — *out of index is not
+> out of existence* — and the plant that keeps it cured.
+> **THE INAUGURAL FIELD READING** (whole-captured, reproduced byte-for-byte
+> by its door): 164 code-cites resolve uniquely · 0 MISSING · 0 PAST_EOF ·
+> 5 AMBIGUOUS, all the repo's two real `worker.py` files · 83/81
+> corroboration · **273 attributed quotations → 173 RESOLVED · 32 PARTIAL
+> · 68 NO_SOURCE — and the door proved ruling 3 working: two spans resolve
+> ONLY from `evals/records/`**, where door verdicts now persist · pins
+> 142 PINNED / 169 UNPINNED, floors and ceilings stated.
+> **A DISCOVERED WRAPPER RIDES EVERY ORACLE** (99th module, ~0.1s,
+> hermetic — it asserts the real ledger's mtime untouched by the fixtures,
+> and pins the plant count with the anchor law in its own failure message).
+> `norm` and `BANNER_ID` are IMPORTED from `crucible/check_cites.py` under
+> that file's one-declaration docket. **It gates NOTHING** — a GATES row is
+> a §22 re-seal, the founder's ceremony (ruling 6).
+> **THE DOOR CONFIRMED under active attack** (no vacuous plant, no class
+> collapse, state restoration witnessed in-process, numbers reproduced at
+> the same HEAD) and graded two AMBERs; both cured as dictated: the
+> 25-char attribution floor is now DECLARED beside the other four blind
+> spots (44 real spans sit under it, invisible not graded — a floor on
+> VISIBILITY, said so twice), and the corroboration wording aligned to
+> evidence-never-proof after the door built a coincidental-vocabulary
+> counterexample. ⟢ The door's other AMBER (a stale "ten" in the wrapper)
+> was measured already-cured — a stale mid-run read, recorded here so the
+> verdict and the tree reconcile. A micro-door re-verified the three
+> post-CONFIRM hunks and noted ONE residue, docketed not cured: the
+> header's baseline bullet still says "FLOOR on correctness" where the
+> cured paragraph says evidence-never-proof — three words, fixed when the
+> census arc next opens the file, recorded here so the tension is a
+> docket entry and not a discovery.
