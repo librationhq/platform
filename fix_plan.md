@@ -14702,3 +14702,28 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > catalog **57** with 58 literal statements naming 57 distinct pairs —
 > the three readings reconcile exactly, and the re-measure event is
 > dated in the docstring it lives in.
+
+> **⚡ D-125 · THE CRUCIBLE LANDS WHOLE — RULING 8 EXECUTED AS RE-RULED WITH
+> THE MANIFEST SEEN (2026-08-25).**
+> The council's first disposition (books → vault) was made before the
+> authorized read of `crucible/BOOK_0_MANIFEST.md`; the manifest showed a
+> PREPARED, NEVER-RUN examination machine, repo-native by design — §2.8
+> binds the books at `crucible/` paths, `boot.sh` regenerates BOOK_0 and
+> BOOK_III at a repo tip sha, §3 forbids vault files in the bind as *"a
+> reproduction-wall breach by itself"* — and he re-ruled: LAND IT WHOLE.
+> **What lands: nine files** — the six books on disk (BOOK_0 the manifest ·
+> BOOK_I the INTERVIEW · BOOK_II · BOOK_IV · BOOK_V · BOOK_VI) · `boot.sh`
+> (the freeze machinery, read by the door for safety, NOT run) ·
+> `check_cites.py` (the cite checker, absorbed by the instrument arc next)
+> · a NEW nested `crucible/.gitignore` carrying `__pycache__/` — nested
+> BECAUSE the root `.gitignore` is §22-sealed and an edit there is HIS
+> ceremony, not this hand's. The `.pyc` build artifact was deleted, not
+> landed. **The ledger's `crucible/BOOK_I_INTERVIEW.md` cite — sound on
+> this machine only since 2026-08-14 — resolves in every fresh clone the
+> moment this merges.** The books land as HIS record, in custody not
+> review: no scan of this repo sweeps `crucible/`, none was added, and
+> nothing in the books was read beyond the manifest he authorized or
+> edited by any hand here. BOOK_III remains intentionally absent
+> (regenerates at freeze BY MEASUREMENT); `BOOK_I_NORTH_STAR.md` and
+> `THE_FOUNDERS_LETTER.md` remain not yet written; NO DOSSIER exists —
+> **the pass has never run, and it can now run from any clone.**

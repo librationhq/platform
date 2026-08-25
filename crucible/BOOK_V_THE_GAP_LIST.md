@@ -1,0 +1,1271 @@
+# BOOK V — THE HONEST GAP LIST
+
+*Everything unfinished, deferred, flagged, assumed, or unproven — so foreign
+force is spent on what we DON'T know, not on what we already wrote down.*
+
+**Chapter of the transfer book (D-087).** The founder's standing order names
+this chapter's purpose in one clause: *"the honest gap list — foreign force
+spent on what we DON'T know."*
+
+---
+
+## §0 · HOW TO READ THIS BOOK
+
+### 0.1 The block
+
+Every gap is:
+
+- **WHAT IT IS** — the fact, with its measurement where one exists.
+- **WHY IT IS OPEN** — deferred by ruling · blocked on a founder ruling ·
+  measured-and-not-cured · unbuilt by declaration · unproven.
+- **ATTACK** — what a foreign attacker should actually try against it. This
+  is not a hint. It is the specific probe we would run if we were you.
+- **SOURCE** — a `file:line`, a `fix_plan.md` banner, or a sheet line.
+
+**HOW A `fix_plan.md` CITE READS HERE — and which ones are not yet verified
+(2026-08-23).** `fix_plan.md` is APPEND-AT-TOP: every banner seated at its head
+moves every line below it, so a `fix_plan.md:NNN` line number decays the moment
+the next banner lands. Measured at tip `ff7d428` against the only cites whose
+intended target is knowable without inference — the 48 across these books whose
+own text names their banner — **44 of 48 (92%) no longer point wholly inside the
+banner they name.** A recovered cite therefore reads
+
+> `` `fix_plan.md` D-NNN · "a whole quoted phrase" ``
+
+— the banner name does not move, and the quoted phrase carries the precision the
+line number used to. **Both halves or neither:** `D-NNN` alone is coarser than a
+line number, since one banner runs to 265 lines. Every quoted phrase is WHOLE
+(contiguous, unaltered) and occurs exactly once in `fix_plan.md`.
+
+**The `fix_plan.md:NNN` cites still in this book are UNVERIFIED.** Their targets
+were not recoverable mechanically this pass, and an unmarked guess would be worse
+than a stale line number. `crucible/check_cites.py` lists every one of them, and
+reddens if a re-anchored cite ever stops resolving.
+
+### 0.2 A structural fact about this repo you must know first
+
+**Two of the items in this book carry a correction the book makes about
+itself** (V-U01, V-U02) — a measurement went stale under a sibling arc while
+this chapter was being written. They are shown corrected rather than silently
+updated, because the stale-measurement class is one this repo has paid for and
+a gap list that hides its own drift is worth less than one that shows it.
+
+**This tree has ZERO `TODO` / `FIXME` / `XXX` / `HACK` markers.** Gaps are
+disclosed in prose, in the source, usually with the measurement that found
+them and the RED-first sabotage that proved the witness. The real markers are:
+
+```
+⚑   FLAGGED   DOCKETED   OWED   unbuilt   "his"   "not built"   ponytail:
+```
+
+**Consequence for the crucible: this gap list is mostly a RE-INDEXING of what
+the builders already wrote down, not a discovery of what they hid.** That is
+a claim you should test. If you find a class of defect that is *not* disclosed
+anywhere in prose, that is a much more valuable finding than any item below —
+because it falsifies the discipline itself, not just an instance.
+
+### 0.3 The one place the discipline does NOT reach
+
+**CI.** `.github/workflows/ai-code-gates.yml` is 1,961 bytes, runs three
+gates, has a no-op advisory review job, and **fails open on a missing gate.**
+Everything the prose promises is enforced locally by convention and by one
+Python file whose error path is `continue` (`evals/run_evals.py:159-161`).
+See **V-O01**.
+
+### 0.4 Severity, as this house uses it
+
+Inherited from `AGENTS.md:80-83`, and it is the scale to file findings under:
+
+- **P0** — person-risk · covenant breach · founder misled on a foundation
+  matter.
+- **P1** — would change a committed verdict, block the build, or misread canon.
+- **P2** — weakens quality.
+- **P3** — polish.
+
+**Challenge bar:** specific claim + evidence + falsifiable consequence. Below
+it, record as noise yourself.
+
+---
+
+## §1 · THE DOUBTS — what we believe and have not proven
+
+*These are not gaps in the build. They are gaps in our knowledge about the
+build. They are listed first because they are the ones a foreign lineage is
+uniquely positioned to break.*
+
+---
+
+### V-D01 · THE MIND HAS NEVER MET A LIVE MODEL
+
+**WHAT IT IS** No production or witness path in this repository has ever
+called a real model. `corpus_harness.py:884-891` raises `Unconfigured` —
+*"ANTHROPIC_API_KEY is … ABSENT. That key is the ONE thing between this
+corpus and a graded mind."* A socket-level tripwire in `tests/__init__`
+guarantees it: **the full oracle is its evidence — zero egress with the guard
+armed** — and a real assembled call was driven to the socket and refused by
+name (*"THE TEST SUITE MAY NOT LEAVE THIS MACHINE."*).
+
+**WHY IT IS OPEN** By design, until his funded key lands. It is not an
+oversight; it is a spend gate and a determinism gate.
+
+**ATTACK** **Everything downstream of the model is unvalidated against model
+behaviour.** The nine ratified prompt texts have never produced a token. The
+eight step contracts' abstention members have never been exercised by a model
+choosing them. The parse layer that maps a model's output onto
+`Abstained.cause = low_confidence` has never seen a model decline. Attack the
+*assumption set*: what does this pipeline do when a real model returns
+schema-valid nonsense? When it fills `responsible_team` despite U7's refusal?
+When it emits an `entity_ref` that is lexically valid and semantically
+invented? The U3 arm and the U8 echo verifier exist precisely because we
+predicted those — **test whether the predictions are the right ones.**
+
+**SOURCE** `packages/spine/tests/corpus_harness.py:41-46`, `:884-891` ·
+`fix_plan.md` D-086 · "corpus and a graded mind," ·
+`fix_plan.md:482-491`.
+
+---
+
+### V-D02 · THE STANDING INSTRUCTION IS RATIFIED AND UNTESTED AGAINST REAL BEHAVIOUR
+
+**WHAT IT IS** All nine texts (standing instruction + U1–U8) are
+founder-ratified (`A40-PROMPT-RAT 2026-08-15`), drift-guarded both directions
+(module mutated → RED naming the text; **sheet** mutated → RED, because the
+sheet is authority and not a mirror). But the ratification is a judgment about
+**words on a page**, made by a human reading them, not a measurement of what a
+model does with them.
+
+**WHY IT IS OPEN** V-D01.
+
+**ATTACK** Two deliberate omissions are the sharpest surface. **(a) The
+instruction does not tell the model the campus is fictional** — the stated
+reason is that *"every eval we ever record against these texts would be an eval
+of the wrong behaviour."* Probe: does a frontier model, told nothing, treat an
+obviously-synthetic campus as real, and does that change its refusal
+behaviour? **(b) It names no vendor.** Probe: does a vendor-neutral system
+turn degrade a specific model's instruction-following in a way that matters at
+the emergency floor? Also: **the prompt-injection boundary is now structural
+(a real system turn), not typographic — but nobody has fired an injection at
+it.** The reporter's own words go into the user turn. That is the attack
+surface, and it has never been attacked with a live model behind it.
+
+**SOURCE** `PROMPTS_RATIFICATION.md:6-7`, `:420-430` ·
+`packages/spine/understand/prompts.py:60-64` · `fix_plan.md:585-608`.
+
+---
+
+### V-D03 · STRUCTURAL MODE IS A PINNED TAUTOLOGY
+
+**WHAT IT IS** The corpus harness's structural grading **cannot catch a wrong
+judgment.** A deliberately wrong U2 leaf passed clean. This is not a bug —
+it is **pinned by a test that REDs on good news**, and the harness says so in
+its own docstring: *"What it CANNOT prove, said plainly: that a model would
+ever produce those judgments. A structural pass is a statement about the CASE
+and the MACHINE, never about the mind."*
+
+**WHY IT IS OPEN** Real grading begins with the live key.
+
+**ATTACK** The number that will be quoted at a pilot is a structural pass
+rate. **Test whether anything in the repo, the docs, or a future report could
+read a structural pass as a quality claim.** The pin exists; find the surface
+where it does not reach.
+
+**SOURCE** `corpus_harness.py:41-46` · `fix_plan.md:634-638`.
+
+---
+
+### V-D04 · THE CORPUS IS 47 OF 824 — 5.7% OF THE RATIFIED FLOOR
+
+> **CORRECTION 2026-08-21 (measured at `2f492a5`): 48 of 824 — 5.8% —
+> `test_corpus.py` computes `824 − AUTHORED_AGAINST_824 = 776` remaining (its
+> message still says 777; Book II §8.4 D-5, one-line cure queued). Separately,
+> the six corpus files hold 62 authored cases of which 59 are model-graded and
+> 3 are AC-14 reference cases (`tw.fires.*`) — THE 62 ran on 2026-08-20 and
+> stopped by its own law at case 2 on the §5.1 first-progress budget (D-104;
+> the founder's open fork). The table below is the 2026-08-18 measurement,
+> kept as written.**
+
+**WHAT IT IS** Measured, on disk:
+
+| file | cases |
+|---|---|
+| `corpus/tripwire_lanes.json` | 18 |
+| `corpus/danger_silence.json` | 12 |
+| `corpus/urgency_boundaries.json` | 12 |
+| `corpus/channel_shapes.json` | 8 |
+| `corpus/duplicate_adjacent.json` | 6 |
+| `corpus/packet_blanks.json` | 6 |
+| **on disk** | **62** |
+| `golden/aspen_elevator.json` | 1 |
+
+Pins: `CASES_ON_DISK = 62`, `AUTHORED_AGAINST_824 = 47`
+(`test_corpus.py:65-66`). The ratified floor is **824** (`RATIFIED_TOTAL`,
+`corpus_harness.py:192`), allocated 728 U-step + 96 composer across nine step
+floors over ~40 strata. **777 cases are unwritten.** **36 of 49 ratified
+strata sit at ZERO, printed BY NAME** — the remaining distance is a number,
+never implied-done.
+
+The pin moved 40 → 47 **by a ratification, not by authoring**:
+*"No case was authored, edited or re-judged to make this number rise."*
+
+**WHY IT IS OPEN** D-084's campaign is ruled and running in tranches. The
+single biggest blocker to u4's 32-case stratum was the urgency band
+definitions, now ratified.
+
+**ATTACK** AC-6's grading law demands **100% on hard-invariant / emergency /
+wrong-recipient / shield classes**, ≥95% macro, no stratum below 90%, Wilson
+intervals + raw confusion matrices. **None of that is computable at n=47 with
+36 strata empty.** Attack the *claim structure*: is there anywhere a floor is
+reported as "held" when its stratum has zero cases? And attack the **ZERO
+TOLERANCE cross-map**, which is explicitly the build's own judgment (see
+V-F03).
+
+**SOURCE** `packages/spine/tests/test_corpus.py:54-66` ·
+`corpus_harness.py:186-201` · `fix_plan.md:626-643`, `:508-513`.
+
+---
+
+### V-D05 · CI HAS BEEN A SINGLE WITNESS SINCE AUG-14
+
+**WHAT IT IS** Every `ai-code-gates` run since `8a3839d` (12:17Z Aug-14)
+failed in 4 seconds, zero steps, no logs. GitHub's own annotation: *"The job
+was not started because recent account payments have failed or your spending
+limit needs to be increased."* **All of that day's landings (`c9f0232` →
+`94846b2`) and everything after are verified by the LOCAL oracle only** —
+each ran the full sharded suite green through the gated chain, so nothing
+landed unverified, **but the independent runner has not re-witnessed a single
+one.**
+
+Also, and separately: this is the **second** billing episode; the first
+(2026-08-12, ~19:40 IST) had every visible run failing in ~5s for the same
+reason, and there was an earlier resolved instance on 2026-06-30.
+
+**WHY IT IS OPEN** One click in GitHub Billing & plans. **The founder's, and
+recorded as his without nagging.**
+
+**ATTACK** The whole tree state since Aug-14 rests on **one runner, one
+interpreter (3.14), one machine.** See V-O02 for the Python version split —
+the local runner is *not* the one CI would run. Find a defect that is green on
+3.14 and red on 3.12, or vice versa; the record already contains one
+(`dataclasses.replace` raising different types), and it went undetected for
+40 CI runs.
+
+**SOURCE** `fix_plan.md:698-709` · `fix_plan.md:1473-1482` ·
+`fix_plan.md:12205-12231`.
+
+---
+
+### V-D06 · THE E16.7 WITNESS IS UNVESTED, AND ITS TRIGGER IS READ THREE WAYS
+
+**WHAT IT IS** E16.7(3) requires *"at first production deployment — the first
+time Libration stands between a real person and harm — a named external human
+witness … not the founder, not under the company's keys."* §18's table shows
+that row **⚠ pre-trigger**. The constitution attaches a hard consequence:
+**"a trigger passed unvested is a witness P0"** — and inside a campaign, a
+P0 pauses the campaign.
+
+**The trigger has been read three different ways across the record, and they
+are not the same moment:**
+
+1. **Shadow** — F-003's original trigger (`ARCHITECTURE.md:1857,1859`).
+2. **The Phase-1 signing-key ceremony** — D-048.4 seated the *class* (a senior
+   technical peer under NDA) *before* the ceremony, because the item-3
+   second-control need arrives there.
+3. **The first real member datum** — the two-gate deploy reading
+   (`DEPLOY_RUNBOOK.md:20-50`), which says Gate A (fictional-data staging,
+   production-grade infra, real spend, real TLS) **likely does not trigger it**.
+
+**A live inconsistency, additionally:** `ARCHITECTURE.md:1858` lists
+*"Executor for `1_Truth/` named"* as owed at first paying institution with the
+same P0 clause, while `3_Engineering.md` §18 still shows that row
+`⚠ pre-trigger`. Consistent (the trigger has not fired), but both lines must
+be read together.
+
+**WHY IT IS OPEN** **The founder has not ruled the reading.** The runbook
+surfaces it and explicitly does not decide it, and names the consequence: if
+he rules the stricter reading, **the witness seat becomes item 0 of the
+hands-list and everything below waits on it.**
+
+**ATTACK** This is the highest-leverage governance finding available. Argue
+the stricter reading at full strength: a deploy is a deploy; the clause says
+"first production deployment" *before* it explains itself; and the second
+control exists precisely because a solo founder's first live system is when a
+mistake is cheapest to make and hardest to see. If you can show a plausible
+harm path from Gate A — real spend, real TLS, real DNS, a real AWS account
+under one person's keys, with an unwitnessed sole operator — the reading is
+wrong and the seat is owed now.
+
+**SOURCE** `3_Engineering.md` E16.7 (L573-575), §18 (L1789-1790) ·
+`ARCHITECTURE.md:1857-1859` · `DEPLOY_RUNBOOK.md:20-55` ·
+`DECISIONS.md` D-048.4 · Book IV F-P21, F-A05.
+
+---
+
+### V-D07 · THE UNTOUCHED 95% IS SILENCE, NOT A PASS
+
+**WHAT IT IS** The vacuous-witness hunt mutated **~5% of tests, chosen by
+covenant weight.** 71 of 74 hunts came back RED — the suite is genuinely
+strong in the families that were probed. **The untouched families are named
+in the report and are not evidence of anything.**
+
+**WHY IT IS OPEN** Cost. The sweep was ~5% by deliberate choice.
+
+**ATTACK** Pick a family the hunt did not touch and run the same discipline:
+delete the exact production line a guard's own name claims to hold. **The
+repo's own record contains one that survived a full oracle**: twelve triggers
+downgraded `ENABLE ALWAYS` → `ENABLE` in migration 0006 and eleven others,
+and **the FULL ORACLE returned GREEN** (`test_schema_immutability.py:229-240`).
+That class is documented, not closed.
+
+**SOURCE** `fix_plan.md:1113-1116` · `test_schema_immutability.py:229-240`.
+
+---
+
+### V-D08 · THE TRIPWIRE LEXICON IS AN ENUMERABLE PHRASE LIST, IN TWO LANGUAGES
+
+**WHAT IT IS** `intake/tripwire.py:16` — `TRIPWIRE_VERSION = "v1.5"`. Its own
+docstring: *"Gating leaks BY CONSTRUCTION: it covers the inflections listed
+and no others, so this list is never 'done' — it widens at every touch, and a
+cheap recall gain always beats carrying a known miss."* **English + Spanish
+only.** The file records a real regression: deleting bare `"shooting"` to kill
+"shooting a video" **silently killed recall on "there is a shooting in the
+student union."**
+
+**WHY IT IS OPEN** It is the deterministic floor beneath the model, and §5.1a
+is explicit that *"the tripwire is one input, not the whole floor"* — there is
+also an always-present affirmative "Is this an emergency?" control on every
+intake surface, and a `stop_reason: refusal` routes **toward** the emergency
+screen.
+
+**ATTACK** The phrase list is readable from source. Construct emergency
+reports that evade it in EN/ES ("someone's got a gun out", "he's firing",
+"can't breathe in here"), and in any third language — **there is no
+life-safety tripwire in any language but English and Spanish.** Then measure
+what the compensating controls actually catch: does the affirmative control
+render on every surface? Does the LEP-tier flooring work? Registry seed 25
+commits to *"campus top-3 languages minimum"*.
+
+**SOURCE** `packages/spine/intake/tripwire.py:16-37` ·
+`ARCHITECTURE.md:276-278`.
+
+---
+
+## §2 · THE FOUNDER'S OPEN QUEUE — rulings owed
+
+*Nothing below is a defect. Each is a decision the machine refused to make.
+Under Book VI §2 a finding that collides with one of these is a FORK filed for
+him, not a defect — but the fact that it is open is itself attackable: several
+of these have been open for weeks while the machine grew around them.*
+
+---
+
+### V-F01 · The two-gate deploy reading
+
+See **V-D06**. Owed **before Gate A executes**.
+
+### V-F02 · The 824-or-848 question
+
+Two derived strata — `u6.clarify_under_danger` (12) and `u5.structural_skip`
+(12) — were ruled into the machine **2026-08-14, after D-058 sealed the
+allocation on 2026-07-28**, and are deliberately kept OUT of the 824. Fold
+them per the expansion rule, or keep them out.
+**ATTACK** Two zero-tolerance strata sit outside the headline number. Any
+report quoting "824" is quoting a number that does not cover them.
+**SOURCE** `corpus_harness.py:181-184` · `fix_plan.md:645-647`.
+
+### V-F03 · The zero-tolerance cross-map is the build's own
+
+`corpus_harness.py:194-201`, verbatim: *"**ZERO TOLERANCE, AND THE MAPPING IS
+FLAGGED AS MINE.** … the merger ratified both halves without publishing the
+cross-map between them. This is that cross-map, drawn by the accountable hand
+… it is the one place in this file where a ratified word had to be pointed at
+a ratified stratum by a judgment nobody has ruled. Flagged for his eye."*
+AC-6 names classes by **RISK**; the corpus is per-**STEP**.
+**ATTACK** Find a class AC-6 names at 100% whose mapped stratum is at zero, or
+whose mapping is arguable.
+
+### V-F04 · A structural-skip CAUSE WORD
+
+All nine existing `cause` literals mean *failed* or *blocked*.
+`not_dispatched` + `failure_kind` is the nearest honest pair, **not the right
+word**. P-4 ruled the pair SUFFICIENT — and the ledger still names the word as
+his. **SOURCE** `fix_plan.md:206-208` · `PROMPTS_RATIFICATION.md:1133-1153`.
+
+### V-F05 · Whether an ABSTAINED U4 reads as "not in danger"
+
+Today it does. **The house precedent points the other way** — `None` means
+ASK A HUMAN, never *no*. P-3 ruled the narrow reading; the counter-argument is
+still recorded as still-his in the ledger **after** the ruling.
+**ATTACK** Either the banner is stale or the ruling is narrower than it reads.
+Worth a finding either way. **SOURCE** `fix_plan.md:206-210` ·
+`PROMPTS_RATIFICATION.md:1109-1127` · Book IV F-W16.
+
+### V-F06 · Whether a human-act literal may EVER carry a machine actor
+
+Today's line — invention refused, declaration folded — is **pinned by witness
+4b until he rules**. `fold.py:45-59` carries it as `⚑ HIS, NOT MINE`.
+
+### V-F07 · `claim.ratified` / `protect.obligation_discharged` — named human acts with no producer
+
+Two literals in the closed taxonomy that nothing writes. The derivation tooth
+**reds the day one is wired**. *"seating them here would assert law over a
+payload shape nobody has specified."* **SOURCE** `store/fold.py:45-59`.
+
+### V-F08 · The OVERFLOW branch's un-sealed re-admission
+
+`0102_the_re_admission_gets_its_word.sql:77-102` — `⚑ A RE-ADMISSION THAT
+OVERFLOWS SEALS NOTHING, AND THAT IS A FLAG, NOT A DESIGN.` Two lawful closes
+named, neither invented: widen 0002's card-free namespaces, or seal inside the
+drain's transaction that mints the card. **Pinned by a test that reds the day
+it changes.**
+
+### V-F09 · The quarantine's human sentences
+
+Every HUMAN sentence on the quarantine card is the build's, listed in §11-A42
+for his hand (`Quarantine.tsx:62-69` — `⚑ FLAGGED, NOT SMUGGLED`). Six
+unratified sentences **on a destruction surface.**
+
+### V-F10 · A45 — all seven templates, eight flags, nine questions
+
+**The sheet has not returned.** No `⚡ RETURNED AND FULLY RULED` header exists.
+All 7 rows are `BUILD_AUTHORED` with NULL cites; F-A…F-H all outstanding;
+Q1–Q9 all outstanding. **Consequence, by A45's own law 4 (stricter than
+A44's): a shape he has not ruled sends NOTHING** — the card is refused at the
+draft rather than getting the generic line it gets today.
+**SOURCE** `A45_NOTICE_TEMPLATES.md` whole · `crucible/BOOK_IV` F-W26.
+
+### V-F11 · A44's carried-open four
+
+**F-A** the reporter sentence has no home yet (+ `Entry.tsx:50`'s minted
+`withheld · ` prefix, build-authored, in no register, in a third file) ·
+**F-B** §11-A28 (what the cap is and where it is read) and §11-A31's **layout**
+half · **F-C** two sentences in no designed face — *"the case room's failure
+sentence and its empty sentence are LOUDER than every sibling state on the
+console"* · **F-D** §5.3's DRAFT WELL (see V-U01).
+Plus A44's own docket: **§11-A32's five + the seventh fallback**
+(*the switch was refused ({status})*, which A43's six-member fallback class
+never measured).
+
+### V-F12 · The `/escalations` unauthenticated person-data question + §11-A26 placement
+
+Flagged in-code, decided nowhere. `/escalations` is **the one console read
+that names a person** (`member_ref`), and it is now gated (R3) — but the
+placement question and the broader posture stay his.
+
+### V-F13 · γ-D2 — person-data vs loudness in logs
+
+The P2-2 refusal logs `member_ref`s at ERROR — **the exact field C2-3 gated on
+the wire now flows to an ungated log sink with no retention clock.** Cheap
+alternative: log notice_id + count. *"The covenant wants the person visible;
+pii-discipline wants person-data out of logs. His call."*
+
+### V-F14 · The harmed person's clock
+
+A harmed person's restore-reach task opens **ORDINARY** today (`high_need` is
+False by construction in `mint_correction_audience`) — under R5's split clock
+that means the **ALL-LAPSED (slower)** clock for confession tasks. Measured,
+not ruled. *"If a harmed person should get the EARLIEST clock, say so and it
+is one ruled line."*
+
+### V-F15 · Restore-reach's seven flags
+
+Still open in the queue, notably: **(2) a WIRE-REFUSED send is invisible to
+restore-reach** — no accept → no clock → no task — *"the machine knows
+instantly and tells no one"*; **(4) the high-need "page" is a MARK** — no
+paging channel exists anywhere, measured; **(5)** a hard-failed SMS still
+waits the full 30; **(7)** whose time is spent — an operator's (built) or the
+person's.
+
+### V-F16 · Q-36 — should a `phone_matched` verification tier exist?
+
+Not ruled either way. Inbound SMS enters as `unverified` with the phone-match
+as **provenance**. Recommendation on record: yes, **once Twilio signature
+validation lands** — before that, no.
+
+### V-F17 · Q-28 — bot-filtering's N, or stop counting
+
+`fetch_count` is **NOT reach** until this is ruled. iOS/Google Messages fetch
+link previews **on receipt**, before a human touches the screen. The inverse
+is worse: a prefetch fills `first_fetched_at` for a high-need resident who
+never looked, and a future unreached-escalation consumer **skips them**.
+Recommendation on record: name N, or rule that the honest answer is to stop
+counting.
+
+### V-F18 · The F1 / F2 / A31 mechanical batch — FREEZES OPEN (D-087a)
+
+Per D-087a, this batch **freezes open into Book V** rather than draining
+before the crucible:
+
+- **F1 · the volume leak, ~95% cured.** `evals/statespec_shards.py`'s sweep
+  still lacks `-v` — **~178MB orphaned per green run, measured**, growing +4
+  volumes per green run. The file is **CONSTITUTION-EMBEDDED**; the close is a
+  **one-line `3_Engineering.md` amendment, verbatim-ready, HIS HAND.**
+- **F2 · the drift guard pins COHERENCE, not AUTHORSHIP.** Editing sheet +
+  module in one act is green. Adding the sheet to `check_pins`' CANONICAL list
+  is one line — **his call, because it makes the sheet ceremony-bound.**
+  **ATTACK: this is a real hole. A single actor who edits both the ratified
+  sheet and the module that mirrors it, in one commit, passes the guard.** The
+  guard proves the two agree; it does not prove either is his.
+- **A31 · §11-A31's layout half.** The wording half closed at A44 after two
+  months; **the layout half is explicitly open.**
+
+**SOURCE** `fix_plan.md:613-624` · `fix_plan.md:549-551` ·
+`fix_plan.md:516-518` · `A44_PANEL_SENTENCES_2.md:9-10`.
+
+---
+
+## §3 · THE UNBUILT — named, not built
+
+---
+
+### V-U01 · THE WIRE STILL CARRIES ONE LITERAL, WHATEVER THE NOTICE SAYS
+
+> **✅ CLOSED 2026-08-20 — D-102 (PR #10, `0cef86b`): `_drive_queued` sources
+> subject and body FROM THE SIGNED ARTIFACT, recomputes the hash at the wire
+> or refuses, appends the per-person link outside the signed bytes; the
+> founder-item literal is dead and a grep witness keeps it dead. The text
+> below is kept as the record of the gap while it was open.**
+
+**⚠ A CORRECTION THIS BOOK MAKES ABOUT ITSELF, BEFORE ANYTHING ELSE.** The
+measurement that opened this arc — *"`spine.notices` has 13 columns and not one
+is text a person reads"*, driven end to end against a live database on
+2026-08-17 — **is now superseded.** Migration `0103` added
+`template_release`, `template_id`, `template_slots` (`:357-359`), and
+`notify/templates.py::render_body` renders them to the exact bytes a member
+reads. **Cite the 13-column measurement as history, never as current state.**
+It is left here rather than deleted because the stale-measurement class is one
+this repo has paid for repeatedly (V-V10), and a gap list that quietly updates
+itself is worth less than one that shows its own correction.
+
+**WHAT IS STILL TRUE, and it is the half that matters.** The wire has **ONE
+call site** (`notify/send.py:627-633`) and it still sends a literal:
+
+> `Campus notice from your institution: {base}/n/{page_token}`
+
+**`send.py` does not call `render_body`** (grepped). So the two consequences
+stand unchanged:
+
+- **A CRITICAL EVACUATION and a ROUTINE notice are BYTE-IDENTICAL on the
+  wire.** The drawn evacuation copy has no path to a handset.
+- **A CONFESSION is BYTE-IDENTICAL to the notice it corrects.**
+  `harm_correction` selects the lineage, the cascade and the safety floor — it
+  has **never touched the words.**
+
+And the store cannot help, because **all seven templates are `BUILD_AUTHORED`
+with NULL cites and `render_body` REFUSES them** — not warns, refuses (V-F10).
+The member's page still says, in its own voice, that the notice's content is
+not published there. So: a named human signs, the machine reaches a real
+person's phone, and **the person is told only THAT they were told something.**
+The covenant's WHO and WHETHER are provable to the byte; **the WHAT still does
+not reach anyone.**
+
+**WHY IT IS OPEN** D-086 ruled the arc in three pieces. **Piece 1 (the
+template store) has landed — with all seven templates unratified and
+unsendable.** Pieces 2 (content into the binding, and `run_send` sourcing the
+wire text from the same signed artifact) and 3 (the read + the well) are
+unbuilt.
+
+**ATTACK** Attack the *sequencing*: the system can sign, dispatch, prove, and
+seal a notice whose content does not exist. Every proof property in §5.7 holds
+over a notice with no words. Is that a coherent state for a covenant machine
+to have been in for months? And attack the **draft well**: `CaseRoom.tsx:301`
+says *"YOU APPROVE WHAT YOU ARE LOOKING AT"* while the operator looks at a
+count, an owner, an expiry and a state.
+
+**SOURCE** `fix_plan.md:388-432` · `A45_NOTICE_TEMPLATES.md:53-80` ·
+`A44_PANEL_SENTENCES_2.md:546-557` (F-D).
+
+---
+
+### V-U02 · A SIGNED NOTICE'S WORDS CAN MOVE UNDER ITS OWN SIGNATURE
+
+> **✅ CLOSED 2026-08-20 — D-102 (PR #10, `0cef86b`): 0106's ENABLE ALWAYS
+> trigger freezes the four content columns AND the approval pointer after
+> approval (a re-point is refused as "a forged seal made of two real ones";
+> clear-to-NULL stays the lawful invalidation); a fourth wire refusal (the
+> belt) pins the artifact's content to the notice's own frozen columns. The
+> door's ONE ACCEPTED RESIDUAL is the next entry, V-U02a. The text below is
+> kept as the record of the gap while it was open.**
+
+**WHAT IT IS** `notify/compose.py:30-43`, `⚑`, verbatim (current text, read at
+this tip):
+
+> **⚑ HALF OF THAT PARAGRAPH IS NOW OUT OF DATE, AND THE HALF THAT MATTERS IS
+> NOT.** As of 0103 and D-086 piece 1, `spine.notices` DOES carry content — as
+> `(template_release, template_id, template_slots)` … **What has NOT changed
+> is this module's artifact:** `rendering_artifact` still binds count, criteria
+> trace and sample and NOT the content, so §5.6's *"any change to CONTENT after
+> approval invalidates it"* still cannot break `artifact_hash`. That is D-086
+> piece 2 … because `spine.notices` is UPDATE-able and **today nothing stops a
+> signed notice's slots from moving under its own signature.**
+
+**WHY IT IS OPEN** D-086 piece 2, ruled and unbuilt.
+
+**ATTACK** **This is the highest-severity live finding in the notify
+subsystem, and piece 1's landing made it sharper rather than softer.** Before
+0103 the content did not exist, so the unenforceability was theoretical. Now
+`template_slots` is a real, editable, member-facing surface **inside a signed
+row**, and `artifact_hash` does not cover it. Drive it: sign a notice, UPDATE
+its slots, confirm the signature still verifies, confirm nothing in the
+approval chain notices. Then check whether the immutability-after-approval
+rule D-086 piece 2 names exists anywhere yet. (It does not.)
+
+**SOURCE** `packages/spine/notify/compose.py:30-43` ·
+`db/migrations/0103_*.sql:357-359` · `fix_plan.md:372-378`.
+
+---
+
+### V-U02a · THE CARD-SCOPE GAP — AN AUDIENCE CAN BE SWAPPED UNDER BYTE-IDENTICAL CONTENT (OPEN)
+
+**WHAT IT IS** Named by the piece-2 door at its CONFIRM (PR #10, verdict
+in-body, 2026-08-20) and accepted as a residual, not cured: `spine.approvals`
+is CARD-scoped (0006) while a notice is per-`audience_idx`. A trigger-
+bypassing actor (DDL or superuser — outside every `ENABLE ALWAYS` guard's
+model) re-pointing a signed notice between two notices whose FOUR content
+fields are byte-identical can swap the sealed AUDIENCE pre-dispatch; the wire
+bytes stay the signed bytes by construction, so what the operator read and
+what the phone carries cannot differ — what moves is WHO receives it.
+
+**WHY IT STAYED OPEN** The door's three measured reasons: the actor is
+already past every at-rest guard and holds a strictly shorter path (direct
+`delivery_projections` writes); a wire card-limb would not close intra-card
+swaps (two approvals on the same card pass a card check); D-086 clause (2)'s
+property holds inside the residual.
+
+**THE HONEST CLOSE** `approvals` gains `notice_id` (or the composite FK) —
+schema work with its own witnesses, docketed in fix_plan at D-102. Until then
+the compensating guards stand: the hash seals every artifact; the belt pins
+content; post-dispatch swaps are inert (audience materialized).
+
+### V-U03 · THE DOUBT-EXPANSION CEILING CONSUMES NOTHING — AUDIENCE EXPANSION IS UNCAPPED
+
+**WHAT IT IS** Two ratified §5.6 thresholds are declared-absent and consumed
+by nothing. `criteria/people.py:786-798`:
+
+- `NO_MAGNITUDE_SEEDS` — the B-2 living-audience guard that would consume it
+  *"is §5.5 machinery and is **unbuilt**"*. (GROUNDWORK §7d row 6: >5% or >25
+  members parks.)
+- `NO_DOUBT_EXPANSION_CEILING` — *"nothing in this engine measures an
+  expansion against a tenant population; §5.6 states the ceiling as a check on
+  the RESOLVED SET before send, and that machinery is **unbuilt**"*.
+  (GROUNDWORK §7d row 9: **10% of tenant population**.)
+
+Confirmed at the consumer: `notify/draft.py:165-166` and `:8`.
+
+**WHY IT IS OPEN** Unbuilt by declaration; the absences are **sealed as
+self-describing declarations** so an immutable row can never claim they were
+consumed.
+
+**ATTACK** **§5.6's stated guarantee is that "campus-wide reach is never
+reachable by rule composition alone." Today nothing enforces it.** Construct a
+graph release where a doubt margin composes to the whole campus and confirm
+nothing parks it. Then check the near-miss the record already documents:
+`expand.py:465-477` — *"THIS IS NOT §5.6's 'DOUBT-EXPANSION CEILING' …
+Under the law's name they …"* — an unrelated cap was almost filed under the
+ratified ceiling's name.
+
+**SOURCE** `packages/spine/criteria/people.py:786-798` ·
+`packages/spine/notify/draft.py:8`, `:165-166` ·
+`packages/spine/criteria/expand.py:465-477`.
+
+---
+
+### V-U04 · DESTROYED MEMBER REPORTS SIT IN A TABLE WITH THREE WRITERS AND — UNTIL C4-3 — ZERO READERS
+
+**WHAT IT IS** `0100_the_overflow_column_learns_the_founders_sms.sql:64-87`
+carries a `§11-CLASS FLAG`: *"Measured 2026-08-14: `spine.staging_quarantine`
+has exactly **THREE WRITERS** … and **ZERO READERS** — no query, no view, no
+console projection, no API route anywhere in `packages/` or `web/` reads it …
+So **destroyed-but-recoverable member reports sit in a table no surface can
+open.**"* And: they were *"filed under 'queue row names no usable
+source_channel' — a reason that is **FALSE about every one of them**."*
+
+C4-3 built the read surface and the human re-admit. **The migration's flag
+text was not updated**, and two residuals remain: the OVERFLOW branch seals
+nothing (V-F08), and `0101`'s own flag records what it costs: *"the sealed
+chain will show a `report.received` whose actor is the REPORTER, and **nothing
+in the chain will say a named operator chose to put it back**"* — cured for the
+normal path by `quarantine.readmitted` (C5-7), open on the overflow path.
+
+**WHY IT IS OPEN** Partly cured; the residuals are ruled or flagged.
+
+**ATTACK** The live P1 that produced this was real: **a member's emergency
+report — *"There is smoke in the east stairwell"* — was destroyed**, the
+surface told the person *"received"*, and it never landed. Attack whether the
+cure is total: are there other paths where a report commits and its seal
+quarantines, or vice versa? The record contains one such class already (an
+`intake.py` reporter default passing **whitespace** as truthy, so a member's
+report would COMMIT while its `report.received` seal quarantined **forever**).
+
+**SOURCE** `db/migrations/0100_*.sql:64-87` · `0101_*.sql:51-70` ·
+`fix_plan.md:1040-1087` · `fix_plan.md:281-294`.
+
+---
+
+### V-U05 · NO PAGER IS WIRED ANYWHERE
+
+**WHAT IT IS** `store/fold.py:102-115`, `⚑`, verbatim: *"This docstring used
+to claim reconciliation, and the F5 door measured that no path exists:
+`paged_at` stays NULL (**no pager is wired to this process**) … a
+fold-quarantined row is PRESERVED and VISIBLE and terminal at the surface: an
+operator can read it and judge it, **and has no act to perform on it**."*
+Independently: restore-reach flag (4) — *"the high-need 'page' is a MARK (no
+paging channel exists anywhere — measured; §8.4 promises honest visibility,
+never a pretended NOC)."*
+
+**WHY IT IS OPEN** OWED, named. The reconciliation path — the pager wire plus
+a route by which a named human can re-stage a refused human-act row with its
+actor supplied — is docketed with **who may attribute an act after the fact
+named as a ruling.**
+
+**ATTACK** Every "and pages" in the architecture is currently a mark on a row.
+Enumerate them and check which surfaces claim otherwise.
+
+**SOURCE** `packages/spine/store/fold.py:102-115` · `fix_plan.md:10993-10995`
+· `fix_plan.md:303-309`.
+
+---
+
+### V-U06 · `outcome_ambiguous` PERSONS NEVER GET A CLOCK OR A HUMAN
+
+**WHAT IT IS** `notify/restore_reach.py:63-68`, verbatim: *"`outcome_ambiguous`
+is deliberately NOT dead (canon resends on ambiguity); a person whose only row
+is ambiguous **has no accept moment and so no clock** — **that gap is the
+wire-refusal gap one state over, it is NOT ruled, and it is flagged rather
+than cured here.**"*
+
+And beside it, `:55-62`: *"**the ratified SMS 30-minute window now governs no
+reachable row.** … The 30 stays ratified and stays read (a missing row still
+refuses); it simply has nothing left to time."*
+
+**WHY IT IS OPEN** Unruled.
+
+**ATTACK** The last inch is the covenant's sharpest promise. Two classes of
+person fall out of it silently: a wire-refused send (V-F15 flag 2) and an
+ambiguous outcome. Drive both and show what a named human sees. (Answer:
+nothing.)
+
+**SOURCE** `packages/spine/notify/restore_reach.py:55-68`.
+
+---
+
+### V-U07 · SEC-5 IS OPEN, AND THE PRIORITY ORDER CONCENTRATES THE ATTACK
+
+**WHAT IT IS** `intake/damper.py:31-41`, verbatim: *"**SEC-5 REMAINS OPEN.**
+The law's rate-limit clause names two targets: `unverified` intake AND
+**safety-desk handoff issuance**. Only the first is damped here. The §5.8
+handoff is unbuilt … leg 5's priority ordering CONCENTRATES that attack: a
+flood seeded with emergency words drains first and becomes handoffs first."*
+
+**WHY IT IS OPEN** The handoff is unbuilt.
+
+**ATTACK** **Seed a flood with tripwire words and you are fast-tracked to the
+human desk.** This is the most directly exploitable design property found in
+the sweep. Combine with V-D08: the lexicon is enumerable from source.
+
+**SOURCE** `packages/spine/intake/damper.py:31-41`.
+
+---
+
+### V-U08 · UNBOUNDED QUEUE GROWTH, KNOWN AND UNALARMED
+
+**WHAT IT IS** `damper.py:43-49`: *"the backlog clears only while arrivals stay
+UNDER the cap. Above it the queue grows without bound and the surface's 'it
+will be picked up' stops being true — that threshold is precisely what leg 4's
+Registry-seeded alarm exists to catch … Until the founder ratifies the number,
+the age is observable and the condition is written down; it is not pretended
+away."* Legs 1 (content-keyed near-dup throttle) and 4 (queue-age alarm) are
+both unbuilt; the seed is parked as **Q-6**.
+
+**ATTACK** Sustained arrivals above the cap. The surface tells a person *"it
+will be picked up."*
+
+**SOURCE** `packages/spine/intake/damper.py:43-67`.
+
+---
+
+### V-U09 · The other unbuilt, in one list
+
+Each is named-and-not-built in the source or in canon. None is hidden.
+
+| Item | Where | Note |
+|---|---|---|
+| **Perception** | `ARCHITECTURE.md:83-84,1860` | schema headroom only; a founder gate |
+| **All §5.10 H-seams** | `ARCHITECTURE.md:1466-1589` | H-8 federation NOT built · H-10 actuation defined, never activated · H-13 `agent_work_order` defined, never activated · H-15/H-17 reserved/dormant |
+| **The assignment recommendation engine** | `ARCHITECTURE.md:351-352` | "recorded, not built" |
+| **The `notice-within-policy` template rung** | `ARCHITECTURE.md:737-743` | "designed for, not enabled" |
+| **Auto-merge (U5), U6 template automation, U1 disposition automation** | `ARCHITECTURE.md:262-263,258` | all "later ladder rung" |
+| **Per-person rate limiting on reports** | `ARCHITECTURE.md:206-209` | "its machinery is not yet built" — deliberate |
+| **The witnessed checkpoint log** | `ARCHITECTURE.md:1140-1147` | a **Phase-3 activation constraint**; mechanism unselected. **X-5's honest limit: this store is split-view-resistant only across holders who compare checkpoints** |
+| **The Judge-Agent charter** | `ARCHITECTURE.md:1860` | "written before any person-judging feature" |
+| **§5.5 step 2's doubt DECISION** | `criteria/people.py:68,112` | "step 2 is unbuilt, so this marks and does not act" |
+| **The production migration runner** | `Dockerfile:106-114` | "a separate, gated release act **that does not exist yet**" — there is no `db/` in the image |
+| **The per-card export** | `fix_plan.md:3861-3866` | needs a Merkle consistency proof that does not exist |
+| **A standing container/disk reaper** | `fix_plan.md:946-950` | Docker's VM disk silently reached **740 GB** on one session's test containers; the gate watched the code and nothing watched the machine |
+| **`uses_route` / `uses_service`** | `fix_plan.md:5618-5619` | two ratified edge types received by NOTHING |
+| **TRV-1's reconciler** | `fix_plan.md:648-650` | a law with a function and no production caller |
+| **E10.6's SEE half** | `fix_plan.md:6481-6482` | *"the commit said the promise 'is enforced' — only REVOCABLE is"* |
+| **The intake worker at Gate A** | `DEPLOY_RUNBOOK.md:348` | deferred; *"required the day real intake arrives"* |
+
+---
+
+## §4 · THE MEASURED HOLES — known and not cured
+
+---
+
+### V-M01 · The $200/mo spend ceiling has a documented bypass
+
+`understand/spend.py:54-58`: *"**The one escape, FLAGGED not built:** the
+trigger fires on UPDATE, so a **DELETE + re-INSERT would reset the row to
+version 1 with new rates**. `send_policy` has no insert-only covenant (unlike
+`spine.releases`), and adding one is a schema act with its own door."*
+**ATTACK** Combine with the fact that the ceiling assumes **one paying
+campus** (`0080:40`, docketed). And with `_month_window` (`spend.py:65-77`),
+whose tz-awareness check is an `assert` — **which vanishes under `python -O`**,
+silently mis-bucketing month boundaries.
+
+### V-M02 · A bcrypt-skip timing oracle, scoped rather than fixed
+
+`api/session.py:548-559`: *"`crypt()` runs only for a row that already matched
+handle+active, so an **unknown handle skips bcrypt and answers ~6-10ms
+faster**: the *latency* still distinguishes a real seat from a phantom … which
+is why the fix is this honest scope + the flag (§11) rather than constant-work
+bolted onto a doomed path. **THE FLAG THE CUTOVER MUST CARRY: SSO must not
+reintroduce a skip-work-on-unknown-subject timing oracle.**"*
+
+### V-M03 · Any tenant-less session can read AND WRITE global freeze episodes
+
+`db/apply_harness.py:115-133`: the fail-closed law *"no context sees NOTHING"*
+has **exactly ONE exception in the system: a connection that has set no tenant
+can read the GLOBAL episodes, and write them."* And: *"this policy lets ANY
+campus's session INSERT a tenant-NULL episode — a platform-freeze record
+naming whoever it likes."*
+**ATTACK** Freeze-log forgery across tenants, on the record of the gravest
+switch in the system.
+
+### V-M04 · The one console read that names a person runs unbound by RLS
+
+`console/escalation_read.py:57-58`: *"The application connects as `postgres` —
+`rolsuper`/`rolbypassrls` — so RLS does not bind and the
+`WHERE tenant_id = %s` is the whole belt."*
+**ATTACK** A missing predicate on **any** statement in this module is a
+cross-tenant person-data leak with no second belt. The cross-tenant witness
+exists (F1's cure seeds a genuine second campus, "Rival College"), but it
+covers this module — sweep the siblings.
+
+### V-M05 · The card export is not aggregate-only
+
+`console/escalation_read.py:80-82`: *"the export among them is NOT
+aggregate-only — its verbatim payloads can carry refs; its route flags it and
+the founder's queue carries the question."* It is now gated behind
+`require_operator` (C2-3), and the E10.6 affected-person path stays a **future
+lawful door** — *"the gate must never become the reason a harmed person cannot
+see their own case."*
+
+### V-M06 · FX-7's onset arithmetic is OPEN
+
+The 5-second degraded promise. **Mechanism ② is cured; arithmetic ① is not.**
+Measured, breaker CLOSED: a healthy U1 at 1.0s then blackhole = **5.114s**; at
+2.0s = **6.102s**. The floor breaks at any healthy-U1 latency above **~0.9s**
+— and §5.1 budgets a step at 10s-p95, so *"a one-second U1 is not adversarial,
+it is ordinary."* And **AC-5's literal scenario is worse**: measured that way
+the onset card takes **9.097s**, because the healthy period's own banked
+successes hold the breaker shut. **"The card AC-5's last sentence exists to
+protect is the one that waits longest."**
+**Cure needed:** an onset-sensitive breaker trigger (consecutive failures
+beside the rolling rate) **or a per-card deadline** — three rounds at 4s is
+12s against a 5s promise.
+**SOURCE** `DECISIONS.md` D-082.
+
+### V-M07 · Stranded cards have no reaper
+
+`understand/pipeline.py:1100-1108`: a dirty prompt built in round 2 or 3
+raises mid-pass and **strands the card in `understanding`** — off its start
+state, **absent from the §5.1a floor queue**. Docketed as the third door's
+P2-1. And separately, §5.7's own sentence names a **reaper and a dead-letter**
+that do not exist: *"a stuck claim is a notification that silently never goes
+out."*
+
+### V-M08 · Confession throughput is one at a time, globally, with an unbounded wait
+
+`notify/confession.py:590` — `ponytail:` *"ONE COARSE LOCK — every in-process
+confession serialises"*; `:921` — *"this WAITS (`pg_advisory_lock`), it does
+not TRY"*.
+
+### V-M09 · O(chain) memory per ledger read
+
+`console/ledger.py:96` — `ponytail:` *"the whole tenant chain, in memory, per
+ledger read."* Unbounded as the chain grows.
+
+### V-M10 · An edge naming no relation is followed regardless of filter
+
+`criteria/expand.py:257-259` — the C5-9 ruling's implementation. It is
+**deliberate** and inclusion-biased, and it is an audience over-inclusion
+vector.
+**ATTACK** Construct a release where unnamed adjacency composes widely, and
+combine with V-U03 (no ceiling). This is the pair.
+
+### V-M11 · The freshness law's other half
+
+`member_contacts` still permits `as_of > mirrored_at`; 0072 built only the
+`now()` half of 0050's freshness law. Docketed to the next migration.
+
+### V-M12 · A dead duplicate of `assert_active_card`, deliberately not removed
+
+`people.py:350-353` — annotated, docketed, **left in place**: *"deleting a
+production line is not a test-hardening arc's to make — owed its own arc +
+door."*
+
+### V-M13 · The anti-locating CHECK-violation leak
+
+Measured 2026-08-05: a `CheckViolation` on `spine.memberships` surfaces
+`DETAIL: Failing row contains (…, AB1234, aspen-hall-3F, residence, …)` in
+**both** the psycopg client error **and the PostgreSQL server log** — the
+person↔place pair §5.5 forbids, assembled in a log line outside the guarded
+engine. **The pair is INHERENT to the mirror table, so no schema change
+removes it.** The lawful cure is a guarded writer, and **there is no Python
+writer to these tables today** — so building the sanitizer now would be a
+mechanism with no consumer.
+
+---
+
+## §5 · THE VERIFICATION GAPS — where the proof is thinner than it reads
+
+---
+
+### V-V01 · Four test functions with no assertion node at all
+
+AST-verified:
+
+| file:line | test | verdict |
+|---|---|---|
+| `test_assignment.py:156` | `test_A_DEADLINE_ALREADY_PAST_AT_ASSIGNMENT_TIME_IS_LAWFUL` | **genuinely vacuous-shaped** — two bare `self._assign(...)` calls; passes iff nothing raises. **If `_assign` ever silently no-ops, this is green forever.** |
+| `test_schema_immutability.py:209` | `test_the_PROBE_ACTUALLY_EXERCISES_THE_LAW_AND_NOT_A_DEAD_SESSION` | deliberate — it *is* the anti-vacuity discriminator. Note the irony: **the anti-vacuity test is itself assertion-free.** |
+| `test_freeze.py:157` | `test_a_bare_sql_flip_without_a_named_human_is_REFUSED` | real; assertions live in a helper, AST-invisible |
+| `test_console_design.py:737` | `test_no_console_act_commits_on_an_INLINED_setTimeout_literal` | real; `self.fail(...)` in a loop, AST-invisible |
+
+### V-V02 · Test-count density anomalies
+
+`test_full_loop_rehearsal.py` — **1 test / 881 lines.** `test_walk_join.py` —
+**1 test / 359 lines.** `test_migrations.py` — 10 / 1,581. `test_living_loop.py`
+— 14 / 1,778. `test_console_panel_sentences.py` — 9 / 844.
+**ATTACK** A single monolithic witness that walks an entire loop is a great
+integration test and a terrible isolation test. Mutate one production line
+inside the walk and see whether the failure names it.
+
+### V-V03 · The gate cannot prove tests RAN
+
+`run_evals.py` reports `✓ pass` from a subprocess **exit code**, and
+`python3 -m unittest discover` **exits 0 when it discovers ZERO tests** — so a
+broken discovery path would read GREEN. Nothing is wrong today; **the gate
+simply cannot prove tests ran.** The cure home is the gate command itself,
+which is **anchor-branch** (rides the constitution's embedded §22 block).
+
+### V-V04 · Runtime-bound tests are invisible to every source scan
+
+`evals/statespec_shards.py:181-183` — `setattr(cls, "test_x", fn)` and
+`type("D", (TestCase,), {...})` bind a runnable at RUNTIME; *"no source
+analysis will ever see it — the DISCLOSED ceiling, not a half-guard."*
+Mirrored at `test_suite_integrity.py:23,148,167,351`.
+**ATTACK** **An adversarial contributor can hide a deleted test behind a
+runtime binding.** Try it.
+
+### V-V05 · Two test-count numbers nobody reconciles
+
+`evals/run_evals.py:56-59` claims *"the same 968 tests."* The tree contains
+**1,479 `def test_` functions** across **89 files**. The delta is
+parameterized/loop-driven cases and class-level skips — **and nobody
+reconciles the two numbers anywhere.**
+
+### V-V06 · The reader-role denial is never exercised
+
+`console/queue.py:340-352`: the denial *"(a superuser may assume any role), so
+nothing exercises it."* Mirrored at `test_console.py:157,203,224` —
+*"read_queue is resting on an assumption nothing states."*
+
+### V-V07 · A 12-trigger immutability downgrade left the FULL ORACLE GREEN
+
+`test_schema_immutability.py:229-240`, verbatim: *"RED-first (2026-08-14): with
+`ALTER TABLE spine.impact_snapshots ENABLE ALWAYS TRIGGER …` changed to
+`ENABLE TRIGGER …` in 0006 — and the same for eleven more triggers — the FULL
+ORACLE returned GREEN."* C4-4's .sql sweep cured this by deriving the flag
+from `pg_trigger` rather than a list. **The class is documented; the
+sweeps then RESTED by ruling.**
+**Still silence, named and not swept:** grants (2 of 439), views (0 of 8),
+generated columns (0 of 3), **104 unmutated CHECKs.**
+
+### V-V08 · The web surface's own honest ceilings
+
+`web/src/a11y.test.tsx:194-227` — jsdom cannot measure layout, so **REFLOW is
+owed**, and *"an assertion here would pass forever and mean nothing."* **Eight
+operator tasks are listed as owed** because jsdom cannot verify them.
+`Quarantine.test.tsx:199` / `Escalations.test.tsx:139` — *"a surface where
+EVERY row were loud would pass a stuck-true just as …"*
+
+### V-V09 · The corpus harness's own guards were shaped like their author
+
+`corpus_harness.py:383-389`: *"**BOTH OF THESE WERE ADDED BECAUSE THE GOLDEN
+CASE WAS CARRYING THE DEFECT EACH ONE NAMES, AND THE FIRST VERSION OF THIS
+HARNESS WOULD NOT HAVE CAUGHT EITHER.** … A guard that inspects only the
+artifacts written after it is a guard shaped like its author's blind spot."*
+And `:66-73`: **"NO STALENESS GUARD HERE, AND NONE IS PRETENDED."**
+
+### V-V10 · A refusal message went stale, silently, and shipped
+
+`corpus_harness.py:52-63`: the `Unconfigured` message *"denied that any such
+builder existed in `packages/`, and went on denying it after the omnibus
+sitting had ratified nine texts."* **Precedent: refusal text in this repo goes
+stale silently.**
+**ATTACK** Sweep every refusal message for a claim about the tree's state. The
+repo has a count-controlled walk for one such class; it does not have one for
+all of them.
+
+---
+
+## §6 · THE OPERATIONAL GAPS
+
+---
+
+### V-O01 · CI FAILS OPEN ON A MISSING GATE — the highest-value target in the config
+
+`evals/run_evals.py:159-161`, verbatim:
+
+```python
+        except FileNotFoundError:
+            print(f"  ⚠ command not found — NOT counted as a pass (wire this up): {cmd}")
+            continue
+```
+
+**It does not set `ok = False`.** If *all* gates vanish, the `executed == 0`
+guard catches it. But **if one of three gates disappears — a renamed file, a
+moved script — the oracle still prints GREEN.**
+
+**ATTACK** Rename `db/apply_harness.py` in a branch. Watch the gate go green
+with two gates instead of three. Then check whether anything downstream — a
+commit message, a digest, a report — would have said so.
+
+### V-O02 · `web/` has ZERO CI coverage
+
+No `npm test`, no `npm ci`, no `tsc` anywhere in `run_evals.py`, the workflow,
+or `loop.sh`. **Six vitest suites** — `a11y.test.tsx`, `CaseRoom.test.tsx`,
+`ConsoleShell.test.tsx`, `Escalations.test.tsx`, `Ledger.test.tsx`,
+`Quarantine.test.tsx` — **never run on any PR.** The only typecheck of `web/`
+is inside the Docker build, which CI never builds.
+
+**Recorded as a founder item since 2026-08-11:** *"the web-gate row (wiring
+`npm --prefix web test` into GATES is a gate-definition change — his call)."*
+
+### V-O03 · Six GATE_CHECKS are unwired placeholders — two of them safety-class
+
+`run_evals.py:82-90` — `notice-invariants` · `judgment-invariants` ·
+`action-plane-typed` · **`policy-floors`** ("the 4 ratified floors fail closed
+(E5.3)") · **`pii-lint`** ("no person-data in prompts, logs, or agent memory")
+· `exit-drill`. Each value is literal prose in angle brackets. They hit the
+`FileNotFoundError` branch above and **warn forever.**
+
+**Note honestly:** `pii-lint`'s *runtime* half **is** built — a guard at the
+pipeline's call boundary, witnessed in the statespec suite — because wiring the
+oracle stub is a **canon edit, the founder's hand**, exactly like the 1800s
+cap. The stub is the ceremony, not the mechanism. **But `policy-floors` has no
+equivalent.**
+
+### V-O04 · `CASES` is empty — the entire Layer-2 behavioural scoring layer
+
+`run_evals.py:97-99`. `PASS_THRESHOLD = 1.0` over an empty list returns `True`
+(`run_cases():206-207`).
+
+### V-O05 · Python version divergence, self-disclosed
+
+`Dockerfile:52-54`: *"3.14 — the interpreter the witnesses ran (dev measured
+3.14.3). The declared floor is `>=3.12` … and CI installs 3.12 at this tip."*
+**The witnesses ran 3.14; CI proves 3.12; production ships 3.14. No gate
+closes this.** The record already contains one defect that lived in exactly
+this gap for 40 CI runs (V-D05).
+
+**Also recorded as his:** *"CI installs Python 3.12 while the image pins 3.14 —
+the workflow is DRIFT-GUARDED canon (materialized from `3_Engineering.md`), so
+moving CI to match is HIS HAND."*
+
+### V-O06 · Dependency pins live in three places; only two are guarded
+
+Dockerfile ↔ `pyproject.toml` is guarded
+(`test_health_seam.py::test_the_Dockerfiles_pins_MATCH_the_declared_dependencies`).
+**The workflow's copy at `ai-code-gates.yml:33-35` is guarded by nothing** —
+and it carries a fifth dep (`httpx==0.28.1`) the Dockerfile deliberately omits.
+
+### V-O07 · `loop.sh` swallows failures and commits anyway
+
+`loop.sh:78` — `printf '%s\n' "$PROMPT_TEXT" | $AGENT_CMD || true`: unquoted
+`$AGENT_CMD` (word-split; an injection surface via env) and `|| true` swallows
+every agent failure. `:70-71` — `git add -A` + auto-commit every iteration;
+with `set -uo pipefail` (**no `-e`**), a failing iteration still commits.
+`:26-27` — *"Token budgets **cannot be metered tool-agnostically from bash**"*;
+`MAX_WALL_SECS` defaults to **0** (unbounded).
+
+### V-O08 · No Postgres service container; Docker-in-runner is a single point of failure
+
+`db-apply` and `spine-statespec` both need Docker on the runner.
+`run_evals.py:71-74` discloses it: *"A daemon-down machine reads an honest RED;
+CI's runners carry docker natively."* No fallback. And `MAX_SHARDS = 16` with
+CI's `ubuntu-latest` at 4 cores means **the measured "291s at 6 workers"
+number does not describe CI.**
+
+### V-O09 · The advisory review job does nothing
+
+`ai-code-gates.yml:47-70` — `needs: gates`, PR-only, and its body is **three
+`echo` statements.** `:65`: *"Wire your reviewer agent here; keep it ADVISORY
+until you trust the signal."* **The job always passes green.**
+
+### V-O10 · Branch protection's required check is absent
+
+`required_status_checks` is **ABSENT** and the effective-rules read returned
+`[]`. Classic protection exists (enforce_admins · linear history ·
+force-pushes and deletions blocked). The required check
+(`success-condition (the oracle)`) *"remains the founder's ~1-minute settings
+act, parked as `fix_plan.md` Q-2."* The workflow header comment
+(`ai-code-gates.yml:4`) is aspirational, not enforced.
+
+### V-O11 · Two accessibility defects shipped, both flagged
+
+- `console-tokens.css:60-68` — `FLAGGED for the founder`: a hardcoded
+  `rgba(16,18,20,.72)` makes dark ink compute to **1.08:1 — INVISIBLE.** The
+  string it hides is *"signs R. Okafor · reason required · sealed"* — **the
+  accountability line naming who signs.** Its sibling **is** cured at L268,
+  which is the evidence this was an oversight.
+- `console-tokens.css:110-117` — **2.66:1, under AA, on the word "SANDBOX"
+  itself — the non-production marker.**
+
+### V-O12 · 81 of 107 operator words render as raw machine literals
+
+`web/src/lexicon.ts:36-48`: the map is TOTAL over every word the six
+registries admit (**107 keys**). **Eighty-one are null.** He drew eight words
+and ratified eighteen more; *"the eighty-one that remain have no surface yet."*
+**76% of the operator vocabulary is unsentenced.**
+
+### V-O13 · Deploy: only two of the console router's reads are gated
+
+`escalation_read.py:76-80`: *"one of the TWO gated reads on the console router
+(the export joined under C2-3); **the sibling reads stay open per the declared
+T0 posture**."* §6's deferred SSO is still deferred for the aggregates
+(`console_api.py:51`, `:163`, `:465`; `notice_read.py:81`).
+
+### V-O14 · Deploy items still owed at Gate A
+
+From the runbook's own open list: the OIDC posture (which IdP the pilot campus
+names) · whether the intake worker runs · the TSA signer (*"until named, beats
+fold without anchoring — lawful at Gate A only"*) · the two per-MTok rates
+(P-8 seated them as measurement; **the rates themselves are still owed**) ·
+`BEAT_SECONDS = 30` is an **unratified knob** · Node 26 build-stage pin is
+unruled.
+
+---
+
+## §7 · THE MOST EXPLOITABLE, RANKED
+
+*If the crucible has one pass, spend it here. Ranked by the product of
+severity and how quickly a probe would settle it.*
+
+| # | Target | Why | Where |
+|---|---|---|---|
+| 1 | **CI fails open on a missing gate** | rename one file → GREEN | V-O01 |
+| 2 | **A signed notice's words can move under its signature** | §5.6's core invariant is unenforceable | V-U02 |
+| 3 | **Member reports destroyed under a reason false about them** | the live P1's class; check the cure is total | V-U04 |
+| 4 | **The doubt-expansion ceiling consumes nothing** | audience expansion is uncapped; pair with V-M10 | V-U03 |
+| 5 | **Tripwire-seeded floods are prioritized to the human desk** | SEC-5, directly exploitable | V-U07 |
+| 6 | **47/824 corpus, `grade_live` never run** | no model-quality evidence exists at all | V-D04, V-D01 |
+| 7 | **Any tenant-less session can write global freeze episodes** | forgery on the gravest switch | V-M03 |
+| 8 | **The tripwire lexicon is enumerable and EN/ES only** | life-safety recall | V-D08 |
+| 9 | **`web/` has zero CI coverage** | six suites never run | V-O02 |
+| 10 | **The two-gate witness reading is unruled** | a governance P0 if the strict reading wins | V-D06 |
+| 11 | **Timing oracle at the seat, scoped not fixed** | and the SSO cutover must not reintroduce it | V-M02 |
+| 12 | **No pager anywhere; `outcome_ambiguous` gets no clock** | the last inch has two silent exits | V-U05, V-U06 |
+| 13 | **FX-7's onset arithmetic** | a 5s promise that measures 9.097s in AC-5's own scenario | V-M06 |
+| 14 | **The 95% the vacuous hunt never touched** | one instance already survived a full green oracle | V-D07, V-V07 |
+| 15 | **F2 — the drift guard pins coherence, not authorship** | one actor editing both sides passes | V-F18 |
+
+---
+
+## §8 · COUNTS
+
+| Section | Items |
+|---|---|
+| §1 · Doubts | 8 |
+| §2 · Founder's open queue | 18 |
+| §3 · Unbuilt (named blocks + the table) | 8 + 16 |
+| §4 · Measured holes | 13 |
+| §5 · Verification gaps | 10 |
+| §6 · Operational gaps | 14 |
+| **Total distinct gaps** | **87** |
+
+**Zero `TODO`/`FIXME`/`XXX`/`HACK` markers exist in the tree.** Every gap
+above was found by reading prose the builders wrote about their own work.
+
+**The claim this book makes, and that the crucible should try hardest to
+break: there is no class of defect in this system that is not disclosed
+somewhere in its own source.** If that is false, say so first — it is a
+larger finding than anything on this list.
+
+---
+
+## §7 · THE CLAIM ABOVE WAS TESTED BEFORE THE CRUCIBLE, AND IT BROKE
+
+*Added 2026-08-21, at the close of the thirteen-commit re-door docket
+(`evals/records/redoor-wave{1,2,3,4}-2026-08-21.md`). This section exists
+because the sentence above was the most attackable thing in this book, so the
+build attacked it first rather than leaving it for a foreign lineage to
+collect.*
+
+**THIRTEEN LANDED COMMITS THAT HAD SHIPPED WITHOUT AN INDEPENDENT DOOR WERE
+GIVEN ONE, AFTER THE FACT, ON FROZEN TREES.** Thirteen refusals. In every one
+the machinery was sound and every named sabotage bit its own witness — but the
+defects the doors found were **not disclosed anywhere in the source**, and that
+is the claim's undoing. Five examples, each measured, each live on `main` the
+morning it was found:
+
+1. **The lexicon's authority check was a substring test.** The guard that made
+   `A43-RAT` mean anything asserted only that a sentence appeared *somewhere in*
+   its cited drawing line, so `report.received → 'critical'` — a fragment of a
+   real line — passed 13/13 and would have rendered on the ledger's human-voice
+   headline wearing the founder's authority. Nothing in the file said so.
+2. **The immutable-at-rest class was guarded by a FLOOR, not a set.** `>= 18`
+   against 23 tables meant the two tables the commit called its gravest finding
+   could both lose their triggers with the whole suite green.
+3. **The vocabulary guards read a FRAGMENT of the constraint.** They extracted
+   words from `ARRAY[...]`, so a widening spelled `OR col = 'x'` outside the
+   array was invisible — and a report really did seal with a tier neither
+   intake nor damper knows, under a green gate.
+4. **`grade_live` would have graded the mind against a prompt with no report in
+   it.** The seam minted a bare card and never seated the case's report; the
+   witness that forbade this asserted the word "REPORT" appeared in the prompt,
+   which U1's own instruction prose satisfies. One founder key away from
+   emitting an AC-6 number for a mind shown nothing.
+5. **An address was a lawful place-name.** `graph_nodes.node_id`'s only law was
+   printable ASCII, so `mallory.witness@example.edu` could be a building: it
+   rendered into the campus list the mind is shown, the model echoed it back,
+   membership passed it, and it reached `route_card` as a sealed claim.
+
+**WHAT THE CLAIM SHOULD HAVE SAID, AND WHAT IS TRUE INSTEAD.** This system
+discloses its **known** gaps with unusual honesty — that part survived and this
+book is the evidence. What it does not do, and could not, is disclose the
+defects its builders did not know they had. **The undisclosed class has a
+shape, and it is the same shape thirteen times: the RECORD and the WITNESS
+claiming more than the tree can carry.** Not one of the thirteen refusals was a
+broken machine. Every one was a sentence — a docstring, a commit message, a
+guard's own name — asserting a property the code did not have, with a witness
+too weak to notice. Twice the *cure's own witness* could not see the defect it
+was named for, and a door had to say so.
+
+**THE CRUCIBLE SHOULD READ THIS AS AN INVITATION, NOT A CONFESSION.** The
+thirteen were the commits whose disclosures said no fresh door had read them.
+That set is now empty. The interesting question — the one a foreign lineage is
+better placed to answer than the hand that wrote the code — is whether the same
+class survives in the commits that *did* get a door: whether a witness that a
+door approved is nonetheless satisfied by something other than the property it
+names. Every re-door in this docket found at least one. There is no reason to
+believe the doored commits are different in kind.
+
+**And the standing count below is now understated.** These thirteen produced
+findings that are cured, docketed or open at `main`; the cured ones are in the
+fix_plan record (D-108 through D-111), the open ones are the six forks in Book
+IV §F-M16 and the P3 docket. This book's §§1-6 were written before that work
+and have not been renumbered around it.
+
