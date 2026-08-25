@@ -14418,3 +14418,195 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > not proven the only way · and the overlap count (three or four) which a door
 > marked his and this hand left at three with the fourth named.
 >
+
+> **⚡⚡ D-122 · THE TENANCY RUNTIME STRINGS — FOUR DOORS, FOUR REFUSALS, AND
+> EVERY ONE OF THEM THE SAME DEFECT WITH A DIFFERENT SIGN (2026-08-23/24).**
+> `assert_session_tenant` raises three strings a human reads IN A LOG,
+> WITHOUT THE FILE. All three said the read returns EMPTY. That is true where
+> RLS binds and false where it does not — and this module's own header names
+> the stakes: *"an empty audience is NOBODY NOTIFIED."* **The machine
+> reported a fail-OPEN condition to a human as fail-CLOSED, in the one
+> artifact that travels alone.** A file-header hedge does not travel.
+>
+> **THE ARC COST FOUR DOOR CYCLES ON FOUR SENTENCES, AND THE RECORD OF WHY
+> IS WORTH MORE THAN THE CURE.**
+> · **v1 REFUSED.** It claimed a bypassing read *"returns EVERY tenant's
+> rows"*. Measured false: every guarded caller writes its OWN predicate
+> (`criteria/people.py:392`, `assign/store.py:260`, `proof/export.py:106`),
+> so the read comes back scoped to **the tenant it was handed** — one campus,
+> full and valid-looking. **It contradicted a RATIFIED 2026-08-21 ruling**
+> (`proof/export.py:72-76`, and the ledger's own *"the read SUCCEEDS, against
+> whatever tenant it was handed… on these paths it is the only belt"*) **that
+> the sweep never found, because the sweep read `ast.Raise` sites and the
+> ruling lives in COMMENTS.**
+> · **v2 REFUSED.** The direction check was a SUBSTRING test. A door drove
+> the witness AND its own self-test GREEN on *"it is NOT the case that the
+> read succeeds against whatever tenant it was handed"* — **a substring
+> cannot see negation** — while it also rejected the ledger's own sentence,
+> which differs by a comma. Its docstring claimed to pin meaning: a false
+> claim about a cure, inside the cure. Two class members sat INSIDE the two
+> edited files.
+> · **v3 REFUSED.** The replacement docstring was measured false at
+> `notify/dispatch.py:420-421`, a post-guard read of FORCE-RLS'd
+> `spine.impact_snapshots` carrying NO predicate — handed another campus's
+> `snapshot_id`, it returns that campus's row. **v1 was a universal claim in
+> one direction; v3 was a universal claim in the other.** Both derived from
+> three true instances; neither true of the class. A deferral's stated reason
+> collapsed for two of five sites the repo itself could resolve.
+> · **v4 REFUSED.** The seal's own coverage disclosure was false — see below.
+>
+> **WHAT LANDS.** Three strings restated on the CONDITION rather than the
+> role — each branches on whether RLS binds, not on whether the connecting
+> role is a superuser, because the `console.*` definer views bind from a
+> superuser connection too — each naming the
+> `console.*` exception; the pinned fingerprint `"row-level security matches
+> nothing"` byte-intact so three suites stay green; a two-tenant witness that
+> measures BOTH shapes (2 unscoped / 1 scoped) because one tenant could never
+> separate the hypotheses; a seal that pins a whole clause and **says it is a
+> seal on wording, not a check of meaning** — a machine here cannot verify
+> English, and a check that claims to is worse than none; and the door's own
+> breaking message kept as a standing self-test, chosen because it carries
+> BOTH the old substring AND the guard fingerprint, so it separates the two
+> designs instead of passing vacuously.
+>
+> **⟢ THE FOURTH REFUSAL, AND WHY IT IS THE ONE TO REMEMBER.** This hand
+> wrote *"the other two are pinned by NOTHING."* **Site 3 is pinned in three
+> modules** — `test_console.py:960`, `test_criteria_declared.py:628`,
+> `test_criteria_people.py:648`. The evidence offered was `Ran 69 tests … OK`
+> — **a FOUR-MODULE run stated as a repo-wide conclusion**, which is verbatim
+> the law merged hours earlier in D-121: *a derivation cannot falsify a claim
+> whose scope it inherits*. **A pin living in a suite your arc does not run
+> is invisible to your arc.** `fix_plan.md` had ALREADY recorded *"three
+> suites pin its exact strings"*; this hand applied that to site 2 and never
+> re-ran it for site 3. **The GREEN that lands this is 175 tests across SEVEN
+> suites, not 69 across four.**
+>
+> **⟢ AND THE FOURTH WAS COMMITTED IN THE SENTENCE ABOVE THE PARAGRAPH
+> CONFESSING THE THIRD.** Four times a claim outran its measurement, each
+> time while writing about the previous time. The arc was HELD at four rather
+> than rewritten a fifth time by the same hand in the same session, and the
+> founder's word — not this hand's judgment — lifted the hold.
+>
+> **THE CENSUS DOCKET — its own arc, NINE known members, each with the reason
+> it is or is not cured. THIS IS THE DOCKET THE GUARD'S DOCSTRING NAMES.**
+> · **Connection kind STATED BY THE REPO** (`api/console_api.py:236-238`:
+> *"this connection is `postgres`, rolsuper/rolbypassrls — measured true on
+> the live database"*), reachable from `console_api.py:1901 _conn()` →
+> `:1918` → `confession.py:1004` → `:1232`/`:1235`: **`notify/confession.py:
+> 110-113` and `:402-405`.** A door graded the earlier deferral of these two
+> SCOPE-NARROWING, and it was.
+> · **Connection kind GENUINELY env-supplied** (`os.environ[
+> "SPINE_DATABASE_URL"]`, `infra/secrets.tf:44`) — deferral honest:
+> **`intake/worker.py:198-199`, `:217-219`, `worker.py:298-300`.**
+> · **Found BY READING, not by any sweep** — three sweeps by three doors had
+> three different blind spots: **`test_notify_compose.py:398-400`,
+> `test_notify_token.py:296-298` and `:325-332`, `notify/dispatch.py:498-500`
+> (measured false — the stated mechanism is the wrong one),
+> `test_console_ledger.py:356-358`** (its subject `console/ledger.py:225` was
+> retire-formed 2026-08-21 — **the cure stopped at the module and left its
+> witness holding the retired sentence**).
+> · **WITHDRAWN on measurement:** `test_assignment.py:434` (inside a
+> NOSUPERUSER probe block, correctly scoped); `criteria/expand.py:288-292`
+> (`graph.*` DEFINER views, `0031…:189-194`, RLS binds regardless of role).
+> **The class is NOT bounded by any mechanism yet built. A fourth hand-list
+> would be a fourth guess, which is why this is docketed and not swept.**
+
+> **⚡⚡ D-123 · THE EIGHTH COUNCIL — TWELVE RULINGS LOCKED; THE COURSE IS
+> RECORD-FIRST (2026-08-25). ⟢ Drafted saying D-122 was reserved for the
+> tenancy arc pending its fifth door — then, seating it, this hand found
+> **the founder had ALREADY made the fifth pass HIMSELF and put the arc up
+> as PR #30 the night of the fourth refusal (`eed64b8`, branch pushed
+> 2026-08-24T04:13Z, all checks green, unmerged)** — B1 cured in
+> retire-form, B2 cured by RETIRING the sentence while writing the docket
+> into his own D-122 banner: both doors' branches at once. ⟢ A first
+> version of THIS note said "direct to main" — wrong; he used the PR
+> path; corrected on measurement. The first draft of this banner sat on a
+> stale ledger that would have ERASED his banner had it landed — caught
+> by the append-only check reading `88 91` where a pure append reads
+> `N 0`. Re-seated on his ledger; the discovery is recorded rather than
+> smoothed away.**
+> The founder's voice stopped the loop after four door refusals of the
+> tenancy arc; the council convened on his verbatim charge (no shortcuts;
+> the complete, extraordinary form of the full loop) and locked every
+> ruling through the question tool, each with both courses argued.
+> **1 · D-122:** this hand makes the fifth pass — transcription of
+> door-measured fact, not new claims; B2 cured by WRITING the census
+> docket (ruling 12, below), making the sentence true; N1/N2/N3/N5
+> folded into the pass; N4 → the census arc; then door 5 → banner → land.
+> **2 · THE INSTRUMENT is ratified as a landed arc:** standalone in
+> `evals/`, reverse derivation only (enumerate the consumers, so a null
+> MEANS something), direction-of-error stated on every output; FIRST ACT
+> = reconcile the unexplained 103-vs-329 cite-count gap; absorbs
+> `crucible/check_cites.py`; NO gate wiring until the ceremony (ruling 6).
+> **3 · THE DOOR-VERDICT LAW:** every door's final verdict is captured
+> VERBATIM into `evals/records/` before any banner quoting it is seated.
+> Applied retroactively: the four D-122 verdicts land as
+> `evals/records/redoor-d122-2026-08-24.md` (32,146 chars, extracted from
+> the door agents' own transcripts, zero passed through memory).
+> **4 · THE 62:** enrich the stop record first (a starvation-vs-miss
+> diagnosis — `run_tranche.py`/`run62.sh` verified NOT §22-sealed, so a
+> normal doored change), then FIRE under the standing Q1 resume rule.
+> **5 · TSA:** chartered egress AUTHORIZED — a written charter naming the
+> two endpoints (the names are his, per Q7's count ruling, still owed), a
+> hash out, a signed timestamp token back, response bytes into the record.
+> **6 · Q11 RE-AFFIRMED WITH THE RISK SEEN** — he first ruled it before
+> being told it is a §22 re-seal; asked plainly, he re-affirmed. ONE
+> batched ceremony when the instrument has proven itself: the waiver
+> retirement + the GATES rows, his hands on the sealed files, this hand's
+> prepared diffs.
+> **7 · THE AMBER 164:** instrument triage first (corroboration is a
+> measured FLOOR on correctness), then his adjudication of the residue by
+> worksheet — no confidence theater. The tip stays gated on ALL-GREEN.
+> **8 · CRUCIBLE, RE-RULED WITH THE MANIFEST SEEN** (finding → fork,
+> honored): the council's first disposition (books → vault) was made
+> before the authorized read of `crucible/BOOK_0_MANIFEST.md`; the
+> manifest shows the crucible is a PREPARED, NEVER-RUN examination
+> machine, repo-native by design — §2.8 binds the books at `crucible/`
+> paths, `boot.sh` regenerates at a repo tip sha, and §3 forbids vault
+> files in the bind as *"a reproduction-wall breach by itself."* **He
+> re-ruled: LAND `crucible/` IN-REPO, WHOLE** (minus the `.pyc`, plus a
+> `__pycache__/` ignore line), through its own doored landing.
+> **9 · BOOK_III ANSWERED** by that same authorized read: its absence is
+> INTENTIONAL — `BOOK_III_WHAT_WAS_BUILT.md` *"regenerates at freeze BY
+> MEASUREMENT"*, never hand-written; the manifest's §5 specifies it
+> (every item a COUNT or a LIST derived by a command; *"measured from the
+> tree, never from memory"*, never from this ledger). Also learned:
+> on-disk BOOK_I is the INTERVIEW (D-087a's mechanism); the manifest's
+> `BOOK_I_NORTH_STAR.md` and `THE_FOUNDERS_LETTER.md` are both *"not yet
+> written"*; and NO DOSSIER exists on disk — **the crucible pass has
+> never run.**
+> **10 · FLOORS:** the `spine.appeals` DELETE-guard migration + RED-first
+> witness is the next covenant arc after D-122 — the database refusing
+> the deletion in its own voice, in the family of
+> `a_mirrored_belief_is_not_rewritten()`; floors 1–2 get a one-line
+> doored edit recording DECLARED-NOT-DRIVEN as their official state until
+> surfaces exist.
+> **11 · THE SEQUENCE — RECORD-FIRST, RATIFIED WHOLE:** 1 D-122 land ·
+> 2 door-verdict law + the four persisted · 3 appeals-DELETE guard ·
+> 4 the instrument arc · 5 the census arc · 6 AMBER triage → his residue
+> · 7 the §22 ceremony · 8 TSA chartered egress · 9 FIRE THE 62 (enriched
+> stops, standing resume) · 10 the tip, every cite green.
+> **12 · THE CENSUS DOCKET** (the artifact ruling 1 requires; ten known
+> members, three classes; each cured-or-deferred only WITH a measured
+> reason):
+> · connection STATED BY THE REPO (`api/console_api.py:236-238`):
+> `notify/confession.py:110-113` · `:402-405` (reached via
+> `console_api.py:1901 _conn()` → `:1918` → `confession.py:1004` →
+> `:1232`/`:1235`);
+> · connection GENUINELY ENV-SUPPLIED (`SPINE_DATABASE_URL`,
+> `infra/secrets.tf:44`) — honest defer pending per-deployment
+> measurement: `intake/worker.py:198-199` · `:217-219` ·
+> `worker.py:298-300`;
+> · found BY READING, not sweeping (door 3, then door 4):
+> `test_notify_compose.py:398-400` · `test_notify_token.py:296-298` and
+> `:325-332` · `notify/dispatch.py:498-500` (its stated mechanism
+> measured WRONG: the read returns `(5,)`, not None) ·
+> `test_console_ledger.py:356-358` (its subject `console/ledger.py:225`
+> was retire-formed 2026-08-21; the cure stopped at the module and left
+> the witness holding the retired sentence) · D-122's own N4 drift,
+> `test_criteria_declared.py:607-609` and `:616`;
+> · WITHDRAWN on measurement: `test_assignment.py:434` (inside a real
+> NOSUPERUSER probe block) · `criteria/expand.py:288-292` (`graph.*`
+> DEFINER views, `0031…:189-194` — RLS binds there regardless of role).
+> **The class is CLOSED only by the instrument's reverse derivation,
+> never by a fourth hand-list — that is the docket's own law.**
