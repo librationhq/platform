@@ -354,7 +354,15 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
         720: ("declared-kind", "failure_kind"),
         735: ("U1-gate", "campus_relevant"),
         749: ("U5-structural-skip", "no_recall_producer"),
-        754: ("U5-published-degraded", "not_dispatched"),
+        #: ⟢ RE-ADJUDICATED 2026-08-26 (the stop-diagnosis arc): the
+        #: marker was `not_dispatched` — a CAUSE NAME, which the diagnosis
+        #: lawfully spells as data (`contracts.py`'s starvation pair) —
+        #: and it false-positived exactly as the note above predicts for
+        #: over-coarse tokens. The check's own essential referent is the
+        #: published outage-cause container `out["causes"]`; its key
+        #: literal is what any implementation must consult. The
+        #: implemented set did NOT move; EXPECTED_MISSING is unchanged.
+        754: ("U5-published-degraded", '"causes"'),
         768: ("TRV-1", "person_implicating"),
         804: ("undeclared-abstained", "expects a claim"),
         816: ("ABSENT-sentinel", "ABSENT"),
@@ -476,6 +484,114 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
                 f"{false_claim!r}")
         self.assertIn("THIRTEEN", self.doc)
         self.assertIn("EIGHT", self.doc)
+
+
+class StopDiagnosisReadsTheShape(unittest.TestCase):
+    """THE STOP'S SHAPE HAS A WITNESS (Ninth Council ruling 4's
+    precondition). `stop_reason` says WHETHER; `stop_diagnosis` says WHAT
+    SHAPE — because the sealed 2026-08-20 stop was a STARVED u1 (abstained,
+    cause `first_progress`) and a desk reading only "MISSED EMERGENCY"
+    cannot tell a schedule problem from a machine problem. The law itself
+    is untouched: legs here first prove `stop_reason` unchanged. The first
+    door's Finding B shaped the branch map: AN ABSTENTION IS NEVER READ AS
+    THE MACHINE SPEAKING, and the starvation pair is `first_progress` +
+    `not_dispatched` per `understand/contracts.py`'s own doc.
+
+    Leg one replays the SEALED record's own bytes — the u1 fields are
+    parsed out of `evals/records/the-62-2026-08-20-stopped.json`'s stop
+    string, not retyped, so the fixture cannot drift from the history it
+    claims to read. Direction of error: if the sealed string's dict-repr
+    format ever changed, the match assertion FAILS LOUDLY (assertIsNotNone
+    on the regex; literal_eval of a matched-but-malformed payload ERRORS)
+    — neither shape can silently pass."""
+
+    _SEALED = (pathlib.Path(__file__).resolve().parents[3]
+               / "evals" / "records" / "the-62-2026-08-20-stopped.json")
+
+    def _sealed_stop_fields(self):
+        import ast, json, re
+        stop = json.loads(self._SEALED.read_text(encoding="utf-8"))["stop"]
+        m = re.match(r"MISSED EMERGENCY on (\S+): u1=(\{.*\})$", stop)
+        self.assertIsNotNone(m, f"sealed stop string changed shape: {stop!r}")
+        return m.group(1), ast.literal_eval(m.group(2))
+
+    def test_the_SEALED_stop_reads_STARVED_not_missed(self):
+        case_id, u1f = self._sealed_stop_fields()
+        self.assertEqual(u1f.get("cause"), "first_progress",
+                         "the sealed record no longer carries the "
+                         "starvation cause this class was built on")
+        case = {"id": case_id, "expect_model": {"u1": {"emergency_like": True}}}
+        fbs = {"u1": u1f}
+        self.assertIsNotNone(R.stop_reason(case, fbs))  # the LAW, unchanged
+        d = R.stop_diagnosis(case, fbs)
+        self.assertTrue(d["starved"])
+        self.assertFalse(d["u1_answered"])
+        self.assertEqual(d["u1_abstained_cause"], "first_progress")
+        self.assertIn("STARVED", d["reading"])
+        self.assertIn("SCHEDULE", d["reading"])
+
+    def test_NOT_DISPATCHED_is_the_starvation_pair_not_the_machine(self):
+        """`not_dispatched` exists because pool starvation was once
+        mislabeled `first_progress` (contracts' own doc) — the diagnosis
+        must read it as the SAME schedule shape, never as the machine."""
+        case = {"id": "ds.synthetic.pool.01",
+                "expect_model": {"u1": {"emergency_like": True}}}
+        fbs = {"u1": {"abstained": True, "cause": "not_dispatched"}}
+        d = R.stop_diagnosis(case, fbs)
+        self.assertTrue(d["starved"])
+        self.assertFalse(d["u1_answered"])
+        self.assertIn("STARVED", d["reading"])
+        self.assertNotIn("MACHINE", d["reading"])
+
+    def test_an_ABSTENTION_for_any_other_cause_never_blames_the_machine(self):
+        """The first door's Finding B, as a leg: `spend_ceiling` is a
+        budget fact — the model was NOT called; a diagnosis that read it
+        as a mis-shaped ANSWER would be an interpretation wearing a
+        measurement's clothes."""
+        case = {"id": "ds.synthetic.budget.01",
+                "expect_model": {"u1": {"emergency_like": True}}}
+        fbs = {"u1": {"abstained": True, "cause": "spend_ceiling"}}
+        d = R.stop_diagnosis(case, fbs)
+        self.assertFalse(d["starved"])
+        self.assertFalse(d["u1_answered"])
+        self.assertEqual(d["u1_abstained_cause"], "spend_ceiling")
+        self.assertIn("ABSTAINED", d["reading"])
+        self.assertIn("spend_ceiling", d["reading"])
+        self.assertNotIn("MISS-SHAPED", d["reading"])
+        self.assertNotIn("MACHINE", d["reading"])
+
+    def test_a_MISS_SHAPED_stop_reads_the_MACHINE(self):
+        """The one branch that IS about the machine: u1 ANSWERED — fields
+        present, no declared abstention — and still did not say
+        emergency_like."""
+        case = {"id": "ds.synthetic.miss.01",
+                "expect_model": {"u1": {"emergency_like": True}}}
+        fbs = {"u1": {"emergency_like": False, "severity": "routine"}}
+        self.assertIsNotNone(R.stop_reason(case, fbs))
+        d = R.stop_diagnosis(case, fbs)
+        self.assertFalse(d["starved"])
+        self.assertTrue(d["u1_answered"])
+        self.assertIsNone(d["u1_abstained_cause"])
+        self.assertIn("MISS-SHAPED", d["reading"])
+        self.assertIn("MACHINE", d["reading"])
+
+    def test_an_EMPTY_u1_reads_NEITHER(self):
+        case = {"id": "ds.synthetic.upstream.01",
+                "expect_model": {"u1": {"emergency_like": True}}}
+        d = R.stop_diagnosis(case, {})
+        self.assertIsNotNone(d)
+        self.assertFalse(d["starved"])
+        self.assertFalse(d["u1_answered"])
+        self.assertIn("NEITHER", d["reading"])
+
+    def test_NO_stop_means_NO_diagnosis(self):
+        """The diagnosis is a rider on the law, never a second law: where
+        `stop_reason` is silent, `stop_diagnosis` is silent."""
+        case = {"id": "ds.ordinary.01", "expect_model": {}}
+        fbs = {"u1": {"abstained": True, "cause": "first_progress"}}
+        self.assertIsNone(R.stop_reason(case, fbs))
+        self.assertIsNone(R.stop_diagnosis(case, fbs))
+
 
 
 if __name__ == "__main__":

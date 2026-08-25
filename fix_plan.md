@@ -15001,3 +15001,63 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > DigiCert's is not (self-referential hash-only ids). **A pin on an
 > environment-dependent fact is a flake wearing a witness's clothes;
 > the pin moved to the invariant.**
+
+> **⚡ D-131 · THE STOP LEARNS TO SAY WHAT SHAPE IT HAS — W4, THE SITTING'S
+> LAST WORD, AND A DOOR THAT KILLED THE FIRST CUT TWICE OVER (2026-08-26;
+> the Ninth Council's ruling 1 word 4, enabling ruling 4's class-council).**
+> `stop_diagnosis(case, fields_by_step)` now rides beside `stop_reason` in
+> `evals/tranche/run_tranche.py` — a second PURE function: the law says
+> WHETHER to halt, unchanged to the byte (the door: "deleted lines in the
+> runner = exactly 4, all in `main()`"); the diagnosis says WHAT SHAPE,
+> so a stopped record reads STARVED / ABSTAINED(cause) / MISS-SHAPED /
+> NEITHER instead of only "MISSED EMERGENCY". Every field measured, none
+> interpreted: `starved` · `u1_answered` · `u1_abstained_cause` ·
+> `direction_of_error` on the output itself. The record carries it at
+> rest AND at every checkpoint; the witness grew 4→6 legs, leg one
+> replaying the SEALED 2026-08-20 record's own bytes (regex +
+> literal_eval of its stop string — the fixture cannot drift from the
+> history it reads).
+> **THE FIRST DOOR REFUSED ON TWO GROUNDS + ONE MINOR** (verdicts whole
+> at `evals/records/door-w4-stop-diagnosis-2026-08-26.md`, persisted
+> BEFORE this banner): **A-FATAL — the diagnosis never survived to the
+> record at rest** (wired only into the per-iteration checkpoint; the
+> final write at :443 rebuilt the record without the key — proven from
+> the sealed record's own key shape); **B — the elif read seven of nine
+> abstention causes as "the machine spoke"** (contracts' own docs:
+> `breaker_open` never attempted · `not_dispatched` is pool starvation
+> under another name · `spend_ceiling` a budget, not a wire fact — and
+> `u1_ever_eligible` was "an interpretation dressed as a measurement");
+> **C — the witness class sat below the `__main__` guard**, silently
+> dropping its legs in direct-run mode. All three cured as dictated:
+> the capture threads into `final`; an ABSTENTION IS NEVER READ AS THE
+> MACHINE SPEAKING, the starvation pair (`first_progress` +
+> `not_dispatched`) grounded in contracts' own paragraph; the class
+> relocated (25/25 in BOTH invocation modes, measured).
+> ⟢ **AND THE CURE LIT A PRE-EXISTING TRIPWIRE, WHICH IS THE TRIPWIRE
+> WORKING:** the scope-disclosure MARKERS[754] token for
+> U5-published-degraded was `not_dispatched` — a CAUSE NAME the cured
+> code now lawfully spells as data — and it false-flipped the class to
+> "implemented", the over-coarse-token failure the table's own note
+> predicts. Re-adjudicated to the check's dict-key literal `"causes"`
+> (its published outage-cause container); EXPECTED_MISSING untouched;
+> the diagnosed code's spelling NOT gamed. The re-door attacked this
+> hardest and confirmed all three legs of the re-adjudication.
+> ⟢ **A RESTORE SLIP, RECORDED AS THE EVENT IT WAS:** during the
+> sabotage-RED proof, the restore used `git checkout` — which restored
+> the COMMITTED file and erased the uncommitted build itself. Caught at
+> once; re-applied from the assert-guarded edit script (byte-
+> deterministic against the same base); suite re-green. The law it
+> teaches: a sabotage on UNCOMMITTED work restores from the work's own
+> script, never from git.
+> **RE-DOOR: CONFIRM** — cures A/B/C re-derived and executed by the
+> door's own hand ("No literal `{0}` and no brace of any kind survives
+> in any rendered reading"); five residuals all graded non-blocking and
+> honored as graded (N-2 wording color · N-3 style note · N-4
+> pre-existing symmetry). Oracle GREEN by its own line, twice (post-
+> build, post-cure). **GATE_B_CHECKLIST.md seated as the 14th founder
+> sheet** (ruling 6): every precondition of the real-data crossing
+> tagged [HIS]/[PRE-B BUILD]/[VERIFY], E16.7(3) quoted whole, and the
+> one row D-130 unlocked — the anchor beat the runbook said was "not a
+> posture to carry into Gate B" — named as now buildable. **THE 62
+> FIRES ON THIS LANDING'S MERGE** under the standing resume (case 3
+> carrying 1–2; three stops → class-council).
