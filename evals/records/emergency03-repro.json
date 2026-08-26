@@ -1,0 +1,39 @@
+{
+ "ran_at": "2026-08-26T19:24:28.749486+00:00",
+ "question": "emergency.03 content-vs-router (D-138 ruling 3)",
+ "u1_prompt_chars": 1985,
+ "case_report": "Two people are fighting outside the Aspen west entrance and one of them is bleeding badly.",
+ "neutral_report": "The only step-free route into Aspen Hall is blocked by a delivery pallet and a resident who uses a wheelchair cannot get to their room.",
+ "rows": [
+  {
+   "tag": "case.1",
+   "first_byte_s": 1.003,
+   "first_reasoning_s": 1.003,
+   "tokens_out": 350,
+   "done_s": 3.838,
+   "total_s": 3.838
+  },
+  {
+   "tag": "neutral.1",
+   "error": "TimeoutError",
+   "total_s": 30.088
+  },
+  {
+   "tag": "case.2",
+   "first_byte_s": 1.044,
+   "first_reasoning_s": 1.044,
+   "first_content_s": 2.137,
+   "tokens_out": 237,
+   "done_s": 3.169,
+   "total_s": 3.17
+  },
+  {
+   "tag": "neutral.2",
+   "first_byte_s": 1.378,
+   "first_reasoning_s": 1.378,
+   "tokens_out": 350,
+   "done_s": 7.907,
+   "total_s": 7.907
+  }
+ ]
+}

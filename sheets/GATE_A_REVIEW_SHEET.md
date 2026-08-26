@@ -215,3 +215,37 @@ the new workflow moves no seal.
   `packages/spine/tests/test_health_seam.py`.
 - Quotation integrity: the §IV-A block quoted in `infra/README.md` was
   diff-verified byte-identical against `DEPLOY_RUNBOOK.md` §IV-A at build.
+
+---
+
+## ADDED BY D-138 RULING 2 (2026-08-27): THE WIRE-TIER DECISION ROW — priced for your Gate A sitting
+
+**The measured problem this row answers:** the serverless `kimi-k3-us`
+router served hours-long silent windows on 2026-08-26 (per-call random
+flakiness even at serving hours — 1 of 4 repro calls hung to a 30 s
+timeout). The two-phase landing (D-137) keeps production SAFE through any
+such hour; this row is about the mind being PRESENT.
+
+**Fireworks dedicated/on-demand tier, researched 2026-08-27:**
+- On-demand GPU rates (public sources, verified ranges): **H100/H200
+  ≈ $6–7/hr · B200 ≈ $9–10/hr**; per-second billing; deployments can
+  scale to zero on idle.
+- **The K3-size caveat, stated honestly:** Kimi K3 is a very large MoE;
+  whether the router's model is deployable on-demand at all — and on how
+  many GPUs — needs Fireworks' own confirmation (a sales/support
+  question, not a public page). A multi-GPU always-on deployment is a
+  four-to-five-figure monthly line; scale-to-zero re-introduces the exact
+  cold-start disease this row exists to cure.
+- **The middle option inside the same tier:** a SMALLER dedicated model
+  for the u1-class judgment steps (classification-shaped work measured
+  answering in ~2–3 s of thinking) on one H100 — steady TTFT at ~$6–7/hr
+  business-hours (~$250–450/mo at pilot scale) — while K3 stays the
+  deep-reasoning route. A model change is a FORK (yours) and would ride
+  the ratification machinery.
+
+**Decision shapes for the sitting:** (1) confirm K3 dedicated
+feasibility+price with Fireworks and decide on the number · (2) the
+small-dedicated-u1 fork · (3) stay serverless + the eval's canary +
+two-phase (today's posture, $0). Sources: fireworks.ai pricing trackers
+(morphllm/spheron/costbench, July 2026 rates) — carried as ranges, never
+as quotes; the vendor page at the sitting is the number of record.

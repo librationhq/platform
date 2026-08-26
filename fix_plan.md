@@ -15448,3 +15448,40 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > checkable against this record. Landed-continue cards tally under
 > `understood` (telemetry note, named for the beat dashboard's next
 > move).
+
+> **⚡ D-138 · THE TWELFTH COUNCIL — FOUR RULINGS ON THE EXTRAORDINARY
+> ROAD (2026-08-27, locked via the question tool on his verbatim
+> charge).**
+> **1 · THE CANARY REVIVES, EVAL-ONLY** — the door-proven classifier
+> wraps the eval fire again (its retirement premise — cases complete
+> under two-phase — measured false at bad hours); a small doored patch
+> (TRANCHE_OUT respect) and the 62 finishes unattended on the first
+> serving window. **2 · THE WIRE'S LONG-TERM POSTURE = A PRICED
+> DEDICATED-TIER BRIEF AT GATE A** — researched and priced as a
+> decision row in the Gate A review sheet; infra spend is decided at
+> the deploy gate; the eval does not wait on it. **3 · emergency.03
+> GETS THE CENTS-CLASS MINIMAL REPRO** — its exact prompt vs a
+> length-matched neutral through the ruled probe pattern; content-vs-
+> router isolated in one run; the outcome cures the corpus row or
+> becomes a provider bug report with evidence. **4 · THE FOUNDER
+> WINDOW = ONE DESK HOUR, SCHEDULED** — nothing question-tooled now;
+> the ceremony + §5.1 seating + the sittings (Q14 numbers · lexicon
+> seeds · words sweep · Q12 cures · Q13 interview) take one hour at
+> his terminal; the delivery package is staged and current.
+
+> **⟢ D-138 EXECUTION — THE REPRO OVERTURNS THE CONTENT HYPOTHESIS
+> (record `evals/records/emergency03-repro.json`).** Side by side
+> through the ratified u1 prompt at medium effort: **the "cursed"
+> violence/blood case ANSWERED CLEANLY in 3.2 s** (first content
+> 2.1 s) while **the NEUTRAL control hung to a 30 s timeout** on its
+> first trial. emergency.03's three "unique" starvations (the
+> campaign's fourth consecutive starvation-stop was emergency.02's,
+> 08-20 — the door's count, resolving every record) are POSITION,
+> not content: every resumed run makes it the session's first wire
+> call — the cold-start seat — and the router's flakiness is per-call
+> random (1 of 4 timed out even at a serving hour). The corpus row
+> stands uncured and uncursed; the hour-council sheet's content-shaped
+> framing is corrected by this event. The canary's classifier already
+> treats a first-call starvation as WIRE_BAD (no cycle burn, retry) —
+> the revival needs no change for it. The pipeline's real cap (2048)
+> clears the reasoning-eats-cap artifact the repro's own 350 showed.

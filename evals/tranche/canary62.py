@@ -106,6 +106,12 @@ SEALED = RECORDS / "the-62-2026-08-20-stopped.json"
 
 
 def _today_out():
+    """D-138 ruling 1: an explicit TRANCHE_OUT pins the whole campaign
+    to ONE record across days (the final run's file), which is what the
+    revival is FOR — the UTC-dated default remains for a fresh start."""
+    explicit = os.environ.get("TRANCHE_OUT")
+    if explicit:
+        return pathlib.Path(explicit)
     import datetime
     d = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     return RECORDS / f"the-62-{d}.json"
