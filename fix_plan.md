@@ -15182,3 +15182,45 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > gone; the record files survive, the DB forensics did not. A
 > preserve-don't-rm resume is unsealed-runner territory, buildable on
 > his word, not taken unbidden. The tranche remains PAUSED at 13/59.
+
+> **⚡⚡ D-134 · THE STOP COUNCIL IS RULED — FOUR RECOMMENDATIONS TAKEN AS
+> HIS WORD (2026-08-26, locked through the question tool at his "What do
+> you need from me?").**
+> **1 · Class 2 — BUILD THE PAUSE-CURE:** `run_tranche.py` (not sealed)
+> waits past the breaker's open window and lets the half-open probe run
+> before facing the next case; no law changes; RED-first witness, door,
+> PR. **2 · Class 1 — THE PAID DAG-SHAPED PROBE IS AUTHORIZED:** ~5–10
+> probe rounds in the pipeline's own dispatch shape (1 call, then 4
+> concurrent) against the ruled router, cents total, captured whole; the
+> council rules on the 4.0s budget and D-082's docketed onset question
+> WITH the distribution in hand, not before. **3 · THE STOP LAW STANDS
+> UNTOUCHED:** missed-emergency halts stay halting regardless of cause;
+> revisit only if breaker-open stops recur after the pause-cure.
+> **4 · THE RESUME SHAPE — RE-RUN 3–13 UNDER THE CURES:** fresh OUT
+> carrying only the sealed 08-20 base (cases 1–2); cases 3–13 re-run
+> once the cures land — their first grades were measurements of a
+> starving schedule, not the mind. Sequencing bound by 2+4 together:
+> land the pause-cure → RUN the probe → his budget ruling on the
+> distribution → only then the re-fire.
+
+> **⟢ D-134 EXECUTION EVENT — THE DOOR CAUGHT A LIVE CRASH BEFORE ANY
+> PAID RUN COULD (three rounds, verdicts whole at
+> `evals/records/door-d134-2026-08-26.md`).** Round 1 REFUSE: the
+> pause-cure's arithmetic crashed on the REAL driver — psycopg3 maps
+> PG 18's `numeric` to `Decimal`, float-minus-Decimal is a TypeError —
+> proven live against the paused scratch DB, in exactly the open-window
+> scenario the cure was built for, while the witness sat green over
+> float-feeding fakes. Cured with TWO BELTS (SQL `::float8` + `float()`
+> in the pure half) and a Decimal-feeding leg that ERRORED with the
+> exact crash before the second belt landed. Round 2 REFUSE, narrow:
+> the new leg's docstring claimed cast-removal reds it — measured
+> FALSE by the door's own sabotage matrix; the sentence now states
+> exactly what reds (the coercion), what a socketless fake cannot pin
+> (the cast — it stands on the live proof), and why green is safe.
+> Round 3: CONFIRM, everything re-verified by the door's own execution.
+> Also cured on its findings: the probe states BOTH budget widenings
+> (first-progress 4→30s AND hard-timeout 30→60s) · positional wiring
+> witness (the pause must PRECEDE the understanding) ·
+> `n_aborted_before_progress` headlines the starvation signature ·
+> timestamped probe records. Suite 33/33 both modes; oracle GREEN
+> twice (mine and the door's own run).
