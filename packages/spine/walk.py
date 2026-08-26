@@ -64,6 +64,25 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         taxonomy_release=taxonomy_release, health=health, provider=provider,
         graph_release=graph_release)
     claims, route = result["claims"], result["route"]
+    landed = bool(result.get("landed"))
+
+    if route == "continue" and landed:
+        # **HIS RULED SENTENCE, IMPLEMENTED VERBATIM (D-137 ruling 1):**
+        # *"the route upgrades lawfully (triage_review → the mind's
+        # verdict as an enrichment event)"* and *"landing is sticky;
+        # operators are never yanked."* A landed card already sits with
+        # an operator; the confident verdict ENRICHES it — the
+        # conclusion seal carries `route: "continue"` +
+        # `needs_operator: false` beside the claims — and the machine
+        # neither advances the card out from under a human's hands nor
+        # auto-routes it. The walk reports the mind's verdict honestly
+        # (graders grade the JUDGMENT); the release is an operator act.
+        # (The first D-137 door's F-1: without this leg the advance's
+        # CAS raised a FALSE "something else moved it" on every
+        # healthy-slow pass, and the tranche reported the cure as the
+        # disease.)
+        return {"route": "continue", "landed": True,
+                "outcome": None, "claims": claims}
 
     if route != "continue":
         # **THE MACHINE STOPS.** The pipeline moved the card to
@@ -73,7 +92,8 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         # on a triage surface that does not exist yet. Auto-routing a
         # card the model was not confident about would be the
         # "guessed entity" §5.1 forbids, one layer up. Nothing is routed.
-        return {"route": route, "outcome": None, "claims": claims}
+        return {"route": route, "landed": landed,
+                "outcome": None, "claims": claims}
 
     _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
 
@@ -105,7 +125,8 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # narrowing of the one band that exists to reach someone in danger.
     # Adding the key changes no existing caller: a dict that grows a key
     # breaks nothing that does not ask for it.
-    return {"route": "continue", "issue_class": u2.leaf, "entities": entities,
+    return {"route": "continue", "landed": False,
+            "issue_class": u2.leaf, "entities": entities,
             "urgency": u4.urgency, "safety_adjacent": u4.safety_adjacent,
             "outcome": outcome}
 

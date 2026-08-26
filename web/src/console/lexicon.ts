@@ -217,6 +217,8 @@ export const LEXICON: Record<string, string | null> = {
   'event:route.exception': null,
   'event:route.resolved': null,
   'event:understand.abstained': null,
+  // D-137 two-phase landing (0114) — awaiting his sentence
+  'event:understand.card_landed': null,
   'event:understand.pipeline_completed': null,
   'event:understand.pipeline_degraded': null,
   'event:understand.step_completed': null,

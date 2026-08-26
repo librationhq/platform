@@ -15378,3 +15378,73 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > postmortem: the 11 wire-cut rows graded in today's record (fresh-day
 > carry = the re-run path, ruling 4's shape) and caffeinate's lid-close
 > limit. Oracle GREEN by its own line.
+
+> **⚡⚡ D-137 · THE ELEVENTH COUNCIL — THE ROOT CAUSE MEASURED TWICE,
+> AND THE CARD STOPS FIGHTING THE MIND (2026-08-26, his "solve at the
+> root" directive; three rulings locked via the question tool).**
+> **THE ROOT CAUSE, MEASURED LIVE:** two stacked factors, neither ours.
+> (1) Kimi K3 ALWAYS REASONS before answering — raw SSE timeline on our
+> exact router: first byte + first `reasoning_content` at **1.563s**,
+> first ANSWER token at **9.913s** (8.3s thinking) on a real
+> u1-shaped call; with `reasoning_effort:"low"` the thinking shrank to
+> **~2.3s** with a correct answer at 154 vs 350 tokens. (2) The
+> serverless router's TTFT swings wildly — 1.6s one minute, **21–23s
+> to FIRST BYTE** another, same prompt. Our liveness law already counts
+> reasoning as progress (door-ruled); the adapter, predicate, and
+> budgets are sound. The collision is architectural: a judgment that
+> lawfully takes 3–25s vs a 4.5s card promise. The canary's "$0 billed
+> = wire-bad" read was the reasoning phase being cut before any usage
+> frame — the wire was never silent; it was THINKING.
+> **RULING 1 — TWO-PHASE LANDING SHIPS (the D-082 line completed):**
+> at 4.5s the card LANDS raw for the operator (AC-5 kept forever) and
+> the pass NO LONGER CONCLUDES EARLY — calls run to their own budgets,
+> claims seal when they arrive, the conclusion records the mind's
+> verdict on the already-landed card (landing is sticky; operators are
+> never yanked). `card_deadline` moves from per-step abstention to the
+> LANDING EVENT's own name; steps abstain only for their own causes
+> again.
+> **RULING 2 — `reasoning_effort:"medium"` RATIFIED for the understand
+> steps** (his caution over the build's low-REC, honored): a reasoning
+> control, not a sampling param; documented by Fireworks; entering the
+> ratified call surface by his word.
+> **RULING 3 — THE FRESH RE-RUN:** after the fix lands, a fresh record
+> carrying only the sealed 08-20 base re-runs every wire-cut case; THE
+> CANARY RETIRES (the wire no longer needs hour-hunting; its records
+> and its door-proven classifier stand as history).
+> ⟢ The canary was PAUSED under the directive at rows 20/59 (sleeping
+> between windows, nothing mid-flight) — the row-burn stopped while
+> the instrument itself was under diagnosis.
+
+> **⟢ D-137 BUILD EVENTS + THE DOOR'S TWO ROUNDS (verdicts whole at
+> `evals/records/door-d137-2026-08-26.md`).** Four designed register
+> tripwires fired on the tenth literal and re-seated with it: the
+> statespec mirror · ARCHITECTURE §5.7's closed table (bare token — a
+> first attempt glossed the cell and the parser rightly refused) ·
+> DESIGN.md A20's six derived counts (108/83/113/82) · A35's list +
+> narrative (the landing word genuinely reaches a surface TODAY — the
+> door verified stage → fold → spine.events → Ledger.tsx end to end,
+> so the reaches-a-surface census reads TWO). A witness caught the
+> sentinel-time breaker record double-sampling a hung slot; the
+> sentinel now hands back and each call samples once, at its own
+> resolution. **ROUND 1 REFUSED on the walk seam** — the advance CAS
+> raised a false "something else moved it" on every healthy-slow pass,
+> and the tranche would have reported the cure as the disease —
+> **cured under his recorded sentence** (sticky landing, verdict as
+> enrichment; the walk returns the verdict before advance and before
+> route_card; the door sabotaged the leg out, watched the exact
+> pre-cure error return, and confirmed). F-2 prose re-derived · F-3
+> count corrected · F-4's ratified wire key witnessed on both arms.
+> **THE DOOR'S CITATION CURE, SEATED HERE: the locked ruling-1 option
+> text, verbatim as selected through the question tool** — *"Two-phase
+> landing: At 4.5s the card LANDS raw for the operator (AC-5 kept
+> forever) — but the pass no longer concludes early: calls run to
+> their own budgets (liveness 6s re-arming on reasoning, hard 30s),
+> claims seal when they arrive, the route upgrades lawfully
+> (triage_review → the mind's verdict as an enrichment event).
+> Production gets fast landing + late enrichment; the eval finally
+> grades the MIND at any wire hour; card_deadline remains only as the
+> landing event's name, not a per-step abstention. The D-082 docket's
+> full completion."* — the walk's and witness's quotes are now
+> checkable against this record. Landed-continue cards tally under
+> `understood` (telemetry note, named for the beat dashboard's next
+> move).

@@ -560,6 +560,9 @@ CLOSED_LITERALS = frozenset({
     "report.stale_escalated",
     "understand.step_completed", "understand.abstained",
     "understand.pipeline_completed", "understand.pipeline_degraded",
+    # D-137 two-phase landing (0114): the card became operator-visible
+    # at the card deadline while the pass continued to its own budgets.
+    "understand.card_landed",
     "route.resolved", "route.exception",
     "workorder.drafted", "workorder.pushed", "workorder.linked",
     "workorder.status_changed", "workorder.closed", "workorder.sync_degraded",

@@ -414,5 +414,45 @@ class OpenAIWire(unittest.TestCase):
         self.assertEqual(got.model_served, "kimi-k3")
 
 
+class TheRatifiedReasoningControlReachesTheWire(unittest.TestCase):
+    """**D-137 ruling 2's WITNESS (the door's F-4 — a ratified
+    wire-surface change had zero coverage on either arm).**
+    `reasoning_effort` is a reasoning control, not a sampling param;
+    the founder ratified "medium" for the understand steps. These legs
+    pin the BODY: present exactly when set, absent when None. The
+    Anthropic arm is immune by signature (`make_anthropic_call` accepts
+    no such param; the router threads it only into the compat branch)."""
+
+    def _capture(self, **kw):
+        from packages.spine.understand import provider as prov
+        captured = {}
+
+        def fake_stream_call(**s_kw):
+            captured.update(s_kw)
+            return {"events": ['{"usage": {"prompt_tokens": 1, '
+                               '"completion_tokens": 1}, "choices": '
+                               '[{"delta": {"content": "{}"}}]}'],
+                    }
+        real = prov.stream_call
+        prov.stream_call = fake_stream_call
+        try:
+            call = prov.make_openai_compat_call(
+                model="m", api_key="k", first_progress_seconds=1.0,
+                hard_timeout_seconds=2.0, max_completion_tokens=8,
+                host="127.0.0.1", tls=False, **kw)
+            call("u1", "hello", lambda *a: None)
+        finally:
+            prov.stream_call = real
+        return captured["body"]
+
+    def test_SET_reaches_the_body_verbatim(self):
+        body = self._capture(reasoning_effort="medium")
+        self.assertEqual(body.get("reasoning_effort"), "medium")
+
+    def test_NONE_leaves_the_body_untouched(self):
+        body = self._capture()
+        self.assertNotIn("reasoning_effort", body)
+
+
 if __name__ == "__main__":
     unittest.main()

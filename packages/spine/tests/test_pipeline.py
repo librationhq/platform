@@ -27,6 +27,26 @@ from packages.spine.understand.runs import prompt_hash  # noqa: E402
 T = db_util.TENANT
 
 
+def _watch_for_landing(card_id, out):
+    """TWO-PHASE witness helper (D-137): on its OWN connection, sample the
+    card's base until it leaves `understanding`, recording the offset from
+    the watcher's start. Runs in a thread beside the blocking pass — one
+    connection per thread, never sharing the pass's."""
+    t0 = time.monotonic()
+    with psycopg.connect(db_util.DSN, autocommit=True) as c:
+        with c.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
+            while time.monotonic() - t0 < 12.0:
+                cur.execute("SELECT base FROM spine.cards WHERE "
+                            "tenant_id = %s AND card_id = %s", (T, card_id))
+                row = cur.fetchone()
+                if row and row[0] == "triage_review":
+                    out["landed_at"] = time.monotonic() - t0
+                    return
+                time.sleep(0.1)
+    out["landed_at"] = None
+
+
 def _claim(step, **over):
     """A lawful response for each step, as a plain dict — the shape a
     model actually returns, so the parse is exercised end to end."""
@@ -386,23 +406,25 @@ class PipelineTest(unittest.TestCase):
         out = self._run(progresses_once_then_dies, health=health)
         elapsed = time.monotonic() - started
 
-        # SINCE D-135 the CARD's clock ends this pass — a dribbler cut
-        # at the landing deadline seals the founder's word, and the
-        # backstop is still never the detection mechanism.
-        self.assertEqual(out["claims"]["u1"].cause, "card_deadline",
-                         "the card's landing promise is what ended this "
-                         "pass; `hard_timeout` here means the backstop "
-                         "WAS the detection mechanism, which §5.1 "
-                         "forbids by name")
+        # SINCE D-137 the card's clock LANDS the card and the pass runs
+        # on — a one-token-then-silence provider is ended by its OWN
+        # liveness law (re-armed once from the token, then silence), and
+        # the backstop is still never the detection mechanism.
+        self.assertEqual(out["claims"]["u1"].cause, "first_progress",
+                         "the re-armed liveness window is what ended "
+                         "this call; `hard_timeout` here means the "
+                         "backstop WAS the detection mechanism, which "
+                         "§5.1 forbids by name")
         self.assertLess(
-            elapsed, 5.0,
-            f"{elapsed:.2f}s — a provider that emits one token and then "
-            "goes silent rode past AC-5's floor")
+            elapsed, 11.0,
+            f"{elapsed:.2f}s — one token then silence rode toward the "
+            "backstop; the liveness window should have ended it near "
+            "its own re-armed budget")
         self.assertGreater(
-            elapsed, 4.2,
-            f"{elapsed:.2f}s — the pass ended before the card deadline, "
-            "so something OTHER than the card's clock cut it and this "
-            "test no longer measures what it claims")
+            elapsed, 6.0,
+            f"{elapsed:.2f}s — the pass ended before the re-armed "
+            "liveness budget (token at ~0.5s + 6.0s window), so the "
+            "window did not re-arm from proven life")
         # THE LIVENESS LAW ITSELF, witnessed DIRECT at scale (the pass
         # can no longer show it — the card clock fires first): progress
         # at 0.1s then silence under a 0.4s budget must expire at
@@ -483,20 +505,34 @@ class PipelineTest(unittest.TestCase):
         self.assertFalse(health.is_open,
                          "§5.1: AC-5 must begin breaker-CLOSED, or this "
                          "times the cheap path the floor excludes")
+        watch: dict = {}
+        w = threading.Thread(target=_watch_for_landing,
+                             args=(self.card, watch))
+        w.start()
         out = self._run(healthy_u1_then_blackhole, health=health)
+        w.join()
         elapsed = time.monotonic() - started
 
         self.assertEqual(
             out["route"], "triage_review",
             "the card did not land raw at all — the ROUTING is the half "
             "that works today and a fix must not trade it away")
+        # SINCE D-137 the promise is the LANDING (watched live); the
+        # pass's return is the blackhole rounds running their own
+        # budgets — the transition can no longer breach the floor
+        # however many rounds pile up.
+        self.assertIsNotNone(
+            watch.get("landed_at"),
+            "the transition card never became operator-visible while "
+            "the pass ran — the two-phase landing did not fire")
         self.assertLess(
-            elapsed, 5.0,
-            f"{elapsed:.2f}s — the healthy-to-blackhole TRANSITION broke "
-            "AC-5's 5.0s floor again. The per-card deadline (D-135, "
-            "BUDGETS['card_landing_seconds']) is what bounds this shape; "
-            "if this reds, that belt has been cut or widened past the "
-            "floor.")
+            watch["landed_at"], 5.0,
+            f"{watch['landed_at']:.2f}s — the healthy-to-blackhole "
+            "TRANSITION broke AC-5's 5.0s floor again; the landing belt "
+            "(D-137) has been cut or widened past the floor")
+        self.assertLess(elapsed, 25.0,
+                        f"{elapsed:.2f}s — the blackhole rounds outlived "
+                        "every budget they own")
 
     def test_a_DRIBBLING_provider_is_BOUNDED_by_the_hard_cap(self):
         """§5.1's backstop, which nothing bounded. A door raised
@@ -605,6 +641,55 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(len(out["claims"]), 1)
         self.assertEqual(out["route"], "triage_review")
 
+    def test_a_LANDED_card_whose_mind_says_CONTINUE_is_ENRICHED_not_yanked(self):
+        """**THE FIRST D-137 DOOR'S F-1, HELD FOREVER.** The walk's
+        continue leg advanced understanding→triaged with a CAS that
+        raised a FALSE "something else moved it" on every landed pass —
+        the tranche then discarded sealed, correct claims and fired
+        spurious MISSED-EMERGENCY stops: the cure reported as the
+        disease. His ruled sentence (D-137 ruling 1, verbatim): the
+        verdict is "an enrichment event"; "landing is sticky; operators
+        are never yanked." This leg drives the exact healthy-slow shape:
+        the card LANDS mid-pass, every step then answers confident, and
+        the walk must return the verdict — no raise, no advance, no
+        auto-route under an operator's hands."""
+        from packages.spine import walk as W
+        saved = dict(P.BUDGETS)
+        P.BUDGETS["card_landing_seconds"] = 0.2
+        try:
+            def slow_then_confident(step, prompt, on_progress):
+                if step == "u1":
+                    time.sleep(0.4)      # outlives the card clock
+                on_progress()
+                return _claim(step)
+
+            out = W.understand_and_route(
+                self.conn, tenant_id=T, card_id=self.card,
+                call=slow_then_confident,
+                prompts={s: f"prompt for {s}" for s in C.STEPS},
+                input_refs=["report:1"],
+                model_for=lambda step: ("claude-haiku-4-5", "20251001"),
+                taxonomy_release="issue-taxonomy/v0",
+                calendar_window="business_hours",
+                now=None, health=P.ProviderHealth())
+        finally:
+            P.BUDGETS.clear()
+            P.BUDGETS.update(saved)
+        self.assertEqual(out["route"], "continue",
+                         "the mind's verdict must be REPORTED — graders "
+                         "grade the judgment, not the card's parking")
+        self.assertTrue(out["landed"])
+        self.assertIsNone(out["outcome"],
+                          "the machine auto-routed a card an operator "
+                          "already owns — the yank his sentence forbids")
+        self.assertIn("u1", out["claims"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",
+                        (self.card,))
+            self.assertEqual(cur.fetchone()[0], "triage_review",
+                             "the landed card moved — sticky means sticky")
+
+
     # ── the fast-fail breaker ─────────────────────────────────────────
     def test_an_ABANDONED_probe_holder_can_NEVER_latch_the_circuit(self):
         """**THE DOOR'S F2 — a P0 it proved before it shipped.** In
@@ -624,8 +709,15 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(health.is_open)
         health.opened_at = (health.clock()
                             - P.BREAKER["open_seconds"] - 1.0)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging "
+                        "WHERE literal = 'understand.card_landed' "
+                        "AND card_id = %s", (self.card,))
+            landed_before = cur.fetchone()[0]
         saved = dict(P.BUDGETS)
-        P.BUDGETS["card_landing_seconds"] = 0.3
+        P.BUDGETS["card_landing_seconds"] = 0.2
+        P.BUDGETS["first_progress_seconds"] = 0.3
+        P.BUDGETS["hard_timeout_seconds"] = 0.6
         try:
             def dribbles_forever(step, prompt, on_progress):
                 while True:
@@ -636,12 +728,24 @@ class PipelineTest(unittest.TestCase):
         finally:
             P.BUDGETS.clear()
             P.BUDGETS.update(saved)
-        self.assertEqual(out["claims"]["u1"].cause, "card_deadline")
+        # TWO-PHASE (D-137): the card LANDED at 0.2s and the holder ran
+        # on to its OWN cap — an endless dribbler is ended by the hard
+        # backstop, honestly, and its resolution RECORDS, which is what
+        # clears the probe latch without any release rule.
+        self.assertEqual(out["claims"]["u1"].cause, "hard_timeout")
         self.assertFalse(
             health.probing,
-            "the abandoned probe-holder left `probing` latched — the "
-            "half-open door is permanently shut and Understand is dead "
-            "until a manual UPDATE clears it")
+            "the probe-holder left `probing` latched — the half-open "
+            "door is permanently shut and Understand is dead until a "
+            "manual UPDATE clears it")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging "
+                        "WHERE literal = 'understand.card_landed' "
+                        "AND card_id = %s", (self.card,))
+            self.assertEqual(cur.fetchone()[0] - landed_before, 1,
+                             "the card deadline passed mid-wait and no "
+                             "landing event sealed for THIS pass — "
+                             "AC-5's promise has no proof")
 
     def test_a_hung_call_is_abandoned_inside_the_FIRST_PROGRESS_budget(self):
         # X-12's finding: the FIRST hung call could ride the 30s
@@ -1944,37 +2048,30 @@ class TheCardDeadlineIsTheCardsOwnClock(unittest.TestCase):
         self.assertLess(time.monotonic() - t0, 2.0,
                         "the wait outlived the card deadline by seconds")
 
-    def test_an_ABANDONED_step_feeds_the_breaker_ONLY_on_total_silence(self):
-        """A card promise is not provider health — EXCEPT that a slot
-        showing no life at all for the whole wait is wire-relevant
-        silence, and a witness proved the breaker must hear it or a
-        provider hanging on every call never produces a sample. A slot
-        WITH progress was visibly alive when the card's law cut it:
-        recording that as failure would slander the wire."""
-        # silence → one False sample
-        health = P.ProviderHealth()
-        slot = P._Slot(started=time.monotonic())
-        t0 = time.monotonic()
-        out, abandoned = P._await_round(
-            {"u1": slot}, health, t0, {}, wait_until=t0 + 0.1)
-        self.assertIn("u1", abandoned)
-        self.assertNotIn("u1", out)
-        self.assertEqual([ok for ok, _ in health.outcomes], [False],
-                         "total silence cut by the card deadline left no "
-                         "sample — a hanging provider would never open "
-                         "the circuit")
-        # visible life → no sample
-        health2 = P.ProviderHealth()
-        slot2 = P._Slot(started=time.monotonic())
-        t1 = time.monotonic()
-        slot2.last_progress_at = t1 + 0.05
-        out2, abandoned2 = P._await_round(
-            {"u1": slot2}, health2, t1, {}, wait_until=t1 + 0.1)
-        self.assertIn("u1", abandoned2)
-        self.assertEqual(health2.outcomes, [],
-                         "the provider was visibly ALIVE when the card's "
-                         "law cut it — sampling that as failure slanders "
-                         "the wire")
+    def test_a_step_AT_the_deadline_is_HANDED_BACK_never_sampled(self):
+        """TWO-PHASE (D-137): a step still on the wire at the card
+        deadline is not abandoned — `_await_round` hands it back for the
+        land-and-continue, and the breaker hears NOTHING at the sentinel
+        (a witness caught D-135's sentinel-time silence-record
+        double-sampling a hung slot — once at the sentinel, once at its
+        own expiry). The slot's OWN resolution in the re-await is the
+        one sample the window ever sees. Both shapes, silent and
+        dribbling, hand back identically."""
+        for progressed in (False, True):
+            with self.subTest(progressed=progressed):
+                health = P.ProviderHealth()
+                slot = P._Slot(started=time.monotonic())
+                t0 = time.monotonic()
+                if progressed:
+                    slot.last_progress_at = t0 + 0.05
+                out, handed = P._await_round(
+                    {"u1": slot}, health, t0, {}, wait_until=t0 + 0.1)
+                self.assertIn("u1", handed)
+                self.assertNotIn("u1", out)
+                self.assertEqual(health.outcomes, [],
+                                 "the sentinel sampled the breaker — "
+                                 "the slot's own resolution would then "
+                                 "be a second sample for one call")
 
 
 if __name__ == "__main__":
@@ -2487,9 +2584,10 @@ class DegradedLandingTest(unittest.TestCase):
         Closed-first-failure used to ride the 4s first-progress budget
         to a ~4.04s landing — 81% of AC-5's budget. **D-135 raised the
         budget to 6.0 and the landing now rides the CARD deadline**
-        (`BUDGETS["card_landing_seconds"]`, 4.5s): the pass abandons the
-        wait when the card's promise comes due, so the operator reads
-        the raw report at ~4.56s whatever the provider does.
+        (`BUDGETS["card_landing_seconds"]`, 4.5s): since D-137 the card
+        LANDS at the deadline while the pass runs on to its own budgets,
+        so the operator reads the raw report inside 5s whatever the
+        provider does — and the mind still gets to finish its sentence.
 
         **WHAT THIS DOES NOT PROVE, corrected after a blind arbiter
         ruled — and the two claims that stood here were both false:**
@@ -2549,12 +2647,20 @@ class DegradedLandingTest(unittest.TestCase):
         self.assertEqual(out["disposition"], "admitted",
                          "the damper overflowed this report, so this is "
                          "not the ADMITTED path AC-5 is about")
+        # TWO-PHASE (D-137): the ≤5s promise is the LANDING, watched
+        # from a second connection while the pass runs on to its own
+        # budgets — the return time is the mind's, not the promise's.
+        watch: dict = {}
+        w = threading.Thread(target=_watch_for_landing,
+                             args=(out["card_id"], watch))
+        w.start()
         P.run_pipeline(
             self.conn, tenant_id=db_util.TENANT, card_id=out["card_id"],
             call=hangs, prompts={s: f"prompt for {s}" for s in C.STEPS},
             input_refs=["report:1"], health=health,
             taxonomy_release="issue-taxonomy/v0",
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        w.join()
         rows = read_queue(self.conn, tenant_id=db_util.TENANT).rows
         elapsed = time.monotonic() - started
         self.assertTrue(
@@ -2571,11 +2677,26 @@ class DegradedLandingTest(unittest.TestCase):
                         "triage without content is not triage")
         # A BARE LITERAL. Phrased in terms of a constant, a mutation
         # moves both sides and walks through (the stream-cap lesson).
+        # SINCE D-137 the promise is the LANDING the watcher saw from
+        # its own connection — the pass's return (~the u1 budget) is
+        # the mind's own clock, bounded only for sanity.
+        self.assertIsNotNone(
+            watch.get("landed_at"),
+            "the card never became operator-visible while the pass ran "
+            "— the two-phase landing did not fire")
         self.assertLess(
-            elapsed, 5.0,
-            f"{elapsed:.2f}s from a member pressing send to an operator "
-            "being able to read it, with the model down — AC-5's negative "
-            "test is >5s is RED")
+            watch["landed_at"], 5.0,
+            f"{watch['landed_at']:.2f}s from the watcher's start to the "
+            "operator seeing the card, with the model down — AC-5's "
+            "negative test is >5s is RED")
+        self.assertGreater(
+            watch["landed_at"], 3.5,
+            f"{watch['landed_at']:.2f}s — the card landed well before "
+            "the deadline, so something OTHER than the card clock moved "
+            "it and this test no longer measures the landing law")
+        self.assertLess(elapsed, 12.0,
+                        f"{elapsed:.2f}s — the pass outlived every "
+                        "budget it owns")
 
     def test_every_production_caller_carries_a_breaker_the_surface_reads(self):
         """THE INTERSTITIAL DEBT IS PAID — this is its successor law.

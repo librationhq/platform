@@ -1063,7 +1063,12 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
             first_progress_seconds=BUDGETS["first_progress_seconds"],
             hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
             max_tokens=MAX_TOKENS_PER_STEP,
-            host=host, port=port, tls=host is None),
+            host=host, port=port, tls=host is None,
+            # FOUNDER-RATIFIED "medium" for the understand steps
+            # (D-137 ruling 2, 2026-08-26) — a reasoning control, not a
+            # sampling param; K3's measured default thinking (~8.3s)
+            # ate the card clock and most of the token budget.
+            reasoning_effort="medium"),
         # HIS TEXTS BY DEFAULT (P-1's builder). A witness may still hand in
         # its own — a scripted provider needs a prompt it can key a
         # transcript to — and that override is what keeps every existing

@@ -962,7 +962,7 @@ shorthand, never license; payloads as specified at each literal's emission
 site; versioned with the export format):**
 `report.` received · media_stored · dispositioned · stale_escalated ·
 `understand.` step_completed · abstained · pipeline_completed ·
-pipeline_degraded · `route.` resolved · exception · `workorder.` drafted ·
+pipeline_degraded · card_landed · `route.` resolved · exception · `workorder.` drafted ·
 pushed · linked · status_changed · closed · sync_degraded ·
 conflict_detected *(the prose's bare "workorder.conflict" is UNIFIED to
 this literal)* · `assign.` assigned · acknowledged *(both Q-18-ratified 2026-08-09, 0084)* · stale_escalated · `impact.` assessed ·
