@@ -15517,3 +15517,51 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > (ceremony + §5.1 + Q14 + lexicon + words + Q12 + Q13 — every sheet
 > staged and current) → THE VERIFIER ARC (D-128 ruling 3) begins NOW →
 > Gate A (the wire-tier row) → tip → crucible.
+
+> **⚡⚡ D-140 · THE VERIFIER ARC — "PROVABLE" STOPS MEANING "PROVABLE
+> BY US" (2026-08-27; D-128 ruling 3, the ruled next build; the road's
+> proof gate).**
+> **`verifier/verify_libration_export.py` — 254 lines, stdlib + the
+> openssl CLI, ZERO Libration imports** (held by an AST leg listing the
+> allowed module set): a skeptic hands it an export bundle and THEIR
+> OWN CA bundle and gets ONE line — GREEN with counts, or RED naming
+> the first broken layer. It restates all five layers of the proof law
+> (canonical · chain · merkle · timestamp · coverage) and BOTH token
+> paths (openssl-native `ts -verify`; the composed
+> `cms -verify + imprint-bytes` proof taken ONLY on the measured
+> Sectigo ESS-certificate-id wrinkle, D-130). `verifier/README.md` is
+> the skeptic's five-minute instruction, including WHAT IT DOES NOT
+> PROVE (truth of content — it proves integrity and time, nothing
+> else; honesty is the sales pitch).
+> **RED-FIRST, IN THE FILE'S OWN ORDER:** the witness
+> (`test_third_party_verifier.py`, 7 legs) builds a REAL walk (draft →
+> approval → fold → checkpoint vs a LOCAL test-TSA) and refuses FIVE
+> forged bundles by name — payload → canonical · row-hash bit →
+> chain · leaf swap → merkle · DER corruption mid-token → timestamp ·
+> a correctly-chained card-less event → coverage — BEFORE the
+> untampered bundle is ever allowed its GREEN. The tool is driven the
+> skeptic's way: subprocess, file, CA path, exit code.
+> ⟢ Two fixture events, recorded: the freshness guard refused a
+> future-dated `as_of` (UTC still 08-26 at the sitting — the guard's
+> own words about infinitely-fresh stale data; fixture backdated) ·
+> the first coverage probe wore a forged CARD and merkle rightly
+> caught it first — the probe re-shaped to a card-less event, the one
+> shape only coverage can refuse.
+
+> **⟢ D-140 DOOR: REFUSE → CONFIRM (verdicts whole at
+> `evals/records/door-d140-2026-08-27.md`).** The door proved the
+> mirror four ways (code identity · a 500-envelope canonical fuzz ·
+> nine-bundle parity · boundary sweep), drove both token paths on the
+> REAL recorded Sectigo/DigiCert bytes, and invented its own forgery —
+> the full-ripple (every hash, leaf, and root recomputed) — which died
+> exactly where it must: the TSA signature. Two blockers cured (a
+> hostile null-token bundle now gets its one UNUSABLE line, never a
+> traceback; the skeptic's audit surface is now an EXACT set). One
+> cure was the door's own disclosed hand: a three-word README splice
+> repair. **DOCKETED (the door's F-4, pre-existing):** the in-house
+> `proof/verify.py` is native-path-only — a real Sectigo-anchored
+> export would false-RED in-house while the standalone correctly
+> GREENs it; fail-closed today, but it owes the composed path before
+> production checkpoints anchor to Sectigo.
+
+⟢ **CORRECTION (D-140, 2026-08-27): the timestamp witness was probabilistic — CI proved it.** Shard 4 of PR #45's CI failed `test_a_TIMESTAMP_tamper_is_refused_by_name`: the byte-flip at `len//2` of the DER landed in slack bytes on the CI runner's freshly-generated TSA layout and openssl still verified (exit 0 where 1 was law). The cure replaces corruption with the real attack — a VALID token minted by the same fixture TSA over `sha256(b"the forged history")`, refused by imprint mismatch on BOTH verifier paths (openssl's own check on path one; the verifier's own root-vs-imprint byte-compare on the ESS fallback). Deterministic on every openssl, every layout. Micro-doored by a fresh agent (the D-140 door did not survive compaction): **CONFIRM, nothing blocking**; verdict appended to `evals/records/door-d140-2026-08-27.md` before this block. Docketed non-blocking: bare `assertEqual` diagnostics on the chain/merkle/unanchored legs — later sweep. 7/7 legs green (`d140-cure-witness.txt`).
