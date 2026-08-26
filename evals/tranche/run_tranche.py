@@ -341,6 +341,55 @@ def stop_diagnosis(case, fields_by_step) -> dict | None:
     }
 
 
+def breaker_wait_seconds(ages, open_seconds, margin=0.5):
+    """**THE PAUSE-CURE'S PURE HALF (D-134 ruling 1).** Given the ages in
+    seconds of every OPEN breaker row (however many providers), return how
+    long the runner must wait so the next case faces a closable circuit —
+    0.0 when nothing is open or every window has already elapsed. The
+    margin keeps the runner from arriving at the boundary's exact
+    microsecond and losing the race with the half-open latch. Pure — the
+    witness drives it without a database, like its two siblings above."""
+    # float(a): the DB path casts ::float8, but the pure half must be
+    # total over any numeric the driver hands back — psycopg3 maps PG's
+    # numeric to decimal.Decimal, and Decimal minus float is a TypeError
+    # the first door proved live. Two belts, both witnessed.
+    remaining = [open_seconds - float(a) for a in ages
+                 if a is not None and float(a) < open_seconds]
+    return (max(remaining) + margin) if remaining else 0.0
+
+
+def wait_out_open_breaker(conn, sleep=time.sleep, log=print):
+    """**THE PAUSE-CURE (D-134 ruling 1, the stop council's word).** The
+    tranche grinds cases in milliseconds, so one 30-second open window
+    swallowed nine cases on 2026-08-25 (D-133's forensics) and handed the
+    stop law a breaker abstention. Production waits between cards by
+    nature; this runner must wait by law: before each case, read the
+    breaker's OWN table and sleep past any open window, so the next
+    case's first `admit()` runs the half-open probe against a circuit
+    willing to answer. The age comes from the database's own clock
+    (`now() - opened_at`) — the runner's wall clock never enters the
+    comparison."""
+    from packages.spine.understand.pipeline import BREAKER
+    while True:
+        with conn.cursor() as cur:
+            cur.execute(
+                # ::float8 — psycopg3 maps PG's numeric (what extract
+                # returns on PG>=14) to decimal.Decimal, and Decimal
+                # against BREAKER's float open_seconds is a TypeError:
+                # the first door PROVED the crash against the live PG 18
+                # before any run could hit it. The cast keeps the pure
+                # half's arithmetic honestly float end to end.
+                "SELECT extract(epoch from (now() - opened_at))::float8 "
+                "FROM spine.provider_health WHERE opened_at IS NOT NULL")
+            ages = [r[0] for r in cur.fetchall()]
+        wait = breaker_wait_seconds(ages, BREAKER["open_seconds"])
+        if wait <= 0:
+            return
+        log(f"BREAKER OPEN: waiting {wait:.1f}s so the next case faces "
+            "a closable circuit (D-134 ruling 1)", flush=True)
+        sleep(wait)
+
+
 def load_cases(files):
     cases = []
     for f in files:
@@ -385,6 +434,7 @@ def main() -> int:
     for i, case in enumerate(cases):
         if case["id"] in done_ids:
             continue
+        wait_out_open_breaker(conn)
         und = worker.assemble_understanding(
             conn, window_at=lambda now: "business_hours")
         if und is None:

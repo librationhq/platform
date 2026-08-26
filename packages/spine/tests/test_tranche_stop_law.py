@@ -594,5 +594,132 @@ class StopDiagnosisReadsTheShape(unittest.TestCase):
 
 
 
+class ThePauseCureFacesAClosableCircuit(unittest.TestCase):
+    """**THE PAUSE-CURE'S WITNESS (D-134 ruling 1).** On 2026-08-25 one
+    30-second open window swallowed nine cases in ~200 ms because the
+    runner ground straight through it (D-133's forensics, the breaker's
+    own sealed row). The cure: before each case the runner reads the
+    breaker's table and sleeps past any open window. The pure half is
+    driven directly; the DB half is driven through a fake connection —
+    NOT A DATABASE TEST, nothing here opens a socket."""
+
+    def test_INSIDE_the_window_the_wait_covers_the_remainder_plus_margin(self):
+        # the sealed shape: window opened 5s ago, open_seconds 30
+        self.assertAlmostEqual(
+            R.breaker_wait_seconds([5.0], 30.0), 25.5)
+
+    def test_PAST_the_window_no_wait(self):
+        self.assertEqual(R.breaker_wait_seconds([31.0], 30.0), 0.0)
+
+    def test_NO_open_rows_no_wait(self):
+        self.assertEqual(R.breaker_wait_seconds([], 30.0), 0.0)
+        self.assertEqual(R.breaker_wait_seconds([None], 30.0), 0.0)
+
+    def test_SEVERAL_open_providers_wait_for_the_LONGEST(self):
+        self.assertAlmostEqual(
+            R.breaker_wait_seconds([29.0, 2.0], 30.0), 28.5)
+
+    def test_the_DB_half_sleeps_then_returns_when_the_window_clears(self):
+        """A fake connection: first read says a window opened 5s ago;
+        the second read says nothing is open. The cure must sleep once
+        for the remainder-plus-margin and then return."""
+        reads = [[(5.0,)], []]
+        slept = []
+
+        class _Cur:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, *_): pass
+            def fetchall(self): return reads.pop(0)
+
+        class _Conn:
+            def cursor(self): return _Cur()
+
+        R.wait_out_open_breaker(_Conn(), sleep=slept.append,
+                                log=lambda *a, **k: None)
+        self.assertEqual(len(slept), 1)
+        self.assertAlmostEqual(slept[0], 25.5)
+        self.assertEqual(reads, [])  # both reads consumed
+
+    def test_the_CLOSED_circuit_costs_nothing(self):
+        calls = {"n": 0}
+
+        class _Cur:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, *_): calls.__setitem__("n", calls["n"] + 1)
+            def fetchall(self): return []
+
+        class _Conn:
+            def cursor(self): return _Cur()
+
+        R.wait_out_open_breaker(
+            _Conn(), sleep=lambda s: self.fail("slept on a closed circuit"),
+            log=lambda *a, **k: None)
+        self.assertEqual(calls["n"], 1)
+
+    def test_the_DRIVER_may_hand_back_DECIMAL_and_the_cure_still_waits(self):
+        """**THE FIRST DOOR'S F1, HELD FOREVER.** psycopg3 maps PG's
+        `numeric` (what `extract(epoch from ...)` returns on PG>=14) to
+        `decimal.Decimal`; the cure's first cut crashed with a TypeError
+        against the live PG 18 in exactly the open-window scenario it was
+        built for, while THIS class stayed green feeding float fakes — a
+        fake-cursor infidelity to the real driver's contract. TWO belts
+        cure it, and this leg pins exactly ONE: the pure half's
+        `float(a)` coercion — remove the coercion and this leg reds.
+        The SQL `::float8` cast CANNOT be pinned by a socketless fake
+        (the fake never runs SQL) and stands on the first door's live
+        proof against PG 18; removing the cast alone stays green here
+        only because the coercion still covers the arithmetic."""
+        from decimal import Decimal
+        reads = [[(Decimal("5.000000"),)], []]
+        slept = []
+
+        class _Cur:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, *_): pass
+            def fetchall(self): return reads.pop(0)
+
+        class _Conn:
+            def cursor(self): return _Cur()
+
+        R.wait_out_open_breaker(_Conn(), sleep=slept.append,
+                                log=lambda *a, **k: None)
+        self.assertEqual(len(slept), 1)
+        self.assertAlmostEqual(float(slept[0]), 25.5)
+
+    def test_the_CURE_IS_WIRED_before_the_understanding_assembles(self):
+        """The wiring, witnessed the suite's own way — and POSITIONALLY
+        (the first door's F3): the case loop's statements must call
+        `wait_out_open_breaker` BEFORE the `assemble_understanding`
+        assignment, not merely somewhere in the loop. A cure that runs
+        after the case it was meant to shield is the defect class this
+        file's oldest banner names, one seat later."""
+        import ast as _ast
+        tree = _ast.parse(_SRC.read_text(encoding="utf-8"))
+        main = next(n for n in _ast.walk(tree)
+                    if isinstance(n, _ast.FunctionDef) and n.name == "main")
+        loop = next(n for n in _ast.walk(main) if isinstance(n, _ast.For))
+
+        def _calls(node):
+            return [c.func.id if isinstance(c.func, _ast.Name)
+                    else getattr(c.func, "attr", None)
+                    for c in _ast.walk(node) if isinstance(c, _ast.Call)]
+
+        wired_at = assemble_at = None
+        for idx, stmt in enumerate(loop.body):
+            names = _calls(stmt)
+            if wired_at is None and "wait_out_open_breaker" in names:
+                wired_at = idx
+            if assemble_at is None and "assemble_understanding" in names:
+                assemble_at = idx
+        self.assertIsNotNone(wired_at, "the cure is not wired in the loop")
+        self.assertIsNotNone(assemble_at)
+        self.assertLess(wired_at, assemble_at,
+                        "the pause must precede the understanding")
+
+
+
 if __name__ == "__main__":
     unittest.main()
