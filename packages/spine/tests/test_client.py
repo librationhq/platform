@@ -486,7 +486,7 @@ def _out_for(exc):
     slot.done = threading.Event()
     slot.done.set()
     slot.result = None
-    out = P._await_round({"u1": slot}, P.ProviderHealth(), 0.0, {})
+    out, _abandoned = P._await_round({"u1": slot}, P.ProviderHealth(), 0.0, {})
     return out["u1"][0]
 
 

@@ -366,10 +366,11 @@ class PipelineTest(unittest.TestCase):
         through every other `call` that exists. **Nothing at this layer
         witnessed it — `F4-hard-timeout-30s-to-300s` survived 0/2.**
 
-        The upper bound is the law. The lower bound is the RESET: armed
-        from the round's start this lands at ~4.0s, armed from the last
-        proven life at ~4.5s. A cure that bounds the wait without
-        re-arming the window walks through the upper bound alone.
+        The upper bound is the law. SINCE D-135 the pass-level bounds
+        below witness the CARD's clock (~4.5s, `card_landing_seconds`),
+        and the RESET law itself — armed from last proven life, not the
+        round's start — is witnessed DIRECT at scaled budgets further
+        down, where the card clock cannot mask it.
         """
         def progresses_once_then_dies(step, prompt, on_progress):
             time.sleep(0.5)
@@ -385,21 +386,48 @@ class PipelineTest(unittest.TestCase):
         out = self._run(progresses_once_then_dies, health=health)
         elapsed = time.monotonic() - started
 
-        self.assertEqual(out["claims"]["u1"].cause, "first_progress",
-                         "the liveness window is what ended this call; "
-                         "`hard_timeout` here means the backstop WAS the "
-                         "detection mechanism, which §5.1 forbids by name")
+        # SINCE D-135 the CARD's clock ends this pass — a dribbler cut
+        # at the landing deadline seals the founder's word, and the
+        # backstop is still never the detection mechanism.
+        self.assertEqual(out["claims"]["u1"].cause, "card_deadline",
+                         "the card's landing promise is what ended this "
+                         "pass; `hard_timeout` here means the backstop "
+                         "WAS the detection mechanism, which §5.1 "
+                         "forbids by name")
         self.assertLess(
             elapsed, 5.0,
             f"{elapsed:.2f}s — a provider that emits one token and then "
-            "goes silent rode past the degraded floor to the backstop")
+            "goes silent rode past AC-5's floor")
         self.assertGreater(
             elapsed, 4.2,
-            f"{elapsed:.2f}s — the window did not RE-ARM from the last "
+            f"{elapsed:.2f}s — the pass ended before the card deadline, "
+            "so something OTHER than the card's clock cut it and this "
+            "test no longer measures what it claims")
+        # THE LIVENESS LAW ITSELF, witnessed DIRECT at scale (the pass
+        # can no longer show it — the card clock fires first): progress
+        # at 0.1s then silence under a 0.4s budget must expire at
+        # ~0.5s (re-armed from proven life), not ~0.4s (one-shot).
+        saved = dict(P.BUDGETS)
+        P.BUDGETS["first_progress_seconds"] = 0.4
+        try:
+            slot = P._Slot(started=time.monotonic())
+            t0 = time.monotonic()
+            slot.last_progress_at = t0 + 0.1
+
+            got = P._wait_alive(slot, t0, t0 + 30.0)
+            direct = time.monotonic() - t0
+        finally:
+            P.BUDGETS.clear()
+            P.BUDGETS.update(saved)
+        self.assertEqual(got, "first_progress")
+        self.assertGreater(
+            direct, 0.45,
+            f"{direct:.2f}s — the window did not RE-ARM from the last "
             "proven life; it was armed once from the round's start, which "
             "is the one-shot bug wearing the fix's clothes")
+        self.assertLess(direct, 0.7)
 
-    def test_AC5s_OWN_SHAPE_is_OVER_BUDGET_and_this_is_a_TRIPWIRE(self):
+    def test_AC5s_TRANSITION_SHAPE_is_UNDER_the_floor_since_D135(self):
         """**AC-5's ratified floor names a shape this system fails, and
         until now nothing measured it.**
 
@@ -423,17 +451,23 @@ class PipelineTest(unittest.TestCase):
         card measured **9.097s**, because the healthy period's own banked
         successes hold the breaker shut for a whole extra round.
 
-        **THIS TEST ASSERTS THE DEFECT, ON PURPOSE.** `D-082` records
-        FX-7's closure as falsified and this half as OPEN: shortening the
-        budget does not fix it — it needs an onset-sensitive breaker
-        trigger or a **per-card** deadline (three rounds at 4s is 12s
-        against a 5s promise). **When that lands, THIS TEST IS WHAT MUST
-        CHANGE, deliberately and with the fix — that is the whole point
-        of writing it down as a measurement instead of a paragraph.** A
-        debt in prose is a debt nothing collects.
+        **THIS TEST ASSERTED THE DEFECT, ON PURPOSE — AND THE FIX
+        LANDED 2026-08-26 (D-135, the D-082 docket's per-card deadline,
+        founder-ruled), SO THE TRIPWIRE INVERTED, deliberately and with
+        the fix, exactly as its own text demanded.** Its dictation said
+        "delete"; INVERSION keeps the transition-shape measurement alive
+        as the fix's standing witness — strictly more than deletion. The
+        healthy-to-blackhole shape that measured 9.097s at its worst is
+        now bounded by `BUDGETS["card_landing_seconds"]` under AC-5's
+        5.0s floor, and the assertion direction below is the cure's
+        proof. FX-7's closure is appended to DECISIONS.md in the same
+        landing — appending, never editing (D-082's own law). The
+        onset-sensitive-breaker half of the docket stays OPEN by the
+        founder's same-night word.
 
-        The routing is already right; only the clock is wrong. Asserted
-        below so a future fix cannot "pass" by dropping the card.
+        The routing was always right; the clock is now the card's own.
+        Asserted below so a future regression cannot "pass" by dropping
+        the card.
         """
         started = time.monotonic()
 
@@ -456,12 +490,13 @@ class PipelineTest(unittest.TestCase):
             out["route"], "triage_review",
             "the card did not land raw at all — the ROUTING is the half "
             "that works today and a fix must not trade it away")
-        self.assertGreater(
+        self.assertLess(
             elapsed, 5.0,
-            f"{elapsed:.2f}s — AC-5's healthy-to-blackhole shape now "
-            "MEETS its 5.0s floor. That is the fix landing, not a "
-            "failure: delete this tripwire in the same commit, and "
-            "close FX-7 in DECISIONS.md by appending, never by editing.")
+            f"{elapsed:.2f}s — the healthy-to-blackhole TRANSITION broke "
+            "AC-5's 5.0s floor again. The per-card deadline (D-135, "
+            "BUDGETS['card_landing_seconds']) is what bounds this shape; "
+            "if this reds, that belt has been cut or widened past the "
+            "floor.")
 
     def test_a_DRIBBLING_provider_is_BOUNDED_by_the_hard_cap(self):
         """§5.1's backstop, which nothing bounded. A door raised
@@ -490,8 +525,12 @@ class PipelineTest(unittest.TestCase):
             P.BUDGETS["hard_timeout_seconds"], 30.0,
             "§5.1's backstop literal moved. It is LAW-QUOTED in `BUDGETS` "
             "and a door proved that moving it costs nothing anywhere else")
-        self.assertEqual(P.BUDGETS["first_progress_seconds"], 4.0,
-                         "§5.1's first-progress literal moved")
+        self.assertEqual(
+            P.BUDGETS["first_progress_seconds"], 6.0,
+            "the first-progress budget moved off the FOUNDER-RATIFIED "
+            "6.0 (D-135, 2026-08-26, on the measured DAG-shaped "
+            "distribution; §5.1's own 4s sentence is OWED his-hand "
+            "alignment and this witness re-seats when it lands)")
 
         # LEG 2 — the mechanism, scaled. The RATIO is what matters here:
         # progress arrives far inside the liveness window, so the window
@@ -567,10 +606,48 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(out["route"], "triage_review")
 
     # ── the fast-fail breaker ─────────────────────────────────────────
+    def test_an_ABANDONED_probe_holder_can_NEVER_latch_the_circuit(self):
+        """**THE DOOR'S F2 — a P0 it proved before it shipped.** In
+        half-open, u1 spends the single probe; if the card clock then
+        cuts a DRIBBLING u1, nothing records — and pre-cure, `probing`
+        stayed true in the durable breaker forever: every future admit
+        refused, refused steps never record, Understand dead fleet-wide
+        until a manual UPDATE. The cure: the round loop RELEASES an
+        abandoned holder's token (idempotent over the silent holder's
+        own record). This leg drives the half-open shape end to end
+        through `_run` and asserts the latch is clear after."""
+        health = P.ProviderHealth()
+        # force OPEN, then age past the window so the next admit is the
+        # half-open probe
+        for _ in range(4):
+            health.record(False, 100)
+        self.assertTrue(health.is_open)
+        health.opened_at = (health.clock()
+                            - P.BREAKER["open_seconds"] - 1.0)
+        saved = dict(P.BUDGETS)
+        P.BUDGETS["card_landing_seconds"] = 0.3
+        try:
+            def dribbles_forever(step, prompt, on_progress):
+                while True:
+                    time.sleep(0.05)
+                    on_progress()
+
+            out = self._run(dribbles_forever, health=health)
+        finally:
+            P.BUDGETS.clear()
+            P.BUDGETS.update(saved)
+        self.assertEqual(out["claims"]["u1"].cause, "card_deadline")
+        self.assertFalse(
+            health.probing,
+            "the abandoned probe-holder left `probing` latched — the "
+            "half-open door is permanently shut and Understand is dead "
+            "until a manual UPDATE clears it")
+
     def test_a_hung_call_is_abandoned_inside_the_FIRST_PROGRESS_budget(self):
         # X-12's finding: the FIRST hung call could ride the 30s
         # backstop while the breaker was still closed. AC-5 begins
         # breaker-CLOSED and times the first failure.
+        saved = dict(P.BUDGETS)
         P.BUDGETS["first_progress_seconds"] = 0.3
         try:
             def call(step, prompt, on_progress):
@@ -580,7 +657,7 @@ class PipelineTest(unittest.TestCase):
             out = self._run(call)
             elapsed = time.monotonic() - started
         finally:
-            P.BUDGETS["first_progress_seconds"] = 4.0
+            P.BUDGETS["first_progress_seconds"] = saved["first_progress_seconds"]
         self.assertIsInstance(out["claims"]["u1"], C.Abstained)
         self.assertEqual(out["claims"]["u1"].cause, "first_progress")
         self.assertLess(elapsed, 5.0,
@@ -871,6 +948,7 @@ class PipelineTest(unittest.TestCase):
         # measured five of eight steps first-tokening at 20s against a
         # 4s budget ALL ACCEPTED, 75.1s against §8.1's 60s ceiling, and
         # a sealed record showing a clean eight-step completion.
+        saved = dict(P.BUDGETS)
         P.BUDGETS["first_progress_seconds"] = 0.4
         try:
             def call(step, prompt, on_progress):
@@ -884,7 +962,7 @@ class PipelineTest(unittest.TestCase):
                 return _claim(step)
             out = self._run(call)
         finally:
-            P.BUDGETS["first_progress_seconds"] = 4.0
+            P.BUDGETS["first_progress_seconds"] = saved["first_progress_seconds"]
         for step in ("u3", "u4"):
             self.assertIsInstance(
                 out["claims"][step], C.Abstained,
@@ -1375,6 +1453,7 @@ class PipelineTest(unittest.TestCase):
         # timing test hung EVERY step, so U1 abstained, the gate broke,
         # and it timed exactly one budget — never reaching the rounds
         # where the breach was.
+        saved = dict(P.BUDGETS)
         P.BUDGETS["first_progress_seconds"] = 0.4
         try:
             def call(step, prompt, on_progress):
@@ -1387,7 +1466,7 @@ class PipelineTest(unittest.TestCase):
             out = self._run(call)
             elapsed = time.monotonic() - started
         finally:
-            P.BUDGETS["first_progress_seconds"] = 4.0
+            P.BUDGETS["first_progress_seconds"] = saved["first_progress_seconds"]
         # TIGHTENED FROM 3.0, which witnessed nothing: a door mutated
         # the shared deadline back to per-step deadlines and all 19
         # tests still passed — shipped 0.441s, reverted 1.671s, ceiling
@@ -1846,6 +1925,56 @@ class PipelineTest(unittest.TestCase):
 #: `BREAKER["open_seconds"]` at import time — read once so a test that
 #: arms a half-open circuit cannot drift from the module's own value.
 BREAKER_OPEN = P.BREAKER["open_seconds"]
+
+
+class TheCardDeadlineIsTheCardsOwnClock(unittest.TestCase):
+    """**D-135 — the per-card deadline, witnessed at the seam it cuts.**
+    The AC-5 landing test above is the end-to-end witness; these two
+    legs pin the mechanism: the wait returns HIS word when the card's
+    promise comes due (even against a live, dribbling provider), and an
+    abandoned step never feeds the breaker."""
+
+    def test_the_CARD_promise_outranks_a_LIVE_provider(self):
+        slot = P._Slot(started=time.monotonic())
+        # dribble progress forever; the card deadline must still end it
+        slot.last_progress_at = time.monotonic()
+        t0 = time.monotonic()
+        got = P._wait_alive(slot, t0, t0 + 30.0, wait_until=t0 + 0.2)
+        self.assertEqual(got, "card_deadline")
+        self.assertLess(time.monotonic() - t0, 2.0,
+                        "the wait outlived the card deadline by seconds")
+
+    def test_an_ABANDONED_step_feeds_the_breaker_ONLY_on_total_silence(self):
+        """A card promise is not provider health — EXCEPT that a slot
+        showing no life at all for the whole wait is wire-relevant
+        silence, and a witness proved the breaker must hear it or a
+        provider hanging on every call never produces a sample. A slot
+        WITH progress was visibly alive when the card's law cut it:
+        recording that as failure would slander the wire."""
+        # silence → one False sample
+        health = P.ProviderHealth()
+        slot = P._Slot(started=time.monotonic())
+        t0 = time.monotonic()
+        out, abandoned = P._await_round(
+            {"u1": slot}, health, t0, {}, wait_until=t0 + 0.1)
+        self.assertIn("u1", abandoned)
+        self.assertNotIn("u1", out)
+        self.assertEqual([ok for ok, _ in health.outcomes], [False],
+                         "total silence cut by the card deadline left no "
+                         "sample — a hanging provider would never open "
+                         "the circuit")
+        # visible life → no sample
+        health2 = P.ProviderHealth()
+        slot2 = P._Slot(started=time.monotonic())
+        t1 = time.monotonic()
+        slot2.last_progress_at = t1 + 0.05
+        out2, abandoned2 = P._await_round(
+            {"u1": slot2}, health2, t1, {}, wait_until=t1 + 0.1)
+        self.assertIn("u1", abandoned2)
+        self.assertEqual(health2.outcomes, [],
+                         "the provider was visibly ALIVE when the card's "
+                         "law cut it — sampling that as failure slanders "
+                         "the wire")
 
 
 if __name__ == "__main__":
@@ -2355,10 +2484,12 @@ class DegradedLandingTest(unittest.TestCase):
         identically with `call=None`. Elapsed was **0.024s against a
         5.0s literal** — 208x slack, which is not a bound.
 
-        Closed-first-failure rides the 4s first-progress budget
-        (`BUDGETS`, law-quoted from §5.1) before anything opens. It
-        measures ~4.04s — 81% of AC-5's budget — and nothing witnessed
-        it. **That thin margin is not a reason to loosen the assertion.**
+        Closed-first-failure used to ride the 4s first-progress budget
+        to a ~4.04s landing — 81% of AC-5's budget. **D-135 raised the
+        budget to 6.0 and the landing now rides the CARD deadline**
+        (`BUDGETS["card_landing_seconds"]`, 4.5s): the pass abandons the
+        wait when the card's promise comes due, so the operator reads
+        the raw report at ~4.56s whatever the provider does.
 
         **WHAT THIS DOES NOT PROVE, corrected after a blind arbiter
         ruled — and the two claims that stood here were both false:**
@@ -2381,9 +2512,12 @@ class DegradedLandingTest(unittest.TestCase):
 
         So this measures the COST of an unwired path at its cheapest
         shape. **That is all it measures.** The shape the floor actually
-        names is owed, and so is a per-card deadline — three rounds at
-        4s is 12s against a 5s promise. See `fix_plan.md`'s fourth-door
-        docket.
+        names (healthy-to-blackhole, MAX over 100) is still owed. The
+        per-card deadline the arbiter demanded — "three rounds at 4s is
+        12s against a 5s promise" — was BUILT 2026-08-26 (D-135, the
+        D-082 docket ruled): the multi-round pile-up cannot breach the
+        floor any more, because the card lands at 4.5s regardless of
+        how many rounds are pending.
         """
         from packages.spine.console.queue import read_queue
         from packages.spine.intake.damper import submit_report

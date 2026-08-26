@@ -124,7 +124,14 @@ class Abstained(BaseModel):
     abstained: Literal[True] = True
     cause: Literal["refusal", "transport_error", "first_progress",
                    "hard_timeout", "breaker_open", "invalid_output",
-                   "low_confidence", "not_dispatched", "spend_ceiling"]
+                   "low_confidence", "not_dispatched", "spend_ceiling",
+                   # THE TENTH WORD, FOUNDER-MINTED 2026-08-26 (D-135):
+                   # the CARD's landing promise came due (AC-5's 5s,
+                   # BUDGETS["card_landing_seconds"]) and the pass
+                   # abandoned the wait. Not the wire's failure and not
+                   # a step budget — the card's own law. Never feeds
+                   # the breaker.
+                   "card_deadline"]
     detail: str | None = None
     #: **A MACHINE TOKEN THAT REACHES THE ROW.** `detail` is in
     #: `runs._PROSE_FIELDS` and is WITHHELD before the INSERT — rightly,
@@ -154,7 +161,7 @@ class Abstained(BaseModel):
 #:
 #: **EVERY OTHER CAUSE IS A FACT ABOUT THE WIRE, THE RUNNER, OR THE
 #: BUDGET, AND A MODEL MUST NOT ASSERT ONE INTO AN UNERASABLE ROW.**
-#: `breaker_open`/`not_dispatched`/`spend_ceiling` are OUR state;
+#: `breaker_open`/`not_dispatched`/`spend_ceiling`/`card_deadline` are OUR state;
 #: `transport_error`/`first_progress`/`hard_timeout` are the wire's;
 #: `invalid_output` is a verdict ON the model, not one FOR it. `refusal`
 #: stays the client's to read from a `stop_reason` (see `Abstained`):

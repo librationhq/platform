@@ -308,8 +308,13 @@ class TriageFloorTest(unittest.TestCase):
         FIRST — exactly the shape the sibling `invalid_output` test
         already used, three tests away. Reverting the trigger set to
         `breaker_open` alone left the whole suite green."""
+        # `card_deadline` joined 2026-08-26 (0113, D-135's door F1):
+        # in production the card's 4.5s clock beats every other budget,
+        # so hang outages seal the TENTH cause — excluding it would
+        # re-open the exact first-four-cards hole this test's own
+        # docstring records.
         for cause in ("transport_error", "first_progress", "hard_timeout",
-                      "not_dispatched"):
+                      "not_dispatched", "card_deadline"):
             with self.subTest(cause=cause):
                 self.setUp()
                 plain = self._submit(EN, ref=f"o1{cause}@example.edu")["card_id"]
@@ -397,8 +402,17 @@ class TriageFloorTest(unittest.TestCase):
         # just badly, and that is not an outage.
         self.assertEqual(
             triggers,
+            # WIDENED BY 0113 (D-135's door F1, 2026-08-26): the
+            # founder-minted `card_deadline` joined the §5.1a(iv)
+            # outage clause under the same gated/half-DAG guard — in
+            # production the card's clock beats every other budget, so
+            # hang outages seal the tenth cause and excluding it would
+            # re-open the first-four-cards hole. This tripwire fired on
+            # exactly that widening, which is its whole job; the next
+            # widening must not be silent either.
             {"refusal", "breaker_open", "transport_error",
-             "first_progress", "hard_timeout", "not_dispatched"},
+             "first_progress", "hard_timeout", "not_dispatched",
+             "card_deadline"},
             "the floor's trigger set changed — collapsing it to "
             "`breaker_open` alone cost the LEADING EDGE of every "
             "outage: the first four LEP cards of a dead-provider run "

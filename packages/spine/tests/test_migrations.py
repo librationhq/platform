@@ -151,6 +151,20 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # row ever lived in it — the reverse direction (dropping the RATIFIED
     # table) would be refused on sight.
     "0070": ["DROP CONSTRAINT", "DROP TABLE"],
+    # 0113 re-states the §5.1a(iv) floor view (0022's text whole) with
+    # ONE addition: the founder-minted tenth cause `card_deadline`
+    # (D-135, 2026-08-26) joins the outage clause under the same
+    # gated/half-DAG guard. In production the card's 4.5s clock beats
+    # every other budget, so hang outages seal the tenth cause — the
+    # first ~4 LEP cards of every hang outage would lose the floor
+    # without it (the D-135 door's F1; the same hole a prior door
+    # closed for `transport_error`). A REVIEWED law change: doored,
+    # founder-ruled, re-witnessed LIVE in db/apply_harness.py (the
+    # 0113 probes: gated card_deadline floors TRUE, ungated honors the
+    # guard FALSE — the assert-shaped re-witness, 0009's precedent) and
+    # pinned by test_triage's trigger-set tripwire, which FIRED on this
+    # exact widening and re-seated citing 0113.
+    "0113": ["CREATE OR REPLACE VIEW"],
     # 0071 REPLACES two guard FUNCTIONS and re-creates one trigger — the
     # exact shape this list exists for (a replaced body can hijack a
     # guard without touching its call site, which is how the fourth door

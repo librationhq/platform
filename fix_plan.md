@@ -15224,3 +15224,103 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > `n_aborted_before_progress` headlines the starvation signature ·
 > timestamped probe records. Suite 33/33 both modes; oracle GREEN
 > twice (mine and the door's own run).
+
+> **⚡⚡ D-135 · THE BUDGET, THE COLLISION, AND THE CARD'S OWN CLOCK —
+> THREE RULINGS IN ONE SITTING, AND THE TENTH CAUSE IS MINTED
+> (2026-08-26; the probe's data → his word → the D-082 docket's per-card
+> deadline BUILT; AC-5 green at the new budget).**
+> **THE PROBE RAN TWICE:** first fire = 30/30 uniform ProviderHTTPError,
+> zero tokens billed — **the thirteenth clean-looking zero, and the
+> thirteenth time it was the TOOL**: the probe fed a plain dict where
+> `_turns` type-checks for `runs.Prompt`, so the dict itself shipped as
+> the user turn's content and the provider 400'd every call. Cured (a
+> real `Prompt`); re-run: **30/30 measured, 0 errors, 0 aborts — p50
+> 759 ms · p90 1,640 ms · max 4,371 ms, the max in the PARALLEL round**
+> (records `evals/records/dag-probe-2026-08-26-023319.json` — the
+> all-error first fire, kept — and `…-023438.json`, the distribution).
+> **RULING 1 — THE BUDGET RISES: 4.0 → 6.0 s** by the Registry path, on
+> the distribution; `BUDGETS["first_progress_seconds"] = 6.0`
+> FOUNDER-RATIFIED 2026-08-26; **§5.1's own 4s sentence is OWED
+> HIS-HAND ALIGNMENT** — the code comment is the disclosed drift
+> window and this banner carries it.
+> **THE COLLISION, FOUND BY THE ORACLE'S OWN TRIPWIRES:** 6.0 s broke
+> ratified AC-5 (raw report ≤ 5 s with the model down — measured
+> landing 6.06 s) — his budget ruling against his ratified floor.
+> **RULING 2 — KEEP 6.0, OPEN THE D-082 ARC NOW:** the per-card
+> deadline decouples the landing from the budget. **RULING 3 — THE
+> TENTH CAUSE IS HIS WORD: `card_deadline`** (all nine existing causes
+> mean wire/runner/step-budget; none meant "the card's promise came
+> due"; the land-tail's own text says minting is his act).
+> **THE MECHANISM:** `BUDGETS["card_landing_seconds"] = 4.5` (DERIVED
+> from AC-5's 5.0 floor − landing overhead/CI margin) · `_wait_alive`
+> gains `wait_until` — **the card's promise outranks a live provider**
+> (checked before the re-arm) · `_await_round` returns `(out,
+> abandoned)`; an abandoned step seals `card_deadline` with the latency
+> WE waited and **feeds the breaker ONLY on total silence** (a witness
+> proved a hanging provider must still produce samples or the circuit
+> never opens; a slot with visible life seals unsampled — recording it
+> would slander the wire) · the pass CONCLUDES EARLY on the gate-break
+> precedent — one seal, one move, the operator reads the raw report at
+> ~4.56 s. **AC-5 IS GREEN AT 6.0 s** (80/80 test_pipeline; oracle
+> GREEN by its own line).
+> **THE CORPUS WROTE TONIGHT'S PAPERWORK IN ADVANCE:** the designed
+> tripwire `test_AC5s_OWN_SHAPE_is_OVER_BUDGET` measured the healthy-
+> to-blackhole transition at **4.53 s — under the floor for the first
+> time** — and failed with its own instruction ("that is the fix
+> landing… delete this tripwire in the same commit, and close FX-7 in
+> DECISIONS.md by appending, never by editing"). INVERTED rather than
+> deleted (the measurement stays alive as the fix's standing witness —
+> strictly more than deletion); **FX-7/D-082 CLOSED BY APPENDING** in
+> DECISIONS.md, pointing never editing. Two sibling witnesses
+> re-adjudicated to the new law by their own logic (the dribbler pass
+> now ends by the card's clock and says so; the liveness re-arm law is
+> witnessed DIRECT at scale where the pass can no longer show it).
+> `test_understand`'s self-report rewrite tuple gains the tenth word.
+> The onset-sensitive-breaker half of D-082's docket **stays open, his
+> same-night word.**
+
+> **⟢ D-135 ROUND-1 DOOR: REFUSE — TWO GRAVE FINDS BEFORE THEY COULD
+> SHIP, BOTH PROVEN BY THE DOOR'S OWN DERIVATION (verdict whole at
+> `evals/records/door-d135-2026-08-26.md`; cures same night).**
+> **F1 (P1):** with the card's 4.5 s clock structurally beating every
+> other budget, hang outages now seal `card_deadline` — which the
+> SHIPPED §5.1a(iv) floor views (0018/0022) do not enumerate: the first
+> ~4 LEP cards of every hang outage would have lost the triage floor,
+> the exact hole a previous door closed for `transport_error`. **CURED
+> BY 0113** (`card_deadline_floors_the_queue` — 0022's view re-stated
+> whole with the tenth cause under the same gated/half-DAG guard;
+> shipped migrations untouched); the floor test enumerates it and the
+> trigger-set tripwire FIRED ON THE WIDENING — its whole job — and
+> re-seated citing 0113.
+> **F2 (P0-class):** an abandoned half-open probe-holder latched the
+> DURABLE breaker forever (the holder never records; admit refuses
+> while probing; refused steps never record — "Understand dead
+> fleet-wide until a manual UPDATE"), behind this hand's own comment
+> whose defense the door proved FALSE. **CURED:** the round loop
+> RELEASES an abandoned holder's token (idempotent over the silent
+> holder's record-clears-latch path), the false comment replaced by
+> the true story, and an end-to-end half-open witness drives a
+> dribbling u1 through the card cut and asserts the latch clear.
+> **Also cured as dictated:** the tranche diagnosis gains the CUT
+> reading for the tenth cause (+ leg) · three hardcoded 4.0 budget
+> restores (green only by alphabetical accident) now save/restore ·
+> the inverted tripwire's name+docstring re-seated (the intended edit
+> had been LOST in a crashed edit script — the door caught the loss;
+> the law it re-teaches: WRITE AFTER EVERY REPLACE, verify by re-read)
+> · "nine causes" → ten at every named site · near-zero-window breaker
+> samples named (F6) · dead `_arm` deleted. Suites 100 + 34 OK (the "26" first
+> written here was corrected at the round-2 door's dictation before
+> the seal — it corresponded to nothing either hand could reproduce).
+
+> **⟢ D-135 CURE-PASS EVENTS:** the oracle's own migration-weakening
+> witness REFUSED 0113 twice more, each refusal a designed law doing
+> its job: (1) `CREATE OR REPLACE VIEW` in a new migration must be
+> enumerated in `ALLOWED_WEAKENINGS` with its reason AND the weakened
+> law re-witnessed live — seated (the 0113 entry cites this door's F1;
+> `db/apply_harness.py` now proves BOTH directions on real PostgreSQL:
+> a gated `card_deadline` floors TRUE, an ungated one honors the guard
+> FALSE); (2) L3 — every migration self-records — 0113 gained the
+> `schema_migrations` insert in 0112's exact shape (first attempt used
+> a wrong column and the harness refused it; the pattern is copied,
+> never guessed, from the newest shipped migration). db-apply GREEN;
+> full oracle GREEN by its own line on the fifth run of the night.

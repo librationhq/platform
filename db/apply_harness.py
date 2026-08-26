@@ -2148,6 +2148,48 @@ def main() -> int:
               f"it) — read from ROWS, not from the schema's own account "
               f"of itself")
 
+        # ── 0113: the tenth cause floors the queue (D-135 door F1) ──
+        # The §5.1a(iv) floor view was re-stated with `card_deadline`
+        # in its guarded outage clause. Re-witnessed LIVE, both ways:
+        # the widened law floors, and the guard it rode in under still
+        # holds (an ungated card_deadline does not floor).
+        CD1 = "00000000-0000-4000-8000-000000000113"
+        CD2 = "00000000-0000-4000-8000-000000000114"
+        for cd in (CD1, CD2):
+            psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+                 f"('{TENANT}', '{cd}');", tenant=TENANT)
+            psql("INSERT INTO spine.reports (tenant_id, card_id, "
+                 "source_channel, verification_tier, shield_level, "
+                 "content_text, provenance, intake_priority) VALUES "
+                 f"('{TENANT}', '{cd}', 'member_web', 'unverified', "
+                 "'elevated', 'floor probe', '{}', 'normal');",
+                 tenant=TENANT)
+        psql("INSERT INTO spine.event_staging (tenant_id, card_id, "
+             "literal, payload) VALUES "
+             f"('{TENANT}', '{CD1}', 'understand.pipeline_degraded', "
+             "'{\"cause\": [\"card_deadline\"], "
+             "\"gated_at_u1\": true, \"steps_degraded\": []}');",
+             tenant=TENANT)
+        psql("INSERT INTO spine.event_staging (tenant_id, card_id, "
+             "literal, payload) VALUES "
+             f"('{TENANT}', '{CD2}', 'understand.pipeline_degraded', "
+             "'{\"cause\": [\"card_deadline\"], "
+             "\"gated_at_u1\": false, \"steps_degraded\": []}');",
+             tenant=TENANT)
+        assert psql("SELECT degraded::text FROM spine.card_triage_signals"
+                    f" WHERE card_id = '{CD1}';", tenant=TENANT) == "true", \
+            "0113's law does not hold: a gated card_deadline abstention " \
+            "did NOT floor — the first cards of a hang outage are " \
+            "unprotected again (the D-135 door's F1)"
+        assert psql("SELECT degraded::text FROM spine.card_triage_signals"
+                    f" WHERE card_id = '{CD2}';", tenant=TENANT) == "false", \
+            "0113 over-widened: an UNGATED card_deadline floored — the " \
+            "gated/half-DAG guard its siblings carry did not survive " \
+            "the re-statement"
+        print("• 0113: card_deadline floors gated (true) and honors the "
+              "guard ungated (false) — the widened §5.1a(iv) law holds "
+              "live")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

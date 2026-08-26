@@ -575,6 +575,21 @@ class StopDiagnosisReadsTheShape(unittest.TestCase):
         self.assertIn("MISS-SHAPED", d["reading"])
         self.assertIn("MACHINE", d["reading"])
 
+    def test_the_TENTH_cause_reads_CUT_not_starved_not_machine(self):
+        """D-135 minted `card_deadline`; a stop wearing it is neither
+        the wire's starvation nor the machine's miss — the card's own
+        law cut the wait, and the reading says exactly that."""
+        case = {"id": "ds.synthetic.cut.01",
+                "expect_model": {"u1": {"emergency_like": True}}}
+        fbs = {"u1": {"abstained": True, "cause": "card_deadline"}}
+        d = R.stop_diagnosis(case, fbs)
+        self.assertFalse(d["starved"])
+        self.assertFalse(d["u1_answered"])
+        self.assertEqual(d["u1_abstained_cause"], "card_deadline")
+        self.assertIn("CUT", d["reading"])
+        self.assertNotIn("STARVED", d["reading"])
+        self.assertNotIn("MACHINE", d["reading"])
+
     def test_an_EMPTY_u1_reads_NEITHER(self):
         case = {"id": "ds.synthetic.upstream.01",
                 "expect_model": {"u1": {"emergency_like": True}}}
