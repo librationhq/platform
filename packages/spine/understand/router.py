@@ -162,7 +162,8 @@ def price_in_force(conn, provider: str,
 def build_call(*, provider: str, model: str, first_progress_seconds: float,
                hard_timeout_seconds: float, max_tokens: int,
                host: str | None = None, port: int | None = None,
-               tls: bool = True) -> Callable:
+               tls: bool = True,
+               reasoning_effort: str | None = None) -> Callable:
     """Build the pipeline's `call` for one registered provider.
 
     The key is read from the provider's OWN env var at build time and
@@ -193,6 +194,9 @@ def build_call(*, provider: str, model: str, first_progress_seconds: float,
               host=host if host is not None else spec.host,
               port=port if port is not None else spec.port, tls=tls)
     if spec.wire == "anthropic":
+        # the reasoning control is OpenAI-compat-only today; Anthropic's
+        # thinking surface is a different ruled param and is not taken.
         return make_anthropic_call(max_tokens=max_tokens, **kw)
     return make_openai_compat_call(max_completion_tokens=max_tokens,
-                                   path=spec.path, **kw)
+                                   path=spec.path,
+                                   reasoning_effort=reasoning_effort, **kw)

@@ -1,0 +1,48 @@
+[canary62] attempt 1/12
+[canary62] attempt 1/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: REAL_STOP (rows 15, stop=yes)
+[canary62] fire classified: REAL_STOP (rows 15, stop=yes)
+[canary62] REAL STOP on a serving wire — ruling 4's cycle counts this one; the council path opens
+[canary62] REAL STOP on a serving wire — ruling 4's cycle counts this one; the council path opens
+[canary62] attempt 1/12
+[canary62] attempt 1/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: WIRE_BAD (rows 16, stop=yes)
+[canary62] fire classified: WIRE_BAD (rows 16, stop=yes)
+[canary62] wire-bad window — sleeping to the next
+[canary62] wire-bad window — sleeping to the next
+[canary62] attempt 2/12
+[canary62] attempt 2/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: WIRE_BAD (rows 17, stop=yes)
+[canary62] fire classified: WIRE_BAD (rows 17, stop=yes)
+[canary62] wire-bad window — sleeping to the next
+[canary62] wire-bad window — sleeping to the next
+[canary62] attempt 3/12
+[canary62] attempt 3/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: WIRE_BAD (rows 18, stop=yes)
+[canary62] fire classified: WIRE_BAD (rows 18, stop=yes)
+[canary62] wire-bad window — sleeping to the next
+[canary62] wire-bad window — sleeping to the next
+[canary62] attempt 4/12
+[canary62] attempt 4/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: WIRE_BAD (rows 19, stop=yes)
+[canary62] fire classified: WIRE_BAD (rows 19, stop=yes)
+[canary62] wire-bad window — sleeping to the next
+[canary62] wire-bad window — sleeping to the next
+[canary62] attempt 5/12
+[canary62] attempt 5/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: WIRE_BAD (rows 20, stop=yes)
+[canary62] fire classified: WIRE_BAD (rows 20, stop=yes)
+[canary62] wire-bad window — sleeping to the next
+[canary62] wire-bad window — sleeping to the next

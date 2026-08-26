@@ -223,7 +223,8 @@ def make_openai_compat_call(*, model: str, api_key: str,
                             max_completion_tokens: int, host: str,
                             port: int = 443,
                             path: str = "/v1/chat/completions",
-                            tls: bool = True) -> Callable:
+                            tls: bool = True,
+                            reasoning_effort: str | None = None) -> Callable:
     """Build the pipeline's `call` for an OpenAI-compatible provider
     (Moonshot/Kimi, Fireworks, OpenAI, Groq, Together — card-6's locked
     second protocol; the HOST decides which, and the registry that names
@@ -264,6 +265,15 @@ def make_openai_compat_call(*, model: str, api_key: str,
             "stream_options": {"include_usage": True},
             "messages": messages,
         }
+        if reasoning_effort is not None:
+            # **A REASONING CONTROL, NOT A SAMPLING PARAM — RATIFIED
+            # `"medium"` for the understand steps (D-137 ruling 2).**
+            # K3 always reasons; the measured default was ~8.3s of
+            # thinking before the first answer token on a real u1-shaped
+            # call, `low` measured ~2.3s with a correct answer. Sampling
+            # params stay locked by the standing ruling; this documented
+            # Fireworks control enters the surface by his word only.
+            body["reasoning_effort"] = reasoning_effort
         raw = stream_call(
             host=host, port=port, path=path, headers=headers, body=body,
             on_progress=on_progress,
