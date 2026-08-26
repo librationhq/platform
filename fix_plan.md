@@ -15324,3 +15324,57 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > a wrong column and the harness refused it; the pattern is copied,
 > never guessed, from the newest shipped migration). db-apply GREEN;
 > full oracle GREEN by its own line on the fifth run of the night.
+
+> **⚡⚡ D-136 · THE TENTH COUNCIL — TWELVE RULINGS IN ONE SITTING; THE
+> BOUNDARY LAW IS HIS VULNERABILITY RULE; THE 824's GATE OPENS AT THE
+> POSTMORTEM (2026-08-26, locked through the question tool on his
+> verbatim no-shortcuts charge).**
+> **1 · THE CRAWL: FIRE ON A MEASURED WIRE** — canary wrapper (unbilled
+> reachability + first case as canary; a CUT/$0 canary exits WITHOUT
+> burning a stop cycle, retries next window). **2 · emergency.03 STAYS
+> IN** — the canary separates wire-hours from content; a CUT on a
+> proven-good wire becomes its own council item. **3 · VERIFIER FIRST,
+> then G-18+ in §6 order** (ruling 3 re-affirmed). **4 · THE WORDS
+> SITTING = NEXT FOUNDER WINDOW** (Q9 + Q10's forks + Q16; A45-v2
+> builds after it). **5 · Q2 RULED IN THIS COUNCIL** (see 12).
+> **6 · ALL FOUR BACKLOG ITEMS TAKEN BY REC 1** — Q12 vault cures one
+> batch sitting · Q13 interview one sitting · Q14's five blanks filled
+> at the sitting · lexicon alarm seeds all three lanes — folded into
+> the same next founder window. **7 · THE CEREMONY PAIRS WITH THE WORDS
+> SITTING** (one window, two ceremonies; pack ready). **8 · §5.1
+> ALIGNMENT = ONE EDIT, BOTH LAWS** (the 6.0s budget sentence + the
+> 4.5s card-landing clock + the tenth cause by name; candidate text
+> drafted by this hand, seated by HIS). **9 · GATE A AFTER THE VERIFIER
+> LANDS.** **10 · THE SHEETS COMMIT AS DRAFTS UNDER `sheets/`** — the
+> drill's durability hole closes; every header already reads
+> BUILD_AUTHORED / NOTHING SHIPS UNRATIFIED; his marks still on his
+> copies. **11 · THE ROAD AFFIRMED WHOLE:** 62 (canary-fired) →
+> postmortem + tranche-2 sizing → verifier → words+ceremony window →
+> Gate A (§II + go) → tip → crucible → his two books.
+> **12 · Q2, THE BAND BOUNDARY — THE VULNERABILITY RULE IS THE LAW,
+> UNIFORMLY:** safe-to-wait containment = URGENT; critical only when
+> the person cannot self-evacuate. Re-grades ordered: golden
+> aspen_elevator `elevated`→`urgent` (ends the F-M16(f) twin
+> divergence) · `ub.band.critical.01` `critical`→`urgent` (named
+> person, safe where they are — crosses only words+clocks; parallel
+> channels and the no-questions stop stay) · `ds.silence.critical.01`
+> STAYS critical (cannot self-evacuate — the rule's own carve-out) ·
+> cases 5/6/7 stand. One law, all seven cases consistent with his
+> seated rule and his dark-library precedent; **the 824 stays gated
+> only on the postmortem now.** The re-grades are corpus-expectation
+> cures inside THE HANDOFF's delegated width; doored in this landing.
+
+> **⟢ D-136 DOOR: REFUSE → CONFIRM (verdicts whole at
+> `evals/records/door-d136-2026-08-26.md`).** Round 1 caught the canary's
+> THREE UTC seams before a single detached hour ran: the fresh-day carry
+> reading sealed billing as a serving wire (a dead hour would have burned
+> the very council cycle ruling 1 protects) · the mid-fire midnight
+> rollover dropping real outcomes and re-billing the tranche · a
+> cross-fire spend baseline comparing different clocks. Cured: ONE
+> pinned TRANCHE_OUT per attempt + carry-aware prev + a within-fire-only
+> meter; the door's exact misread shapes are now standing legs (42/42
+> both modes). The sheets README now claims what the tree holds; the
+> superseded critical count carries its dated clause. Booked for the
+> postmortem: the 11 wire-cut rows graded in today's record (fresh-day
+> carry = the re-run path, ruling 4's shape) and caffeinate's lid-close
+> limit. Oracle GREEN by its own line.

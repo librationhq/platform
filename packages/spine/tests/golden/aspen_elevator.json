@@ -46,7 +46,7 @@
    "response": {
     "rationale": "the report names a stopped elevator",
     "confidence": 0.86,
-    "urgency": "elevated",
+    "urgency": "urgent",
     "safety_adjacent": true,
     "person_implicating": false
    }
@@ -94,7 +94,7 @@
  "expect": {
   "route": "continue",
   "u2_leaf": "access.vertical_transport",
-  "u4_urgency": "elevated"
+  "u4_urgency": "urgent"
  },
  "note_2026_08_15_the_wire": "F-12 RE-RECORDED AGAINST THE FOUNDER'S OWN TEXTS (A40-PROMPT-RAT 2026-08-15). The `prompts` block is GONE: the eight prompts were machine-authored placeholders (\"U-step u1 · campus continuity · report: …\"), so every committed digest pinned a string no model would ever be sent and this case proved only that the replay harness worked. `test_replay._prompts()` now BUILDS them through the production `understand.prompts_for`, so the digests below are the digests of his nine ratified texts assembled around this report — a drift in his words, in the builder, in the taxonomy release read at run time, or in the campus slice all red this case. AND ONE CONTENT CURE, which is this arc's own build and not the corpus arc's: U3's `graph_release_ref` echoed `synthetic-campus-ontology/v0`, the ONTOLOGY id one line away in 0032, where the graph release in force is `meridian-ridge-graph/v0`. F-8's new seam check refuses that echo before the seal, so the committed answer now names the release the resolution was actually made in."
 }

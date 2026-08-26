@@ -519,20 +519,30 @@ class TheCorpusOnDisk(unittest.TestCase):
         # 2 · what converted, and on whose word. TEN converted on the
         # omnibus sitting; the ELEVENTH — `ub.band.critical.02` — converted
         # on 2026-08-20, at the A45 sitting's close, on a RULING of his
-        # (urgent, not critical) rather than by momentum. It carries BOTH
-        # cites: the band text's, and the case's own.
+        # (urgent, not critical) rather than by momentum. And on
+        # 2026-08-26 the TENTH COUNCIL's ruling 12 seated the
+        # vulnerability rule AS the boundary law and re-graded
+        # `ub.band.critical.01` critical→urgent on the CASE (D-136) —
+        # the ruled census is now TWO, each carrying the ruling that
+        # decided it beside the band text's own cite.
         converted = [c for c in self.cases
                      if c["provenance"].get("band_ratified")]
         self.assertEqual(len(converted), 11)
         ruled = [c for c in self.cases if c["provenance"].get("case_ruled")]
-        self.assertEqual([c["id"] for c in ruled], ["ub.band.critical.02"],
-                         "exactly one band case was decided by a ruling on "
+        self.assertEqual([c["id"] for c in ruled],
+                         ["ub.band.critical.01", "ub.band.critical.02"],
+                         "exactly two band cases were decided by rulings on "
                          "the CASE (not the text); the census must say so")
-        self.assertEqual(ruled[0]["provenance"]["case_ruled"],
-                         "A45-RAT 2026-08-20")
-        self.assertEqual(ruled[0]["expect_model"]["u4"]["urgency"], "urgent",
-                         "his ruling was URGENT; the case must follow the "
-                         "ruling, not the build's original guess")
+        by_id = {c["id"]: c for c in ruled}
+        self.assertEqual(by_id["ub.band.critical.02"]["provenance"]
+                         ["case_ruled"], "A45-RAT 2026-08-20")
+        self.assertIn("D-136 ruling 12",
+                      by_id["ub.band.critical.01"]["provenance"]["case_ruled"])
+        for cid in ("ub.band.critical.01", "ub.band.critical.02"):
+            self.assertEqual(
+                by_id[cid]["expect_model"]["u4"]["urgency"], "urgent",
+                "his ruling was URGENT; the case must follow the "
+                "ruling, not the build's original guess")
         for case in converted:
             with self.subTest(converted=case["id"]):
                 self.assertTrue(H.countable(case))
@@ -565,24 +575,27 @@ class TheCorpusOnDisk(unittest.TestCase):
                          "again — every band question in this tranche was "
                          "ruled by 2026-08-20; a new mark is a new question")
         # and the countable CRITICAL set is pinned BY ID at the ruling —
-        # his ruling did not inflate it by inference. MEASURED at seating,
-        # not recited from the sheet: the A45 sheet said "critical stands at
-        # ONE counted case in this stratum", and that sentence was already
-        # stale on disk — `ds.silence.critical.01` (the reporter stuck in a
-        # lift, first person) converted into the stratum after it was
-        # written. Two, then, by id; a third arriving without a record is
-        # the thing this leg catches. A count recited from a document is a
-        # claim; a set pinned from the tree is a measurement.
+        # a case enters or leaves it only on a record. History of this
+        # pin: TWO at the A45 seating (the sheet's "ONE" was already
+        # stale — `ds.silence.critical.01` had converted in); **ONE
+        # since D-136 ruling 12 (2026-08-26)**, when the vulnerability
+        # rule became the boundary law and `ub.band.critical.01`
+        # re-graded to `urgent` (a named person cut off but SAFE to
+        # wait). The lone survivor is the rule's own carve-out — the
+        # reporter stuck in a lift, first person, cannot self-evacuate.
+        # A count recited from a document is a claim; a set pinned from
+        # the tree is a measurement.
         critical = sorted(c["id"] for c in self.cases
                           if H.countable(c)
                           and "u4.urgency_enum" in c.get("classes", [])
                           and c.get("expect_model", {}).get("u4", {}).get(
                               "urgency") == "critical")
         self.assertEqual(critical,
-                         ["ds.silence.critical.01", "ub.band.critical.01"],
+                         ["ds.silence.critical.01"],
                          "the countable critical set moved without a record "
-                         "— `ub.band.critical.02` was ruled URGENT, and no "
-                         "other case may enter critical by inference")
+                         "— D-136 ruling 12 fixed it at exactly the "
+                         "cannot-self-evacuate carve-out; entry or exit "
+                         "needs a ruling, never an inference")
 
     def test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER(self):
         """**THE +7 THAT MOVED THE PIN WAS STRUCTURALLY INERT, AND THIS IS
