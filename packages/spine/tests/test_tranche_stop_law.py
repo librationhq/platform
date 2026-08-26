@@ -736,5 +736,108 @@ class ThePauseCureFacesAClosableCircuit(unittest.TestCase):
 
 
 
+class TheCanaryTellsTheWiresHourFromTheMinds(unittest.TestCase):
+    """**D-136 RULING 1 — the canary's pure word.** A fire at a crawling
+    hour spends the corpus measuring the provider, not the mind; his
+    ruling: a CUT/$0 canary classifies the hour WIRE-BAD and burns no
+    stop-law cycle. The classifier is pure; these legs drive every word.
+    Direction of error is the classifier's own: it protects the corpus
+    from bad hours and cannot certify a good one."""
+
+    @staticmethod
+    def _load():
+        import importlib.util
+        src = (pathlib.Path(__file__).resolve().parents[3]
+               / "evals" / "tranche" / "canary62.py")
+        spec = importlib.util.spec_from_file_location("canary62", src)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def _row(self, *, cut=True, spend=0.0, passed=False):
+        u1 = ("u1: the case expects a claim, the machine ABSTAINED "
+              "(card_deadline)" if cut else
+              "u1: presence: expected emergency_like, got False")
+        return {"passed": passed, "spend_total_usd": spend,
+                "disagreements": [] if passed else [u1]}
+
+    def test_an_all_CUT_zero_billed_fire_reads_WIRE_BAD(self):
+        """New rows meter this fire's FRESH DB: an all-cut hour bills
+        ~zero within the fire, whatever a prior fire's carried rows say."""
+        C = self._load()
+        prev = [self._row(cut=False, spend=0.104)]
+        rec = {"results": prev + [self._row(spend=0.0),
+                                  self._row(spend=0.0)],
+               "stop": None}
+        self.assertEqual(C.classify_fire(prev, rec), C.WIRE_BAD)
+
+    def test_a_STOP_on_a_dead_hour_burns_NO_cycle(self):
+        C = self._load()
+        prev = []
+        rec = {"results": [self._row(spend=0.0)],
+               "stop": "MISSED EMERGENCY on x: u1={...card_deadline...}"}
+        self.assertEqual(C.classify_fire(prev, rec), C.WIRE_BAD)
+
+    def test_a_STOP_on_a_SERVING_wire_is_REAL(self):
+        C = self._load()
+        prev = []
+        rec = {"results": [self._row(cut=False, spend=0.05),
+                           self._row(spend=0.05)],
+               "stop": "MISSED EMERGENCY on y: u1={...}"}
+        self.assertEqual(C.classify_fire(prev, rec), C.REAL_STOP)
+
+    def test_BILLING_WITHIN_the_fire_proves_the_wire_served(self):
+        """The first door's F3: each fire meters a FRESH scratch DB, so
+        spend restarts near zero per fire and cross-fire deltas compare
+        different clocks. Only a rise WITHIN this fire's own new rows —
+        or a nonzero first row — is billing evidence."""
+        C = self._load()
+        prev = [self._row(cut=False, spend=0.104)]  # a prior fire's meter
+        rec = {"results": prev + [self._row(spend=0.0),
+                                  self._row(spend=0.02)],
+               "stop": None}
+        self.assertEqual(C.classify_fire(prev, rec), C.PROGRESS)
+
+    def test_a_PRIOR_fires_meter_is_NEVER_evidence(self):
+        """The exact F1 shape: fresh-UTC-day carry seeds the sealed base
+        (whose rows bill a prior month's meter at 0.104); every new row
+        is a $0 card-clock cut. The carried billing must not read as the
+        wire serving — pre-cure this misread REAL_STOP and burned the
+        council cycle ruling 1 exists to protect."""
+        C = self._load()
+        sealed = [self._row(cut=False, spend=0.104019),
+                  self._row(cut=False, spend=0.104019)]
+        rec = {"results": sealed + [self._row(spend=0.0)],
+               "stop": "MISSED EMERGENCY on z: u1={...card_deadline...}"}
+        self.assertEqual(C.classify_fire(sealed, rec), C.WIRE_BAD)
+
+    def test_the_CARRY_AWARE_prev_reads_the_sealed_base(self):
+        """F1's other half, driven through the driver's own pure-ish
+        seam: when OUT does not exist, `_prev_rows` must return the
+        SEALED base's rows (the carry will seed them), never []."""
+        C = self._load()
+        import pathlib as _pl
+        missing = _pl.Path("/nonexistent/the-62-2099-01-01.json")
+        got = C._prev_rows(missing)
+        self.assertTrue(got, "prev read [] where the carry seeds the "
+                             "sealed base — the F1 misread reopens")
+        self.assertEqual(got[0]["id"], "ds.silence.emergency.01")
+
+    def test_59_rows_and_no_stop_reads_COMPLETE(self):
+        C = self._load()
+        prev = []
+        rec = {"results": [self._row(cut=False, spend=0.01 + i * 0.01,
+                                     passed=True) for i in range(59)],
+               "stop": None}
+        self.assertEqual(C.classify_fire(prev, rec), C.COMPLETE)
+
+    def test_NO_new_rows_is_its_own_word(self):
+        C = self._load()
+        prev = [self._row()]
+        rec = {"results": prev, "stop": None}
+        self.assertEqual(C.classify_fire(prev, rec), C.NO_NEW_ROWS)
+
+
+
 if __name__ == "__main__":
     unittest.main()
