@@ -15517,3 +15517,49 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > (ceremony + §5.1 + Q14 + lexicon + words + Q12 + Q13 — every sheet
 > staged and current) → THE VERIFIER ARC (D-128 ruling 3) begins NOW →
 > Gate A (the wire-tier row) → tip → crucible.
+
+> **⚡⚡ D-140 · THE VERIFIER ARC — "PROVABLE" STOPS MEANING "PROVABLE
+> BY US" (2026-08-27; D-128 ruling 3, the ruled next build; the road's
+> proof gate).**
+> **`verifier/verify_libration_export.py` — 254 lines, stdlib + the
+> openssl CLI, ZERO Libration imports** (held by an AST leg listing the
+> allowed module set): a skeptic hands it an export bundle and THEIR
+> OWN CA bundle and gets ONE line — GREEN with counts, or RED naming
+> the first broken layer. It restates all five layers of the proof law
+> (canonical · chain · merkle · timestamp · coverage) and BOTH token
+> paths (openssl-native `ts -verify`; the composed
+> `cms -verify + imprint-bytes` proof taken ONLY on the measured
+> Sectigo ESS-certificate-id wrinkle, D-130). `verifier/README.md` is
+> the skeptic's five-minute instruction, including WHAT IT DOES NOT
+> PROVE (truth of content — it proves integrity and time, nothing
+> else; honesty is the sales pitch).
+> **RED-FIRST, IN THE FILE'S OWN ORDER:** the witness
+> (`test_third_party_verifier.py`, 7 legs) builds a REAL walk (draft →
+> approval → fold → checkpoint vs a LOCAL test-TSA) and refuses FIVE
+> forged bundles by name — payload → canonical · row-hash bit →
+> chain · leaf swap → merkle · DER corruption mid-token → timestamp ·
+> a correctly-chained card-less event → coverage — BEFORE the
+> untampered bundle is ever allowed its GREEN. The tool is driven the
+> skeptic's way: subprocess, file, CA path, exit code.
+> ⟢ Two fixture events, recorded: the freshness guard refused a
+> future-dated `as_of` (UTC still 08-26 at the sitting — the guard's
+> own words about infinitely-fresh stale data; fixture backdated) ·
+> the first coverage probe wore a forged CARD and merkle rightly
+> caught it first — the probe re-shaped to a card-less event, the one
+> shape only coverage can refuse.
+
+> **⟢ D-140 DOOR: REFUSE → CONFIRM (verdicts whole at
+> `evals/records/door-d140-2026-08-27.md`).** The door proved the
+> mirror four ways (code identity · a 500-envelope canonical fuzz ·
+> nine-bundle parity · boundary sweep), drove both token paths on the
+> REAL recorded Sectigo/DigiCert bytes, and invented its own forgery —
+> the full-ripple (every hash, leaf, and root recomputed) — which died
+> exactly where it must: the TSA signature. Two blockers cured (a
+> hostile null-token bundle now gets its one UNUSABLE line, never a
+> traceback; the skeptic's audit surface is now an EXACT set). One
+> cure was the door's own disclosed hand: a three-word README splice
+> repair. **DOCKETED (the door's F-4, pre-existing):** the in-house
+> `proof/verify.py` is native-path-only — a real Sectigo-anchored
+> export would false-RED in-house while the standalone correctly
+> GREENs it; fail-closed today, but it owes the composed path before
+> production checkpoints anchor to Sectigo.
