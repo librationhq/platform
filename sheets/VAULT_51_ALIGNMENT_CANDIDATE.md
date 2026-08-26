@@ -15,15 +15,34 @@ the D-135/D-136 banners are the disclosed drift window until you do.
 
 ## 2 · The card's landing clock (new clause, beside the budgets)
 
-> **The card's own clock outranks every per-call budget:** at **4.5
-> seconds** from the pass's start — derived from AC-5's ratified 5-second
-> floor — an unrouted card lands `triage_review` with what it has, the
-> pass concludes early, and each abandoned step seals the cause
-> **`card_deadline`** (the tenth cause, founder-minted 2026-08-26, D-135;
-> it floors the §5.1a(iv) outage clause under the same gated/half-DAG
-> guard as its timeout siblings — migration 0113). A provider still
-> visibly streaming is cut all the same: the operator's 5 seconds are a
-> promise to a person.
+**REVISED 2026-08-26 LATE SITTING (D-137 — the two-phase landing
+superseded D-135's conclude-early law the same night; this candidate
+carries the law as it now runs):**
+
+> **The card's own clock is a LANDING promise, not a guillotine:** at
+> **4.5 seconds** from the pass's start — derived from AC-5's ratified
+> 5-second floor — an unrouted card LANDS `triage_review`
+> (operator-visible, the event sealed as **`understand.card_landed`**,
+> migration 0114) **and the pass runs on to its own budgets** (the
+> resetting liveness window, reasoning counted as life; the 30-second
+> backstop). Claims seal when they arrive; the mind's verdict enriches
+> the already-landed card; **landing is sticky — operators are never
+> yanked**, and a confident late verdict neither advances nor
+> auto-routes a card a human already owns. The cause word
+> **`card_deadline`** (founder-minted, D-135) names the LANDING EVENT,
+> never a per-step abstention; it floors the §5.1a(iv) outage clause
+> under the same gated/half-DAG guard as its timeout siblings
+> (migration 0113).
+
+## 2b · The reasoning control (new sentence, beside the model rows)
+
+> The understand steps call their reasoning model with
+> **`reasoning_effort: "medium"`** (founder-ratified 2026-08-26, D-137
+> ruling 2) — a reasoning control, not a sampling parameter; sampling
+> stays locked. Measured basis: the model streams its thinking within
+> ~1.6 s but its first answer token at ~9.9 s under default effort; the
+> control bounds the thinking so judgments arrive, and the two-phase
+> landing above absorbs whatever latency remains.
 
 *Sources: D-135/D-136 banners in the platform's fix_plan.md · BUDGETS at
 packages/spine/understand/pipeline.py · migration 0113 · the DAG probe
