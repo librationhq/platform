@@ -31,7 +31,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
-    checkpoint_card, local_tsa_signer)
+    checkpoint_card, local_tsa_signer, make_query)
 from packages.spine.proof.export import export_card, write_export  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
@@ -152,15 +152,22 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertIn("RED [merkle]", r.stdout)
 
     def test_a_TIMESTAMP_tamper_is_refused_by_name(self):
+        # The tamper is a VALID token over the WRONG digest — the real
+        # attack (whoever owns a TSA can mint well-formed tokens at
+        # will; what they cannot mint is one whose imprint matches
+        # THIS merkle root). A mid-DER byte-flip stood here first and
+        # was refused on one machine yet PASSED on CI: the fixture TSA
+        # is generated fresh per run, DER layout varies with the key,
+        # and a fixed offset lands in slack bytes on some layouts —
+        # openssl still verified. Imprint mismatch is position-
+        # independent: deterministic on every openssl, every layout.
         def m(o):
-            t = o["checkpoints"][0]["tsa1_ref"]
-            # corrupt bytes INSIDE the DER (keep b64 valid): flip mid-token
-            import base64 as b
-            raw = bytearray(b.b64decode(t))
-            raw[len(raw) // 2] ^= 0xFF
-            o["checkpoints"][0]["tsa1_ref"] = b.b64encode(bytes(raw)).decode()
+            import base64 as b, hashlib
+            forged = local_tsa_signer(self.tsa_dir)(
+                make_query(hashlib.sha256(b"the forged history").digest()))
+            o["checkpoints"][0]["tsa1_ref"] = b.b64encode(forged).decode()
         r = self._run(self._tampered(m, "t_timestamp.json"))
-        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("RED [timestamp]", r.stdout)
 
     def test_an_UNANCHORED_event_is_refused_by_name(self):
