@@ -46,3 +46,11 @@
 [canary62] fire classified: WIRE_BAD (rows 20, stop=yes)
 [canary62] wire-bad window — sleeping to the next
 [canary62] wire-bad window — sleeping to the next
+[canary62] attempt 1/12
+[canary62] attempt 1/12
+[canary62] reachability: HTTP 200
+[canary62] reachability: HTTP 200
+[canary62] fire classified: COMPLETE (rows 59, stop=no)
+[canary62] fire classified: COMPLETE (rows 59, stop=no)
+[canary62] THE 62 COMPLETED — postmortem is next
+[canary62] THE 62 COMPLETED — postmortem is next
