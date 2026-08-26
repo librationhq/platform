@@ -11,8 +11,10 @@ from above). N rounds; every call's time-to-first-progress recorded.
 
 FIDELITY, STATED: the calls go through `router.build_call` — the SAME
 factory, headers, streaming reader, and watchdog the pipeline uses; TWO
-budgets are widened and both are stated: first-progress 4.0s -> 30s (so the
-probe can SEE latencies beyond 4.0s instead of aborting at them) and the
+budgets are widened and both are stated: first-progress (production's
+`BUDGETS["first_progress_seconds"]`; 4.0s at this probe's design time,
+6.0s since the D-135 ruling) -> 30s (so the probe can SEE latencies beyond
+the production budget instead of aborting at them) and the
 hard timeout 30s -> 60s (a 30s first-progress budget inside a 30s hard
 timeout would abort at the moment progress arrived). The prompt is synthetic filler
 LENGTH-MATCHED to u1's real prefill (~1,280 tokens in, per the sealed
@@ -46,6 +48,10 @@ if REPO not in sys.path:
 
 from packages.spine.understand.router import build_call  # noqa: E402
 from packages.spine.understand.client import CallAborted  # noqa: E402
+from packages.spine.understand.runs import Prompt  # noqa: E402
+from packages.spine.understand.pipeline import BUDGETS  # noqa: E402
+
+_BUDGET_MS = BUDGETS["first_progress_seconds"] * 1000.0
 
 #: The ruled route — the tranche's own (D-094 key custody; D-128 ruling 1
 #: fired the 62 on it; the sealed records carry the same pair verbatim).
@@ -65,9 +71,15 @@ MAX_OUT_TOKENS = 32
 #: (~1,276 tokens). The ask at the end keeps output tiny.
 _FILLER = ("campus continuity systems keep careful records of ordinary "
            "operational facts so that later readers can verify them. " * 44)
-PROMPT = {"system": _FILLER,
-          "user": "Reply with exactly this JSON and nothing else: "
-                  '{"ok": true}'}
+#: A real `Prompt` (runs.Prompt), NOT a dict — `_turns` type-checks for
+#: the class and would otherwise ship the dict itself as the user turn's
+#: content, which the provider 400s. The first probe run did exactly
+#: that: 30/30 uniform ProviderHTTPError, zero tokens billed — a
+#: clean-looking zero that was, as the law says, a question about the
+#: TOOL.
+PROMPT = Prompt(system=_FILLER,
+                user="Reply with exactly this JSON and nothing else: "
+                     '{"ok": true}')
 
 
 def one_call(call, tag):
@@ -133,16 +145,20 @@ def main() -> int:
         "p50_ms": firsts[n // 2] if n else None,
         "p90_ms": firsts[int(n * 0.9)] if n else None,
         "max_ms": firsts[-1] if n else None,
-        "over_4000ms": sum(1 for f in firsts if f > 4000.0),
+        # over-budget counters follow the LIVE production budget, not a
+        # number frozen at the probe's birth — the D-135 raise made the
+        # hardcoded 4000 a stale threshold one sitting after it landed.
+        "budget_ms": _BUDGET_MS,
+        "over_budget": sum(1 for f in firsts if f > _BUDGET_MS),
         # F4: a call that aborts before ANY progress is the starvation
         # signature itself — it must headline, not hide in the rows.
         "n_aborted_before_progress": ROUNDS * (1 + CONCURRENT) - n,
-        "solo_over_4000ms": sum(
+        "solo_over_budget": sum(
             1 for rd in rounds
-            if (rd["solo"]["first_progress_ms"] or 0) > 4000.0),
-        "parallel_over_4000ms": sum(
+            if (rd["solo"]["first_progress_ms"] or 0) > _BUDGET_MS),
+        "parallel_over_budget": sum(
             1 for rd in rounds for r in rd["parallel"]
-            if (r["first_progress_ms"] or 0) > 4000.0),
+            if (r["first_progress_ms"] or 0) > _BUDGET_MS),
     }
     record = {"ran_at": datetime.now(timezone.utc).isoformat(),
               "provider": PROVIDER, "model": MODEL,

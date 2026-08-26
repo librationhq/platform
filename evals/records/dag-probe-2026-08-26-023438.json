@@ -1,0 +1,316 @@
+{
+ "ran_at": "2026-08-26T02:34:38.017194+00:00",
+ "provider": "fireworks",
+ "model": "accounts/fireworks/routers/kimi-k3-us",
+ "probe_budget_s": 30.0,
+ "prompt_prefill_chars": 5104,
+ "direction_of_error": "this router at this hour, neutral filler of matched prefill length; not a guarantee of other hours or real prompt content",
+ "rounds": [
+  {
+   "solo": {
+    "tag": "r1.solo",
+    "outcome": "completed",
+    "tokens_in": 907,
+    "tokens_out": 23,
+    "model_served": "accounts/fireworks/models/kimi-k3",
+    "first_progress_ms": 1640.2,
+    "total_ms": 2055.4
+   },
+   "parallel": [
+    {
+     "tag": "r1.par1",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1149.8,
+     "total_ms": 1845.6
+    },
+    {
+     "tag": "r1.par2",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1177.5,
+     "total_ms": 1799.6
+    },
+    {
+     "tag": "r1.par3",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 693.9,
+     "total_ms": 1152.3
+    },
+    {
+     "tag": "r1.par4",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 670.5,
+     "total_ms": 1123.4
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r2.solo",
+    "outcome": "completed",
+    "tokens_in": 907,
+    "tokens_out": 32,
+    "model_served": "accounts/fireworks/models/kimi-k3",
+    "first_progress_ms": 837.8,
+    "total_ms": 1421.3
+   },
+   "parallel": [
+    {
+     "tag": "r2.par1",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1042.3,
+     "total_ms": 1649.2
+    },
+    {
+     "tag": "r2.par2",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1001.6,
+     "total_ms": 1649.5
+    },
+    {
+     "tag": "r2.par3",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 4370.9,
+     "total_ms": 4992.9
+    },
+    {
+     "tag": "r2.par4",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 602.0,
+     "total_ms": 1065.6
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r3.solo",
+    "outcome": "completed",
+    "tokens_in": 907,
+    "tokens_out": 23,
+    "model_served": "accounts/fireworks/models/kimi-k3",
+    "first_progress_ms": 2204.7,
+    "total_ms": 2636.1
+   },
+   "parallel": [
+    {
+     "tag": "r3.par1",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 737.0,
+     "total_ms": 1319.2
+    },
+    {
+     "tag": "r3.par2",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 724.6,
+     "total_ms": 1141.6
+    },
+    {
+     "tag": "r3.par3",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 727.2,
+     "total_ms": 1185.0
+    },
+    {
+     "tag": "r3.par4",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 699.1,
+     "total_ms": 1281.1
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r4.solo",
+    "outcome": "completed",
+    "tokens_in": 907,
+    "tokens_out": 32,
+    "model_served": "accounts/fireworks/models/kimi-k3",
+    "first_progress_ms": 663.0,
+    "total_ms": 1246.0
+   },
+   "parallel": [
+    {
+     "tag": "r4.par1",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 678.4,
+     "total_ms": 1143.4
+    },
+    {
+     "tag": "r4.par2",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1175.7,
+     "total_ms": 1778.8
+    },
+    {
+     "tag": "r4.par3",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 685.7,
+     "total_ms": 1306.5
+    },
+    {
+     "tag": "r4.par4",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 759.2,
+     "total_ms": 1222.5
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r5.solo",
+    "outcome": "completed",
+    "tokens_in": 907,
+    "tokens_out": 23,
+    "model_served": "accounts/fireworks/models/kimi-k3",
+    "first_progress_ms": 639.4,
+    "total_ms": 1098.9
+   },
+   "parallel": [
+    {
+     "tag": "r5.par1",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 694.6,
+     "total_ms": 1158.2
+    },
+    {
+     "tag": "r5.par2",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 694.4,
+     "total_ms": 1165.3
+    },
+    {
+     "tag": "r5.par3",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1190.8,
+     "total_ms": 1774.7
+    },
+    {
+     "tag": "r5.par4",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1129.5,
+     "total_ms": 1709.0
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r6.solo",
+    "outcome": "completed",
+    "tokens_in": 907,
+    "tokens_out": 32,
+    "model_served": "accounts/fireworks/models/kimi-k3",
+    "first_progress_ms": 695.2,
+    "total_ms": 1331.9
+   },
+   "parallel": [
+    {
+     "tag": "r6.par1",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1112.3,
+     "total_ms": 1567.6
+    },
+    {
+     "tag": "r6.par2",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1155.4,
+     "total_ms": 1605.6
+    },
+    {
+     "tag": "r6.par3",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 23,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 692.9,
+     "total_ms": 1156.2
+    },
+    {
+     "tag": "r6.par4",
+     "outcome": "completed",
+     "tokens_in": 907,
+     "tokens_out": 32,
+     "model_served": "accounts/fireworks/models/kimi-k3",
+     "first_progress_ms": 1139.8,
+     "total_ms": 1736.6
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "n_measured": 30,
+  "n_total": 30,
+  "min_ms": 602.0,
+  "p50_ms": 759.2,
+  "p90_ms": 1640.2,
+  "max_ms": 4370.9,
+  "over_4000ms": 1,
+  "n_aborted_before_progress": 0,
+  "solo_over_4000ms": 0,
+  "parallel_over_4000ms": 1
+ }
+}

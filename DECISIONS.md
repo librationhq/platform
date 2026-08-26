@@ -4685,3 +4685,25 @@ evidence; vault decision records carry the founder-word originals. This
 file remains the D-001–D-082 archive, corrected only by pointing. (Recorded
 by the 2026-08-26 cold-restore drill's cure — the drift was real practice
 since 2026-08-02; this line makes the practice findable.)
+
+---
+
+## FX-7 / D-082 — CLOSED BY MEASUREMENT (2026-08-26, D-135): the per-card deadline lands
+
+D-082 recorded FX-7's closure as FALSIFIED and docketed the cure in its
+closing lines: *"an onset-sensitive breaker trigger (consecutive failures
+beside the rolling rate) or a **per-card** deadline — three rounds at 4s is
+12s against a 5s promise. That is docketed, not silently deferred."* The
+founder ruled the per-card branch on 2026-08-26 (D-135, the stop council's
+collision sitting): `BUDGETS["card_landing_seconds"] = 4.5` — derived from
+ratified AC-5's 5.0s floor — cuts the pass's wait when the card's landing
+promise comes due; the abandoned step seals the founder-minted tenth cause
+`card_deadline`; the pass concludes early on the gate-break precedent and
+the card lands `triage_review`. The tripwire that asserted the defect
+(`test_AC5s_OWN_SHAPE_is_OVER_BUDGET_and_this_is_a_TRIPWIRE`) measured the
+healthy-to-blackhole transition at 4.53s — under the floor for the first
+time — and INVERTED into the fix's standing witness, per its own dictated
+text ("delete" was its word; inversion keeps the measurement alive, which
+is strictly more). The onset-sensitive-breaker branch of the docket
+remains open by the founder's same-night ruling ("stays docketed"). This
+record corrects D-082 by POINTING, never by editing it.

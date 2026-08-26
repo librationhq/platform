@@ -77,14 +77,31 @@ _READ_THE_GRAPH_RELEASE = object()
 
 #: §5.1: "every threshold is a Registry value proposed at eval-set
 #: birth". **TWO KINDS LIVE HERE AND A DOOR WAS RIGHT THAT CALLING THEM
-#: ALL "Registry seeds" WAS FLATTERY.** `first_progress_seconds` and
-#: `hard_timeout_seconds` are QUOTED FROM THE LAW — §5.1 names 4s and
-#: 30s in its own text. Everything marked INVENTED below is a number I
+#: ALL "Registry seeds" WAS FLATTERY.** `hard_timeout_seconds` is
+#: QUOTED FROM THE LAW — §5.1 names 30s in its own text.
+#: `first_progress_seconds` was law-quoted 4.0 until 2026-08-26, when
+#: the founder RAISED IT TO 6.0 at the D-135 sitting on the measured
+#: DAG-shaped distribution (probe record
+#: `evals/records/dag-probe-2026-08-26-023438.json`: p50 759 ms · p90
+#: 1,640 ms · max 4,371 ms, the max in the parallel round; the three
+#: tranche stops starved at 4.0 at a worse hour) — **the §5.1 sentence
+#: still says 4s and its alignment is OWED BY HIS HAND; this comment is
+#: the disclosed drift window, and the fix_plan D-135 banner carries
+#: it.** Everything marked INVENTED below is a number I
 #: chose to make the code runnable; it is a placeholder wearing a seed's
 #: clothes until the Registry exists, and it is labelled so nobody reads
 #: a ratified threshold where none was ever proposed.
 BUDGETS = {
-    "first_progress_seconds": 4.0,          # LAW-QUOTED (§5.1)
+    "first_progress_seconds": 6.0,  # FOUNDER-RATIFIED 2026-08-26 (D-135);
+                                    # §5.1 alignment owed by his hand
+    #: DERIVED FROM RATIFIED AC-5 (D-135, the D-082 docket's per-card
+    #: deadline, founder-ruled 2026-08-26): the floor is "raw report
+    #: reaches the operator ≤ 5 s with the model down"; this is that
+    #: floor minus margin for landing overhead and CI jitter (measured
+    #: overhead ~0.06 s locally; shard machines are slower). The CARD's
+    #: budget, not a step's: when it expires the pass concludes early
+    #: and the card lands `triage_review` with what it has.
+    "card_landing_seconds": 4.5,
     #: LAW-QUOTED (§5.1). THE BACKSTOP, and the ROUND's bound — not an
     #: extra 30s stacked on top of the first-progress wait, which is how
     #: it reached 34s against a law that says 30.
@@ -156,7 +173,7 @@ STEPS_WITHOUT_AN_INPUT: frozenset[str] = frozenset({"u5"})
 #: here as *"flagged, not invented"* is now settled.
 #:
 #: The reasoning that earned it, kept because it is what the ruling ratified:
-#: none of the nine causes means "we chose not to ask". `not_dispatched` is
+#: none of the ten causes means "we chose not to ask". `not_dispatched` is
 #: the nearest — it says the step never left this process, it never feeds the
 #: breaker, and it is honest that the failure is OURS and not the wire's —
 #: but its own docstring says the only way to reach it is the OS refusing a
@@ -405,7 +422,8 @@ def _ms(started: float) -> int:
 
 
 def _wait_alive(slot: _Slot, round_started: float,
-                hard_deadline: float) -> str | None:
+                hard_deadline: float,
+                wait_until: float | None = None) -> str | None:
     """Wait for one step, RE-ARMING the window each time the provider
     proves it is still alive. Returns the budget that expired, or None
     if the call completed.
@@ -445,8 +463,17 @@ def _wait_alive(slot: _Slot, round_started: float,
     while True:
         live = anchor + BUDGETS["first_progress_seconds"]
         deadline = min(live, hard_deadline)
+        if wait_until is not None:
+            deadline = min(deadline, wait_until)
         if slot.done.wait(max(0.0, deadline - time.monotonic())):
             return None                      # a call that answered is an answer
+        # **THE CARD'S PROMISE OUTRANKS A LIVE PROVIDER** (D-135, the
+        # D-082 per-card deadline). Checked BEFORE the re-arm: a
+        # provider dribbling progress at 4.4s is alive, and AC-5's
+        # operator still must see the card at 5 — the pass abandons the
+        # wait and the row says whose law ended it.
+        if wait_until is not None and time.monotonic() >= wait_until:
+            return "card_deadline"
         seen = slot.last_progress_at
         if seen is not None and seen > anchor:
             anchor = seen                    # it proved it is alive; re-arm
@@ -456,7 +483,8 @@ def _wait_alive(slot: _Slot, round_started: float,
 
 
 def _await_round(pending: dict, health: ProviderHealth,
-                 round_started: float, leaves: dict[str, bool]) -> dict:
+                 round_started: float, leaves: dict[str, bool],
+                 wait_until: float | None = None) -> tuple[dict, dict]:
     """Await a whole round against ONE shared deadline. Never per-step.
 
     **THE BUDGET IS JUDGED ON A TIMESTAMP, NOT ON A FLAG.** This asked
@@ -482,8 +510,32 @@ def _await_round(pending: dict, health: ProviderHealth,
     """
     hard_deadline = round_started + BUDGETS["hard_timeout_seconds"]
     out: dict[str, tuple[Any, int | None]] = {}
+    #: Steps the CARD deadline cut mid-wait (D-135). A card promise is
+    #: not provider health — with ONE evidence-based exception a witness
+    #: demanded: a slot that showed NO LIFE AT ALL for the whole wait is
+    #: wire-relevant silence, and the breaker must hear it or "opens
+    #: AHEAD of per-step timeouts" becomes false in the one outage it
+    #: exists for (a provider hanging on EVERY call would otherwise
+    #: never produce a sample the window can see). A slot WITH progress
+    #: was visibly alive when the card's law cut it — recording that as
+    #: failure would slander the wire, so it seals unsampled. A
+    #: half-open probe an abandoned step holds is handled by the ROUND
+    #: LOOP (record clears it for the silent holder; release for the
+    #: progressed one — see the loop's F2 comment; an earlier claim here
+    #: that "any later record() clears the latch" was proven FALSE by a
+    #: door: the latch is what prevents any later record). Near-zero
+    #: windows (a round dispatched just before the card deadline) can
+    #: record a False after a ~0-length wait — the letter of "no life
+    #: for the whole wait" at its thinnest; accepted and named (F6).
+    abandoned: dict[str, Any] = {}
     for step, slot in pending.items():
-        expired = _wait_alive(slot, round_started, hard_deadline)
+        expired = _wait_alive(slot, round_started, hard_deadline,
+                              wait_until=wait_until)
+        if expired == "card_deadline":
+            if slot.last_progress_at is None:
+                health.record(False, _ms(slot.started))
+            abandoned[step] = slot
+            continue
         if expired is not None:
             # The latency is what WE waited, not what the call went on
             # to take: the law aborts at the budget, and a row claiming
@@ -576,7 +628,7 @@ def _await_round(pending: dict, health: ProviderHealth,
                     or parsed.cause in MODEL_DECLINABLE_CAUSES)
         health.record(answered, latency)
         out[step] = (parsed, latency)
-    return out
+    return out, abandoned
 
 
 def _structurally_skipped(claim) -> bool:
@@ -1356,9 +1408,10 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
     whole transaction — the staged event included — rolls back. Nothing is
     recorded about a pass that never started.
 
-    **WHAT IS NOT MINTED HERE.** No `cause` word: all nine mean *the wire
-    failed*, *the runner failed* or *the budget stopped us*, and none of
-    them means *this pass could not be assembled*. That is P-4's shape
+    **WHAT IS NOT MINTED HERE.** No `cause` word: all ten mean *the wire
+    failed*, *the runner failed* or *a budget stopped us* (the card's own
+    landing budget included, since D-135 minted `card_deadline`), and none
+    of them means *this pass could not be assembled*. That is P-4's shape
     exactly, and minting the word is HIS act — so the payload names the
     exception's TYPE under its own key and the `cause` list stays empty.
     **FLAGGED, not guessed.** The type name only: an exception's MESSAGE
@@ -1496,6 +1549,9 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         return {"claims": claims, "route": "triage_review",
                 "degraded": degraded, "causes": ["spend_ceiling"]}
 
+    # THE CARD'S OWN CLOCK (D-135): one deadline for the whole pass,
+    # armed at pass start — the D-082 docket's per-card deadline, ruled.
+    card_deadline_at = time.monotonic() + BUDGETS["card_landing_seconds"]
     for round_ in ROUNDS:
         # **BUILT BEFORE THE CLOCK STARTS.** §5.1's budgets time the
         # PROVIDER; a builder that reads the card so far is our own work,
@@ -1561,8 +1617,34 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 skipped[step] = Abstained(cause="not_dispatched")
                 continue
             pending[step] = slot
-        results = (_await_round(pending, health, round_started, leaves)
-                   if pending else {})
+        results, abandoned = (
+            _await_round(pending, health, round_started, leaves,
+                         wait_until=card_deadline_at)
+            if pending else ({}, {}))
+        for step, slot in abandoned.items():
+            # Sealed with HIS word (D-135): the card's landing promise
+            # came due. The latency is what WE waited before the card's
+            # law ended it — never what the call went on to take.
+            results[step] = (Abstained(cause="card_deadline"),
+                             int((time.monotonic() - slot.started) * 1000))
+        if probe_holder is not None and probe_holder in abandoned:
+            # **THE ABANDONED PROBE-HOLDER MUST NOT LATCH THE CIRCUIT
+            # (D-135's door, finding F2 — a P0 it proved before it
+            # shipped).** A half-open probe spent by a step the card
+            # clock then cut would otherwise leave `probing` true in the
+            # DURABLE breaker forever: the holder never records, every
+            # future `admit` refuses while probing, refused steps never
+            # record, and Understand is dead fleet-wide until a manual
+            # UPDATE. The silent-abandoned holder's record(False) above
+            # already clears the latch (release is then an idempotent
+            # no-op); the PROGRESSED holder recorded nothing on purpose
+            # — so the token is RELEASED: the next card's step re-probes
+            # sequentially, which is the one-at-a-time semantics the
+            # probe exists for. The cost — one abandoned call still on
+            # the wire beside the next probe — is bounded and beats a
+            # permanent latch by every measure.
+            health.release_probe()
+            probe_holder = None
         for step in round_:
             # A SKIPPED step never reached the provider, so it seals NO
             # latency — recording 0 made an outage look like an
@@ -1622,6 +1704,13 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         # manufacturing seven unerasable rows including a work-order
         # packet.
         if round_ is ROUNDS[0] and _gated(claims):
+            break
+        # THE CARD DEADLINE CONCLUDES THE PASS EARLY (D-135) — the
+        # gate-break precedent, one seat later: later rounds never
+        # dispatch, the tail routes with what it has (an abstained U1
+        # → `triage_review`), ONE seal, one move, and AC-5's operator
+        # is reading the raw report inside the ratified 5 seconds.
+        if abandoned:
             break
 
     # THE SAME EXCLUSION, AND THIS IS THE ONE THE §5.1a FLOOR READS.
@@ -1793,8 +1882,9 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
     if build_failed:
         # `_land_for_a_human`'s only word: the pass could not be assembled.
         # An exception TYPE, never its message, and never a `cause` — the
-        # nine ratified causes all mean something ELSE went wrong, and
-        # minting a tenth is his (P-4's shape).
+        # ten causes all mean something ELSE went wrong (the tenth,
+        # `card_deadline`, was HIS mint — D-135, 2026-08-26 — exactly
+        # P-4's shape taken lawfully), and minting an eleventh is his.
         payload["build_failed"] = build_failed
     # §5.7 ATOMICITY: the domain mutation and its proof-event staging row
     # commit in ONE transaction. A card that moved with no event is an

@@ -1,0 +1,226 @@
+{
+ "ran_at": "2026-08-26T02:33:19.591850+00:00",
+ "provider": "fireworks",
+ "model": "accounts/fireworks/routers/kimi-k3-us",
+ "probe_budget_s": 30.0,
+ "prompt_prefill_chars": 5104,
+ "direction_of_error": "this router at this hour, neutral filler of matched prefill length; not a guarantee of other hours or real prompt content",
+ "rounds": [
+  {
+   "solo": {
+    "tag": "r1.solo",
+    "outcome": "error:ProviderHTTPError",
+    "first_progress_ms": null,
+    "total_ms": 164.8
+   },
+   "parallel": [
+    {
+     "tag": "r1.par1",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 154.6
+    },
+    {
+     "tag": "r1.par2",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 149.4
+    },
+    {
+     "tag": "r1.par3",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 151.1
+    },
+    {
+     "tag": "r1.par4",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 156.6
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r2.solo",
+    "outcome": "error:ProviderHTTPError",
+    "first_progress_ms": null,
+    "total_ms": 154.7
+   },
+   "parallel": [
+    {
+     "tag": "r2.par1",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 171.3
+    },
+    {
+     "tag": "r2.par2",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 177.2
+    },
+    {
+     "tag": "r2.par3",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 182.6
+    },
+    {
+     "tag": "r2.par4",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 168.4
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r3.solo",
+    "outcome": "error:ProviderHTTPError",
+    "first_progress_ms": null,
+    "total_ms": 156.0
+   },
+   "parallel": [
+    {
+     "tag": "r3.par1",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 164.3
+    },
+    {
+     "tag": "r3.par2",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 186.4
+    },
+    {
+     "tag": "r3.par3",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 170.8
+    },
+    {
+     "tag": "r3.par4",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 152.7
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r4.solo",
+    "outcome": "error:ProviderHTTPError",
+    "first_progress_ms": null,
+    "total_ms": 153.1
+   },
+   "parallel": [
+    {
+     "tag": "r4.par1",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 181.5
+    },
+    {
+     "tag": "r4.par2",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 174.8
+    },
+    {
+     "tag": "r4.par3",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 178.2
+    },
+    {
+     "tag": "r4.par4",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 170.4
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r5.solo",
+    "outcome": "error:ProviderHTTPError",
+    "first_progress_ms": null,
+    "total_ms": 154.9
+   },
+   "parallel": [
+    {
+     "tag": "r5.par1",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 168.9
+    },
+    {
+     "tag": "r5.par2",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 163.8
+    },
+    {
+     "tag": "r5.par3",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 155.1
+    },
+    {
+     "tag": "r5.par4",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 161.5
+    }
+   ]
+  },
+  {
+   "solo": {
+    "tag": "r6.solo",
+    "outcome": "error:ProviderHTTPError",
+    "first_progress_ms": null,
+    "total_ms": 155.3
+   },
+   "parallel": [
+    {
+     "tag": "r6.par1",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 187.5
+    },
+    {
+     "tag": "r6.par2",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 191.3
+    },
+    {
+     "tag": "r6.par3",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 176.3
+    },
+    {
+     "tag": "r6.par4",
+     "outcome": "error:ProviderHTTPError",
+     "first_progress_ms": null,
+     "total_ms": 163.2
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "n_measured": 0,
+  "n_total": 30,
+  "min_ms": null,
+  "p50_ms": null,
+  "p90_ms": null,
+  "max_ms": null,
+  "over_4000ms": 0,
+  "n_aborted_before_progress": 30,
+  "solo_over_4000ms": 0,
+  "parallel_over_4000ms": 0
+ }
+}

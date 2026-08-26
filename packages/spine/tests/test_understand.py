@@ -178,7 +178,7 @@ class ContractTest(unittest.TestCase):
         # report sort itself ahead of a gas leak.
         for cause in ("spend_ceiling", "breaker_open", "transport_error",
                       "hard_timeout", "first_progress", "not_dispatched",
-                      "refusal", "invalid_output"):
+                      "refusal", "invalid_output", "card_deadline"):
             with self.subTest(cause):
                 out = parse_response("u7", {"abstained": True,
                                             "cause": cause})

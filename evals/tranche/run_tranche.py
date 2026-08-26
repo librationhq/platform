@@ -301,8 +301,11 @@ def stop_diagnosis(case, fields_by_step) -> dict | None:
     Every field is MEASURED, none interpreted: `u1_answered` is "fields
     present and not a declared abstention" — nothing here claims to know
     eligibility, which no input carries. An ABSTENTION IS NEVER READ AS
-    THE MACHINE SPEAKING (the first door's Finding B): of the nine
-    declared causes in `understand/contracts.py`, only an ANSWER is
+    THE MACHINE SPEAKING (the first door's Finding B): of the TEN
+    declared causes in `understand/contracts.py` (`card_deadline` is
+    D-135's founder mint and reads CUT, its own branch below — the cut
+    is OUR law, not the wire's silence; whether the wire was silent
+    lives in the breaker sample, not this row), only an ANSWER is
     evidence about the machine's judgment; `first_progress` and
     `not_dispatched` are the starvation pair (contracts' own doc:
     `not_dispatched` exists because pool starvation was once mislabeled
@@ -316,6 +319,20 @@ def stop_diagnosis(case, fields_by_step) -> dict | None:
     cause = u1f.get("cause") if abstained else None
     starved = abstained and cause in ("first_progress", "not_dispatched")
     answered = bool(u1f) and not abstained
+    if abstained and cause == "card_deadline":
+        return {
+            "starved": False,
+            "u1_answered": False,
+            "u1_abstained_cause": cause,
+            "reading": ("CUT: the card's landing promise ended the wait "
+                        "(D-135's per-card deadline) — schedule-class; "
+                        "the wire's own health lives in the breaker "
+                        "sample, not this row."),
+            "direction_of_error": (
+                "read from the run's own u1 fields; it cannot see "
+                "whether the wire was silent or alive when the card's "
+                "law cut it"),
+        }
     if starved:
         reading = (f"STARVED: u1 abstained with cause {cause!r} — the "
                    "emergency case never became eligible. The stop is "
