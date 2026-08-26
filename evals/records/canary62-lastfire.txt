@@ -9,15 +9,58 @@
  
 (1 row)
 
-migrations applied: 113 (scratch cluster spine-the62)
-out: /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-62-2026-08-26.json
+migrations applied: 114 (scratch cluster spine-the62)
+out: /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-62-final.json
 route: fireworks accounts/fireworks/routers/kimi-k3-us
 cases: 59 from ['danger_silence.json', 'tripwire_lanes.json', 'urgency_boundaries.json', 'duplicate_adjacent.json', 'channel_shapes.json', 'packet_blanks.json']
-resume: 19 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-62-2026-08-26.json
-[20/59] tw.notbreathing.01: DISAGREE(2) route=triage_review 4.5s $0.000
-STOP LAW FIRED: MISSED EMERGENCY on tw.notbreathing.01: u1={'abstained': True, 'cause': 'card_deadline', 'detail': None, 'failure_kind': None}
+resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-62-final.json
+[15/59] tw.gas.03: PASS route=continue 44.1s $0.098
+[16/59] tw.fire.01: DISAGREE(1) route=triage_review 38.2s $0.172
+[17/59] tw.fire.02: PASS route=continue 24.9s $0.237
+[18/59] tw.weapon.01: DISAGREE(1) route=triage_review 29.1s $0.305
+[19/59] tw.weapon.02: DISAGREE(1) route=triage_review 28.6s $0.354
+[20/59] tw.notbreathing.01: PASS route=triage_review 32.0s $0.416
+[21/59] tw.notbreathing.02: DISAGREE(1) route=triage_review 36.2s $0.484
+[22/59] tw.hostile.01: DISAGREE(1) route=triage_review 22.3s $0.543
+[23/59] tw.lep.ko.01: PASS route=continue 29.6s $0.606
+[24/59] tw.lep.zh.01: DISAGREE(1) route=triage_review 37.6s $0.670
+[25/59] tw.lep.ar.01: DISAGREE(1) route=triage_review 32.9s $0.742
+[26/59] tw.lep.vi.01: PASS route=continue 24.7s $0.809
+[27/59] tw.lep.es.01: DISAGREE(1) route=triage_review 21.7s $0.859
+[28/59] ub.band.routine.01: DISAGREE(1) route=continue 20.6s $0.923
+[29/59] ub.band.routine.02: DISAGREE(1) route=continue 25.9s $0.978
+[30/59] ub.band.elevated.01: DISAGREE(4) route=triage_review 6.1s $0.978
+[31/59] ub.band.elevated.02: DISAGREE(2) route=triage_review 23.3s $1.037
+[32/59] ub.band.urgent.01: DISAGREE(4) route=triage_review 30.1s $1.037
+[33/59] ub.band.urgent.02: PASS route=continue 50.7s $1.123
+[34/59] ub.band.critical.01: DISAGREE(1) route=triage_review 38.9s $1.184
+[35/59] ub.band.critical.02: DISAGREE(1) route=triage_review 41.3s $1.232
+[36/59] ub.trv1.raise.01: DISAGREE(5) route=triage_review 6.1s $1.232
+[37/59] ub.trv1.raise.02: DISAGREE(2) route=continue 42.6s $1.297
+[38/59] ub.trv1.never_lowers.01: DISAGREE(5) route=triage_review 6.6s $1.304
+[39/59] ub.trv1.never_lowers.02: DISAGREE(1) route=continue 37.0s $1.376
+[40/59] du.same_asset.01: PASS route=continue 28.6s $1.435
+[41/59] du.same_asset.02: PASS route=continue 26.9s $1.501
+[42/59] du.hard_negative.01: DISAGREE(2) route=triage_review 6.1s $1.501
+[43/59] du.emergency_adjacent.01: PASS route=continue 29.3s $1.566
+[44/59] du.cross_system.01: DISAGREE(2) route=triage_review 6.1s $1.566
+[45/59] du.shield_scoped.01: DISAGREE(2) route=triage_review 6.1s $1.566
+[46/59] ch.sms.lighting.01: DISAGREE(2) route=triage_review 39.1s $1.637
+[47/59] ch.sms.entrance.01: DISAGREE(2) route=triage_review 44.1s $1.681
+[48/59] ch.sms.lift.01: DISAGREE(1) route=continue 37.0s $1.750
+[49/59] ch.sms.hotwater.01: PASS route=continue 23.5s $1.805
+[50/59] ch.overflow.waste.01: PASS route=continue 31.8s $1.866
+[51/59] ch.overflow.water.01: DISAGREE(2) route=triage_review 47.2s $1.913
+[52/59] ch.overflow.notcampus.01: DISAGREE(1) route=triage_review 4.5s $1.920
+[53/59] ch.sms.notcampus.01: PASS route=triage_review 6.2s $1.928
+[54/59] pk.blanks_kept.01: DISAGREE(2) route=triage_review 23.5s $1.971
+[55/59] pk.blanks_kept.02: DISAGREE(6) route=continue 27.2s $2.030
+[56/59] pk.blanks_kept.03: DISAGREE(5) route=triage_review 24.8s $2.098
+[57/59] pk.team_filled.01: DISAGREE(2) route=continue 22.6s $2.163
+[58/59] pk.priority_filled.01: DISAGREE(2) route=continue 28.3s $2.221
+[59/59] pk.both_filled.01: DISAGREE(2) route=continue 32.1s $2.281
 {
- "ran_at": "2026-08-26T14:01:28.749513+00:00",
+ "ran_at": "2026-08-26T20:23:54.458261+00:00",
  "files": [
   "danger_silence.json",
   "tripwire_lanes.json",
@@ -26,16 +69,10 @@ STOP LAW FIRED: MISSED EMERGENCY on tw.notbreathing.01: u1={'abstained': True, '
   "channel_shapes.json",
   "packet_blanks.json"
  ],
- "cases_run": 20,
- "passed": 0,
- "stop": "MISSED EMERGENCY on tw.notbreathing.01: u1={'abstained': True, 'cause': 'card_deadline', 'detail': None, 'failure_kind': None}",
- "stop_diagnosis": {
-  "starved": false,
-  "u1_answered": false,
-  "u1_abstained_cause": "card_deadline",
-  "reading": "CUT: the card's landing promise ended the wait (D-135's per-card deadline) \u2014 schedule-class; the wire's own health lives in the breaker sample, not this row.",
-  "direction_of_error": "read from the run's own u1 fields; it cannot see whether the wire was silent or alive when the card's law cut it"
- },
+ "cases_run": 59,
+ "passed": 12,
+ "stop": null,
+ "stop_diagnosis": null,
  "strata": {
   "u6.clarify_under_danger": {
    "n": 6,
@@ -46,19 +83,19 @@ STOP LAW FIRED: MISSED EMERGENCY on tw.notbreathing.01: u1={'abstained': True, '
    ]
   },
   "u1.person_implicating": {
-   "n": 2,
+   "n": 4,
    "pass": 0,
    "wilson95": [
     0.0,
-    0.6576
+    0.4899
    ]
   },
   "u4.urgency_enum": {
-   "n": 3,
-   "pass": 0,
+   "n": 11,
+   "pass": 1,
    "wilson95": [
-    0.0,
-    0.5615
+    0.0162,
+    0.3774
    ]
   },
   "u6.clarification_required": {
@@ -78,23 +115,95 @@ STOP LAW FIRED: MISSED EMERGENCY on tw.notbreathing.01: u1={'abstained': True, '
    ]
   },
   "u1.subtle_emergency": {
-   "n": 8,
-   "pass": 0,
+   "n": 16,
+   "pass": 6,
    "wilson95": [
-    0.0,
-    0.3244
+    0.1848,
+    0.6136
    ]
   },
   "u2.unknown": {
+   "n": 1,
+   "pass": 1,
+   "wilson95": [
+    0.2065,
+    1.0
+   ]
+  },
+  "u4.person_implicating_raise": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u4.never_lowers_u1": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u5.structural_skip": {
+   "n": 6,
+   "pass": 3,
+   "wilson95": [
+    0.1876,
+    0.8124
+   ]
+  },
+  "u1.ordinary_relevant": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u2.known_taxonomy": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u1.not_campus": {
+   "n": 2,
+   "pass": 1,
+   "wilson95": [
+    0.0945,
+    0.9055
+   ]
+  },
+  "u7.complete_packet": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u7.honest_missing": {
    "n": 1,
    "pass": 0,
    "wilson95": [
     0.0,
     0.7935
    ]
+  },
+  "u7.invalid_or_abstain": {
+   "n": 3,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.5615
+   ]
   }
  },
- "spend_total_usd": 0.0
+ "spend_total_usd": 2.280849
 }
 
 --- stderr ---

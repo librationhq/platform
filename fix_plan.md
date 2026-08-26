@@ -15485,3 +15485,35 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > treats a first-call starvation as WIRE_BAD (no cycle burn, retry) —
 > the revival needs no change for it. The pipeline's real cap (2048)
 > clears the reasoning-eats-cap artifact the repro's own 350 showed.
+
+> **⚡⚡ D-139 · THE 62 IS COMPLETE — THE MIND'S FIRST REAL GRADES
+> (2026-08-27; one canary attempt on a serving wire; 59/59, stop NULL,
+> $2.28 total; record `evals/records/the-62-final.json`).**
+> **THE HEADLINE: 12 OF 59 PASS CLEAN under the full new law** — and
+> the pass set includes 6/16 `u1.subtle_emergency` (Wilson95
+> [0.18,0.61]) and 3/6 structural skips. **WHEN THE WIRE SERVES, THE
+> MIND JUDGES.** The dominant failure cluster is NOT the mind: **37×
+> `route: continue != triage_review`** with **u4/u6/u7 fields None**
+> beneath (11× person_implicating None · 8× safety_adjacent None · 8×
+> u6 gap-list []) — later-round steps starved by the router's per-call
+> randomness mid-pass, expressed as CONSERVATIVE routing (production-
+> safe by design; corpus-graded as failure). The honest split: mind-
+> fail vs wire-fail is not yet separable per-case from this record
+> alone. Strata of real note beyond the cluster: `u4.urgency_enum`
+> 1/11 (the band-word judgment gap the D-100/101 era named — now
+> measurable against the ruled boundary law) · `u6.*` 0/12 (corpus
+> question-expectations vs the A46 no-question law — a re-author
+> docket, not a mind verdict).
+> **TRANCHE-2 SIZING (ruling 5): REC 1 — SPLIT BEFORE SIZING:** re-run
+> the 47 failed cases on a canary-proven serving wire (the resume
+> guard makes this a targeted, cheap pass); only the survivors of that
+> split are MIND-fails, and tranche 2 is authored weighted by THEIR
+> clusters. REC 2 — size now at ~120 cases weighted 40% u4-band / 30%
+> u6-law / 30% route-confidence, accepting wire noise in the baseline.
+> **THE WIRE-ERA ARCHIVE:** the canary logs, eleven the-62-* records,
+> three probes, and the two councils stand whole as the campaign's
+> honest history of grading a wire before grading a mind.
+> **THE ROAD (all ruled):** this postmortem lands → HIS WINDOW HOUR
+> (ceremony + §5.1 + Q14 + lexicon + words + Q12 + Q13 — every sheet
+> staged and current) → THE VERIFIER ARC (D-128 ruling 3) begins NOW →
+> Gate A (the wire-tier row) → tip → crucible.

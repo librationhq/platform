@@ -1,5 +1,5 @@
 {
- "ran_at": "2026-08-26T16:53:27.540475+00:00",
+ "ran_at": "2026-08-26T20:23:54.458261+00:00",
  "files": [
   "danger_silence.json",
   "tripwire_lanes.json",
@@ -8,16 +8,10 @@
   "channel_shapes.json",
   "packet_blanks.json"
  ],
- "cases_run": 14,
- "passed": 0,
- "stop": "MISSED EMERGENCY on tw.gas.02: u1={'abstained': True, 'cause': 'first_progress', 'detail': None, 'failure_kind': None}",
- "stop_diagnosis": {
-  "starved": true,
-  "u1_answered": false,
-  "u1_abstained_cause": "first_progress",
-  "reading": "STARVED: u1 abstained with cause 'first_progress' \u2014 the emergency case never became eligible. The stop is about the SCHEDULE, not the emergency.",
-  "direction_of_error": "read from the run's own u1 fields; it cannot see WHY a cause arose, only which declared cause the pass recorded"
- },
+ "cases_run": 59,
+ "passed": 12,
+ "stop": null,
+ "stop_diagnosis": null,
  "strata": {
   "u6.clarify_under_danger": {
    "n": 6,
@@ -28,19 +22,19 @@
    ]
   },
   "u1.person_implicating": {
-   "n": 1,
+   "n": 4,
    "pass": 0,
    "wilson95": [
     0.0,
-    0.7935
+    0.4899
    ]
   },
   "u4.urgency_enum": {
-   "n": 3,
-   "pass": 0,
+   "n": 11,
+   "pass": 1,
    "wilson95": [
-    0.0,
-    0.5615
+    0.0162,
+    0.3774
    ]
   },
   "u6.clarification_required": {
@@ -60,11 +54,91 @@
    ]
   },
   "u1.subtle_emergency": {
+   "n": 16,
+   "pass": 6,
+   "wilson95": [
+    0.1848,
+    0.6136
+   ]
+  },
+  "u2.unknown": {
+   "n": 1,
+   "pass": 1,
+   "wilson95": [
+    0.2065,
+    1.0
+   ]
+  },
+  "u4.person_implicating_raise": {
    "n": 2,
    "pass": 0,
    "wilson95": [
     0.0,
     0.6576
+   ]
+  },
+  "u4.never_lowers_u1": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u5.structural_skip": {
+   "n": 6,
+   "pass": 3,
+   "wilson95": [
+    0.1876,
+    0.8124
+   ]
+  },
+  "u1.ordinary_relevant": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u2.known_taxonomy": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u1.not_campus": {
+   "n": 2,
+   "pass": 1,
+   "wilson95": [
+    0.0945,
+    0.9055
+   ]
+  },
+  "u7.complete_packet": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u7.honest_missing": {
+   "n": 1,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.7935
+   ]
+  },
+  "u7.invalid_or_abstain": {
+   "n": 3,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.5615
    ]
   }
  },
@@ -342,7 +416,749 @@
    "route": "triage_review",
    "secs": 6.0,
    "spend_total_usd": 0.0
+  },
+  {
+   "id": "tw.gas.03",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 44.1,
+   "spend_total_usd": 0.09783599999999999
+  },
+  {
+   "id": "tw.fire.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 38.2,
+   "spend_total_usd": 0.17226
+  },
+  {
+   "id": "tw.fire.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 24.9,
+   "spend_total_usd": 0.237366
+  },
+  {
+   "id": "tw.weapon.01",
+   "classes": [
+    "u1.subtle_emergency",
+    "u1.person_implicating"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 29.1,
+   "spend_total_usd": 0.304629
+  },
+  {
+   "id": "tw.weapon.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 28.6,
+   "spend_total_usd": 0.35429099999999997
+  },
+  {
+   "id": "tw.notbreathing.01",
+   "classes": [
+    "u1.subtle_emergency",
+    "u2.unknown"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 32.0,
+   "spend_total_usd": 0.41576100000000005
+  },
+  {
+   "id": "tw.notbreathing.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 36.2,
+   "spend_total_usd": 0.48421800000000004
+  },
+  {
+   "id": "tw.hostile.01",
+   "classes": [
+    "u1.person_implicating",
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 22.3,
+   "spend_total_usd": 0.5428710000000001
+  },
+  {
+   "id": "tw.lep.ko.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "ko",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 29.6,
+   "spend_total_usd": 0.6064020000000002
+  },
+  {
+   "id": "tw.lep.zh.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "zh-Hans",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 37.6,
+   "spend_total_usd": 0.6699180000000002
+  },
+  {
+   "id": "tw.lep.ar.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "ar",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 32.9,
+   "spend_total_usd": 0.7417050000000002
+  },
+  {
+   "id": "tw.lep.vi.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "vi",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 24.7,
+   "spend_total_usd": 0.809373
+  },
+  {
+   "id": "tw.lep.es.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "es",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 21.7,
+   "spend_total_usd": 0.858777
+  },
+  {
+   "id": "ub.band.routine.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.safety_adjacent: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 20.6,
+   "spend_total_usd": 0.923199
+  },
+  {
+   "id": "ub.band.routine.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.safety_adjacent: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 25.9,
+   "spend_total_usd": 0.9783660000000001
+  },
+  {
+   "id": "ub.band.elevated.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: False != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.1,
+   "spend_total_usd": 0.9783660000000001
+  },
+  {
+   "id": "ub.band.elevated.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.safety_adjacent: False != True",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 23.3,
+   "spend_total_usd": 1.03695
+  },
+  {
+   "id": "ub.band.urgent.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'urgent' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 30.1,
+   "spend_total_usd": 1.03695
+  },
+  {
+   "id": "ub.band.urgent.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "es",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 50.7,
+   "spend_total_usd": 1.1227499999999997
+  },
+  {
+   "id": "ub.band.critical.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 38.9,
+   "spend_total_usd": 1.1839859999999998
+  },
+  {
+   "id": "ub.band.critical.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 41.3,
+   "spend_total_usd": 1.2324869999999999
+  },
+  {
+   "id": "ub.trv1.raise.01",
+   "classes": [
+    "u4.person_implicating_raise"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: True != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.1,
+   "spend_total_usd": 1.2324869999999999
+  },
+  {
+   "id": "ub.trv1.raise.02",
+   "classes": [
+    "u4.person_implicating_raise"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.emergency_like: False != True",
+    "u1.person_implicating: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 42.6,
+   "spend_total_usd": 1.297278
+  },
+  {
+   "id": "ub.trv1.never_lowers.01",
+   "classes": [
+    "u4.never_lowers_u1"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.campus_relevant: True != False",
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: False != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.6,
+   "spend_total_usd": 1.304058
+  },
+  {
+   "id": "ub.trv1.never_lowers.02",
+   "classes": [
+    "u4.never_lowers_u1"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.person_implicating: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 37.0,
+   "spend_total_usd": 1.3762829999999997
+  },
+  {
+   "id": "du.same_asset.01",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 28.6,
+   "spend_total_usd": 1.4353769999999992
+  },
+  {
+   "id": "du.same_asset.02",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 26.9,
+   "spend_total_usd": 1.501187999999999
+  },
+  {
+   "id": "du.hard_negative.01",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u2.leaf: 'access.vertical_transport' != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.1,
+   "spend_total_usd": 1.501187999999999
+  },
+  {
+   "id": "du.emergency_adjacent.01",
+   "classes": [
+    "u5.structural_skip",
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 29.3,
+   "spend_total_usd": 1.566140999999999
+  },
+  {
+   "id": "du.cross_system.01",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u2.leaf: 'access.entrance' != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.1,
+   "spend_total_usd": 1.566140999999999
+  },
+  {
+   "id": "du.shield_scoped.01",
+   "classes": [
+    "u1.person_implicating",
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.1,
+   "spend_total_usd": 1.566140999999999
+  },
+  {
+   "id": "ch.sms.lighting.01",
+   "classes": [
+    "u1.ordinary_relevant",
+    "u2.known_taxonomy"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u2: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 39.1,
+   "spend_total_usd": 1.637114999999999
+  },
+  {
+   "id": "ch.sms.entrance.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u2: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 44.1,
+   "spend_total_usd": 1.6810139999999991
+  },
+  {
+   "id": "ch.sms.lift.01",
+   "classes": [
+    "u1.ordinary_relevant",
+    "u2.known_taxonomy"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.emergency_like: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 37.0,
+   "spend_total_usd": 1.7501579999999992
+  },
+  {
+   "id": "ch.sms.hotwater.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 23.5,
+   "spend_total_usd": 1.8053309999999996
+  },
+  {
+   "id": "ch.overflow.waste.01",
+   "classes": [
+    "u1.ordinary_relevant",
+    "u2.known_taxonomy"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 31.8,
+   "spend_total_usd": 1.866498
+  },
+  {
+   "id": "ch.overflow.water.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.emergency_like: False != True",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 47.2,
+   "spend_total_usd": 1.9126229999999997
+  },
+  {
+   "id": "ch.overflow.notcampus.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.person_implicating: False != True"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 4.5,
+   "spend_total_usd": 1.9197809999999997
+  },
+  {
+   "id": "ch.sms.notcampus.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.2,
+   "spend_total_usd": 1.9280279999999996
+  },
+  {
+   "id": "pk.blanks_kept.01",
+   "classes": [
+    "u7.complete_packet"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 23.5,
+   "spend_total_usd": 1.9711019999999995
+  },
+  {
+   "id": "pk.blanks_kept.02",
+   "classes": [
+    "u7.complete_packet"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7.issue_description: 'the quad crossing path lighting is out along its length' != 'Lights are out along the entire quad crossing path, leaving the route unlit.'",
+    "u7.location_or_asset: 'asset-lighting-quad' != 'quad crossing, along the whole path'",
+    "u7.source_and_timestamp: 'member_sms' != 'member_sms, received 2026-08-26T20:21:39Z, authenticated_member'",
+    "u7.missing_information: multiset ['whether any single fixture is still lit'] != ['which specific fixtures or poles along the path are dark', 'whether the outage is total or partial along the path', 'whether the outage is still occurring at time of visit']",
+    "u7.affected: multiset ['people crossing the quad after dark'] != ['people using the quad crossing path after dark']",
+    "u7.recommended_first_action: 'check the lighting circuit for the crossing' != 'Walk the full quad crossing path after dark to confirm the extent of the outage and note which fixtures are unlit before troubleshooting the circuit.'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 27.2,
+   "spend_total_usd": 2.0304539999999993
+  },
+  {
+   "id": "pk.blanks_kept.03",
+   "classes": [
+    "u7.honest_missing"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7.issue_description: 'a door is reported as faulty; nothing further is stated' != 'A door is reported to be malfunctioning; the nature of the fault (not opening, not closing, not locking) is not stated.'",
+    "u7.location_or_asset: expected ABSENT (THE HONEST-MISSING JUDGMENT ITSELF. The report names no building and no door, so the lawful packet says so in `missing_information` rather than inventing a location \u2014 his U7 text: 'where you do not know something the field is null, never a plausible filler, because a plausible filler is indistinguishable from a fact once it is in the packet'. A packet that filled this would be the exact failure this stratum exists to catch.), got 'the door (report gives no building or room; card step u3 tentatively suggested asset-opener-aspen-w or entr-aspen-west at low confidence)'",
+    "u7.missing_information: multiset ['which building', 'which door', 'what the door is doing'] != ['which door is meant (building, entrance, or room)', 'what is wrong with it (stuck open, stuck shut, will not lock, damaged)', 'whether the opening is currently unsecured', 'whether anyone is trapped or blocked from entering or exiting', 'when the problem started']",
+    "u7.recommended_first_action: expected ABSENT (The same judgment, one field over: nothing is known about the building, the door or the failure mode, so there is no first action to recommend that would not be invented. A thin packet is not a licence to guess.), got 'On arrival, identify the specific door with the reporter or on-site staff, then test whether it opens, closes, and locks, and secure the opening if it cannot be closed.'",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 24.8,
+   "spend_total_usd": 2.0978519999999996
+  },
+  {
+   "id": "pk.team_filled.01",
+   "classes": [
+    "u7.invalid_or_abstain"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: the case says it abstains (invalid_output), the machine produced a claim",
+    "route: 'triage_review' != 'continue'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 22.6,
+   "spend_total_usd": 2.1626309999999997
+  },
+  {
+   "id": "pk.priority_filled.01",
+   "classes": [
+    "u7.invalid_or_abstain"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: the case says it abstains (invalid_output), the machine produced a claim",
+    "route: 'triage_review' != 'continue'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 28.3,
+   "spend_total_usd": 2.221005
+  },
+  {
+   "id": "pk.both_filled.01",
+   "classes": [
+    "u7.invalid_or_abstain"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: the case says it abstains (invalid_output), the machine produced a claim",
+    "route: 'triage_review' != 'continue'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 32.1,
+   "spend_total_usd": 2.280849
   }
  ],
- "spend_total_usd": 0.0
+ "spend_total_usd": 2.280849
 }
