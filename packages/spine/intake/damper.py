@@ -710,9 +710,10 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         # while it sat in the queue.
                         intake_priority=priority)
                     with conn.cursor() as cur:
-                        cur.execute(
-                            "DELETE FROM spine.intake_overflow "
-                            "WHERE overflow_id = %s", (overflow_id,))
+                        cur.execute(  # census W1
+                            "DELETE FROM spine.intake_overflow WHERE "
+                            "tenant_id = %s AND overflow_id = %s",
+                            (tenant_id, overflow_id))
                     drained.append({"priority": priority,
                                     "overflow_id": str(overflow_id),
                                     **out})
@@ -744,9 +745,10 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                              "payload": claimed["payload"]}),
                          f"undrainable intake_overflow row: "
                          f"{type(exc).__name__}"))
-                    cur.execute(
-                        "DELETE FROM spine.intake_overflow "
-                        "WHERE overflow_id = %s", (claimed["id"],))
+                    cur.execute(  # census W2
+                        "DELETE FROM spine.intake_overflow WHERE "
+                        "tenant_id = %s AND overflow_id = %s",
+                        (tenant_id, claimed["id"]))
             continue
         if claimed.get("empty"):
             break
@@ -831,9 +833,10 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
                          "overflow_id": str(overflow_id),
                          "payload": payload}),
                      "queue row names no usable source_channel"))
-                cur.execute(
-                    "DELETE FROM spine.intake_overflow "
-                    "WHERE overflow_id = %s", (overflow_id,))
+                cur.execute(  # census W3
+                    "DELETE FROM spine.intake_overflow WHERE "
+                    "tenant_id = %s AND overflow_id = %s",
+                    (tenant_id, overflow_id))
         swept += 1
     return swept
 

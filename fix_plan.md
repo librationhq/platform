@@ -15846,3 +15846,76 @@ was ruled; the seal's performers lawfully wait on the assignment writer.
 TWO gate REDs on this landing, each a different sentinel working as
 built, each cure micro-doored. Verdicts:
 `evals/records/door-m2-the-clock-2026-08-27.md`.
+
+═══════════════════════════════════════════════════════════════════════
+M3 — THE FLOOR: isolation becomes the database's (Movement 3, ruled)
+═══════════════════════════════════════════════════════════════════════
+The tenancy premise settled and CURED. The census's 12 unscoped
+statements closed (the E9.2 blast-radius cap gate among them — it read
+recipient_count ACROSS the tenant boundary, measured live in
+redoor-d122; and the member-words prompt read, the one person-content
+member, now scoped by the session's own tenant through a NEW param-less
+half of the one guard, `tenancy.session_tenant`, because the ratified
+P-1 seam carries no tenant to thread). Migration 0116 mints `spine_app`
+— NOLOGIN NOSUPERUSER NOBYPASSRLS, Q8's "the first thing that ever
+ships is the clean thing" — and the apply harness now carries THE FIRST
+LIVE RLS-BINDS PROOF IN THE PLATFORM'S HISTORY: the wrong campus reads
+ZERO rows on the role the app will connect as, and a cross-campus write
+is refused by the policy itself. Both "RLS-blind → empty campus"
+doctrine sentences retired (on the shipped role a context-less
+connection reads EVERY campus — worse); the one true sentence stands.
+Tooth two mechanizes the census: 51 FORCE-RLS tables derived from the
+migrations themselves, every SQL constant swept, exemption list EMPTY.
+
+DOORED: during the build the tooth's own red witness caught its first
+cut TOOTHLESS (a heredoc turned \b into a literal backspace byte — the
+full-tree green had been vacuous; D-140's law verbatim). The door then
+REFUSED pass 1 for the tooth's self-description overclaiming its bound
+("can never silently reopen" — falsified by lowercase/quoted/
+INSERT..SELECT counterexamples, no live member) → cured stronger-where-
+cheap (IGNORECASE, quoted idents, narrowed waiver, SET lookbehind, the
+four counterexamples sealed as permanent red-witness legs) and true-
+where-not (the bound STATED, blind spots NAMED) → pass 2 CONFIRM, the
+door driving all ten shapes itself. Record:
+`evals/records/door-m3-the-floor-2026-08-27.md`.
+
+⟢ GATE-A NOTE: 0116 creates and proves the role; the CONNECTION swap
+(SPINE_DATABASE_URL → spine_app + LOGIN/password) is the §II hands-list
+act at Gate A, stated in the migration's own header — the declared-
+boundary shape, not a half-handshake. NEXT: MOVEMENT 4 THE PURSE (H5
+one-meter estimates-flagged · 0117 ceiling ratification per his ruling ①
+· the wire-tier sheet correction per ruling ④ · the latency-aware
+breaker) → MOVEMENT 5 TRUTH-TELLING (ruling ③) → the brief → quiet hold.
+
+⟢ **CORRECTION (M3, 2026-08-27): THE THIRD SENTINEL FAMILY — the access
+matrix demanded its decision record, and got it.** M3's landing went RED
+on four matrix teeth (the SIS mirror's locating-column law · the
+GRANTED-cell pin · no-application-role-writes · the role-count pin) and
+the cure exposed a FOURTH FORCE-RLS schema (intake_meta) that 0116 had
+not granted and tooth two had silently excluded. THE SUCCESSION: reader
+laws absolute, unchanged; the ONE runtime role ruled BY RULE (generated,
+both directions, all four schemas — spine never-DELETE · intake_meta
+S/I/U/D with the window-reset restraint in the same breath · console/
+graph read-only), Q8 + the council cited as the demanded decision in
+place; memberships exempts spine_app citing 0051's own prediction; tooth
+two's bound widened and NAMED (53 FORCE-RLS tables across two schemas —
+the M3 banner's "51" is superseded). Addendum-doored CONFIRM: "lawful
+execution of Q8, not an override"; 177 tests one-process; the harness
+STRICTLY STRONGER — "0 ungranted to the app role" across all 73
+relations. Record: door-m3-the-floor-2026-08-27.md (the addendum
+section).
+
+⟢ **CORRECTION 2 (M3, 2026-08-27): A MISDIAGNOSIS OWNED, AND THE FAMILY
+CLOSED BY MECHANISM.** The re-land's RED was the SAME assertion as the
+first — because the first cure went to the WRONG TWIN: the firing tooth
+was `test_criteria_declared`'s locating-columns law over
+`declared_dependencies` (memberships has no `target_ref`); the
+memberships cure was real law-work on a sibling that would have fired
+next, but it landed under a false causal claim — two lands paid for one
+read. The role-sweep family was then enumerated MECHANICALLY (exactly
+four files) and closed whole: criteria_declared + test_assignment's two
+§5.4 roster laws join the succession, every exemption citing the same
+ruled decision. Micro-doored CONFIRM (the runtime IS the assignment
+machine; the family enumeration verified complete by a wider-spelling
+sweep; 69 tests OK). The record's addendum attribution is corrected in
+place. Verdicts: door-m3-the-floor-2026-08-27.md.

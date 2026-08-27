@@ -438,8 +438,11 @@ def create_report(body: ReportIn) -> ReportOut:
                                  body.content_text),
                              safety_line_elevated=elevated)
         with conn.cursor() as cur:
-            cur.execute("SELECT overlay FROM spine.cards WHERE card_id = %s",
-                        (out["card_id"],))
+            # census R7: the overlay drives the member-facing
+            # emergency_redirect — scoped to the campus that took the report.
+            cur.execute("SELECT overlay FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (tenant_id, out["card_id"]))
             overlay = cur.fetchone()[0]
     return ReportOut(disposition="admitted", card_id=out["card_id"],
                      report_id=out["report_id"],

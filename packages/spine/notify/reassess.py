@@ -127,7 +127,11 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
             "JOIN spine.impact_snapshots s "
-            "  ON s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            # census R5: the approvals join above is held by a composite
+            # FK (0006); this one was not — the tenant leg is the belt
+            # that FK would be.
+            "  ON s.tenant_id = n.tenant_id "
+            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
             "WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tenant_id, notice_id))
         row = cur.fetchone()

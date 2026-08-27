@@ -202,6 +202,17 @@ class AssignmentSchema(unittest.TestCase):
                             "swept set, so pinning them proves nothing")
             exposed = []
             for role in roles:
+                if role == "spine_app":
+                    # THE RUNTIME ROLE (0116, Q8's ruled succession — the
+                    # same exemption test_memberships and
+                    # test_criteria_declared carry, closing the four-file
+                    # family). §5.4's hazard is a tenant-WIDE roster
+                    # reached by reader roles or definer views; the
+                    # runtime reads per-campus under RLS (proven live in
+                    # the harness), and the assignment writer, when its
+                    # lane is built, runs as exactly this identity. Every
+                    # OTHER deployment role remains denied, unchanged.
+                    continue
                 for col in RESTRAINED:
                     cur.execute(f"SELECT has_column_privilege(%s, '{TABLE}', "
                                 "%s, 'SELECT')", (role, col))
@@ -236,6 +247,12 @@ class AssignmentSchema(unittest.TestCase):
             for role, col in cur.fetchall():
                 reach.setdefault(role, set()).add(col)
         for role, cols in reach.items():
+            if role == "spine_app":
+                # the ruled succession (see the sibling test above): the
+                # runtime identity reaches the table per-campus under
+                # RLS; the definer-view hazard this law binds is a READER
+                # role's, and every reader remains denied both.
+                continue
             for col in RESTRAINED:
                 self.assertNotIn(
                     col, cols,

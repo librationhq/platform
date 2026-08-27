@@ -459,7 +459,16 @@ def main() -> int:
         # 4 · behavioral probes — AS A NON-SUPERUSER APP ROLE (a superuser
         # bypasses RLS entirely, so superuser RLS probes prove nothing; the
         # app role is the only honest witness — the first live run taught it).
-        psql("CREATE ROLE spine_app LOGIN PASSWORD 'app' NOSUPERUSER;"
+        # **SINCE 0116 THE ROLE IS THE MIGRATION'S, NOT THIS PROBE'S.**
+        # This line used to CREATE an ad-hoc spine_app; 0116 now mints the
+        # real one (NOLOGIN NOSUPERUSER NOBYPASSRLS, granted its
+        # capability surface in the migration itself), so the probe's act
+        # here is exactly the Gate-A deployment act, rehearsed: grant it
+        # LOGIN and a scratch password. The GRANTs that follow are now
+        # re-grants over 0116's — harmless, and kept so this probe stays
+        # self-sufficient about what it needs rather than trusting the
+        # migration's list.
+        psql("ALTER ROLE spine_app LOGIN PASSWORD 'app';"
              "GRANT USAGE ON SCHEMA spine TO spine_app;"
              # UPDATE included: domain transitions (a notice approving, a card
              # advancing) are UPDATEs — the INSERT-only surfaces stay sealed
@@ -2241,6 +2250,38 @@ def main() -> int:
               "answered (and closes cleanly after) · a resolution is "
               "named and reasoned all-or-none — floor 4's engine holds "
               "live")
+
+        # ── 0116: the role that RLS binds (Q8's ruled arc begins) ──
+        # THE FIRST LIVE PROOF, EVER, that isolation holds on a role the
+        # app can become. Every prior RLS witness used a probe role a
+        # test minted; the shipped connection was superuser and FORCE RLS
+        # was inert on it — the Movement-3 census measured exactly that.
+        # Four probes: the row EXISTS (control, bypassing role) · the
+        # right campus READS it as spine_app · the WRONG campus reads
+        # ZERO rows as spine_app · the wrong campus's WRITE is refused by
+        # the policy itself.
+        OT = "00000000-0000-4000-8000-000000000116"
+        SP2 = "00000000-0000-4000-8000-000000000117"
+        psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+             f"synthetic) VALUES ('{OT}', 'other-campus-0116', "
+             "'Other Campus 0116', true);", user="postgres")
+        psql(f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+             f"('{TENANT}', '{SP2}');", tenant=TENANT)
+        assert psql(f"SELECT count(*) FROM spine.cards WHERE card_id = "
+                    f"'{SP2}';", user="postgres") == "1",             "0116 control failed: the probe card does not exist at all"
+        assert psql(f"SET ROLE spine_app; SELECT count(*) FROM spine.cards "
+                    f"WHERE card_id = '{SP2}';", tenant=TENANT) == "1",             "0116: spine_app cannot read its OWN campus's row — the "             "grants are wrong and the app role is blind, which would "             "ship as a silent empty campus"
+        assert psql(f"SET ROLE spine_app; SELECT count(*) FROM spine.cards "
+                    f"WHERE card_id = '{SP2}';", tenant=OT) == "0",             "0116: RLS DOES NOT BIND on spine_app — a foreign campus "             "read another campus's card on the role the app will "             "connect as; isolation is still convention"
+        psql(f"SET ROLE spine_app; INSERT INTO spine.cards (tenant_id, "
+             f"card_id) VALUES ('{TENANT}', "
+             "'00000000-0000-4000-8000-000000000118');",
+             tenant=OT, expect_fail=True,
+             named="row-level security policy")
+        print("• 0116: RLS BINDS on spine_app — proven live for the first "
+              "time: the right campus reads, the wrong campus reads ZERO "
+              "rows, and a cross-campus write is refused by the policy "
+              "itself. Isolation is the database's now, not convention.")
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

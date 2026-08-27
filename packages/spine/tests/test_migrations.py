@@ -495,6 +495,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # migration's two NEW laws probed by their own names
     # (stale_blocks_terminals, escalation_resolution_is_named).
     "0115": ["DROP CONSTRAINT"],
+    # 0116 mints THE ROLE THE WHOLE ISOLATION LAW WAITED FOR — spine_app,
+    # NOLOGIN NOSUPERUSER NOBYPASSRLS (Q8's ruling: "the first thing that
+    # ever ships is the clean thing"). CREATE ROLE is on this list because
+    # it can carry BYPASSRLS/SUPERUSER; this one carries their negations
+    # in the same statement, which is the entire point of the migration.
+    # The 17 GRANTs are its capability surface (FOUR schemas'
+    # usage, spine read/write minus DELETE, console/graph read,
+    # intake_meta read/write INCLUDING DELETE — the damper's own cache of
+    # person-blind dedup hashes and expiring device meta, where a window
+    # reset deletes by design; spine stays the schema the runtime cannot
+    # DELETE in — sequences, functions, and six ALTER DEFAULT PRIVILEGES
+    # arms so later tables are not silently unreachable) — capability
+    # broad, isolation by RLS.
+    # Re-witnessed LIVE in db/apply_harness.py by four probes: the row
+    # exists (control) · the right campus reads it as spine_app · the
+    # WRONG campus reads ZERO rows · a cross-campus write is refused by
+    # the policy itself — the first RLS-binds proof on a role the app can
+    # become, ever.
+    "0116": ["CREATE ROLE"] + ["GRANT"] * 17,
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the

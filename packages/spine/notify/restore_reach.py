@@ -613,7 +613,11 @@ def _high_need(cur, tenant_id: str, notice_id: str,
         "FROM spine.notices n "
         "JOIN spine.approvals a ON a.approval_id = n.approval_id "
         "JOIN spine.impact_snapshots s "
-        "  ON s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+        # census R6: the approvals join above is held by a composite
+        # FK (0006); this one was not — the tenant leg is the belt
+        # that FK would be.
+        "  ON s.tenant_id = n.tenant_id "
+        "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
         "CROSS JOIN LATERAL jsonb_array_elements(s.inclusion_traces) t "
         "CROSS JOIN LATERAL jsonb_array_elements_text("
         "  coalesce(t->'reason_refs','[]'::jsonb)) r(ref) "

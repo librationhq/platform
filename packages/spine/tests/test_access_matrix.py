@@ -211,7 +211,18 @@ class AccessMatrixTest(unittest.TestCase):
         """The granted set, exactly. A new grant cannot appear silently,
         and removing one cannot pass unnoticed either — both directions,
         because a one-sided check is not a security test."""
+        # **THE RUNTIME ROLE IS EXCLUDED HERE AND RULED BY RULE INSTEAD**
+        # (test_the_RUNTIME_role_holds_exactly_its_RULE below). 0116's
+        # spine_app is Q8's founder-ruled arc — "the app connects as a
+        # NOBYPASSRLS role… the first thing that ever ships is the clean
+        # thing" — and its grant is deliberately BROAD (capability broad,
+        # isolation by RLS), so pinning its hundreds of cells one reason
+        # at a time would be a hand-list of a generated fact: exactly the
+        # shape this file exists to avoid. The READER roles stay pinned
+        # cell by cell; the ONE runtime role is asserted against its own
+        # generated rule, both directions.
         live = {cell for cell, ok in self.matrix.items() if ok
+                and cell[0] != "spine_app"
                 and not self._is_owner(cell)}
         pinned = set(GRANTED)
         appeared = live - pinned
@@ -310,13 +321,22 @@ class AccessMatrixTest(unittest.TestCase):
             "+ the orthogonal re-rule) — the six-class reference, GLOBAL "
             "+ GRANTED TO NO ROLE.)")
         self.assertEqual(
-            len(self.roles), 4,
+            len(self.roles), 5,
             f"the role count moved to {len(self.roles)}. A role is the "
             "widest possible change to who can reach anything; it does "
-            "not move without a decision record.")
-        # **FOUR, AND THE DESIGN NOTE SAID FIVE.** I wrote "today that is
-        # five, created across 0015, 0017 and 0031" from memory while
-        # designing this file, and the catalog says four. That is the
+            "not move without a decision record. (4→5 on 2026-08-27 is "
+            "0116's spine_app — THE RUNTIME ROLE, Q8's founder-ruled arc "
+            "executed by THE THIRTEENTH COUNCIL's Movement 3: NOLOGIN "
+            "NOSUPERUSER NOBYPASSRLS, the identity the application "
+            "connects as from Gate A, on which the apply harness proves "
+            "live that RLS BINDS — the wrong campus reads ZERO rows and "
+            "a cross-campus write is refused by the policy itself. Its "
+            "reach is ruled by test_the_RUNTIME_role_holds_exactly_its_"
+            "RULE, not by the cell pins.)")
+        # **FOUR THEN, AND THE DESIGN NOTE SAID FIVE.** I wrote "today
+        # that is five, created across 0015, 0017 and 0031" from memory
+        # while designing this file, and the catalog said four (it says
+        # FIVE since 0116's ruled runtime role — the pin above). That is the
         # whole argument for generating the matrix instead of declaring
         # it: the first number I asserted about the role registry, in a
         # document written to be careful, was wrong.
@@ -331,13 +351,64 @@ class AccessMatrixTest(unittest.TestCase):
         list**, because an owner holds every privilege implicitly and
         excluding owners by naming them would re-introduce the
         hand-maintained list this file exists to avoid."""
+        # spine_app is NOT in this sweep, by the ruled succession: it is
+        # the RUNTIME identity (Q8/0116), and the runtime's writes ARE the
+        # application's own — intake, the worker's organs, the seals —
+        # RLS-bound and refused cross-campus by the policy's WITH CHECK
+        # (proven live in the harness). The law this test keeps is
+        # untouched for every READER role: a reader that writes is still
+        # a design change needing a decision. spine_app's exact write
+        # surface (INSERT+UPDATE, never DELETE) is held by the RULE test.
         writes = {cell for cell, ok in self.matrix.items()
-                  if ok and cell[2] != "SELECT" and not self._is_owner(cell)}
+                  if ok and cell[2] != "SELECT" and cell[0] != "spine_app"
+                  and not self._is_owner(cell)}
         self.assertEqual(
             writes, set(),
             f"application roles hold WRITE privileges: {sorted(writes)}. "
             "Every role here is a reader; a writable cell is a design "
             "change that needs a decision, not a GRANT.")
+
+    def test_the_RUNTIME_role_holds_exactly_its_RULE(self):
+        """**THE FIFTH ROLE, RULED BY RULE — generated, both directions.**
+        0116's design sentence is one line: capability broad, isolation
+        by RLS. This asserts that sentence as a fact over EVERY surface:
+        spine.* → SELECT+INSERT+UPDATE and NEVER DELETE (the stores are
+        INSERT-only by trigger, and a role that cannot DELETE at all is
+        one fewer thing a compromised app can try); intake_meta.* →
+        S/I/U/D (the damper's own person-blind cache, whose window reset
+        deletes by design); console.* and graph.* → SELECT only. Both directions, so a widening (a DELETE
+        appearing anywhere, a write appearing on a read surface) and a
+        narrowing (a spine table the app can no longer serve) each move
+        this test the day they happen."""
+        mismatches = []
+        for surface, _kind, _owner in self.surfaces:
+            schema = surface.split(".")[0]
+            if schema == "spine":
+                want = {"SELECT": True, "INSERT": True,
+                        "UPDATE": True, "DELETE": False}
+            elif schema == "intake_meta":
+                # the damper's own cache: dedup hashes that cannot
+                # identify a person (0011) and expiring device meta
+                # (0004). DELETE is lawful HERE and only here — the
+                # window reset deletes expired keys by design; spine
+                # stays the schema the runtime cannot DELETE in.
+                want = {"SELECT": True, "INSERT": True,
+                        "UPDATE": True, "DELETE": True}
+            else:  # console, graph — read surfaces
+                want = {"SELECT": True, "INSERT": False,
+                        "UPDATE": False, "DELETE": False}
+            for priv, expect in want.items():
+                got = self.matrix[("spine_app", surface, priv)]
+                if got != expect:
+                    mismatches.append((surface, priv, got))
+        self.assertEqual(
+            mismatches, [],
+            "spine_app's reach drifted from 0116's ruled rule "
+            "(spine=S/I/U never DELETE; intake_meta=S/I/U/D; "
+            "console/graph=SELECT only): "
+            f"{mismatches}. A widening is a new power needing its "
+            "restraint in the same breath; a narrowing is an app that "
+            "can no longer serve its own campus.")
 
     def test_the_ROUTING_READER_cannot_reach_the_BASE_TABLES_it_reads_through(self):
         """The matrix's own witness that the gate is structural.
