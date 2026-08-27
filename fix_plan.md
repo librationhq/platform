@@ -15598,3 +15598,30 @@ oracle SUCCESS_CMD/SPINE_TESTS_ROOT knobs, the §18 anchor pin. STILL OWED
 (my track, next): reporter-shield GET gating, floor-4 minimal fail-loud,
 probe-latch boot sweep, the spend-ledger seal-on-abort. Full reckoning:
 `scratchpad/RECKONING_REPORT.md`.
+
+═══════════════════════════════════════════════════════════════════════
+H3 — THE REPORTER-SHIELD LEDGER GATE (the reckoning's first HIGH, closed)
+═══════════════════════════════════════════════════════════════════════
+The reckoning (2026-08-27) found `GET /api/console/cards/{id}/ledger` UNGATED,
+running as superuser, serving `report.received`'s `actor_ref` — the reporter's
+own contact — to any cookieless caller. Two hops from the open queue to a phone
+number: a breach of E5.3 floor 2 (reporter identity is never exposed to accused
+parties, vendors, or recipients). The code EXPLICITLY reserved closing it as a
+founder ruling (the pin test: "on the founder's plate… the day it changes this
+test is the event").
+
+Founder ruled (council): "gate the ledger only" — the R3/C2-3 precedent that
+gated the export route. Fix: `require_operator` on the ledger route; the pin
+`..._SERVES_A_PERSONS_REF_WITH_NO_SESSION_TODAY` flipped to its 401 twin
+`..._REFUSES_without_a_session_and_NAMES_NOBODY`; the now-false "ledger is open"
+posture retired in four records (session.py, test_session.py, escalation_read.py,
+DESIGN.md §A26). Queue stays open (serves only card_id, no actor_ref).
+~150 tests green across console/session/api/doc-pin; test_living_loop's ledger
+reads were already authenticated. Doored CONFIRM; four non-blocking record-drift
+findings, three (F1-F3) cured as pure-prose, F4 left as dated history.
+Verdict: `evals/records/door-h3-reporter-shield-2026-08-27.md`.
+
+⟢ Second item of the "Remediate first" track (after D-141 the BLOCKER). STILL
+OWED (my track): probe-latch boot sweep (H4), floor-4 minimal fail-loud (H1,
+Q-18-gated), spend-ledger seal-on-abort (H5). STILL OWED (his track, the §22
+seal act): the .env→.gitignore custody row, the oracle knobs, the §18 anchor pin.

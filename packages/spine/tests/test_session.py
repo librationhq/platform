@@ -389,7 +389,7 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(bad.status_code, 401)
 
     # ── THE AGGREGATE READS STAY OPEN — the guard gates the acting plane,
-    #    plus the ONE read that names a person (R3) ───────────────────────────
+    #    plus the reads that name a person (R3 escalations, the ledger) ───────
     def test_reads_stay_open_no_session_required(self):
         # The T0 house posture (declared, §6): the console's AGGREGATE reads
         # answer without a session. The guard must not have regressed one of
@@ -398,20 +398,20 @@ class SessionSeamTest(unittest.TestCase):
         self.assertEqual(posture.status_code, 200, posture.text)
         queue = self.client.get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text)
-        # a card-scoped read answers with its own FLAT MISS (404), never the
-        # guard's 401 — proof it is the read's own posture, not auth.
-        ledger = self.client.get(
-            f"/api/console/cards/{uuid.uuid4()}/ledger")
-        self.assertEqual(ledger.status_code, 404, ledger.text)
-        # **AND THE ONE READ THAT IS NOT OPEN, ASSERTED HERE SO THE SENTENCE
+        # **THE PERSON-NAMING READS ARE GATED, ASSERTED HERE SO THE SENTENCE
         # ABOVE STAYS TRUE.** `/escalations` NAMES an unreached person
-        # (`member_ref`) and the founder gated it 2026-08-12 (R3) — it is the
-        # single exception to the open-reads posture, and a blanket claim that
-        # "the console reads answer without a session" would now be a lie.
-        # The behavioural witness (the 401 names nobody; a signed-in seat sees
-        # the list) lives with the surface, in `test_console_escalations.py`.
+        # (`member_ref`, R3, 2026-08-12) and the card LEDGER carries the
+        # reporter's own `actor_ref` (the reckoning's reporter-shield ruling,
+        # 2026-08-27) — both refuse with the guard's flat 401, never a read's
+        # own 404, so a blanket "the console reads answer without a session"
+        # would now be a lie. The behavioural witnesses (the 401 names nobody;
+        # a signed-in seat sees the record) live with the surfaces, in
+        # `test_console_escalations.py` and `test_console_ledger.py`.
         esc = self.client.get("/api/console/escalations")
         self.assertEqual(esc.status_code, 401, esc.text)
+        ledger = self.client.get(
+            f"/api/console/cards/{uuid.uuid4()}/ledger")
+        self.assertEqual(ledger.status_code, 401, ledger.text)
 
     def test_logout_clears_the_cookie(self):
         self._sign_in()
