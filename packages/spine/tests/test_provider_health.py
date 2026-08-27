@@ -116,6 +116,33 @@ class DurableBreaker(unittest.TestCase):
         self.assertEqual(h.admit(), (True, True),
                          "the released token was not re-admittable")
 
+    def test_a_STRANDED_probe_SELF_HEALS_after_the_lease(self):
+        """THE RECKONING'S OPERATOR HIGH. A process took the probe and DIED
+        (deploy/OOM/SIGKILL), or threw between `_await_round` and the
+        re-await, without ever calling `record`/`release_probe`: `probing`
+        stranded true. Before the lease, every later `admit` returned
+        (False,False) FOREVER — Understand dark fleet-wide, the 911 line
+        stuck elevated, releasable only by an undocumented manual UPDATE.
+        The lease self-heals it: an `admit` past `probe_lease_seconds`
+        re-takes the dead holder's token. RED-first: without the lease the
+        final admit is (False,False)."""
+        h = self._health()
+        for _ in range(BREAKER["window"]):
+            h.record(False)                           # wide open
+        self._age_the_open_window()
+        self.assertEqual(h.admit(), (True, True), "the first probe did not go")
+        # STRAND it — the holder died without reporting; `probing` stays true.
+        # Age its `updated_at` past the lease, as a dead holder's would be.
+        with self._connect() as c, c.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.provider_health SET updated_at = "
+                "now() - make_interval(secs => %s) WHERE provider = %s",
+                (BREAKER["probe_lease_seconds"] + 5, PROVIDER))
+        self.assertEqual(
+            h.admit(), (True, True),
+            "a stranded probe past its lease was not re-taken — the durable "
+            "latch still forms and Understand stays dark until manual SQL")
+
 
 if __name__ == "__main__":
     unittest.main()

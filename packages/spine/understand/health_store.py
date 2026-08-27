@@ -19,6 +19,14 @@ half-open probe — here a transactional CAS under `FOR UPDATE`, so the
 in-memory single-process lock becomes a cross-process one and two workers
 cannot both probe a provider that is probably still dead.
 
+**THE ONE SEMANTIC THE DURABLE BREAKER ADDS: the probe is LEASED.** The
+in-memory probe dies with its process, so a crashed holder frees the token
+for free; a durable `probing` set by a process that then dies would strand
+the token FOREVER (the reckoning's OPERATOR HIGH — Understand dark
+fleet-wide, releasable only by manual SQL). So `admit` treats a `probing`
+older than `BREAKER["probe_lease_seconds"]` as a dead holder and re-takes
+it; the latch self-heals on the next admit past the lease.
+
 The one semantic that CHANGES, and must: the clock. The in-memory version
 used `time.monotonic()`, which is per-process; a shared breaker reads the
 DB's wall clock (`now()`), the only clock every worker agrees on.
@@ -139,7 +147,18 @@ class DbProviderHealth:
     def admit(self) -> tuple[bool, bool]:
         """`(may this step go, did it spend the half-open probe)`. The
         `FOR UPDATE` is the cross-process lock: concurrent admits serialize,
-        so exactly one sees `probing = false` past the window and spends it."""
+        so exactly one sees a spendable token past the window and spends it.
+
+        THE PROBE IS LEASED (`BREAKER["probe_lease_seconds"]`). A token is
+        held only while its `updated_at` is within the lease; a `probing`
+        older than that is a DEAD HOLDER — the process that took it died or
+        threw before `record`/`release_probe`, which before this lease left
+        `probing` stranded forever and Understand dark fleet-wide (the
+        reckoning's OPERATOR HIGH). Such a stale probe is re-taken here, so
+        the latch self-heals on the next admit past the lease — no boot
+        sweep, no manual SQL. (Break-glass, if you cannot wait out the
+        lease: `UPDATE spine.provider_health SET probing = false WHERE
+        provider = '<p>'`.)"""
         with self._connect() as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
@@ -148,17 +167,22 @@ class DbProviderHealth:
                         "SELECT opened_at IS NULL, "
                         "  (opened_at IS NOT NULL AND "
                         "   now() - opened_at >= make_interval(secs => %s)), "
-                        "  probing "
+                        "  (probing AND "
+                        "   now() - updated_at < make_interval(secs => %s)) "
                         "FROM spine.provider_health WHERE provider = %s "
                         "FOR UPDATE",
-                        (BREAKER["open_seconds"], self.provider))
-                    closed, past_window, probing = cur.fetchone()
+                        (BREAKER["open_seconds"], BREAKER["probe_lease_seconds"],
+                         self.provider))
+                    closed, past_window, probe_live = cur.fetchone()
                     if closed:
                         return (True, False)
                     if not past_window:
                         return (False, False)
-                    if probing:
+                    if probe_live:
                         return (False, False)
+                    # not probing, OR a STALE probe (holder dead past the
+                    # lease): re-take a fresh token — this re-stamps
+                    # updated_at, so a stranded latch cannot outlive the lease.
                     cur.execute("UPDATE spine.provider_health SET "
                                 "probing = true, updated_at = now() "
                                 "WHERE provider = %s", (self.provider,))
