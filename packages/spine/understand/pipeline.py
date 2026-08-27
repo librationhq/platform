@@ -131,6 +131,17 @@ BREAKER = {
     #: its clarify draft and its impact hypothesis.
     "min_samples": 4,
     "open_seconds": 30.0,
+    #: THE PROBE LEASE. A half-open probe (`DbProviderHealth.admit`) marks
+    #: `probing=true` before the wire call; only `record`/`release_probe`
+    #: clear it. If the process that took the probe DIES mid-call (deploy,
+    #: OOM, SIGKILL) or throws before it reports, `probing` was stranded
+    #: DURABLY and every later `admit` refused forever — Understand dark
+    #: fleet-wide until a human ran manual SQL (the reckoning's OPERATOR
+    #: HIGH). A probe legitimately holds the token for AT MOST one U-step
+    #: wire call, bounded by the 30s hard budget; a probe older than this
+    #: lease is a dead holder, so `admit` re-takes it and the latch
+    #: self-heals. 120s = 4x the hard cap: no live call runs that long.
+    "probe_lease_seconds": 120.0,
 }
 
 #: §5.1's DAG, as data.

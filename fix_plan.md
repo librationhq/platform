@@ -15625,3 +15625,27 @@ Verdict: `evals/records/door-h3-reporter-shield-2026-08-27.md`.
 OWED (my track): probe-latch boot sweep (H4), floor-4 minimal fail-loud (H1,
 Q-18-gated), spend-ledger seal-on-abort (H5). STILL OWED (his track, the §22
 seal act): the .env→.gitignore custody row, the oracle knobs, the §18 anchor pin.
+
+═══════════════════════════════════════════════════════════════════════
+H4 — THE PROBE LEASE (the reckoning's OPERATOR HIGH, closed)
+═══════════════════════════════════════════════════════════════════════
+The reckoning found `DbProviderHealth.admit()` marks `probing=true` before a
+half-open wire probe, cleared only by `record`/`release_probe`. A process that
+took the probe and DIED mid-call (deploy/OOM/SIGKILL), or threw between
+`_await_round` and the re-await, stranded `probing` true DURABLY — every later
+admit returned (False,False) forever, Understand dark fleet-wide, the 911 line
+stuck elevated, releasable only by manual SQL (D-137's re-await had removed the
+D-135 F2 release).
+
+Fix (mine): LEASE the probe. `BREAKER["probe_lease_seconds"]=120.0`; admit()
+blocks on `probing` only while `updated_at` is within the lease; a stale probe
+(dead holder past the lease) is re-taken, re-stamping updated_at — the latch
+self-heals on the next admit, no boot sweep, no manual SQL (break-glass in the
+docstring for the sub-lease window). NO migration (updated_at pre-existed,
+0066:36, stamped on take). 94 tests green; new self-heal regression.
+Doored CONFIRM, zero blocking. Verdict: `evals/records/door-h4-probe-lease-2026-08-27.md`.
+
+⟢ Third item of the "Remediate first" track (after D-141 BLOCKER, H3 reporter
+shield). STILL OWED (my track): spend-ledger seal-on-abort (H5), floor-4 minimal
+fail-loud (H1, Q-18-gated). STILL OWED (his track, the §22 seal act): the
+.env→.gitignore custody row, the oracle knobs, the §18 anchor pin.

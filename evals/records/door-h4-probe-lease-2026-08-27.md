@@ -1,0 +1,14 @@
+# DOOR — H4: the probe lease (the reckoning's OPERATOR HIGH, closed)
+
+**Date:** 2026-08-27 · **Base:** main `2d67fac` (post-H3) · **Change:** 3 files, +67/-5.
+
+## The finding (the reckoning, HIGH · class G, unoperable)
+`DbProviderHealth.admit()` marks `probing=true` before a half-open wire probe; only `record()`/`release_probe()` clear it. A process that took the probe and DIED mid-call (deploy/OOM/SIGKILL), or threw between `_await_round` and the re-await, stranded `probing=true` DURABLY — every later `admit()` returned `(False,False)` forever, Understand dark fleet-wide, the §5.1a(iii) 911 line stuck elevated, releasable only by undocumented manual SQL. D-137's re-await rewrite had removed the D-135 F2 release.
+
+## The fix (my track, "Remediate first")
+Lease the probe. `BREAKER["probe_lease_seconds"]=120.0` (pipeline.py). `admit()` treats `probing` as blocking only while `updated_at` is within the lease (`probe_live = probing AND now()-updated_at < lease`); a stale probe (holder dead past the lease) is re-taken, re-stamping `updated_at`, so the latch self-heals on the next admit — no boot sweep, no manual SQL. Break-glass documented in the `admit()` docstring for the sub-lease window. **No migration** — `updated_at` already existed (0066:36, `NOT NULL DEFAULT now()`) and was stamped on probe-take. New regression `test_a_STRANDED_probe_SELF_HEALS_after_the_lease`. 94 tests green (provider_health + intake_interstitial + pipeline + walk_front).
+
+## DOOR — VERDICT: CONFIRM (zero blocking findings)
+Independent adversarial review (read the diff + tree, ran 8 tests green, 12 tool calls, verified the schema for the no-migration claim). Seven verified: the self-heal path is correct and always reachable (probing⟹opened_at set, so a stale probe reaches the probe_live check); the single-probe guarantee is preserved (a just-taken token has updated_at≈now → probe_live=true → blocks; FOR UPDATE serializes the race, incl. during heal); the new test is a real RED-first witness (ages updated_at not opened_at; OLD code REDs it); 120s is safe (a live probe holds ≤~30s hard-timeout, incl. the two-phase re-await which passes the same round_started, so 90s margin) and bounds recovery to ≤120s vs forever; backward-compatible (no consumer iterates BREAKER; the (bool,bool) contract unchanged); root-cause not symptom (self-heals with no operator action); no residual latch path (every probing-writer re-stamps updated_at; only process death relies on the lease, which is exactly the HIGH; one PG wall clock, no skew). Three NON-BLOCKING observations, all "no action required to land": the ≤120s bounded darkness is a deliberate documented ceiling; the lease also backstops any catchable in-process throw (right call, not debt); schema confirms no migration.
+
+**VERDICT CONFIRM. The durable latch cannot outlive the lease; the breaker self-heals.**
