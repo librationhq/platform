@@ -15999,3 +15999,21 @@ engagement seals its own deflection"). (3) Cards sealed before M5a sit
 at `engaged` and heal only when the surface re-confirms — no backfill,
 said plainly. NEXT: M5b TRUTH-TELLING (the book deltas staged for his
 window-hour ratification, ruling ③) → the campaign brief → quiet hold.
+
+═══════════════════════════════════════════════════════════════════════
+M5b — TRUTH-TELLING: the book deltas staged for his ratification (ruling ③)
+═══════════════════════════════════════════════════════════════════════
+The crucible books were sealed against a machine whose loop was severed;
+eight landings later the campaign's repairs are STAGED — never applied —
+as `sheets/BOOK_DELTAS_FOR_RATIFICATION.md`, per his second-round ruling
+③ ("the build updates after the arc; you ratify"). §A the closed list
+with the FOUR FIRSTS (the stale wall FIRED · RLS BOUND live on the app's
+own role · the meter PRICED the storm · an emergency card CLOSED), each
+with its door record; §B deltas to V-M04 (superseded-in-part; the swap
+stays Gate A's), V-M07 (narrowed; the understanding-strand + §5.7's
+reaper still owed), V-F07 (split; protect.obligation_discharged still
+unproduced), F-W21 (② executed; the sentinel fired and was rewritten),
+V-M01 (version-3 note; the DELETE+re-INSERT escape unchanged-open) — in
+the books' own quoted words; §C the campaign's own honest residue, ten
+items; §D his ⌁ marks. `crucible/` itself untouched — the sheet is HIS
+to mark at the window hour, and the books' edits apply from it after.
