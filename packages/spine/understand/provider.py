@@ -289,3 +289,51 @@ def make_openai_compat_call(*, model: str, api_key: str,
         return CallResult(output, tokens_in, tokens_out, model_served)
 
     return call
+
+
+def chars_in_events(events) -> int:
+    """H5 (Movement 4): the characters of ANSWER text a truncated stream
+    actually delivered — the raw material for a flagged token estimate.
+
+    Lives HERE because frame shapes are this module's knowledge: the
+    OpenAI-compat delta (`choices[0].delta.content`) and the Anthropic
+    delta (`delta.text` on `content_block_delta`) are both read, and an
+    unrecognized frame counts zero rather than guessing. Reasoning deltas
+    are deliberately NOT counted: the estimate prices what a caller would
+    have received, and the residual (server-side reasoning on a cut call)
+    is named in 0117 as the estimate's honest under-count.
+
+    **THE EVENTS ARRIVE AS STRINGS, and the first cut of this function
+    was dead code because it did not know that** (the M4 door, blocking
+    finding 1): `StreamTruncated.events` is the client's raw decoded SSE
+    `data:` payloads — `list[str]` — and a helper that skipped every
+    non-dict returned 0 on every real truncation while four prose sites
+    claimed delivered-output counting. Zero tests touched it; the suite
+    was green around a corpse. So: a string event is parsed as JSON
+    here, an unparseable one counts zero, and the pipeline witness now
+    drives REAL chunks through a truncation and demands tokens_out > 0."""
+    import json as _json
+    total = 0
+    for ev in events or ():
+        if isinstance(ev, str):
+            try:
+                ev = _json.loads(ev)
+            except ValueError:
+                continue
+        if not isinstance(ev, dict):
+            continue
+        try:
+            choices = ev.get("choices")
+            if choices:
+                delta = (choices[0] or {}).get("delta") or {}
+                content = delta.get("content")
+                if isinstance(content, str):
+                    total += len(content)
+                continue
+            if ev.get("type") == "content_block_delta":
+                text = (ev.get("delta") or {}).get("text")
+                if isinstance(text, str):
+                    total += len(text)
+        except (AttributeError, IndexError, TypeError):
+            continue
+    return total

@@ -475,9 +475,19 @@ class ProviderTokenFlowTest(unittest.TestCase):
             row = cur.fetchone()
         return row if row is None or len(row) > 1 else row[0]
 
-    def test_a_bare_dict_call_still_seals_NULL_tokens(self):
-        """Backward-compatible: a fake that returns a bare output — every
-        other test in the suite — records NULL tokens, exactly as before."""
+    def test_a_bare_dict_call_seals_a_FLAGGED_estimate_since_H5(self):
+        """**THE SENTINEL FIRED AND WAS REWRITTEN, as the M4 landing gate
+        demanded.** This witness used to pin the pre-H5 world verbatim —
+        "records NULL tokens, exactly as before" — and the one-meter
+        ruling (the Thirteenth Council, second round ②) lawfully
+        superseded it: a DISPATCHED call whose provider reported no usage
+        now seals a chars/4 input estimate with `tokens_estimated = true`
+        (the disclosed breadth: bare-output fakes land in the same branch
+        as terminated real calls — noise-scale, flagged, filterable —
+        because NULL-priced-as-$0.00 was the lie H5 exists to end). The
+        never-dispatched class alone stays NULL-unflagged; its pins live
+        in test_pipeline (u5's not_dispatched row) and the seven-vs-eight
+        billing witness above, both untouched and still green."""
         card = self._card()
 
         def call(step, prompt, on_progress):
@@ -493,9 +503,17 @@ class ProviderTokenFlowTest(unittest.TestCase):
             model_for=lambda step: ("claude-haiku-4-5", "20251001"))
 
         with self.conn.cursor() as cur:
-            cur.execute("SELECT tokens_in, tokens_out FROM spine.ai_runs "
+            cur.execute("SELECT tokens_in, tokens_out, tokens_estimated "
+                        "FROM spine.ai_runs "
                         "WHERE card_id = %s AND step = 'u1'", (card,))
-            self.assertEqual(cur.fetchone(), (None, None))
+            tin, tout, est = cur.fetchone()
+        # "prompt for u1" is 13 chars → max(1, 13//4) = 3 estimated
+        # tokens in, 0 out (nothing crossed a wire that does not exist).
+        self.assertEqual((tin, tout, est), (3, 0, True),
+                         "a dispatched no-usage call must seal a FLAGGED "
+                         "estimate — NULL here is the pre-H5 $0.00 lie, "
+                         "and UNFLAGGED numbers are estimates wearing "
+                         "measurement's clothes")
 
 
 if __name__ == "__main__":

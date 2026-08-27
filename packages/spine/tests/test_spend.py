@@ -301,6 +301,88 @@ class SpendTest(unittest.TestCase):
                         "WHERE policy_key = 'ai_spend_ceiling'")
             return cur.fetchone()
 
+    def test_a_TERMINATED_call_is_PRICED_estimated_and_flagged(self):
+        """**H5, THE ONE-METER RULING (the Thirteenth Council, second
+        round ②), RED-FIRST.** Before 0117, a call the client ABORTED
+        sealed NULL tokens and the month's SUM priced the storm at $0.00
+        — the ceiling undercounted in exactly the hours it exists for
+        (measured: the-62 fire2, 15 of 17 rows NULL mid-reasoning). Now a
+        terminated call seals a FLAGGED input estimate and the meter
+        moves. Against the pre-0117 tree this fails three ways: no
+        tokens_estimated column, NULL tokens, a $0.00 month."""
+        from packages.spine.understand.client import CallAborted
+        tid = self._fresh_tenant()
+        card = self._card(tid)
+
+        def aborting(step, prompt, on_progress):
+            on_progress()  # progress arrives, then the budget ends it
+            raise CallAborted("hard_timeout")
+
+        P.run_pipeline(
+            self.conn, tenant_id=tid, card_id=card, call=aborting,
+            prompts=self._prompts(), input_refs=["report:1"],
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT tokens_in, tokens_out, tokens_estimated "
+                "FROM spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+                "AND step = 'u1'", (tid, card))
+            row = cur.fetchone()
+        self.assertIsNotNone(row, "the aborted u1 sealed no row at all")
+        tin, tout, est = row
+        self.assertTrue(est, "a terminated call's row is not FLAGGED — "
+                             "an estimate wearing measurement's clothes")
+        self.assertGreater(tin, 0,
+                           "the input we certainly paid for sealed as "
+                           "nothing — the storm is still priced $0.00")
+        self.assertEqual(tout, 0,
+                         "nothing crossed the wire, so the output "
+                         "estimate must be zero, never a guess")
+        self.assertGreater(
+            S.spend_this_month_usd(self.conn, tenant_id=tid), 0.0,
+            "THE METER DID NOT MOVE on a vendor-billed aborted call — "
+            "H5's whole finding")
+
+    def test_a_TRUNCATED_stream_prices_the_text_that_ACTUALLY_ARRIVED(self):
+        """**THE M4 DOOR'S BLOCKING 1, WITNESSED.** The first cut's
+        delivered-output counter was DEAD CODE — `StreamTruncated.events`
+        is the client's raw SSE payload STRINGS, the helper skipped every
+        non-dict, and zero tests touched it: the suite was green around a
+        corpse while four prose sites claimed the counting happened. This
+        drives REAL string chunks (the wire's own shape, client.py's
+        `chunks.append(data)`) through a truncation and demands the
+        answer text that crossed be PRICED. RED against the corpse:
+        tokens_out seals 0 and the assertion fails."""
+        import json as j
+        from packages.spine.understand.client import StreamTruncated
+        tid = self._fresh_tenant()
+        card = self._card(tid)
+        # 400 chars of answer text, as the OpenAI-compat SSE data strings
+        # the client actually accumulates before the stream dies.
+        chunks = [j.dumps({"choices": [{"delta": {"content": "x" * 40}}]})
+                  for _ in range(10)]
+
+        def truncating(step, prompt, on_progress):
+            on_progress()
+            raise StreamTruncated("stream died mid-answer", events=chunks)
+
+        P.run_pipeline(
+            self.conn, tenant_id=tid, card_id=card, call=truncating,
+            prompts=self._prompts(), input_refs=["report:1"],
+            taxonomy_release="issue-taxonomy/v0",
+            model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT tokens_out, tokens_estimated FROM spine.ai_runs "
+                "WHERE tenant_id = %s AND card_id = %s AND step = 'u1'",
+                (tid, card))
+            tout, est = cur.fetchone()
+        self.assertTrue(est)
+        self.assertEqual(tout, 100,
+                         "400 delivered chars must price as 100 estimated "
+                         "tokens — 0 means the counter is a corpse again")
+
     def test_the_RATES_and_their_VERSION_are_pinned_as_ONE_PAIR(self):
         """**Founder ruling P-8** (`A40-PROMPT-RAT 2026-08-15`): the two
         per-MTok rates seat as MEASUREMENT WITH A SOURCE — the vendor's
@@ -321,14 +403,22 @@ class SpendTest(unittest.TestCase):
         is the whole mechanism the ruling asks for.
         """
         value, version = self._ceiling_row()
+        # RE-SEATED 2→3 (0117, 2026-08-27): the founder's fresh word on
+        # the ceiling — $200 re-affirmed with the cliff arithmetic and a
+        # MANDATORY Gate-B re-ratification (second-round ruling ①) — rode
+        # an UPDATE of ratified_by/ratified_at with the RATES AND THE
+        # NUMBER UNCHANGED, and 0068's bump trigger moved the version as
+        # it must. This re-seat is the human-read diff the mechanism
+        # demands; the price basis did not move.
         self.assertEqual(
             (value["usd_per_mtok_in"], value["usd_per_mtok_out"], version),
-            (3.0, 15.0, 2),
+            (3.0, 15.0, 3),
             "THE PRICE BASIS OR ITS VERSION MOVED. A rate change is lawful "
             "— it is a vendor's published number, not a values call — but "
             "it rides a policy-version bump and a re-seat of this pin in "
             "the SAME act (P-8, A40-PROMPT-RAT 2026-08-15)")
-        # AND THE $200 IS HIS, ratified separately (card 7, 2026-08-08).
+        # AND THE $200 IS HIS — card 7 (2026-08-08), re-affirmed with the
+        # Gate-B re-ratification mandate 2026-08-27 (0117).
         self.assertEqual(value["usd_month"], 200)
 
     def test_a_RE_PRICE_cannot_land_without_the_version_MOVING(self):

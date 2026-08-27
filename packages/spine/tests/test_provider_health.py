@@ -116,6 +116,23 @@ class DurableBreaker(unittest.TestCase):
         self.assertEqual(h.admit(), (True, True),
                          "the released token was not re-admittable")
 
+    def test_the_DURABLE_breaker_carries_the_LATENCY_half_too(self):
+        """The same §5.1 law the in-memory breaker gained (Movement 4),
+        on the durable port — slow counts as bad over the same window.
+        RED-first: pre-change, all-success-but-glacial stays closed."""
+        h = self._health()
+        for _ in range(BREAKER["window"]):
+            h.record(True, 25_000)
+        self.assertTrue(self._health().is_open,
+                        "a glacial-but-successful provider left the "
+                        "DURABLE circuit closed — the 911 elevation and "
+                        "the skip-wire relief both sleep through the "
+                        "slow-burn mode")
+        for _ in range(BREAKER["window"]):
+            h.record(True, 2_000)
+        self.assertFalse(self._health().is_open,
+                         "healthy-speed recovery did not close it")
+
     def test_a_STRANDED_probe_SELF_HEALS_after_the_lease(self):
         """THE RECKONING'S OPERATOR HIGH. A process took the probe and DIED
         (deploy/OOM/SIGKILL), or threw between `_await_round` and the
