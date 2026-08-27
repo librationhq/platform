@@ -147,6 +147,121 @@ def _reads_tenant_scoped_set(src: str) -> bool:
     return fetchall and any(_TENANT_FILTER.search(q) for q in sql)
 
 
+#: ── TOOTH TWO (Movement 3, 2026-08-27): the census, MECHANIZED ──────────
+#: Tooth one bounds which set-computing readers call the guard. It is
+#: blind to the class the D-122 census found by hand: a statement that
+#: touches a tenant-scoped table and carries NO tenant scoping AT ALL —
+#: invisible to tooth one precisely because the filter it keys on is
+#: absent. The census closed 12 such members (7 reads, 5 writes) by
+#: predicate; THIS tooth is the mechanism the tenancy.py docstring said
+#: was owed ("no mechanism yet bounds THAT set"). ITS BOUND, STATED
+#: RATHER THAN OVERCLAIMED (a door refused the first sentence here, which
+#: said "the class can never silently reopen" — the same absolutism this
+#: arc retired two files over): the tooth reads SQL case-insensitively,
+#: optional-quoted, in whole string constants — including concatenated
+#: and f-string parts, which FLAG conservatively — and demands scoping
+#: evidence (a non-SET tenant param · the current_tenant() clause · a
+#: tenant join-leg · a single-table INSERT's tenant column) or a written
+#: exemption. What it cannot see: SQL assembled at runtime from
+#: non-literal parts (none exists; `criteria/expand.py` is the one
+#: conditional assembler, and it is guarded the other way — it CALLS the
+#: one guard at expand.py:293, so the ledger carries no entry for it), and a tenant assignment deep in a SET list reading as a
+#: predicate. Three prior sweeps had three blind spots; this one NAMES
+#: its own instead of claiming none. Schemas read: `spine` and
+#: `intake_meta` — every schema whose tables the migrations FORCE-RLS.
+#: the production root this tooth sweeps — `parents[1]` is packages/spine.
+SPINE = pathlib.Path(__file__).resolve().parents[1]
+
+_TENANT_TABLES = None  # derived once, from the migrations themselves
+
+
+def _tenant_tables():
+    """The FORCE-RLS'd table set, derived from db/migrations — never
+    enumerated by hand (the EXEMPT list's own law)."""
+    global _TENANT_TABLES
+    if _TENANT_TABLES is None:
+        mig = pathlib.Path(__file__).resolve().parents[3] / "db/migrations"
+        found = set()
+        for f in mig.glob("*.sql"):
+            for m in re.finditer(
+                    r"ALTER TABLE\s+(?:spine|intake_meta)\.(\w+)"
+                    r"\s+FORCE ROW LEVEL SECURITY",
+                    f.read_text()):
+                found.add(m.group(1))
+        _TENANT_TABLES = frozenset(found)
+    return _TENANT_TABLES
+
+
+#: Scoping evidence, ANY of which makes a statement its own belt:
+#: a positional/named tenant param · the RLS policy's own clause
+#: (`tenant_id = spine.current_tenant()`) · a tenant join-leg
+#: (`x.tenant_id = y.tenant_id`).
+_SCOPING = re.compile(
+    # (?<!SET ) — a tenant param in an UPDATE's SET list is an
+    # ASSIGNMENT, not a predicate (the door's finding: `SET tenant_id =
+    # %s` with no WHERE read as evidence). The lookbehind refuses the
+    # first-position case; a tenant assignment deeper in a SET list
+    # (`SET a = %s, tenant_id = %s`) would still read as evidence — no
+    # such statement exists in the tree, and post-Gate-A the policy's
+    # WITH CHECK is the wall for the write itself.
+    r"(?<!SET )tenant_id\s*=\s*%(?:s|\([^)]*\)s)"
+    r"|tenant_id\s*=\s*spine\.current_tenant\(\)"
+    r"|\w+\.tenant_id\s*=\s*\w+\.tenant_id",
+    re.IGNORECASE)
+
+_TOUCHES = re.compile(
+    # spine AND intake_meta — a door's intake_meta arm showed the
+    # bound was schema-narrowed without saying so: the damper's
+    # cache tables are FORCE-RLS'd too (0004/0011), and a sweep
+    # reading only `spine.` would wave their statements through.
+    r"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:spine|intake_meta)\.\"?(\w+)\"?",
+    re.IGNORECASE)
+
+#: Statements lawfully unscoped, each with the reason it is safe. The
+#: goal is a SHRINKING list: a new entry needs a reason as strong as
+#: these, and the strongest reason is a composite FK the database holds.
+UNSCOPED_STATEMENT_EXEMPT = {
+    # keyed (module-relpath, table): reason
+}
+
+
+def _unscoped_statements(src, rel):
+    """Every (table, snippet) in `rel` touching a tenant table with no
+    scoping evidence in the same statement string."""
+    tree = ast.parse(src)
+    docs = {ast.get_docstring(n, clean=False) for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.ClassDef,
+                              ast.FunctionDef, ast.AsyncFunctionDef))}
+    hits = []
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.Constant) and isinstance(n.value, str)):
+            continue
+        if n.value in docs:
+            continue
+        q = n.value
+        tables = [t for t in _TOUCHES.findall(q) if t in _tenant_tables()]
+        if not tables:
+            continue
+        if _SCOPING.search(q):
+            continue
+        # an INSERT whose column list carries tenant_id scopes ITSELF —
+        # and ONLY itself: the waiver holds only when the statement
+        # touches no OTHER tenant table (the door's counterexample:
+        # `INSERT INTO a (tenant_id,…) SELECT … FROM spine.cards` waived
+        # the unscoped READ-leg — the exact genus of the census's seven).
+        m = re.search(
+            r"INSERT INTO (?:spine|intake_meta)\.\"?(\w+)\"?\s*\(([^)]*)",
+            q, re.IGNORECASE)
+        if (m and "tenant_id" in m.group(2)
+                and set(tables) <= {m.group(1)}):
+            continue
+        for t in sorted(set(tables)):
+            if (rel, t) in UNSCOPED_STATEMENT_EXEMPT:
+                continue
+            hits.append((t, " ".join(q.split())[:90]))
+    return hits
+
+
 class TenancyGuard(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -456,7 +571,15 @@ class TenancyGuard(unittest.TestCase):
             subjects += 1
             if rel in EXEMPT:
                 continue
-            if "assert_session_tenant(cur, tenant_id)" not in src:
+            # EITHER half of the one guard satisfies the law: the
+            # comparing half (`assert_session_tenant(cur, tenant_id)`)
+            # for a caller whose seam carries the tenant, or the
+            # session-sourcing half (`session_tenant(cur)`, added
+            # 2026-08-27 for prompts.py's ratified P-1 seam, which
+            # carries none). Both live in tenancy.py — the home is the
+            # law, not one spelling of it.
+            if ("assert_session_tenant(cur, tenant_id)" not in src
+                    and "session_tenant(cur)" not in src):
                 offenders.append(rel)
         # ANCHORS: the sweep must find subjects, and must find some it
         # does NOT exempt — otherwise "no offenders" is equally true of
@@ -476,6 +599,85 @@ class TenancyGuard(unittest.TestCase):
             "not, the read succeeds against whatever tenant it was "
             "handed and looks full and valid, which is worse. Call the "
             "guard, or add an EXEMPT entry with the reason it is safe")
+
+    def test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED(self):
+        """**TOOTH TWO — the D-122 class, bounded at last.** The census
+        (Movement 3) found 12 statements reading or writing FORCE-RLS'd
+        tables with no tenant scoping of their own — invisible to tooth
+        one, which keys on the filter's PRESENCE. On the shipped
+        bypassing role such a statement reads/writes ACROSS campuses,
+        full and valid. All 12 were closed by predicate; this sweep
+        holds the class at zero (minus written exemptions) FOR EVERY
+        SPELLING THE TOOTH READS — its named bound is in the module
+        comment above — so the next member in those spellings is caught
+        the day it is written, not by the next hand census."""
+        subjects = 0
+        offenders = {}
+        for path in sorted(SPINE.rglob("*.py")):
+            rel = str(path.relative_to(SPINE))
+            if rel.startswith("tests/"):
+                continue
+            src = path.read_text()
+            # a SUBJECT is a module whose SQL touches a tenant table at
+            # all — counting every walked file guarded only the walker
+            # (the door's #3); this floor guards that the DETECTOR saw
+            # real SQL.
+            if any(t in _tenant_tables() for t in _TOUCHES.findall(src)):
+                subjects += 1
+            hits = _unscoped_statements(src, rel)
+            if hits:
+                offenders[rel] = hits
+        self.assertEqual(
+            offenders, {},
+            "statements touch tenant-scoped tables with NO tenant scoping "
+            "of their own — on the bypassing role these read or write "
+            "ACROSS campuses. Scope each (a predicate, the "
+            "current_tenant() clause, or a tenant join-leg), or add a "
+            f"written exemption with a true reason: {offenders}")
+        self.assertGreater(subjects, 20,
+                           "the sweep found almost no SQL-bearing module "
+                           "— the detector is blind, not the tree clean")
+
+    def test_TOOTH_TWO_actually_BITES(self):
+        """A detector trusted without a red witness is a rubber stamp
+        (D-140's lesson, verbatim). Four synthetic sources drive the
+        sweep both ways: an unscoped SELECT and an unscoped DELETE are
+        FLAGGED; a predicate, the current_tenant() clause, a join-leg
+        and a tenant-columned INSERT all PASS."""
+        bad_select = 'x = "SELECT a FROM spine.cards WHERE card_id = %s"'
+        bad_delete = 'x = "DELETE FROM spine.notices WHERE notice_id = %s"'
+        ok_param = 'x = "SELECT a FROM spine.cards WHERE tenant_id = %s"'
+        ok_guc = ('x = "SELECT a FROM spine.reports WHERE '
+                  'tenant_id = spine.current_tenant() AND card_id = %s"')
+        ok_leg = ('x = "SELECT a FROM spine.notices n JOIN '
+                  'spine.impact_snapshots s ON s.tenant_id = n.tenant_id"')
+        ok_ins = ('x = "INSERT INTO spine.cards (tenant_id, base) '
+                  'VALUES (%s, %s)"')
+        self.assertTrue(_unscoped_statements(bad_select, "probe.py"),
+                        "an unscoped SELECT of a tenant table passed — "
+                        "the tooth does not bite")
+        self.assertTrue(_unscoped_statements(bad_delete, "probe.py"),
+                        "an unscoped DELETE passed — the write half is "
+                        "toothless")
+        for ok in (ok_param, ok_guc, ok_leg, ok_ins):
+            self.assertEqual(
+                _unscoped_statements(ok, "probe.py"), [],
+                f"a lawfully-scoped statement was flagged: {ok!r} — a "
+                "tooth that indicts lawful code is a tooth that gets "
+                "loosened")
+        # THE DOOR'S FOUR COUNTEREXAMPLES, each of which PASSED the
+        # first cut — kept forever so the bound cannot quietly regress:
+        bad_lower = 'x = "select a from spine.cards where card_id = %s"'
+        bad_quoted = ('x = \'SELECT a FROM spine."cards" '
+                      'WHERE card_id = %s\'')
+        bad_ins_sel = ('x = "INSERT INTO spine.event_staging (tenant_id, a) '
+                       'SELECT tenant_id, a FROM spine.cards"')
+        bad_set = ('x = "UPDATE spine.cards SET tenant_id = %s '
+                   'WHERE card_id = %s"')
+        for bad in (bad_lower, bad_quoted, bad_ins_sel, bad_set):
+            self.assertTrue(
+                _unscoped_statements(bad, "probe.py"),
+                f"the door's counterexample passed again: {bad!r}")
 
     def test_NO_MODULE_KEEPS_A_PRIVATE_COPY_OF_THE_LAW(self):
         """`triage/order.py` read the GUC itself and compared it by hand.

@@ -121,3 +121,29 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
             "handed — the campus this work names, read by a session with "
             "no authority over it. The `console.*` definer views bind "
             "either way and would answer about the SESSION's campus")
+
+
+def session_tenant(cur) -> str:
+    """The session's own declared tenant, or a LOUD refusal — the
+    param-less half of the one guard, added 2026-08-27 (Movement 3).
+
+    For a caller whose SEAM carries no tenant to compare —
+    `understand/prompts.py`'s ratified P-1 seam is the one that forced
+    it: its call shape (`prompts_for(step, card_so_far)`) is founder law,
+    so the member-words read must scope by the session's own context. The
+    first cut hand-read the GUC inside prompts.py and the
+    private-copy tooth caught it, correctly: the comparison AND the read
+    both live here, in the one home, or the law is a copy again.
+
+    Returns the tenant to use in an ordinary `tenant_id = %s` predicate.
+    Raises when the session carries none — with the GUC NULL a
+    tenant-predicate read returns EMPTY where RLS binds and EVERYTHING
+    where it does not, and both are the wrong silence."""
+    cur.execute("SELECT spine.current_tenant()")
+    val = cur.fetchone()[0]
+    if val is None:
+        raise ValueError(
+            "the session carries no tenant context (`app.tenant_id` "
+            "unset) — refusing to scope tenant-owned data by a context "
+            "that names no campus")
+    return str(val)

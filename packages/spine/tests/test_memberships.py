@@ -265,6 +265,19 @@ class MembershipsMirror(unittest.TestCase):
             for role in roles:
                 if role in UNAVOIDABLE:
                     continue
+                if role == "spine_app":
+                    # **THE COMMENT ABOVE PREDICTED THIS DAY** — 0051's
+                    # correction: "the application role holds SELECT on
+                    # every table in spine, BECAUSE THAT IS HOW THE
+                    # ENGINE READS IT." 0116 made that role real
+                    # (Q8's ruled arc), so the criteria engine's own
+                    # identity may reach the mirror — RLS-bound, campus-
+                    # scoped, proven live in the harness. What this
+                    # witness still forbids is unchanged and is the
+                    # law's whole point: any OTHER deployment role — a
+                    # console reader, an analyst login, an ad-hoc human
+                    # surface — reading where a person will be.
+                    continue
                 for col in LOCATING:
                     cur.execute(f"SELECT has_column_privilege(%s, '{TABLE}', "
                                 "%s, 'SELECT')", (role, col))

@@ -196,7 +196,12 @@ def _connect(dsn: str, tenant_id: str):
                         (tenant_id,))
     except Exception:
         # A connection that never got its tenant context is worse than
-        # none: it would come back RLS-blind and report an empty queue.
+        # none. ~~"it would come back RLS-blind and report an empty
+        # queue"~~ — RETIRED 2026-08-27 (Movement 3): true only where RLS
+        # binds; on the shipped superuser role it would read EVERY
+        # campus's queue, full and valid — worse than empty. The GUC is
+        # what the tenant predicates and the guard scope by on any role,
+        # and it becomes RLS's key on 0116's spine_app.
         conn.close()
         raise
     return conn

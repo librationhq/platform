@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.tenancy import session_tenant
 from packages.spine.understand.runs import Prompt, _withhold_prose
 from packages.spine.understand.taxonomy import load_release
 
@@ -732,10 +733,28 @@ def _reports(conn, card_id: str) -> list[str]:
     to one order.
     """
     with conn.cursor() as cur:
+        # THE CENSUS'S R1 (D-122 → the Thirteenth Council's floor): this
+        # read carries MEMBER WORDS to the model wire and its prompt hash
+        # into the INSERT-only chain. Keyed by card_id alone it was the
+        # one person-content member of the unscoped-read class — on the
+        # bypassing role a foreign card_id would have read another
+        # campus's report into this campus's prompt, permanently.
+        #
+        # **SCOPED BY THE SESSION'S OWN DECLARED TENANT, obtained from
+        # the ONE guard's home** (`tenancy.session_tenant` — loud on an
+        # unset context), because the ratified P-1 seam
+        # (`prompts_for(step, card_so_far)`) carries no tenant to
+        # thread: a first cut threaded a kwarg and every witness's own
+        # stub refused it; a second hand-read the GUC here and the
+        # private-copy tooth caught the copy. The read and the refusal
+        # live in tenancy.py; this caller gets a value for an ordinary
+        # predicate.
+        tenant = session_tenant(cur)
         cur.execute(
             "SELECT received_at, source_channel, verification_tier, "
-            "content_text FROM spine.reports WHERE card_id = %s "
-            "ORDER BY received_at, report_id", (card_id,))
+            "content_text FROM spine.reports WHERE tenant_id = %s "
+            "AND card_id = %s ORDER BY received_at, report_id",
+            (tenant, card_id))
         rows = cur.fetchall()
     return [render_report(received=r, channel=ch, verification=v, words=w)
             for r, ch, v, w in rows]

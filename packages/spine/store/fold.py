@@ -377,7 +377,8 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                              canonical, prev if prev else None, row_hash))
                         cur.execute(
                             "UPDATE spine.event_staging SET folded = true "
-                            "WHERE staging_id = %s", (staging_id,))
+                            "WHERE tenant_id = %s AND staging_id = %s",
+                            (tenant_id, staging_id))
                 except Exception as exc:  # the row is poison, not the chain
                     # A REFUSAL SPEAKS ITS OWN SENTENCE; everything else
                     # keeps the exception-class shape the surface, the
@@ -402,7 +403,8 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                              reason))
                         cur.execute(
                             "UPDATE spine.event_staging SET folded = true "
-                            "WHERE staging_id = %s", (staging_id,))
+                            "WHERE tenant_id = %s AND staging_id = %s",
+                            (tenant_id, staging_id))
                     quarantined += 1
                     continue
                 head_seq = seq

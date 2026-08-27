@@ -376,6 +376,20 @@ class DeclaredDependencies(unittest.TestCase):
             for role in roles:
                 if role in unavoidable:
                     continue
+                if role == "spine_app":
+                    # THE RUNTIME ROLE (0116, Q8's ruled arc) — the same
+                    # succession test_memberships encodes, and the FIRST
+                    # cure went to that twin alone: this table's law
+                    # fired the M3 landing gate TWICE under the same
+                    # assertion shape because the two locating-column
+                    # laws are siblings and the cure was misdiagnosed as
+                    # one. The criteria engine's declared-union reads
+                    # THIS table as the application's own identity, so
+                    # the engine's role may reach it — RLS-bound, campus-
+                    # scoped, proven live in the harness. Every OTHER
+                    # deployment role reading where a person says they
+                    # will be remains forbidden, unchanged.
+                    continue
                 for col in LOCATING:
                     cur.execute("SELECT has_column_privilege(%s, "
                                 "'spine.declared_dependencies', %s, "

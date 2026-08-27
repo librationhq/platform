@@ -417,8 +417,13 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                 "no wire proceeds while it holds")
         cap = capval["cap"]
         if signed and signed[0]:
+            # census R2: the E9.2 cap gate — the one gate binding the
+            # machine's power to reach many people — read the count across
+            # the tenant boundary (measured live, redoor-d122). The
+            # predicate makes the cap THIS campus's.
             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
-                        "WHERE snapshot_id = %s", (signed[0],))
+                        "WHERE tenant_id = %s AND snapshot_id = %s",
+                        (tenant_id, signed[0]))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
                 raise EpochStale(
@@ -591,8 +596,10 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
                 "be read")
         cap = prow[0]["cap"]
         if snapshot_id:
+            # census R3: the same cap gate on the hold-release path.
             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
-                        "WHERE snapshot_id = %s", (snapshot_id,))
+                        "WHERE tenant_id = %s AND snapshot_id = %s",
+                        (tenant_id, snapshot_id))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
                 raise EpochStale(

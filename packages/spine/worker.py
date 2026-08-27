@@ -297,9 +297,22 @@ def _stop_requested() -> bool:
 
 def _connect(dsn: str, tenant_id: str):
     """`intake/worker.py::_connect`, verbatim in intent: autocommit, with
-    the tenant GUC applied AT CONNECT. A connection that came back without
-    its context would be RLS-blind and would report an empty campus —
-    trading a loud stall for a silent one."""
+    the tenant GUC applied AT CONNECT.
+
+    ~~"A connection that came back without its context would be RLS-blind
+    and would report an empty campus"~~ — RETIRED 2026-08-27 (Movement 3,
+    the Thirteenth Council): that sentence is true only WHERE RLS BINDS,
+    and on the role this tree actually ships (superuser via
+    SPINE_DATABASE_URL — `console_api.py::_conn`'s measured family) RLS is
+    INERT: a context-less connection reads EVERY campus, full and valid,
+    which is worse. The codebase held both beliefs at once and exactly one
+    was true of the shipped role; this docstring was in the wrong family.
+    THE ONE TRUE SENTENCE: the GUC is what `spine.current_tenant()`-keyed
+    predicates and `assert_session_tenant` scope by, on ANY role — and it
+    becomes RLS's own key the day the deployment connects as 0116's
+    `spine_app` (NOSUPERUSER NOBYPASSRLS, the Q8 ruling: "the first thing
+    that ever ships is the clean thing"), which the apply harness proves
+    binds."""
     conn = psycopg.connect(dsn, autocommit=True)
     try:
         with conn.cursor() as cur:
