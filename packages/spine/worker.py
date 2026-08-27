@@ -223,6 +223,7 @@ from packages.spine.notify.lifecycle import expire_due_notices
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.reasons import has_visible_character
+from packages.spine.route.apply import route_card
 from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import checkpoint_card
 from packages.spine.store.fold import fold_staging
@@ -624,6 +625,142 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str) -> dict:
             "released": released}
 
 
+# ── organ 6: the ratified card ───────────────────────────────────────────
+#: The same courtesy bound organ 1 uses, and for the same reason: a beat
+#: that routed an unbounded backlog would starve every organ after it.
+RATIFIED_PER_BEAT = 10
+
+
+def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
+    """The claims a named human ratified, read back OFF THE CHAIN.
+
+    **THE CHAIN IS WHERE THEY LIVE, by founder ruling (THE THIRTEENTH
+    COUNCIL, 2026-08-27, ruling ②): `claim.ratified` seals into the event
+    store and nowhere else** — no projection table was invented for it. So
+    the only honest place to read a ratification is the record that holds
+    it. Newest wins. ~~"a card ratified twice (the second correcting the
+    first)"~~ — RETIRED as unreachable the day it was written: after the
+    first ratification the card is `triaged` and `ratify()`'s CAS refuses.
+    The REACHABLE case is the opposite hazard, named rather than guarded:
+    `reopen_verdict_error` returns a card to `triaged` still carrying the
+    ratification that preceded the error, so this read would hand routing a
+    claim a human has since disowned. It has no performer today; the day one
+    is wired, that act owes a fresh ratification.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT payload FROM spine.events WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'claim.ratified' "
+            "ORDER BY seq DESC LIMIT 1", (tenant_id, card_id))
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
+def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
+    """Carry every ratified card onward — route it, then draft.
+
+    **THIS ORGAN IS THE OTHER HALF OF THE HANDSHAKE `triage/ratify.py`
+    OPENS.** A human ratifies the CLAIMS; the deterministic graph resolves
+    the OWNER against the campus calendar (which seat answers *now*) — the
+    split §5.9 models as two transitions and E6.1's ladder ends on. Before
+    2026-08-27 nothing performed either half, so every landed card stopped
+    forever; a ratify that left the card in `triaged` would only have moved
+    that dead end one state to the right.
+
+    **IT DOES NOT DEPEND ON THE MIND, DELIBERATELY.** Its seam is the
+    calendar window alone, never the `understanding` bundle: ARCHITECTURE
+    §5.1a's degraded path is *"operator composes from the ratified
+    templates by hand — guidance never waits silently on a model"*, so a
+    campus whose breaker is open, or whose key is absent, must still be
+    able to carry a human's ratification to a person. Tying this to the
+    mind would have made the human lane fail exactly when it is the only
+    lane left.
+
+    A `triaged` card with no ratification in the chain is counted as
+    `unclaimed` and never guessed at: it is the machine path's own
+    momentary state (`walk.py` moves `understanding → triaged` and routes
+    in the next breath), and routing one without its claims would mean
+    inventing an issue class and an entity — the guessed entity §5.1
+    forbids.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            # **ONLY CARDS THAT CARRY A RATIFICATION ENTER THE WINDOW.**
+            # The first cut selected every `triaged` card and counted the
+            # rest `unclaimed` — leaving them to occupy the ten slots
+            # FOREVER, because nothing in this organ moves them: ten
+            # unratified cards and no ratified card is ever routed again.
+            # Organ 1 has no such shape (`_understand` always moves a card
+            # off `received`), and a door caught the difference. The
+            # EXISTS is what makes this window self-clearing.
+            "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.base = 'triaged' AND EXISTS (SELECT 1 FROM spine.events e "
+            "WHERE e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
+            "AND e.literal = 'claim.ratified') "
+            # OLDEST FIRST, by the card's own clock. `card_id` is a random
+            # uuid, so ordering by it is arbitrary rather than fair —
+            # and fairness here is a person waiting longest.
+            "ORDER BY c.created_at LIMIT %s",
+            (tenant_id, RATIFIED_PER_BEAT))
+        cards = [str(r[0]) for r in cur.fetchall()]
+        # COUNTED, NEVER WORKED: a `triaged` card with no ratification is
+        # the machine path's own momentary state, or one whose routing
+        # raised. Reported so a standing backlog is visible in the beat log
+        # instead of silent — and never guessed at.
+        cur.execute(
+            "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.base = 'triaged' AND NOT EXISTS (SELECT 1 FROM "
+            "spine.events e WHERE e.tenant_id = c.tenant_id "
+            "AND e.card_id = c.card_id AND e.literal = 'claim.ratified')",
+            (tenant_id,))
+        unclaimed = int(cur.fetchone()[0])
+    routed = drafted = 0
+    failures: list[dict] = []
+    for card_id in cards:
+        try:
+            claims = _ratified_claims(conn, tenant_id=tenant_id,
+                                      card_id=card_id)
+            if claims is None:  # raced away between the two reads
+                continue
+            outcome = route_card(
+                conn, tenant_id=tenant_id, card_id=card_id,
+                issue_class=claims["issue_class"],
+                entities=list(claims["entities"]),
+                urgency=claims["urgency"],
+                calendar_window=window_at(now), now=now)
+            routed += 1
+            if not isinstance(outcome, Assignment):
+                # A `RoutingException` — no owner resolved, so there is no
+                # accountable name to hang §5.6's triad on and NOTHING is
+                # drafted. The card is in `routing_exception` with its
+                # partial path sealed, and a NAMED HUMAN places it through
+                # `POST /api/console/cards/{id}/route` (§5.2's override).
+                # **That route was written the same day this comment was**:
+                # its first draft credited `override()` as "the door" while
+                # `override()` had zero callers, so this organ's own success
+                # path ended in a state with no exits — the specified
+                # dead-end `ARCHITECTURE.md:1406` names by that name.
+                continue
+            # The class the human ratified must reach the notice — the same
+            # seam `_understand` drops a card's work on if it forgets it
+            # (`safety_adjacent` is what overrides a ROUTINE opt-out to
+            # reach someone in danger, so losing it silently un-reaches
+            # exactly the person the carve-out exists for).
+            out = assess_and_draft(
+                conn, tenant_id=tenant_id, card_id=card_id,
+                entities=list(claims["entities"]),
+                owner_ref=outcome.owner_ref, now=now,
+                urgency=claims["urgency"],
+                safety_adjacent=bool(claims.get("safety_adjacent")))
+            drafted += 1 if out["notice_id"] else 0
+        except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
+            failures.append({"card_id": card_id,
+                             "error": f"{type(exc).__name__}: {exc}"})
+    return {"routed": routed, "drafted": drafted, "unclaimed": unclaimed,
+            "failures": failures}
+
+
 # ── organ 5: the chain ───────────────────────────────────────────────────
 def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
     """Cards carrying folded events that no Merkle leaf covers yet.
@@ -689,6 +826,7 @@ def _mark_beat(conn, *, tenant_id: str) -> None:
 # ── the beat ─────────────────────────────────────────────────────────────
 def beat(conn, *, tenant_id: str, adapter=None,
          understanding: Understanding | None = None, sign=None,
+         window_at=None,
          now: datetime | None = None, claimant: str | None = None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
@@ -738,6 +876,14 @@ def beat(conn, *, tenant_id: str, adapter=None,
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
+    # AFTER THE CHAIN, deliberately: `ratify()` seals `claim.ratified` into
+    # `event_staging`, and this organ reads the ratification from
+    # `spine.events` — so the fold above is what makes a ratification made
+    # since the last beat visible to the routing on this one.
+    organ("ratified",
+          lambda: _route_ratified(conn, tenant_id=tenant_id,
+                                  window_at=window_at, now=now),
+          window_at, "calendar_window (which seat answers now)")
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two
@@ -1193,7 +1339,28 @@ def main(argv=None) -> int:  # pragma: no cover
     finally:
         conn.close()
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
-                once=args.once, understanding=understanding)
+                once=args.once, understanding=understanding,
+                # **THE CALENDAR IS ITS OWN SEAM, AND IT IS OWED.** The first
+                # cut read `understanding.window_at if understanding else
+                # None` — which a door proved is a CONSTANT `None`:
+                # `assemble_understanding(conn)` is called with no
+                # `window_at`, `_ingredients` therefore always appends the
+                # `calendar_window` gap, and any gap nulls the whole bundle.
+                # So it claimed a seam it could never source, and it welded
+                # the human lane to the mind — the exact coupling
+                # `_route_ratified` says it avoids, in the exact case (an
+                # absent key) it names.
+                #
+                # `None` HONESTLY: no campus calendar is wired in this tree.
+                # 0032 declares the windows a campus answers in
+                # (`cal-business-hours` → `{"window": "business_hours"}`) and
+                # `resolve._answering_in_window` matches a seat's rota against
+                # one — but WHICH window `now` falls in is a campus fact (its
+                # hours, its timezone) that lives in a label as prose and in
+                # no machine-readable field. Inventing it here would be
+                # inventing a campus's hours. When it lands it wires HERE,
+                # beside the mind and never inside it.
+                window_at=None)
     return 0
 
 

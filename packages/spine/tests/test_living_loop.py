@@ -1007,7 +1007,13 @@ class LivingLoop(unittest.TestCase):
             worker._STOPPING = False
         self.assertEqual(
             stopped["stopped_before"],
-            ["understanding", "lifecycle", "dispatch", "last_inch", "chain"],
+            ["understanding", "lifecycle", "dispatch", "last_inch", "chain",
+             # The sixth organ (2026-08-27): it carries a human's
+             # ratification onward, and it honours a stop like every
+             # sibling. Its place in this list is the whole assertion —
+             # an organ added without landing here would be an organ a
+             # stopping worker could still start.
+             "ratified"],
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
 

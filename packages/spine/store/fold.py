@@ -52,13 +52,35 @@ from packages.spine.reasons import has_visible_character
 #: recording a producer's own machine-attribution FAITHFULLY is what lets a
 #: later boundary see it. So this refuses the fold's own INVENTION (a missing
 #: actor, or a human-typed actor with nobody in it), never a producer's
-#: explicit declaration. (2) `claim.ratified` and
-#: `protect.obligation_discharged` are named as human acts by the statespec's
-#: `operator_ratify` and by ARCHITECTURE §5.7 ("actor = the ratifying named
-#: human") and have NO PRODUCER anywhere — seating them here would assert law
-#: over a payload shape nobody has specified. The pin's second tooth catches
-#: their writer the day one is wired.
+#: explicit declaration. (2) ~~`claim.ratified` and~~
+#: `protect.obligation_discharged` is named as a human act by the statespec
+#: and by ARCHITECTURE §5.7 ("actor = the ratifying named human") and has NO
+#: PRODUCER anywhere — seating it here would assert law over a payload shape
+#: nobody has specified. The pin's second tooth catches its writer the day
+#: one is wired.
+#:
+#: **`claim.ratified` WAS THAT DAY (2026-08-27).** It was held out for one
+#: stated reason — "a payload shape nobody has specified" — and THE
+#: THIRTEENTH COUNCIL's ruling ② specified it: the claims, the ratifier and
+#: the reason seal into the event's own payload, `_actor` a named human, no
+#: projection row invented. `triage/ratify.py` is the writer, the pin's
+#: second tooth caught it on its first run, and it is seated here rather
+#: than classified by silence — because unseated means this fold would
+#: accept an `operator_ratify` staged with NO human to attribute it to,
+#: which is the F5 defect one literal over.
 HUMAN_ACT_LITERALS = frozenset({
+    "claim.ratified",          # triage/ratify.py — the operator's own verdict
+    # triage/ratify.py — "this is not ours", and REFUSAL IS A VERDICT TOO.
+    # Seated HUMAN rather than MIXED deliberately: `REFINEMENT` maps both
+    # `early_not_campus` (operator-ratified, ARCHITECTURE §5.9) and
+    # `late_not_campus` to this literal, and MIXED demands "the ruling that
+    # makes the machine's half true" — no such ruling exists, and
+    # `late_not_campus` has no producer at all. A disposition ENDS a
+    # person's report; ending one with nobody's name on it is precisely the
+    # harm the F5 cure exists to refuse. If a machine `late_not_campus` is
+    # ever built, this fold refuses it LOUDLY, which is the right direction
+    # for that surprise to break in.
+    "report.dispositioned",
     "report.received",         # intake/intake.py — the REPORTER's own filing
     "quarantine.readmitted",   # intake/damper.py — 0102's named reversal
     "notice.approved",         # notify/compose.py — the covenant's signature

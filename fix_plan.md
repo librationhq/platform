@@ -15649,3 +15649,125 @@ Doored CONFIRM, zero blocking. Verdict: `evals/records/door-h4-probe-lease-2026-
 shield). STILL OWED (my track): spend-ledger seal-on-abort (H5), floor-4 minimal
 fail-loud (H1, Q-18-gated). STILL OWED (his track, the §22 seal act): the
 .env→.gitignore custody row, the oracle knobs, the §18 anchor pin.
+
+═══════════════════════════════════════════════════════════════════════
+THE THIRTEENTH COUNCIL — THE SEVERED LOOP (2026-08-27) — FOUR RULINGS
+═══════════════════════════════════════════════════════════════════════
+After the full-body reckoning, three deep research passes (the road · the human
+lane · the tenancy premise) measured what the road actually requires. THE
+FINDING: the Vision's six verbs — report · understand · route · fix · guide ·
+prove — do not all complete. report/understand/prove are real; ROUTE, FIX and
+GUIDE are severed, because D-137's two-phase landing changed the contract
+between machine and human and the human's side was never renegotiated. 29 of
+42 declared acts have no performer; NO route anywhere moves a card out of any
+base state. `walk.py:91` says it in its own voice: a named human ratifies "on a
+triage surface that does not exist yet."
+
+⭐ The surface is NOT a design problem: the founder locked it 2026-08-11
+("Locked — build it"); Screen 2 · STORM *is* the operator queue, drawn whole,
+its data already served by `console/queue.py::QueueRow`, and `GET
+/api/console/queue` is fetched by nothing.
+⚠ NEW (missed by the reckoning): `overlay='engaged'` is set on EVERY tripwire
+hit and never advanced; `terminals_unblocked()` requires it released — so NO
+EMERGENCY CARD CAN EVER TERMINATE, and nothing in the tree says so aloud.
+⚠ The crucible would be MISDIRECTED: BOOK_V froze 2026-08-21, two-phase landing
+shipped 2026-08-26; BOOK_V names neither gap and BOOK_IV F-W21 tells the foreign
+lineage "the quiet veto ends" (only Q-18 ① shipped). Under BOOK_VI's own law the
+attacker is steered AWAY from the two largest live holes.
+⚠ AC-1 is green on a TEST DOUBLE (stubbed instant model); on a real wire cards
+land and nothing ratifies them out. a11y already records 5 of 8 AC-7 journeys
+have no surface.
+⚠ RLS is INERT on every shipped connection (superuser); census by two
+independent AST passes = 7 unscoped reads + 5 unscoped writes, incl. the E9.2
+blast-radius cap gate. Q8 is RULED and unbuilt: "the first thing that ever ships
+is the clean thing."
+
+**HIS FOUR RULINGS (2026-08-27):**
+① **THE ARC — CLOSE THE LOOP FIRST.** Rulings → the HANDS → the CLOCK → the
+   FLOOR → the PURSE → re-open BOOK_V/F-W21 → THEN window hour → Gate A → tip →
+   crucible on a finished loop. ("You get one first foreign look ever.")
+② **`claim.ratified` SEALS TO THE CHAIN ONLY** — straight into `event_staging`
+   with assertion refs + ratifier + reason in the payload (the
+   `workorder/store.py` precedent, which consults REFINEMENT zero times). NO new
+   row shape is invented — exactly what `fold.py:55` declined to guess. A
+   queryable projection may follow later if a read needs one.
+③ **Q-18 ② — A NEW `assign_stale` ACTION** beside `stale_escalate`, carrying the
+   already-ratified `assign.stale_escalated`. Additive; preserves REFINEMENT's
+   one-literal-per-action invariant (measured: zero multi-literal entries).
+④ **THE OVERLAY — AUTO-ATTEMPT, HUMAN HANDOFF.** The existing
+   `POST /api/reports/{id}/deflection-rendered` advances the overlay to
+   `contact_attempted` (the surface genuinely did show the 911 redirect — an
+   honest machine fact); `overlay_handoff_confirmed` stays a NAMED HUMAN act.
+   The machine never asserts an emergency handoff no signal can witness.
+
+⟢ Council sheet: `scratchpad/THE_THIRTEENTH_COUNCIL.md`. Build order is LAW:
+the HANDS come before the CLOCK — nothing assigns today, so a stale sweep built
+first would run correctly over nothing and report a calm campus ("the most
+dangerous possible lie"). SECOND ROUND still owed to him: the ceiling number ·
+H5's meter shape · who re-opens the crucible books · the wire-tier row on
+corrected arithmetic.
+
+═══════════════════════════════════════════════════════════════════════
+D-142 — THE HANDS: a named human moves a card (Movement 1, ruled arc)
+═══════════════════════════════════════════════════════════════════════
+THE THIRTEENTH COUNCIL's ruling ① executed: the loop's severed seam is
+closed. Before this arc no route anywhere moved a card out of ANY base
+state; now `triage_review → triaged → active` runs with a named human at
+every human step. Built: `triage/ratify.py` (operator_ratify +
+early_not_campus, sealing to the chain per ruling ② — no projection row
+invented); the worker's SIXTH organ (`ratified`: chain-read → route_card →
+assess_and_draft, seamed on the calendar BESIDE the mind so the human lane
+survives an open breaker); THREE console routes behind require_operator
+(`/ratify` with safety_adjacent REQUIRED, `/not-campus`, `/route` — the
+first-ever caller of §5.2's `override()`); `claim.ratified` +
+`report.dispositioned` seated in fold's HUMAN_ACT_LITERALS (the pin's
+second tooth fired and was answered).
+
+DOORED ACROSS FOUR VERDICTS — the door earned its name: PASS 1 REFUSE
+(a constant-None calendar seam stranding ratified cards in a NEW dead end;
+a false independence docstring; the AST pin red; an overlay refusal
+returning 500) → all cured → PASS 2 REFUSE (the arc's own success path
+ended in doorless `routing_exception` while a fresh comment claimed
+"override is the door" — override had ZERO callers; ARCHITECTURE.md:1406's
+"specified dead-end" by name) → the door WIRED (`POST /cards/{id}/route`)
+→ PASS 3 CONFIRM, zero blocking, the zero-exit question answered state by
+state: NO reachable doorless state remains → three post-CONFIRM cures
+(blank owner_ref refused at the chokepoint · 409-pinned witness · honest
+prose) → MICRO-DOOR CONFIRM, no findings. Record:
+`evals/records/door-d142-the-hands-2026-08-27.md`. ~250 tests green
+across the arc's sweeps; 24 new witnesses.
+
+⟢ **THE SECOND-ROUND RULINGS (founder, 2026-08-27, all four locked):**
+① **THE CEILING — $200 RATIFIED NOW, RE-RATIFIED AT GATE B.** 0080's
+   'SEED AWAITING RATIFICATION' converts to HIS ruling at $200/mo — ample
+   for T0/Gate A (the 62 cost $2.28) — WITH the cliff arithmetic entering
+   the record (7 calls on K3 at $3/$15: ~$0.039 measured · ~$0.084 healthy
+   · $0.249 cap per card; a 200/day campus = ~$232–500/mo → dark mid-month
+   at $200) and a MANDATORY re-ratification row at Gate B, when real
+   volume data exists. The harm was the silent cliff + the unratified
+   seed; both cured, no guessed pilot economics.
+② **H5 — ONE METER, ESTIMATES FLAGGED.** Every terminated call seals
+   best-available tokens into ai_runs (vendor-actual where a usage frame
+   arrived; input+generated estimate where cut), each estimate FLAGGED in
+   the row. One meter; the existing SUM prices everything; 'estimated' is
+   a truth, NULL-priced-as-$0 was a lie.
+③ **THE CRUCIBLE BOOKS — the build updates after the arc, HE ratifies.**
+   When the remediation arc lands, BOOK_V + BOOK_IV F-W21 are re-opened
+   under the handoff (doored) to describe the machine that then exists;
+   the diff stages as a sheet for his window-hour ratification, before any
+   freeze.
+④ **THE WIRE-TIER ROW — corrected now, decided at Gate A.** The
+   build-authored middle option's arithmetic is fixed in the sheet
+   (business-hours on one H100 ≈ $1,060–1,230/mo at its own $6–7/hr, not
+   $250–450; serverless default unchanged; K3-size caveat kept). The
+   decision stays where D-138 put it — the Gate A sitting, on honest
+   numbers.
+
+⟢ NEXT (the council's ruled order): MOVEMENT 2 THE CLOCK (floor 4 — the
+stale sweep + `assign_stale` performer per Q-18 ②'s NEW-action ruling +
+the ratified policy seeds #12/#16/#17 as rows; builds only now that the
+hands exist to fail) → MOVEMENT 3 THE FLOOR (Q8 NOBYPASSRLS + the
+12-member unscoped census + a CI scan) → MOVEMENT 4 THE PURSE (rulings ①②
++ ④'s sheet fix + the latency-aware breaker) → MOVEMENT 5 TRUTH-TELLING
+(ruling ③). Then the road: window hour → Gate A → tip → crucible on a
+FINISHED loop.
