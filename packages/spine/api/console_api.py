@@ -176,6 +176,7 @@ from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
+from packages.spine.triage.release import confirm_handoff
 from packages.spine.triage.ratify import (
     dispose_not_campus, ratify)
 from packages.spine.pii import non_fictional_pii
@@ -861,11 +862,19 @@ def console_card_notices(card_id: uuid.UUID) -> CardNotices:
 #: wearing one. So the integrity errors this edge can provoke are translated
 #: into the sentence they actually mean.
 _OVERLAY_REFUSAL = (
-    "this card's emergency overlay is still engaged, and an engaged overlay "
-    "blocks every terminal state (the store's own `overlay_blocks_terminals` "
-    "check). It cannot be closed as 'not ours' until the emergency is "
-    "released — until that act exists, ratification is an emergency card's "
-    "only lawful exit.")
+    # ~~"until that act exists, ratification is an emergency card's only
+    # lawful exit"~~ — RETIRED 2026-08-27 (M5a): the act EXISTS now, one
+    # route below, and the M5a door caught this sentence still denying it
+    # to the exact person who needs it. The refusing overlay can also be
+    # contact_attempted since the same movement.
+    "this card's emergency overlay is still live (engaged or "
+    "contact_attempted), and a live overlay blocks every terminal state "
+    "(the store's own `overlay_blocks_terminals` check). The release is "
+    "§5.8's order: the member surface's confirmed deflection advances it "
+    "to contact_attempted, and a named human's "
+    "POST /cards/{id}/handoff-confirmed — recording who confirmed the "
+    "person reached the emergency channel, and why — releases the hold. "
+    "Only then can the card close.")
 
 
 def _a_refusal(exc: Exception) -> str:
@@ -885,6 +894,16 @@ def _a_refusal(exc: Exception) -> str:
     # driver message can carry a row's values with it.
     return ("the store refused this act — the card is not in a state where "
             "it is lawful. Nothing was written.")
+
+
+class HandoffIn(BaseModel):
+    """Ruling ④'s human half: the reason is the record — 'how do we know
+    the person was handed off'. Bounded like every sibling act's reason
+    (the M5a door: a bare `str` let a blank reason past the model to
+    come back as a mislabeled 409, and an unbounded one would seal
+    unlimited operator text into the chain)."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
 
 
 class RatifyIn(BaseModel):
@@ -912,6 +931,37 @@ class ManualRouteIn(BaseModel):
 class DispositionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+
+
+@router.post("/cards/{card_id}/handoff-confirmed")
+def console_handoff_confirmed(
+    card_id: uuid.UUID, body: HandoffIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE HOLD RELEASES — ruling ④'s human half (M5a).** No emergency
+    card in this platform's history has ever reached a terminal: the
+    overlay axis had no performer past `engaged`, so 0003's I2 CHECK and
+    the statespec's `OVERLAY_LIVE` gate held every such card open
+    forever. The machine's half (the rendered deflection advancing
+    `engaged → contact_attempted`) lives on the member surface's
+    confirm; THIS door is the named human acknowledging the person
+    reached the emergency channel — `contact_attempted →
+    handoff_confirmed`, sealing `redirect.handoff_confirmed{by}` — after
+    which, and only after which, the card may terminate. Refusals: 401
+    at the guard; 422 for a blank or oversize reason at the model's edge;
+    409 for everything `confirm_handoff` refuses — the CAS's sentence
+    naming the actual overlay state, the visible-character belt beneath
+    the model, and a tenancy-context misconfiguration alike."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            confirm_handoff(conn, tenant_id=tenant_id,
+                            card_id=str(card_id),
+                            actor_ref=operator.handle, reason=body.reason)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+    return {"card_id": str(card_id), "overlay": "handoff_confirmed",
+            "by": operator.handle}
 
 
 @router.post("/cards/{card_id}/ratify")

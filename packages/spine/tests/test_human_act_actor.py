@@ -200,6 +200,12 @@ HUMAN_ACTOR_SITES = {
     # TWO mentions: `ratify` and `dispose_not_campus` each seal their own
     # named human, and neither may be a system job.
     "triage/ratify.py": (2, ("claim.ratified", "report.dispositioned")),
+    # M5a (ruling ④): the operator's acknowledgment that releases §5.8's
+    # hold — ONE mention, sealing the releasing human's own name. The
+    # first cut staged "operator" (outside 0002's vocabulary) and the row
+    # QUARANTINED at the fold; the through-the-fold witness in
+    # test_overlay_release holds the whole journey now.
+    "triage/release.py": (1, ("redirect.handoff_confirmed",)),
     "workorder/store.py": (1, ("workorder.linked",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -238,6 +244,11 @@ _HUMAN_ACT_PAYLOADS = {
                        "ratification_reason": "the only step-free route"},
     "report.dispositioned": {"disposition": "not_campus",
                              "disposition_reason": "the city's road, not ours"},
+    # M5a (ruling ④): the operator's acknowledgment that the person
+    # reached the emergency channel — the act that releases §5.8's hold.
+    "redirect.handoff_confirmed": {
+        "by": "op.reyes",
+        "reason": "member reached 911 while on the line"},
 }
 
 
