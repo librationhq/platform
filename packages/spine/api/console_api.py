@@ -101,17 +101,17 @@ back out of the SEALED CHAIN and not even this router's own session may
 supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
-THIRTEEN, BECAUSE THE SEAT HAD ONLY ONE EXIT and then had no hands on a CARD
-at all.**
+~~THIRTEEN~~ FOURTEEN, BECAUSE THE SEAT HAD ONLY ONE EXIT, then no hands on a
+CARD, then no way to answer a CLOCK.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
-*"refusal is signing's EQUAL"*. **THIRTEEN, MEASURED 2026-08-27** (by counting `^@router.post(` lines,
+*"refusal is signing's EQUAL"*. **FOURTEEN, MEASURED 2026-08-27** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
 route table rather than from memory: readmit · withdraw · approve · reject ·
 resolve · freeze · freeze/lift · corrections · confessions · instruction ·
-**ratify · not-campus · route** — every `@router.post` on this router, every
-one behind `Depends(require_operator)`, and nothing else.
+ratify · not-campus · route · **stale-resolve** — every `@router.post` on this
+router, every one behind `Depends(require_operator)`, and nothing else.
 
 **THE COUNT WAS TWO BEHIND WHEN THIS ARC FOUND IT, and that is worth a
 sentence rather than a silent correction:** `instruction` landed and this
@@ -130,10 +130,11 @@ WITH them because the triage path's own success can end in `routing_exception`
 a card into a state with no door would have rebuilt the dead end one state
 further down.
 
-(The gated READS are five — `/health`, `/escalations`, `/quarantine`,
-`/cards/{id}/export`, and `/cards/{id}/ledger` since the reporter-shield ruling
-of 2026-08-27; `console/escalation_read.py` records them beside those that stay
-open under the declared T0 posture.)
+(The gated READS are six — `/health`, `/escalations`, `/quarantine`,
+`/cards/{id}/export`, `/cards/{id}/ledger` since the reporter-shield ruling of
+2026-08-27, and `/stale`, born gated with its acting sibling;
+`console/escalation_read.py` records them beside those that stay open under
+the declared T0 posture.)
 
 `reject_notice` was written at D6 and called by nothing, so
 a named human could sign or stay silent and there was no third thing; the
@@ -171,6 +172,8 @@ from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
+from packages.spine.escalation import (
+    read_stale_tasks, resolve_stale_task)
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
 from packages.spine.triage.ratify import (
@@ -870,6 +873,12 @@ def _a_refusal(exc: Exception) -> str:
     text = str(exc)
     if "overlay_blocks_terminals" in text:
         return _OVERLAY_REFUSAL
+    if "stale_blocks_terminals" in text:
+        return ("this card carries an OPEN escalation — the clock noticed "
+                "silence, and a named human must answer it before the card "
+                "can close (resolve its stale task first). The store's "
+                "`stale_blocks_terminals` check is floor 4's wall: a quiet "
+                "veto cannot be buried by closing the card over it.")
     if isinstance(exc, ValueError):
         return text
     # NAMED, not echoed: a constraint name is a fact about our schema, and a
@@ -1029,6 +1038,54 @@ def console_dispose_not_campus(
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
     return {"disposed": "not_campus", "card_id": str(card_id)}
+
+
+class StaleResolveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+@router.get("/stale")
+def console_stale_tasks(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE OPEN CLOCKS — floor 4's visible half.** Every escalation the
+    sweep opened and no named human has answered yet, oldest first.
+
+    A SEPARATE read from `/escalations`, deliberately: that surface is
+    the last-inch lane (`spine.restore_reach_tasks` — an unreached
+    high-need person after a channel timeout) and this one is the
+    waiting lane (`spine.escalation_tasks` — a draft or a card nobody is
+    moving). The name collision between those two tables hid floor 4's
+    empty engine for weeks; two surfaces with two names is the cure.
+    Gated like its acting sibling: this list exists only for the seat
+    that can answer it."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return {"tasks": read_stale_tasks(conn, tenant_id=tenant_id)}
+
+
+@router.post("/stale/{task_id}/resolve")
+def console_resolve_stale(
+    task_id: uuid.UUID, body: StaleResolveIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """A NAMED HUMAN answers the clock. The record of the answer is the
+    task row itself — `resolved_by` + `resolution_note`, all-or-none with
+    the timestamp (0115) — because the statespec rules `stale_resolved`
+    INTERNAL: no table literal. The card's `stale_pending` clears only
+    when its LAST open task closes."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            resolve_stale_task(conn, tenant_id=tenant_id,
+                               task_id=str(task_id),
+                               actor_ref=operator.handle,
+                               reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"resolved": True, "task_id": str(task_id)}
 
 
 @router.get("/cards/{card_id}/export")

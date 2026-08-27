@@ -217,6 +217,7 @@ from functools import partial
 import psycopg
 
 from packages.spine.intake.damper import WORLD
+from packages.spine.escalation import sweep_stale
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
@@ -884,6 +885,14 @@ def beat(conn, *, tenant_id: str, adapter=None,
           lambda: _route_ratified(conn, tenant_id=tenant_id,
                                   window_at=window_at, now=now),
           window_at, "calendar_window (which seat answers now)")
+    # ── organ 7: the clock over waiting (E5.3 floor 4) ── LAST,
+    # deliberately: it measures what this beat's own organs LEFT waiting
+    # (a draft the approval organ armed but nobody signed; a card no
+    # organ moved), so it must see the beat's end-state, not its start.
+    # No seam: 0115 seeds its two policy rows, and a missing row raises
+    # LOUDLY into the beat's errors rather than sweeping with a guessed
+    # number.
+    organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two

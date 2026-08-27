@@ -485,6 +485,16 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # in 0091's header as founder-shaped: if he wants a different shape,
     # that migration is the one place to change.**
     "0091": ["DROP CONSTRAINT"],
+    # 0115's DROP CONSTRAINT is 0091's own allowlist act a third time —
+    # the send_policy typed CHECK widened by two arms (approval_escalation,
+    # waiting_card_escalation: E5.3 floor 4's clocks, THE THIRTEENTH
+    # COUNCIL Movement 2, 2026-08-27). Every prior arm restated untouched;
+    # the wider constraint is re-witnessed LIVE in db/apply_harness.py on
+    # both new arms and both failure shapes (a mistyped value AND a
+    # typo'd key — the NULL-admits lesson 0068 learned), plus the
+    # migration's two NEW laws probed by their own names
+    # (stale_blocks_terminals, escalation_resolution_is_named).
+    "0115": ["DROP CONSTRAINT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the

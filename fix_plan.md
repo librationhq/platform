@@ -15771,3 +15771,78 @@ hands exist to fail) → MOVEMENT 3 THE FLOOR (Q8 NOBYPASSRLS + the
 + ④'s sheet fix + the latency-aware breaker) → MOVEMENT 5 TRUTH-TELLING
 (ruling ③). Then the road: window hour → Gate A → tip → crucible on a
 FINISHED loop.
+
+═══════════════════════════════════════════════════════════════════════
+M2 — THE CLOCK OVER WAITING: floor 4 gets its engine (Movement 2, ruled)
+═══════════════════════════════════════════════════════════════════════
+E5.3 floor 4's operative clause — "approval delay cannot become a quiet
+veto" — had no machinery: escalation_tasks zero writers/readers since
+0003, stale_pending never once true, the terminal-blocking law never
+fired and unenforced at the store. Built per the rulings: statespec
+`assign_stale` (Q-18 ② EXECUTED — the NEW action carries the ratified
+`assign.stale_escalated`; F-W21's "the quiet veto ends" is now true in
+the model) + `notice_stale` (the third orphan's carrier by ②'s own logic
+and the 2026-08-04 de-dup) · migration 0115 (resolution named+reasoned
+all-or-none · one-open-task index · `stale_blocks_terminals` — the
+store-level wall mirroring the overlay's · allowlist +2 · borrowed-and-
+disclosed clock seeds) · `escalation.py` (Q-18's three writes, ONE
+transaction, deliberately NOT via commit_action which cannot move the
+stale axis) · gated `GET /stale` + `POST /stale/{id}/resolve` (route
+count FOURTEEN, measured) · beat organ 7, LAST (it measures what the
+beat left waiting) · ALLOWED_WEAKENINGS enrollment + three live harness
+re-witnesses. The 2:14 AM gas-leak case now escalates, blocks quiet
+closure at the STORE, and closes cleanly only after a named human
+answers with a reason. THE WALL FIRED FOR THE FIRST TIME IN THE
+PLATFORM'S LIFE.
+
+DOORED: pass-1 REFUSE (B1: the approval clock swept `draft` alone — an
+undisclosed narrowing of the floor's own clause, cured by D-081's
+one-class ruling + a one-word WHERE + a true discriminator witness; B2:
+a freshly-authored false record-claim about escalation_read's gated-read
+count, cured by making the pointer TRUE — the record now counts SIX) →
+pass-2 CONFIRM (hunk-hash proven nothing else moved; 123 tests; harness
+GREEN). Record: `evals/records/door-m2-the-clock-2026-08-27.md`.
+
+⟢ **DEVIATION NAMED FOR HIS EYE (the door's #6):** the council's
+Movement-2 text said "policy rows for the three numbers you already
+ratified (#12/#16/#17)". 0115 seeds TWO — #12's pair (approval clock)
+and #17's 4h (waiting-card clock) — and deliberately WITHHOLDS #16
+(held harm-correction, 15 min): its lane's sweep does not exist yet, and
+a policy row nothing reads is a half-handshake, the exact shape this
+campaign exists to end. #16's row lands WITH its lane's sweep. The
+borrowed numbers are interim by their own ratified_by text; HIS numbers
+at the window hour supersede as version-2 rows.
+
+⟢ STILL UNMEASURED, SAID ALOUD: the assignment ack clock (assign_stale
+has no sweep arm — nothing creates assignment_states rows yet; the sweep
+would report a calm campus over an empty table) · seed #16's correction
+lane. NEXT: MOVEMENT 3 THE FLOOR (Q8 NOBYPASSRLS + the 12-member census
++ the CI scan) → MOVEMENT 4 THE PURSE → MOVEMENT 5 TRUTH-TELLING → the
+road.
+
+⟢ **CORRECTION (M2, 2026-08-27): THE SEALED ORACLE CAUGHT WHAT TWO DOOR
+PASSES MISSED.** M2's first landing went RED at the oracle's own tenancy
+tooth: `escalation.py` computed sets from tenant-scoped tables without
+`assert_session_tenant`. Direction of error: on the bypassing role a
+mis-set tenant reads ANOTHER CAMPUS full-and-valid — the sweep would have
+opened escalations and flipped stale_pending on someone else's cards.
+Cured at the chokepoints (the one guard in all three public functions,
+the export_card precedent, the catch named in the sweep's own comment);
+micro-doored CONFIRM (guard placement, atomicity, 20 tests, byte-level
+delta check). The M2 banner above is completed by this block; verdicts in
+`evals/records/door-m2-the-clock-2026-08-27.md`. The gate that refused is
+the gate working — §22's seal held the tooth nobody could weaken.
+
+⟢ **CORRECTION 2 (M2, 2026-08-27): THE SECOND SENTINEL FIRED — Q-18's
+own.** The re-land's RED was a DIFFERENT tooth from the first:
+`test_assignment.py`'s sentinel, written at the vocabulary's ratification
+to hold the gap open, fired on ②'s execution exactly as its own message
+demanded ("the machinery is arriving… rewrite this witness to demand
+it"). Rewritten as demanded: the mapping is now DEMANDED (both failure
+directions), the write-path seal's tripwire is re-armed, the live
+seals-nothing assertion untouched. Micro-doored CONFIRM with the intent
+judgment on record: the rewrite honors the sentinel — only the mapping
+was ruled; the seal's performers lawfully wait on the assignment writer.
+TWO gate REDs on this landing, each a different sentinel working as
+built, each cure micro-doored. Verdicts:
+`evals/records/door-m2-the-clock-2026-08-27.md`.
