@@ -330,28 +330,77 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
                 if row is None:
                     raise HTTPException(404, "unknown report")
                 card_id, overlay = row
-                if overlay != "engaged":
+                # `contact_attempted` is STILL the live §5.8 hold (M5a,
+                # ruling ④): a re-confirmed render after the advance
+                # below must answer already_sealed, never a false 409 —
+                # the deflection genuinely rendered, twice.
+                if overlay not in ("engaged", "contact_attempted"):
                     raise HTTPException(
                         409, "no live deflection on this card — sealing "
                              "it would be a false event")
+                import json
                 cur.execute(
                     "SELECT count(*) FROM spine.event_staging "
                     "WHERE tenant_id = %s AND card_id = %s "
                     "AND literal = 'redirect.deflection_sealed'",
                     (tenant_id, card_id))
-                if cur.fetchone()[0] > 0:
+                already = cur.fetchone()[0] > 0
+                if not already:
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, "
+                        "card_id, literal, payload) VALUES "
+                        "(%s, %s, 'redirect.deflection_sealed', %s)",
+                        (tenant_id, card_id, json.dumps({
+                            "surface": "member_web",
+                            "report_ref": str(report_id),
+                            "_actor": {"type": "system_job",
+                                       "ref": "member_web_surface"}})))
+                # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
+                # IS the contact attempt — the surface genuinely showed
+                # the person the 911 guidance, and the machine records
+                # exactly what it did, nothing more. The CAS is the
+                # dedup (engaged → contact_attempted fires exactly once
+                # per engagement; seal and advance commit in ONE
+                # transaction, so no crash can split them — the window
+                # the already-sealed path actually heals is the DEPLOY
+                # boundary: a card sealed before M5a sits at `engaged`
+                # and advances the next time the surface re-confirms;
+                # there is no backfill, said plainly). The card stays
+                # under a LIVE hold either way — only a named human's
+                # handoff-confirmed (triage/release.py) releases it.
+                #
+                # NARROWED FROM §5.8's OWN SRC, disclosed (the M5a
+                # door's #5): the statespec's contact_attempted text
+                # says "retrying on the seeded cadence/ladder — the
+                # wait is a named floor-4 clock member." M5a ships ONE
+                # attempt (ruling ④'s "Auto-attempt" re-scopes the
+                # count) and NO floor-4 clock for a card parked at
+                # contact_attempted — the retry cadence and the clock
+                # member are OWED, docketed in the M5a banner. And the
+                # per-card deflection_sealed dedup above would deny a
+                # SECOND engagement its own seal if a reengage performer
+                # ever lands (REFINEMENT maps overlay_reengage →
+                # redirect.deflection_sealed; "each engagement seals its
+                # own deflection") — no such performer exists today;
+                # that day, this dedup must become per-engagement.
+                cur.execute(
+                    "UPDATE spine.cards SET overlay = 'contact_attempted' "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND overlay = 'engaged'",
+                    (tenant_id, card_id))
+                if cur.rowcount == 1:
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, "
+                        "card_id, literal, payload) VALUES "
+                        "(%s, %s, 'redirect.contact_attempted', %s)",
+                        (tenant_id, card_id, json.dumps({
+                            "surface": "member_web",
+                            "report_ref": str(report_id),
+                            "_actor": {"type": "system_job",
+                                       "ref": "member_web_surface"}})))
+                if already:
                     return DeflectionSealOut(sealed=True,
                                              already_sealed=True)
-                import json
-                cur.execute(
-                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                    "literal, payload) VALUES "
-                    "(%s, %s, 'redirect.deflection_sealed', %s)",
-                    (tenant_id, card_id, json.dumps({
-                        "surface": "member_web",
-                        "report_ref": str(report_id),
-                        "_actor": {"type": "system_job",
-                                   "ref": "member_web_surface"}})))
     return DeflectionSealOut(sealed=True)
 
 

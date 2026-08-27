@@ -83,6 +83,12 @@ HUMAN_ACT_LITERALS = frozenset({
     "report.dispositioned",
     "report.received",         # intake/intake.py — the REPORTER's own filing
     "quarantine.readmitted",   # intake/damper.py — 0102's named reversal
+    # triage/release.py (M5a, ruling ④) — the operator's acknowledgment
+    # that the person reached the emergency channel; the act that
+    # releases §5.8's hold. The machine's sibling literals
+    # (deflection_sealed, contact_attempted) record what the SURFACE
+    # did and stay in the default lane.
+    "redirect.handoff_confirmed",
     "notice.approved",         # notify/compose.py — the covenant's signature
     "notice.rejected",         # notify/lifecycle.py — the refusal
     "notice.withdrawn",        # notify/lifecycle.py — both withdrawals

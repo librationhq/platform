@@ -5,6 +5,7 @@
 import pathlib
 import sys
 import unittest
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -240,6 +241,63 @@ class ApiSliceTest(unittest.TestCase):
                     "AND card_id = %s::uuid",
                     (r.json()["card_id"],))
                 self.assertEqual(cur.fetchone()[0], 1)
+
+    def test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it(self):
+        """**RULING ④'s MACHINE HALF, witnessed at the route (the M5a
+        door's #2: the whole app.py advance had zero assertions — revert
+        it and everything stayed green).** The confirmed render IS the
+        contact attempt: overlay engaged → contact_attempted, ONE
+        `redirect.contact_attempted` seal, and a re-confirmed render
+        answers already_sealed without a second seal or a false 409."""
+        r = self.client.post("/api/reports", json={
+            "reporter_ref": "member-tomas@example.edu",
+            "content_text": "A person collapsed near the east gym "
+                            "entrance and is not responding."})
+        self.assertTrue(r.json()["emergency_redirect"])
+        report_id, card_id = r.json()["report_id"], r.json()["card_id"]
+        s1 = self.client.post(
+            f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual(s1.status_code, 200, s1.text)
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, "
+                            "false)", (db_util.TENANT,))
+                cur.execute("SELECT overlay FROM spine.cards WHERE "
+                            "card_id = %s::uuid", (card_id,))
+                self.assertEqual(cur.fetchone()[0], "contact_attempted",
+                                 "the rendered deflection did not advance "
+                                 "the overlay — the machine half is "
+                                 "decoration again")
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging WHERE "
+                    "literal = 'redirect.contact_attempted' AND "
+                    "card_id = %s::uuid", (card_id,))
+                self.assertEqual(cur.fetchone()[0], 1)
+        s2 = self.client.post(
+            f"/api/reports/{report_id}/deflection-rendered")
+        self.assertEqual(s2.status_code, 200,
+                         "a re-confirmed render under contact_attempted "
+                         "must answer already_sealed, never a false 409")
+        self.assertTrue(s2.json()["already_sealed"])
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, "
+                            "false)", (db_util.TENANT,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging WHERE "
+                    "literal = 'redirect.contact_attempted' AND "
+                    "card_id = %s::uuid", (card_id,))
+                self.assertEqual(cur.fetchone()[0], 1,
+                                 "the advance double-sealed")
+
+    def test_handoff_confirmed_without_a_session_is_401(self):
+        """The M5a door's #9: the release route had no HTTP witness at
+        all. The gate is the cheapest and the most load-bearing."""
+        r = self.client.post(
+            f"/api/console/cards/{uuid.uuid4()}/handoff-confirmed",
+            json={"reason": "no session should reach the body"})
+        self.assertEqual(r.status_code, 401)
 
     def test_deflection_seal_survives_concurrency(self):
         # The leg-3 door's F1 (P2, reproduced): the check-then-insert

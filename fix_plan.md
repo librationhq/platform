@@ -15956,3 +15956,46 @@ one-meter ruling ((3, 0, True) — the flag's first in-suite consumer),
 supersession told in-docstring, the never-dispatched NULL pins deferred
 by name and verified untouched. Micro-doored CONFIRM (95 tests; delta =
 one test). Verdicts: door-m4-the-purse-2026-08-27.md.
+
+═══════════════════════════════════════════════════════════════════════
+M5a — THE RELEASE: the first emergency card can close (ruling ④)
+═══════════════════════════════════════════════════════════════════════
+§5.8's handoff sub-machine existed COMPLETE in the statespec and the
+store since 0002/0003 — and had no performers past `engaged`, so no
+emergency card in the platform's history had ever reached a terminal.
+Ruling ④ executed on both halves, pure wiring (no migration, no
+statespec change): the surface-confirmed deflection render IS the
+contact attempt (CAS engaged→contact_attempted + redirect.
+contact_attempted, machine-actor honest), and a NAMED human's console
+act — POST /cards/{id}/handoff-confirmed, reason bounded and required —
+releases the hold (CAS contact_attempted→handoff_confirmed +
+redirect.handoff_confirmed{by} sealed as the operator's own act,
+HUMAN-seated at the fold and in the actor census). THE FIRST EMERGENCY
+CARD EVER TO TERMINATE is a witness now: held → rendered(machine) →
+handed off(human) → closed_not_campus, a name at every step.
+
+DOORED: pass-1 REFUSE, the gravest catch of the campaign — the handoff
+seal's actor word ("operator") sat outside 0002's ratified vocabulary
+and the door DROVE the corpse live: the row QUARANTINED at the fold and
+the hold released with NO permanent record of who released an emergency
+hold, green across every tooth (the advance had zero assertions; the
+accept-leg fixture replaced actors). Cured: the ratified word, the
+THROUGH-THE-FOLD witness (staging is not the record; the CHAIN is), the
+advance pinned from both sides at the route, the refusal sentence that
+still denied the act's existence rewritten, model-edge bounds. Pass-2
+CONFIRM with the door re-driving its own repro: sealed 1, quarantined 0,
+the row in spine.events. Record:
+`evals/records/door-m5a-the-release-2026-08-28.md`.
+
+⟢ OWED, DOCKETED HERE (the app.py advance's comment points at this
+banner): (1) §5.8's own src promises contact_attempted "retrying on the
+seeded cadence/ladder — the wait is a named floor-4 clock member"; M5a
+ships ONE attempt under ruling ④'s "Auto-attempt" and NO floor-4 clock
+for a card parked at contact_attempted — the retry cadence and the clock
+member are OWED (the clock joins escalation.py's sweep the day its lane
+is ruled). (2) The per-card deflection_sealed dedup must become
+PER-ENGAGEMENT the day a reengage performer lands (REFINEMENT: "each
+engagement seals its own deflection"). (3) Cards sealed before M5a sit
+at `engaged` and heal only when the surface re-confirms — no backfill,
+said plainly. NEXT: M5b TRUTH-TELLING (the book deltas staged for his
+window-hour ratification, ruling ③) → the campaign brief → quiet hold.
