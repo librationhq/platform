@@ -30,11 +30,13 @@ the request body. `require_operator` is the dependency that enforces it — it
 reads ONLY the signed cookie and has no parameter a body could bind to, so a
 route that gets its operator from `Depends(require_operator)` cannot be handed
 a forged one. The OPEN READS are untouched: the T0 house posture (the
-queue, the ledger, the notices, the send-posture — all unauthenticated by
+queue, the notices, the send-posture — unauthenticated by
 declared design, §6 puts SSO in Phase 2) still answers; this guard gates the
 ACTING plane — and, since R3 (2026-08-12), the person-naming read
-(`/escalations`), and since C2-3 (2026-08-13) the card EXPORT, whose verbatim
-sealed payloads carry `member_ref` and the harmed roster.
+(`/escalations`), since C2-3 (2026-08-13) the card EXPORT (verbatim sealed
+payloads carry `member_ref` and the harmed roster), and since the reckoning's
+reporter-shield ruling (2026-08-27) the card LEDGER, whose entries carry the
+reporter's own `actor_ref`.
 
 **~~"A PERSON'S REF IS SERVED TO A WITNESSED SEAT OR TO NOBODY."~~ THAT
 SENTENCE STOOD HERE AND WAS FALSE — RETIRED 2026-08-21 (the re-door's WAVE-2
@@ -57,25 +59,27 @@ COOKIELESS, on main, at 4d41ebc:
                                              `fold.py`, served by
                                              `ledger.py:245`.
 
-So a caller with no session reads a card id off the open queue and gets a
-person's contact back from the open ledger, in two hops, today.
+So a caller with no session read a card id off the open queue and got a
+person's contact back from the open ledger, in two hops — the leak the
+reckoning found, and the founder ruled the ledger gated on 2026-08-27. The
+ledger line above is the measurement as it stood at 4d41ebc, kept so the
+correction meets a reader who remembers it.
 
-**WHAT IS TRUE INSTEAD, IN THE SCOPE THAT EARNED IT.** The C2-3 act closed
-the EXPORT: the sealed payloads verbatim — `member_ref` and the harmed
-roster — are served to a witnessed seat or to nobody. R3 closed
-`/escalations` on the same reason. Those two are the absolute, and the
-absolute is theirs.
+**WHAT IS TRUE INSTEAD, IN THE SCOPE THAT EARNED IT.** Three acts closed the
+person-naming reads: R3 (2026-08-12) `/escalations`, C2-3 (2026-08-13) the
+EXPORT (sealed payloads verbatim — `member_ref` and the harmed roster), and
+the reckoning's reporter-shield ruling (2026-08-27) the LEDGER (its entries'
+`actor_ref`, the reporter's own contact). All three are served to a witnessed
+seat or to nobody; that absolute is theirs.
 
-**THE LEDGER AND THE QUEUE ARE OPEN BY DECLARED POSTURE, NOT BY OVERSIGHT —
-AND WHETHER THEY STAY OPEN IS THE FOUNDER'S, NOT THIS MODULE'S.** T0's house
-posture is that the sibling reads stay open (§6; `console/escalation_read.py`
-records the same thing beside its own gate) and this repo is a sandbox on
-fictional data. Extending the C2-3 class to the ledger and the queue is a
-RULING about what a campus's open record costs a reporter, and it is on his
-plate with the measured path above. `test_console_ledger.py::
-test_the_LEDGER_SERVES_A_PERSONS_REF_WITH_NO_SESSION_TODAY` pins the posture
-as it actually is, so the day he rules it gated that witness is the event
-that has to be re-graded — never a quiet green.
+**THE QUEUE STAYS OPEN BY DECLARED POSTURE, NOT BY OVERSIGHT.** T0's house
+posture is that the queue stays open (§6; `console/escalation_read.py` records
+the same posture beside its own gate) and this repo is a sandbox on fictional
+data. The queue serves only `card_id` from `console.queue`, the shield's own
+projection (0015/0017) — never an `actor_ref` — so hop 1 of the retired
+measured path carries no identity. `test_console_ledger.py::
+test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY` is the event that
+re-graded the pin — loudly, never a quiet green.
 
 **HOW THE NEXT ARCS PLUG IN — AND BOTH HAVE NOW LANDED ON EXACTLY THIS
 SHAPE.** This arc built no act; withdraw-from-approved (safety fork #1),

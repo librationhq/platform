@@ -103,11 +103,12 @@ reads a card id off the open queue and a person's phone number off the open
 ledger. That is the declared posture and NOT this arc's departure, but a
 paragraph that says "the person-naming read is gated" without saying "and one
 open read names a person too" is the same half-truth this correction is
-retiring. Whether the ledger and the queue join the C2-3 class is the
-founder's, batched with the measured path; `api/session.py`'s docstring and
-`DESIGN.md` §11-A26 · CORRECTION carry the same measurement, and
-`test_console_ledger.py::test_the_LEDGER_SERVES_A_PERSONS_REF_WITH_NO_SESSION_TODAY`
-pins it so a posture change cannot land quietly.
+retiring. The LEDGER joined the C2-3 class on 2026-08-27 (the reckoning's
+reporter-shield ruling); the QUEUE stays open (it serves no `actor_ref`).
+`api/session.py`'s docstring and `DESIGN.md` §11-A26 · CORRECTION carry the
+same measurement, and
+`test_console_ledger.py::test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY`
+is the event that re-graded the pin, so the posture change did not land quietly.
 
 **The gate is the ROUTE's, not this function's, deliberately** — this stays
 a pure read that any worker or

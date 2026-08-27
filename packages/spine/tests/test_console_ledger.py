@@ -71,7 +71,8 @@ LEAK_TENANT = "00000000-0000-4000-8000-0000000000d4"
 OPEN_TENANT = "00000000-0000-4000-8000-0000000000d5"
 #: The reporter's own contact, in the fictional register (`555-01xx`), which is
 #: what `intake.py` writes into the sealed chain as the `report.received`
-#: actor — and what the open ledger route hands back today.
+#: actor — served to a witnessed seat, and refused (naming nobody) to a
+#: cookieless one since the ledger was gated 2026-08-27.
 REPORTER = "+15550142"
 #: The seeded sandbox password (migration 0092, documented there in the open).
 PW = "meridian-sandbox"
@@ -410,9 +411,10 @@ class ConsoleLedgerTest(unittest.TestCase):
     def test_both_card_ROUTES_refuse_FLAT_with_no_enumeration_oracle(self):
         """A fabricated id and a real-but-unsealed card get the SAME words.
 
-        The ledger is unauthenticated (the declared house posture, §6's SSO
-        still owed) and the export is GATED (C2-3) — and the flatness is owed
-        on both. A refusal that said "no such card" for one and "no events
+        Both card routes are GATED now — the ledger since 2026-08-27 (the
+        reckoning's reporter-shield ruling), the export since C2-3 — and the
+        flatness is owed on both. A refusal that said "no such card" for one
+        and "no events
         yet" for the other would let a caller walk the id space and learn
         which cards a campus holds — an enumeration oracle assembled out of
         two honest error messages. The gate narrows WHO may walk it; it does
@@ -608,41 +610,27 @@ class ConsoleLedgerTest(unittest.TestCase):
                          "behind the seat")
 
     # ── 7 · THE POSTURE AS IT ACTUALLY IS — pinned, not claimed ────────────
-    def test_the_LEDGER_SERVES_A_PERSONS_REF_WITH_NO_SESSION_TODAY(self):
-        """**THE RE-DOOR'S WAVE-2 F-01, PINNED RATHER THAN GATED — AND THE
-        DIRECTION OF THIS WITNESS IS THE WHOLE POINT.**
+    def test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY(self):
+        """**THE MOMENT, NAMED (founder ruling, 2026-08-27, the reckoning's
+        reporter-shield finding).** This was the pin that measured the leak:
+        `GET /api/console/cards/<card_id>/ledger` was UNGATED, and its entries
+        carry `actor.ref` — for `report.received` that actor IS THE REPORTER,
+        their own contact (written by `intake.py` as `_actor {type: human,
+        ref: reporter_ref}`, popped into `spine.events.actor_ref` by `fold.py`,
+        served by `ledger.py`). Two hops from the open queue, no cookie, a
+        person's phone number — a breach of E5.3 floor 2 (reporter identity is
+        never exposed to accused parties, vendors, or recipients).
 
-        `api/session.py` carried an ABSOLUTE — *"a person's ref is served to a
-        witnessed seat or to nobody"* — and `DESIGN.md` §11-A26 called it *"an
-        absolute across the router"*. Both were FALSE, measured cookieless on
-        main. This test is the measurement, kept:
+        The founder ruled the ledger GATED, extending the C2-3 / R3 gate from
+        the export route (its 401 twin is
+        `test_the_export_REFUSES_without_a_session_and_NAMES_NOBODY`). This is
+        the re-grade the pin promised: the cookieless ledger now REFUSES with
+        the acting-plane guard's own flat sentence, naming nobody.
 
-          1. `GET /api/console/queue` is UNGATED (`app.py`) and hands out
-             `card_id`s;
-          2. `GET /api/console/cards/<card_id>/ledger` is UNGATED
-             (`console_api.py`) and its entries carry `actor.ref` — and for
-             `report.received` that actor IS THE REPORTER, their own contact,
-             written by `intake.py` as `_actor {type: human, ref:
-             reporter_ref}`, popped into `spine.events.actor_ref` by `fold.py`
-             and served by `ledger.py`.
-
-        Two hops, no cookie, a person's phone number.
-
-        **THIS WITNESS DOES NOT SAY THAT IS RIGHT, AND IT MUST NOT BE READ AS
-        BLESSING IT.** The open sibling reads are the DECLARED T0 posture
-        (§6 — SSO is Phase 2; the campus is fictional and the repo is a
-        sandbox), and `console/escalation_read.py` records the same posture
-        beside its own gate. Extending the C2-3 class to the ledger and the
-        queue is a RULING about what an open record costs a reporter, it is on
-        the founder's plate with exactly the path above, and it is not this
-        module's to take.
-
-        **SO WHAT THIS PINS IS THE POSTURE, AND THE DAY IT CHANGES THIS TEST
-        IS THE EVENT.** If he rules the ledger gated, this goes RED — loudly,
-        naming the moment — and is re-graded into its 401 twin beside
-        `test_the_export_REFUSES_without_a_session_and_NAMES_NOBODY`. A silent
-        green through a posture change is the failure mode a record like this
-        exists to make impossible.
+        THE QUEUE STAYS OPEN and is the control: `console.queue` is the
+        shield's own projection (0015/0017) and serves no `actor.ref`, so hop
+        1 still holds and carries no identity. Only the ledger — the leak —
+        moved behind the seat.
         """
         from packages.spine.intake.intake import intake_report
         conn = psycopg.connect(db_util.DSN, autocommit=True)
@@ -686,15 +674,15 @@ class ConsoleLedgerTest(unittest.TestCase):
             "the shield's own projection and 0015/0017 exist so it cannot")
 
         ledger = self.client.get(f"/api/console/cards/{card}/ledger")
-        self.assertEqual(ledger.status_code, 200, ledger.text[:400])
-        refs = [e["actor_ref"] for e in ledger.json()["entries"]]
-        self.assertIn(
-            REPORTER, refs,
-            "the open ledger no longer serves the reporter's own contact to a "
-            "caller with no session. That is a POSTURE CHANGE, not a bug: if "
-            "the founder ruled the ledger gated, re-grade this witness into "
-            "its 401 twin and retire the T0 paragraph in `session.py` — do "
-            "not simply delete the assertion. Entries carried: " + repr(refs))
+        self.assertEqual(ledger.status_code, 401, ledger.text[:400])
+        self.assertIn("no witnessed session", ledger.json()["detail"],
+                      "the refusal is not the acting-plane guard's own flat "
+                      "sentence — a second refusal string here is a second "
+                      "contract to keep in sync (cf. the export's 401 twin)")
+        self.assertNotIn(
+            REPORTER, ledger.text,
+            "the 401 NAMED the reporter — the person-data this gate exists "
+            "for leaked through the refusal itself")
 
     def test_a_SIGNED_IN_seat_STILL_GETS_the_whole_sealed_proof(self):
         """THE POSITIVE CONTROL, and it is load-bearing: a route that refused

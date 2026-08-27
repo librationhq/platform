@@ -754,9 +754,23 @@ def console_readmit_quarantined(
 
 
 @router.get("/cards/{card_id}/ledger", response_model=CardLedger)
-def console_card_ledger(card_id: uuid.UUID) -> CardLedger:
+def console_card_ledger(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> CardLedger:
     """One card's sealed entries, and the condition of the chain beneath them
     (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
+
+    **BEHIND `require_operator` (founder ruling, 2026-08-27, the reckoning's
+    reporter-shield finding).** The entries carry `actor.ref`, and for
+    `report.received` that actor IS THE REPORTER — their own contact. An
+    ungated read handed the accused party a reporter's phone number two hops
+    from the open queue, breaching E5.3 floor 2 (reporter identity is never
+    exposed to accused parties, vendors, or recipients). Extending the C2-3 /
+    R3 gate from the export route to the ledger closes it; an operator is a
+    witnessed seat, not an accused party, so the floor is satisfied. The
+    queue stays open — `console.queue` is the shield's own projection and
+    serves no `actor.ref`.
 
     A READ. Nothing on this path can write an event; `spine.events` refuses
     UPDATE/DELETE/TRUNCATE at the trigger anyway (0002, `ENABLE ALWAYS`).
