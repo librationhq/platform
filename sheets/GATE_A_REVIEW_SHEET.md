@@ -239,9 +239,16 @@ such hour; this row is about the mind being PRESENT.
 - **The middle option inside the same tier:** a SMALLER dedicated model
   for the u1-class judgment steps (classification-shaped work measured
   answering in ~2–3 s of thinking) on one H100 — steady TTFT at ~$6–7/hr
-  business-hours (~$250–450/mo at pilot scale) — while K3 stays the
-  deep-reasoning route. A model change is a FORK (yours) and would ride
-  the ratification machinery.
+  business-hours — while K3 stays the deep-reasoning route. A model
+  change is a FORK (yours) and would ride the ratification machinery.
+  **~~"(~$250–450/mo at pilot scale)"~~ — CORRECTED 2026-08-27 (your
+  second-round ruling ④; the reckoning's economist caught the row failing
+  its own arithmetic): business-hours coverage is ~176 h/mo (8 h × 22
+  workdays), which at this row's own $6–7/hr is ≈ $1,060–1,230/mo. The
+  struck figure bought only 38–69 GPU-hours (~1.7–3.1 h/workday), and any
+  smaller-than-coverage footprint is scale-to-zero — the exact cold-start
+  disease this row exists to cure. The serverless default is unchanged
+  and the decision stays at this sitting, now on honest numbers.**
 
 **Decision shapes for the sitting:** (1) confirm K3 dedicated
 feasibility+price with Fireworks and decide on the number · (2) the

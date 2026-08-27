@@ -116,7 +116,12 @@ class DbProviderHealth:
                             "WHERE provider = %s",
                             (Json(outcomes), self.provider))
                         return
-                    bad = sum(1 for o, _ in outcomes if not o)
+                    # §5.1's latency half, the same law the in-memory
+                    # breaker carries (Movement 4): slow counts as bad.
+                    slow_ms = BREAKER["latency_to_open_ms"]
+                    bad = sum(1 for o, lat in outcomes
+                              if not o or (lat is not None
+                                           and lat >= slow_ms))
                     if bad / len(outcomes) >= BREAKER["error_rate_to_open"]:
                         # RE-STAMPED, not set-once (ProviderHealth line 262).
                         cur.execute(

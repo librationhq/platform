@@ -355,6 +355,7 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 input_refs: list[str], response: Any,
                 source_refs: list[str] | None = None,
                 tokens_in: int | None = None, tokens_out: int | None = None,
+                tokens_estimated: bool = False,
                 latency_ms: int | None = None,
                 leaves: dict[str, bool] | None = None,
                 provider: str | None = None,
@@ -421,14 +422,16 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
             cur.execute(
                 "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
                 "model_id, model_version, prompt_hash, input_refs, output, "
-                "confidence, tokens_in, tokens_out, latency_ms, source_refs, "
+                "confidence, tokens_in, tokens_out, tokens_estimated, "
+                "latency_ms, source_refs, "
                 "provider, model_served) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
-                "%s, %s) RETURNING run_id",
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+                "%s, %s, %s, %s) RETURNING run_id",
                 (tenant_id, card_id, step, model_id, model_version,
                  prompt_hash(prompt), json.dumps(input_refs),
                  json.dumps(body), confidence, tokens_in, tokens_out,
-                 latency_ms, json.dumps(refs), provider, model_served))
+                 tokens_estimated, latency_ms, json.dumps(refs), provider,
+                 model_served))
             run_id = cur.fetchone()[0]
             payload = {"step": step, "ai_run_id": str(run_id),
                        "model": {"id": model_id, "version": model_version},

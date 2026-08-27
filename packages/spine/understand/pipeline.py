@@ -64,6 +64,7 @@ from packages.spine.understand.contracts import (
 from packages.spine.pii import addresses_a_person, assert_no_person_data
 from packages.spine.understand.prompts import (
     campus_list, graph_release_in_force)
+from packages.spine.understand.provider import chars_in_events
 from packages.spine.understand.runs import Prompt, parse_response, record_step
 from packages.spine.understand.spend import spend_ceiling_reached
 from packages.spine.understand.taxonomy import load_release, routes_to_a_team
@@ -120,7 +121,7 @@ BUDGETS = {
     "min_candidate_gap": 0.15,
 }
 
-#: All four INVENTED — §5.1 mandates a "rolling error + latency window"
+#: All five INVENTED — §5.1 mandates a "rolling error + latency window"
 #: and names no numbers for it.
 BREAKER = {
     "window": 10,
@@ -131,6 +132,23 @@ BREAKER = {
     #: its clarify draft and its impact hypothesis.
     "min_samples": 4,
     "open_seconds": 30.0,
+    #: §5.1's OWN WORDS ARE "a provider health state (rolling error +
+    #: latency window) opens the circuit" — and until Movement 4 the
+    #: latency half was recorded on every outcome and read by NOTHING
+    #: (the reckoning's economist: a provider serving every call
+    #: successfully but glacially never opened the circuit and burned
+    #: 3-4x spend with no operator signal). A call slower than this
+    #: threshold counts toward opening exactly as an error does, over the
+    #: same window, floor and rate. 20s is INVENTED-DISCLOSED awaiting
+    #: his number — the checkable ground (the M4 door re-cited this: the
+    #: first cut said "D-137 measurements", whose record carries no
+    #: latency figures): `evals/records/the-62-2026-08-25-fire2-airuns.csv`
+    #: measures a healthy completion at 8,845 ms and a degraded one at
+    #: 18,450 ms, and fix_plan's D-137 section records router TTFT swings
+    #: to 21-23 s. The 30s hard cap is the per-call backstop §5.1 says
+    #: must never be the detection mechanism — his window-hour numbers
+    #: supersede.
+    "latency_to_open_ms": 20000.0,
     #: THE PROBE LEASE. A half-open probe (`DbProviderHealth.admit`) marks
     #: `probing=true` before the wire call; only `record`/`release_probe`
     #: clear it. If the process that took the probe DIES mid-call (deploy,
@@ -270,6 +288,15 @@ class _Slot:
     #: fake and for a provider that echoed nothing — which seals NULL, never
     #: the requested id copied across.
     model_served: str | None = None
+    #: H5 (Movement 4): the raw material for a TERMINATED call's estimate.
+    #: `prompt_chars` is stamped at dispatch (the input we certainly paid
+    #: for); `out_chars` is what the wire delivered before a truncation
+    #: (counted by `provider.chars_in_events`, which owns frame shapes).
+    #: The seal loop materializes these into flagged token estimates ONLY
+    #: when the provider reported no usage — a vendor-actual count always
+    #: wins.
+    prompt_chars: int = 0
+    out_chars: int = 0
     exc: BaseException | None = None
 
 
@@ -287,6 +314,7 @@ def _spawn(call, step: str, prompt: str, slot: _Slot) -> None:
 
 def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
     slot.dispatched.set()
+    slot.prompt_chars = len(prompt)  # H5: the input we certainly paid for
 
     def on_progress() -> None:
         now = time.monotonic()
@@ -313,6 +341,14 @@ def _run_step(call, step: str, prompt: str, slot: _Slot) -> None:
             slot.result = result
     except BaseException as exc:            # noqa: BLE001 — recorded, not swallowed
         slot.exc = exc
+        # H5: a truncated stream DELIVERED text before it died — count it
+        # where the frame shapes are known, so the estimate prices what
+        # actually crossed the wire.
+        if isinstance(exc, StreamTruncated):
+            try:
+                slot.out_chars = chars_in_events(exc.events)
+            except Exception:   # noqa: BLE001 — an estimate must not kill
+                slot.out_chars = 0   # the recording of the failure itself
     finally:
         slot.done_at = time.monotonic()
         slot.done.set()
@@ -376,7 +412,15 @@ class ProviderHealth:
             self.probing = False
             if len(self.outcomes) < min(BREAKER["min_samples"], window):
                 return
-            rate = (sum(1 for o, _ in self.outcomes if not o)
+            # §5.1's OWN WORDS: "rolling error + LATENCY window" — a call
+            # slower than the threshold counts toward opening exactly as
+            # an error does. The latencies were recorded on every outcome
+            # and read by NOTHING until Movement 4 (the reckoning's
+            # economist: a glacial-but-successful provider never opened
+            # the circuit and burned 3-4x spend with no signal).
+            slow_ms = BREAKER["latency_to_open_ms"]
+            rate = (sum(1 for o, lat in self.outcomes
+                        if not o or (lat is not None and lat >= slow_ms))
                     / len(self.outcomes))
             if rate >= BREAKER["error_rate_to_open"]:
                 # RE-STAMPED, NOT SET-ONCE. Guarding this with `if
@@ -1710,11 +1754,47 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
             # read out reaches `ai_runs` here.
             slot = pending.get(step)
             served = slot.model_served if slot else None
+            # H5 (ruling ②: ONE METER, ESTIMATES FLAGGED). A dispatched
+            # step whose provider reported no usage was TERMINATED — by
+            # our budget, a truncation, or a provider error — and the
+            # vendor billed its input plus whatever crossed the wire.
+            # Sealing NULL priced that traffic at $0.00, so the ceiling
+            # undercounted in exactly the storm hours it exists for. The
+            # estimate: chars/4 for the input we certainly sent, chars/4
+            # for the ANSWER text that reached us — which is counted ONLY
+            # on a truncation (StreamTruncated carries its frames). TWO
+            # residuals, both under-counts, both named: the server-side
+            # reasoning a cut call generated unseen (0117's header), and
+            # the frames a hard-timeout ABORT saw but the client discards
+            # at the raise (CallAborted carries no events — fire2's u2
+            # had deltas flowing at 18.4s and they are not in this
+            # estimate). A vendor-actual count always wins; only its
+            # absence estimates.
+            #
+            # AND THE BRANCH IS WIDER THAN "TERMINATED", disclosed (the
+            # door's #4): a bare-output FAKE call and a completed real
+            # call whose stream carried no usage frames also land here —
+            # witness ledgers gain flagged noise-scale estimates
+            # (~prompt/4 tokens), filterable by the flag, priced honestly
+            # rather than $0.00.
+            #
+            # A nanosecond sliver (the door's #7): an expired-but-alive
+            # thread completing between these two attribute reads can
+            # tear actual-in/NULL-out sealing unflagged — disclosed
+            # rather than locked; the flag stays true of the sealed
+            # values and no money direction survives the window.
+            tin = slot.tokens_in if slot else None
+            tout = slot.tokens_out if slot else None
+            testim = False
+            if slot is not None and slot.dispatched.is_set() and tin is None:
+                tin = max(1, slot.prompt_chars // 4)
+                tout = slot.out_chars // 4
+                testim = True
             claims[step] = _seal(
                 conn, tenant_id, card_id, step, output, built, input_refs,
                 model_for, latency, leaves, taxonomy_release,
-                tokens_in=(slot.tokens_in if slot else None),
-                tokens_out=(slot.tokens_out if slot else None),
+                tokens_in=tin, tokens_out=tout,
+                tokens_estimated=testim,
                 provider=provider, model_served=served)
             # Q-40's mismatch, MEASURED HERE against the very id `_seal`
             # sealed — `model_for(step)` is what the call was built with
@@ -1772,8 +1852,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
 
 def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
           model_for, latency, leaves, taxonomy_release,
-          tokens_in=None, tokens_out=None, provider=None,
-          model_served=None):
+          tokens_in=None, tokens_out=None, tokens_estimated=False,
+          provider=None, model_served=None):
     """`built` is the prompt this pass ACTUALLY sent (or would have) —
     never the caller's source, which may be a callable that has to be
     asked. The hash sealed into an unerasable row must be of the string
@@ -1798,7 +1878,8 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
         model_id=model_id, model_version=model_version,
         prompt=built[step], input_refs=step_inputs,
         source_refs=input_refs, response=response, latency_ms=latency,
-        tokens_in=tokens_in, tokens_out=tokens_out, leaves=leaves,
+        tokens_in=tokens_in, tokens_out=tokens_out,
+        tokens_estimated=tokens_estimated, leaves=leaves,
         provider=provider, model_served=model_served)
     return out
 

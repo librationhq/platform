@@ -8,6 +8,19 @@ that can drift. This module only READS it, prices it by the seeded rates on
 the `ai_spend_ceiling` policy row (0080), and answers one question: has
 this tenant's calendar-month spend reached the ratified ceiling?
 
+**AND SINCE 0117 THE SUM INCLUDES THE STORM (H5, the founder's one-meter
+ruling).** ~~"an abstained run records no tokens"~~ — that sentence made
+this meter blind to every call the runner or client TERMINATED: the vendor
+billed the input and everything generated up to the cut, and the ledger
+priced it $0.00 — an undercount in exactly the storm hours a ceiling
+exists for (measured: the-62 fire2, 15 of 17 rows NULL mid-reasoning). A
+terminated call now seals best-available tokens — vendor-actual where a
+usage frame arrived, an input+received-output estimate where cut — with
+`tokens_estimated = true` on the row, so the SUM below prices them with no
+change of its own. "Estimated" is a truth an auditor can filter;
+NULL-priced-as-$0 was a lie. The named residual: server-side reasoning a
+cut call generated unseen stays an under-count (0117's header).
+
 **The breaker trips to an ABSTAIN, never a silent stop.** `_run_pass` asks
 `spend_ceiling_reached` BEFORE any model call; over the ceiling, the whole
 pass abstains in front of a named human (route → `triage_review`), exactly
@@ -134,8 +147,12 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     reads EVERY tenant's rows through `ai_runs`' FORCE'd policy — a
     cross-tenant sum that would gate the wrong campus. RLS stays a second
     fence under `spine_app`; this filter is the first. `coalesce(...,0)`
-    turns 'no rows' and 'all-NULL tokens' (an abstained run records no
-    tokens) into `0`, never NULL."""
+    turns 'no rows' and 'all-NULL tokens' into `0`, never NULL.
+    ~~"(an abstained run records no tokens)"~~ — RETIRED 2026-08-27 (H5):
+    a TERMINATED run now records best-available tokens with
+    `tokens_estimated = true` (0117), so the storm is priced; a NULL here
+    is only the never-dispatched/skipped class the ceiling truly owes
+    nothing for."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT coalesce(sum("

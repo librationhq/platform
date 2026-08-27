@@ -768,6 +768,31 @@ class PipelineTest(unittest.TestCase):
                         "the card waited on the 30s BACKSTOP — the "
                         "backstop is never the detection mechanism")
 
+    def test_a_GLACIAL_but_successful_provider_OPENS_the_breaker(self):
+        """**§5.1's OWN WORDS — "rolling error + LATENCY window" — made
+        true at last (Movement 4).** Every latency was recorded and read
+        by NOTHING: a provider serving every call successfully but
+        glacially never opened the circuit and burned 3-4x spend with no
+        operator signal (the reckoning's economist; the checkable ground is
+        the fire2 CSV — healthy 8,845 ms vs degraded 18,450 ms — and
+        fix_plan's recorded 21-23 s TTFT swings).
+        RED-first: pre-change, ten slow successes leave the breaker
+        CLOSED and the first assertion fails."""
+        health = P.ProviderHealth()
+        for _ in range(P.BREAKER["window"]):
+            health.record(True, 25_000)   # success — but glacial
+        self.assertTrue(
+            health.is_open,
+            "ten successful-but-25s calls left the circuit CLOSED — the "
+            "latency half of §5.1's sentence is still decoration")
+        fast = P.ProviderHealth()
+        for _ in range(P.BREAKER["window"]):
+            fast.record(True, 2_000)      # success, healthy speed
+        self.assertFalse(
+            fast.is_open,
+            "healthy-speed successes opened the circuit — a latency arm "
+            "that indicts a healthy provider is an arm that gets removed")
+
     def test_the_breaker_opens_and_later_steps_are_SKIPPED_not_silent(self):
         # §5.1: "breaker open ⇒ U-steps are skipped immediately." A
         # skipped step is still SEALED, so the record says what the

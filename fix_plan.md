@@ -15919,3 +15919,40 @@ ruled decision. Micro-doored CONFIRM (the runtime IS the assignment
 machine; the family enumeration verified complete by a wider-spelling
 sweep; 69 tests OK). The record's addendum attribution is corrected in
 place. Verdicts: door-m3-the-floor-2026-08-27.md.
+
+═══════════════════════════════════════════════════════════════════════
+M4 — THE PURSE: the meter tells the truth (Movement 4, rulings ①②④)
+═══════════════════════════════════════════════════════════════════════
+H5 CLOSED per the one-meter ruling: every TERMINATED call now seals
+best-available tokens — vendor-actual where a usage frame arrived, a
+FLAGGED chars/4 estimate where cut (0117's `tokens_estimated` +
+estimated⇒tokens CHECK) — so the storm the ceiling exists for is priced
+instead of $0.00 (the measured blindness: fire2, 15/17 rows NULL
+mid-reasoning). The ceiling carries HIS FRESH WORD as version 3 ($200 —
+his at card 7, re-affirmed with the cliff arithmetic in 0117's header —
+plus the MANDATORY Gate-B re-ratification); the wire-tier sheet row is
+corrected on its own numbers (≈$1,060–1,230/mo business-hours, ruling
+④); and BOTH breakers finally read the latency half of §5.1's own
+sentence (slow counts as bad; 20000 ms INVENTED-DISCLOSED on checkable
+fire2/fix_plan ground; his window-hour numbers supersede).
+
+DOORED: pass-1 REFUSE — the delivered-output counter was DEAD CODE
+GREEN (StreamTruncated carries STRINGS; the helper skipped non-dicts;
+four prose sites claimed counting that never happened; zero tests — the
+campaign's false-green class, in the meter itself) and 0117's header
+carried a false version word in a file titled the-meter-tells-the-truth.
+Cured (json-parse + the corpse told in the function's own docstring +
+the door's demanded witness: 400 delivered chars pinned to 100 estimated
+tokens, RED against the corpse; the version chain 0080 v1 → 0082 card-7
+v2 → 0117 v3 named in-file) → pass-2 CONFIRM on the door's own
+fresh-container run, 117 tests through all 117 migrations. Record:
+`evals/records/door-m4-the-purse-2026-08-27.md`.
+
+⟢ **CORRECTION (M4, 2026-08-27): THE THIRD SENTINEL-REWRITE.** The M4
+landing's RED was test_provider's bare-dict pin holding the pre-H5 world
+verbatim — the door's own breadth-disclosure (finding #4) witnessed by
+the one test that pinned the old behavior. Rewritten to DEMAND the
+one-meter ruling ((3, 0, True) — the flag's first in-suite consumer),
+supersession told in-docstring, the never-dispatched NULL pins deferred
+by name and verified untouched. Micro-doored CONFIRM (95 tests; delta =
+one test). Verdicts: door-m4-the-purse-2026-08-27.md.
