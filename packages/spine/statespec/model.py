@@ -333,6 +333,42 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         lambda s: _set(s, stale_pending=True),
     ))
     add(Action(
+        # **Q-18 ② RULED (THE THIRTEENTH COUNCIL, 2026-08-27): a NEW action
+        # beside `stale_escalate` carries the already-ratified
+        # `assign.stale_escalated`** — preserving this map's one-literal-per-
+        # action invariant (measured then: zero multi-literal entries) over
+        # widening `stale_escalate` into its first multi-literal entry. The
+        # ASSIGNMENT clock: an owner was assigned and the acknowledgment
+        # never came, so the assignment sub-machine's silence — the exact
+        # delay §5.4 says must never become a quiet veto — escalates on the
+        # same axis. ACTIVE only: `resolve` tracks open at `owner_assigned`,
+        # so an unacknowledged assignment is an ACTIVE card's fact.
+        "assign_stale",
+        "§5.4/Q-18 ②: an assignment unacknowledged past its clock seals "
+        "assign.stale_escalated — event + waiting-task on the escalation "
+        "axis; NO state change on any other axis",
+        lambda s: not s.stale_pending and s.base is Base.ACTIVE,
+        lambda s: _set(s, stale_pending=True),
+    ))
+    add(Action(
+        # The THIRD orphan literal's carrier, by the SAME ruling's logic —
+        # Q-18's own de-dup (fix_plan, 2026-08-04) declared the waiting-
+        # class clocks "the same question as Q-18 ②, not a new one. The
+        # same blocker twice is one blocker." His ② answer (a new action
+        # per literal) therefore carries `notice.stale_escalated` too: the
+        # APPROVAL clock, floor 4's operative clause — "approval delay
+        # cannot become a quiet veto: guidance blocked beyond the policy
+        # SLA forces a visible, logged escalation." A draft notice exists
+        # only on an ACTIVE card (drafted after routing), so the base
+        # guard matches assign_stale's.
+        "notice_stale",
+        "E5.3 floor 4: a draft notice unapproved past the policy SLA seals "
+        "notice.stale_escalated — event + waiting-task on the escalation "
+        "axis; NO state change on any other axis",
+        lambda s: not s.stale_pending and s.base is Base.ACTIVE,
+        lambda s: _set(s, stale_pending=True),
+    ))
+    add(Action(
         "stale_resolved", "the escalation task closes (operator answered the clock)",
         lambda s: s.stale_pending,
         lambda s: _set(s, stale_pending=False),
@@ -658,6 +694,8 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "reterminalize": ("card.reterminalized",),
     "reopen_verdict_error": ("card.reterminalized",),
     "stale_escalate": ("report.stale_escalated",),
+    "assign_stale": ("assign.stale_escalated",),   # Q-18 ② (ruled 2026-08-27)
+    "notice_stale": ("notice.stale_escalated",),   # floor 4's approval clock
     # seal_proof left PROPOSED_LITERALS at the 2026-08-09 mirror-sync:
     # card.proof_finalized was already a sealed 0002 literal, so the action
     # maps REAL — the map's own totality test forced this seat.

@@ -2190,6 +2190,58 @@ def main() -> int:
               "guard ungated (false) — the widened §5.1a(iv) law holds "
               "live")
 
+        # ── 0115: the clock over waiting (floor 4's engine) ──
+        # THREE re-witnesses. (1) The widened typed CHECK is still a
+        # constraint on BOTH new arms, in both failure shapes — a
+        # mistyped value and a typo'd key (0068's NULL-admits lesson).
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('approval_escalation',"
+             " '{\"urgent_minutes\": \"soon\", \"routine_minutes\": 240}',"
+             " 'probe', '2026-08-27');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, ratified_by,"
+             " ratified_at) VALUES ('waiting_card_escalation',"
+             " '{\"minute\": 240}', 'probe', '2026-08-27');",
+             user="postgres", expect_fail=True,
+             named="send_policy_value_is_typed")
+        # (2) stale_blocks_terminals: a card carrying an OPEN escalation
+        # cannot reach any terminal — floor 4's wall, at the store.
+        SP1 = "00000000-0000-4000-8000-000000000115"
+        psql(f"INSERT INTO spine.cards (tenant_id, card_id, base, "
+             f"stale_pending) VALUES ('{TENANT}', '{SP1}', "
+             "'triage_review', true);", tenant=TENANT)
+        psql(f"UPDATE spine.cards SET base = 'closed_not_campus' "
+             f"WHERE tenant_id = '{TENANT}' AND card_id = '{SP1}';",
+             tenant=TENANT, expect_fail=True,
+             named="stale_blocks_terminals")
+        # ...and answering the clock frees it: the same terminal write
+        # succeeds once stale_pending clears (the law blocks the QUIET
+        # veto, never the answered one).
+        psql(f"UPDATE spine.cards SET stale_pending = false "
+             f"WHERE tenant_id = '{TENANT}' AND card_id = '{SP1}';",
+             tenant=TENANT)
+        psql(f"UPDATE spine.cards SET base = 'closed_not_campus' "
+             f"WHERE tenant_id = '{TENANT}' AND card_id = '{SP1}';",
+             tenant=TENANT)
+        # (3) a resolution is NAMED and REASONED, all-or-none: a
+        # resolved_at with no resolver, and one with no note, both die.
+        psql("INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+             f"kind, resolved_at) VALUES ('{TENANT}', '{SP1}', "
+             "'probe', now());",
+             tenant=TENANT, expect_fail=True,
+             named="escalation_resolution_is_named")
+        psql("INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+             f"kind, resolved_at, resolved_by) VALUES ('{TENANT}', "
+             "'" + SP1 + "', 'probe', now(), 'dean-probe');",
+             tenant=TENANT, expect_fail=True,
+             named="escalation_resolution_is_named")
+        print("• 0115: the widened policy CHECK refuses both new arms both "
+              "ways · a stale card cannot close until the clock is "
+              "answered (and closes cleanly after) · a resolution is "
+              "named and reasoned all-or-none — floor 4's engine holds "
+              "live")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

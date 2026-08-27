@@ -1013,7 +1013,10 @@ class LivingLoop(unittest.TestCase):
              # sibling. Its place in this list is the whole assertion —
              # an organ added without landing here would be an organ a
              # stopping worker could still start.
-             "ratified"],
+             "ratified",
+             # organ 7 (2026-08-27): floor 4's clock over waiting — last,
+             # because it measures what the beat's own organs left waiting.
+             "stale"],
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
 

@@ -502,25 +502,33 @@ class AssignmentSchema(unittest.TestCase):
                              "the write path sealed something — if a "
                              "literal was ratified, map it in REFINEMENT "
                              "and rewrite this witness to demand it")
-        # …and the three ratified assign literals are still mapped to no
-        # action, which is why the escalation is blocked and not merely
-        # unwritten.
-        # …and the three ratified assign literals reach no action.
-        # THE COMMENT USED TO SAY THIS AND THE CODE NEVER ASSERTED IT — a
-        # door mapped the literal in REFINEMENT and the witness stayed
-        # green. (The count check below is near-vacuous on its own:
-        # `literal` is a PRIMARY KEY on an insert-only table, so it can
-        # only be 0 or 1. It is kept as the anchor that the literal still
-        # exists at all.)
+        # **THE SENTINEL FIRED AND WAS REWRITTEN, exactly as it demanded
+        # (2026-08-27, the M2 landing gate).** This block used to assert
+        # all THREE assign literals unmapped; THE THIRTEENTH COUNCIL's
+        # Q-18 ② execution mapped `assign.stale_escalated` to the NEW
+        # `assign_stale` action, the gate went RED here, and the message
+        # said "rewrite this witness to demand it." So it demands it:
         from packages.spine.statespec.model import REFINEMENT
+        self.assertEqual(
+            REFINEMENT.get("assign_stale"), ("assign.stale_escalated",),
+            "Q-18 ②'s ruled carrier is gone or widened — the NEW action "
+            "carries exactly this one literal (the one-literal-per-action "
+            "invariant the ruling chose over widening stale_escalate)")
+        # …while the OTHER TWO stay unmapped, and THAT remains the known
+        # gap this witness holds open: their sealing is the write path's
+        # (assign_card/acknowledge staging their own events), which is
+        # still unbuilt — as is the assignment-clock SWEEP arm, which
+        # escalation.py declines to run over a table nothing populates
+        # ("a calm campus over an empty table is the most dangerous
+        # possible lie"). When the write path seals, BOTH assertions
+        # above and below change together.
         mapped = {lit for lits in REFINEMENT.values() for lit in lits}
-        for lit in ("assign.stale_escalated", "assign.assigned",
-                    "assign.acknowledged"):
+        for lit in ("assign.assigned", "assign.acknowledged"):
             self.assertNotIn(
                 lit, mapped,
-                f"{lit} is now mapped to an action — the machinery is "
-                "arriving, so BUILD the seal and rewrite this witness "
-                "to demand it")
+                f"{lit} is now mapped to an action — the write-path seal "
+                "is arriving, so BUILD it and rewrite this witness to "
+                "demand it")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_literals WHERE "
                         "literal = 'assign.stale_escalated'")

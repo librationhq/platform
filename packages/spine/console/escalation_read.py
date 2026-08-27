@@ -109,6 +109,9 @@ reporter-shield ruling); the QUEUE stays open (it serves no `actor_ref`).
 same measurement, and
 `test_console_ledger.py::test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY`
 is the event that re-graded the pin, so the posture change did not land quietly.
+And `/stale` — floor 4's waiting-lane read (2026-08-27, a SEPARATE surface from
+this module's last-inch lane, two names for two tables) — was born gated beside
+its acting sibling, making the gated reads SIX.
 
 **The gate is the ROUTE's, not this function's, deliberately** — this stays
 a pure read that any worker or
