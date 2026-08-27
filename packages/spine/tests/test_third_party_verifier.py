@@ -199,6 +199,43 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("RED [coverage]", r.stdout)
 
+    # ── THE HEAD PIN (D-141): the skeptic pins the head like the CA ────
+    def _true_head_arg(self, delta=0):
+        import base64 as b
+        with open(self.bundle) as f:
+            obj = json.load(f)
+        tip = max(obj["events"], key=lambda e: e["seq"])
+        rh_hex = b.b64decode(tip["row_hash"]).hex()
+        return f"{tip['seq'] + delta}:{rh_hex}"
+
+    def _run_head(self, head_arg):
+        return subprocess.run(
+            [sys.executable, VERIFIER, self.bundle, "--ca", self.ca_path,
+             "--head", head_arg], capture_output=True, text=True, timeout=120)
+
+    def test_a_pinned_head_that_MATCHES_the_chain_is_GREEN(self):
+        r = self._run_head(self._true_head_arg())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("head pinned and reached", r.stdout)
+
+    def test_a_pinned_head_NOT_REACHED_is_refused_as_truncation(self):
+        # pin a head one seq PAST the true head: the bundle cannot reach it
+        # — exactly the shape a deleted trailing card produces.
+        r = self._run_head(self._true_head_arg(delta=1))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("RED [truncation]", r.stdout)
+
+    def test_a_MALFORMED_seq_range_is_UNUSABLE_not_a_crash(self):
+        """The tool's F-1 contract: ONE verdict line, never a stack-trace.
+        A hostile seq_from that D-141's digest step would choke on must be
+        UNUSABLE (exit 2), not a traceback."""
+        def m(o):
+            o["checkpoints"][0]["seq_from"] = "not-a-number"
+        r = self._run(self._tampered(m, "t_badseq.json"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("UNUSABLE", r.stdout)
+        self.assertNotIn("Traceback", r.stdout + r.stderr)
+
     # ── ONLY THEN, THE PASS ───────────────────────────────────────────
     def test_z_the_UNTAMPERED_bundle_is_GREEN(self):
         r = self._run(self.bundle)

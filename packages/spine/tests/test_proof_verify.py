@@ -166,12 +166,21 @@ class ProofVerify(unittest.TestCase):
                         "spine.card_merkle WHERE tenant_id = %s", (TENANT,))
             card_merkle = [{"card_id": str(c), "event_id": str(e),
                             "leaf_hash": bytes(le)} for c, e, le in cur.fetchall()]
-            cur.execute("SELECT root_hash, tsa1_ref FROM spine.checkpoints "
-                        "WHERE tenant_id = %s", (TENANT,))
-            checkpoints = [{"root_hash": bytes(r), "tsa1_ref": t}
-                           for r, t in cur.fetchall()]
+            cur.execute("SELECT root_hash, tsa1_ref, seq_from, seq_to FROM "
+                        "spine.checkpoints WHERE tenant_id = %s", (TENANT,))
+            checkpoints = [{"root_hash": bytes(r), "tsa1_ref": t,
+                            "seq_from": sf, "seq_to": st}
+                           for r, t, sf, st in cur.fetchall()]
         return {"events": events, "card_merkle": card_merkle,
                 "checkpoints": checkpoints}
+
+    def _head(self, export):
+        """The pinned head a skeptic obtains out of band (D-141): the
+        highest-seq event's seq + row_hash. Bound by the chain, so it is
+        unforgeable; the verifier refuses any bundle that does not reach
+        it."""
+        tip = max(export["events"], key=lambda e: e["seq"])
+        return {"seq": tip["seq"], "row_hash": tip["row_hash"]}
 
     def test_a_MID_CHAIN_WINDOW_cannot_prove_its_own_prefix(self):
         """**THE GENESIS-ROOTING LEG, WHICH THE MODULE CLAIMS IN TWO
@@ -306,6 +315,66 @@ class ProofVerify(unittest.TestCase):
                       "the chain refused the window without naming WHY — a "
                       "skeptic cannot tell an omitted card from a tampered "
                       "hash")
+
+    # ── D-141 / THE RECKONING'S BLOCKER: tail-truncation and the head ──
+    def _two_card_export(self):
+        export = self._build_export()
+        if len({e["card_id"] for e in export["events"] if e["card_id"]}) < 2:
+            export = self._build_export()  # a SECOND anchored card
+        return export
+
+    def _drop_tail_card(self, export):
+        by_seq = sorted(export["events"], key=lambda e: e["seq"])
+        tail = by_seq[-1]["card_id"]
+        self.assertNotEqual(tail, by_seq[0]["card_id"], "need two cards")
+        w = copy.deepcopy(export)
+        w["events"] = [e for e in w["events"] if e["card_id"] != tail]
+        w["card_merkle"] = [m for m in w["card_merkle"] if m["card_id"] != tail]
+        return w
+
+    def test_a_TAIL_card_drop_WITH_the_head_pinned_is_REFUSED(self):
+        """A whole TRAILING card deleted leaves a validly genesis-rooted
+        prefix — the chain cannot tell it from the complete record, the
+        PINNED HEAD can. RED-first (pre-D-141): this verified ok=True,
+        `failed_layer=None` (the reckoning nailed it live 2026-08-27)."""
+        export = self._two_card_export()
+        head = self._head(export)  # the TRUE head, pinned out of band
+        self.assertTrue(verify_export(export, trusted_ca_pem=self.trusted_ca,
+                                      expected_head=head).ok)
+        window = self._drop_tail_card(export)
+        r = verify_export(window, trusted_ca_pem=self.trusted_ca,
+                          expected_head=head)
+        self.assertEqual(r.failed_layer, "truncation",
+                         f"a deleted trailing card verified under a pinned "
+                         f"head (got {r.failed_layer}/{r.detail})")
+
+    def test_a_TAIL_card_drop_with_NO_pin_passes_but_SAYS_SO(self):
+        """The honest limit (the founder's ruling): without a pinned head a
+        self-contained bundle CANNOT detect its own tail-truncation, so it
+        passes — but the verdict names the gap and never claims a
+        completeness it cannot prove."""
+        window = self._drop_tail_card(self._two_card_export())
+        r = verify_export(window, trusted_ca_pem=self.trusted_ca)  # no pin
+        self.assertTrue(r.ok, r.detail)
+        self.assertIn("HEAD NOT PINNED", r.detail)
+
+    def test_the_signed_seq_range_is_unforgeable(self):
+        """The token signs the root BOUND to its seq range (D-141), so
+        relabelling seq_to in the bundle makes the token refuse — the head
+        cannot be up-claimed."""
+        e = copy.deepcopy(self._build_export())
+        e["checkpoints"][0]["seq_to"] = e["checkpoints"][0]["seq_to"] + 1000
+        r = verify_export(e, trusted_ca_pem=self.trusted_ca)
+        self.assertEqual(r.failed_layer, "timestamp",
+                         f"a relabelled seq range verified (got "
+                         f"{r.failed_layer}/{r.detail})")
+
+    def test_the_honest_export_WITH_the_head_pinned_is_GREEN(self):
+        export = self._build_export()
+        r = verify_export(export, trusted_ca_pem=self.trusted_ca,
+                          expected_head=self._head(export))
+        self.assertTrue(r.ok, r.detail)
+        self.assertIn("head pinned and reached", r.detail)
 
     def test_an_export_of_ONLY_SYSTEM_EVENTS_says_it_ANCHORS_NOTHING(self):
         """**THE `if not verified_cards` FLOOR, WHICH I WRONGLY CALLED

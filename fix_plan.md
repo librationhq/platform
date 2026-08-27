@@ -15565,3 +15565,36 @@ PROOF YOU DID NOT RUN — has a second half I had not been honouring:
 > production checkpoints anchor to Sectigo.
 
 ⟢ **CORRECTION (D-140, 2026-08-27): the timestamp witness was probabilistic — CI proved it.** Shard 4 of PR #45's CI failed `test_a_TIMESTAMP_tamper_is_refused_by_name`: the byte-flip at `len//2` of the DER landed in slack bytes on the CI runner's freshly-generated TSA layout and openssl still verified (exit 0 where 1 was law). The cure replaces corruption with the real attack — a VALID token minted by the same fixture TSA over `sha256(b"the forged history")`, refused by imprint mismatch on BOTH verifier paths (openssl's own check on path one; the verifier's own root-vs-imprint byte-compare on the ESS fallback). Deterministic on every openssl, every layout. Micro-doored by a fresh agent (the D-140 door did not survive compaction): **CONFIRM, nothing blocking**; verdict appended to `evals/records/door-d140-2026-08-27.md` before this block. Docketed non-blocking: bare `assertEqual` diagnostics on the chain/merkle/unanchored legs — later sweep. 7/7 legs green (`d140-cure-witness.txt`).
+
+═══════════════════════════════════════════════════════════════════════
+D-141 — THE HEAD COMMITMENT: the reckoning's BLOCKER, closed
+═══════════════════════════════════════════════════════════════════════
+THE FULL-BODY RECKONING (2026-08-27, founder's charge) put the whole
+platform on trial — 7 adversarial lenses + refutation — and drew a BLOCKER
+plus 8 HIGH. The BLOCKER, live-confirmed: the proof loop D-140 shipped as
+"provable by anyone" TAIL-TRUNCATES. Drop a whole trailing card (a named
+human's approval + a later correction) and `verify_export` prints GREEN —
+genesis-rooting binds the chain's PREFIX, nothing bound its head. Artifact:
+`evals/records/reckoning-blocker-taildrop-2026-08-27.txt`.
+
+Founder ruled the fix shape (council, "pin the head, like the CA"): the
+producer signs a checkpoint digest `sha256(root ‖ seq_from ‖ seq_to)` so an
+up-claim on the head is unforgeable; both verifiers verify over that digest
+and accept an out-of-band pinned head (`expected_head` / `--head`). A deleted
+trailing card is refused at a new `truncation` layer when the head is pinned;
+with no pin the verdict passes but prints `HEAD NOT PINNED`, never claiming a
+completeness a self-contained bundle cannot prove (his accepted honest limit).
+No migration (seq_from/seq_to already on the checkpoint); v2-only. Both
+overclaiming READMEs corrected. 41+ proof-touching tests green; 6 new
+regression tests (4 in-house + 2 standalone `--head`).
+
+DOORED: main door CONFIRM (no blocking), two non-blocking findings CURED
+(standalone UNUSABLE-not-crash on malformed seq range; anchor param rename),
+micro-door CONFIRM on the cures. Verdicts: `evals/records/door-d141-2026-08-27.md`.
+
+⟢ Sequenced under the founder's "Remediate first" ruling. STILL OWED (his
+track, the §22 seal act): the .env→.gitignore custody row (funded key), the
+oracle SUCCESS_CMD/SPINE_TESTS_ROOT knobs, the §18 anchor pin. STILL OWED
+(my track, next): reporter-shield GET gating, floor-4 minimal fail-loud,
+probe-latch boot sweep, the spend-ledger seal-on-abort. Full reckoning:
+`scratchpad/RECKONING_REPORT.md`.
