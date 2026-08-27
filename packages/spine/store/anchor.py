@@ -27,6 +27,7 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -39,33 +40,54 @@ from packages.spine.tenancy import assert_session_tenant
 _TIMEOUT = 30
 
 
-def make_query(root_hash: bytes) -> bytes:
-    """Form the RFC-3161 timestamp REQUEST over `root_hash`. `-cert` asks
-    the TSA to embed its signing cert, so the token is self-contained: a
-    verifier needs only the token and the CA."""
-    root_hex = root_hash.hex()
+def checkpoint_digest(root_hash: bytes, seq_from: int, seq_to: int) -> bytes:
+    """The 32 bytes the TSA actually signs — the Merkle `root_hash` bound
+    to the seq RANGE the checkpoint covers (D-141, the head commitment).
+
+    Signing the bare root left the range unsigned, so a fabricated bundle
+    could relabel `seq_from`/`seq_to` freely — and, worse, a whole
+    trailing card could be dropped and the remainder still verified as a
+    complete record (the reckoning's BLOCKER: genesis-rooting binds the
+    chain's PREFIX, nothing bound its head). Binding the range here makes
+    an up-claim on the head UNFORGEABLE — a verifier recomputes this
+    digest from the exported `seq_from`/`seq_to` and the token refuses any
+    other range — and makes the latest checkpoint a self-authenticating
+    head receipt a skeptic can pin out of band, exactly as they pin the
+    CA. `seq` is a positive 64-bit serial; 8 big-endian bytes hold it."""
+    return hashlib.sha256(
+        root_hash + seq_from.to_bytes(8, "big") + seq_to.to_bytes(8, "big")
+    ).digest()
+
+
+def make_query(digest: bytes) -> bytes:
+    """Form the RFC-3161 timestamp REQUEST over `digest` — the 32 bytes to
+    be signed, which since D-141 is the checkpoint digest (root bound to its
+    seq range), not the bare root. `-cert` asks the TSA to embed its signing
+    cert, so the token is self-contained: a verifier needs only the token
+    and the CA."""
+    digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as d:
         qpath = os.path.join(d, "req.tsq")
         subprocess.run(
-            ["openssl", "ts", "-query", "-digest", root_hex, "-sha256",
+            ["openssl", "ts", "-query", "-digest", digest_hex, "-sha256",
              "-cert", "-out", qpath],
             check=True, capture_output=True, timeout=_TIMEOUT)
         with open(qpath, "rb") as f:
             return f.read()
 
 
-def verify_token(token_der: bytes, root_hash: bytes, ca_path: str) -> bool:
-    """True iff `token_der` is a valid RFC-3161 token over `root_hash`
-    that chains to the CA at `ca_path` — exactly what a standalone
-    verifier runs. A tampered root, or a token from a TSA outside this CA,
-    returns False."""
-    root_hex = root_hash.hex()
+def verify_token(token_der: bytes, digest: bytes, ca_path: str) -> bool:
+    """True iff `token_der` is a valid RFC-3161 token over `digest` (the
+    checkpoint digest since D-141) that chains to the CA at `ca_path` —
+    exactly what a standalone verifier runs. A tampered digest, or a token
+    from a TSA outside this CA, returns False."""
+    digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as d:
         tpath = os.path.join(d, "resp.tsr")
         with open(tpath, "wb") as f:
             f.write(token_der)
         r = subprocess.run(
-            ["openssl", "ts", "-verify", "-digest", root_hex, "-in", tpath,
+            ["openssl", "ts", "-verify", "-digest", digest_hex, "-in", tpath,
              "-CAfile", ca_path],
             capture_output=True, timeout=_TIMEOUT)
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
@@ -128,9 +150,13 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
     # Leaves in event seq order, so the tree shape is the card's history.
     leaves = [leaf_hash(bytes(row_hash)) for _eid, _seq, row_hash in rows]
     root = merkle_root(leaves)
-    # Sign OUTSIDE the transaction — openssl is slow and the root is
-    # already fixed; holding a lock across a subprocess would gain nothing.
-    token_b64 = base64.b64encode(sign(make_query(root))).decode("ascii")
+    seq_from, seq_to = rows[0][1], rows[-1][1]
+    # Sign the root BOUND TO ITS SEQ RANGE (D-141), not the bare root, so
+    # the head the checkpoint claims cannot be forged. Sign OUTSIDE the
+    # transaction — openssl is slow and the digest is already fixed;
+    # holding a lock across a subprocess would gain nothing.
+    digest = checkpoint_digest(root, seq_from, seq_to)
+    token_b64 = base64.b64encode(sign(make_query(digest))).decode("ascii")
     with conn.transaction(), conn.cursor() as cur:
         for (event_id, _seq, _rh), leaf in zip(rows, leaves):
             cur.execute(
@@ -141,5 +167,5 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
             "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "
             "root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s) "
             "RETURNING checkpoint_id",
-            (tenant_id, rows[0][1], rows[-1][1], root, token_b64))
+            (tenant_id, seq_from, seq_to, root, token_b64))
         return str(cur.fetchone()[0])

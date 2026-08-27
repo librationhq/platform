@@ -15,8 +15,10 @@ the order a forger would have to beat them:
   3. MERKLE     — per card: leaf = sha256(0x00 ‖ row_hash); node =
                   sha256(0x01 ‖ left ‖ right); split at the largest
                   power of two < n; the root must equal a checkpoint's.
-  4. TIMESTAMP  — the checkpoint's RFC-3161 token verifies over that
-                  root against the CA bundle YOU supply (never one the
+  4. TIMESTAMP  — the checkpoint's RFC-3161 token verifies over the
+                  checkpoint DIGEST (that root bound to its signed seq
+                  range, D-141, so a relabelled range is refused) against
+                  the CA bundle YOU supply (never one the
                   export carries). Two paths: openssl's native
                   `ts -verify`; and, ONLY on its known ESS-certificate-id
                   interop failure ("ess cert id not found" — measured on
@@ -27,6 +29,14 @@ the order a forger would have to beat them:
                   imprint IS exactly those 32 bytes).
   5. COVERAGE   — every event lies under a verified card; at least one
                   card verified. Nothing rides unanchored.
+  6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
+                  its END: a whole TRAILING card can be deleted and the
+                  remainder still reads as the complete record. Pass
+                  `--head SEQ:ROWHASH_HEX` (the tenant's true head, pinned
+                  OUT OF BAND as the CA is) and the tool refuses any bundle
+                  that does not reach it. Without it the verdict passes but
+                  says HEAD NOT PINNED — never claiming a completeness a
+                  self-contained bundle cannot prove.
 
 Verdict: ONE line on stdout. Exit 0 = GREEN, 1 = RED, 2 = unusable input.
 
@@ -35,6 +45,9 @@ Usage:
 Options:
     --ca PATH      trusted CA bundle (repeatable; each token may verify
                    against any one of them). REQUIRED — pin your own.
+    --head SEQ:ROWHASH_HEX
+                   pin the tenant's true chain head (out of band, as the
+                   CA); closes tail-truncation. Optional but recommended.
     --openssl PATH openssl binary (default: found on PATH).
     --explain      print the per-layer transcript before the verdict.
 """
@@ -84,10 +97,20 @@ def merkle_root(leaves):
     return node(merkle_root(leaves[:k]), merkle_root(leaves[k:]))
 
 
-def verify_token(openssl, token_resp_der, root_hash, ca_paths, log):
-    """True iff the RFC-3161 response verifies over root_hash against ANY
+def checkpoint_digest(root, seq_from, seq_to):
+    """The 32 bytes the TSA signed: the Merkle root BOUND to the seq range
+    (D-141). Re-derived here so this tool trusts no producer. A bundle that
+    relabels the range, or claims a head it does not carry, makes the token
+    refuse. MUST match store/anchor.py.checkpoint_digest byte-for-byte."""
+    return hashlib.sha256(
+        root + int(seq_from).to_bytes(8, "big")
+        + int(seq_to).to_bytes(8, "big")).digest()
+
+
+def verify_token(openssl, token_resp_der, digest, ca_paths, log):
+    """True iff the RFC-3161 response verifies over `digest` against ANY
     of the supplied CA bundles, by either documented path."""
-    digest_hex = root_hash.hex()
+    digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as td:
         tp = Path(td) / "resp.tsr"
         tp.write_bytes(token_resp_der)
@@ -137,8 +160,12 @@ def verify_token(openssl, token_resp_der, root_hash, ca_paths, log):
     return False
 
 
-def verify_export(path, ca_paths, openssl, log):
-    """Returns (ok: bool, one_line: str)."""
+def verify_export(path, ca_paths, openssl, log, expected_head=None):
+    """Returns (ok: bool, one_line: str). `expected_head`, when given, is
+    the tenant's true chain head pinned OUT OF BAND (as the CA is pinned):
+    {"seq": int, "row_hash": bytes}. Genesis-rooting binds the chain's
+    prefix, not its head, so a whole trailing card can be deleted and the
+    remainder still verified whole (D-141) — pinning the head closes that."""
     try:
         export = json.loads(Path(path).read_text(encoding="utf-8"))
         events = sorted(export["events"], key=lambda e: e["seq"])
@@ -158,7 +185,16 @@ def verify_export(path, ca_paths, openssl, log):
             c["_token"] = b64(c["tsa1_ref"])
             if c["_token"] is None:
                 raise ValueError("a checkpoint carries no RFC-3161 token")
-    except (KeyError, ValueError, binascii.Error, OSError) as e:
+            # Coerce + bound-check the seq range HERE (D-141), so a hostile
+            # seq_from/seq_to is UNUSABLE — never a stack-trace at the digest
+            # call downstream. seq is a positive 64-bit serial.
+            for k in ("seq_from", "seq_to"):
+                v = int(c[k])
+                if not 0 <= v < 2**64:
+                    raise ValueError(f"checkpoint {k}={c[k]!r} is out of range")
+                c[k] = v
+    except (KeyError, ValueError, TypeError, OverflowError,
+            binascii.Error, OSError) as e:
         return None, f"UNUSABLE: the bundle cannot be read ({type(e).__name__}: {e})"
 
     if not events:
@@ -189,6 +225,18 @@ def verify_export(path, ca_paths, openssl, log):
         prev = e["row_hash"]
     log("  chain: linked and genesis-rooted")
 
+    # HEAD (D-141) — the chain proves its prefix, not its head; a pinned
+    # head closes the clean-tail-drop gap. `events` is seq-sorted.
+    if expected_head is not None:
+        head = events[-1]
+        if (head["seq"] != expected_head["seq"]
+                or head["row_hash"] != expected_head["row_hash"]):
+            return False, (f"RED [truncation]: the chain head is seq "
+                           f"{head['seq']}, not the pinned head seq "
+                           f"{expected_head['seq']} — a trailing card may "
+                           "have been deleted after export")
+        log("  head: reaches the pinned head")
+
     # 3+4 · MERKLE + TIMESTAMP, per card
     by_root = {c["root_hash"]: c for c in checkpoints}
     leaves_by_card = {}
@@ -213,11 +261,15 @@ def verify_export(path, ca_paths, openssl, log):
         if cp is None:
             return False, (f"RED [merkle]: card {card_id} — no checkpoint "
                            "carries this card's recomputed Merkle root")
-        if not verify_token(openssl, cp["_token"],
-                            root, ca_paths, log):
+        if cp.get("seq_from") is None or cp.get("seq_to") is None:
+            return False, (f"RED [timestamp]: card {card_id} — the checkpoint "
+                           "carries no signed seq range (D-141); its head is "
+                           "unbound and cannot be pinned")
+        digest = checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
+        if not verify_token(openssl, cp["_token"], digest, ca_paths, log):
             return False, (f"RED [timestamp]: card {card_id} — the RFC-3161 "
-                           "token does not verify over the root against "
-                           "your CA bundle(s), by either path")
+                           "token does not verify over the root+range digest "
+                           "against your CA bundle(s), by either path")
         verified.add(card_id)
     log(f"  merkle+timestamp: {len(verified)} card(s) anchored")
 
@@ -228,9 +280,12 @@ def verify_export(path, ca_paths, openssl, log):
         if e["card_id"] not in verified:
             return False, (f"RED [coverage]: event seq {e['seq']} rides "
                            "under no verified checkpoint")
+    head_note = (" (head pinned and reached)" if expected_head is not None
+                 else " (HEAD NOT PINNED — a deleted trailing card is "
+                 "undetectable; pass --head SEQ:ROWHASH_HEX to close it)")
     return True, (f"GREEN: {len(verified)} anchored card(s); all "
                   f"{len(events)} events covered and verified against "
-                  f"your CA bundle(s)")
+                  f"your CA bundle(s){head_note}")
 
 
 def main():
@@ -239,8 +294,20 @@ def main():
     ap.add_argument("--ca", action="append", required=True,
                     help="trusted CA bundle PEM (repeatable); pin your own")
     ap.add_argument("--openssl", default=None)
+    ap.add_argument("--head", default=None, metavar="SEQ:ROWHASH_HEX",
+                    help="pin the tenant's true chain head, obtained out of "
+                    "band exactly as you pin the CA. Closes tail-truncation; "
+                    "without it a deleted trailing card is undetectable.")
     ap.add_argument("--explain", action="store_true")
     args = ap.parse_args()
+    expected_head = None
+    if args.head:
+        try:
+            seq_s, rh_hex = args.head.split(":", 1)
+            expected_head = {"seq": int(seq_s), "row_hash": bytes.fromhex(rh_hex)}
+        except ValueError:
+            print("UNUSABLE: --head must be SEQ:ROWHASH_HEX")
+            return 2
     openssl = args.openssl or shutil.which("openssl")
     if not openssl:
         print("UNUSABLE: no openssl binary found (pass --openssl)")
@@ -250,7 +317,7 @@ def main():
             print(f"UNUSABLE: CA bundle not found: {ca}")
             return 2
     log = print if args.explain else (lambda *a, **k: None)
-    ok, line = verify_export(args.bundle, args.ca, openssl, log)
+    ok, line = verify_export(args.bundle, args.ca, openssl, log, expected_head)
     print(line)
     if ok is None:
         return 2

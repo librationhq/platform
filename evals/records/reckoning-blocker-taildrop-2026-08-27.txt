@@ -1,0 +1,24 @@
+test_TAIL_card_drop_is_refused (packages.spine.tests.test_zz_tail_drop_probe.TailDropProbe.test_TAIL_card_drop_is_refused) ... FAIL
+
+======================================================================
+FAIL: test_TAIL_card_drop_is_refused (packages.spine.tests.test_zz_tail_drop_probe.TailDropProbe.test_TAIL_card_drop_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_zz_tail_drop_probe.py", line 35, in test_TAIL_card_drop_is_refused
+    self.assertFalse(
+    ~~~~~~~~~~~~~~~~^
+        r.ok,
+        ^^^^^
+    ...<2 lines>...
+        f"correction) was deleted and verify_export certified the "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"remainder as a whole record (ok={r.ok}, layer={r.failed_layer}).")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : BLOCKER CONFIRMED LIVE: a card-aligned TAIL window verified GREEN — a whole trailing card (a named human's approval + a later correction) was deleted and verify_export certified the remainder as a whole record (ok=True, layer=None).
+
+----------------------------------------------------------------------
+Ran 1 test in 15.288s
+
+FAILED (failures=1)
+
+[TAIL-DROP PROBE] dropped card 86c68804 (highest-seq); verifier says ok=True failed_layer=None detail='1 anchored card(s); all 3 events covered and verified'

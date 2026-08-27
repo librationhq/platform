@@ -37,7 +37,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
-    checkpoint_card, local_tsa_signer, verify_token)
+    checkpoint_card, checkpoint_digest, local_tsa_signer, verify_token)
 from packages.spine.tests import db_util  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000c3"
@@ -199,17 +199,24 @@ class ProofMerkle(unittest.TestCase):
                             "a changed event left the root unchanged")
 
         # the stored value is a REAL RFC-3161 token a skeptic verifies OVER
-        # THIS ROOT against the CA alone — no access to our systems.
+        # THE CHECKPOINT DIGEST (root bound to its seq range, D-141) against
+        # the CA alone — no access to our systems.
         token = base64.b64decode(tsa1)
         ca = os.path.join(self.tsa_dir, "ca.crt")
-        self.assertTrue(verify_token(token, bytes(root_hash), ca),
+        digest = checkpoint_digest(bytes(root_hash), seq_from, seq_to)
+        self.assertTrue(verify_token(token, digest, ca),
                         "the RFC-3161 token does not verify over the "
-                        "checkpoint root")
-        # SABOTAGE: it must NOT verify over a DIFFERENT root — the token
-        # binds exactly this checkpoint's root.
+                        "checkpoint digest (root + seq range)")
+        # SABOTAGE (D-141): it must NOT verify over the BARE ROOT — the head
+        # commitment binds the seq range INTO what the TSA signed, so a bare
+        # root is no longer the message.
+        self.assertFalse(verify_token(token, bytes(root_hash), ca),
+                         "the token verified over the bare root — the seq "
+                         "range is not bound into the signed digest")
+        # nor over a DIFFERENT root — the token binds exactly this digest.
         other = hashlib.sha256(b"not the real root").digest()
         self.assertFalse(verify_token(token, other, ca),
-                         "the token verified over a root it never signed — "
+                         "the token verified over a digest it never signed — "
                          "the anchor does not bind this checkpoint")
 
 

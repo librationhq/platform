@@ -18,6 +18,8 @@ python3 verify_libration_export.py EXPORT.json --ca /etc/ssl/cert.pem
 ```
 `--ca` is repeatable; a token verifies if ANY supplied bundle vouches for
 its authority (useful when the export anchors to two independent TSAs).
+Add `--head SEQ:ROWHASH_HEX` to pin the tenant's true chain head (obtained
+out of band, exactly as you obtain the CA) — see layer 6.
 Add `--explain` for the per-layer transcript. Exit 0 and a line starting
 `GREEN:` means every check passed; exit 1 and `RED [layer]:` names the
 first guarantee that failed; exit 2 means the bundle or your environment
@@ -27,13 +29,16 @@ was unusable.
 1. **canonical** — every event's stored bytes re-derive from its own
    fields (deterministic JSON).
 2. **chain** — every event's hash is sha256(previous hash ‖ its bytes),
-   linked back to genesis. Editing, deleting, or reordering any past
-   event breaks this.
+   linked back to genesis. Editing, reordering, or deleting any past event
+   **inside the record** breaks this — but this binds the chain's START,
+   not its END (see layer 6).
 3. **merkle** — each card's events roll up (leaf = sha256(0x00‖hash),
    node = sha256(0x01‖left‖right)) to a root that must equal a
    checkpoint's.
-4. **timestamp** — the checkpoint's RFC-3161 token verifies over that
-   root against YOUR CA bundle. Primary: `openssl ts -verify`. If — and
+4. **timestamp** — the checkpoint's RFC-3161 token verifies over the
+   checkpoint DIGEST — that root bound to its signed seq range, so a bundle
+   cannot relabel the range or claim a head it does not carry — against
+   YOUR CA bundle. Primary: `openssl ts -verify`. If — and
    only if — openssl fails at its known ESS-certificate-id interop
    routine ("ess cert id not found", observed on Sectigo tokens), the
    same facts are proven composedly: `openssl cms -verify -purpose
@@ -43,9 +48,20 @@ was unusable.
    bytes). The transcript names which path ran.
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored.
+6. **head** (only with `--head`) — genesis-rooting proves the chain's
+   START, not its END: deleting a whole TRAILING card leaves a validly
+   rooted prefix that reads as the complete record. This is the one
+   deletion the file cannot catch by itself. Pass `--head SEQ:ROWHASH_HEX`
+   with the tenant's true head — obtained out of band, exactly as you
+   obtain the CA — and the tool refuses any bundle that does not reach it.
+   Without `--head` the verdict still passes but says `HEAD NOT PINNED`, so
+   it never claims a completeness it cannot prove.
 
 ## What it does NOT prove
 That the events are TRUE. It proves they existed in this exact form no
-later than the timestamps, and that nothing was altered, inserted,
-deleted, or reordered since. Truth is the record's content; this proves
-the record's integrity.
+later than the timestamps, and that nothing was altered, inserted, or
+reordered since — and, **when you pin the head with `--head`**, that
+nothing was deleted since. Without a pinned head, deletion of the most
+recent whole card cannot be detected from the file alone: a self-contained
+bundle cannot prove its own head. Truth is the record's content; this
+proves the record's integrity.

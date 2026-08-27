@@ -11,13 +11,15 @@ from the export (a door proved a self-authored bundle must not verify).
 **THE EXPORT CARRIES THE TENANT'S FULL GENESIS-ROOTED CHAIN, not just the
 card's events.** The verifier proves genesis-rooting — a chain that starts
 mid-stream cannot prove its own prefix — so the whole chain from seq 1 must
-travel. Today that presumes every event in the chain is anchored under a card
-(the single-card walking-skeleton fixture). **NOT DONE (named residual,
-inherited from step 4):** a tenant carrying other cards' or `card_id=NULL`
-system events, or a per-card export that does NOT leak the whole tenant chain,
-both need per-tenant anchoring / a Merkle consistency proof that does not exist
-yet; such an export fails COVERAGE in the verifier rather than passing a
-partial proof as whole.
+travel. Genesis-rooting binds the chain's PREFIX; the HEAD is bound by
+D-141's checkpoint-digest (`seq_to` is signed) plus an out-of-band pinned
+head the verifier checks — a skeptic pins the head exactly as they pin the
+CA. Deleting a whole TRAILING card leaves a validly genesis-rooted prefix
+that the chain alone cannot tell from the complete record (the reckoning's
+BLOCKER); it is caught only when the true head is pinned. **NOT DONE (named
+residual):** a tenant carrying `card_id=NULL` system events would need a
+per-tenant checkpoint over the chain head to cover them — until that exists,
+such an export fails COVERAGE rather than passing a partial proof as whole.
 
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
@@ -102,10 +104,15 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         card_merkle = [{"card_id": str(c), "event_id": str(e),
                         "leaf_hash": _enc(bytes(le))}
                        for c, e, le in cur.fetchall()]
-        cur.execute("SELECT root_hash, tsa1_ref FROM spine.checkpoints "
-                    "WHERE tenant_id = %s", (tenant_id,))
-        checkpoints = [{"root_hash": _enc(bytes(r)), "tsa1_ref": t}
-                       for r, t in cur.fetchall()]
+        cur.execute("SELECT root_hash, tsa1_ref, seq_from, seq_to FROM "
+                    "spine.checkpoints WHERE tenant_id = %s", (tenant_id,))
+        # seq_from/seq_to travel so the verifier can recompute the signed
+        # checkpoint digest (D-141): the token binds the root TO its range,
+        # so a fabricated bundle cannot relabel the range without the token
+        # refusing. They are plain integers, not bytea — no base64 transit.
+        checkpoints = [{"root_hash": _enc(bytes(r)), "tsa1_ref": t,
+                        "seq_from": sf, "seq_to": st}
+                       for r, t, sf, st in cur.fetchall()]
     if not checkpoints:
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
